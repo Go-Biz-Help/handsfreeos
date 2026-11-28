@@ -8,15 +8,35 @@
 
 /** What the keyboard says, sent to it with the templates and links. */
 export const KEYBOARD_PANEL_WORDS = {
+  /** The buttons along the bottom of the templates and links, where the keyboard opens. */
   templates: 'Templates',
+  calendars: 'Calendars',
+  forms: 'Forms',
   links: 'Links',
-  /** The tab that goes back to the letters. */
+  /** The first chip above the templates, before their folders. */
+  all: 'All',
+  /** The letters' key back from numbers and symbols. */
   letters: 'ABC',
+  /** What the button at the top right says to a screen reader: to the letters, and back. */
+  toLetters: 'Letters',
+  toContent: 'Templates and links',
+  search: 'Search templates and links',
+  searchHint: 'Type to find a template or link.',
+  noMatches: 'Nothing matches that.',
+  cancel: 'Cancel',
+  /** The return key while searching. */
+  done: 'Done',
   noTemplates: 'No templates yet. Write them on the web in Settings → Templates.',
-  noLinks: 'No links yet. Booking pages, live forms, your review link and website show here.',
-  /** Above the box a template's first name is typed in. */
+  noBooking:
+    'No booking pages yet. Turn on your booking site on the web in Settings → Calendars → Booking site.',
+  noForms: 'No live forms yet. Make one on the web in Forms, then publish it.',
+  /** The Links button holds the review link and website. */
+  noLinks: 'No review link or website yet. Add them on the web in Settings → Workspace.',
+  /** Inside the box a template's first name is typed in. */
   askName: 'Their first name',
   askNameHint: 'Type it, then tap Add',
+  /** What a template's person icon says to a screen reader. */
+  asksName: 'Asks for their first name',
   add: 'Add',
   /** Adds the template with its fallback word ("there") instead of a name. */
   skip: 'Skip',
@@ -49,7 +69,7 @@ export const KEYBOARD_SETUP_WORDS = {
   row: 'Phone keyboard',
   rowDetail: 'Your templates and links in any app',
   intro:
-    'Switch to the HandsFreeOS keyboard in any app (texts, Facebook, email) and tap a template or a link to type it in.',
+    'Switch to the HandsFreeOS keyboard in any app (texts, Facebook, email). It opens on your templates, with Calendars, Forms and Links along the bottom: tap one to type it in. The button at the top right switches to the letters.',
   /** The status line at the top. */
   status: {
     iosWorking: 'On, with Full Access',
@@ -93,5 +113,5 @@ export const KEYBOARD_SETUP_WORDS = {
   templatesNotYours:
     'Templates are for people who can use the Inbox here, so the keyboard shows links only. Ask an owner of this business if you need them.',
   otherBusinesses:
-    'It holds each business you open in this app on this phone. Tap the business’s name on the keyboard to switch.',
+    'It holds each business you open in this app on this phone. Tap the business’s initials at the top left of the keyboard to switch.',
 } as const;

@@ -18,6 +18,8 @@ private const val SHARED_PREFERENCES = "hfos_shared"
 private const val DATA_KEY = "keyboard"
 /** The keyboard's own: the business picked on it, and which business the app had open when it was picked. */
 private const val PICK_KEY = "keyboard-pick"
+/** The keyboard's own: the button along the bottom last used (templates, calendars, forms, links), to open on it. */
+private const val TAB_KEY = "keyboard-tab"
 
 /** A part of a template: words, or a first name to ask for (with its fallback and an upper or lower filter). */
 data class KbPart(val text: String?, val fallback: String, val transform: String?)
@@ -141,5 +143,11 @@ object KeyboardStore {
 
   fun pick(context: Context, data: KbLoad.Ready, businessId: String) {
     prefs(context).edit().putString(PICK_KEY, "$businessId|${data.current ?: ""}").apply()
+  }
+
+  fun tab(context: Context): String? = prefs(context).getString(TAB_KEY, null)
+
+  fun saveTab(context: Context, tab: String) {
+    prefs(context).edit().putString(TAB_KEY, tab).apply()
   }
 }

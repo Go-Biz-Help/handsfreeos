@@ -84,14 +84,28 @@ struct KbLink: Decodable, Identifiable {
 /// The words the app sent (core's KEYBOARD_PANEL_WORDS). Every one is optional, so the keyboard's own stand in.
 struct KbWords: Decodable {
   let templates: String?
+  let calendars: String?
+  let forms: String?
   let links: String?
+  let all: String?
   let letters: String?
+  let toLetters: String?
+  let toContent: String?
+  let search: String?
+  let searchHint: String?
+  let noMatches: String?
+  let cancel: String?
+  let done: String?
   let noTemplates: String?
+  let noBooking: String?
+  let noForms: String?
   let noLinks: String?
   let askName: String?
+  let asksName: String?
   let add: String?
   let skip: String?
   let email: String?
+  let switchBusiness: String?
   let kinds: [String: String]?
 }
 

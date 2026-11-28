@@ -1,9 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// The HandsFreeOS keyboard on iPhone (docs/phone-keyboard.md): letters, numbers and symbols, plus a row on top that
-/// types the business's templates and links. It reads the copy the app keeps in the App Group each time it opens
-/// (which needs Full Access), never goes online, and never keeps or sends anything typed with it.
+/// The HandsFreeOS keyboard on iPhone (docs/phone-keyboard.md): it opens on the business's templates and links, like a
+/// GIF keyboard, with letters, numbers and symbols a tap away. It reads the copy the app keeps in the App Group each
+/// time it opens (which needs Full Access), never goes online, and never keeps or sends anything typed with it.
 ///
 /// App Review's rules for keyboards (4.4.1) shape it: it types without Full Access, it has a next-keyboard key, and it
 /// opens no other app.
@@ -53,7 +53,7 @@ final class KeyboardViewController: UIInputViewController {
     model.fieldChanged()
   }
 
-  /// The row on top plus four rows of keys, shorter in landscape.
+  /// The bar on top plus four rows of keys, shorter in landscape.
   private func updateHeight() {
     let screen = UIScreen.main.bounds
     let landscape = screen.width > screen.height
