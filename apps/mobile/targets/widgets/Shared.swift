@@ -76,24 +76,63 @@ extension Color {
 
 extension View {
   /// The widget's background: `containerBackground` from iOS 17, which also gives the system's margins; before
-  /// that, a plain background with our own padding.
-  @ViewBuilder
+  /// that, or in a picture of the widget, a plain background with the same 16-point margins.
   func widgetBackground(_ color: Color) -> some View {
-    if #available(iOS 17.0, *) {
-      containerBackground(for: .widget) { color }
-    } else {
-      padding(16).background(color)
-    }
+    modifier(WidgetBackground(color: color))
   }
 
   /// The lock screen's widgets draw on the system's own background, which iOS 17 still asks to be named.
-  @ViewBuilder
   func accessoryBackground() -> some View {
-    if #available(iOS 17.0, *) {
-      containerBackground(for: .widget) { Color.clear }
+    modifier(AccessoryBackground())
+  }
+}
+
+struct WidgetBackground: ViewModifier {
+  let color: Color
+  @Environment(\.pictureFamily) private var picture
+
+  @ViewBuilder
+  func body(content: Content) -> some View {
+    if picture != nil {
+      content.padding(16).background(color)
+    } else if #available(iOS 17.0, *) {
+      content.containerBackground(for: .widget) { color }
     } else {
-      self
+      content.padding(16).background(color)
     }
+  }
+}
+
+struct AccessoryBackground: ViewModifier {
+  @ViewBuilder
+  func body(content: Content) -> some View {
+    if #available(iOS 17.0, *) {
+      content.containerBackground(for: .widget) { Color.clear }
+    } else {
+      content
+    }
+  }
+}
+
+/// The widget's size: WidgetKit's, or the one a picture of the widget asks for (apps/mobile/widget-pictures), since
+/// only WidgetKit can set `widgetFamily`.
+@propertyWrapper
+struct Family: DynamicProperty {
+  @Environment(\.widgetFamily) private var system
+  @Environment(\.pictureFamily) private var picture
+
+  var wrappedValue: WidgetFamily { picture ?? system }
+}
+
+private struct PictureFamilyKey: EnvironmentKey {
+  static let defaultValue: WidgetFamily? = nil
+}
+
+extension EnvironmentValues {
+  /// Set only by the widgets' pictures: the size to draw at, outside WidgetKit.
+  var pictureFamily: WidgetFamily? {
+    get { self[PictureFamilyKey.self] }
+    set { self[PictureFamilyKey.self] = newValue }
   }
 }
 

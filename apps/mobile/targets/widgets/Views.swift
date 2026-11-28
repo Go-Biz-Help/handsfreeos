@@ -208,7 +208,7 @@ struct TodayContent: View {
   let data: WidgetsData
   let face: WFace
   let palette: WPalette
-  @Environment(\.widgetFamily) private var family
+  @Family private var family
 
   var body: some View {
     let today = face.today
@@ -287,7 +287,7 @@ struct NeedsContent: View {
   let data: WidgetsData
   let face: WFace
   let palette: WPalette
-  @Environment(\.widgetFamily) private var family
+  @Family private var family
 
   var body: some View {
     let needs = face.needs
@@ -411,7 +411,7 @@ struct MoneyContent: View {
   let data: WidgetsData
   let face: WFace
   let palette: WPalette
-  @Environment(\.widgetFamily) private var family
+  @Family private var family
 
   var body: some View {
     let money = face.money
@@ -465,7 +465,7 @@ struct OutreachContent: View {
   let data: WidgetsData
   let face: WFace
   let palette: WPalette
-  @Environment(\.widgetFamily) private var family
+  @Family private var family
 
   var body: some View {
     if let addon = face.addons["outreach"] {
@@ -505,7 +505,7 @@ struct OutreachContent: View {
 
 struct AskView: View {
   let entry: HfosEntry
-  @Environment(\.widgetFamily) private var family
+  @Family private var family
   @Environment(\.colorScheme) private var scheme
 
   private var url: URL? { tapUrl(entry) { _, face in face.ask.url } }
@@ -550,7 +550,7 @@ struct AskView: View {
 
 struct LockView: View {
   let entry: HfosEntry
-  @Environment(\.widgetFamily) private var family
+  @Family private var family
 
   private var lock: WLock? {
     if case .ready(_, let face, redact: _) = entry.state { return face.lock }
