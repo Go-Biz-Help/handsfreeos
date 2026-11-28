@@ -235,6 +235,36 @@ function Note({ p, text, uri }: { p: Palette; text: string; uri?: string }) {
   );
 }
 
+/** A small widget's list: the first row large, as the iPhone's small widgets show it. */
+function FirstAlone({ p, list }: { p: Palette; list: WidgetList }) {
+  const first = list.rows[0]!;
+  return (
+    <FlexWidget style={{ width: 'match_parent', flexDirection: 'column' }} {...open(first.url)}>
+      {first.lead ? (
+        <TextWidget
+          text={first.lead}
+          maxLines={1}
+          style={{ fontSize: 20, fontWeight: '700', color: toneOf(p, first.tone, p.text) }}
+        />
+      ) : null}
+      <TextWidget
+        text={first.title}
+        maxLines={2}
+        truncate="END"
+        style={{ fontSize: 14, fontWeight: '600', color: p.text, marginTop: 2 }}
+      />
+      {first.detail ? (
+        <TextWidget
+          text={first.detail}
+          maxLines={1}
+          truncate="END"
+          style={{ fontSize: 12, color: p.text2 }}
+        />
+      ) : null}
+    </FlexWidget>
+  );
+}
+
 /** A list's rows: scrolling when there's room for more than one, the first alone on a small widget. */
 function ListBody({
   p,
@@ -251,17 +281,16 @@ function ListBody({
   if (!list.rows.length) return <Note p={p} text={list.empty} />;
   const lead = list.rows.some((r) => r.lead);
   if (fit !== undefined) {
-    const shown = list.rows.slice(0, fit);
-    const more = list.count - shown.length;
+    // My day's sections: their headers already say how many, and open the whole list.
     return (
       <FlexWidget style={{ width: 'match_parent', flexDirection: 'column' }}>
-        {shown.map((row) => (
+        {list.rows.slice(0, fit).map((row) => (
           <Row key={row.id} p={p} row={row} lead={lead} />
         ))}
-        {more > 0 ? <Note p={p} text={WIDGET_WORDS.more(more)} uri={list.url} /> : null}
       </FlexWidget>
     );
   }
+  if (size.width < 200) return <FirstAlone p={p} list={list} />;
   if (size.height < 150) {
     return (
       <FlexWidget style={{ width: 'match_parent', flexDirection: 'column' }}>
@@ -271,26 +300,47 @@ function ListBody({
     );
   }
   const more = moreThanHeld(list);
+  // The list takes what's left once the lines after it have their room: on its own with `match_parent`, Android would
+  // give it everything below the header and leave no room for the tasks line.
   return (
-    <ListWidget style={{ height: 'match_parent', width: 'match_parent' }}>
-      {list.rows.map((row) => (
-        <Row key={row.id} p={p} row={row} lead={lead} />
-      ))}
-      {more ? (
-        <FlexWidget style={{ width: 'match_parent', paddingVertical: 6 }} {...open(list.url)}>
-          <TextWidget
-            text={more}
-            style={{ fontSize: 12, fontWeight: '500', color: p.accentText }}
-          />
-        </FlexWidget>
-      ) : null}
-    </ListWidget>
+    <FlexWidget style={{ flex: 1, width: 'match_parent', height: 0 }}>
+      <ListWidget style={{ height: 'match_parent', width: 'match_parent' }}>
+        {list.rows.map((row) => (
+          <Row key={row.id} p={p} row={row} lead={lead} />
+        ))}
+        {more ? (
+          <FlexWidget style={{ width: 'match_parent', paddingVertical: 6 }} {...open(list.url)}>
+            <TextWidget
+              text={more}
+              style={{ fontSize: 12, fontWeight: '500', color: p.accentText }}
+            />
+          </FlexWidget>
+        ) : null}
+      </ListWidget>
+    </FlexWidget>
   );
 }
 
-function Figure({ p, figure, big }: { p: Palette; figure: WidgetFigure; big?: boolean }) {
+function Figure({
+  p,
+  figure,
+  big,
+  inRow,
+}: {
+  p: Palette;
+  figure: WidgetFigure;
+  big?: boolean;
+  /** Beside others in a row, which they share evenly. */
+  inRow?: boolean;
+}) {
   return (
-    <FlexWidget style={{ flex: 1, flexDirection: 'column', marginBottom: 6 }}>
+    <FlexWidget
+      style={{
+        flexDirection: 'column',
+        marginBottom: 6,
+        ...(inRow ? { flex: 1, width: 0 } : { width: 'match_parent' }),
+      }}
+    >
       <TextWidget
         text={figure.value}
         maxLines={1}
@@ -321,7 +371,7 @@ function Figures({
       {rows.map((row, i) => (
         <FlexWidget key={i} style={{ width: 'match_parent', flexDirection: 'row' }}>
           {row.map((figure) => (
-            <Figure key={figure.label} p={p} figure={figure} />
+            <Figure key={figure.label} p={p} figure={figure} inRow />
           ))}
         </FlexWidget>
       ))}
@@ -393,13 +443,18 @@ function Actions({
 
 function TodayWidget({ p, data, face, size }: Faced) {
   const t = face.today;
+  if (size.width < 200)
+    return (
+      <Card p={p} uri={t.rows[0]?.url ?? t.url}>
+        <Header p={p} title={t.title} trailing={t.date} />
+        <ListBody p={p} list={t} size={size} />
+        <FlexWidget style={{ flex: 1 }} />
+        <Note p={p} text={t.more['1'] ?? t.tasks ?? t.countWords} uri={t.url} />
+      </Card>
+    );
   return (
     <Card p={p} uri={t.url}>
-      <Header
-        p={p}
-        title={t.title}
-        trailing={size.width < 200 ? t.date : `${t.date} · ${t.countWords}`}
-      />
+      <Header p={p} title={t.title} trailing={`${t.date} · ${t.countWords}`} />
       <ListBody p={p} list={t} size={size} />
       {t.tasks && size.height >= 150 ? <Note p={p} text={t.tasks} uri={t.tasksUrl} /> : null}
       {data.showBusiness && size.height >= 250 ? <Note p={p} text={data.business.name} /> : null}
@@ -417,7 +472,7 @@ function NeedsWidget({ p, face, size }: Faced) {
         <Note p={p} text={n.empty} />
       </Card>
     );
-  if (size.height < 150)
+  if (size.width < 200 || size.height < 150)
     return (
       <Card p={p} uri={n.rows[0]?.url ?? n.url}>
         <Header p={p} title={n.title} />
@@ -425,12 +480,13 @@ function NeedsWidget({ p, face, size }: Faced) {
           text={String(n.count)}
           style={{ fontSize: 34, fontWeight: '700', color: n.urgent ? p.danger : p.text }}
         />
+        <FlexWidget style={{ flex: 1 }} />
         {n.rows[0] ? (
           <TextWidget
             text={n.rows[0].title}
-            maxLines={1}
+            maxLines={2}
             truncate="END"
-            style={{ fontSize: 13, fontWeight: '600', color: p.text }}
+            style={{ fontSize: 14, fontWeight: '600', color: p.text }}
           />
         ) : null}
       </Card>
@@ -447,7 +503,9 @@ function QuickWidget({ p, face, size }: Faced) {
   return (
     <Card p={p} uri={null}>
       {size.height >= 110 ? <Header p={p} title={face.quick.title} /> : null}
-      <Actions p={p} actions={face.quick.actions} labels={size.height >= 80} />
+      <FlexWidget style={{ flex: 1, width: 'match_parent', height: 0, justifyContent: 'center' }}>
+        <Actions p={p} actions={face.quick.actions} labels={size.height >= 100} />
+      </FlexWidget>
     </Card>
   );
 }
@@ -552,20 +610,20 @@ function MyDayWidget({ p, data, face, size }: Faced) {
   const roomy = size.height >= 330;
   return (
     <Card p={p} uri={data.url}>
-      <Header
-        p={p}
-        title={WIDGET_GALLERY.myday.name}
-        trailing={data.showBusiness ? data.business.name : face.today.date}
-      />
+      {data.showBusiness ? <Note p={p} text={data.business.name} /> : null}
       <FlexWidget
-        style={{ width: 'match_parent', flexDirection: 'column', marginTop: 2 }}
+        style={{ width: 'match_parent', flexDirection: 'column' }}
         {...open(face.today.url)}
       >
-        <Header p={p} title={face.today.title} trailing={face.today.countWords} />
+        <Header
+          p={p}
+          title={face.today.title}
+          trailing={`${face.today.date} · ${face.today.countWords}`}
+        />
       </FlexWidget>
       <ListBody p={p} list={face.today} size={size} fit={roomy ? 3 : 2} />
       <FlexWidget
-        style={{ width: 'match_parent', flexDirection: 'column', marginTop: 6 }}
+        style={{ width: 'match_parent', flexDirection: 'column', marginTop: 8 }}
         {...open(face.needs.url)}
       >
         <Header

@@ -19,7 +19,10 @@ if [ -z "$device" ] || [ "$device" = null ]; then
   exit 1
 fi
 
-# Xcode names a package's scheme after the package when it has several targets, else after the one product.
-scheme=$(xcodebuild -list -json | jq -r '.workspace.schemes[]' | grep -x 'WidgetPictures-Package' || echo WidgetViews)
+# Xcode makes the package's schemes itself; the one that runs the tests is named after the package.
+schemes=$(xcodebuild -list -json | jq -r '(.workspace // .project).schemes[]')
+echo "Schemes: $(echo $schemes)"
+scheme=$(echo "$schemes" | grep -x 'WidgetPictures-Package' || echo "$schemes" | grep -x 'WidgetPictures' ||
+  echo "$schemes" | head -n 1)
 xcodebuild test -scheme "$scheme" -destination "id=$device" -quiet
 echo "Drew $(ls out | wc -l | tr -d ' ') pictures into $(pwd)/out"
