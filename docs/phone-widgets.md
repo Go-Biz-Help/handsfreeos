@@ -90,6 +90,27 @@ the settings screen builds it again at once.
 | The Android widgets                     | `apps/mobile/src/widgets/android.tsx`, `android-task.ts`; declared in `app.json` under `react-native-android-widget`       |
 | Settings search, the Assistant          | `phone.widgets` in `settings/catalog.ts`; `SETTINGS_NEVER` in `assistant/coverage.ts`; the widgets line in `places-map.ts` |
 
+## Pictures of the widgets
+
+Every iPhone widget, at each size, light and dark, plus the lock screen, Hide names and signed out, drawn as PNGs by the
+widgets' own SwiftUI views. Use them to show a design before it ships, or to check a change without a phone.
+
+- **On a pull request:** `.github/workflows/widget-pictures.yml` runs on GitHub's Mac whenever `targets/widgets/`,
+  `widget-pictures/` or the workflow changes, and uploads them as the run's `widget-pictures` artifact (kept 30 days).
+  It needs nothing from Expo or Apple. Run it by hand from the Actions tab too.
+- **On a Mac with Xcode:** `apps/mobile/widget-pictures/render.sh` draws them into `widget-pictures/out/`.
+- **How:** `render.sh` copies the widget Swift into a Swift package (dropping `@main`), and an XCTest draws each view
+  with `ImageRenderer` at 3× on an iPhone simulator. The views read their size through `@Family`, which takes
+  `pictureFamily` from the environment when there's no real widget around them, and `WidgetBackground` draws the 16-point
+  margins WidgetKit would add. The sizes are an iPhone 16 Pro's.
+- **The sample day** is `apps/mobile/src/widgets/__tests__/showcase.ts`: a Saturday at Lone Star HVAC, built by core's
+  own `buildWidgetsData`, so the pictures show what core would really send. Its copy for Swift is
+  `widget-pictures/showcase.json`; `pictures.test.ts` fails when the two differ. After changing the sample, or core's
+  copy, run `UPDATE_WIDGET_PICTURES=1 pnpm --filter @hfos/mobile exec jest src/widgets/__tests__/pictures.test.ts`, then
+  Prettier on the JSON.
+- **Android has none in the repo.** Its widgets are a tree (`android.tsx`) that Android lays out on the phone; check a
+  change on an emulator or an internal testing build.
+
 ## Rules worth knowing before changing anything
 
 - **The owner's picks above are settled.** Ask before changing which widgets there are, whether names show by default,
