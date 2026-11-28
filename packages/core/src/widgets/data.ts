@@ -36,8 +36,8 @@ export const WIDGET_LIMITS = {
   addonFigures: 3,
 } as const;
 
-/** The row counts a widget shows before its "+N more": a small one, a medium one and a large one. */
-export const WIDGET_SHOWN = [1, 3, 6] as const;
+/** The row counts a widget shows before its "+N more": a small one, a medium one, My day and a large one. */
+export const WIDGET_SHOWN = [1, 2, 3, 6] as const;
 
 export type WidgetTone = 'accent' | 'danger' | 'good' | 'muted' | null;
 
@@ -61,7 +61,7 @@ export interface WidgetList {
   readonly countWords: string;
   readonly rows: readonly WidgetRow[];
   /** What a widget showing 1, 3 or 6 rows says under them: "+4 more", or null when they all fit. */
-  readonly more: Readonly<Record<'1' | '3' | '6', string | null>>;
+  readonly more: Readonly<Record<'1' | '2' | '3' | '6', string | null>>;
   /** What it says with no rows. */
   readonly empty: string;
   readonly url: string;
@@ -261,10 +261,11 @@ function whatOf(a: WidgetAppointment): string {
   return a.serviceName?.trim() || a.calendarName?.trim() || W.appointment;
 }
 
-function moreOf(count: number): Record<'1' | '3' | '6', string | null> {
-  const [one, three, six] = WIDGET_SHOWN;
+function moreOf(count: number): Record<'1' | '2' | '3' | '6', string | null> {
+  const [one, two, three, six] = WIDGET_SHOWN;
   return {
     '1': count > one ? W.more(count - one) : null,
+    '2': count > two ? W.more(count - two) : null,
     '3': count > three ? W.more(count - three) : null,
     '6': count > six ? W.more(count - six) : null,
   };

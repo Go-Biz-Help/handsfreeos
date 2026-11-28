@@ -256,11 +256,12 @@ struct TodayContent: View {
         UpdatedLine(data: data, palette: palette)
       }
     default:
+      // Two rows: a third, with "+N more", is taller than a medium widget.
       VStack(alignment: .leading, spacing: 8) {
         Header(title: today.title, trailing: "\(today.date) · \(today.countWords)", palette: palette)
-        Rows(list: today, shown: 3, names: names, palette: palette)
+        Rows(list: today, shown: 2, names: names, palette: palette)
         Spacer(minLength: 0)
-        if today.moreWords(shown: 3) == nil, let tasks = today.tasks {
+        if today.moreWords(shown: 2) == nil, let tasks = today.tasks {
           Tap(url: today.tasksUrl) {
             Text(tasks).font(.caption.weight(.medium)).foregroundColor(palette.text2)
           }
@@ -320,7 +321,7 @@ struct NeedsContent: View {
         }
       }
     default:
-      let shown = family == .systemLarge ? 6 : 3
+      let shown = family == .systemLarge ? 6 : 2
       VStack(alignment: .leading, spacing: family == .systemLarge ? 10 : 8) {
         Header(title: needs.title, trailing: needs.count > 0 ? needs.countWords : nil, palette: palette)
         if family == .systemLarge { BusinessLine(data: data, palette: palette) }
@@ -625,10 +626,9 @@ struct MyDayContent: View {
   var body: some View {
     let names = !data.hideNames
     VStack(alignment: .leading, spacing: 10) {
-      Header(title: Gallery.myday.name, trailing: face.today.date, palette: palette)
       BusinessLine(data: data, palette: palette)
       Tap(url: face.today.url) {
-        Header(title: face.today.title, trailing: face.today.countWords, palette: palette)
+        Header(title: face.today.title, trailing: "\(face.today.date) · \(face.today.countWords)", palette: palette)
       }
       Rows(list: face.today, shown: 3, names: names, palette: palette)
       Divider()

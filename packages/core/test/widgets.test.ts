@@ -131,7 +131,7 @@ describe('the widgets copy', () => {
     expect(today.rows[1]!.lead).toBe('11:00 AM');
     expect(today.count).toBe(2);
     expect(today.countWords).toBe('2 appointments');
-    expect(today.more).toEqual({ '1': '+1 more', '3': null, '6': null });
+    expect(today.more).toEqual({ '1': '+1 more', '2': null, '3': null, '6': null });
     expect(today.date).toBe('Sat, Nov 28');
     expect(today.url).toBe(`handsfreeos://app/w/${BIZ}/calendar?date=2026-11-28`);
   });

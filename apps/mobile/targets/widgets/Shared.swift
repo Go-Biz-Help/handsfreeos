@@ -139,7 +139,7 @@ extension EnvironmentValues {
 /// The SF Symbol for each of Quick actions' buttons, by core's `WidgetActionKey`.
 func actionSymbol(_ key: String) -> String {
   switch key {
-  case "contact": return "person.crop.circle.badge.plus"
+  case "contact": return "person.badge.plus"
   case "receipt": return "camera"
   case "invoice": return "doc.text"
   case "calendar": return "calendar"
@@ -163,14 +163,14 @@ enum Sample {
     {"id":"1","lead":"Now","title":"Duct cleaning","detail":"Houston","tone":"accent","url":"handsfreeos://"},
     {"id":"2","lead":"11:00 AM","title":"AC tune-up","detail":"Katy","tone":null,"url":"handsfreeos://"},
     {"id":"3","lead":"2:30 PM","title":"Estimate","detail":"Sugar Land","tone":null,"url":"handsfreeos://"}],
-    "more":{"1":"+2 more","3":null,"6":null},"empty":"Nothing else today","url":"handsfreeos://",
+    "more":{"1":"+2 more","2":"+1 more","3":null,"6":null},"empty":"Nothing else today","url":"handsfreeos://",
     "tasks":"2 tasks due today","tasksUrl":"handsfreeos://"},
     "needs":{"title":"Needs you","count":4,"countWords":"4 need you","urgent":1,"rows":[
     {"id":"a","lead":"Urgent","title":"New lead","detail":null,"tone":"danger","url":"handsfreeos://"},
     {"id":"b","lead":"","title":"Unread message","detail":null,"tone":null,"url":"handsfreeos://"},
     {"id":"c","lead":"","title":"Quote to follow up","detail":null,"tone":null,"url":"handsfreeos://"},
     {"id":"d","lead":"","title":"Review to answer","detail":null,"tone":null,"url":"handsfreeos://"}],
-    "more":{"1":"+3 more","3":"+1 more","6":null},"empty":"You’re all caught up","url":"handsfreeos://"},
+    "more":{"1":"+3 more","2":"+2 more","3":"+1 more","6":null},"empty":"You’re all caught up","url":"handsfreeos://"},
     "money":{"title":"Money","allowed":true,"figures":[
     {"label":"Owed","value":"$4,200","tone":null},{"label":"Late","value":"$900","tone":"danger"},
     {"label":"In today","value":"$350","tone":"good"},{"label":"Last 7 days","value":"$2,100","tone":null}],

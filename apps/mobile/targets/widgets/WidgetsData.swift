@@ -74,7 +74,7 @@ protocol WList {
 }
 
 extension WList {
-  /// "+4 more" under the first `shown` rows (1, 3 or 6), or nil when they all fit.
+  /// "+4 more" under the first `shown` rows (1, 2, 3 or 6), or nil when they all fit.
   func moreWords(shown: Int) -> String? {
     more["\(shown)"] ?? nil
   }

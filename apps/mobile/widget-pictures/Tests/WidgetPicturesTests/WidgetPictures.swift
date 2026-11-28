@@ -107,6 +107,8 @@ final class WidgetPictures: XCTestCase {
       .environment(\.locale, Locale(identifier: "en_US"))
       .foregroundStyle(lockScreen ? Color.white : Color.primary)
       .frame(width: size.width, height: size.height)
+      // The lock screen's round widgets sit on a frosted disc that only the lock screen draws.
+      .background(family == .accessoryCircular ? Circle().fill(Color.white.opacity(0.18)) : nil)
       .clipShape(RoundedRectangle(cornerRadius: lockScreen ? 0 : 22, style: .continuous))
 
     let renderer = ImageRenderer(content: drawn)
