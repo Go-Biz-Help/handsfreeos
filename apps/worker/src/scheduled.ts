@@ -131,6 +131,8 @@ import {
   routineQuestionJob,
   TASK_DUE_JOB,
   taskDueJob,
+  TASKS_TODAY_JOB,
+  tasksTodayJob,
 } from './reminders/index';
 import { mailboxSync } from './mailbox/sync';
 import { scheduledTextJobs } from './messaging/scheduled';
@@ -673,8 +675,10 @@ export const jobs: JobMap = {
   [MAKE_LOGO_JOB]: makeLogoJob,
   [MAKE_PICTURE_JOB]: makePictureJob,
   [FIND_LOGO_JOB]: findLogoJob,
-  // A task's ping at its time, and a question someone asked the Assistant to ask on a schedule (reminders/).
+  // A task's ping at its time, the 8 AM push about today's and overdue tasks, and a question someone asked the
+  // Assistant to ask on a schedule (reminders/).
   [TASK_DUE_JOB]: taskDueJob,
+  [TASKS_TODAY_JOB]: tasksTodayJob,
   [ROUTINE_QUESTION_JOB]: routineQuestionJob,
   // Workflows: each run's cursor, schedules, date triggers, releasing held runs, pruning old step logs.
   ...workflowJobs,

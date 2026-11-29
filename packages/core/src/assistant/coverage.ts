@@ -790,7 +790,10 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
     { tool: 'update_my_alerts', field: 'turnOn', value: 'booking' },
     { tool: 'update_my_account', field: 'emailWhenBooked' },
   ],
-  'notifications.assigned': [{ tool: 'update_my_alerts', field: 'turnOn', value: 'assigned' }],
+  'notifications.assigned': [
+    { tool: 'update_my_alerts', field: 'turnOn', value: 'assigned' },
+    { tool: 'update_my_account', field: 'emailWhenGivenATask' },
+  ],
   'notifications.qualifying': [{ tool: 'update_my_alerts', field: 'turnOn', value: 'qualifying' }],
   'notifications.documents': [{ tool: 'update_my_alerts', field: 'turnOn', value: 'documents' }],
   'notifications.stock': [{ tool: 'update_my_alerts', field: 'turnOn', value: 'stock' }],
