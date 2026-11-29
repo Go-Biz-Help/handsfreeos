@@ -47,16 +47,22 @@ export const emailSignatureFilled = (s: Pick<EmailSignature, 'text' | 'html'> | 
 
 /**
  * A plain text signature as it's kept: Windows line ends made plain, trailing spaces and blank lines at either end
- * gone, and at most three blank lines in a row kept as one.
+ * gone, and two or more blank lines in a row kept as one. No end-anchored patterns: they run slow on long runs of
+ * spaces.
  */
 export function cleanSignatureText(typed: string): string {
-  return typed
+  const lines = typed
     .replace(/\r\n?/g, '\n')
     .split('\n')
-    .map((l) => l.replace(/\s+$/, ''))
+    .map((l) => l.trimEnd());
+  let start = 0;
+  let end = lines.length;
+  while (start < end && !lines[start]) start += 1;
+  while (end > start && !lines[end - 1]) end -= 1;
+  return lines
+    .slice(start, end)
     .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .replace(/^\n+|\n+$/g, '');
+    .replace(/\n{3,}/g, '\n\n');
 }
 
 /** What the composer's Signature button starts as: on with `auto`, off without; nothing without a signature. */
@@ -70,7 +76,7 @@ export function withSignatureText(
 ): string {
   const sig = signature?.text.trim();
   if (!sig) return body;
-  return `${body.replace(/\s+$/, '')}\n\n-- \n${sig}`;
+  return `${body.trimEnd()}\n\n-- \n${sig}`;
 }
 
 /** The kinds of thing cleaning takes out of an HTML signature, for "We took out …". */

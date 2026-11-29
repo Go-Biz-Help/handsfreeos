@@ -22,6 +22,7 @@ import {
   EMAIL_SIGNATURE_WORDS,
   EmailGuidedAnswers,
   NO_EMAIL_SETUP,
+  cleanSignatureText,
   startingEmailGuidedAnswers,
   withSignatureText,
 } from '../src';
@@ -130,6 +131,19 @@ describe('the email’s two parts', () => {
       'Hi Mike,\nSee you Thursday.\n\n-- \nDana',
     );
     expect(withSignatureText('Hi', null)).toBe('Hi');
+  });
+
+  it('tidies the plain text one, and stays quick on long runs of spaces', () => {
+    expect(cleanSignatureText('\r\n  \nDana  \r\n\n\n\nBayou Plumbing\t\n\n')).toBe(
+      'Dana\n\nBayou Plumbing',
+    );
+    const spaces = ' '.repeat(200_000);
+    const started = Date.now();
+    expect(withSignatureText(`Hi${spaces}x${spaces}`, { text: 'Dana', html: null })).toBe(
+      `Hi${spaces}x\n\n-- \nDana`,
+    );
+    expect(cleanSignatureText(`Dana${spaces}x${spaces}`)).toBe(`Dana${spaces}x`);
+    expect(Date.now() - started).toBeLessThan(1000);
   });
 
   it('draws the HTML one under the words, or the plain text one with its links clickable', () => {
