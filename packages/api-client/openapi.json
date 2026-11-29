@@ -6237,6 +6237,11 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "remindBeforeMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10080
                   }
                 },
                 "required": [
@@ -6275,7 +6280,7 @@
     "/v1/commands/task.update": {
       "post": {
         "operationId": "command_task_update",
-        "summary": "Change a task’s title, notes, due date, assignee or related records: only what was edited, each with what the editor saw, and the newest change to each wins.",
+        "summary": "Change a task’s title, notes, due date, when it reminds, assignee or related records: only what was edited, each with what the editor saw, and the newest change to each wins.",
         "tags": [
           "commands"
         ],
@@ -6388,6 +6393,11 @@
                       }
                     ]
                   },
+                  "remindBeforeMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10080
+                  },
                   "base": {
                     "type": "object",
                     "properties": {
@@ -6485,6 +6495,12 @@
                           {
                             "type": "null"
                           }
+                        ]
+                      },
+                      "remindBeforeMinutes": {
+                        "type": [
+                          "number",
+                          "null"
                         ]
                       }
                     }
@@ -163944,6 +163960,9 @@
                           "allDay": {
                             "type": "boolean"
                           },
+                          "remindBeforeMinutes": {
+                            "type": "number"
+                          },
                           "dueBucket": {
                             "type": "string",
                             "enum": [
@@ -164184,6 +164203,7 @@
                           "notes",
                           "dueAt",
                           "allDay",
+                          "remindBeforeMinutes",
                           "dueBucket",
                           "assignee",
                           "person",

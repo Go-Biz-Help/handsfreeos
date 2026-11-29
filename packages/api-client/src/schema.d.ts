@@ -18447,7 +18447,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Change a task’s title, notes, due date, assignee or related records: only what was edited, each with what the editor saw, and the newest change to each wins.
+         * Change a task’s title, notes, due date, when it reminds, assignee or related records: only what was edited, each with what the editor saw, and the newest change to each wins.
          * @description Risk level 1. Requires records.write. Emits task.updated. Can wait on a phone with no signal.
          */
         post: operations["command_task_update"];
@@ -73256,6 +73256,7 @@ export interface operations {
                     leadId?: string | null;
                     notes?: string | null;
                     personId?: string | null;
+                    remindBeforeMinutes?: number;
                     title: string;
                     /** Format: uuid */
                     workspaceId: string;
@@ -73364,6 +73365,7 @@ export interface operations {
                         leadId?: string | null;
                         notes?: string | null;
                         personId?: string | null;
+                        remindBeforeMinutes?: number | null;
                         title?: string | null;
                     };
                     companyId?: string | null;
@@ -73372,6 +73374,7 @@ export interface operations {
                     leadId?: string | null;
                     notes?: string | null;
                     personId?: string | null;
+                    remindBeforeMinutes?: number;
                     /** Format: uuid */
                     taskId: string;
                     title?: string;
@@ -111046,6 +111049,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                             } | null;
+                            remindBeforeMinutes: number;
                             title: string;
                             /** Format: date-time */
                             updatedAt: string;

@@ -285,6 +285,7 @@ describe('tasks and files', () => {
     notes: null,
     dueAt: '2026-09-21T15:00:00.000Z',
     allDay: false,
+    remindBeforeMinutes: 0,
     dueBucket: 'overdue',
     assignee: { id: 'u1', fullName: 'Dale Ramsey' },
     person: { id: 'p1', fullName: 'Mike Johnson', archived: false },

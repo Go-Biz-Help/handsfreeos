@@ -687,6 +687,8 @@ export const tasks = app.table('tasks', {
   sealViewerIds: uuid('seal_viewer_ids').array().notNull().default([]),
   /** In the Deleted bin with a customer, conversation or booking (20261027000400): hidden until it comes back. */
   binItemId: binItemRef(),
+  /** How many minutes before its time a task with a time pings (20261027038000): 0 at the time. */
+  remindBeforeMinutes: integer('remind_before_minutes').notNull().default(0),
 });
 
 export const activities = app.table('activities', {

@@ -59,6 +59,7 @@ describe('the notification categories', () => {
       document: ['Open'],
       stock_low: ['Open'],
       task_due: ['Done', 'In 1 hour'],
+      task_soon: ['Done', 'Open'],
       tasks_today: ['Open'],
       assistant_answer: ['Open'],
       assistant_alert: ['Open'],

@@ -1632,7 +1632,7 @@
   "apps/web/src/components/shell/workspace-switcher.tsx": "648286f48ef3",
   "apps/web/src/components/signed-in-extras.tsx": "4d7aea800e97",
   "apps/web/src/components/support/get-help.tsx": "a753e0577cbd",
-  "apps/web/src/components/tasks/task-dialog.tsx": "1714eecb5a55",
+  "apps/web/src/components/tasks/task-dialog.tsx": "b0fdf8022b4b",
   "apps/web/src/components/tasks/task-list.tsx": "3037204f8554",
   "apps/web/src/components/tasks/tasks-page.tsx": "45cd27a4de8c",
   "apps/web/src/components/texting-approval/texting-approval-flow.tsx": "3d171675cb71",
@@ -1724,7 +1724,7 @@
   "packages/core/src/assistant/settings-map.ts": "f175f6dbf52a",
   "packages/core/src/assistant/tools-content.ts": "19eacfa389ee",
   "packages/core/src/assistant/tools-extra.ts": "2c12f46c8057",
-  "packages/core/src/assistant/tools.ts": "1fb384cf8e40",
+  "packages/core/src/assistant/tools.ts": "22b47a6a993a",
   "packages/core/src/automations/catalog.ts": "e61bb9bc9c68",
   "packages/core/src/bin-words.ts": "bb375c9fcc32"
 }

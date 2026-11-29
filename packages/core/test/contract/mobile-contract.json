@@ -17638,6 +17638,11 @@
                 "type": "null"
               }
             ]
+          },
+          "remindBeforeMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10080
           }
         },
         "required": ["workspaceId", "title"]
@@ -17775,6 +17780,11 @@
               }
             ]
           },
+          "remindBeforeMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10080
+          },
           "base": {
             "type": "object",
             "properties": {
@@ -17868,6 +17878,9 @@
                     "type": "null"
                   }
                 ]
+              },
+              "remindBeforeMinutes": {
+                "type": ["number", "null"]
               }
             }
           }

@@ -76,6 +76,26 @@ export function dueLabel(
   return { text: when, tone: 'muted' };
 }
 
+/**
+ * "Remind me" on a task with a time (the owner, 29 Nov 2026; 20261027038000): how many minutes before its time it
+ * pings whoever has it. The web's and the phone's choices, in order; 0 is at the time, as every task did before.
+ */
+export const REMIND_BEFORE_CHOICES = [0, 15, 60, 1440] as const;
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/**
+ * "At the time", "15 minutes before", "1 hour before", "1 day before". A count the Assistant set that the screens
+ * don't offer ("30 minutes before", "2 days before") reads the same way.
+ */
+export function remindBeforeLabel(minutes: number): string {
+  const m = Math.max(0, Math.round(minutes));
+  if (m === 0) return 'At the time';
+  if (m % 1440 === 0) return `${plural(m / 1440, 'day')} before`;
+  if (m % 60 === 0) return `${plural(m / 60, 'hour')} before`;
+  return `${plural(m, 'minute')} before`;
+}
+
 export interface TaskGroup {
   readonly key: DueBucket;
   readonly label: string;
@@ -133,6 +153,8 @@ export const TASK_WORDS = {
   openLead: 'Open lead',
   edit: 'Edit',
   delete: 'Delete',
+  /** Its reminder's choice, on a task with a time: "At the time", "15 minutes before"… (remindBeforeLabel). */
+  remindMe: 'Remind me',
 } as const;
 
 /** "6 open · due dates in America/Chicago", the line under the Tasks heading. */

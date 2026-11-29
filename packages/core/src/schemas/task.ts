@@ -4,6 +4,11 @@ import { CompanyRef, ListInput, notApplied, PersonRef, seenId, seenText, UserRef
 
 const title = z.string().trim().min(1, 'Enter a task.').max(200);
 const taskNotes = z.string().trim().max(5000).nullable().optional();
+/**
+ * How many minutes before its time a task with a time pings (20261027038000): 0 at the time. The screens offer 15, 60
+ * and 1440 (REMIND_BEFORE_CHOICES); the Assistant may say any up to a week.
+ */
+export const remindBeforeMinutes = z.number().int().min(0).max(10_080);
 
 export const TaskCreateInput = z.object({
   workspaceId: uuid,
@@ -19,6 +24,7 @@ export const TaskCreateInput = z.object({
   leadId: uuid.nullable().optional(),
   /** A record of a kind the business made up: a pet, a vehicle, a property (0101). */
   customRecordId: uuid.nullable().optional(),
+  remindBeforeMinutes: remindBeforeMinutes.optional(),
 });
 export const TaskCreateOutput = z.object({ taskId: uuid });
 /** What the person saw of each detail they edited (see kernel/field-merge). */
@@ -32,6 +38,7 @@ export const TaskSeen = z.object({
   companyId: seenId,
   leadId: seenId,
   customRecordId: seenId,
+  remindBeforeMinutes: z.number().nullable().optional(),
 });
 /** Only the details that were edited, each merged on its own: newest wins. */
 export const TaskUpdateInput = z.object({
@@ -46,6 +53,7 @@ export const TaskUpdateInput = z.object({
   companyId: uuid.nullable().optional(),
   leadId: uuid.nullable().optional(),
   customRecordId: uuid.nullable().optional(),
+  remindBeforeMinutes: remindBeforeMinutes.optional(),
   base: TaskSeen.optional(),
 });
 export const TaskUpdateOutput = z.object({
@@ -77,6 +85,8 @@ export const TaskOut = z.object({
   notes: z.string().nullable(),
   dueAt: isoDateTime.nullable(),
   allDay: z.boolean(),
+  /** How many minutes before its time it pings: 0 at the time. */
+  remindBeforeMinutes: z.number(),
   dueBucket,
   assignee: UserRef,
   person: PersonRef.nullable(),

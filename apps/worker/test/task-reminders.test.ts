@@ -6,6 +6,8 @@
  * - **The morning summary** lists a person's own tasks apart, and an overdue one isn't listed twice.
  * - **Given a task:** the new assignee gets an email beside the push, unless they gave it to themselves or turned it
  *   off in Settings → Account.
+ * - **Remind me before:** a task with a time pings once, as early as it says (`task_soon`), or at the time when that
+ *   early moment had already gone.
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -18,6 +20,7 @@ import {
   taskComplete,
   taskCreate,
   taskUpdate,
+  whenFrom,
   type CommandDef,
   type HumanActor,
 } from '@hfos/core/server';
@@ -26,6 +29,7 @@ import { closeTestDbs, type TestUser } from '@hfos/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { taskAssignedEmail } from '../src/emails/templates';
 import type { FakePushSent, PushMessage } from '../src/push/index';
+import { taskDueKey } from '../src/reminders/task-due';
 import {
   nextTasksTodayAt,
   TASKS_TODAY_JOB,
@@ -275,5 +279,69 @@ describe('given a task', () => {
     expect(
       (await mailTo(w.member.email)).filter((m) => m.Subject.includes('Quiet one for Marco')),
     ).toEqual([]);
+  });
+});
+
+describe('Remind me before its time', () => {
+  it('pings once, an hour before, with Done and Open, and not again at the time', async () => {
+    const due = new Date(Date.now() + 3 * 60 * 60_000);
+    due.setSeconds(0, 0);
+    const { taskId } = await run(w, taskCreate, {
+      workspaceId: w.workspaceId,
+      title: 'Call the inspector',
+      dueAt: due.toISOString(),
+      allDay: false,
+      remindBeforeMinutes: 60,
+    });
+    const [row] = await rows<{ remind_before_minutes: number }>(
+      admin(),
+      sql`select remind_before_minutes from app.tasks where id = ${taskId}`,
+    );
+    expect(row?.remind_before_minutes).toBe(60);
+    await drain(w);
+    const early = due.getTime() - 60 * 60_000;
+    const armed = await jobRow(taskDueKey(taskId));
+    expect(new Date(armed!.run_at).getTime()).toBe(early);
+
+    const before = sent().length;
+    await runDue(w, [taskDueKey(taskId)]);
+    const [ping] = pushesTo(daleToken, 'task_soon', before);
+    expect(ping).toMatchObject({
+      title: `Due ${whenFrom(due.getTime(), early, CHI)}`,
+      body: 'Call the inspector',
+    });
+    expect(Object.keys(dataOf(ping!).commandIds)).toEqual(['task_done']);
+    expect(pushesTo(daleToken, 'task_due', before)).toEqual([]);
+
+    // Armed again for the time itself (as editing it after its early ping does): that says nothing more.
+    await rows(
+      admin(),
+      sql`insert into app.scheduled_jobs (organization_id, workspace_id, kind, dedupe_key, run_at, payload)
+          values (${w.organizationId}, ${w.workspaceId}, 'tasks.due', ${taskDueKey(taskId)},
+            ${due.toISOString()}::timestamptz, ${JSON.stringify({ taskId })}::jsonb)`,
+    );
+    const later = sent().length;
+    await runDue(w, [taskDueKey(taskId)]);
+    expect(pushesTo(daleToken, 'task_due', later)).toEqual([]);
+    expect(pushesTo(daleToken, 'task_soon', later)).toEqual([]);
+  });
+
+  it('pings at the time when its early moment had already gone', async () => {
+    const due = new Date(Date.now() + 10 * 60_000);
+    due.setSeconds(0, 0);
+    const { taskId } = await run(w, taskCreate, {
+      workspaceId: w.workspaceId,
+      title: 'Move the van',
+      dueAt: due.toISOString(),
+      allDay: false,
+      remindBeforeMinutes: 60,
+    });
+    await drain(w);
+    const armed = await jobRow(taskDueKey(taskId));
+    expect(new Date(armed!.run_at).getTime()).toBe(due.getTime());
+    const before = sent().length;
+    await runDue(w, [taskDueKey(taskId)]);
+    const [ping] = pushesTo(daleToken, 'task_due', before);
+    expect(ping).toMatchObject({ title: 'Reminder', body: 'Move the van' });
   });
 });

@@ -12,6 +12,7 @@ type Row = {
   notes: string | null;
   due_at: Date | null;
   all_day: boolean;
+  remind_before_minutes: number;
   assignee_id: string | null;
   assignee_name: string | null;
   person_id: string | null;
@@ -55,7 +56,7 @@ export const taskList = defineQuery({
     const list = await rows<Row>(
       ctx.tx,
       sql`select x.*, to_char(x.sort_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as sort_key from (
-          select t.id, t.title, t.notes, t.due_at, t.all_day,
+          select t.id, t.title, t.notes, t.due_at, t.all_day, t.remind_before_minutes,
             t.assignee_user_id as assignee_id, coalesce(nullif(a.full_name, ''), a.email::text) as assignee_name,
             t.person_id, btrim(p.first_name || ' ' || p.last_name) as person_name, p.archived_at as person_archived,
             t.company_id, c.name as company_name, c.archived_at as company_archived,
@@ -102,6 +103,7 @@ export const taskList = defineQuery({
         notes: r.notes,
         dueAt: iso(r.due_at),
         allDay: r.all_day,
+        remindBeforeMinutes: Number(r.remind_before_minutes ?? 0),
         // The rule is core's, so a phone working it out from its own copy lands on the same group.
         dueBucket: taskDueBucket(
           { dueAt: r.due_at, allDay: r.all_day, doneAt: r.done_at },
