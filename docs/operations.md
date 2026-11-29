@@ -7458,11 +7458,21 @@ The paperclip on Ask HandsFreeOS (web and phone) takes pictures and files: PDF, 
 
 What a person asks the Assistant to do on its own (the owner, 25 Nov 2026). Each goes to that person alone, as a push on their phone (their switches are **Tasks due** and **What you asked the Assistant for**, under Notifications), and each is theirs: nobody else in the business sees it, pauses it or deletes it.
 
-- **"Remind me at 3 PM to call Bob"** is a task with that time (`create_task`). At its time it pings whoever has the task (else whoever made it), with **Done** and **In 1 hour** (`task_due`, job `tasks.due` in `apps/worker/src/reminders/task-due.ts`). The job reads the task again when it runs, so one ticked off, moved or binned since says nothing. A task due on a day with no time never pings; one more than 2 hours late (the worker was down) is skipped.
+- **"Remind me at 3 PM to call Bob"** is a task with that time (`create_task`). At its time it pings whoever has the task (else whoever made it), with **Done** and **In 1 hour** (`task_due`, job `tasks.due` in `apps/worker/src/reminders/task-due.ts`). The job reads the task again when it runs, so one ticked off, moved or binned since says nothing. A task due on a day with no time never pings at a time (the 8 AM push below lists it); one more than 2 hours late (the worker was down) is skipped.
 - **"Every Monday at 8, tell me who owes money"** is a question on a schedule (`schedule_question`): weekly on chosen days, or monthly on a day from 1 to 28 or the last day, at a time in the business's time zone. At each time the worker asks it as the person, with look-ups only (nothing is sent, booked or changed), in a chat of its own, and pushes the start of the answer (`assistant_answer`); Open goes to that chat. With **email** on, the whole answer goes by email too. It counts toward the business's daily AI limit like any question. Job `assistant_routine.ask` in `apps/worker/src/reminders/questions.ts`: one more than 6 hours late is skipped, and an answer may take 4 minutes. Someone who left, lost **Use the Assistant** or took back their OK to send questions to an AI service has theirs paused.
 - **"Tell me when Bob writes back"** is an alert (`set_alert`, `apps/worker/src/reminders/alerts.ts`): a customer writes (`message.received`) or books (`appointment.booked`), a review of so many stars or fewer comes in (read in by `reviews/sync.ts`, only reviews written in the last 3 days), or an invoice of at least an amount is paid in full (`invoice.paid`). The push is `assistant_alert`. A customer writing or booking tells once, then the alert pauses; reviews and payments tell every time, unless the person said otherwise. Before each push the worker looks again as the person, so a conversation, appointment or invoice they can't see tells them nothing, and the person who booked the visit or marked the invoice paid isn't told about their own doing.
 - **Where they're kept:** `app.assistant_routines` (migration `20261027036600`), at most 25 per person in a business, a question at most 500 characters. Making one is the Assistant's Confirm card (`assistant_routine.create`); Pause, Turn on again and Delete are on **Settings** → **Account** under Notifications on the web, and **More** → **Settings** → **Notifications** on the phone (`assistant_routine.update`, `assistant_routine.delete`). The event (`assistant_routine.changed`) says only which kind, never the question.
 - **To check one isn't going out,** look at the job: `select kind, status, run_at, last_error from app.scheduled_jobs where dedupe_key = 'routine:<id>'` (or `'task-due:<task id>'`), then the push job, whose key starts `push:routine:`, `push:alert:` or `push:task-due:`. A push only goes to a phone that's on, with the person's switch for that kind on.
+
+### Tasks reaching whoever has them
+
+The owner, 29 Nov 2026: "do tasks send reminders and alerts to the users? if not they need to". A task is whoever has it, else whoever made it, and only while they still work in the business. Besides the ping at a task's time (above), it reaches them three ways:
+
+- **Someone gives you a task:** the `assigned` push ("Task assigned to you") and, when a person gave it to someone else, an email ("Task for you: …") with what it is, when it's due, who it's about and its notes (`apps/worker/src/reminders/task-assigned-email.ts`, on `task.created` and `task.updated`). Tasks the AI makes from calls and messages push only, since there can be many. The email's switch is on the **Assigned to you** row (`settings.notifications.taskAssignedEmail`, on unless turned off).
+- **8 AM where the business is:** one push to each person with tasks due today or overdue, as the task list groups them: "3 tasks due today · 1 overdue", with the first three by name (`tasks_today`, job `tasks.today` in `apps/worker/src/reminders/tasks-today.ts`, kept waiting by the hourly plan like the morning summary). Under the **Tasks due** switch. Once a day (`workspace.tasks_today_sent` carries the day); a morning missed by more than 4 hours is skipped. Nothing goes to someone with nothing due.
+- **The 7 AM morning summary** lists the person's own tasks due today or overdue under **Your tasks**, whatever their role; an overdue task listed there isn't listed again among the Home items.
+
+To check the 8 AM push: `select status, run_at, last_error from app.scheduled_jobs where dedupe_key = 'tasks-today:<business id>'`, then `select payload from app.events where event_type = 'workspace.tasks_today_sent' and workspace_id = '<business id>' order by created_at desc limit 3`. For an email someone didn't get: `select created_at from app.events where event_type = 'task.assignee_emailed' and entity_id = '<task id>'`.
 
 ### Spreadsheets and reports the Assistant makes
 
@@ -7472,6 +7482,7 @@ What a person asks the Assistant to do on its own (the owner, 25 Nov 2026). Each
 - **What's in each:** Excel keeps money as amounts with a dollar format, dates as dates, a bold header that stays put, a filter on every column, and a bold Total row where asked. Every cell is written as a value, so a customer's name that starts with `=` stays words. The CSV starts with a byte-order mark so Excel reads accents, and puts `'` before anything that would run as a formula. The PDF is Letter paper, turned sideways past 5 columns, with the header on every page and page numbers. It uses the standard PDF fonts, so letters outside Western European ones show as `?`.
 - **Where they're kept:** the attachments bucket under `assistant-files/`, named `<day>_<business>_<person>_<file>.<ext>`, where only the worker's key reaches them. The card carries only the file's key (`<day>_<file>.<ext>`); **Download** asks the worker for a link (`POST /v1/assistant/files/link`, 30 a minute), which checks the person's own business and name are in the path, and gives a link good for 5 minutes that saves the file under its name. The nightly `assistant_staging.clean_up` job removes files past 30 days. An old card's **Download** then says the file is gone and to ask again.
 - **Emailing it:** `emailMe` sends it to the person's own email straight away. `email_file` sends it to anyone else on a Confirm card, from "_business_ via HandsFreeOS", with replies going to the person and a copy to them. A file over 10 MB isn't emailed; the card says to download it instead.
+- **QR codes** (`make_qr_code`, 27 Nov 2026): "a QR code for my quote form" is the same kind of file, a one-page PDF to print with the title over the code, the code big in the middle and the link under it, kept, downloaded and emailed like the rest. It is made only for one of the business's own public pages (`isPublicPagePath`: a form, the booking page, a listing's page or open house sign-in), on the business's own domain once that serves, else ours; a link to any other website, or to a page of the app, is refused. The code is drawn as squares in `apps/worker/src/assistant/files-out/qr.ts`, with the same library and error correction as the Share tab and the phone, so it prints sharp at any size.
 
 ### Expenses and receipts
 
@@ -11104,8 +11115,17 @@ The owner's call on 2026-10-27, replacing applications:
   business, or a business that has, gets none and pays on the first page (**Pay $97**). A code's trial still applies,
   and the longer one wins. To change the length or turn it off, set `trial_days` on the offer (null for none) with a
   migration, and change `freeTrial` in `apps/site/src/content/site.ts` so the website says the same.
-- **Stopping it during the trial** (Settings → Billing & Usage → Stop renewing) charges nothing and gives the spot back
-  when the trial ends.
+- **Stopping it during the trial** (Settings → Billing & Usage → Stop renewing) charges nothing for the plan and gives
+  the spot back when the trial ends.
+- **The usage balance isn't part of the trial** (the owner's call, 2026-11-29). The trial's card becomes the balance's
+  card too, and automatic top-up charges it from the first day, like any business's. Before that, top-ups waited for
+  the trial to end (from 2026-11-21), and a trial with automatic top-up on and a card saved ran down to nothing and
+  couldn't buy a phone number.
+- **Automatic top-up waits for $0 and adds $10** (the owner's call, 2026-11-29; 20261027037900). Every business starts
+  with $5, so the card is charged only once that is used. $10 is the default and the smallest top-up, for Top up now
+  too. Crossing $0 starts the top-up at once (`wallet.empty` runs the same handler as `wallet.low`), and the "balance
+  ran out" email goes only when no top-up is coming, or after the card said no. Texts and AI pause for the few seconds
+  the charge takes; waiting texts send themselves. A phone number still needs $3.50 on the balance before it's bought.
 
 - **On the phone app,** a business that hasn't paid shows "Finish setting up on the web", with no price and no
   link: the App Store and Google Play don't allow selling outside their own payments in an app.

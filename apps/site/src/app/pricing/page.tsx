@@ -44,7 +44,7 @@ export default async function PricingPage() {
       <Container className="py-16 sm:py-20">
         {open.length > 0 ? (
           <SectionHeading
-            sub={`Founding spots are open, first come, first served. Sign up, pick your spot and add a card: nothing is charged until your trial ends. Every feature, one business, as many people as work there: most CRMs charge for every person who logs in, and this one does not. The counts below are live.`}
+            sub={`Founding spots are open, first come, first served. Sign up, pick your spot and add a card: your plan isn’t charged until your trial ends. Every feature, one business, as many people as work there: most CRMs charge for every person who logs in, and this one does not. The counts below are live.`}
             as="h1"
           >
             Try it free for {freeTrial.days} days.
