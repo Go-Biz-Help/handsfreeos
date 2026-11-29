@@ -14,6 +14,8 @@ import { defineQuery } from '../kernel/define';
 import type { QueryContext } from '../kernel/types';
 import { payDayRefusalMessage } from '../commands/billing';
 import { TRIAL_ENDING_DAYS } from '../billing/rules';
+import { planCardName } from '../billing/words';
+import { PLAN_CHARGE_CENTS } from './plan-charge';
 import {
   BillingGetInput,
   BillingGetOutput,
@@ -65,11 +67,7 @@ async function planOf(
           p.current_period_end, p.renewal_stopped_at, p.renewal_problem, p.renewal_failed_at, p.next_retry_at,
           p.more_time_until, p.pay_day_credit_cents, p.pay_day_change_to, p.pay_day_change_cents,
           p.pay_day_change_problem,
-          greatest(p.price_cents
-                   - case when p.discount_cents > 0
-                           and (p.discount_until is null or p.current_period_end < p.discount_until)
-                          then p.discount_cents else 0 end
-                   - p.pay_day_credit_cents, 0) as charge_cents,
+          ${PLAN_CHARGE_CENTS} as charge_cents,
           case when p.trial_ends_at > now() and p.renewal_count = 0 then p.trial_ends_at end as trial_ends_at
         from app.workspace_plans p
         where p.workspace_id = ${workspaceId}::uuid`,
@@ -290,6 +288,146 @@ export const billingPayDayQuote = defineQuery({
 
 // ---------- staff ----------
 
+type StaffPlanRow = {
+  grant_status: string | null;
+  offer_name: string | null;
+  offer_billing: string | null;
+  offer_yearly: boolean | null;
+  price_cents: number;
+  status: string;
+  current_period_end: Date | string | null;
+  trial_ends_at: Date | string | null;
+  renewal_count: number;
+  renewal_stopped_at: Date | string | null;
+  renewal_failed_at: Date | string | null;
+  pay_day_change_to: Date | string | null;
+  pay_day_change_asked_at: Date | string | null;
+  special_cents: number | null;
+  special_payments_left: number;
+  regular_cents: number;
+  code_discount_cents: number;
+  credit_cents: number;
+  charge_cents: number;
+  activated_at: Date | string | null;
+  card_brand: string | null;
+  card_last4: string | null;
+  has_card: boolean;
+};
+
+/** A business's plan as staff change it (20261027037800), and what staff changed on it. */
+async function staffPlanOf(ctx: QueryContext, workspaceId: string) {
+  const [p] = await rows<StaffPlanRow>(
+    ctx.tx,
+    sql`select g.status::text as grant_status, o.name as offer_name, o.billing as offer_billing,
+          o.paid_yearly as offer_yearly, p.price_cents, p.status::text as status, p.current_period_end,
+          p.trial_ends_at, p.renewal_count, p.renewal_stopped_at, p.renewal_failed_at, p.pay_day_change_to,
+          p.pay_day_change_asked_at, p.special_cents, p.special_payments_left,
+          greatest(p.price_cents
+                   - case when p.discount_cents > 0
+                           and (p.discount_until is null or p.current_period_end < p.discount_until)
+                          then p.discount_cents else 0 end, 0) as regular_cents,
+          case when p.discount_cents > 0
+                and (p.discount_until is null or p.current_period_end < p.discount_until)
+               then p.discount_cents else 0 end as code_discount_cents,
+          p.pay_day_credit_cents as credit_cents,
+          ${PLAN_CHARGE_CENTS} as charge_cents, g.activated_at,
+          c.card_brand, c.card_last4, c.id is not null as has_card
+        from app.workspace_plans p
+        left join platform.founding_grants g on g.id = p.grant_id
+        left join platform.founding_offers o on o.id = g.offer_id
+        left join app.plan_cards c on c.workspace_id = p.workspace_id and c.is_default
+        where p.workspace_id = ${workspaceId}::uuid`,
+  );
+  const changes = await rows<{
+    id: string;
+    kind: 'trial_end' | 'pay_day' | 'price' | 'special' | 'billing';
+    before: Record<string, string | number | boolean | null>;
+    after: Record<string, string | number | boolean | null>;
+    note: string;
+    emailed: boolean;
+    changed_by: string | null;
+    created_at: Date | string;
+  }>(
+    ctx.tx,
+    sql`select c.id, c.kind, c.before, c.after, c.note, c.emailed, c.created_at,
+          coalesce(nullif(btrim(u.full_name), ''), u.email::text) as changed_by
+        from platform.plan_changes c
+        left join app.users u on u.id = c.changed_by
+        where c.workspace_id = ${workspaceId}::uuid
+        order by c.created_at desc limit 20`,
+  );
+  const changeList = changes.map((c) => ({
+    id: c.id,
+    kind: c.kind,
+    before: c.before ?? {},
+    after: c.after ?? {},
+    note: c.note,
+    emailed: c.emailed,
+    changedBy: c.changed_by,
+    at: iso(c.created_at)!,
+  }));
+  if (!p) return { plan: null, changes: changeList };
+
+  const every: 'month' | 'year' | null =
+    p.offer_billing === 'monthly' ? 'month' : p.offer_yearly ? 'year' : null;
+  const changeable =
+    p.grant_status === 'active' && !!every && Number(p.price_cents) > 0 && !!p.current_period_end;
+  const inTrial =
+    !!p.trial_ends_at &&
+    new Date(p.trial_ends_at).getTime() > Date.now() &&
+    Number(p.renewal_count) === 0;
+  let switchTo = null;
+  if (changeable) {
+    const other = every === 'year' ? 'month' : 'year';
+    const [o] = await rows<{ name: string; price_cents: number; seat_cap: number; held: number }>(
+      ctx.tx,
+      // The plan billing.staff_switch_billing moves them to.
+      sql`select o.name, o.price_cents, o.seat_cap, private.founding_seats_held(o.id) as held
+          from platform.founding_offers o
+          where o.price_cents > 0
+            and ${other === 'month' ? sql`o.billing = 'monthly'` : sql`o.billing <> 'monthly' and o.paid_yearly`}
+          order by (o.id in ('monthly', 'founding_lifetime')) desc, (o.status = 'open') desc, o.created_at
+          limit 1`,
+    );
+    if (o)
+      switchTo = {
+        every: other,
+        offerName: o.name,
+        priceCents: Number(o.price_cents),
+        spotsLeft: Math.max(0, Number(o.seat_cap) - Number(o.held)),
+      } as const;
+  }
+  return {
+    plan: {
+      offerName: p.offer_name,
+      every,
+      changeable,
+      priceCents: Number(p.price_cents),
+      regularCents: Number(p.regular_cents),
+      codeDiscountCents: Number(p.code_discount_cents),
+      creditCents: Number(p.credit_cents),
+      nextPaymentAt: iso(p.current_period_end),
+      nextChargeCents: Number(p.charge_cents),
+      inTrial,
+      trialEndsAt: inTrial ? iso(p.trial_ends_at) : null,
+      trialStartedAt: inTrial ? iso(p.activated_at) : null,
+      special:
+        Number(p.special_payments_left) > 0
+          ? { cents: Number(p.special_cents ?? 0), paymentsLeft: Number(p.special_payments_left) }
+          : null,
+      renewing: !!p.current_period_end && !p.renewal_stopped_at,
+      pastDue: !!p.renewal_failed_at || p.status !== 'active',
+      payDayBusy:
+        !!p.pay_day_change_to &&
+        !!p.pay_day_change_asked_at &&
+        new Date(p.pay_day_change_asked_at).getTime() > Date.now() - 15 * 60_000,
+      defaultCard: p.has_card ? planCardName({ brand: p.card_brand, last4: p.card_last4 }) : null,
+      switchTo,
+    },
+    changes: changeList,
+  };
+}
+
 export const platformBillingBusiness = defineQuery({
   name: 'platform.billing.business',
   description:
@@ -318,10 +456,13 @@ export const platformBillingBusiness = defineQuery({
           where r.workspace_id = ${input.workspaceId}::uuid
           order by r.created_at desc limit 10`,
     );
+    const { plan, changes } = await staffPlanOf(ctx, input.workspaceId);
     return {
       workspaceId: input.workspaceId,
       owed,
       cardCount: Number(cards?.n ?? 0),
+      plan,
+      changes,
       requests: requests.map((r) => ({
         id: r.id,
         status: r.status,

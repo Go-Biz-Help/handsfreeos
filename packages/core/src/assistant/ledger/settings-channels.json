@@ -10,7 +10,7 @@
     "apps/mobile/src/components/chat-setup/guided-flow.tsx": "79c8e8160836",
     "apps/mobile/src/components/facebook-setup/guided-flow.tsx": "8891842b3961",
     "apps/mobile/src/components/phone-setup/editors.tsx": "bdb1b3374f95",
-    "apps/mobile/src/components/phone-setup/guided-flow.tsx": "7a9d2fa45c64",
+    "apps/mobile/src/components/phone-setup/guided-flow.tsx": "9f9126e487ad",
     "apps/mobile/src/components/phone-setup/number-picker.tsx": "bf53e3c04b02",
     "apps/web/src/app/app/oauth/finish/page.tsx": "32b5c89b1bb7",
     "apps/web/src/app/app/w/[workspaceId]/settings/email/page.tsx": "5d5c6e369088",

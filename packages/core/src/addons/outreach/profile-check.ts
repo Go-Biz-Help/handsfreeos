@@ -24,6 +24,7 @@
  */
 import { z } from 'zod';
 import { quoteData } from '../../knowledge/prompt';
+import { wholeStart } from '../../whole-characters';
 import { noDashes, PLAIN_WRITING } from '../../writing';
 import { NETWORKS, PLATFORM_KEYS, type Platform } from './networks';
 import { offerBlock, type PlaybookOffer } from './playbook-assist';
@@ -1102,10 +1103,12 @@ export const shownUsername = (platform: Platform, value: string): string =>
 
 /** One plain sentence, no long dashes, cut to fit. */
 const sentence = (text: string | null | undefined, most: number): string =>
-  noDashes(text ?? '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, most);
+  wholeStart(
+    noDashes(text ?? '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+    most,
+  );
 
 /** Whether a written name or username has a blank in it to fill in, like "[First name]". */
 export const hasBlank = (text: string): boolean => /\[[^\]]*\]/.test(text);
@@ -1200,7 +1203,7 @@ export function checkedProfileCheck(
   return {
     items,
     bios,
-    aboutDraft: hasAboutOn(platform) ? about.slice(0, ABOUT_DRAFT_MOST) || null : null,
+    aboutDraft: hasAboutOn(platform) ? wholeStart(about, ABOUT_DRAFT_MOST) || null : null,
     ...(platform === 'instagram'
       ? { nameDraft: name.length <= NAME_DRAFT_MOST ? name || null : null }
       : {}),
@@ -1241,9 +1244,7 @@ export function checkedProfileCheck(
           recommendations: read.recommendations,
           recommendNote:
             'recommendNote' in answer
-              ? noDashes(answer.recommendNote ?? '')
-                  .trim()
-                  .slice(0, RECOMMEND_NOTE_MOST) || null
+              ? wholeStart(noDashes(answer.recommendNote ?? '').trim(), RECOMMEND_NOTE_MOST) || null
               : null,
         }
       : {}),
@@ -1280,16 +1281,13 @@ function everyPart(
       out.workDraft = {
         title,
         company,
-        words:
-          noDashes(answer.work.words ?? '')
-            .trim()
-            .slice(0, WORK_WORDS_MOST) || null,
+        words: wholeStart(noDashes(answer.work.words ?? '').trim(), WORK_WORDS_MOST) || null,
       };
   }
   if ('featurePost' in answer && items.featured?.ok === false) {
     const n = answer.featurePost;
     const post = typeof n === 'number' && n >= 1 ? read.posts[n - 1] : undefined;
-    if (post) out.featurePost = post.slice(0, FEATURE_POST_MOST);
+    if (post) out.featurePost = wholeStart(post, FEATURE_POST_MOST);
   }
   if ('ideal' in answer && answer.ideal && items.work?.ok === false) {
     const customer = sentence(answer.ideal.customer, IDEAL_MOST) || null;

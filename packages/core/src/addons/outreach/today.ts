@@ -54,6 +54,7 @@
  * draw it.
  */
 import { z } from 'zod';
+import { wholeStart } from '../../whole-characters';
 import { knowsBlocks, UNANSWERED_ASK, unansweredLine, type DraftKnows } from './knows';
 import { isTimeKind, timesLines, type DraftTimes } from './meeting-times';
 import { videoFits, videoLines, type DraftVideos } from './video-library';
@@ -1567,7 +1568,7 @@ export function draftListsLines(
   const said = listsText(told);
   if (!said) return [];
   return [
-    `<content_lists>\n${quoteData(said.length > DRAFT_LISTS_CHARS ? `${said.slice(0, DRAFT_LISTS_CHARS - 1)}…` : said)}\n</content_lists>`,
+    `<content_lists>\n${quoteData(said.length > DRAFT_LISTS_CHARS ? `${wholeStart(said, DRAFT_LISTS_CHARS - 1)}…` : said)}\n</content_lists>`,
     [
       'Under <content_lists> is what the business wrote about itself: what makes it different, what it offers and what that means for a customer, its customers’ problems, their questions and worries with the business’s own answers, before and after, its story, and the myths in its line of work.',
       inPublic

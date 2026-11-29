@@ -1737,6 +1737,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/billing.staff_set_pay_day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: move the day of a business’s next HandsFreeOS payment to any day from tomorrow to about 13 months out, at the same hour. Nothing is charged or given back for the move; each payment after follows a month or a year on. Not during a free trial (change when it ends instead), nor while a payment has failed. Staff only.
+         * @description Risk level 3. Requires platform.founding.manage. Emits platform.plan_changed.
+         */
+        post: operations["command_billing_staff_set_pay_day"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/billing.staff_set_price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: change the regular price of a business’s HandsFreeOS plan, a month’s or a year’s, whichever it’s billed. It’s charged from its next payment on (a special amount, while it lasts, still comes first). Staff only.
+         * @description Risk level 3. Requires platform.founding.manage. Emits platform.plan_changed.
+         */
+        post: operations["command_billing_staff_set_price"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/billing.staff_set_special": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: charge a business a special amount for its next few HandsFreeOS payments (1 to 24), instead of its regular price and any code’s discount; $0 makes them free. Then the regular price comes back on its own. Null takes a special amount off. Staff only.
+         * @description Risk level 3. Requires platform.founding.manage. Emits platform.plan_changed.
+         */
+        post: operations["command_billing_staff_set_special"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/billing.staff_set_trial_end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: change the day a business’s free trial of HandsFreeOS ends, which is the day of its first payment (at the same hour it was due), or end it now so its first payment is charged within the hour. Only while the trial runs. Staff only.
+         * @description Risk level 3. Requires platform.founding.manage. Emits platform.plan_changed.
+         */
+        post: operations["command_billing_staff_set_trial_end"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/billing.staff_switch_billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: bill a business monthly instead of yearly, or yearly instead of monthly. Its spot moves to that plan at once, but what it has paid for runs out first: the next payment is the new price, for a month or a year. The price is that plan’s own unless staff give another. A code’s discount ends with the switch. Staff only.
+         * @description Risk level 3. Requires platform.founding.manage. Emits platform.plan_changed.
+         */
+        post: operations["command_billing_staff_switch_billing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/bin.empty": {
         parameters: {
             query?: never;
@@ -32411,6 +32511,207 @@ export interface operations {
                         /** Format: uuid */
                         cardId: string;
                         changed: boolean;
+                        /** Format: uuid */
+                        workspaceId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_billing_staff_set_pay_day: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    day: string;
+                    /** @default true */
+                    email?: boolean;
+                    /** @default  */
+                    note?: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        changeId: string;
+                        nextChargeCents: number;
+                        nextPaymentAt: string | null;
+                        /** Format: uuid */
+                        workspaceId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_billing_staff_set_price: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default true */
+                    email?: boolean;
+                    /** @default  */
+                    note?: string;
+                    priceCents: number;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        changeId: string;
+                        nextChargeCents: number;
+                        nextPaymentAt: string | null;
+                        /** Format: uuid */
+                        workspaceId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_billing_staff_set_special: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default true */
+                    email?: boolean;
+                    /** @default  */
+                    note?: string;
+                    special: {
+                        cents: number;
+                        payments: number;
+                    } | null;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        changeId: string;
+                        nextChargeCents: number;
+                        nextPaymentAt: string | null;
+                        /** Format: uuid */
+                        workspaceId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_billing_staff_set_trial_end: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default true */
+                    email?: boolean;
+                    endsOn: string | "now";
+                    /** @default  */
+                    note?: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        changeId: string;
+                        nextChargeCents: number;
+                        nextPaymentAt: string | null;
+                        /** Format: uuid */
+                        workspaceId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_billing_staff_switch_billing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default true */
+                    email?: boolean;
+                    /** @enum {string} */
+                    every: "month" | "year";
+                    /** @default  */
+                    note?: string;
+                    priceCents?: number;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        changeId: string;
+                        nextChargeCents: number;
+                        nextPaymentAt: string | null;
                         /** Format: uuid */
                         workspaceId: string;
                     };
@@ -101200,6 +101501,23 @@ export interface operations {
                 content: {
                     "application/json": {
                         cardCount: number;
+                        changes: {
+                            after: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                            /** Format: date-time */
+                            at: string;
+                            before: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                            changedBy: string | null;
+                            emailed: boolean;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "trial_end" | "pay_day" | "price" | "special" | "billing";
+                            note: string;
+                        }[];
                         owed: {
                             amountCents: number;
                             /** Format: date-time */
@@ -101220,6 +101538,35 @@ export interface operations {
                                 /** @enum {string} */
                                 status: "pending" | "granted" | "declined";
                             } | null;
+                        } | null;
+                        plan: {
+                            changeable: boolean;
+                            codeDiscountCents: number;
+                            creditCents: number;
+                            defaultCard: string | null;
+                            every: ("month" | "year") | null;
+                            inTrial: boolean;
+                            nextChargeCents: number;
+                            nextPaymentAt: string | null;
+                            offerName: string | null;
+                            pastDue: boolean;
+                            payDayBusy: boolean;
+                            priceCents: number;
+                            regularCents: number;
+                            renewing: boolean;
+                            special: {
+                                cents: number;
+                                paymentsLeft: number;
+                            } | null;
+                            switchTo: {
+                                /** @enum {string} */
+                                every: "month" | "year";
+                                offerName: string;
+                                priceCents: number;
+                                spotsLeft: number;
+                            } | null;
+                            trialEndsAt: string | null;
+                            trialStartedAt: string | null;
                         } | null;
                         requests: {
                             answeredAt: string | null;
@@ -111511,7 +111858,6 @@ export interface operations {
                         cardRequested: boolean;
                         escalation: string | null;
                         floorCents: number;
-                        inTrial: boolean;
                         maxTopupCents: number;
                         opened: boolean;
                         overdraftCents: number;

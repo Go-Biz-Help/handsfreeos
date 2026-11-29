@@ -507,6 +507,7 @@ import { partnerPayoutCommands } from './partner-payouts';
 import { subscriptionCommands } from './subscription';
 import { foundingCommands } from './founding';
 import { billingCommands } from './billing';
+import { billingStaffCommands } from './billing-staff';
 import { affiliateCommands } from './affiliates';
 import { walletCommands } from './wallet';
 import { phoneModelCommands } from './phone-model';
@@ -1269,6 +1270,7 @@ export const commands: readonly CommandDef[] = [
   ...walletCommands,
   ...foundingCommands,
   ...billingCommands,
+  ...billingStaffCommands,
   // HandsFreeOS's own affiliate program (20261027014000).
   ...affiliateCommands,
   ...phoneModelCommands,
@@ -1489,6 +1491,7 @@ export * from './inbox-visibility';
 export * from './branded-domain';
 export * from './founding';
 export * from './billing';
+export * from './billing-staff';
 export * from './phone-model';
 export * from './phone-listener';
 export * from './problem-report';

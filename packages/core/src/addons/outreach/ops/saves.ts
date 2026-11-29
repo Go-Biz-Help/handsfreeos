@@ -15,6 +15,7 @@ import { splitName } from '../../../inbox/contact';
 import { requireHuman, userIdOf } from '../../../kernel/actor';
 import { executeCommandWithin } from '../../../kernel/execute';
 import { changeMoment } from '../../../kernel/moment';
+import { wholeStart } from '../../../whole-characters';
 import { addonTimelineLine, defineAddonCommand, defineAddonQuery } from '../../server';
 import { DONT_PITCH_TAG, type FriendState } from '../limits';
 import { Journey, NO_JOURNEY } from '../journey';
@@ -36,7 +37,7 @@ import { journeysOf } from './journey';
 import { ownersOf } from './owners';
 
 const clip = (text: string, most: number) =>
-  text.length > most ? `${text.slice(0, most - 1)}…` : text;
+  text.length > most ? `${wholeStart(text, most - 1)}…` : text;
 
 /** A chat brought in, on a card: its number from its link, or one of its own while it has none (download only). */
 const keptKey = (chat: { id: string; threadKey: string | null }) =>
