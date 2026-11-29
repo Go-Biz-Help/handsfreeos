@@ -695,7 +695,7 @@ export function foundingTrialEndingEmail(input: {
   const subject = `Your HandsFreeOS free trial for ${input.business} ends ${input.ends}`;
   const lines = [
     `Your free trial of HandsFreeOS ends on ${input.ends}. That day we charge ${input.amount} to your card for your first ${input.period} on your ${input.offer} spot, and it renews each ${input.period} from there.`,
-    'Nothing to do if you’re staying. To change the card or stop it renewing, go to Settings → Billing & Usage before then. If you stop it, nothing is charged and your spot goes back when the trial ends.',
+    'Nothing to do if you’re staying. To change the card or stop it renewing, go to Settings → Billing & Usage before then. If you stop it, the plan isn’t charged and your spot goes back when the trial ends.',
   ];
   const text = `${lines.join('\n\n')}\n\nOpen Billing & Usage: ${input.link}`;
   const html = shell(
@@ -764,6 +764,25 @@ export function planMoreTimeEmail(input: {
   const html = shell(
     lines.map((l) => para(escapeHtml(l))).join('') +
       button(input.link, 'Open Billing') +
+      small(`Sent to the owners and admins of ${escapeHtml(input.business)}.`),
+  );
+  return { subject, text, html };
+}
+
+/**
+ * Staff changed the business's plan from its page in Admin, and ticked Email their owners (20261027037800): what
+ * changed and the next payment, in core's words (`staffPlanEmailLines`).
+ */
+export function planChangedByStaffEmail(input: {
+  business: string;
+  lines: readonly string[];
+  link: string;
+}): EmailContent {
+  const subject = `Your HandsFreeOS plan for ${input.business} has changed`;
+  const text = `${input.lines.join('\n\n')}\n\nOpen Billing & Usage: ${input.link}`;
+  const html = shell(
+    input.lines.map((l) => para(escapeHtml(l))).join('') +
+      button(input.link, 'Open Billing & Usage') +
       small(`Sent to the owners and admins of ${escapeHtml(input.business)}.`),
   );
   return { subject, text, html };

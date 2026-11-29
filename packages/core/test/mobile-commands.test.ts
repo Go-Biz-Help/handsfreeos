@@ -462,6 +462,44 @@ describe('command receipts', () => {
     expect(repeat.disposition).toBe('final');
   });
 
+  it('keeps an answer and an event with half an emoji in them, as "�" for the half', async () => {
+    // Social Outreach's Instagram, 29 Nov 2026: a post cut short for its card ended in half of "😂". The database
+    // refused the stored answer, so the command failed every time: "Something went wrong on our side".
+    const post = `${'so we didn’t get him in any clips! 😂'.slice(0, -1)}…`;
+    const cut = defineCommand({
+      name: 'test.cut',
+      description: 'Answers with a post cut short in the middle of an emoji.',
+      risk: 0,
+      input: z.object({ workspaceId: z.uuid() }),
+      output: z.object({ post: z.string() }),
+      permission: 'records.write',
+      scope: (i) => ({ kind: 'workspace', workspaceId: i.workspaceId }),
+      emits: ['test.cut'],
+      offline: 'anytime',
+      async handler(ctx, input) {
+        await ctx.emit({
+          type: 'test.cut',
+          entityType: 'workspace',
+          entityId: input.workspaceId,
+          payload: { post },
+          after: { post },
+        });
+        return { post };
+      },
+    });
+    const commandId = randomUUID();
+    const done = await phone(cut, { workspaceId: wsId }, dale, { commandId });
+    expect(done.output.post).toBe(post);
+    const kept = 'so we didn’t get him in any clips! �…';
+    const [receipt] = await receiptsOf(dale, commandId);
+    expect(receipt!.answer).toEqual({ output: { post: kept }, eventIds: done.eventIds });
+    const [event] = await admin().select().from(events).where(eq(events.id, done.eventIds[0]!));
+    expect(event!.payload).toMatchObject({ post: kept });
+    // A repeat gets the kept answer back.
+    const again = await phone(cut, { workspaceId: wsId }, dale, { commandId });
+    expect(again.output.post).toBe(kept);
+  });
+
   it('refuses a phone command that doesn’t say which one it is and when', async () => {
     const personId = await customer('Nameless');
     await expectHfos(

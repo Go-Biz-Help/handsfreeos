@@ -16,6 +16,7 @@
 import { rows, sql } from '@hfos/db/client';
 import { notePlanPayment } from '../affiliates/earn';
 import { BILLING_WORDS } from '../billing/words';
+import { PLAN_CHARGE_CENTS } from '../queries/plan-charge';
 import { HfosError } from '../errors';
 import { defineCommand } from '../kernel/define';
 import type { CommandContext } from '../kernel/types';
@@ -501,11 +502,7 @@ export const billingAskMoreTime = defineCommand({
     }>(
       ctx.tx,
       sql`select w.name as business,
-            (select greatest(p.price_cents
-                     - case when p.discount_cents > 0
-                             and (p.discount_until is null or p.current_period_end < p.discount_until)
-                            then p.discount_cents else 0 end - p.pay_day_credit_cents, 0)
-               from app.workspace_plans p where p.workspace_id = w.id) as charge_cents,
+            (select ${PLAN_CHARGE_CENTS} from app.workspace_plans p where p.workspace_id = w.id) as charge_cents,
             (select p.renewal_problem from app.workspace_plans p where p.workspace_id = w.id) as problem
           from app.workspaces w where w.id = ${input.workspaceId}::uuid`,
     );

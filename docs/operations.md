@@ -11114,8 +11114,17 @@ The owner's call on 2026-10-27, replacing applications:
   business, or a business that has, gets none and pays on the first page (**Pay $97**). A code's trial still applies,
   and the longer one wins. To change the length or turn it off, set `trial_days` on the offer (null for none) with a
   migration, and change `freeTrial` in `apps/site/src/content/site.ts` so the website says the same.
-- **Stopping it during the trial** (Settings → Billing & Usage → Stop renewing) charges nothing and gives the spot back
-  when the trial ends.
+- **Stopping it during the trial** (Settings → Billing & Usage → Stop renewing) charges nothing for the plan and gives
+  the spot back when the trial ends.
+- **The usage balance isn't part of the trial** (the owner's call, 2026-11-29). The trial's card becomes the balance's
+  card too, and automatic top-up charges it from the first day, like any business's. Before that, top-ups waited for
+  the trial to end (from 2026-11-21), and a trial with automatic top-up on and a card saved ran down to nothing and
+  couldn't buy a phone number.
+- **Automatic top-up waits for $0 and adds $10** (the owner's call, 2026-11-29; 20261027037900). Every business starts
+  with $5, so the card is charged only once that is used. $10 is the default and the smallest top-up, for Top up now
+  too. Crossing $0 starts the top-up at once (`wallet.empty` runs the same handler as `wallet.low`), and the "balance
+  ran out" email goes only when no top-up is coming, or after the card said no. Texts and AI pause for the few seconds
+  the charge takes; waiting texts send themselves. A phone number still needs $3.50 on the balance before it's bought.
 
 - **On the phone app,** a business that hasn't paid shows "Finish setting up on the web", with no price and no
   link: the App Store and Google Play don't allow selling outside their own payments in an app.
@@ -11296,6 +11305,27 @@ RCS's yearly renewal does:
   back** as revoked, "They stopped it renewing", and the seat is free for somebody else.
 - **Each year is charged once,** however often the hourly sweep runs: the charge is keyed on the seat and the
   year it is for.
+- **Staff change a plan (since 20261027037800, the owner's ask of 2026-11-29).** On a business's page in **Admin**
+  → **Businesses**, **Their HandsFreeOS plan** has five changes, for a plan that renews by card (not a free seat):
+  - **Free trial → Change end date** moves the trial's end, and its first payment with it, to another day at the
+    same hour (up to a year out). **End it today** makes the first payment due now; the sweep charges it within the
+    hour. The 3-day reminder email is set again for the new end.
+  - **Next payment → Change date** moves the next payment to any day from tomorrow to about 13 months out.
+    Nothing is charged or given back for the move (unlike the business's own **Change date**). Not during a free
+    trial (move the trial's end instead).
+  - **Regular price → Change price** is charged from the next payment on.
+  - **Special amount → Set one** charges that amount instead of the price (and any code's discount) for the next 1
+    to 24 payments, then the price comes back on its own. $0 makes them free. **Take it off** ends it early.
+  - **Billed → Switch to monthly / yearly** moves the spot to the other plan (Founding Monthly or Founding Customer;
+    a full plan refuses until its cap is raised in **Admin** → **Founding**). What they've paid for runs out first,
+    then they're charged the new price for a month or a year. The price is that plan's own unless you type another.
+    A code's discount ends with the switch.
+
+  Each change asks why (only staff see it) and shows what they'll pay before you save. **Email their owners** is
+  ticked by default (the owner's pick): the owners and admins get "Your HandsFreeOS plan for … has changed", with
+  what changed and their next payment. Every change is listed under **Changes by staff**. None of them is allowed
+  while a payment has failed: give them more time, or wait until it's paid. Only staff who can give founding seats
+  see the panel.
 
 ### Paying for a seat: crediting the ad that brought them
 

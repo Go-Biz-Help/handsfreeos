@@ -18,6 +18,7 @@
  * Browser-safe: the extension, the web, the phone and the worker read these words and shapes.
  */
 import { z } from 'zod';
+import { wholeStart } from '../../whole-characters';
 import { SearchRound } from './goal';
 import { quoteData } from '../../knowledge/prompt';
 import { inNetworkWords, NETWORKS, PLATFORM_KEYS, withArticle, type Platform } from './networks';
@@ -243,7 +244,7 @@ export const GROUP_CHECK_SCHEMA: Record<string, unknown> = {
 const oneLine = (text: string | null, most: number): string | null => {
   const l = (text ?? '').replace(/\s+/g, ' ').trim();
   if (!l) return null;
-  return l.length <= most ? l : `${l.slice(0, most - 1).trimEnd()}…`;
+  return l.length <= most ? l : `${wholeStart(l, most - 1).trimEnd()}…`;
 };
 
 /** What's kept of an answer: the playbook it names (whatever the capitals), and lines cut to fit. */

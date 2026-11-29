@@ -7,21 +7,25 @@
  * database refuses, which is a confusing way to find out.
  */
 import { z } from 'zod';
-import { MAX_AI_DAILY_LIMIT_CENTS, MIN_AI_DAILY_LIMIT_CENTS } from '../money/wallet-words';
+import {
+  MAX_AI_DAILY_LIMIT_CENTS,
+  MIN_AI_DAILY_LIMIT_CENTS,
+  MIN_TOPUP_CENTS,
+} from '../money/wallet-words';
 import { uuid } from './common';
 
 /** Every command here names the business it acts on, as every other workspace command does. */
 const inWorkspace = { workspaceId: uuid };
 
-/** Money a person may type. A dollar is the floor for a top-up; a million is past any honest mistake. */
+/** Money a person may type. $10 is the smallest top-up (`MIN_TOPUP_CENTS`); a million is past any honest mistake. */
 const cents = (min: number, max: number) => z.int().min(min).max(max);
 
 export const WalletSettingsInput = z.strictObject({
   ...inWorkspace,
-  /** Below `floorCents`, the wallet charges the card on file. Off means it simply runs down. */
+  /** At or below `floorCents`, the wallet charges the card on file. Off means it simply runs down. */
   autoTopup: z.boolean().optional(),
   floorCents: cents(0, 100_000_000).optional(),
-  topupCents: cents(500, 100_000_000).optional(),
+  topupCents: cents(MIN_TOPUP_CENTS, 100_000_000).optional(),
   /**
    * How far under zero inbound usage may push the balance before outbound starts degrading. None at `enforce`:
    * the gate reads it as zero there, and `wallet.set_auto_topup` refuses a non-zero one.
@@ -87,7 +91,7 @@ export const WalletRecordCardInput = z.strictObject({
 export const WalletTopUpInput = z.strictObject({
   ...inWorkspace,
   /** What to add. Left out, it is the business's own top-up amount — never an escalated one. */
-  amountCents: cents(500, 100_000_000).optional(),
+  amountCents: cents(MIN_TOPUP_CENTS, 100_000_000).optional(),
 });
 
 export const WalletRechargeOutput = z.strictObject({

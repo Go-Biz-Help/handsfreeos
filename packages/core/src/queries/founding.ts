@@ -20,6 +20,7 @@ import { rows, sql } from '@hfos/db/client';
 import { defineQuery } from '../kernel/define';
 import { HfosError } from '../errors';
 import { codeRefusal, hashClaimToken } from '../commands/founding';
+import { PLAN_PERIOD_CENTS } from './plan-charge';
 import {
   FoundingCheckoutStatusInput,
   FoundingCheckoutStatusOutput,
@@ -336,10 +337,7 @@ export const foundingMine = defineQuery({
       // The next charge is private.founding_charge_cents's sum, read from the row this person may see.
       sql`select p.plan::text as plan, p.status::text as status, p.price_cents, p.grace_ends_at,
             o.name as offer_name, p.current_period_end, p.renewal_stopped_at, p.renewal_problem,
-            greatest(p.price_cents
-                     - case when p.discount_cents > 0
-                             and (p.discount_until is null or p.current_period_end < p.discount_until)
-                            then p.discount_cents else 0 end, 0) as next_charge_cents,
+            ${PLAN_PERIOD_CENTS} as next_charge_cents,
             -- The trial is over when it ends, or once its first charge is paid.
             case when p.trial_ends_at > now() and p.renewal_count = 0 then p.trial_ends_at end as trial_ends_at
           from app.workspace_plans p
