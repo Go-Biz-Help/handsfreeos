@@ -12,7 +12,6 @@
  * Every column is found by its name in the file's header row, past the notes LinkedIn writes above it, so a column
  * moved or added changes nothing. No zod, so the extension takes it as it is (as ./download-read.ts).
  */
-import { wholeStart } from '../../whole-characters';
 import {
   DownloadError,
   nameKey,
@@ -224,20 +223,18 @@ export function ownerOf(text: string): string | null {
 
 /** A message's words as kept: no markup, one space between words, cut to fit. */
 const words = (raw: string): string =>
-  wholeStart(
-    raw
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<[^>]+>/g, '')
-      .replace(/&nbsp;/g, ' ')
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, '’')
-      .replace(/[ \t]+/g, ' ')
-      .trim(),
-    MESSAGE_MOST,
-  );
+  raw
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, '’')
+    .replace(/[ \t]+/g, ' ')
+    .trim()
+    .slice(0, MESSAGE_MOST);
 
 /**
  * Each one-to-one conversation in messages.csv: who with and their profile, the first and latest message, how many,
