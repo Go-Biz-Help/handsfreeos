@@ -2,7 +2,7 @@
  * Postmark over plain HTTPS: sending with the server token (the business's own server's, once it has one), workspace
  * domains and servers with the account token.
  */
-import { createHash } from 'node:crypto';
+import { scryptSync } from 'node:crypto';
 import { INBOUND_MX_HOST, ownershipHost } from '@hfos/core';
 import { cnameInDns, dkimInDns, mxInDns, systemDns, tokenInDns, type DnsLookup } from './dns';
 import { lookUp, lookUpName, systemNameServers } from './hosts';
@@ -145,6 +145,7 @@ export function createPostmark(opts: {
   const getDomain = async (id: string) =>
     stateOf(await call<PostmarkDomain>(account(), 'GET', `/domains/${id}`));
   const hook = opts.eventsHook ?? null;
+  let hookDigest: string | null = null;
   /** The business's server, found by its id at the end of its name (the business's name may have changed). */
   const findSending = async (workspaceId: string): Promise<PostmarkServer | null> => {
     const list = await call<{ Servers: PostmarkServer[] }>(
@@ -323,10 +324,16 @@ export function createPostmark(opts: {
       },
     },
     servers: hook && {
-      hookDigest: createHash('sha256')
-        .update(`${hook.url}\n${hook.user}\n${hook.password}`)
-        .digest('hex')
-        .slice(0, 32),
+      // Kept in the database, so the password goes through a slow key derivation, never a plain hash. Worked out
+      // once, the first time it's asked for.
+      get hookDigest() {
+        hookDigest ??= scryptSync(
+          hook.password,
+          `hfos-postmark-events:${hook.url}\n${hook.user}`,
+          16,
+        ).toString('hex');
+        return hookDigest;
+      },
       async open(workspaceId, businessName) {
         const found = await findSending(workspaceId);
         if (found) return { id: String(found.ID), token: await tokenOf(found) };
