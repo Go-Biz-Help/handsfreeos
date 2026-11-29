@@ -7,7 +7,8 @@
  * Each person sees their own list, the way Home does: a member gets their items plus the ones nobody has taken,
  * an owner or admin gets everything, and approval items only reach the people who can decide them. It goes out
  * once a day per business (`workspace.attention_digest_sent` carries the day and who got it), and someone who
- * turned Morning summary off gets none. A business that turned "Morning brief" off in Settings → Automations sends
+ * turned Morning summary off gets none. Each person's own tasks due today or overdue are listed apart (the owner,
+ * 29 Nov 2026), whatever their role, and an overdue task listed there isn't listed again among the items. A business that turned "Morning brief" off in Settings → Automations sends
  * nobody one; the job keeps its place for the next morning, so turning it back on needs nothing else.
  */
 import { randomUUID } from 'node:crypto';
@@ -19,6 +20,7 @@ import {
   chipsOf,
   chipText,
   clockLabel,
+  dayLabel,
   decidableApprovals,
   FOLLOW_UP_OVERDUE,
   isUrgent,
@@ -29,6 +31,7 @@ import {
   scheduleJob,
   sortChips,
   uuidArray,
+  whenLabel,
   type AttentionItemRow,
   type AttentionKind,
 } from '@hfos/core/server';
@@ -44,6 +47,7 @@ import {
 import { attentionMorningEmail, type MorningItem, type MorningJob } from '../emails/templates';
 import type { JobHandler } from '../jobs';
 import { errorMessage } from '../outbox';
+import { tasksForMorning, type MorningTask } from '../reminders/tasks-today';
 import { tenantOf } from '../services';
 import { recordSystemEvent } from '../system-event';
 import { ATTENTION_JOBS, DIGEST_SEND_AT, digestJobKey } from './constants';
@@ -136,10 +140,14 @@ function isCall(r: AttentionItemRow, endOfTomorrow: number): boolean {
   }
 }
 
-/** What the morning adds to the Action Center's items: today's jobs and follow-ups due later today. */
+/**
+ * What the morning adds to the Action Center's items: today's jobs, follow-ups due later today, and the tasks due
+ * today or overdue.
+ */
 export interface MorningExtras {
   readonly jobs: readonly TodaysJob[];
   readonly followUps: readonly FollowUpDue[];
+  readonly tasks: readonly MorningTask[];
   readonly timeZone: string;
   readonly endOfTomorrow: number;
 }
@@ -156,9 +164,14 @@ function summaryFor(
   extras: MorningExtras,
 ): ReturnType<typeof attentionMorningEmail> | null {
   const everyone = person.role === 'owner' || person.role === 'admin';
+  // Their own tasks, whatever their role: whoever has one, else whoever made it, as its push counts it.
+  const ownTasks = extras.tasks.filter((t) => t.userId === person.id);
+  const listedTasks = new Set(ownTasks.map((t) => t.id));
   const theirs = items.filter(
     (i) =>
       (everyone || i.assigneeUserId === null || i.assigneeUserId === person.id) &&
+      // Listed with their tasks already.
+      !(i.kind === 'overdue_task' && listedTasks.has(i.subjectId)) &&
       (i.kind !== 'ai_approval' || decidable.has(i.subjectId)) &&
       (!i.sealed || (i.customRecordId !== null && seesRecords.has(i.customRecordId))) &&
       // Texting turned down is for the owners and admins, who set texting up.
@@ -183,7 +196,22 @@ function summaryFor(
       chips: [f.nextAction, clockLabel(f.dueAt, extras.timeZone)].filter((c): c is string => !!c),
       link: `${links.home}/leads/${f.leadId}`,
     }));
-  if (theirs.length === 0 && jobs.length === 0 && dueLater.length === 0) return null;
+  const tasks: MorningItem[] = ownTasks.map((t) => {
+    const due = t.dueAt.getTime();
+    return {
+      kind: t.bucket === 'overdue' ? 'Overdue' : 'Due today',
+      title: t.customer ? `${t.title} · ${t.customer}` : t.title,
+      chips:
+        t.bucket === 'overdue'
+          ? [t.allDay ? dayLabel(due, extras.timeZone) : whenLabel(due, extras.timeZone)]
+          : t.allDay
+            ? []
+            : [clockLabel(due, extras.timeZone)],
+      link: `${links.home}/tasks`,
+    };
+  });
+  if (theirs.length === 0 && jobs.length === 0 && dueLater.length === 0 && tasks.length === 0)
+    return null;
   const ranked = rankItems(
     theirs.map((r) => ({ ...scorableOf(r), row: r })),
     now,
@@ -213,6 +241,7 @@ function summaryFor(
     ),
     jobs,
     call: [...calls.map(listed), ...dueLater],
+    tasks,
     urgent: urgent.map(listed),
     rest: rest.map(listed),
     total: ranked.length,
@@ -258,6 +287,7 @@ export const sendAttentionDigest: JobHandler = async (ctx) => {
       extras: {
         jobs: [],
         followUps: [],
+        tasks: [],
         timeZone,
         endOfTomorrow: now,
       } as MorningExtras,
@@ -317,6 +347,7 @@ export const sendAttentionDigest: JobHandler = async (ctx) => {
     const extras: MorningExtras = {
       jobs: await todaysJobs(tx, scope.workspaceId, window),
       followUps: await followUpsDueToday(tx, scope.workspaceId, now, window),
+      tasks: await tasksForMorning(tx, scope, now, timeZone),
       timeZone,
       endOfTomorrow: localInstant(addDays(window.day, 2), '00:00', timeZone),
     };
@@ -330,7 +361,8 @@ export const sendAttentionDigest: JobHandler = async (ctx) => {
     found.people.length === 0 ||
     (found.items.length === 0 &&
       found.extras.jobs.length === 0 &&
-      found.extras.followUps.length === 0)
+      found.extras.followUps.length === 0 &&
+      found.extras.tasks.length === 0)
   )
     return next;
 

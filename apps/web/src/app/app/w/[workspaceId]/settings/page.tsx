@@ -60,6 +60,7 @@ export default async function SettingsPage({
         paymentEmail?: boolean;
         agencyDigest?: boolean;
         addonEmail?: boolean;
+        taskAssignedEmail?: boolean;
       };
     }
   ).notifications;
@@ -115,6 +116,7 @@ export default async function SettingsPage({
                 paymentEmail: notifications?.paymentEmail !== false,
                 agencyDigest: notifications?.agencyDigest !== false,
                 addonEmail: notifications?.addonEmail !== false,
+                taskAssignedEmail: notifications?.taskAssignedEmail !== false,
               },
               push: pushSwitchesOf(me.user.settings),
             }}
