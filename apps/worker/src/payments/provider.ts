@@ -289,6 +289,8 @@ export interface SubscriptionInput {
   readonly intervalCount: number;
   readonly name: string;
   readonly startAt: string | null;
+  /** The same first bill date as the business's own calendar day, for a provider that takes a day (Square). */
+  readonly startOn?: string | null;
   readonly idempotencyKey: string;
   readonly metadata: Readonly<Record<string, string>>;
 }
