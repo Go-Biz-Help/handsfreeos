@@ -170,7 +170,7 @@ export const freeTrial = {
   button: 'Start my 14-day free trial',
   /** Under a spot's price: "14 days free, then $97 a month." */
   then: (spot: FoundingSpotContent) => `14 days free, then ${spot.priceLabel} ${spot.per}.`,
-  line: 'Your first 14 days are free. You add a card when you sign up, and your plan isn’t charged until the trial ends. Stop it before then in Settings and you pay nothing for the plan. The texts, calls and AI you use come out of your balance, which your card tops up when it runs low.',
+  line: 'Your first 14 days are free. You add a card when you sign up, and your plan isn’t charged until the trial ends. Stop it before then in Settings and you pay nothing for the plan. The texts, calls and AI you use come out of your balance: you start with $5, and when it runs out your card adds $10.',
 } as const;
 
 /**

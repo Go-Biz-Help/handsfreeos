@@ -211,7 +211,7 @@ function checkoutWords(c: CheckoutRow): { productName: string; description: stri
     return {
       productName: `HandsFreeOS — ${c.offer_name}: ${c.trial_days} days free`,
       // The plan waits for the trial; the balance doesn't (the owner's call, 29 Nov), so the page says both.
-      description: `Your plan isn’t charged today: ${deal ?? `${c.trial_days} days free`}. This card is charged ${price} when the trial ends, on ${ends}, unless you stop it renewing first in Settings → Billing & Usage. Texts, calls and AI are billed for what you use from the start: this card tops up your balance when it runs low.`,
+      description: `Your plan isn’t charged today: ${deal ?? `${c.trial_days} days free`}. This card is charged ${price} when the trial ends, on ${ends}, unless you stop it renewing first in Settings → Billing & Usage. Texts, calls and AI come out of your balance from the start: when it runs out, this card adds $10.`,
     };
   }
   if (period)

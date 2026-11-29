@@ -20,6 +20,8 @@ import { walletSpeaks } from '../money/wallet-gate';
 import { decodeCursor, encodeCursor } from '../kernel/pagination';
 import {
   DEFAULT_AI_DAILY_LIMIT_CENTS,
+  DEFAULT_FLOOR_CENTS,
+  DEFAULT_TOPUP_CENTS,
   escalationCeilingCents,
   escalationWords,
   ESCALATION_MAX_MULTIPLE,
@@ -156,10 +158,10 @@ export const walletGet = defineQuery({
         opened: false,
         balanceCents: 0,
         autoTopup: true,
-        floorCents: 1000,
-        topupCents: 2500,
+        floorCents: DEFAULT_FLOOR_CENTS,
+        topupCents: DEFAULT_TOPUP_CENTS,
         overdraftCents: 1000,
-        maxTopupCents: 2500 * ESCALATION_MAX_MULTIPLE,
+        maxTopupCents: DEFAULT_TOPUP_CENTS * ESCALATION_MAX_MULTIPLE,
         card: null,
         cardRequested: false,
         suspended: null,

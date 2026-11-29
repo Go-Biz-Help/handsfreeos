@@ -1143,7 +1143,7 @@ describe('automatic top-up of the balance', () => {
     expect(field(p.card, 'Adds each time')).toMatch(/^\$50/);
     expect(p.card.warnings[0]?.kind).toBe('caution');
     expect(warningsOf(p.card)).toMatch(
-      /It charges \$50 to .+ by itself whenever the balance drops below \$20/,
+      /It charges \$50 to .+ by itself whenever the balance gets down to \$20/,
     );
     expect(await wallet()).toMatchObject({ autoTopup: false });
     await p.confirm();

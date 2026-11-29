@@ -78,7 +78,7 @@ describe('the card and the cap', () => {
   });
 
   it('knows the smallest top-up the commands accept', () => {
-    expect(MIN_TOPUP_CENTS).toBe(500);
+    expect(MIN_TOPUP_CENTS).toBe(1000);
   });
 });
 

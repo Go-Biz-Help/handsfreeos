@@ -49287,7 +49287,7 @@
                   },
                   "topupCents": {
                     "type": "integer",
-                    "minimum": 500,
+                    "minimum": 1000,
                     "maximum": 100000000
                   },
                   "overdraftCents": {
@@ -49649,7 +49649,7 @@
                   },
                   "amountCents": {
                     "type": "integer",
-                    "minimum": 500,
+                    "minimum": 1000,
                     "maximum": 100000000
                   }
                 },

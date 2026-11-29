@@ -10,8 +10,15 @@
  */
 import { money } from './format';
 
-/** The smallest top-up the commands accept (`WalletTopUpInput`), so a page can say so before the API does. */
-export const MIN_TOPUP_CENTS = 500;
+/**
+ * The smallest top-up the commands accept (`WalletTopUpInput`), so a page can say so before the API does. $10, and
+ * $10 is also what a new balance adds by default, at $0 (the owner's call, 29 Nov: "they shouldn't get charged until
+ * they are at or below $0 and the minimum top up charge should be $10 and that should be the default").
+ */
+export const MIN_TOPUP_CENTS = 1000;
+/** A new balance's automatic top-up: at $0 or below, add $10 (`app.usage_wallets` defaults, 20261027037600). */
+export const DEFAULT_FLOOR_CENTS = 0;
+export const DEFAULT_TOPUP_CENTS = MIN_TOPUP_CENTS;
 
 /**
  * The daily AI limit (20261027012500): the most a business's AI may be charged in a day, which the business sets
@@ -165,7 +172,7 @@ export const BALANCE_WORDS = {
   autoSwitch: 'Top up automatically',
   autoOn: 'Automatic top-up is on.',
   autoOff: 'Automatic top-up is off.',
-  floorLabel: 'Top up when it drops below',
+  floorLabel: 'Top up when it gets down to',
   amountLabel: 'Add this much',
   saved: 'Saved.',
   save: 'Save',

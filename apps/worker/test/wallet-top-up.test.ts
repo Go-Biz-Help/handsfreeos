@@ -10,16 +10,21 @@
  *   treated as a Date), so a business with auto top-up on and a working card ran down to nothing.
  * - **A top-up that goes through lifts a suspension.** A suspended balance took the money for a Top up now and
  *   still said texts and calls had stopped, and never topped itself up again.
+ * - **A new balance tops up at $0 and adds $10**, the moment a charge takes it there (the owner, 29 Nov: "they
+ *   shouldn't get charged until they are at or below $0 and the minimum top up charge should be $10 and that should
+ *   be the default"). Crossing zero is `wallet.empty`, which used to bring only the email.
  * - **Top-ups close together double in every run, not only the first.** A run was only ever started when there
  *   had never been one, so a business's first run never ended, and every top-up after its first three days was
  *   its own amount (the owner, 23 Nov 2026: "Yes, make it work as designed").
  */
+import { randomUUID } from 'node:crypto';
 import { executeCommand, walletGet, walletSuspend, walletTopUp } from '@hfos/core/server';
 import { asWorker, rows, sql } from '@hfos/db/client';
 import { closeTestDbs, signInTestUser } from '@hfos/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { JobContext } from '../src/jobs';
 import { planWallets, RECHARGE_JOBS, sweepWallet, walletSweepKey } from '../src/money/recharge';
+import { chargeUsage } from '../src/money/wallet';
 import { FAKE_CARDS } from '../src/payments/fake';
 import { systemActor, workerMeta } from '../src/services';
 import { query } from './booking-world';
@@ -84,6 +89,17 @@ afterAll(async () => {
 });
 
 describe('topping up the balance', () => {
+  it('starts a new balance topping up at $0, adding $10', async () => {
+    const [wallet] = await rows<{ floor: number; topup: number; auto: boolean }>(
+      admin(),
+      sql`select floor_cents::int as floor, topup_cents::int as topup, auto_topup as auto
+          from app.usage_wallets where workspace_id = ${w.workspaceId}`,
+    );
+    expect(wallet).toEqual({ floor: 0, topup: 1_000, auto: true });
+    // $10 is the smallest top-up, pressed or automatic.
+    await expect(topUp(900)).rejects.toThrow();
+  });
+
   it('charges the card when somebody presses Top up now, and again the next time', async () => {
     // The $5 every business starts with.
     expect(await balance()).toBe(500);
@@ -258,5 +274,41 @@ describe('topping up the balance', () => {
     // Still the run that began ten hours ago, now at two top-ups.
     expect(await ladder()).toEqual({ step: 1, recharges: 2, startedHoursAgo: 10 });
     expect(await page()).toContain('topped up 2 times in the last three days');
+  });
+
+  it('tops up the moment a charge takes the balance to $0, for its own $10', async () => {
+    const scope = { workspaceId: w.workspaceId, organizationId: w.organizationId };
+    // The new defaults, and no run of top-ups going.
+    await asWorker(on.s.db, scope, (tx) =>
+      tx.execute(sql`update app.usage_wallets set floor_cents = 0, topup_cents = 1_000,
+            auto_topup = true, escalation_step = 0, recharges_in_window = 0, window_started_at = null,
+            last_recharge_at = null, suspended_at = null, suspended_reason = null, paused_until = null,
+            declines_in_row = 0
+          where workspace_id = ${w.workspaceId}`),
+    );
+    const before = charges().length;
+    const deps = { db: on.s.db, log: on.s.wallet.log, mode: 'on' as const };
+    // A charge that leaves a dollar: still above $0, so nothing is charged.
+    await chargeUsage(deps, scope, {
+      parts: [],
+      amountCents: (await balance()) - 100,
+      idempotencyKey: `test-spend-${randomUUID()}`,
+      subject: 'Texts',
+    });
+    await drain(on);
+    expect(await balance()).toBe(100);
+    expect(charges()).toHaveLength(before);
+    // The next one takes it to $0: the card is charged $10 straight away, not at the next hourly sweep.
+    await chargeUsage(deps, scope, {
+      parts: [],
+      amountCents: 100,
+      idempotencyKey: `test-spend-${randomUUID()}`,
+      subject: 'Texts',
+    });
+    await drain(on);
+    expect(charges().slice(before)).toEqual([
+      expect.objectContaining({ amountCents: 1_000, status: 'succeeded' }),
+    ]);
+    expect(await balance()).toBe(1_000);
   });
 });

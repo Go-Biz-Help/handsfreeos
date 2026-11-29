@@ -2735,7 +2735,7 @@ const updateAutoTopup: SettingsConfirmTool = {
       { label: 'Card on file', value: w ? (card ?? 'None yet') : '' },
       ...(w?.opened ? [{ label: 'Balance now', value: money(w.balanceCents) }] : []),
     ];
-    const charges = `charges ${topupCents === undefined ? '' : `${money(topupCents)} `}to ${cardShort ?? 'the card on file'} by itself whenever the balance drops below ${floorCents === undefined ? 'the amount set' : money(floorCents)}`;
+    const charges = `charges ${topupCents === undefined ? '' : `${money(topupCents)} `}to ${cardShort ?? 'the card on file'} by itself whenever the balance gets down to ${floorCents === undefined ? 'the amount set' : money(floorCents)}`;
     return {
       card: billCard(toolCallId, 'update_auto_topup', {
         title: 'Change automatic top-up',

@@ -68,13 +68,13 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>Automatic top-up charges the card you save for it.</strong> It is on unless you
-            turn it off: when the balance falls below the amount you set, we charge your card for
-            the top-up amount you set. If several top-ups are needed in a short period, we raise the
-            amount each time so that it is one larger charge instead of many small ones, up to a cap
-            shown on your Billing &amp; Usage page. That page says whenever a top-up has been raised
-            and why, and{' '}
-            <strong>we email you before charging more than twice your own top-up amount</strong>.
-            Raising your own amount stops it happening. You can turn automatic top-up off, change
+            turn it off: when the balance gets down to the amount you set ($0 unless you change it),
+            we charge your card for the top-up amount you set ($10 unless you change it; never less
+            than $10). If several top-ups are needed in a short period, we raise the amount each
+            time so that it is one larger charge instead of many small ones, up to a cap shown on
+            your Billing &amp; Usage page. That page says whenever a top-up has been raised and why,
+            and <strong>we email you before charging more than twice your own top-up amount</strong>
+            . Raising your own amount stops it happening. You can turn automatic top-up off, change
             either amount, or remove the card, at any time.
           </li>
           <li>
@@ -92,7 +92,7 @@ export default function TermsPage() {
             the trial ends. If you stop it renewing in Settings before the trial ends, the plan
             isn&rsquo;t charged and your spot goes back when the trial ends. The usage balance is
             not part of the trial: from the first day, automatic top-up charges the same card when
-            the balance falls below the amount you set, as described above. There is one free trial
+            the balance gets down to the amount you set, as described above. There is one free trial
             per person and per business; a promotional code may give a longer one.
           </li>
           <li>

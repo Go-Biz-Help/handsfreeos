@@ -14,6 +14,7 @@
 import { z } from 'zod';
 import { isLocalDate } from '../calendar/engine/zoned';
 import { PAYMENT_TERMS } from '../money/settings';
+import { MIN_TOPUP_CENTS } from '../money/wallet-words';
 import { uuid } from '../schemas/common';
 import { define, dollars, text, type AssistantTool } from './tool-kit';
 
@@ -415,7 +416,7 @@ export const billingTools: readonly AssistantTool[] = [
   define({
     name: 'update_auto_topup',
     description:
-      'Automatic top-up of the business’s own HandsFreeOS balance (what texts, calls and AI replies come out of — not money customers pay): turn it on or off, the balance it tops up below, and how much it adds each time. While it is on it charges the card on file by itself. Topping up now is do_wallet_top_up; adding or changing the card is the person’s own to do (settings_help with area usage). Read it first with get_settings (area usage). Nothing is saved until the person says yes on the card.',
+      'Automatic top-up of the business’s own HandsFreeOS balance (what texts, calls and AI replies come out of — not money customers pay): turn it on or off, the balance it tops up at (at or below it), and how much it adds each time. While it is on it charges the card on file by itself. Topping up now is do_wallet_top_up; adding or changing the card is the person’s own to do (settings_help with area usage). Read it first with get_settings (area usage). Nothing is saved until the person says yes on the card.',
     input: z.object({
       on: z.boolean().optional(),
       belowDollars: z
@@ -423,13 +424,13 @@ export const billingTools: readonly AssistantTool[] = [
         .min(0)
         .max(1_000_000)
         .optional()
-        .describe('Top up when the balance drops below this'),
+        .describe('Top up when the balance gets down to this ($0 unless the person changed it)'),
       addDollars: z
         .number()
-        .min(5)
+        .min(MIN_TOPUP_CENTS / 100)
         .max(1_000_000)
         .optional()
-        .describe('How much each top-up adds; at least $5'),
+        .describe('How much each top-up adds; at least $10'),
     }),
     autonomy: 'confirm',
     permission: 'money.manage',

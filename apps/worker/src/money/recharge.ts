@@ -18,6 +18,7 @@ import {
   afterDecline,
   executeCommand,
   nextEscalation,
+  walletNoteCrossing,
   walletRecordRecharge,
   walletStartRecharge,
   walletSuspend,
@@ -338,12 +339,32 @@ export const runRecharge: JobHandler = async (ctx) => {
   }
   // Waiting is written on the wallet rather than left to the job's retries: the job is about one provider
   // call, and a card that said no is not a call that failed.
-  await asWorker(ctx.db, scope, (tx) =>
-    tx.execute(
+  const [after] = await asWorker(ctx.db, scope, (tx) =>
+    rows<{ balance_cents: number | string }>(
+      tx,
       sql`update app.usage_wallets set paused_until = ${new Date(next.at).toISOString()}::timestamptz
-          where workspace_id = ${scope.workspaceId}`,
+          where workspace_id = ${scope.workspaceId} returning balance_cents`,
     ),
   );
+  // At $0 or under, which is where a balance tops up by default, the business is told now: the email that crossing
+  // zero brings waited for this top-up, and it didn't come. Said once, as every crossing is (`wallet-notices.ts`).
+  if (after && Number(after.balance_cents) <= 0) {
+    try {
+      await executeCommand(
+        ctx.db,
+        walletNoteCrossing,
+        { workspaceId: scope.workspaceId, crossed: 'empty' },
+        systemActor(scope),
+        workerMeta(),
+      );
+    } catch (e) {
+      // The decline is written and the retry is set; a warning that could not be queued must not undo either.
+      ctx.log.error(
+        { err: e, workspaceId: scope.workspaceId },
+        'could not say the balance ran out',
+      );
+    }
+  }
 };
 
 /**
