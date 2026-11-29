@@ -125,7 +125,7 @@ export function EmailLookCard({
           >
             brand kit
           </Link>
-          . Emails you write yourself stay plain, like any email.
+          . Emails you write yourself stay plain, like any email, with your own signature below.
         </>
       }
     >

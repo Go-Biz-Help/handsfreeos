@@ -647,6 +647,22 @@ const ROWS = {
     ],
     anchor: 'email-look',
   },
+  // Each person's own, on the emails they write (20261027038000); the Account page has it for those who can't open
+  // this page.
+  'email.signature': {
+    page: 'email',
+    section: null,
+    label: 'Your email signature',
+    words: [
+      'signature',
+      'email signature',
+      'html signature',
+      'sign off',
+      'my signature',
+      'signature at the bottom',
+    ],
+    needs: 'inbox.use',
+  },
 
   // ---- Website chat ----
   'website_chat.who_answers': {

@@ -2,7 +2,14 @@
  * Email content: the HTML for what people typed, and received HTML made safe to show (sanitized here; the
  * browser also renders it in a sandboxed frame with remote images off until someone asks for them).
  */
-import { emailHtml, type EmailBlocksDraw, type EmailBrand } from '@hfos/core';
+import {
+  emailHtml,
+  emailSignatureHtml,
+  withSignatureText,
+  type EmailBlocksDraw,
+  type EmailBrand,
+} from '@hfos/core';
+import { sendableSignature } from '@hfos/core/server';
 import { convert } from 'html-to-text';
 import sanitizeHtml from 'sanitize-html';
 
@@ -19,8 +26,26 @@ export function renderEmailHtml(
   text: string,
   brand?: EmailBrand | null,
   blocks?: EmailBlocksDraw | null,
+  signatureHtml?: string | null,
 ): string {
-  return emailHtml(text, brand, blocks);
+  return emailHtml(text, brand, blocks, signatureHtml);
+}
+
+/**
+ * A queued email's two parts, with the signature it kept (a person's own, on what they wrote): the plain text under a
+ * "-- " line, and the HTML under the words. The kept HTML is cleaned once more here before it goes.
+ */
+export function emailParts(
+  m: { readonly bodyText: string | null; readonly signature?: unknown },
+  brand?: EmailBrand | null,
+  blocks?: EmailBlocksDraw | null,
+): { text: string; html: string } {
+  const body = m.bodyText ?? '';
+  const signature = sendableSignature(m.signature);
+  return {
+    text: withSignatureText(body, signature),
+    html: renderEmailHtml(body, brand, blocks, emailSignatureHtml(signature)),
+  };
 }
 
 const omit = (attribs: Record<string, string>, ...names: string[]) =>

@@ -477,6 +477,11 @@ export const EmailSetupStateOut = z.object({
   aiTeammate: z.object({ name: z.string(), on: z.boolean() }).nullable().default(null),
   /** The website name this business last looked up in the guided setup, before adding it. */
   lookup: EmailDomainLookupOut.nullable().default(null),
+  /**
+   * This person's own email signature here (empty boxes for none), which the guided setup's last question starts
+   * from. Null from an older API.
+   */
+  mySignature: z.object({ text: z.string(), html: z.string() }).nullable().default(null),
   /** Gmail and Outlook mailboxes connected here, and whether each is this person's. */
   mailboxes: z.array(
     z.object({
@@ -902,6 +907,7 @@ export const NO_EMAIL_SETUP: EmailSetupState = {
   addresses: [],
   aiTeammate: null,
   lookup: null,
+  mySignature: null,
   mailboxes: [],
   canManage: true,
 };

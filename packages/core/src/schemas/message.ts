@@ -42,6 +42,11 @@ export const MessageSendInput = z
     emailAddressId: uuid.optional(),
     /** Email: send through a connected Outlook or Gmail mailbox instead of a workspace address. */
     mailboxConnectionId: uuid.optional(),
+    /**
+     * Email a person writes: with their signature (true) or without (false). Left out, it follows their "Add it to
+     * every email I write". Only a person's own signature, and only on what they write.
+     */
+    signature: z.boolean().optional(),
     attachmentFileIds: z.array(uuid).max(10).default([]),
     /** Set by the composer so a double-clicked send lands once. */
     clientId: z.string().trim().min(1).max(64).optional(),
@@ -375,6 +380,8 @@ export const ThreadItem = z.object({
   editedAt: isoDateTime.nullable(),
   /** The customer took it back: nothing of what it said is kept. */
   unsentAt: isoDateTime.nullable(),
+  /** Email a person wrote (20261027038000): the plain text of the signature it went with. */
+  signature: z.object({ text: z.string() }).nullable().optional(),
 });
 export type ThreadItem = z.infer<typeof ThreadItem>;
 export const ConversationThreadInput = ListInput.extend({
@@ -553,4 +560,12 @@ export const EmailComposeOptionsOutput = z.object({
   ),
   /** "Re: …" for a reply in this thread. */
   replySubject: z.string().nullable(),
+  /**
+   * The asker's own email signature (20261027038000), for the composer's Signature button and its preview; null when
+   * they have none. `auto`: the button starts on.
+   */
+  signature: z
+    .object({ text: z.string(), html: z.string(), auto: z.boolean() })
+    .nullable()
+    .optional(),
 });

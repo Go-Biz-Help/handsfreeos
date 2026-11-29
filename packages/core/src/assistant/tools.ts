@@ -2149,6 +2149,12 @@ export const assistantTools = [
         .optional()
         .describe('The address it goes from; leave out for the conversation’s own or the default'),
       cc: z.array(z.email()).max(10).optional().describe('Copies to other people'),
+      signature: z
+        .boolean()
+        .optional()
+        .describe(
+          'Their own email signature on it (true) or left off this one (false), as the composer’s Signature button does; leave out for as they set it',
+        ),
     }),
     autonomy: 'confirm',
     permission: 'inbox.use',

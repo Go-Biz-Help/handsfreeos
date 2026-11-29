@@ -3,12 +3,13 @@
  * under row-level security: the business's addresses, its domains with their records and plans, mailboxes, and who
  * is setting it up. The step's screens, its command and Home's card all read it this way.
  */
-import { asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { rows, sql, type Tx } from '@hfos/db/client';
 import {
   emailAddresses,
   emailDomainLookups,
   emailDomains,
+  emailSignatures,
   mailboxConnections,
 } from '@hfos/db/schema';
 import { loadTeammate } from '../ai-team/load';
@@ -92,6 +93,11 @@ export async function loadEmailSetupState(
     .from(emailDomainLookups)
     .where(eq(emailDomainLookups.workspaceId, workspaceId));
   const teammate = await loadTeammate(tx, workspaceId);
+  // Their own signature, for the last question: row security shows only theirs.
+  const [signature] = await tx
+    .select({ text: emailSignatures.text, html: emailSignatures.html })
+    .from(emailSignatures)
+    .where(and(eq(emailSignatures.workspaceId, workspaceId), eq(emailSignatures.userId, userId)));
 
   const sender = addresses.find((a) => a.isDefault) ?? null;
   const free = addresses.find((a) => !a.emailDomainId && !a.ownerUserId) ?? null;
@@ -178,6 +184,7 @@ export async function loadEmailSetupState(
           lookedAt: iso(lookup.lookedAt)!,
         }
       : null,
+    mySignature: signature ?? { text: '', html: '' },
     mailboxes: mailboxes
       .filter((m) => m.status !== 'disconnected' && m.status !== 'pending')
       .map((m) => ({

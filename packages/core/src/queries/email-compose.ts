@@ -12,6 +12,7 @@ import {
   threadHeaders,
   workspaceAddresses,
 } from '../messaging/email';
+import { loadEmailSignature } from '../messaging/signature-store';
 import { latestConversation } from '../messaging/store';
 import { EmailComposeOptionsInput, EmailComposeOptionsOutput } from '../schemas/message';
 
@@ -103,6 +104,7 @@ export const emailComposeOptions = defineQuery({
         displayName,
       })),
       replySubject: replySubject(thread?.subject),
+      signature: me ? await loadEmailSignature(ctx.tx, workspaceId, me) : null,
     };
   },
 });

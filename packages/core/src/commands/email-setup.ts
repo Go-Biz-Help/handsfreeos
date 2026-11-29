@@ -18,7 +18,7 @@ import { emailAddresses, emailDomainLookups, emailDomains } from '@hfos/db/schem
 import { HfosError } from '../errors';
 import { requireHuman } from '../kernel/actor';
 import { defineCommand } from '../kernel/define';
-import { executeCommandWithin } from '../kernel/execute';
+import { executeCommandWithin, scopeCan } from '../kernel/execute';
 import type { CommandContext } from '../kernel/types';
 import {
   EMAIL_GUIDED_WORDS,
@@ -27,6 +27,7 @@ import {
   emailGuidedPlan,
   emailGuidedProblems,
   emailGuidedSender,
+  emailGuidedSignatureToSave,
   type EmailGuidedAnswers,
 } from '../messaging/email-guided';
 import {
@@ -58,6 +59,7 @@ import {
   EmailSetupSaveOutput,
 } from '../schemas/email-setup';
 import { applyDomainPlan, emailAddressCreate, emailAddressUpdate, emailDomainAdd } from './email';
+import { emailSignatureSave } from './email-signature';
 
 const inWorkspace = (i: { workspaceId: string }) => ({
   kind: 'workspace' as const,
@@ -355,10 +357,24 @@ async function applyGuided(
   if (plan.receive) out.changes.push(`Mail to ${domain} comes here once its records are in`);
 }
 
+/**
+ * The last question: the person's own email signature, saved through its own command when a box is filled. Skipped
+ * or left empty, theirs stays as it was; someone who doesn't work the inbox has none to save.
+ */
+async function saveGuidedSignature(ctx: CommandContext, answers: EmailGuidedAnswers, out: Saved) {
+  const signature = emailGuidedSignatureToSave(answers);
+  if (!signature || !scopeCan(ctx.scope, 'inbox.use')) return;
+  const saved = await executeCommandWithin(ctx, emailSignatureSave, {
+    workspaceId: ctx.scope.workspaceId!,
+    ...signature,
+  });
+  if (saved.output.changed) out.changes.push('Saves your email signature');
+}
+
 export const emailSetupApply = defineCommand({
   name: 'email_setup.apply',
   description:
-    'The guided email setup’s “Set it up”: every answer at once. with free: the free address on mail.handsfreeos.com, renamed and made the one customers hear from now. with domain: the business’s own website name, added when new, with the addresses to make there (addresses: local is the name before the @, reader is me for one only you read or team, aiReads lets the AI teammate read your own), the one customers hear from (sender, an address the team reads), the name customers see (name), and whether its mail comes to HandsFreeOS (receive). Until the name’s DNS records check out, mail goes from the free address; then everything is made on its own. It only adds: an address already set up keeps who reads it, and none is removed.',
+    'The guided email setup’s “Set it up”: every answer at once. with free: the free address on mail.handsfreeos.com, renamed and made the one customers hear from now. with domain: the business’s own website name, added when new, with the addresses to make there (addresses: local is the name before the @, reader is me for one only you read or team, aiReads lets the AI teammate read your own), the one customers hear from (sender, an address the team reads), the name customers see (name), and whether its mail comes to HandsFreeOS (receive). signature is your own email signature (text, html), optional on either path: saved when a box is filled and skipped is false; left out, it stays as it is. Until the name’s DNS records check out, mail goes from the free address; then everything is made on its own. It only adds: an address already set up keeps who reads it, and none is removed.',
   risk: 2,
   input: EmailSetupApplyInput,
   output: EmailSetupApplyOutput,
@@ -384,6 +400,7 @@ export const emailSetupApply = defineCommand({
       );
     const out: Saved = { changes: [], emailDomainId: null };
     await applyGuided(ctx, state, input.email, out);
+    await saveGuidedSignature(ctx, input.email, out);
     const [now] = await ctx.tx
       .select({ address: emailAddresses.address })
       .from(emailAddresses)

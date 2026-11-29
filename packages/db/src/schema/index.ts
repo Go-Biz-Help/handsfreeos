@@ -1795,6 +1795,8 @@ export const messages = app.table('messages', {
    * when it didn't, null when nobody checked (a connected mailbox's mail, older mail, other channels).
    */
   senderVerified: boolean('sender_verified'),
+  /** Email (20261027038000): the signature a person's email went with, as it was then. */
+  signature: jsonb('signature').$type<{ text: string; html: string | null }>(),
 });
 
 /**
@@ -2210,6 +2212,23 @@ export const assistantRoutines = app.table('assistant_routines', {
   pausedAt: ts('paused_at'),
   ...timestamps(),
 });
+
+/**
+ * A person's email signature in one business (20261027038000): plain text, cleaned HTML, and whether it goes on every
+ * email they write. Theirs alone to read and change; leaving the business takes it away.
+ */
+export const emailSignatures = app.table(
+  'email_signatures',
+  {
+    workspaceId: workspaceRef(),
+    userId: ownerRef(),
+    text: text('text').notNull().default(''),
+    html: text('html').notNull().default(''),
+    auto: boolean('auto').notNull().default(true),
+    ...timestamps(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.userId] })],
+);
 
 // ---------- Milestone 5: the calendar (0015-0017) ----------
 export const scheduleOwnerKind = app.enum('schedule_owner_kind', [

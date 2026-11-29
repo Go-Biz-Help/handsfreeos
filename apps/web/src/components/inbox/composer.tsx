@@ -4,6 +4,8 @@ import {
   CHAT_BLOCKED_NOTE,
   checkRich,
   COMPOSER_WORDS,
+  EMAIL_SIGNATURE_WORDS,
+  emailSignatureFilled,
   composerPlaceholder,
   crossChannelCanText,
   crossChannelLine,
@@ -17,6 +19,7 @@ import {
   quietLine as quietLineOf,
   quietQuestion,
   SENT_WORDS,
+  signatureStartsOn,
   sendLabel,
   SOCIAL_CHANNEL_NAMES,
   SOCIAL_MAX_ATTACHMENTS,
@@ -34,6 +37,7 @@ import {
 } from '@hfos/core';
 import {
   AlertTriangle,
+  Check,
   CircleAlert,
   Clock,
   DoorOpen,
@@ -43,6 +47,7 @@ import {
   MessageCircle,
   Moon,
   Paperclip,
+  PenLine,
   Phone,
   RectangleEllipsis,
   Send,
@@ -284,6 +289,8 @@ export function Composer({
   const [cc, setCc] = useState('');
   const [ccOpen, setCcOpen] = useState(false);
   const [fromKey, setFromKey] = useState<string | null>(null);
+  // The Signature button, pressed for this email: null follows "Add it to every email I write".
+  const [signaturePick, setSignaturePick] = useState<boolean | null>(null);
   /** Buttons, a card or a carousel going with the text (0103), while the editor is open. */
   const [rich, setRich] = useState<RichDraft | null>(null);
   /** Making a video link (20261018000300): the button waits for it. */
@@ -391,6 +398,9 @@ export function Composer({
       ]
     : [];
   const from = choices.find((c) => c.key === fromKey) ?? choices[0] ?? null;
+  // Their own email signature (20261027038000): the button shows only when they have one.
+  const hasSignature = email && emailSignatureFilled(opts?.signature);
+  const signatureOn = hasSignature && (signaturePick ?? signatureStartsOn(opts?.signature));
   const subjectValue = subject ?? opts?.replySubject ?? '';
   const socialWords =
     social && target.social
@@ -632,6 +642,7 @@ export function Composer({
             ...(from.mailboxConnectionId
               ? { mailboxConnectionId: from.mailboxConnectionId }
               : { emailAddressId: from.emailAddressId }),
+            ...(hasSignature ? { signature: signatureOn } : {}),
             attachmentFileIds: files.map((f) => f.fileId),
             clientId,
           },
@@ -642,6 +653,7 @@ export function Composer({
       setCc('');
       setCcOpen(false);
       setSubject(null);
+      setSignaturePick(null);
       setOptsNonce((n) => n + 1);
       if (cross) toast.success(SENT_WORDS.emailElsewhere(opts.to ?? ''));
       onSent?.({
@@ -1215,6 +1227,29 @@ export function Composer({
             >
               {askingVideo ? null : <Video className="h-[18px] w-[18px]" strokeWidth={1.5} />}
             </Button>
+          ) : null}
+          {hasSignature ? (
+            <button
+              type="button"
+              aria-pressed={signatureOn}
+              title={signatureOn ? EMAIL_SIGNATURE_WORDS.chipOn : EMAIL_SIGNATURE_WORDS.chipOff}
+              disabled={off}
+              onClick={() => setSignaturePick(!signatureOn)}
+              data-testid="composer-signature"
+              className={cn(
+                'ml-0.5 inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+                signatureOn
+                  ? 'border-[color-mix(in_oklab,var(--accent)_35%,var(--border))] bg-accent-soft text-accent-text'
+                  : 'border-border-strong text-text-2 hover:bg-card-2 hover:text-text',
+              )}
+            >
+              {signatureOn ? (
+                <Check className="h-3.5 w-3.5" strokeWidth={1.75} />
+              ) : (
+                <PenLine className="h-3.5 w-3.5" strokeWidth={1.75} />
+              )}
+              {EMAIL_SIGNATURE_WORDS.chip}
+            </button>
           ) : null}
           {variant === 'desktop' ? (
             <span className="hidden pl-0.5 text-xs text-text-3 lg:inline">

@@ -6024,6 +6024,9 @@
             "type": "string",
             "format": "uuid"
           },
+          "signature": {
+            "type": "boolean"
+          },
           "attachmentFileIds": {
             "default": [],
             "maxItems": 10,
@@ -18344,6 +18347,18 @@
             "format": "uuid"
           },
           "personId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["workspaceId"]
+      }
+    },
+    "email_signature.get": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
             "type": "string",
             "format": "uuid"
           }

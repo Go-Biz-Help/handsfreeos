@@ -840,6 +840,18 @@ interface ComposeOptions {
     provider: 'microsoft' | 'google';
     accountEmail: string | null;
   }[];
+  /** The asker's own email signature here, when they have one (core's messaging/signature.ts). */
+  signature?: { text: string; html: string; auto: boolean } | null;
+}
+
+/**
+ * Whether the email goes with the asker's signature: as they asked for this one (`signature`), else as they set it.
+ * Null when they have none, so the card says nothing of it.
+ */
+function signatureChoice(opts: ComposeOptions, asked: unknown): boolean | null {
+  const s = opts.signature;
+  if (!s || (!s.text.trim() && !s.html.trim())) return null;
+  return typeof asked === 'boolean' ? asked : s.auto;
 }
 
 const MAILBOX_WORDS = { google: 'Gmail', microsoft: 'Outlook' } as const;
@@ -954,6 +966,16 @@ const sendEmail: ConfirmTool = {
           },
           ...(e.cc.length ? [{ label: 'Cc', value: e.cc.join(', ') }] : []),
           { label: 'Subject', value: String(args['subject']) },
+          ...(signatureChoice(e.opts, args['signature']) === null
+            ? []
+            : [
+                {
+                  label: 'Signature',
+                  value: signatureChoice(e.opts, args['signature'])
+                    ? 'Yours, at the bottom'
+                    : 'Left off this one',
+                },
+              ]),
         ],
         body: String(args['body']),
         stageFrom: null,
@@ -980,6 +1002,7 @@ const sendEmail: ConfirmTool = {
         ? { mailboxConnectionId: e.chosen.mailboxConnectionId }
         : {}),
       ...(e.cc.length ? { cc: e.cc } : {}),
+      ...(typeof args['signature'] === 'boolean' ? { signature: args['signature'] } : {}),
       clientId: clientId(extra.toolCallId),
     });
     return {

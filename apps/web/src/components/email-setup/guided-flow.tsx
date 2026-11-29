@@ -1,7 +1,8 @@
 'use client';
 /**
  * The guided email setup on the web (the owner, 22 Nov 2026): five questions on a page of their own (which email,
- * the addresses, who reads each one, the one customers hear from, where the mail arrives), then Check it over, where
+ * the addresses, who reads each one, the one customers hear from, where the mail arrives), and an optional sixth, the
+ * person's own email signature (29 Nov 2026; a free address asks only the first and that one), then Check it over, where
  * Set it up does everything at once (email_setup.apply). Nothing changes before that. Every answer is saved as it is
  * given (guided_setup.save_draft), so leaving and coming back opens on the same question with the same answers.
  *
@@ -14,11 +15,13 @@
 import {
   EMAIL_GUIDED_WORDS as W,
   EMAIL_PLAN_ADDRESSES_MAX,
+  EMAIL_SIGNATURE_WORDS as SW,
   EmailSetupApplyOutput,
   EmailSetupGetOutput,
   emailGuidedAnswersFrom,
   emailGuidedDnsLabel,
   emailGuidedDomain,
+  emailGuidedDraftOf,
   emailGuidedFirstProblemScreen,
   emailGuidedFound,
   emailGuidedIdeas,
@@ -34,6 +37,8 @@ import {
   emailGuidedRows,
   emailGuidedScreensFor,
   emailGuidedSender,
+  emailGuidedSignatureLine,
+  emailGuidedSignatureToSave,
   emailGuidedSoFar,
   emailGuidedStep,
   emailSetupDomainOf,
@@ -70,6 +75,7 @@ import { Switch } from '@/components/ui/switch';
 import { ApiError, apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { useLiveVersion } from '@/lib/realtime/live-provider';
 import { cn } from '@/lib/utils';
+import { SignatureFields } from '@/components/settings/email-signature';
 import { EmailGuidedDone, EmailGuidedLast } from './guided-last';
 
 const LIVE = ['email_domain', 'email_address'];
@@ -195,10 +201,12 @@ export function EmailGuidedFlow({
     workspaceId,
     'email',
     view === 'questions' && (touched || first.kept)
-      ? { ...answers, at: screen, by: state.myUserId }
+      ? emailGuidedDraftOf({ ...answers, at: screen, by: state.myUserId })
       : null,
     { hadDraft: !!first.kept },
   );
+  /** The signature question's HTML box, open once they say they have one (or one is there already). */
+  const [htmlOpen, setHtmlOpen] = useState(() => !!(first.kept ?? first.start).signature?.html);
 
   const set = (patch: Partial<EmailGuidedAnswers>) => {
     setAnswers((now) => ({ ...now, ...patch }));
@@ -268,14 +276,30 @@ export function EmailGuidedFlow({
       setProblems(byPath(wrong));
       return;
     }
+    // Past the signature with nothing typed: "None" on the side, not a question still to come.
+    if (screen === 'signature' && !answers.signature)
+      set({ signature: { text: '', html: '', skipped: false } });
+    onward();
+  }
+  /** The optional question's Skip this: their signature stays as it is, whatever is typed. */
+  function skipSignature() {
+    const signature = {
+      text: answers.signature?.text ?? '',
+      html: answers.signature?.html ?? '',
+      skipped: true,
+    };
+    set({ signature });
+    onward({ ...answers, signature });
+  }
+  function onward(now: EmailGuidedAnswers = answers) {
     if (returnTo) {
       setReturnTo(null);
       // A changed answer can leave an earlier question wanting (a name change drops the address customers hear
       // from): that one comes first, then Check it over.
-      go(emailGuidedFirstProblemScreen(answers, state) ?? 'review');
+      go(emailGuidedFirstProblemScreen(now, state) ?? 'review');
       return;
     }
-    const after = emailGuidedStep(screen, answers, 1);
+    const after = emailGuidedStep(screen, now, 1);
     if (after) go(after);
   }
   const back = () => {
@@ -833,6 +857,45 @@ export function EmailGuidedFlow({
       );
     }
 
+    case 'signature': {
+      const sig = answers.signature ?? { text: '', html: '', skipped: false };
+      return page(
+        <GuidedCard
+          screen={screen}
+          testId="email-guided"
+          kicker={`${q ? G.question(q.n, q.of) : W.reviewKicker} · ${SW.guidedKicker}`}
+          title={SW.guidedQuestion}
+          hint={SW.guidedAbout}
+          banner={banner}
+          steps={steps}
+          stepsTitle={W.soFar}
+          footer={
+            <GuidedFooter
+              onBack={i > 0 ? back : undefined}
+              onNext={next}
+              busy={busy}
+              error={error}
+              testId="email-guided"
+              skip={{ label: SW.skip, onSkip: skipSignature }}
+              nextLabel={G.checkItOver}
+            />
+          }
+        >
+          <SignatureFields
+            draft={sig}
+            onChange={(d) => set({ signature: { text: d.text, html: d.html, skipped: false } })}
+            htmlSwitch={{ on: htmlOpen, onChange: setHtmlOpen }}
+            stacked
+            testIdPrefix="email-guided-signature"
+            problems={{
+              text: problems['email.signature.text'],
+              html: problems['email.signature.html'],
+            }}
+          />
+        </GuidedCard>,
+      );
+    }
+
     case 'review': {
       const own = answers.with === 'domain';
       const d = own ? emailSetupDomainOf(state, { domain }) : null;
@@ -928,6 +991,12 @@ export function EmailGuidedFlow({
                 ) : null}
               </ReviewRow>
             ) : null}
+            <ReviewRow label={SW.sideLabel} action={change('signature')} testId="signature">
+              <div>{emailGuidedSignatureLine(answers) ?? SW.sideNone}</div>
+              {emailGuidedSignatureToSave(answers) ? (
+                <div className="text-[13px] text-text-2">{SW.reviewSaved}</div>
+              ) : null}
+            </ReviewRow>
             <ReviewRow label={W.nameLabel} action={null} testId="name" htmlFor="email-guided-name">
               <Input
                 id="email-guided-name"

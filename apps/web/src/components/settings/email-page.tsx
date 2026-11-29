@@ -10,6 +10,7 @@ import { PersonDialog } from '@/components/crm/person-dialog';
 import { RecordPicker, type PickedRecord } from '@/components/crm/record-picker';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { CopyField } from '@/components/ui/copy-field';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
@@ -27,9 +28,10 @@ import { publicEnv } from '@/lib/env';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
 import { cn } from '@/lib/utils';
 import { GoogleLogo, MicrosoftLogo, providerName } from './provider-logos';
-import { SettingAnchor } from './setting-anchor';
+import { SettingAnchor, settingAttrs } from './setting-anchor';
 import { run, Section, YourAddresses, type Person } from './email-addresses';
 import { EmailLookCard } from './email-look';
+import { EmailSignatureCard } from './email-signature';
 
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -1054,9 +1056,12 @@ export function EmailPage({
   mailboxResult,
   look,
   canChangeLook,
+  signature,
 }: {
   workspaceId: string;
   status: EmailSetupStatus;
+  /** The person's own email signature here: theirs alone, on the emails they write. */
+  signature: { text: string; html: string; auto: boolean; saved: boolean };
   /** The brand kit, which holds how emails look (design tools, part 5). */
   look: BusinessLook;
   canChangeLook: boolean;
@@ -1156,6 +1161,9 @@ export function EmailPage({
         canChange={canChangeLook}
         onChanged={refresh}
       />
+      <Card className="p-6" {...settingAttrs('email.signature')}>
+        <EmailSignatureCard workspaceId={workspaceId} initial={signature} />
+      </Card>
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         <div className="flex flex-col gap-5">
           <Mailboxes workspaceId={workspaceId} mailboxes={status.mailboxes} onChanged={refresh} />

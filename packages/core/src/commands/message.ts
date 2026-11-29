@@ -57,6 +57,7 @@ import {
   threadHeaders,
   workspaceAddresses,
 } from '../messaging/email';
+import { loadEmailSignature, messageSignatureOf } from '../messaging/signature-store';
 import { claimOnReply } from '../messaging/handling';
 import { personWroteIn } from '../messaging/hands';
 import {
@@ -886,6 +887,12 @@ async function sendEmail(ctx: CommandContext, input: z.infer<typeof MessageSendI
       )[0]?.name,
     });
   const media = await emailAttachments(ctx, input.attachmentFileIds);
+  // A person's own signature on what they write (messaging/signature.ts): as they set it, or as they asked for this one.
+  // Never the system's, a workflow's or the AI teammate's (`me` is only a person), and never a campaign's.
+  const mySignature =
+    me && !input.campaignRecipientId ? await loadEmailSignature(ctx.tx, workspaceId, me) : null;
+  const signature =
+    mySignature && (input.signature ?? mySignature.auto) ? messageSignatureOf(mySignature) : null;
   const messageId = randomUUID();
   const now = new Date();
   const header = newMessageIdHeader(from.domain);
@@ -959,6 +966,7 @@ async function sendEmail(ctx: CommandContext, input: z.infer<typeof MessageSendI
     occurredAt: now,
     activityId,
     campaignRecipientId: input.campaignRecipientId ?? null,
+    signature,
   });
   if (input.sealedParts.length)
     await ctx.tx.insert(messageSealedParts).values(

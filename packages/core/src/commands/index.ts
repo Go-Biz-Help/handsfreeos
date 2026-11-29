@@ -223,6 +223,7 @@ import {
   mailboxResync,
 } from './email';
 import { emailReceive, emailSuppressionRecord } from './email-inbound';
+import { emailSignatureSave } from './email-signature';
 import {
   emailDomainSendSteps,
   emailSetupApply,
@@ -677,6 +678,7 @@ export {
   emailAddressRemove,
   emailAddressSetAiReads,
   emailAddressUpdate,
+  emailSignatureSave,
   emailClaimUnmatched,
   emailDismissUnmatched,
   emailDomainAdd,
@@ -984,6 +986,8 @@ export const commands: readonly CommandDef[] = [
   emailAddressRemove,
   emailAddressSetAiReads,
   emailAddressUpdate,
+  // Each person's own email signature (20261027038000).
+  emailSignatureSave,
   // The business email step: onboarding's "Your business email", and Home's card.
   emailSetupSave,
   emailDomainSendSteps,

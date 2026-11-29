@@ -352,6 +352,12 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   'rcs_sender.connect': {},
   // ---- Settings → Email ----
   'mailbox.disconnect': {},
+  // Each person's own email signature (29 Nov 2026): Settings → Email, and the Account page for those who can't open
+  // it. Theirs alone, so the Assistant sets only the asker's.
+  'email_signature.save': {
+    about:
+      'Only the asker’s own signature. text is the plain text one, html the HTML one (as pasted from a signature maker; it’s cleaned of anything email can’t carry safely), both empty takes it off; give both as they should end up, so read_email_signature_get first to keep the one not being changed. auto true puts it on every email they write; left out keeps what it was.',
+  },
   // The guided email setup (22 Nov 2026): Settings → Email's Set it up, and Home's card. Its first question looks the
   // website name up, and its last screen carries the answers out.
   'email_setup.look_up': {
@@ -360,7 +366,7 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   },
   'email_setup.apply': {
     about:
-      'Pass email whole: read_email_setup_get’s guided, with what changes. with is domain or free; domain is the website name, or freeLocal the name before @ on the free address; name is the name customers see; addresses are the new ones (local, the name before @; reader, me for only the person asking or team; aiReads, true to let the AI teammate read the person’s own); sender is the local of the address customers hear from, which the team must read; receive is true for mail to the website name to arrive in HandsFreeOS, false to keep it where it goes today. It only adds: an address already set up is changed with manage_email_settings.',
+      'Pass email whole: read_email_setup_get’s guided, with what changes. with is domain or free; domain is the website name, or freeLocal the name before @ on the free address; name is the name customers see; addresses are the new ones (local, the name before @; reader, me for only the person asking or team; aiReads, true to let the AI teammate read the person’s own); sender is the local of the address customers hear from, which the team must read; receive is true for mail to the website name to arrive in HandsFreeOS, false to keep it where it goes today; signature (optional) is the asker’s own email signature, text and html, saved with the rest (skipped true or null leaves theirs as it is). It only adds: an address already set up is changed with manage_email_settings.',
     warning:
       'This adds the website name and its addresses, which are made once its records are found; booking emails move to the address customers hear from then. Mail arrives here only after the mail record is changed where the website name is looked after.',
   },
@@ -980,6 +986,11 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
   'email.sender_rules': [{ tool: 'do_email_sender_rule_remove', field: 'address' }],
   // How your emails look (design tools, part 5): kept in the brand kit, so look.set changes it.
   'email.look': [{ tool: 'do_look_set', field: 'email' }],
+  'email.signature': [
+    { tool: 'do_email_signature_save', field: 'text' },
+    { tool: 'do_email_signature_save', field: 'html' },
+    { tool: 'do_email_signature_save', field: 'auto' },
+  ],
   // Settings → Website chat, and each chat in Forms → Website chats, changed as its screen does.
   'website_chat.who_answers': [{ tool: 'manage_website_chat', field: 'answeredByAi' }],
   'website_chat.daily_limit': [{ tool: 'manage_website_chat', field: 'dailyCap' }],

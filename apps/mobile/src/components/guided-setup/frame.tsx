@@ -341,6 +341,7 @@ export function GuidedFooter({
   busy = false,
   error,
   testID = 'guided',
+  skip,
 }: {
   onBack?: (() => void) | undefined;
   onNext: () => void;
@@ -348,6 +349,8 @@ export function GuidedFooter({
   busy?: boolean;
   error?: string | null | undefined;
   testID?: string;
+  /** An optional question's way past it, between Back and Next: "Skip this". */
+  skip?: { readonly label: string; readonly onSkip: () => void } | undefined;
 }) {
   return (
     <>
@@ -362,6 +365,11 @@ export function GuidedFooter({
             testID={`${testID}-back`}
           >
             {W.back}
+          </Button>
+        ) : null}
+        {skip ? (
+          <Button variant="ghost" onPress={skip.onSkip} disabled={busy} testID={`${testID}-skip`}>
+            {skip.label}
           </Button>
         ) : null}
         <Button className="flex-1" onPress={onNext} loading={busy} testID={`${testID}-next`}>

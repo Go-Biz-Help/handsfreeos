@@ -8,6 +8,9 @@
  *
  * What the questions never do: change an address that is already set up. Who reads an existing address, and
  * removing one, stay in Settings → Email, where its own person is asked. The questions add.
+ *
+ * The last question, the person's own email signature (signature.ts, 29 Nov 2026), is optional: Skip this leaves
+ * theirs as it is, and Set it up saves one only when a box is filled.
  */
 import { z } from 'zod';
 import {
@@ -42,16 +45,28 @@ import {
   type EmailSetupState,
   type MailHost,
 } from './email-setup';
+import {
+  EMAIL_SIGNATURE_HTML_MAX,
+  EMAIL_SIGNATURE_WORDS,
+  EmailSignatureHtml,
+  EmailSignatureText,
+  emailSignatureFilled,
+  emailSignatureKindWords,
+} from './signature';
 
 // ---------- the answers ----------
 
-/** The screens, in order. With a free address only the first and the last are asked. */
+/**
+ * The screens, in order. With a free address only the first, the signature and Check it over are asked. The signature
+ * is optional on either path.
+ */
 export const EMAIL_GUIDED_SCREENS = [
   'which',
   'addresses',
   'readers',
   'sender',
   'receive',
+  'signature',
   'review',
 ] as const;
 export type EmailGuidedScreen = (typeof EMAIL_GUIDED_SCREENS)[number];
@@ -72,6 +87,18 @@ export const EmailGuidedAddress = z.object({
 export type EmailGuidedAddress = z.infer<typeof EmailGuidedAddress>;
 
 /**
+ * The last question's answer: the person's own email signature, as typed and pasted. Kept loose like the rest (the
+ * screen checks the lengths), so a long one never loses the other answers.
+ */
+export const EmailGuidedSignature = z.object({
+  text: z.string().max(10_000).default(''),
+  html: z.string().max(EMAIL_SIGNATURE_HTML_MAX).default(''),
+  /** They pressed Skip this: Set it up leaves their signature as it is. */
+  skipped: z.boolean().default(false),
+});
+export type EmailGuidedSignature = z.infer<typeof EmailGuidedSignature>;
+
+/**
  * The answers so far, as typed. Loose on purpose: they're saved while someone is part way through and read
  * forgivingly, so each screen checks its own (`emailGuidedProblems`) before Next.
  */
@@ -90,6 +117,8 @@ export const EmailGuidedAnswers = z.object({
   sender: z.string().max(300).default(''),
   /** Read the mail in HandsFreeOS (true) or keep it where it is (false); null until picked. */
   receive: z.boolean().nullable().default(null),
+  /** Their own email signature; null until the question is reached (or they had none to start from). */
+  signature: EmailGuidedSignature.nullable().default(null),
   /** The screen they were on, so coming back starts there. */
   at: z.enum(EMAIL_GUIDED_SCREENS).default('which'),
   /** Who is answering: "Only me" means them. */
@@ -138,11 +167,33 @@ export function emailGuidedLookupName(
   return r.success && !isConsumerMailDomain(r.data) && !isHandsFreeOsDomain(r.data) ? r.data : null;
 }
 
-/** The screens these answers go through: all six on the business's own website name, two with a free address. */
+/** The screens these answers go through: all seven on the business's own website name, three with a free address. */
 export const emailGuidedScreensFor = (
   answers: Pick<EmailGuidedAnswers, 'with'>,
 ): readonly EmailGuidedScreen[] =>
-  answers.with === 'free' ? (['which', 'review'] as const) : EMAIL_GUIDED_SCREENS;
+  answers.with === 'free' ? (['which', 'signature', 'review'] as const) : EMAIL_GUIDED_SCREENS;
+
+/** The signature Set it up saves: one with a box filled, unless they skipped it. Null leaves theirs as it is. */
+export function emailGuidedSignatureToSave(
+  answers: Pick<EmailGuidedAnswers, 'signature'>,
+): { readonly text: string; readonly html: string } | null {
+  const s = answers.signature;
+  if (!s || s.skipped || !emailSignatureFilled(s)) return null;
+  return { text: s.text, html: s.html };
+}
+
+/** The longest answers a saved draft holds (guided_setup.save_draft takes 30,000 characters), with room to spare. */
+export const EMAIL_GUIDED_DRAFT_MAX = 28_000;
+
+/**
+ * The answers as a saved draft keeps them. A long HTML signature (a signature maker's runs long) stays on the screen
+ * until Set it up instead, so the rest still save.
+ */
+export function emailGuidedDraftOf<T extends Pick<EmailGuidedAnswers, 'signature'>>(answers: T): T {
+  if (!answers.signature?.html || JSON.stringify(answers).length <= EMAIL_GUIDED_DRAFT_MAX)
+    return answers;
+  return { ...answers, signature: { ...answers.signature, html: '' } };
+}
 
 /** "Question 3 of 5": which question a screen is; null for Check it over. */
 export function emailGuidedQuestionOf(
@@ -370,6 +421,7 @@ export function emailGuidedProblems(
       else if (isHandsFreeOsDomain(r.data)) add('email.domain', W.ourDomain);
     }
   }
+  if (screen === 'signature' || all) signatureProblems(answers, add);
   if (answers.with !== 'domain') {
     if (all) nameProblem(answers, add);
     return out;
@@ -403,6 +455,19 @@ export function emailGuidedProblems(
   return out;
 }
 
+/** A signature too long to keep. Skipped, it's never checked: nothing of it is saved. */
+function signatureProblems(
+  answers: EmailGuidedAnswers,
+  add: (path: string, message: string) => void,
+) {
+  const s = answers.signature;
+  if (!s || s.skipped) return;
+  const text = EmailSignatureText.safeParse(s.text);
+  if (!text.success) add('email.signature.text', text.error.issues[0]!.message);
+  const html = EmailSignatureHtml.safeParse(s.html);
+  if (!html.success) add('email.signature.html', html.error.issues[0]!.message);
+}
+
 function nameProblem(answers: EmailGuidedAnswers, add: (path: string, message: string) => void) {
   const name = answers.name.trim();
   if (!name) add('email.name', W.nameMissing);
@@ -432,7 +497,12 @@ export function startingEmailGuidedAnswers(state: EmailSetupState): EmailGuidedA
       ? state.free.localPart
       : freeLocalPartFor(state.businessName);
   const name = (state.sender?.displayName || state.businessName).trim().slice(0, 120);
-  const base = { freeLocal, name, by: state.myUserId };
+  // The signature they already have, so the last question shows it.
+  const signature =
+    state.mySignature && emailSignatureFilled(state.mySignature)
+      ? { text: state.mySignature.text, html: state.mySignature.html }
+      : null;
+  const base = { freeLocal, name, by: state.myUserId, signature };
   const pending = state.domains.find((d) => d.status !== 'verified' && d.plan.team) ?? null;
   if (pending?.plan.team) {
     const planned = [
@@ -820,6 +890,7 @@ export function emailGuidedSoFar(
   answers: EmailGuidedAnswers,
   state: GuidedState,
 ): Readonly<Record<Exclude<EmailGuidedScreen, 'review'>, readonly string[] | null>> {
+  const signature = emailGuidedSignatureLine(answers);
   if (answers.with !== 'domain')
     return {
       which: answers.with === 'free' ? [W.soFarFree] : null,
@@ -827,6 +898,7 @@ export function emailGuidedSoFar(
       readers: null,
       sender: null,
       receive: null,
+      signature: signature ? [signature] : null,
     };
   const domain = emailGuidedDomain(answers.domain);
   const rows = emailGuidedRows(answers, state);
@@ -842,7 +914,17 @@ export function emailGuidedSoFar(
       receive.value === null
         ? null
         : [receive.value ? 'HandsFreeOS' : where ? `Stays at ${where}` : 'Stays where it is'],
+    signature: signature ? [signature] : null,
   };
+}
+
+/** The signature's answer, as "Your email so far" and Check it over say it; null before the question. */
+export function emailGuidedSignatureLine(
+  answers: Pick<EmailGuidedAnswers, 'signature'>,
+): string | null {
+  const s = answers.signature;
+  if (!s) return null;
+  return s.skipped ? EMAIL_SIGNATURE_WORDS.sideSkipped : emailSignatureKindWords(s);
 }
 
 // ---------- words ----------
@@ -859,6 +941,7 @@ export const EMAIL_GUIDED_WORDS = {
     readers: 'Who reads each one',
     sender: 'The one customers hear from',
     receive: 'Where your mail arrives',
+    signature: EMAIL_SIGNATURE_WORDS.sideLabel,
   },
   soFarOwn: (domain: string) => `Your own, at ${domain}`,
   soFarFree: 'A free HandsFreeOS address',
