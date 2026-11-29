@@ -9,7 +9,7 @@ import { company, freeTrial, moneyBack, urls } from '@/content/site';
  * ever emptied, on purpose.
  */
 
-const LAST_UPDATED = 'November 13, 2026';
+const LAST_UPDATED = 'November 29, 2026';
 
 export const metadata: Metadata = {
   title: 'Terms of service',
@@ -68,13 +68,13 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>Automatic top-up charges the card you save for it.</strong> It is on unless you
-            turn it off: when the balance falls below the amount you set, we charge your card for
-            the top-up amount you set. If several top-ups are needed in a short period, we raise the
-            amount each time so that it is one larger charge instead of many small ones, up to a cap
-            shown on your Billing &amp; Usage page. That page says whenever a top-up has been raised
-            and why, and{' '}
-            <strong>we email you before charging more than twice your own top-up amount</strong>.
-            Raising your own amount stops it happening. You can turn automatic top-up off, change
+            turn it off: when the balance gets down to the amount you set ($0 unless you change it),
+            we charge your card for the top-up amount you set ($10 unless you change it; never less
+            than $10). If several top-ups are needed in a short period, we raise the amount each
+            time so that it is one larger charge instead of many small ones, up to a cap shown on
+            your Billing &amp; Usage page. That page says whenever a top-up has been raised and why,
+            and <strong>we email you before charging more than twice your own top-up amount</strong>
+            . Raising your own amount stops it happening. You can turn automatic top-up off, change
             either amount, or remove the card, at any time.
           </li>
           <li>
@@ -86,12 +86,14 @@ export default function TermsPage() {
           <li>
             {/* The free trial (the owner's ask, 2026-11-13; 20261027027000). */}
             <strong>The first {freeTrial.days} days of a founding plan are free.</strong> You add a
-            card when you pick your plan, and nothing is charged during the trial. On the day it
-            ends, that card is charged the plan&rsquo;s price, and the plan renews each month or
-            year from then until you stop it. We email you {freeTrial.reminderDays} days before the
-            trial ends. If you stop it renewing in Settings before the trial ends, nothing is
-            charged and your spot goes back when the trial ends. There is one free trial per person
-            and per business; a promotional code may give a longer one.
+            card when you pick your plan, and the plan isn&rsquo;t charged during the trial. On the
+            day it ends, that card is charged the plan&rsquo;s price, and the plan renews each month
+            or year from then until you stop it. We email you {freeTrial.reminderDays} days before
+            the trial ends. If you stop it renewing in Settings before the trial ends, the plan
+            isn&rsquo;t charged and your spot goes back when the trial ends. The usage balance is
+            not part of the trial: from the first day, automatic top-up charges the same card when
+            the balance gets down to the amount you set, as described above. There is one free trial
+            per person and per business; a promotional code may give a longer one.
           </li>
           <li>
             <strong>{moneyBack.days} days, or your money back.</strong> If HandsFreeOS isn&rsquo;t

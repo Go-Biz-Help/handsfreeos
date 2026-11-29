@@ -49287,7 +49287,7 @@
                   },
                   "topupCents": {
                     "type": "integer",
-                    "minimum": 500,
+                    "minimum": 1000,
                     "maximum": 100000000
                   },
                   "overdraftCents": {
@@ -49649,7 +49649,7 @@
                   },
                   "amountCents": {
                     "type": "integer",
-                    "minimum": 500,
+                    "minimum": 1000,
                     "maximum": 100000000
                   }
                 },
@@ -212899,9 +212899,6 @@
                         "null"
                       ]
                     },
-                    "inTrial": {
-                      "type": "boolean"
-                    },
                     "aiDailyLimitCents": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -212928,7 +212925,6 @@
                     "spentThisMonthCents",
                     "pendingTopUpCents",
                     "escalation",
-                    "inTrial",
                     "aiDailyLimitCents",
                     "aiSpentTodayCents"
                   ],

@@ -18,6 +18,7 @@ import {
   afterDecline,
   executeCommand,
   nextEscalation,
+  walletNoteCrossing,
   walletRecordRecharge,
   walletStartRecharge,
   walletSuspend,
@@ -78,8 +79,6 @@ type WalletRow = {
   spent_30d_cents: number | string;
   stage: string;
   workspace_created_at: Date | string;
-  /** The business's plan is in its free trial, which promises nothing is charged until it ends. */
-  in_trial: boolean;
 };
 
 /** Everything deciding whether and how much to top up, in one read. */
@@ -102,10 +101,7 @@ async function walletFor(
             coalesce((select sum(abs(l.amount_cents)) from app.usage_ledger l
               where l.workspace_id = w.workspace_id and l.kind = 'spend'
                 and l.occurred_at > now() - interval '30 days'), 0) as spent_30d_cents,
-            ws.created_at as workspace_created_at, w.stage::text as stage,
-            exists (select 1 from app.workspace_plans p
-              where p.workspace_id = w.workspace_id and p.renewal_count = 0
-                and p.trial_ends_at > now()) as in_trial
+            ws.created_at as workspace_created_at, w.stage::text as stage
           from app.usage_wallets w join app.workspaces ws on ws.id = w.workspace_id
           where w.workspace_id = ${scope.workspaceId}`,
     ),
@@ -120,10 +116,9 @@ const ms = (d: Date | string | null): number | null => (d === null ? null : new 
 export function decideRecharge(w: WalletRow, now: number): Escalation | null {
   // Its agency pays for what it uses: its card, if it has one, is never charged for it.
   if (w.stage === 'agency') return null;
-  // A free trial says nothing is charged until it ends, and every business starts with $5 against a $10 floor, so
-  // topping up here would charge each new trial within the hour. Top-ups start when the trial does end; Top up now
-  // still works, being the business's own press.
-  if (w.in_trial) return null;
+  // A free trial tops up like any other business (the owner's call, 29 Nov): the trial is the plan's, and the
+  // balance is what texts, calls and AI come out of. Holding top-ups till it ended left a trial with automatic
+  // top-up on and a card saved running down to nothing, and a phone number it couldn't buy.
   if (!w.auto_topup || !w.method_token || w.suspended_at) return null;
   if (Number(w.pending_recharges) > 0) return null;
   const paused = ms(w.paused_until);
@@ -344,12 +339,32 @@ export const runRecharge: JobHandler = async (ctx) => {
   }
   // Waiting is written on the wallet rather than left to the job's retries: the job is about one provider
   // call, and a card that said no is not a call that failed.
-  await asWorker(ctx.db, scope, (tx) =>
-    tx.execute(
+  const [after] = await asWorker(ctx.db, scope, (tx) =>
+    rows<{ balance_cents: number | string }>(
+      tx,
       sql`update app.usage_wallets set paused_until = ${new Date(next.at).toISOString()}::timestamptz
-          where workspace_id = ${scope.workspaceId}`,
+          where workspace_id = ${scope.workspaceId} returning balance_cents`,
     ),
   );
+  // At $0 or under, which is where a balance tops up by default, the business is told now: the email that crossing
+  // zero brings waited for this top-up, and it didn't come. Said once, as every crossing is (`wallet-notices.ts`).
+  if (after && Number(after.balance_cents) <= 0) {
+    try {
+      await executeCommand(
+        ctx.db,
+        walletNoteCrossing,
+        { workspaceId: scope.workspaceId, crossed: 'empty' },
+        systemActor(scope),
+        workerMeta(),
+      );
+    } catch (e) {
+      // The decline is written and the retry is set; a warning that could not be queued must not undo either.
+      ctx.log.error(
+        { err: e, workspaceId: scope.workspaceId },
+        'could not say the balance ran out',
+      );
+    }
+  }
 };
 
 /**

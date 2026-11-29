@@ -392,13 +392,14 @@ const ownTeammateAndWorkflows: HandlerMap = withWorkflows(
       // gets its contact form too, the one texting approval puts on its website (handlers/contact-form.ts).
       'workspace.created': [onBusinessCreated, onBusinessNeedsContactForm],
       // The usage wallet ran low (M16): if it has a card and automatic top-up on, the charge is queued as a job
-      // for the same reason a refund is. `wallet.empty` brings no second attempt — by then the top-up has
-      // already been tried — but it does bring the email, because a push can be switched off and at zero we do
-      // not send a text to say there is no money for texts.
+      // for the same reason a refund is. Crossing zero starts one too: a balance tops up at $0 by default (the
+      // owner's call, 29 Nov), where the crossing is `wallet.empty`, not `wallet.low`. It brings the email as well,
+      // unless a top-up is about to cover it, because a push can be switched off and at zero we do not send a
+      // text to say there is no money for texts.
       'wallet.low': onWalletLow,
       // …and somebody pressed Top up now: its charge is queued the same way (money/recharge.ts).
       'wallet.recharge_requested': onTopUpPressed,
-      'wallet.empty': onWalletEmptyNotice,
+      'wallet.empty': [onWalletLow, onWalletEmptyNotice],
       'wallet.suspended': onWalletDeclinedNotice,
       // Money (money/jobs.ts): a document that went out carries its own message and then the jobs that follow
       // it — an estimate's nudge and expiry, an invoice's reminder ladder and its overdue mark. A payment
