@@ -317,12 +317,12 @@ describe('when the free trial ends', () => {
     const grantId = await buy();
     await inTrial();
     const was = await planNow();
-    const { output } = await staffDo(billingStaffSetTrialEnd, {
+    const { output } = (await staffDo(billingStaffSetTrialEnd, {
       workspaceId,
       endsOn: dayOut(20),
       note: 'Setup took longer',
       email: true,
-    });
+    })) as { output: { nextPaymentAt: string | null } };
     const now = await planNow();
     expect(now.trial_ends_at!.slice(0, 10)).toBe(dayOut(20));
     expect(now.trial_ends_at!.slice(11)).toBe(was.trial_ends_at!.slice(11));
