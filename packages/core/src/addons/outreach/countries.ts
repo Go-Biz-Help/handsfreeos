@@ -17,6 +17,7 @@
  */
 import { z } from 'zod';
 import { quoteData } from '../../knowledge/prompt';
+import { wholeStart } from '../../whole-characters';
 
 /** Every country, by its ISO 3166-1 two-letter code, with the name a person reads. */
 export const COUNTRIES = {
@@ -831,7 +832,7 @@ const whyLine = (text: string | null): string | null => {
   if (!line) return null;
   return line.length <= COUNTRY_WHY_MOST
     ? line
-    : `${line.slice(0, COUNTRY_WHY_MOST - 1).trimEnd()}…`;
+    : `${wholeStart(line, COUNTRY_WHY_MOST - 1).trimEnd()}…`;
 };
 
 /**

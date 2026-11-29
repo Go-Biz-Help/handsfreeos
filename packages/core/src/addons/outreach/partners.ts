@@ -23,6 +23,7 @@ import { z } from 'zod';
 import { quoteData } from '../../knowledge/prompt';
 import { checkedCountry, COUNTRY_WHY_MOST, type WhereAnswer } from './countries';
 import { knowsBlocks, type DraftKnows } from './knows';
+import { wholeStart } from '../../whole-characters';
 import { relativeTimeAgo } from '../../workflows/approval-words';
 import { inNetworkWords, NETWORKS, PLATFORM_KEYS, type Platform } from './networks';
 import {
@@ -422,7 +423,7 @@ export const PARTNER_SCHEMA: Record<string, unknown> = {
 const oneLine = (text: string | null, most: number): string | null => {
   const line = (text ?? '').replace(/\s+/g, ' ').trim();
   if (!line) return null;
-  return line.length <= most ? line : `${line.slice(0, most - 1).trimEnd()}…`;
+  return line.length <= most ? line : `${wholeStart(line, most - 1).trimEnd()}…`;
 };
 
 /** What's kept of an answer: the playbook it names (by name, whatever the capitals), and lines cut to fit. */

@@ -11286,6 +11286,27 @@ RCS's yearly renewal does:
   back** as revoked, "They stopped it renewing", and the seat is free for somebody else.
 - **Each year is charged once,** however often the hourly sweep runs: the charge is keyed on the seat and the
   year it is for.
+- **Staff change a plan (since 20261027037800, the owner's ask of 2026-11-29).** On a business's page in **Admin**
+  → **Businesses**, **Their HandsFreeOS plan** has five changes, for a plan that renews by card (not a free seat):
+  - **Free trial → Change end date** moves the trial's end, and its first payment with it, to another day at the
+    same hour (up to a year out). **End it today** makes the first payment due now; the sweep charges it within the
+    hour. The 3-day reminder email is set again for the new end.
+  - **Next payment → Change date** moves the next payment to any day from tomorrow to about 13 months out.
+    Nothing is charged or given back for the move (unlike the business's own **Change date**). Not during a free
+    trial (move the trial's end instead).
+  - **Regular price → Change price** is charged from the next payment on.
+  - **Special amount → Set one** charges that amount instead of the price (and any code's discount) for the next 1
+    to 24 payments, then the price comes back on its own. $0 makes them free. **Take it off** ends it early.
+  - **Billed → Switch to monthly / yearly** moves the spot to the other plan (Founding Monthly or Founding Customer;
+    a full plan refuses until its cap is raised in **Admin** → **Founding**). What they've paid for runs out first,
+    then they're charged the new price for a month or a year. The price is that plan's own unless you type another.
+    A code's discount ends with the switch.
+
+  Each change asks why (only staff see it) and shows what they'll pay before you save. **Email their owners** is
+  ticked by default (the owner's pick): the owners and admins get "Your HandsFreeOS plan for … has changed", with
+  what changed and their next payment. Every change is listed under **Changes by staff**. None of them is allowed
+  while a payment has failed: give them more time, or wait until it's paid. Only staff who can give founding seats
+  see the panel.
 
 ### Paying for a seat: crediting the ad that brought them
 

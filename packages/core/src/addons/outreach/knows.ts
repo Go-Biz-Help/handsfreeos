@@ -17,6 +17,7 @@
  */
 import type { KnowledgeItemForPrompt } from '../../knowledge/items';
 import { formatKnowledgeForPrompt, quoteData } from '../../knowledge/prompt';
+import { wholeStart } from '../../whole-characters';
 
 export interface DraftKnows {
   /** The business profile in a few lines (`briefFromProfile`): what it does, its services, area, hours, policies. */
@@ -75,7 +76,9 @@ export function unansweredLine(said: string | null | undefined): string | null {
     .replace(/^["“”']+|["“”'.]+$/g, '')
     .trim();
   if (!line || /^(none|nothing|n\/a|null)$/i.test(line)) return null;
-  return line.length > UNANSWERED_MOST ? `${line.slice(0, UNANSWERED_MOST - 1).trimEnd()}…` : line;
+  return line.length > UNANSWERED_MOST
+    ? `${wholeStart(line, UNANSWERED_MOST - 1).trimEnd()}…`
+    : line;
 }
 
 export const KNOWS_WORDS = {

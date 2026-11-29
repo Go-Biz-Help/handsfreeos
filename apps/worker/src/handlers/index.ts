@@ -135,6 +135,7 @@ import {
   onPlanCardRemoved,
 } from '../founding/billing';
 import { addonBillingHandlers, addonGiftHandlers } from '../founding/addon-billing';
+import { onPlanChangedByStaff } from '../founding/staff-changes';
 import { onBusinessCreated } from '../opinly';
 import { onPlanCardRequested, onPlanChanged } from '../money/subscriptions';
 import { onBridgeCancelled, onBridgeRequested, onVerificationRequested } from '../telephony/cell';
@@ -381,6 +382,9 @@ const ownTeammateAndWorkflows: HandlerMap = withWorkflows(
       'billing.pay_day_change_requested': onPayDayChangeRequested,
       'billing.card_removed': onPlanCardRemoved,
       'platform.plan_more_time_answered': onMoreTimeAnswered,
+      // Staff changed the plan from Admin (20261027037800): a moved trial gets its reminder again, and the owners and
+      // admins are emailed when staff ticked it (founding/staff-changes.ts).
+      'platform.plan_changed': onPlanChangedByStaff,
       // Paid add-ons (20261027028500): the first charge when a trial is used up, the owners and admins told of a
       // refused charge or an add-on turned off, and a new card trying again what's past due (founding/addon-billing.ts).
       ...addonBillingHandlers,

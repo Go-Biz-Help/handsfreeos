@@ -6,7 +6,13 @@
  * it, and the country guesser leaves them to their check unless a post of theirs is kept.
  */
 import { randomUUID } from 'node:crypto';
-import { FallbackProvider, type AiProvider, type AiRoute, type AiTurn } from '@hfos/ai';
+import {
+  AiProviderError,
+  FallbackProvider,
+  type AiProvider,
+  type AiRoute,
+  type AiTurn,
+} from '@hfos/ai';
 import { checkSystem } from '@hfos/core/addons/outreach/checks';
 import { PLAYBOOK_TEMPLATES } from '@hfos/core/addons/outreach/playbooks';
 import { rows, sql } from '@hfos/db/client';
@@ -294,6 +300,67 @@ describe('checking the people the person knows', () => {
       why: ['The AI couldn’t read them'],
     });
     expect([blanks, backupAsked]).toEqual([0, 1]);
+  });
+
+  // 19 to 29 Nov 2026: Claude declined one person's check twice, the backup was out of credit and its error read as a
+  // busy AI, so the job asked about that person again every few seconds and 1,266 checks behind them waited.
+  it('when the backup can’t answer what Claude declined, passes over that one and reads the rest', async () => {
+    const scripted = scriptedAi();
+    let blanks = 0;
+    let backupAsked = 0;
+    const claude: AiProvider = {
+      id: 'anthropic',
+      model: scripted.model,
+      stream: (request, options) => {
+        if (blanks > 0 && request.system === checkSystem('facebook')) {
+          blanks -= 1;
+          return Promise.resolve({
+            text: '',
+            toolCalls: [],
+            stopReason: 'refusal',
+            usage: { inputTokens: 2, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+          });
+        }
+        return scripted.stream(request, options);
+      },
+    };
+    // Out of credit, as the backup's error read before: like a busy AI.
+    const backup: AiProvider = {
+      id: 'openai',
+      model: 'gpt-6-sol',
+      stream: () => {
+        backupAsked += 1;
+        return Promise.reject(
+          new AiProviderError(
+            'You have no credits remaining. Add credits to continue using the API.',
+            'unavailable',
+            true,
+          ),
+        );
+      },
+    };
+    const s = testServices({
+      ai: {
+        provider: new FallbackProvider(claude, backup, {
+          route: () => 'primary',
+          primaryFailed: () => undefined,
+          primaryWorked: () => undefined,
+        }),
+      },
+    });
+    const ws = await looked('Outreach Backup Out Co', [
+      ['Owner at Lane Plumbing'],
+      ['Owner at Cho Electric'],
+    ]);
+    blanks = 2;
+    await drain(s, ws);
+    expect(backupAsked).toBe(1);
+    expect(
+      (await states(ws)).map((c) => ({ name: c.name, verdict: c.verdict, why: c.why })),
+    ).toEqual([
+      { name: 'Made Up Person 1', verdict: 'failed', why: ['The AI couldn’t read them'] },
+      { name: 'Made Up Person 2', verdict: 'good', why: ['Owns a business'] },
+    ]);
   });
 });
 
