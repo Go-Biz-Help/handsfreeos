@@ -832,8 +832,8 @@ describe('your own alerts and side menu', () => {
       { label: 'Phone alert: A call nobody took', value: 'Off' },
       { label: 'Phone alert: A customer pays', value: 'On' },
     ]);
-    // Nobody here has signed in on the phone app.
-    expect(card.warnings[0]!.text).toContain('phone alerts start once you are');
+    // Nobody here has signed in on the phone app, or turned on pop-ups on a computer.
+    expect(card.warnings[0]!.text).toContain('no computer has pop-ups on');
     expect((await me()).user.settings['push']).toBeUndefined();
 
     await confirm('update_my_alerts', parsed);
