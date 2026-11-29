@@ -571,7 +571,8 @@ const ownTeammateAndWorkflows: HandlerMap = withWorkflows(
 // so there is no teammate to wake, no workflow to start and nothing to put on anyone's Home.
 export const handlers: HandlerMap = {
   // withContactAi appends the AI's look at a customer's tags and details to what happened with them (contact-ai/).
-  // withReminders appends a task's ping at its time, a scheduled question's next run and alerts (reminders/).
+  // withReminders appends a task's ping at its time, the email to someone given a task, a scheduled question's next
+  // run and alerts (reminders/).
   ...withAddons(withPush(withReminders(withAttention(withContactAi(ownTeammateAndWorkflows))))),
   ...supportHandlers,
   // Support asking to see a business's private records (Real Estate step 4).

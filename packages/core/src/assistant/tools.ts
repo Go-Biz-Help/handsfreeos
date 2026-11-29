@@ -1739,6 +1739,12 @@ export const assistantTools = [
         .describe(
           'An add-on needs you: what an add-on the business uses needs them to see, like a duty running late',
         ),
+      emailWhenGivenATask: z
+        .boolean()
+        .optional()
+        .describe(
+          'Assigned to you: an email when someone gives them a task, with what it is and when it’s due',
+        ),
     }),
     autonomy: 'confirm',
     permission: 'assistant.use',

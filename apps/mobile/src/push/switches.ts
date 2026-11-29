@@ -45,7 +45,7 @@ export function pushSwitchesFrom(settings: unknown): PushSwitches {
   return pushSwitchesOf(settingsOf(settings));
 }
 
-/** The seven email switches, each on unless turned off, as the web reads them. */
+/** The email switches, each on unless turned off, as the web reads them. */
 export function emailSwitchesFrom(settings: unknown): EmailSwitches {
   const stored = settingsOf(settings)['notifications'];
   const n = isRecord(stored) ? stored : {};
@@ -59,6 +59,7 @@ export function emailSwitchesFrom(settings: unknown): EmailSwitches {
     paymentEmail: on('paymentEmail'),
     agencyDigest: on('agencyDigest'),
     addonEmail: on('addonEmail'),
+    taskAssignedEmail: on('taskAssignedEmail'),
   };
 }
 
