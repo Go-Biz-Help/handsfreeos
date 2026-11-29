@@ -1,7 +1,7 @@
 {
   "area": "onboarding",
   "title": "Onboarding and getting set up",
-  "checkedOn": "2026-11-26",
+  "checkedOn": "2026-11-29",
   "files": {
     "apps/mobile/src/app/app/index.tsx": "73fbf8b3712b",
     "apps/mobile/src/app/app/w/[workspaceId]/email-setup.tsx": "e0a5aca6094a",
@@ -16,14 +16,14 @@
     "apps/mobile/src/components/onboarding-setup/create-business.tsx": "6cbd61109a08",
     "apps/mobile/src/components/onboarding-setup/frame.tsx": "9c4dd3dcf6cb",
     "apps/mobile/src/components/onboarding-setup/look.tsx": "94e41896520a",
-    "apps/mobile/src/components/onboarding-setup/number.tsx": "928071d1d003",
+    "apps/mobile/src/components/onboarding-setup/number.tsx": "adfe218d78a0",
     "apps/mobile/src/components/onboarding-setup/page.tsx": "8bc7baad0367",
     "apps/mobile/src/components/onboarding-setup/quick-setup.tsx": "03350302e17c",
     "apps/mobile/src/components/onboarding-setup/screens.tsx": "a3fb4e191251",
     "apps/mobile/src/components/onboarding/phone-tour.tsx": "0bfd1790f091",
     "apps/mobile/src/onboarding-setup/calls.ts": "66a478253231",
     "apps/mobile/src/onboarding-setup/use-onboarding-setup.ts": "9f7b55950621",
-    "apps/mobile/src/onboarding-setup/words.ts": "b848b29f51e1",
+    "apps/mobile/src/onboarding-setup/words.ts": "2eca4d39ceb4",
     "apps/mobile/src/onboarding/use-getting-started.ts": "e53c6c94e50d",
     "apps/web/src/app/founding/checkout/[id]/page.tsx": "d69df8611fd2",
     "apps/web/src/app/onboarding/[workspaceId]/email/page.tsx": "13ad4ccb3365",
@@ -77,7 +77,7 @@
     "apps/web/src/components/settings/port-letter.tsx": "e91925f63ea4",
     "apps/web/src/components/settings/port-step.tsx": "ef0d80282285",
     "apps/web/src/components/settings/release-number-dialog.tsx": "7bb8208fedb8",
-    "apps/web/src/components/settings/texting-page.tsx": "82451ea75083",
+    "apps/web/src/components/settings/texting-page.tsx": "1237130309aa",
     "apps/web/src/components/settings/web-person.tsx": "3e1b03dad5dc",
     "apps/web/src/components/ui/copy-field.tsx": "e469628cd358"
   },
@@ -1110,6 +1110,13 @@
       "file": "apps/web/src/components/onboarding-setup/screens.tsx:582",
       "covered": "yes",
       "by": "answers.hasEin"
+    },
+    {
+      "path": "Phone → Set up → Your business number → Right now calls ring only on a computer: Choose where calls go",
+      "kind": "do",
+      "file": "apps/mobile/src/components/onboarding-setup/number.tsx:62",
+      "covered": "yes",
+      "by": "do_phone_setup_save with phoneNumberId, ring and missed"
     },
     {
       "path": "Phone → Set up → Your business number → status: getting it, turned down, in review",

@@ -922,7 +922,7 @@ export const assistantTools = [
   define({
     name: 'manage_phone_number',
     description:
-      'Get a business number, or give one up. Getting one costs money every month; giving one up loses it for good and customers texting or calling it reach nobody. Get only a number the person picked: one they give you, or one of find_phone_numbers’ they chose.',
+      'Get a business number, or give one up. Getting one costs money every month; giving one up loses it for good and customers texting or calling it reach nobody. Get only a number the person picked: one they give you, or one of find_phone_numbers’ they chose. A number got here rings only HandsFreeOS open in a web browser (the phone app doesn’t ring for calls), so once it is theirs ask what should ring: their cell or a teammate’s, or the AI teammate answering when nobody picks up (do_phone_setup_save with its phoneNumberId).',
     input: z.object({
       action: z.enum(['get', 'give_up']),
       number: text(20).describe('The number, like +17135551212'),

@@ -1,7 +1,7 @@
 {
   "area": "home",
   "title": "Home, Search everything, Needs you, the bell's notifications, Audit log, Changes and the Assistant panel itself",
-  "checkedOn": "2026-11-25",
+  "checkedOn": "2026-11-29",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/get-help.tsx": "a1fa8bee58ff",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/view-as.tsx": "242f970f8798",
@@ -32,7 +32,7 @@
     "apps/mobile/src/components/home/item-sheets.tsx": "1e0fc20a6146",
     "apps/mobile/src/components/home/let-handle-sheet.tsx": "aec9005368fb",
     "apps/mobile/src/components/home/waiting-changes.tsx": "5969f5a3aff5",
-    "apps/mobile/src/components/onboarding/getting-started-card.tsx": "5e284b7a3225",
+    "apps/mobile/src/components/onboarding/getting-started-card.tsx": "6accf886ade3",
     "apps/mobile/src/home/actions.ts": "80e1442f9475",
     "apps/mobile/src/search/recent.ts": "6d3884953cf1",
     "apps/mobile/src/search/rows.tsx": "4c8fee7ac09c",
@@ -2655,6 +2655,20 @@
       "file": "apps/mobile/src/components/onboarding/getting-started-card.tsx:221",
       "covered": "yes",
       "by": "find_phone_numbers and do_phone_setup_save"
+    },
+    {
+      "path": "Phone → Home → Getting started → Business number & texting → Calls ring only on a computer: Choose where calls go",
+      "kind": "do",
+      "file": "apps/mobile/src/components/onboarding/getting-started-card.tsx:235",
+      "covered": "yes",
+      "by": "do_phone_setup_save with phoneNumberId, ring and missed"
+    },
+    {
+      "path": "Home → Getting started → Business number & texting → Calls ring only on a computer: Choose where calls go",
+      "kind": "do",
+      "file": "apps/web/src/components/home/getting-started.tsx:297",
+      "covered": "yes",
+      "by": "do_phone_setup_save with phoneNumberId, ring and missed"
     },
     {
       "path": "Phone → Home → Getting started → Getting paid → Set up payments (opens the guided payments setup until an account is connected)",

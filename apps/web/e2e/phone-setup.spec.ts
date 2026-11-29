@@ -106,7 +106,9 @@ test('guided phone setup: answers are kept, and a number taken while away is pic
 
   // Check it over: every answer, and Change comes straight back.
   await expect(page.getByTestId('review-number')).toContainText(second);
-  await expect(page.getByTestId('review-ring')).toContainText('HandsFreeOS and Dale’s cell');
+  await expect(page.getByTestId('review-ring')).toContainText(
+    'Dale’s cell and HandsFreeOS on a computer',
+  );
   await expect(page.getByTestId('review-missed')).toContainText('Voicemail after 20 seconds');
   await page.getByTestId('review-change-missed').click();
   await expect(card).toHaveAttribute('data-screen', 'missed');
@@ -124,7 +126,9 @@ test('guided phone setup: answers are kept, and a number taken while away is pic
   await page.goto(`/app/w/${workspaceId}/settings/texting`);
   const phone = page.getByTestId('phone-card');
   await expect(phone.getByTestId('business-number')).toContainText(second);
-  await expect(phone.getByTestId('row-ring')).toContainText('HandsFreeOS and Dale’s cell');
+  await expect(phone.getByTestId('row-ring')).toContainText(
+    'Dale’s cell and HandsFreeOS on a computer',
+  );
   await expect(phone.getByTestId('row-missed')).toContainText('Voicemail after 25 seconds');
   await expect(page.getByTestId('phone-start')).toHaveCount(0);
   // Texting was wanted: its approval is the next thing on the page, and Start opens its own guided page.

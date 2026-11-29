@@ -92457,6 +92457,7 @@ export interface operations {
                                 /** @enum {string} */
                                 next: "buy_number" | "provisioning" | "porting" | "releasing" | "submit_registration" | "awaiting_approval" | "rejected" | "ready";
                                 rejectionReason: string | null;
+                                ringsOnlyComputer?: boolean;
                                 since: string | null;
                             };
                             openHours: {
@@ -100432,6 +100433,7 @@ export interface operations {
                                     enabled: boolean;
                                     label: string;
                                 }[];
+                                ringChosen: boolean;
                                 ringSeconds: number;
                                 voicemailEnabled: boolean;
                                 voicemailGreeting: string | null;
@@ -100460,6 +100462,7 @@ export interface operations {
                                     enabled: boolean;
                                     label: string;
                                 }[];
+                                ringChosen: boolean;
                                 ringSeconds: number;
                                 voicemailEnabled: boolean;
                                 voicemailGreeting: string | null;

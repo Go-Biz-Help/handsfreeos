@@ -165187,6 +165187,9 @@
                                 },
                                 "announceRecording": {
                                   "type": "boolean"
+                                },
+                                "ringChosen": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -165195,7 +165198,8 @@
                                 "voicemailEnabled",
                                 "voicemailGreeting",
                                 "forwardedCallerId",
-                                "announceRecording"
+                                "announceRecording",
+                                "ringChosen"
                               ],
                               "additionalProperties": false
                             },
@@ -165338,6 +165342,9 @@
                               },
                               "announceRecording": {
                                 "type": "boolean"
+                              },
+                              "ringChosen": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -165346,7 +165353,8 @@
                               "voicemailEnabled",
                               "voicemailGreeting",
                               "forwardedCallerId",
-                              "announceRecording"
+                              "announceRecording",
+                              "ringChosen"
                             ],
                             "additionalProperties": false
                           },
@@ -226548,6 +226556,9 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "ringsOnlyComputer": {
+                              "type": "boolean"
                             }
                           },
                           "required": [

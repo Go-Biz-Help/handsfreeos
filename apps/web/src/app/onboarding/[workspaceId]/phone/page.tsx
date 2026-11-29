@@ -12,6 +12,10 @@ export const metadata: Metadata = { title: PHONE_SETUP_WORDS.startCard.title };
  * one that has its number is asked only what the number does ("Run the guided setup again"). The answers are saved as
  * they are given, so this page opens where they left off. Only someone who can change the business's channels comes
  * here; anyone else goes Home.
+ *
+ * `?next=<number>`: a number just bought without these questions (Settings' Add a number, the Assistant, the phone
+ * app's quick setup) gets its next steps instead: what should ring, what happens when nobody picks up, and a test call
+ * (the owner, 29 Nov 2026). The person's own cell, when they've given one, is the phone it offers first.
  */
 export default async function PhoneSetupPage({
   params,
@@ -27,13 +31,21 @@ export default async function PhoneSetupPage({
   const mine = await getSetupWorkspace(workspaceId);
   if (!mine) notFound();
   if (!can(mine.ws.permissions, 'channels.manage')) redirect(home);
-  const [got, status, draft, me] = await Promise.all([
+  const query = await searchParams;
+  const nextFor = typeof query['next'] === 'string' ? query['next'] : null;
+  const [got, status, draft, me, cell] = await Promise.all([
     getWorkspace(workspaceId),
     api.POST('/v1/queries/phone.setup_status', { body: { workspaceId } }).then(unwrapPage),
     api
       .POST('/v1/queries/guided_setup.get_draft', { body: { workspaceId, setup: 'phone' } })
       .then(unwrapPage),
     getMe(),
+    nextFor
+      ? api
+          .POST('/v1/queries/user_phone.get', { body: {} })
+          .then((r) => r.data?.phone?.e164 ?? null)
+          .catch(() => null)
+      : Promise.resolve(null),
   ]);
   const address = businessAddressOf((got.workspace.settings ?? {}) as Record<string, unknown>);
   const firstName = me.user.fullName.trim().split(/\s+/)[0] || null;
@@ -46,7 +58,9 @@ export default async function PhoneSetupPage({
       near={address ? { city: address.city, state: address.state } : null}
       status={status}
       draft={{ answers: draft.answers, savedAt: draft.savedAt }}
-      done={(await searchParams)['done'] === '1'}
+      done={query['done'] === '1'}
+      nextFor={nextFor}
+      myCell={cell}
     />
   );
 }

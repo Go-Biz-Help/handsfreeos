@@ -124,6 +124,7 @@ export const phoneSetupStatus = defineQuery({
         voicemailGreeting: n.routing.voicemailGreeting,
         forwardedCallerId: n.routing.forwardedCallerId ?? ('customer' as const),
         announceRecording: n.routing.announceRecording !== false,
+        ringChosen: n.routing.ringChosen === true,
       },
       purchasedAt: iso(n.purchasedAt),
       lastError: n.lastError,

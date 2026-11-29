@@ -3,6 +3,7 @@
  * refusals. The web and the phone both read these, so a step says the same thing everywhere. Browser-safe.
  */
 import { PAYMENT_PROVIDER_NAMES } from '../schemas/money';
+import { PHONE_SETUP_WORDS } from '../guided-setup/phone';
 import { PHONE_APP_LINKS } from './app-links';
 import {
   waitingDay,
@@ -285,6 +286,11 @@ function needsFixLine(step: OnboardingStep): Line {
         'Facebook stopped accepting your sign-in, so new Messenger and Instagram messages aren’t coming in. Sign in again.',
       action: 'Reconnect',
     };
+  if (step.key === 'number' && n.phase === 'rings_only_computer')
+    return {
+      detail: `${n.number ?? 'Your number'} is yours. ${PHONE_SETUP_WORDS.nudge.home(aiName(n.name))}`,
+      action: PHONE_SETUP_WORDS.nudge.go,
+    };
   const reason = clause(n.reason);
   return {
     detail: `The carriers turned down texting${reason ? `: ${reason}` : ''}. Fix your details and send them again.`,
@@ -306,7 +312,14 @@ export function stepWords(
       return { title, detail: w.detail, action: null, badge: w.badge };
     }
     case 'needs_fix':
-      return { title, ...needsFixLine(step), badge: 'Needs a fix' };
+      return {
+        title,
+        ...needsFixLine(step),
+        badge:
+          step.key === 'number' && step.note.phase === 'rings_only_computer'
+            ? PHONE_SETUP_WORDS.nudge.badge
+            : 'Needs a fix',
+      };
     case 'skipped': {
       const t = todoLine(step, answers);
       return { title, detail: `Skipped for now. ${t.detail}`, action: t.action, badge: 'Skipped' };

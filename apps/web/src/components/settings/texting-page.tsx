@@ -318,6 +318,7 @@ export function TextingPage({
               ports={ports}
               porting={porting}
               bring={bringing}
+              onBought={(id) => router.push(`/onboarding/${workspaceId}/phone?next=${id}`)}
             />
           </div>
         </Card>
@@ -800,6 +801,7 @@ function NumberStep({
   near = null,
   bring = null,
   onNew,
+  onBought,
 }: {
   workspaceId: string;
   failed: PhoneNumberInfo | null;
@@ -809,6 +811,8 @@ function NumberStep({
   bring?: 'carrier' | 'choose' | null;
   /** Where "A new number instead" goes, when buying one isn't this screen's job (the guided setup's). */
   onNew?: () => void;
+  /** Once a number is bought: its next steps, where they choose what rings (29 Nov 2026). */
+  onBought?: (phoneNumberId: string) => void;
   /** The kind to search first. Toll-free unless the setup wizard's EIN question said local. */
   numberType?: NumberType;
   /** In setup: the business's city, where local numbers are looked for first, straight away. */
@@ -912,12 +916,17 @@ function NumberStep({
     if (!pickedNumber) return;
     setBuying(true);
     try {
-      unwrap(
+      const got = unwrap(
         await apiBrowser().POST('/v1/commands/phone_number.buy', {
           body: { workspaceId, e164: pickedNumber.e164, numberType: type },
         }),
       );
-      toast.success(`${pickedNumber.display} bought. Calls ring now.`);
+      // Until someone says what should ring, only HandsFreeOS on a computer does: the next steps ask.
+      if (onBought) {
+        onBought(got.phoneNumberId);
+        return;
+      }
+      toast.success(`${pickedNumber.display} is yours.`);
       router.refresh();
     } catch (e) {
       toast.error(errorMessage(e));

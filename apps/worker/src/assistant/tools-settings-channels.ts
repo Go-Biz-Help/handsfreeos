@@ -287,14 +287,22 @@ const managePhoneNumber: SettingsConfirmTool = {
   async commit(db, ctx, args) {
     const href = `/app/w/${ctx.workspaceId}/settings/texting`;
     if (action(args) === 'get') {
-      await command(db, ctx, 'phone_number.buy', {
-        e164: args['number'],
-        numberType: str(args['numberType']) ?? 'local',
-      });
+      const { phoneNumberId } = await command<{ phoneNumberId: string }>(
+        db,
+        ctx,
+        'phone_number.buy',
+        { e164: args['number'], numberType: str(args['numberType']) ?? 'local' },
+      );
+      // Bought this way nobody was asked what rings, so only HandsFreeOS on a computer does: a caller gets the
+      // voicemail whenever no browser is open (29 Nov 2026, Blake's first call). The card links the next steps.
       return {
-        outcome: `${phoneLine(String(args['number']))} is being set up`,
-        href,
+        outcome: `${phoneLine(String(args['number']))} is being set up. For now calls ring only HandsFreeOS on a computer, so callers get your voicemail when it isn’t open. Open the next steps to choose what rings.`,
+        href: `/onboarding/${ctx.workspaceId}/phone?next=${phoneNumberId}`,
         command: 'phone_number.buy',
+        answer: {
+          phoneNumberId,
+          next: 'Nothing rings yet but HandsFreeOS open in a web browser (the phone app doesn’t ring for calls). Ask the person what should ring: their cell or a teammate’s (do_phone_setup_save with this phoneNumberId and ring.forwarding), or the AI teammate answering when nobody picks up (missed.then teammate). The card’s link opens the next steps, which ask both and then a test call.',
+        },
       };
     }
     const status = await phoneStatus(db, ctx);
