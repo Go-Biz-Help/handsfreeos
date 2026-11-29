@@ -5110,7 +5110,21 @@ export const partnerTaxForms = app.table('partner_tax_forms', {
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 
-/** Our mirror of a plan billing at the provider. 'unmanaged' is one whose account was disconnected. */
+/** The systems a business can move here from (Milestone 11, 0064-0066). Above `subscriptions`, which names one. */
+export const migrationSource = app.enum('migration_source', [
+  'gohighlevel',
+  'hubspot',
+  'salesforce',
+  'jobber',
+  'housecall_pro',
+  'servicetitan',
+  'follow_up_boss',
+]);
+
+/**
+ * Our mirror of a plan billing at the provider. 'unmanaged' is one whose account was disconnected, or one a move
+ * brought in not started (`movedFrom` says which system).
+ */
 export const subscriptions = app.table('subscriptions', {
   id: id(),
   workspaceId: workspaceRef(),
@@ -5150,6 +5164,8 @@ export const subscriptions = app.table('subscriptions', {
   collection: planCollection('collection').notNull().default('card'),
   /** An emailed plan's bills fall on this day plus whole cycles. */
   cycleAnchorOn: date('cycle_anchor_on'),
+  /** The system a move brought it from, not started; null for a plan made here. */
+  movedFrom: migrationSource('moved_from'),
   startedOn: date('started_on'),
   currentPeriodStart: date('current_period_start'),
   currentPeriodEnd: date('current_period_end'),
@@ -5448,15 +5464,7 @@ export const peopleInHands = app.table('people_in_hands', {
 });
 
 // ---------- Milestone 11: moving a business here from another CRM (0064-0066) ----------
-export const migrationSource = app.enum('migration_source', [
-  'gohighlevel',
-  'hubspot',
-  'salesforce',
-  'jobber',
-  'housecall_pro',
-  'servicetitan',
-  'follow_up_boss',
-]);
+// `migrationSource` is defined above `subscriptions`, which names the system a plan was moved in from.
 export const migrationInstallKind = app.enum('migration_install_kind', ['agency', 'location']);
 /**
  * How a source was connected (0069). `oauth` is a sign-in the person approved, and the source said what it

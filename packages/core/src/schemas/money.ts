@@ -20,6 +20,7 @@ import {
   REFUND_STATUSES,
 } from '../money/status';
 import { isoDateTime, uuid } from './common';
+import { migrationSource } from './migration';
 
 // ---------- vocabularies ----------
 
@@ -1290,6 +1291,11 @@ export const SubscriptionOut = z.object({
   totalCents: z.number(),
   /** How it bills: the card they saved, charged by the provider, or an invoice HandsFreeOS emails each cycle. */
   collection: planCollection,
+  /**
+   * The system a move brought it from. Such a plan lands `unmanaged`, not started: nothing here bills it or sends
+   * anything, and `collection` says how they paid there. Null for a plan made here.
+   */
+  movedFrom: migrationSource.nullable(),
   includes: z.array(z.string()),
   person: personOut,
   leadId: uuid.nullable(),

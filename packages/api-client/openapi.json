@@ -56867,7 +56867,7 @@
     "/v1/commands/migration.select": {
       "post": {
         "operationId": "command_migration_select",
-        "summary": "Choose what to bring across. Anything a choice needs is added automatically, with a line saying which choice asked for it. Customers and products added that way bring only the ones that choice uses; choose them to bring all of them.",
+        "summary": "Choose what to bring across. Anything a choice needs is added automatically, with a line saying which choice asked for it. Customers and products added that way bring only the ones that choice uses; choose them to bring all of them. Ticking invoices on the screen ticks payment plans and recurring invoices too, so choose those with invoices unless the person says not to; they come in as plans not started, and nothing bills or sends until the person starts them.",
         "tags": [
           "commands"
         ],
@@ -209817,6 +209817,25 @@
                               "invoice"
                             ]
                           },
+                          "movedFrom": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "gohighlevel",
+                                  "hubspot",
+                                  "salesforce",
+                                  "jobber",
+                                  "housecall_pro",
+                                  "servicetitan",
+                                  "follow_up_boss"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "includes": {
                             "type": "array",
                             "items": {
@@ -210074,6 +210093,7 @@
                           "taxCents",
                           "totalCents",
                           "collection",
+                          "movedFrom",
                           "includes",
                           "person",
                           "leadId",
@@ -210234,6 +210254,25 @@
                           "enum": [
                             "card",
                             "invoice"
+                          ]
+                        },
+                        "movedFrom": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "gohighlevel",
+                                "hubspot",
+                                "salesforce",
+                                "jobber",
+                                "housecall_pro",
+                                "servicetitan",
+                                "follow_up_boss"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
                           ]
                         },
                         "includes": {
@@ -210493,6 +210532,7 @@
                         "taxCents",
                         "totalCents",
                         "collection",
+                        "movedFrom",
                         "includes",
                         "person",
                         "leadId",
@@ -211488,6 +211528,25 @@
                               "invoice"
                             ]
                           },
+                          "movedFrom": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "gohighlevel",
+                                  "hubspot",
+                                  "salesforce",
+                                  "jobber",
+                                  "housecall_pro",
+                                  "servicetitan",
+                                  "follow_up_boss"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "includes": {
                             "type": "array",
                             "items": {
@@ -211745,6 +211804,7 @@
                           "taxCents",
                           "totalCents",
                           "collection",
+                          "movedFrom",
                           "includes",
                           "person",
                           "leadId",

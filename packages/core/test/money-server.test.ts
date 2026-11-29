@@ -2219,6 +2219,42 @@ describe('a plan billed by invoice', () => {
     );
     expect((await planOf(byCard.subscriptionId)).nextBillingOn).toBeNull();
   });
+
+  it('one a move brought in stays not started, whichever account it is pointed at', async () => {
+    const started = await startOne();
+    // What a move leaves: billed by invoice over there, unmanaged here, with where it came from.
+    await rows(
+      admin(),
+      sql`update app.subscriptions set status = 'unmanaged', moved_from = 'gohighlevel', connection_id = null
+          where id = ${started.subscriptionId}::uuid`,
+    );
+    expect(await planOf(started.subscriptionId)).toMatchObject({
+      status: 'unmanaged',
+      collection: 'invoice',
+      movedFrom: 'gohighlevel',
+    });
+    const moved = await run(
+      subscriptionSetConnection,
+      {
+        workspaceId: w.wsId,
+        subscriptionId: started.subscriptionId,
+        connectionId: await account(),
+      },
+      w.owner,
+    );
+    expect(moved.status).toBe('unmanaged');
+    // And switching how it is paid is not how it starts either.
+    await expectHfos(
+      () =>
+        run(
+          subscriptionSetCollection,
+          { workspaceId: w.wsId, subscriptionId: started.subscriptionId, collection: 'card' },
+          w.owner,
+        ),
+      'rule_violation',
+      'subscription_unmanaged',
+    );
+  });
 });
 
 // ---------- who sees what ----------

@@ -790,6 +790,129 @@ describe('what a GoHighLevel thread is made of', () => {
     expect(weekly.warnings.map((w) => w.code)).toContain('mapping.plan_interval_narrowed');
   });
 
+  it('brings a recurring invoice as a plan billed by invoice, with its next date and its tax', () => {
+    const schedule = (extra: Record<string, unknown> = {}) =>
+      adapter.normalize(
+        {
+          objectType: 'invoice_schedule',
+          objectId: 'sch_1',
+          payload: {
+            _id: 'sch_1',
+            name: 'Diamond SEO',
+            status: 'active',
+            liveMode: true,
+            schedule: { rrule: { intervalType: 'monthly', interval: 1, startDate: '2025-01-29' } },
+            items: [
+              { name: 'SEO', qty: 1, amount: 1200, taxes: [{ name: 'Sales tax', rate: 8.25 }] },
+              { name: 'Reporting', qty: 2, amount: 150 },
+            ],
+            discount: { type: 'fixed', value: 0 },
+            total: 1599.0,
+            contactDetails: { id: 'con_9', email: 'crystle@example.com', phoneNo: '+15125550199' },
+            ...extra,
+          },
+        },
+        context,
+      );
+    const [plan] = schedule();
+    expect(plan!.canonicalType).toBe('subscription');
+    expect(plan!.category).toBe('recurring_invoices');
+    expect(plan!.data).toMatchObject({
+      planName: 'Diamond SEO',
+      priceCents: 150_000,
+      interval: 'month',
+      intervalCount: 1,
+      status: 'active',
+      startedOn: '2025-01-29',
+      collection: 'invoice',
+      taxable: true,
+      taxRateBp: 825,
+      externalId: null,
+      customerEmail: 'crystle@example.com',
+    });
+    // The next 29th from today, counted from where it started: never a day that has gone.
+    const next = (plan!.data as { nextBillingOn: string }).nextBillingOn;
+    expect(next.slice(8)).toMatch(/^(29|28)$/);
+    expect(next >= new Date().toISOString().slice(0, 10)).toBe(true);
+    expect(plan!.warnings.map((w) => w.code)).toContain('mapping.schedule_lines_joined');
+    expect(plan!.relationships[0]).toMatchObject({ objectType: 'contact', objectId: 'con_9' });
+
+    // One that charged their card there says so; HighLevel's own next run wins when it names one.
+    const soon = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const [card] = schedule({
+      autoPayment: { enable: true, type: 'card' },
+      schedule: {
+        executeAt: soon,
+        rrule: { intervalType: 'monthly', interval: 1, startDate: '2025-01-29' },
+      },
+    });
+    expect(card!.data).toMatchObject({ collection: 'card' });
+    expect((card!.data as { nextBillingOn: string }).nextBillingOn).toBe(
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date(soon)),
+    );
+
+    // Over, whatever it was called, or run past its end date: history, with no next date.
+    const [done] = schedule({ status: 'completed' });
+    expect(done!.data).toMatchObject({ status: 'cancelled', nextBillingOn: null });
+    const [ended] = schedule({
+      schedule: {
+        rrule: {
+          intervalType: 'monthly',
+          interval: 1,
+          startDate: '2024-01-05',
+          endDate: '2024-06-05',
+        },
+      },
+    });
+    expect(ended!.data).toMatchObject({ status: 'cancelled' });
+
+    // A draft never sent anything, and a test-mode one never billed anybody: neither comes across.
+    expect(schedule({ status: 'draft' })).toEqual([]);
+    expect(schedule({ liveMode: false })).toEqual([]);
+  });
+
+  it('counts recurring invoices without drafts, asking with the offset the list insists on', async () => {
+    const calls = serve((url) => {
+      if (url.pathname === '/invoices/schedule')
+        return {
+          schedules: [
+            { _id: 's1', status: 'active', liveMode: true },
+            { _id: 's2', status: 'draft', liveMode: true },
+            { _id: 's3', status: 'active', liveMode: true },
+          ],
+          total: 3,
+        };
+      return {};
+    });
+    const seen: { category: string; count: number; countQuality: string }[] = [];
+    for await (const r of adapter.scan(connection, scope)) seen.push(r);
+    expect(seen.find((r) => r.category === 'recurring_invoices')).toMatchObject({
+      count: 2,
+      countQuality: 'complete',
+    });
+    const asked = calls.find((c) => c.pathname === '/invoices/schedule')!;
+    expect(asked.searchParams.get('offset')).toBe('0');
+    expect(asked.searchParams.get('altId')).toBe('loc_1');
+  });
+
+  it('ties an invoice a recurring invoice raised to that plan', () => {
+    const [bill] = adapter.normalize(
+      {
+        objectType: 'invoice',
+        objectId: 'inv_9',
+        payload: {
+          _id: 'inv_9',
+          status: 'paid',
+          total: 1500,
+          amountPaid: 1500,
+          scheduleId: 'sch_1',
+        },
+      },
+      context,
+    );
+    expect(bill!.data).toMatchObject({ planRef: 'sch_1' });
+  });
+
   it('keeps a note as it was typed, a missed call as no time at all, and a product as its words', () => {
     const [note] = adapter.normalize(
       {

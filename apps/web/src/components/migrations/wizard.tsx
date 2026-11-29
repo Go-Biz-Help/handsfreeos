@@ -10,7 +10,7 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react';
-import { isImportable, migrationCategory, resolveSelection } from '@hfos/core';
+import { isImportable, migrationCategory, pickCategory, resolveSelection } from '@hfos/core';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -440,7 +440,16 @@ function ChooseAndStart({
         detail={detail}
         picked={picked}
         neededBy={plan.neededBy}
-        onPick={(category, value) => setPicked((p) => ({ ...p, [category]: value }))}
+        // Ticking a category ticks what comes with it too: Invoices brings the repeat bills that made them.
+        onPick={(category, value) =>
+          setPicked((p) =>
+            pickCategory(p, category, value, (id) =>
+              rows.some(
+                (i) => i.category === id && isImportable(id) && i.capability !== 'not_available',
+              ),
+            ),
+          )
+        }
         saving={saving}
         onSave={async () => {
           setSaving(true);
