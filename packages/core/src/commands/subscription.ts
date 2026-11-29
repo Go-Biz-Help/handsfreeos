@@ -10,31 +10,51 @@
  * carry out at the provider; `subscription.record_cycle` is the worker coming back — the plan is live, a cycle
  * billed, a card failed, it ended, or the account it billed through is gone and it is `unmanaged`: still billing
  * at the provider, no longer driven by us, and the plan page says so.
+ *
+ * A plan can bill the other way too (the owner, 29 Nov 2026): **by invoice**. Then nothing is held at a provider.
+ * On each bill date the worker runs `subscription.bill_cycle`, which raises the cycle's invoice and sends it with its
+ * pay link, so the reminders every other invoice gets follow it. `subscription.set_collection` switches a plan
+ * either way from its next bill: a card that was being charged is stopped at the provider (the worker, then
+ * `record_cycle` with `released`), and a plan moving to a card waits for one, as a new plan does.
  */
 import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { rows, sql } from '@hfos/db/client';
 import { plans, subscriptions } from '@hfos/db/schema';
-import { requirePerson } from '../crm/records';
+import { requirePerson, workspaceTimezone } from '../crm/records';
 import { HfosError } from '../errors';
 import { FRESH_MINUTES } from '../mobile';
 import { requireHuman } from '../kernel/actor';
 import { defineCommand } from '../kernel/define';
 import type { CommandContext } from '../kernel/types';
-import { money, planChargeOf } from '../money/index';
-import { accountForPerson, assertAccountUsable, refuseAccountForPlan } from './payment-connection';
-import { loadMoneySettings, requireBillable } from './money-shared';
 import {
+  money,
+  nextPlanBillOn,
+  planChargeOf,
+  planDayBefore,
+  planPeriodWords,
+} from '../money/index';
+import { createInvoice, sendInvoice } from './invoice';
+import { accountForPerson, assertAccountUsable, refuseAccountForPlan } from './payment-connection';
+import { businessToday, loadMoneySettings, requireBillable } from './money-shared';
+import {
+  InvoiceCreateInput,
+  InvoiceSendInput,
+  SubscriptionBillCycleInput,
+  SubscriptionBillCycleOutput,
   SubscriptionCancelInput,
   SubscriptionRecordCycleInput,
   SubscriptionCardOutput,
   SubscriptionRecordCardInput,
   SubscriptionRefInput,
   SubscriptionRequestCardInput,
+  SubscriptionSetCollectionInput,
   SubscriptionSetConnectionInput,
   SubscriptionStartInput,
   SubscriptionStateOutput,
+  type PlanCollection,
   type PlanInterval,
+  type SubscriptionStatus,
 } from '../schemas/money';
 
 const inWorkspace = (i: { workspaceId: string }) => ({
@@ -57,6 +77,10 @@ type SubscriptionLite = {
   next_billing_on: string | null;
   interval: PlanInterval;
   interval_count: number;
+  collection: PlanCollection;
+  cycle_anchor_on: string | null;
+  started_on: string | null;
+  taxable: boolean;
 };
 
 async function requireSubscription(
@@ -68,7 +92,9 @@ async function requireSubscription(
     sql`select s.id, s.public_ref, s.pay_version, (s.method_token is not null) as has_card,
           s.status::text as status, s.plan_name, s.price_cents::float8 as price_cents,
           s.person_id, s.lead_id, s.connection_id, s.external_subscription_id,
-          s.next_billing_on::text as next_billing_on, s.interval::text as interval, s.interval_count
+          s.next_billing_on::text as next_billing_on, s.interval::text as interval, s.interval_count,
+          s.collection::text as collection, s.cycle_anchor_on::text as cycle_anchor_on,
+          s.started_on::text as started_on, s.taxable
         from app.subscriptions s
         where s.workspace_id = ${ctx.scope.workspaceId!} and s.id = ${subscriptionId}::uuid
         for no key update of s`,
@@ -94,7 +120,25 @@ const subjectOf = (row: SubscriptionLite) => ({
   planName: row.plan_name,
   priceCents: Number(row.price_cents),
   connectionId: row.connection_id,
+  collection: row.collection,
 });
+
+/** How a plan bills, as its history says it. */
+const collectionWords = (c: PlanCollection) =>
+  c === 'invoice' ? 'an invoice each time' : 'the card they save';
+
+/** Today where the business is: a plan's bill dates belong to its day, not to UTC. */
+async function todayFor(ctx: CommandContext): Promise<string> {
+  return businessToday(await workspaceTimezone(ctx.tx, ctx.scope.workspaceId!));
+}
+
+/** A first bill on a day that has gone is refused rather than billed late, or charged for a part of a cycle. */
+function refusePastDay(day: string | null | undefined, today: string, path: string): void {
+  if (day && day < today)
+    throw HfosError.validation([
+      { path, message: 'That day has gone. Pick today or a later day for the first bill.' },
+    ]);
+}
 
 /** A plan whose account was disconnected is nobody's to drive: it is left alone until it is reconnected. */
 function assertManaged(row: SubscriptionLite, what: string): void {
@@ -107,8 +151,9 @@ function assertManaged(row: SubscriptionLite, what: string): void {
 }
 
 /**
- * A customer on a maintenance plan, waiting on a card. `by` is who sold it: a person, or the person who approved
- * the AI teammate's offer (M18).
+ * A customer on a maintenance plan. One charged to a card waits on the card; one billed by invoice is live at once and
+ * sends its first invoice on its first bill date. `by` is who sold it: a person, or the person who approved the AI
+ * teammate's offer (M18).
  */
 export async function startSubscription(
   ctx: CommandContext,
@@ -132,13 +177,19 @@ export async function startSubscription(
     interval: input.interval ?? catalogue?.interval ?? 'month',
     intervalCount: input.intervalCount ?? catalogue?.intervalCount ?? 1,
   };
+  const collection: PlanCollection = input.collection ?? 'card';
+  const byCard = collection === 'card';
+  const today = await todayFor(ctx);
+  refusePastDay(input.startedOn, today, 'startedOn');
+  // An invoice is paid on its own page, once, so any account that takes a payment will do: only a card plan has to
+  // live at a provider that bills again and again.
   let connectionId = input.connectionId ?? null;
-  if (connectionId) await refuseAccountForPlan(ctx, connectionId, every);
+  if (connectionId && byCard) await refuseAccountForPlan(ctx, connectionId, every);
   if (ctx.actor.type === 'human') {
     if (connectionId) await assertAccountUsable(ctx, ctx.actor.userId, connectionId);
     else {
-      connectionId = await accountForPerson(ctx, ctx.actor.userId, { plans: true });
-      if (connectionId) await refuseAccountForPlan(ctx, connectionId, every);
+      connectionId = await accountForPerson(ctx, ctx.actor.userId, { plans: byCard });
+      if (connectionId && byCard) await refuseAccountForPlan(ctx, connectionId, every);
     }
   }
   // The sales tax rate goes on the plan as it is today, beside its price: a rate changed later never reprices a
@@ -166,14 +217,23 @@ export async function startSubscription(
       personId: input.personId,
       leadId: input.leadId ?? null,
       connectionId,
-      startedOn: input.startedOn ?? null,
-      // A new plan has no card: neither provider will bill a customer they have no card for, so it starts
-      // waiting on them and the customer's own link is what closes it.
-      cardRequestedAt: new Date(),
+      startedOn: byCard ? (input.startedOn ?? null) : (input.startedOn ?? today),
+      // A new plan has no card: neither provider will bill a customer they have no card for, so a card plan starts
+      // waiting on them and the customer's own link is what closes it. An invoiced plan never needs one.
+      cardRequestedAt: byCard ? new Date() : null,
       createdBy: by,
     })
     .returning({ id: subscriptions.id });
   if (!row) throw HfosError.forbidden();
+  // Every plan is created a draft (the database's own rule for a person's insert); one billed by invoice has nothing
+  // to wait for, so it goes live in the same breath, its first bill date the day its rhythm counts from.
+  if (!byCard) {
+    const first = input.startedOn ?? today;
+    await ctx.tx
+      .update(subscriptions)
+      .set({ collection, status: 'active', nextBillingOn: first, cycleAnchorOn: first })
+      .where(eq(subscriptions.id, row.id));
+  }
   const fresh = await requireSubscription(ctx, row.id);
   await ctx.emit({
     type: 'subscription.started',
@@ -184,13 +244,14 @@ export async function startSubscription(
       startedOn: input.startedOn ?? null,
       publicRef: fresh.public_ref,
       payVersion: fresh.pay_version,
-      awaitingCard: true,
+      awaitingCard: byCard,
     },
     after: {
       plan: planName,
       price: money(Number(fresh.price_cents)),
       ...(charge.taxCents > 0 ? { tax: money(charge.taxCents) } : {}),
-      status: 'waiting on a card',
+      paidBy: collectionWords(collection),
+      status: byCard ? 'waiting on a card' : `first invoice ${fresh.next_billing_on}`,
     },
   });
   return stateOut(fresh, true);
@@ -199,7 +260,7 @@ export async function startSubscription(
 export const subscriptionStart = defineCommand({
   name: 'subscription.start',
   description:
-    'Put a customer on a maintenance plan. The plan is copied as it is sold today, so repricing the catalogue never reprices them. It starts as a draft; the worker sets it up at the provider and the first cycle makes it live.',
+    'Put a customer on a maintenance plan. The plan is copied as it is sold today, so repricing the catalogue never reprices them. Charged to a card (the default), it starts as a draft waiting on their card; the worker sets it up at the provider and the first cycle makes it live. Billed by invoice, it is live at once and its first invoice goes out on startedOn (today when left out).',
   risk: 3,
   input: SubscriptionStartInput,
   output: SubscriptionStateOutput,
@@ -275,9 +336,23 @@ export const subscriptionResume = defineCommand({
             ? `${before.plan_name} isn’t paused. It’s still running, but its last payment didn’t go through. Ask for a new card to fix that.`
             : `${before.plan_name} isn’t paused. It starts billing on its own once the customer adds a card.`,
       );
+    // A plan billed by invoice picks up at its next bill date from today: the ones that passed while it was paused
+    // are not billed. A card plan's dates are the provider's.
+    let nextBillingOn = before.next_billing_on;
+    if (before.collection === 'invoice') {
+      const today = await todayFor(ctx);
+      const anchor = before.cycle_anchor_on ?? before.next_billing_on ?? today;
+      if (!nextBillingOn || nextBillingOn < today)
+        nextBillingOn = nextPlanBillOn(
+          anchor,
+          { interval: before.interval, intervalCount: Number(before.interval_count) },
+          today,
+          { onOrAfter: true },
+        );
+    }
     await ctx.tx
       .update(subscriptions)
-      .set({ status: 'active', pausedAt: null })
+      .set({ status: 'active', pausedAt: null, nextBillingOn })
       .where(eq(subscriptions.id, before.id));
     const fresh = await requireSubscription(ctx, before.id);
     await ctx.emit({
@@ -314,6 +389,12 @@ export async function requestPlanCard(
       'subscription_cancelled',
       409,
       'That plan has ended. Start a new one instead.',
+    );
+  if (before.collection === 'invoice')
+    throw HfosError.rule(
+      'subscription_billed_by_invoice',
+      409,
+      `${before.plan_name} is billed by invoice, so there’s no card to ask for. To charge a card instead, switch How they pay on the plan’s page first.`,
     );
   await ctx.tx
     .update(subscriptions)
@@ -439,11 +520,25 @@ export const subscriptionSetConnection = defineCommand({
     requireHuman(ctx);
     const ws = ctx.scope.workspaceId!;
     const before = await requireSubscription(ctx, input.subscriptionId);
-    if (before.status !== 'draft' && before.status !== 'unmanaged')
+    const byInvoice = before.collection === 'invoice';
+    if (before.status === 'cancelled')
+      throw HfosError.rule(
+        'subscription_cancelled',
+        409,
+        `${before.plan_name} has ended, so there’s nothing to move. Start a new plan for them instead.`,
+      );
+    // An invoiced plan's next invoice is simply paid into the account it names now. One that only just stopped
+    // charging a card still names its plan at the provider until the worker lets go of it, a moment later.
+    const atProvider = byInvoice
+      ? before.external_subscription_id !== null
+      : before.status !== 'draft' && before.status !== 'unmanaged';
+    if (atProvider)
       throw HfosError.rule(
         'subscription_at_provider',
         409,
-        'This plan is already billing at the provider, and a plan lives inside one account there. Cancel it and start a new one on the other account.',
+        byInvoice
+          ? 'This plan is still being stopped at the provider it used to charge a card through. Try again in a minute.'
+          : 'This plan is already billing at the provider, and a plan lives inside one account there. Cancel it and start a new one on the other account.',
       );
     if (input.connectionId) {
       const [live] = await rows<{ id: string; status: string; provider: string }>(
@@ -464,16 +559,19 @@ export const subscriptionSetConnection = defineCommand({
         );
       // Pointing a plan back at the account it already uses is not a new choice, whoever makes it.
       if (input.connectionId !== before.connection_id) {
-        await refuseAccountForPlan(ctx, input.connectionId, {
-          interval: before.interval,
-          intervalCount: Number(before.interval_count),
-        });
+        if (!byInvoice)
+          await refuseAccountForPlan(ctx, input.connectionId, {
+            interval: before.interval,
+            intervalCount: Number(before.interval_count),
+          });
         await assertAccountUsable(ctx, requireHuman(ctx).userId, input.connectionId);
       }
     }
     // A plan whose account went away is still billing at the provider: pointing it at the account it is billing
     // through hands it back to us, and the next cycle read corrects the rest.
-    const status = before.status === 'unmanaged' && input.connectionId ? 'active' : before.status;
+    const status = (
+      before.status === 'unmanaged' && input.connectionId ? 'active' : before.status
+    ) as SubscriptionStatus;
     await ctx.tx
       .update(subscriptions)
       .set({
@@ -552,10 +650,14 @@ export const subscriptionRecordCycle = defineCommand({
     'subscription.payment_failed',
     'subscription.ended',
     'subscription.unmanaged',
+    'subscription.released',
+    'subscription.provider_attached',
   ],
   actors: ['system'],
   async handler(ctx, input) {
     const before = await requireSubscription(ctx, input.subscriptionId);
+    if (input.outcome === 'released' || before.collection === 'invoice')
+      return recordForInvoicedPlan(ctx, before, input);
     if (input.outcome !== 'ended' && input.outcome !== 'unmanaged' && before.status === 'cancelled')
       throw HfosError.rule('subscription_cancelled', 409, 'That plan was cancelled.');
     const status =
@@ -634,6 +736,307 @@ export const subscriptionRecordCycle = defineCommand({
   },
 });
 
+/**
+ * What the provider says about a plan that bills by invoice: nothing it says changes the plan any more — not its
+ * status, not its dates, not a cancel — because the provider no longer bills it. Two things are still written down:
+ * - `released`: the worker stopped the plan at the provider, so it no longer names one there. A provider that only
+ *   cancels at the end of a paid period (Square) says when that is, and the first invoice waits for it, so a cycle
+ *   the card already paid for is never invoiced again.
+ * - a plan the provider made while the switch was being pressed: its id is kept, and the worker is asked to stop it,
+ *   so a card that was about to be charged never is.
+ */
+async function recordForInvoicedPlan(
+  ctx: CommandContext,
+  before: SubscriptionLite,
+  input: z.infer<typeof SubscriptionRecordCycleInput>,
+) {
+  if (input.outcome === 'released') {
+    // Switched back to a card before the worker got to it: the plan at the provider is the one it bills through.
+    if (before.collection !== 'invoice' || !before.external_subscription_id)
+      return stateOut(before, false);
+    if (
+      input.externalSubscriptionId &&
+      input.externalSubscriptionId !== before.external_subscription_id
+    )
+      return stateOut(before, false);
+    const stopsOn = input.nextBillingOn;
+    const later = !!stopsOn && (!before.next_billing_on || stopsOn > before.next_billing_on);
+    await ctx.tx
+      .update(subscriptions)
+      .set({
+        externalSubscriptionId: null,
+        ...(later ? { nextBillingOn: stopsOn, cycleAnchorOn: stopsOn } : {}),
+      })
+      .where(eq(subscriptions.id, before.id));
+    const fresh = await requireSubscription(ctx, before.id);
+    await ctx.emit({
+      type: 'subscription.released',
+      entityType: 'subscription',
+      entityId: fresh.id,
+      payload: {
+        ...subjectOf(fresh),
+        externalSubscriptionId: before.external_subscription_id,
+        nextBillingOn: fresh.next_billing_on,
+      },
+      before: { chargedAt: before.external_subscription_id },
+      after: {
+        plan: fresh.plan_name,
+        card: 'no longer charged',
+        ...(fresh.next_billing_on ? { firstInvoice: fresh.next_billing_on } : {}),
+      },
+    });
+    return stateOut(fresh, true);
+  }
+  // A plan the provider made in the moment the switch was pressed, which it would otherwise go on charging.
+  const made = input.externalSubscriptionId;
+  if (made && !before.external_subscription_id && before.status !== 'cancelled') {
+    await ctx.tx
+      .update(subscriptions)
+      .set({
+        externalSubscriptionId: made,
+        ...(input.provider
+          ? { provider: sql`coalesce(provider, ${input.provider}::app.payment_provider)` }
+          : {}),
+      })
+      .where(eq(subscriptions.id, before.id));
+    const fresh = await requireSubscription(ctx, before.id);
+    await ctx.emit({
+      type: 'subscription.provider_attached',
+      entityType: 'subscription',
+      entityId: fresh.id,
+      payload: { ...subjectOf(fresh), externalSubscriptionId: made },
+      after: { plan: fresh.plan_name, note: 'stopping the card charge it was being set up with' },
+    });
+    return stateOut(fresh, false);
+  }
+  return stateOut(before, false);
+}
+
+export const subscriptionSetCollection = defineCommand({
+  name: 'subscription.set_collection',
+  description:
+    'Switch how a plan bills, from its next bill: charged to the card they save, or an invoice sent each time. A card that was being charged stops at the provider, and the first invoice goes out on its next bill date (or firstBillOn). A plan switched to a card waits for one, as a new plan does; nothing is sent until someone asks them for it. For an invoiced plan, firstBillOn alone moves its next invoice.',
+  risk: 2,
+  input: SubscriptionSetCollectionInput,
+  output: SubscriptionStateOutput,
+  permission: 'money.bill',
+  scope: inWorkspace,
+  emits: ['subscription.collection_changed'],
+  async handler(ctx, input) {
+    requireHuman(ctx);
+    const before = await requireSubscription(ctx, input.subscriptionId);
+    const today = await todayFor(ctx);
+    refusePastDay(input.firstBillOn, today, 'firstBillOn');
+    if (before.status === 'cancelled')
+      throw HfosError.rule(
+        'subscription_cancelled',
+        409,
+        `${before.plan_name} has ended, so how it bills can’t change. Start a new plan for them instead.`,
+      );
+    if (before.status === 'unmanaged')
+      throw HfosError.rule(
+        'subscription_unmanaged',
+        409,
+        'This plan is still charging their card at the provider, through an account that’s disconnected, so HandsFreeOS can’t stop it to switch it. Reconnect that account in Settings → Payments first, or cancel the plan at the provider and start a new one billed by invoice.',
+      );
+    if (before.status === 'paused')
+      throw HfosError.rule(
+        'subscription_paused',
+        409,
+        `${before.plan_name} is paused. Start it again first, then switch how they pay.`,
+      );
+    const same = before.collection === input.collection;
+    // A card plan's dates are the provider's, so there is nothing to move.
+    if (
+      same &&
+      (input.collection === 'card' ||
+        !input.firstBillOn ||
+        input.firstBillOn === before.next_billing_on)
+    )
+      return stateOut(before, false);
+    const every = { interval: before.interval, intervalCount: Number(before.interval_count) };
+    const upcoming = (day: string | null) => (day && day >= today ? day : null);
+
+    if (input.collection === 'invoice') {
+      // Its next bill the new way: the day the card would next have been charged, so the cycle the card already
+      // paid for is never invoiced again. A card that was refused leaves that cycle unpaid, so it is invoiced today.
+      const first =
+        input.firstBillOn ??
+        (before.status === 'past_due'
+          ? today
+          : (upcoming(before.next_billing_on) ?? upcoming(before.started_on) ?? today));
+      await ctx.tx
+        .update(subscriptions)
+        .set({
+          collection: 'invoice',
+          status: 'active',
+          nextBillingOn: first,
+          cycleAnchorOn: first,
+          cardRequestedAt: null,
+          failedCycles: 0,
+          lastError: null,
+        })
+        .where(eq(subscriptions.id, before.id));
+    } else {
+      if (before.connection_id) await refuseAccountForPlan(ctx, before.connection_id, every);
+      // The card is first charged on the plan's next bill date, so the cycle its last invoice covered is never
+      // charged again. Until a card is on it, it waits on the customer, exactly as a new plan does.
+      const first = input.firstBillOn ?? upcoming(before.next_billing_on);
+      await ctx.tx
+        .update(subscriptions)
+        .set({
+          collection: 'card',
+          status: 'draft',
+          nextBillingOn: first,
+          cycleAnchorOn: null,
+          cardRequestedAt: before.has_card ? null : new Date(),
+        })
+        .where(eq(subscriptions.id, before.id));
+    }
+    const fresh = await requireSubscription(ctx, before.id);
+    await ctx.emit({
+      type: 'subscription.collection_changed',
+      entityType: 'subscription',
+      entityId: fresh.id,
+      payload: {
+        ...subjectOf(fresh),
+        was: before.collection,
+        firstBillOn: fresh.next_billing_on,
+        // A card that was being charged has to be stopped at the provider: the worker does that.
+        stopsAtProvider: input.collection === 'invoice' && before.external_subscription_id !== null,
+      },
+      before: { paidBy: collectionWords(before.collection), next: before.next_billing_on },
+      after: {
+        plan: fresh.plan_name,
+        paidBy: collectionWords(fresh.collection),
+        ...(fresh.next_billing_on ? { next: fresh.next_billing_on } : {}),
+        ...(fresh.collection === 'card' && !fresh.has_card ? { status: 'waiting on a card' } : {}),
+      },
+    });
+    return stateOut(fresh, true);
+  },
+});
+
+/**
+ * One bill of a plan billed by invoice: its invoice raised for the plan as it was sold — price, tax rate and all —
+ * and sent with its pay link, the way every invoice goes (a text unless they said STOP, otherwise an email), so the
+ * business's reminders follow it. The plan's next bill date moves on in the same transaction, so a retried job finds
+ * nothing left to bill. A bill date that passed while nothing ran is billed once, never once for each missed cycle.
+ */
+export const subscriptionBillCycle = defineCommand({
+  name: 'subscription.bill_cycle',
+  description:
+    'Worker: a plan billed by invoice is due. Its invoice is raised and sent with its pay link, and its next bill date moves on a cycle. A plan already billed for that day, paused, switched to a card or ended is left alone.',
+  risk: 1,
+  input: SubscriptionBillCycleInput,
+  output: SubscriptionBillCycleOutput,
+  permission: null,
+  scope: inWorkspace,
+  emits: ['invoice.created', 'invoice.sent', 'subscription.invoiced'],
+  actors: ['system'],
+  async handler(ctx, input) {
+    const ws = ctx.scope.workspaceId!;
+    const before = await requireSubscription(ctx, input.subscriptionId);
+    const nothing = {
+      subscriptionId: before.id,
+      invoiceId: null,
+      nextBillingOn: before.next_billing_on,
+      changed: false,
+    };
+    if (
+      before.collection !== 'invoice' ||
+      before.status !== 'active' ||
+      before.next_billing_on !== input.dueOn
+    )
+      return nothing;
+    const today = await todayFor(ctx);
+    if (input.dueOn > today) return nothing;
+    const every = { interval: before.interval, intervalCount: Number(before.interval_count) };
+    const anchor = before.cycle_anchor_on ?? input.dueOn;
+    // What this bill covers: its day up to the day before the next one in its rhythm.
+    const periodEnd = nextPlanBillOn(anchor, every, input.dueOn);
+    const next = nextPlanBillOn(anchor, every, today > input.dueOn ? today : input.dueOn);
+    const [who] = await rows<{ email: string | null; phone: string | null }>(
+      ctx.tx,
+      sql`select email::text as email, phone_e164 as phone from app.people
+          where workspace_id = ${ws} and id = ${before.person_id}`,
+    );
+    // Paid into the plan's account while it is connected; once it isn't, into the business's default, so the
+    // customer's page always has somewhere to take the payment.
+    const [usable] = before.connection_id
+      ? await rows<{ ok: boolean }>(
+          ctx.tx,
+          sql`select (status = 'active') as ok from app.payment_connections
+              where workspace_id = ${ws} and id = ${before.connection_id}::uuid`,
+        )
+      : [];
+    const made = await createInvoice(
+      ctx,
+      InvoiceCreateInput.parse({
+        workspaceId: ws,
+        personId: before.person_id,
+        leadId: before.lead_id,
+        subscriptionId: before.id,
+        connectionId: usable?.ok ? before.connection_id : null,
+        purpose: 'subscription',
+        origin: 'subscription',
+        title: before.plan_name,
+        lines: [
+          {
+            name: before.plan_name,
+            description: `For ${planPeriodWords(input.dueOn, planDayBefore(periodEnd))}`,
+            quantity: 1,
+            unitPriceCents: Number(before.price_cents),
+            // Taxed at the rate the plan was sold at: invoice.create takes a plan cycle's rate from the plan.
+            taxable: before.taxable,
+          },
+        ],
+      }),
+      null,
+    );
+    // Sent the way every invoice is. A customer with no email and no mobile still gets the numbered invoice,
+    // which the business sees owed; there's nobody to send it to.
+    const channels = who?.email ? ['email'] : who?.phone ? ['sms'] : [];
+    await sendInvoice(
+      ctx,
+      InvoiceSendInput.parse({ workspaceId: ws, invoiceId: made.invoiceId, channels }),
+    );
+    await ctx.tx
+      .update(subscriptions)
+      .set({
+        nextBillingOn: next,
+        currentPeriodStart: input.dueOn,
+        currentPeriodEnd: periodEnd,
+        cycleAnchorOn: anchor,
+      })
+      .where(eq(subscriptions.id, before.id));
+    const fresh = await requireSubscription(ctx, before.id);
+    await ctx.emit({
+      type: 'subscription.invoiced',
+      entityType: 'subscription',
+      entityId: fresh.id,
+      payload: {
+        ...subjectOf(fresh),
+        invoiceId: made.invoiceId,
+        dueOn: input.dueOn,
+        nextBillingOn: next,
+      },
+      after: {
+        plan: fresh.plan_name,
+        invoiced: money(Number(fresh.price_cents)),
+        sentBy: channels.length ? channels.join(', ') : 'nobody: no email or mobile on file',
+        next,
+      },
+    });
+    return {
+      subscriptionId: fresh.id,
+      invoiceId: made.invoiceId,
+      nextBillingOn: fresh.next_billing_on,
+      changed: true,
+    };
+  },
+});
+
 export const subscriptionCommands = [
   subscriptionStart,
   subscriptionPause,
@@ -641,6 +1044,8 @@ export const subscriptionCommands = [
   subscriptionRequestCard,
   subscriptionRecordCard,
   subscriptionSetConnection,
+  subscriptionSetCollection,
   subscriptionCancel,
   subscriptionRecordCycle,
+  subscriptionBillCycle,
 ] as const;

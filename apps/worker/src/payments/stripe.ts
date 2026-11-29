@@ -1104,8 +1104,13 @@ export function createStripePayments(opts: {
               },
             ],
             ...(input.methodToken ? { default_payment_method: input.methodToken } : {}),
+            // A first bill date still to come: nothing is charged until that day, then the full price. Without
+            // `proration_behavior: 'none'` Stripe charges the part of a cycle up to the anchor straight away.
             ...(input.startAt
-              ? { billing_cycle_anchor: Math.floor(Date.parse(input.startAt) / 1000) }
+              ? {
+                  billing_cycle_anchor: Math.floor(Date.parse(input.startAt) / 1000),
+                  proration_behavior: 'none',
+                }
               : {}),
             metadata: cleanMetadata(input.metadata),
           },

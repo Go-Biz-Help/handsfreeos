@@ -48597,7 +48597,7 @@
     "/v1/commands/subscription.start": {
       "post": {
         "operationId": "command_subscription_start",
-        "summary": "Put a customer on a maintenance plan. The plan is copied as it is sold today, so repricing the catalogue never reprices them. It starts as a draft; the worker sets it up at the provider and the first cycle makes it live.",
+        "summary": "Put a customer on a maintenance plan. The plan is copied as it is sold today, so repricing the catalogue never reprices them. Charged to a card (the default), it starts as a draft waiting on their card; the worker sets it up at the provider and the first cycle makes it live. Billed by invoice, it is live at once and its first invoice goes out on startedOn (today when left out).",
         "tags": [
           "commands"
         ],
@@ -48700,6 +48700,13 @@
                       {
                         "type": "null"
                       }
+                    ]
+                  },
+                  "collection": {
+                    "type": "string",
+                    "enum": [
+                      "card",
+                      "invoice"
                     ]
                   }
                 },
@@ -49099,6 +49106,114 @@
                   "workspaceId",
                   "subscriptionId",
                   "connectionId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "subscriptionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "active",
+                        "past_due",
+                        "paused",
+                        "cancelled",
+                        "unmanaged"
+                      ]
+                    },
+                    "nextBillingOn": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "subscriptionId",
+                    "status",
+                    "nextBillingOn",
+                    "changed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/subscription.set_collection": {
+      "post": {
+        "operationId": "command_subscription_set_collection",
+        "summary": "Switch how a plan bills, from its next bill: charged to the card they save, or an invoice sent each time. A card that was being charged stops at the provider, and the first invoice goes out on its next bill date (or firstBillOn). A plan switched to a card waits for one, as a new plan does; nothing is sent until someone asks them for it. For an invoiced plan, firstBillOn alone moves its next invoice.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 2. Requires money.bill. Emits subscription.collection_changed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "subscriptionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "collection": {
+                    "type": "string",
+                    "enum": [
+                      "card",
+                      "invoice"
+                    ]
+                  },
+                  "firstBillOn": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "subscriptionId",
+                  "collection"
                 ]
               }
             }
@@ -209695,6 +209810,13 @@
                           "totalCents": {
                             "type": "number"
                           },
+                          "collection": {
+                            "type": "string",
+                            "enum": [
+                              "card",
+                              "invoice"
+                            ]
+                          },
                           "includes": {
                             "type": "array",
                             "items": {
@@ -209951,6 +210073,7 @@
                           "taxRateBp",
                           "taxCents",
                           "totalCents",
+                          "collection",
                           "includes",
                           "person",
                           "leadId",
@@ -210105,6 +210228,13 @@
                         },
                         "totalCents": {
                           "type": "number"
+                        },
+                        "collection": {
+                          "type": "string",
+                          "enum": [
+                            "card",
+                            "invoice"
+                          ]
                         },
                         "includes": {
                           "type": "array",
@@ -210362,6 +210492,7 @@
                         "taxRateBp",
                         "taxCents",
                         "totalCents",
+                        "collection",
                         "includes",
                         "person",
                         "leadId",
@@ -211350,6 +211481,13 @@
                           "totalCents": {
                             "type": "number"
                           },
+                          "collection": {
+                            "type": "string",
+                            "enum": [
+                              "card",
+                              "invoice"
+                            ]
+                          },
                           "includes": {
                             "type": "array",
                             "items": {
@@ -211606,6 +211744,7 @@
                           "taxRateBp",
                           "taxCents",
                           "totalCents",
+                          "collection",
                           "includes",
                           "person",
                           "leadId",
