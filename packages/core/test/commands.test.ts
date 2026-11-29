@@ -263,6 +263,7 @@ describe('registry', () => {
       'email_address.update',
       // Each person's own email signature (29 Nov 2026).
       'email_signature.save',
+      'email_team_signature.save',
       // The business email step: onboarding's "Your business email", and Home's card.
       'email_setup.save',
       'email_domain.send_steps',

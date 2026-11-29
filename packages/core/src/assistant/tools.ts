@@ -2153,7 +2153,7 @@ export const assistantTools = [
         .boolean()
         .optional()
         .describe(
-          'Their own email signature on it (true) or left off this one (false), as the composer’s Signature button does; leave out for as they set it',
+          'The signature that goes with where it’s from on it (true) or left off this one (false), as the composer’s Signature button does: a team address’s or shared mailbox’s own, or the asker’s own from their own address or mailbox. Leave out for as it’s set',
         ),
     }),
     autonomy: 'confirm',

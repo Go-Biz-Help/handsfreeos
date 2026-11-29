@@ -4534,6 +4534,20 @@
       "file": "apps/web/src/components/settings/email-signature.tsx:277",
       "covered": "yes",
       "by": "do_email_signature_save (both empty takes it off)"
+    },
+    {
+      "path": "Email → Your addresses → a team address → Signature: Add a signature / Change, Plain text signature, HTML signature, How customers see it, Remove it / Cancel / Save signature",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/email-addresses.tsx:272",
+      "covered": "yes",
+      "by": "do_email_team_signature_save emailAddressId, text, html (both empty takes it off); read_email_setup_status addresses signature"
+    },
+    {
+      "path": "Email → Connected mailboxes → a shared mailbox → Signature: Add a signature / Change, the same boxes, Remove it / Cancel / Save signature",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/email-page.tsx:722",
+      "covered": "yes",
+      "by": "do_email_team_signature_save mailboxConnectionId, text, html; read_email_setup_status mailboxes signature"
     }
   ],
   "gaps": [

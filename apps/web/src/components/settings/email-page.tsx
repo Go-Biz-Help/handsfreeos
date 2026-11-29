@@ -31,7 +31,7 @@ import { GoogleLogo, MicrosoftLogo, providerName } from './provider-logos';
 import { SettingAnchor, settingAttrs } from './setting-anchor';
 import { run, Section, YourAddresses, type Person } from './email-addresses';
 import { EmailLookCard } from './email-look';
-import { EmailSignatureCard } from './email-signature';
+import { EmailSignatureCard, TeamSignature } from './email-signature';
 
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -680,40 +680,55 @@ function Mailboxes({
         {mailboxes.map((m) => {
           const badge = MAILBOX_BADGE[m.status];
           return (
-            <div key={m.id} className="flex items-center gap-3 border-t border-border py-3">
-              <span className="flex h-9 w-9 flex-none items-center justify-center rounded-menu border border-border bg-card">
-                {m.provider === 'microsoft' ? <MicrosoftLogo /> : <GoogleLogo />}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] font-medium">
-                  {m.accountEmail ?? 'Signing in…'}
+            <div key={m.id} className="border-t border-border" data-testid={`mailbox-${m.id}`}>
+              <div className="flex items-center gap-3 py-3">
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-menu border border-border bg-card">
+                  {m.provider === 'microsoft' ? <MicrosoftLogo /> : <GoogleLogo />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] font-medium">
+                    {m.accountEmail ?? 'Signing in…'}
+                  </div>
+                  <div className="truncate text-xs text-text-3">
+                    {[m.userName, providerName(m.provider), mailboxDetail(m)]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
                 </div>
-                <div className="truncate text-xs text-text-3">
-                  {[m.userName, providerName(m.provider), mailboxDetail(m)]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </div>
-              </div>
-              <Badge variant={badge.variant}>{badge.label}</Badge>
-              {m.status === 'reauth_required' || m.status === 'error' ? (
+                <Badge variant={badge.variant}>{badge.label}</Badge>
+                {m.status === 'reauth_required' || m.status === 'error' ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={busy === m.provider}
+                    onClick={() => void connect(m.provider)}
+                  >
+                    Reconnect
+                  </Button>
+                ) : null}
                 <Button
-                  variant="secondary"
-                  size="sm"
-                  loading={busy === m.provider}
-                  onClick={() => void connect(m.provider)}
+                  variant="ghost"
+                  size="icon"
+                  title="Disconnect"
+                  aria-label={`Disconnect ${m.accountEmail ?? 'this mailbox'}`}
+                  onClick={() => void disconnect(m)}
                 >
-                  Reconnect
+                  <X className="h-3.5 w-3.5" strokeWidth={1.5} />
                 </Button>
+              </div>
+              {/* A shared mailbox signs as the team, whoever writes through it; a person's own uses their signature. */}
+              {m.shared && m.accountEmail ? (
+                <div className="pb-3 pl-12">
+                  <TeamSignature
+                    workspaceId={workspaceId}
+                    address={m.accountEmail}
+                    of={{ mailboxConnectionId: m.id }}
+                    initial={m.signature}
+                    onChanged={onChanged}
+                    testIdPrefix={`team-signature-mailbox-${m.id}`}
+                  />
+                </div>
               ) : null}
-              <Button
-                variant="ghost"
-                size="icon"
-                title="Disconnect"
-                aria-label={`Disconnect ${m.accountEmail ?? 'this mailbox'}`}
-                onClick={() => void disconnect(m)}
-              >
-                <X className="h-3.5 w-3.5" strokeWidth={1.5} />
-              </Button>
             </div>
           );
         })}

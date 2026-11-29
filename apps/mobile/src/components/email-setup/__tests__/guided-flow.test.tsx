@@ -314,10 +314,16 @@ describe('the questions', () => {
     expect(screen.getByTestId('email-guided-old-stays')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('email-guided-next'));
 
-    // Question 6, optional: his signature, plain text on the phone.
+    // Question 6, optional: the team's signature for office@, and Blake's own for blake@, plain text on the phone.
     await screen.findByTestId('email-guided-screen-signature');
     expect(screen.getByText(`${G.question(6, 6)} · ${SW.guidedKicker}`)).toBeTruthy();
     expect(screen.getByTestId('email-guided-skip')).toHaveTextContent(SW.skip);
+    expect(screen.getByText(SW.guidedTeamFor(['office@burroughs.digital']))).toBeTruthy();
+    expect(screen.getByText(SW.guidedMineFor(['blake@burroughs.digital']))).toBeTruthy();
+    await fireEvent.changeText(
+      screen.getByTestId('email-guided-team-signature-text'),
+      'Burroughs Digital\n(504) 555-0100',
+    );
     await fireEvent.changeText(
       screen.getByTestId('email-guided-signature-text'),
       'Blake Burroughs\nBurroughs Digital',
@@ -334,9 +340,10 @@ describe('the questions', () => {
     expect(screen.getByTestId('email-guided-review-receive')).toHaveTextContent(W.inHfos, {
       exact: false,
     });
-    expect(screen.getByTestId('email-guided-review-signature')).toHaveTextContent(SW.sidePlain, {
-      exact: false,
-    });
+    expect(screen.getByTestId('email-guided-review-signature')).toHaveTextContent(
+      `${SW.sideTeam}: ${SW.sidePlain} · ${SW.sideMine}: ${SW.sidePlain}`,
+      { exact: false },
+    );
 
     // Set it up: every answer at once, and the answers kept for later are cleared.
     answers['/v1/queries/email_setup.get'] = gotOf({ ...STATE, domains: [PENDING] });
@@ -362,6 +369,7 @@ describe('the questions', () => {
         ],
         receive: true,
         signature: { text: 'Blake Burroughs\nBurroughs Digital', html: '', skipped: false },
+        teamSignature: { text: 'Burroughs Digital\n(504) 555-0100', html: '', skipped: false },
         at: 'review',
         by: BLAKE,
       },

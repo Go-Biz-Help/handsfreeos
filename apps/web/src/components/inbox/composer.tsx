@@ -154,6 +154,13 @@ interface FromChoice {
   readonly address: string;
   readonly emailAddressId?: string;
   readonly mailboxConnectionId?: string;
+  /** The signature an email from it goes with: a team address's own, or theirs (undefined: an API from before). */
+  readonly signature?: {
+    readonly text: string;
+    readonly html: string;
+    readonly auto: boolean;
+    readonly team: boolean;
+  } | null;
 }
 
 /** Core's note as the composer shows it: its icon, its words with the bold parts, a link and a button. */
@@ -386,6 +393,7 @@ export function Composer({
             label: emailFromLabel(a.address, a.mine ? OWN_ADDRESS_TAG : null),
             address: a.address,
             emailAddressId: a.id,
+            signature: a.signature,
           })),
         ...opts.mailboxes
           .filter((m) => m.accountEmail)
@@ -394,13 +402,17 @@ export function Composer({
             label: emailFromLabel(m.accountEmail!, providerName(m.provider)),
             address: m.accountEmail!,
             mailboxConnectionId: m.id,
+            signature: m.signature,
           })),
       ]
     : [];
   const from = choices.find((c) => c.key === fromKey) ?? choices[0] ?? null;
-  // Their own email signature (20261027038000): the button shows only when they have one.
-  const hasSignature = email && emailSignatureFilled(opts?.signature);
-  const signatureOn = hasSignature && (signaturePick ?? signatureStartsOn(opts?.signature));
+  // The signature that goes with where it's from (20261027038000): a team address's own, always on, or theirs as they
+  // set it. The button shows only when there is one.
+  const signature = from?.signature !== undefined ? from.signature : opts?.signature;
+  const hasSignature = email && emailSignatureFilled(signature);
+  const signatureOn = hasSignature && (signaturePick ?? signatureStartsOn(signature));
+  const teamSignature = !!(signature && 'team' in signature && signature.team);
   const subjectValue = subject ?? opts?.replySubject ?? '';
   const socialWords =
     social && target.social
@@ -977,7 +989,11 @@ export function Composer({
         selectSize="sm"
         aria-label="Send from"
         value={from?.key}
-        onChange={(e) => setFromKey(e.target.value)}
+        onChange={(e) => {
+          setFromKey(e.target.value);
+          // Another address can go with another signature: it starts as that one says.
+          setSignaturePick(null);
+        }}
         className="min-w-0 max-w-[310px] flex-1 text-[13px]"
         data-testid="composer-from"
       >
@@ -1232,7 +1248,13 @@ export function Composer({
             <button
               type="button"
               aria-pressed={signatureOn}
-              title={signatureOn ? EMAIL_SIGNATURE_WORDS.chipOn : EMAIL_SIGNATURE_WORDS.chipOff}
+              title={
+                !signatureOn
+                  ? EMAIL_SIGNATURE_WORDS.chipOff
+                  : teamSignature && from
+                    ? EMAIL_SIGNATURE_WORDS.chipOnTeam(from.address)
+                    : EMAIL_SIGNATURE_WORDS.chipOn
+              }
               disabled={off}
               onClick={() => setSignaturePick(!signatureOn)}
               data-testid="composer-signature"

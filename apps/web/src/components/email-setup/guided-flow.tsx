@@ -2,7 +2,8 @@
 /**
  * The guided email setup on the web (the owner, 22 Nov 2026): five questions on a page of their own (which email,
  * the addresses, who reads each one, the one customers hear from, where the mail arrives), and an optional sixth, the
- * person's own email signature (29 Nov 2026; a free address asks only the first and that one), then Check it over, where
+ * email signatures (29 Nov 2026: the team's, and the person's own when they have an address of their own; a free address
+ * asks only the first and that one), then Check it over, where
  * Set it up does everything at once (email_setup.apply). Nothing changes before that. Every answer is saved as it is
  * given (guided_setup.save_draft), so leaving and coming back opens on the same question with the same answers.
  *
@@ -37,8 +38,10 @@ import {
   emailGuidedRows,
   emailGuidedScreensFor,
   emailGuidedSender,
+  emailGuidedSignatureAddresses,
   emailGuidedSignatureLine,
   emailGuidedSignatureToSave,
+  emailGuidedTeamSignatureToSave,
   emailGuidedSoFar,
   emailGuidedStep,
   emailSetupDomainOf,
@@ -71,6 +74,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 import { ApiError, apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { useLiveVersion } from '@/lib/realtime/live-provider';
@@ -205,8 +209,13 @@ export function EmailGuidedFlow({
       : null,
     { hadDraft: !!first.kept },
   );
-  /** The signature question's HTML box, open once they say they have one (or one is there already). */
+  /** The signature question's HTML boxes, open once they say they have one (or one is there already). */
   const [htmlOpen, setHtmlOpen] = useState(() => !!(first.kept ?? first.start).signature?.html);
+  const [teamHtmlOpen, setTeamHtmlOpen] = useState(
+    () => !!(first.kept ?? first.start).teamSignature?.html,
+  );
+  /** Which signature the question shows, when it asks for both: the team's, or their own. */
+  const [sigTab, setSigTab] = useState<'team' | 'mine'>('team');
 
   const set = (patch: Partial<EmailGuidedAnswers>) => {
     setAnswers((now) => ({ ...now, ...patch }));
@@ -274,22 +283,36 @@ export function EmailGuidedFlow({
     const wrong = emailGuidedProblems(screen, answers, state);
     if (wrong.length) {
       setProblems(byPath(wrong));
+      // The signature that's too long shows, if it was the other one.
+      if (screen === 'signature')
+        setSigTab(wrong.some((w) => w.path.startsWith('email.teamSignature')) ? 'team' : 'mine');
       return;
     }
-    // Past the signature with nothing typed: "None" on the side, not a question still to come.
-    if (screen === 'signature' && !answers.signature)
-      set({ signature: { text: '', html: '', skipped: false } });
+    // Past the signatures with nothing typed: "None" on the side, not a question still to come.
+    if (screen === 'signature' && (!answers.signature || !answers.teamSignature)) {
+      const none = { text: '', html: '', skipped: false };
+      const now = {
+        ...answers,
+        signature: answers.signature ?? none,
+        teamSignature: answers.teamSignature ?? none,
+      };
+      set({ signature: now.signature, teamSignature: now.teamSignature });
+      onward(now);
+      return;
+    }
     onward();
   }
-  /** The optional question's Skip this: their signature stays as it is, whatever is typed. */
+  /** The optional question's Skip this: the signatures stay as they are, whatever is typed. */
   function skipSignature() {
-    const signature = {
-      text: answers.signature?.text ?? '',
-      html: answers.signature?.html ?? '',
+    const skip = (s: EmailGuidedAnswers['signature']) => ({
+      text: s?.text ?? '',
+      html: s?.html ?? '',
       skipped: true,
-    };
-    set({ signature });
-    onward({ ...answers, signature });
+    });
+    const signature = skip(answers.signature);
+    const teamSignature = skip(answers.teamSignature);
+    set({ signature, teamSignature });
+    onward({ ...answers, signature, teamSignature });
   }
   function onward(now: EmailGuidedAnswers = answers) {
     if (returnTo) {
@@ -858,7 +881,13 @@ export function EmailGuidedFlow({
     }
 
     case 'signature': {
-      const sig = answers.signature ?? { text: '', html: '', skipped: false };
+      const none = { text: '', html: '', skipped: false };
+      const sig = answers.signature ?? none;
+      const teamSig = answers.teamSignature ?? none;
+      const forWho = emailGuidedSignatureAddresses(answers, state);
+      // No address of their own: only the team's. Otherwise both, one at a time.
+      const both = forWho.mine.length > 0;
+      const tab = both ? sigTab : 'team';
       return page(
         <GuidedCard
           screen={screen}
@@ -881,17 +910,62 @@ export function EmailGuidedFlow({
             />
           }
         >
-          <SignatureFields
-            draft={sig}
-            onChange={(d) => set({ signature: { text: d.text, html: d.html, skipped: false } })}
-            htmlSwitch={{ on: htmlOpen, onChange: setHtmlOpen }}
-            stacked
-            testIdPrefix="email-guided-signature"
-            problems={{
-              text: problems['email.signature.text'],
-              html: problems['email.signature.html'],
-            }}
-          />
+          <div className="flex flex-col gap-4">
+            {both ? (
+              <Segmented
+                ariaLabel={SW.guidedQuestion}
+                value={tab}
+                onChange={setSigTab}
+                options={[
+                  {
+                    value: 'team',
+                    label: SW.guidedTeam,
+                    testId: 'email-guided-signature-tab-team',
+                  },
+                  {
+                    value: 'mine',
+                    label: SW.guidedMine,
+                    testId: 'email-guided-signature-tab-mine',
+                  },
+                ]}
+              />
+            ) : null}
+            <p className="text-[13px] text-text-2" data-testid="email-guided-signature-for">
+              <span className="font-semibold text-text">
+                {tab === 'team' ? SW.guidedTeam : SW.guidedMine}
+              </span>{' '}
+              · {tab === 'team' ? SW.guidedTeamFor(forWho.team) : SW.guidedMineFor(forWho.mine)}
+            </p>
+            {tab === 'team' ? (
+              <SignatureFields
+                key="team"
+                draft={teamSig}
+                onChange={(d) =>
+                  set({ teamSignature: { text: d.text, html: d.html, skipped: false } })
+                }
+                htmlSwitch={{ on: teamHtmlOpen, onChange: setTeamHtmlOpen }}
+                stacked
+                testIdPrefix="email-guided-team-signature"
+                problems={{
+                  text: problems['email.teamSignature.text'],
+                  html: problems['email.teamSignature.html'],
+                }}
+              />
+            ) : (
+              <SignatureFields
+                key="mine"
+                draft={sig}
+                onChange={(d) => set({ signature: { text: d.text, html: d.html, skipped: false } })}
+                htmlSwitch={{ on: htmlOpen, onChange: setHtmlOpen }}
+                stacked
+                testIdPrefix="email-guided-signature"
+                problems={{
+                  text: problems['email.signature.text'],
+                  html: problems['email.signature.html'],
+                }}
+              />
+            )}
+          </div>
         </GuidedCard>,
       );
     }
@@ -992,8 +1066,8 @@ export function EmailGuidedFlow({
               </ReviewRow>
             ) : null}
             <ReviewRow label={SW.sideLabel} action={change('signature')} testId="signature">
-              <div>{emailGuidedSignatureLine(answers) ?? SW.sideNone}</div>
-              {emailGuidedSignatureToSave(answers) ? (
+              <div>{emailGuidedSignatureLine(answers, state) ?? SW.sideNone}</div>
+              {emailGuidedSignatureToSave(answers) || emailGuidedTeamSignatureToSave(answers) ? (
                 <div className="text-[13px] text-text-2">{SW.reviewSaved}</div>
               ) : null}
             </ReviewRow>

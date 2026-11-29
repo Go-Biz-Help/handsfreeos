@@ -93,6 +93,11 @@ export const EmailDomainPlan = z.object({
     .max(EMAIL_PLAN_ADDRESSES_MAX)
     .optional(),
   receive: z.boolean().optional(),
+  /**
+   * The team's signature the guided setup was given (signature.ts), cleaned: it goes on the team's addresses the plan
+   * makes, unless one was set on them since. On its own it's no work.
+   */
+  teamSignature: z.object({ text: z.string(), html: z.string() }).optional(),
 });
 export type EmailDomainPlan = z.infer<typeof EmailDomainPlan>;
 
@@ -418,6 +423,11 @@ export const EmailSetupAddressOut = z.object({
   /** "Let Ava read this mail", shown to its own person only. */
   aiReads: z.boolean(),
   isDefault: z.boolean(),
+  /**
+   * A team address's own signature (signature.ts), used by whoever writes from it; empty boxes for none, and on a
+   * person's own. None from an older API.
+   */
+  signature: z.object({ text: z.string(), html: z.string() }).optional(),
 });
 export type EmailSetupAddress = z.infer<typeof EmailSetupAddressOut>;
 
@@ -485,10 +495,14 @@ export const EmailSetupStateOut = z.object({
   /** Gmail and Outlook mailboxes connected here, and whether each is this person's. */
   mailboxes: z.array(
     z.object({
+      /** Its id, and whether the team shares it, with its own signature then. None from an older API. */
+      id: z.uuid().optional(),
       provider: mailboxProvider,
       accountEmail: z.string().nullable(),
       status: mailboxStatus,
       mine: z.boolean(),
+      shared: z.boolean().optional(),
+      signature: z.object({ text: z.string(), html: z.string() }).nullable().optional(),
     }),
   ),
   /** This person can change the business's email (`channels.manage`). */

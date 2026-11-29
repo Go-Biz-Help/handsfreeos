@@ -12,7 +12,7 @@ import {
   threadHeaders,
   workspaceAddresses,
 } from '../messaging/email';
-import { loadEmailSignature } from '../messaging/signature-store';
+import { loadEmailSignature, teamSignatures } from '../messaging/signature-store';
 import { latestConversation } from '../messaging/store';
 import { EmailComposeOptionsInput, EmailComposeOptionsOutput } from '../schemas/message';
 
@@ -78,6 +78,13 @@ export const emailComposeOptions = defineQuery({
     );
     const mailboxes = await sendableMailboxes(ctx.tx, workspaceId, me);
     const thread = conversationId ? await threadHeaders(ctx.tx, conversationId) : null;
+    // Which signature goes with each (messaging/signature.ts): a team one's own, always on; theirs on their own.
+    const mine = me ? await loadEmailSignature(ctx.tx, workspaceId, me) : null;
+    const teams = await teamSignatures(ctx.tx, workspaceId);
+    const signatureOf = (id: string, team: boolean) => {
+      const t = team ? teams.get(id) : null;
+      return t ? { ...t, auto: true, team: true } : !team && mine ? { ...mine, team: false } : null;
+    };
     return {
       to,
       conversationId,
@@ -95,16 +102,18 @@ export const emailComposeOptions = defineQuery({
         isDefault,
         usable,
         mine: ownerUserId !== null,
+        signature: signatureOf(id, ownerUserId === null),
       })),
       fromAddressId: pickFromAddress(addresses, [usedAddressId])?.id ?? null,
-      mailboxes: mailboxes.map(({ id, provider, accountEmail, displayName }) => ({
+      mailboxes: mailboxes.map(({ id, provider, accountEmail, displayName, shared }) => ({
         id,
         provider,
         accountEmail,
         displayName,
+        signature: signatureOf(id, shared),
       })),
       replySubject: replySubject(thread?.subject),
-      signature: me ? await loadEmailSignature(ctx.tx, workspaceId, me) : null,
+      signature: mine,
     };
   },
 });

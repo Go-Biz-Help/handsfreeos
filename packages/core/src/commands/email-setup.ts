@@ -28,6 +28,7 @@ import {
   emailGuidedProblems,
   emailGuidedSender,
   emailGuidedSignatureToSave,
+  emailGuidedTeamSignatureToSave,
   type EmailGuidedAnswers,
 } from '../messaging/email-guided';
 import {
@@ -58,8 +59,10 @@ import {
   EmailSetupSaveInput,
   EmailSetupSaveOutput,
 } from '../schemas/email-setup';
+import { cleanSignatureText } from '../messaging/signature';
+import { cleanSignatureHtml } from '../messaging/signature-clean';
 import { applyDomainPlan, emailAddressCreate, emailAddressUpdate, emailDomainAdd } from './email';
-import { emailSignatureSave } from './email-signature';
+import { emailSignatureSave, emailTeamSignatureSave } from './email-signature';
 
 const inWorkspace = (i: { workspaceId: string }) => ({
   kind: 'workspace' as const,
@@ -86,13 +89,18 @@ async function setPlan(
     .where(eq(emailDomains.id, d.id))
     .returning({ id: emailDomains.id });
   if (!row) throw HfosError.forbidden();
+  // The history says a signature is planned, never its words.
+  const told = (p: EmailDomainPlan) =>
+    p.teamSignature
+      ? { ...p, teamSignature: { text: !!p.teamSignature.text, html: !!p.teamSignature.html } }
+      : p;
   await ctx.emit({
     type: 'email_domain.planned',
     entityType: 'email_domain',
     entityId: d.id,
     payload: { domain: d.domain },
-    before: { plan: d.plan },
-    after: { domain: d.domain, plan: after },
+    before: { plan: told(d.plan) },
+    after: { domain: d.domain, plan: told(after) },
   });
 }
 
@@ -330,7 +338,19 @@ async function applyGuided(
   }
   out.emailDomainId = id;
   await dropOtherPlans(ctx, state, id);
-  const plan = emailGuidedPlan(answers, state, me);
+  // The team's signature goes with the plan, for the team's addresses it makes once the records are in.
+  const team = emailGuidedTeamSignatureToSave(answers);
+  const plan = {
+    ...emailGuidedPlan(answers, state, me),
+    ...(team
+      ? {
+          teamSignature: {
+            text: cleanSignatureText(team.text),
+            html: cleanSignatureHtml(team.html).html,
+          },
+        }
+      : {}),
+  };
   await setPlan(ctx, { id, domain, plan: d?.plan ?? {} }, plan);
   if (d?.status === 'verified') {
     out.changes.push(...(await applyDomainPlan(ctx, id)));
@@ -358,14 +378,55 @@ async function applyGuided(
 }
 
 /**
- * The last question: the person's own email signature, saved through its own command when a box is filled. Skipped
- * or left empty, theirs stays as it was; someone who doesn't work the inbox has none to save.
+ * The last question, each through its own command when a box is filled; skipped or left empty, each stays as it was.
+ *
+ * - The team's: on the free address and the team's addresses the answers name that are there already. Those still to
+ *   be made get it from the plan as they're made (applyDomainPlan).
+ * - Their own: someone who doesn't work the inbox has none to save.
  */
-async function saveGuidedSignature(ctx: CommandContext, answers: EmailGuidedAnswers, out: Saved) {
+async function saveGuidedSignature(
+  ctx: CommandContext,
+  state: EmailSetupState,
+  answers: EmailGuidedAnswers,
+  out: Saved,
+) {
+  const ws = ctx.scope.workspaceId!;
+  const team = emailGuidedTeamSignatureToSave(answers);
+  if (team) {
+    const domain = answers.with === 'domain' ? emailGuidedDomain(answers.domain) : null;
+    const named = domain
+      ? answers.addresses
+          .filter((a) => a.reader === 'team' && a.local.trim())
+          .map((a) => `${a.local.trim().toLowerCase()}@${domain}`)
+      : [];
+    const there = await ctx.tx
+      .select({
+        id: emailAddresses.id,
+        address: emailAddresses.address,
+        owner: emailAddresses.ownerUserId,
+      })
+      .from(emailAddresses)
+      .where(eq(emailAddresses.workspaceId, ws));
+    const ids = there
+      .filter((a) => !a.owner && (a.id === state.free?.id || named.includes(a.address)))
+      .map((a) => a.id);
+    let changed = false;
+    for (const emailAddressId of ids) {
+      const saved = await executeCommandWithin(ctx, emailTeamSignatureSave, {
+        workspaceId: ws,
+        emailAddressId,
+        ...team,
+      });
+      changed ||= saved.output.changed;
+    }
+    // Still to be made, they get it from the plan.
+    const later = named.some((n) => !there.some((a) => a.address === n));
+    if (changed || later) out.changes.push('Saves the team’s email signature');
+  }
   const signature = emailGuidedSignatureToSave(answers);
   if (!signature || !scopeCan(ctx.scope, 'inbox.use')) return;
   const saved = await executeCommandWithin(ctx, emailSignatureSave, {
-    workspaceId: ctx.scope.workspaceId!,
+    workspaceId: ws,
     ...signature,
   });
   if (saved.output.changed) out.changes.push('Saves your email signature');
@@ -400,7 +461,7 @@ export const emailSetupApply = defineCommand({
       );
     const out: Saved = { changes: [], emailDomainId: null };
     await applyGuided(ctx, state, input.email, out);
-    await saveGuidedSignature(ctx, input.email, out);
+    await saveGuidedSignature(ctx, state, input.email, out);
     const [now] = await ctx.tx
       .select({ address: emailAddresses.address })
       .from(emailAddresses)

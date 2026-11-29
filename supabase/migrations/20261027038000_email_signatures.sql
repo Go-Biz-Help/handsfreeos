@@ -2,12 +2,20 @@
 -- Email signatures (the owner, 29 Nov 2026: "users need to be able to add a custom
 -- email signature and a custom html email signature. should be in the email
 -- settings and in the email setup cards of it as well but not required").
---        - app.email_signatures: one person's signature in one business. A
---          plain text one, an HTML one (the API cleans it before it is kept,
+--        Then (29 Nov): "the individual emails should have one for each person
+--        and the team emails should have one used for it".
+--        - app.email_signatures: one person's signature in one business, for
+--          the emails they write from their own address or their own mailbox.
+--          A plain text one, an HTML one (the API cleans it before it is kept,
 --          and the worker cleans it again before it sends), and whether it goes
 --          on every email they write. Theirs alone to read and change, as their
 --          Assistant routines are. Leaving the business, or deleting their
 --          account, takes it away with their membership.
+--        - signature_text and signature_html on app.email_addresses and
+--          app.mailbox_connections: a team address's (or shared mailbox's) own
+--          signature, used by whoever writes from it. Everyone here reads it,
+--          as they read the address; those who manage email change it, as they
+--          change the address. A person's own address keeps them empty.
 --        - app.messages.signature: the signature an email went with, as it was
 --          when it went ({ text, html }), so the thread shows what was sent and
 --          a retry sends the same. Only an email a person wrote has one. The
@@ -67,8 +75,28 @@ revoke all on function private.email_signature_leaves() from public;
 create trigger workspace_memberships_email_signature_leaves after delete on app.workspace_memberships
   for each row execute function private.email_signature_leaves();
 
+-- ---------- a team address's own signature ----------
+alter table app.email_addresses
+  add column signature_text text not null default '' check (char_length(signature_text) <= 2000),
+  add column signature_html text not null default '' check (char_length(signature_html) <= 50000);
+comment on column app.email_addresses.signature_text is
+  'A team address''s own plain text signature, used by whoever writes from it. Empty for none, and on a person''s own address.';
+comment on column app.email_addresses.signature_html is
+  'A team address''s own HTML signature (cleaned by the API), used by whoever writes from it. Empty for none.';
+grant update (signature_text, signature_html) on app.email_addresses to authenticated;
+
+alter table app.mailbox_connections
+  add column signature_text text not null default '' check (char_length(signature_text) <= 2000),
+  add column signature_html text not null default '' check (char_length(signature_html) <= 50000);
+comment on column app.mailbox_connections.signature_text is
+  'A shared mailbox''s own plain text signature, used by whoever writes from it. Empty for none.';
+comment on column app.mailbox_connections.signature_html is
+  'A shared mailbox''s own HTML signature (cleaned by the API), used by whoever writes from it. Empty for none.';
+grant select (signature_text, signature_html), update (signature_text, signature_html)
+  on app.mailbox_connections to authenticated;
+
 -- ---------- the signature an email went with ----------
 alter table app.messages
   add column signature jsonb check (signature is null or jsonb_typeof(signature) = 'object');
 comment on column app.messages.signature is
-  'The signature a person''s email went with, as it was then: { text, html } (html null when they had none).';
+  'The signature a person''s email went with, as it was then: { text, html } (html null when it had none).';

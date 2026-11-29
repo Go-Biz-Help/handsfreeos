@@ -9,8 +9,9 @@
  * What the questions never do: change an address that is already set up. Who reads an existing address, and
  * removing one, stay in Settings → Email, where its own person is asked. The questions add.
  *
- * The last question, the person's own email signature (signature.ts, 29 Nov 2026), is optional: Skip this leaves
- * theirs as it is, and Set it up saves one only when a box is filled.
+ * The last question, signatures (signature.ts, 29 Nov 2026), is optional: the team's, for the team's addresses, and
+ * the person's own, when they have an address of their own. Skip this leaves both as they are, and Set it up saves
+ * one only when a box is filled.
  */
 import { z } from 'zod';
 import {
@@ -87,13 +88,13 @@ export const EmailGuidedAddress = z.object({
 export type EmailGuidedAddress = z.infer<typeof EmailGuidedAddress>;
 
 /**
- * The last question's answer: the person's own email signature, as typed and pasted. Kept loose like the rest (the
- * screen checks the lengths), so a long one never loses the other answers.
+ * A signature the last question asks for, as typed and pasted: the team's, or the person's own. Kept loose like the
+ * rest (the screen checks the lengths), so a long one never loses the other answers.
  */
 export const EmailGuidedSignature = z.object({
   text: z.string().max(10_000).default(''),
   html: z.string().max(EMAIL_SIGNATURE_HTML_MAX).default(''),
-  /** They pressed Skip this: Set it up leaves their signature as it is. */
+  /** They pressed Skip this: Set it up leaves it as it is. */
   skipped: z.boolean().default(false),
 });
 export type EmailGuidedSignature = z.infer<typeof EmailGuidedSignature>;
@@ -117,8 +118,10 @@ export const EmailGuidedAnswers = z.object({
   sender: z.string().max(300).default(''),
   /** Read the mail in HandsFreeOS (true) or keep it where it is (false); null until picked. */
   receive: z.boolean().nullable().default(null),
-  /** Their own email signature; null until the question is reached (or they had none to start from). */
+  /** Their own email signature, for their own addresses; null until the question is reached (or none to start). */
   signature: EmailGuidedSignature.nullable().default(null),
+  /** The team's, for the team's addresses (the free one too); null until the question is reached (or none to start). */
+  teamSignature: EmailGuidedSignature.nullable().default(null),
   /** The screen they were on, so coming back starts there. */
   at: z.enum(EMAIL_GUIDED_SCREENS).default('which'),
   /** Who is answering: "Only me" means them. */
@@ -173,13 +176,50 @@ export const emailGuidedScreensFor = (
 ): readonly EmailGuidedScreen[] =>
   answers.with === 'free' ? (['which', 'signature', 'review'] as const) : EMAIL_GUIDED_SCREENS;
 
-/** The signature Set it up saves: one with a box filled, unless they skipped it. Null leaves theirs as it is. */
+const toSave = (s: EmailGuidedSignature | null | undefined) =>
+  !s || s.skipped || !emailSignatureFilled(s) ? null : { text: s.text, html: s.html };
+
+/** Their own signature Set it up saves: one with a box filled, unless they skipped it. Null leaves theirs as it is. */
 export function emailGuidedSignatureToSave(
   answers: Pick<EmailGuidedAnswers, 'signature'>,
 ): { readonly text: string; readonly html: string } | null {
-  const s = answers.signature;
-  if (!s || s.skipped || !emailSignatureFilled(s)) return null;
-  return { text: s.text, html: s.html };
+  return toSave(answers.signature);
+}
+
+/** The team's signature Set it up saves on the team's addresses: one with a box filled, unless they skipped it. */
+export function emailGuidedTeamSignatureToSave(
+  answers: Pick<EmailGuidedAnswers, 'teamSignature'>,
+): { readonly text: string; readonly html: string } | null {
+  return toSave(answers.teamSignature);
+}
+
+/**
+ * The addresses each signature is for, as the last question names them: the team's (the ones the answers add on the
+ * website name, or the free address), and the person's own (the ones they add for themselves, and any they had). No
+ * own address, and the question asks only for the team's.
+ */
+export function emailGuidedSignatureAddresses(
+  answers: Pick<EmailGuidedAnswers, 'with' | 'domain' | 'freeLocal' | 'addresses'>,
+  state: Pick<EmailSetupState, 'sharedDomain' | 'addresses'>,
+): { readonly team: readonly string[]; readonly mine: readonly string[] } {
+  const had = state.addresses.filter((a) => a.reader === 'me').map((a) => a.address);
+  if (answers.with !== 'domain')
+    return {
+      team: [`${lower(answers.freeLocal) || 'your'}@${state.sharedDomain}`],
+      mine: had,
+    };
+  const domain = emailGuidedDomain(answers.domain);
+  const at = (reader: EmailGuidedReader) =>
+    answers.addresses
+      .filter((a) => a.reader === reader && a.local.trim())
+      .map((a) => `${lower(a.local)}@${domain}`);
+  const team = at('team');
+  return {
+    team: team.length
+      ? team
+      : state.addresses.filter((a) => a.reader === 'team').map((a) => a.address),
+    mine: [...new Set([...at('me'), ...had])],
+  };
 }
 
 /** The longest answers a saved draft holds (guided_setup.save_draft takes 30,000 characters), with room to spare. */
@@ -187,12 +227,19 @@ export const EMAIL_GUIDED_DRAFT_MAX = 28_000;
 
 /**
  * The answers as a saved draft keeps them. A long HTML signature (a signature maker's runs long) stays on the screen
- * until Set it up instead, so the rest still save.
+ * until Set it up instead, so the rest still save: their own first, then the team's.
  */
-export function emailGuidedDraftOf<T extends Pick<EmailGuidedAnswers, 'signature'>>(answers: T): T {
-  if (!answers.signature?.html || JSON.stringify(answers).length <= EMAIL_GUIDED_DRAFT_MAX)
-    return answers;
-  return { ...answers, signature: { ...answers.signature, html: '' } };
+export function emailGuidedDraftOf<
+  T extends Pick<EmailGuidedAnswers, 'signature'> &
+    Partial<Pick<EmailGuidedAnswers, 'teamSignature'>>,
+>(answers: T): T {
+  const fits = (a: T) => JSON.stringify(a).length <= EMAIL_GUIDED_DRAFT_MAX;
+  if (fits(answers)) return answers;
+  let out = answers;
+  if (out.signature?.html) out = { ...out, signature: { ...out.signature, html: '' } };
+  if (!fits(out) && out.teamSignature?.html)
+    out = { ...out, teamSignature: { ...out.teamSignature, html: '' } };
+  return out;
 }
 
 /** "Question 3 of 5": which question a screen is; null for Check it over. */
@@ -455,17 +502,19 @@ export function emailGuidedProblems(
   return out;
 }
 
-/** A signature too long to keep. Skipped, it's never checked: nothing of it is saved. */
+/** A signature too long to keep, the team's or their own. Skipped, it's never checked: nothing of it is saved. */
 function signatureProblems(
   answers: EmailGuidedAnswers,
   add: (path: string, message: string) => void,
 ) {
-  const s = answers.signature;
-  if (!s || s.skipped) return;
-  const text = EmailSignatureText.safeParse(s.text);
-  if (!text.success) add('email.signature.text', text.error.issues[0]!.message);
-  const html = EmailSignatureHtml.safeParse(s.html);
-  if (!html.success) add('email.signature.html', html.error.issues[0]!.message);
+  for (const key of ['teamSignature', 'signature'] as const) {
+    const s = answers[key];
+    if (!s || s.skipped) continue;
+    const text = EmailSignatureText.safeParse(s.text);
+    if (!text.success) add(`email.${key}.text`, text.error.issues[0]!.message);
+    const html = EmailSignatureHtml.safeParse(s.html);
+    if (!html.success) add(`email.${key}.html`, html.error.issues[0]!.message);
+  }
 }
 
 function nameProblem(answers: EmailGuidedAnswers, add: (path: string, message: string) => void) {
@@ -497,12 +546,17 @@ export function startingEmailGuidedAnswers(state: EmailSetupState): EmailGuidedA
       ? state.free.localPart
       : freeLocalPartFor(state.businessName);
   const name = (state.sender?.displayName || state.businessName).trim().slice(0, 120);
-  // The signature they already have, so the last question shows it.
+  // The signatures they already have, so the last question shows them: their own, and the team's (the address
+  // customers hear from first, else any team address with one).
   const signature =
     state.mySignature && emailSignatureFilled(state.mySignature)
       ? { text: state.mySignature.text, html: state.mySignature.html }
       : null;
-  const base = { freeLocal, name, by: state.myUserId, signature };
+  const team = [...state.addresses]
+    .filter((a) => a.reader === 'team' && emailSignatureFilled(a.signature))
+    .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))[0]?.signature;
+  const teamSignature = team ? { text: team.text, html: team.html } : null;
+  const base = { freeLocal, name, by: state.myUserId, signature, teamSignature };
   const pending = state.domains.find((d) => d.status !== 'verified' && d.plan.team) ?? null;
   if (pending?.plan.team) {
     const planned = [
@@ -890,7 +944,7 @@ export function emailGuidedSoFar(
   answers: EmailGuidedAnswers,
   state: GuidedState,
 ): Readonly<Record<Exclude<EmailGuidedScreen, 'review'>, readonly string[] | null>> {
-  const signature = emailGuidedSignatureLine(answers);
+  const signature = emailGuidedSignatureLine(answers, state);
   if (answers.with !== 'domain')
     return {
       which: answers.with === 'free' ? [W.soFarFree] : null,
@@ -918,13 +972,25 @@ export function emailGuidedSoFar(
   };
 }
 
-/** The signature's answer, as "Your email so far" and Check it over say it; null before the question. */
+/**
+ * The signatures' answer, as "Your email so far" and Check it over say it: "Plain text", or "Team: HTML · Yours: None"
+ * when they have an address of their own too. Null before the question.
+ */
 export function emailGuidedSignatureLine(
-  answers: Pick<EmailGuidedAnswers, 'signature'>,
+  answers: Pick<
+    EmailGuidedAnswers,
+    'signature' | 'teamSignature' | 'with' | 'domain' | 'freeLocal' | 'addresses'
+  >,
+  state: Pick<EmailSetupState, 'sharedDomain' | 'addresses'>,
 ): string | null {
-  const s = answers.signature;
-  if (!s) return null;
-  return s.skipped ? EMAIL_SIGNATURE_WORDS.sideSkipped : emailSignatureKindWords(s);
+  const team = answers.teamSignature;
+  const mine = answers.signature;
+  const both = emailGuidedSignatureAddresses(answers, state).mine.length > 0;
+  if (!team && !(both && mine)) return null;
+  const SW = EMAIL_SIGNATURE_WORDS;
+  if (team?.skipped || (both && mine?.skipped)) return SW.sideSkipped;
+  const kind = (x: EmailGuidedSignature | null) => (x ? emailSignatureKindWords(x) : SW.sideNone);
+  return both ? `${SW.sideTeam}: ${kind(team)} · ${SW.sideMine}: ${kind(mine)}` : kind(team);
 }
 
 // ---------- words ----------

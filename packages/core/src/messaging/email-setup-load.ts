@@ -68,6 +68,8 @@ export async function loadEmailSetupState(
       ownerUserId: emailAddresses.ownerUserId,
       aiReads: emailAddresses.aiReads,
       domain: emailDomains.domain,
+      signatureText: emailAddresses.signatureText,
+      signatureHtml: emailAddresses.signatureHtml,
     })
     .from(emailAddresses)
     .leftJoin(emailDomains, eq(emailDomains.id, emailAddresses.emailDomainId))
@@ -80,10 +82,14 @@ export async function loadEmailSetupState(
     .orderBy(asc(emailDomains.createdAt));
   const mailboxes = await tx
     .select({
+      id: mailboxConnections.id,
       provider: mailboxConnections.provider,
       accountEmail: mailboxConnections.accountEmail,
       status: mailboxConnections.status,
       userId: mailboxConnections.userId,
+      shared: mailboxConnections.shared,
+      signatureText: mailboxConnections.signatureText,
+      signatureHtml: mailboxConnections.signatureHtml,
     })
     .from(mailboxConnections)
     .where(eq(mailboxConnections.workspaceId, workspaceId))
@@ -173,6 +179,9 @@ export async function loadEmailSetupState(
       // Whether someone else lets the AI read their mail is theirs to know.
       aiReads: a.ownerUserId === userId && a.aiReads,
       isDefault: a.isDefault,
+      signature: a.ownerUserId
+        ? { text: '', html: '' }
+        : { text: a.signatureText, html: a.signatureHtml },
     })),
     aiTeammate: teammate ? { name: teammate.name, on: teammate.status !== 'off' } : null,
     lookup: lookup
@@ -188,10 +197,13 @@ export async function loadEmailSetupState(
     mailboxes: mailboxes
       .filter((m) => m.status !== 'disconnected' && m.status !== 'pending')
       .map((m) => ({
+        id: m.id,
         provider: m.provider,
         accountEmail: m.accountEmail,
         status: m.status,
         mine: m.userId === userId,
+        shared: m.shared,
+        signature: m.shared ? { text: m.signatureText, html: m.signatureHtml } : null,
       })),
     canManage: !!ws?.canManage,
   };

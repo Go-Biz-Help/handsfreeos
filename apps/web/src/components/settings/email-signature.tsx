@@ -1,16 +1,18 @@
 'use client';
 /**
- * A person's own email signature (core's messaging/signature.ts, 20261027038000): a plain text box, an HTML box for
+ * Email signatures (core's messaging/signature.ts, 20261027038000). A person's own: a plain text box, an HTML box for
  * what a signature maker gives, and a preview of how customers see it. Settings → Email shows it as a card, the Account
  * page for someone who can't open Settings → Email, and the guided email setup's optional last question uses the same
  * boxes and preview (`SignatureFields`, with the HTML box behind a switch there). The preview draws what the worker sends (core's look/email.ts) in a frame
- * that runs nothing; the server cleans the HTML before it's kept and says what it took out.
+ * that runs nothing; the server cleans the HTML before it's kept and says what it took out. A team address's or shared
+ * mailbox's own (`TeamSignature`) sits on its row in Settings → Email, with the same boxes.
  */
 import {
   EMAIL_SIGNATURE_HTML_MAX,
   EMAIL_SIGNATURE_TEXT_MAX,
   EMAIL_SIGNATURE_WORDS as W,
   emailSignatureHtml,
+  emailSignatureKindWords,
   type SignatureRemovedKind,
 } from '@hfos/core';
 import { ShieldCheck } from 'lucide-react';
@@ -288,6 +290,146 @@ export function EmailSignatureCard({
             {W.save}
           </Button>
         </div>
+      </div>
+      <FieldError>{error}</FieldError>
+    </div>
+  );
+}
+
+/**
+ * A team address's or shared mailbox's own signature (the owner, 29 Nov 2026: "the team emails should have one used
+ * for it"), on its row in Settings → Email: a line saying what it has, and the same boxes and preview when opened.
+ * Whoever writes from the address signs with it.
+ */
+export function TeamSignature({
+  workspaceId,
+  address,
+  of,
+  initial,
+  onChanged,
+  testIdPrefix,
+}: {
+  workspaceId: string;
+  /** office@bayou.com, or the mailbox's address: named in the words. */
+  address: string;
+  of: { readonly emailAddressId: string } | { readonly mailboxConnectionId: string };
+  initial: SignatureDraft | null | undefined;
+  onChanged?: () => void;
+  testIdPrefix: string;
+}) {
+  const start = initial ?? { text: '', html: '' };
+  const [kept, setKept] = useState<SignatureDraft>(start);
+  const [draft, setDraft] = useState<SignatureDraft>(start);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<'save' | 'remove' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<Partial<Record<SignatureRemovedKind, number>> | null>(
+    null,
+  );
+  const has = !!(kept.text.trim() || kept.html.trim());
+  const dirty = draft.text !== kept.text || draft.html !== kept.html;
+  const empty = !draft.text.trim() && !draft.html.trim();
+
+  async function save(next: SignatureDraft, which: 'save' | 'remove') {
+    setBusy(which);
+    setError(null);
+    try {
+      const out = unwrap(
+        await apiBrowser().POST('/v1/commands/email_team_signature.save', {
+          body: { workspaceId, ...of, text: next.text, html: next.html },
+        }),
+      );
+      setKept({ text: out.text, html: out.html });
+      setDraft({ text: out.text, html: out.html });
+      setRemoved(out.removed);
+      toast.success(out.kept ? W.teamSaved(address) : W.teamRemoved(address), {
+        id: `team-signature-${address}`,
+      });
+      // Nothing was taken out: there's nothing more to read, so it closes.
+      if (!out.kept || !W.tookOut(out.removed)) setOpen(false);
+      onChanged?.();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!open)
+    return (
+      <div
+        className="flex flex-wrap items-center justify-between gap-2"
+        data-testid={`${testIdPrefix}`}
+      >
+        <span className="text-[13px]">
+          <span className="font-semibold">{W.teamLabel}</span>{' '}
+          <span className="text-text-2" data-testid={`${testIdPrefix}-kind`}>
+            · {has ? emailSignatureKindWords(kept) : W.teamNone}
+          </span>
+        </span>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            setDraft(kept);
+            setRemoved(null);
+            setError(null);
+            setOpen(true);
+          }}
+          data-testid={`${testIdPrefix}-open`}
+        >
+          {has ? W.teamChange : W.teamAdd}
+        </Button>
+      </div>
+    );
+
+  return (
+    <div className="flex flex-col gap-4" data-testid={`${testIdPrefix}`}>
+      <div>
+        <h3 className="text-[14.5px] font-semibold">{W.teamTitle(address)}</h3>
+        <p className="mt-0.5 text-[13px] text-text-2">{W.teamAbout(address)}</p>
+      </div>
+      <SignatureFields
+        draft={draft}
+        onChange={(d) => {
+          setDraft(d);
+          setRemoved(null);
+        }}
+        disabled={busy !== null}
+        testIdPrefix={testIdPrefix}
+        below={<SignatureTookOut removed={removed} />}
+      />
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {has ? (
+          <Button
+            variant="secondary"
+            onClick={() => void save({ text: '', html: '' }, 'remove')}
+            disabled={busy !== null}
+            loading={busy === 'remove'}
+            data-testid={`${testIdPrefix}-remove`}
+          >
+            {W.remove}
+          </Button>
+        ) : null}
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setDraft(kept);
+            setOpen(false);
+          }}
+          disabled={busy !== null}
+          data-testid={`${testIdPrefix}-cancel`}
+        >
+          {W.cancel}
+        </Button>
+        <Button
+          onClick={() => void save(draft, 'save')}
+          disabled={!dirty || busy !== null || (empty && !has)}
+          loading={busy === 'save'}
+          data-testid={`${testIdPrefix}-save`}
+        >
+          {W.save}
+        </Button>
       </div>
       <FieldError>{error}</FieldError>
     </div>

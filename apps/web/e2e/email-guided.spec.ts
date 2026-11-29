@@ -73,9 +73,16 @@ test('guided email setup: the questions, Set it up, the last step and Done', asy
   await expect(page.getByTestId('email-guided-old-stays')).toBeVisible();
   await next(page);
 
-  // 6. Optional (29 Nov 2026): their own signature, plain text, and an HTML one behind its switch, with a script in it.
+  // 6. Optional (29 Nov 2026): the team's signature for office@, then their own for dale@, plain text, and an HTML one
+  // behind its switch, with a script in it.
   await expect(card(page)).toHaveAttribute('data-screen', 'signature');
   await expect(page.getByTestId('email-guided-skip')).toBeVisible();
+  await expect(page.getByTestId('email-guided-signature-for')).toContainText(`office@${domain}`);
+  await page
+    .getByTestId('email-guided-team-signature-text')
+    .fill('Burroughs Digital\n(504) 555-0100');
+  await page.getByTestId('email-guided-signature-tab-mine').click();
+  await expect(page.getByTestId('email-guided-signature-for')).toContainText(`dale@${domain}`);
   await page.getByTestId('email-guided-signature-text').fill('Dale\nBurroughs Digital');
   await expect(page.getByTestId('email-guided-signature-html')).toHaveCount(0);
   await page.getByTestId('email-guided-signature-html-switch').click();
@@ -90,7 +97,7 @@ test('guided email setup: the questions, Set it up, the last step and Done', asy
   await expect(card(page)).toContainText(`office@${domain}`);
   await expect(card(page)).toContainText(`dale@${domain}`);
   await expect(page.getByTestId('email-guided-review-signature')).toContainText(
-    'Plain text and HTML',
+    'Team: Plain text · Yours: Plain text and HTML',
   );
   await next(page);
 
@@ -122,10 +129,16 @@ test('guided email setup: the questions, Set it up, the last step and Done', asy
   await expect(page.getByTestId('domain-name')).toHaveText(domain);
   await expect(page.getByTestId('domain-receiving')).toContainText('Lands in HandsFreeOS');
   await expect(page.getByTestId('domain-records')).toContainText('found');
-  // The signature was saved with Set it up, the script taken out.
+  // The signatures were saved with Set it up: theirs, the script taken out, and office@'s once its records were found.
   await expect(page.getByTestId('signature-text')).toHaveValue('Dale\nBurroughs Digital');
   await expect(page.getByTestId('signature-html')).toHaveValue(/<b>Dale<\/b> at Burroughs Digital/);
   await expect(page.getByTestId('signature-html')).not.toHaveValue(/script/);
+  await expect(page.getByTestId('team-signature-office-kind')).toContainText('Plain text');
+  await expect(page.getByTestId('team-signature-dale')).toHaveCount(0);
+  await page.getByTestId('team-signature-office-open').click();
+  await expect(page.getByTestId('team-signature-office-text')).toHaveValue(
+    'Burroughs Digital\n(504) 555-0100',
+  );
   await page.getByTestId('email-guided-again').click();
   await expect(card(page)).toHaveAttribute('data-screen', 'which');
 });

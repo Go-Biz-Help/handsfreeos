@@ -1,11 +1,11 @@
 /**
- * Keeping and reading a person's email signature (signature.ts, 20261027038000). Server-only: it cleans HTML with
- * sanitize-html. Each runs in the caller's transaction, as the person: row-level security lets them read and change
- * only their own.
+ * Keeping and reading email signatures (signature.ts, 20261027038000): a person's own, and a team address's or shared
+ * mailbox's. Server-only: it cleans HTML with sanitize-html. Each runs in the caller's transaction, as the person:
+ * row-level security lets them read and change only their own, and a team one only with the right to manage email.
  */
 import { and, eq } from 'drizzle-orm';
 import type { Tx } from '@hfos/db/client';
-import { emailSignatures } from '@hfos/db/schema';
+import { emailAddresses, emailSignatures, mailboxConnections } from '@hfos/db/schema';
 import { cleanSignatureHtml, signatureTextOfHtml } from './signature-clean';
 import {
   cleanSignatureText,
@@ -13,6 +13,7 @@ import {
   type EmailSignature,
   type MessageSignature,
   type SignatureRemovedKind,
+  type TeamSignature,
 } from './signature';
 
 /** A person's signature in a business; null when they have none. */
@@ -70,6 +71,144 @@ export async function saveEmailSignature(
         set: { text, html, auto },
       });
   return { text, html, auto, kept: true, removed, changed };
+}
+
+/** A team address, or a shared mailbox: one of them, by its id. */
+export type TeamSignatureOf =
+  | { readonly emailAddressId: string; readonly mailboxConnectionId?: undefined }
+  | { readonly mailboxConnectionId: string; readonly emailAddressId?: undefined };
+
+/** A team address's or shared mailbox's own signature; null when it has none (or isn't there). */
+export async function loadTeamSignature(
+  tx: Tx,
+  workspaceId: string,
+  of: TeamSignatureOf,
+): Promise<TeamSignature | null> {
+  const [row] = of.emailAddressId
+    ? await tx
+        .select({ text: emailAddresses.signatureText, html: emailAddresses.signatureHtml })
+        .from(emailAddresses)
+        .where(
+          and(
+            eq(emailAddresses.id, of.emailAddressId),
+            eq(emailAddresses.workspaceId, workspaceId),
+          ),
+        )
+    : await tx
+        .select({ text: mailboxConnections.signatureText, html: mailboxConnections.signatureHtml })
+        .from(mailboxConnections)
+        .where(
+          and(
+            eq(mailboxConnections.id, of.mailboxConnectionId!),
+            eq(mailboxConnections.workspaceId, workspaceId),
+          ),
+        );
+  return row && emailSignatureFilled(row) ? row : null;
+}
+
+/** What saving a team one gave back: what's kept now, and what cleaning took out of the HTML. */
+export interface SavedTeamSignature extends TeamSignature {
+  readonly kept: boolean;
+  readonly removed: Partial<Record<SignatureRemovedKind, number>>;
+  readonly changed: boolean;
+}
+
+/**
+ * Keeps a team address's or shared mailbox's signature: the plain text tidied, the HTML cleaned. Both empty takes it
+ * off. The caller has checked it's the team's (a person's own address keeps no signature of its own).
+ */
+export async function saveTeamSignature(
+  tx: Tx,
+  workspaceId: string,
+  of: TeamSignatureOf,
+  input: { readonly text: string; readonly html: string },
+): Promise<SavedTeamSignature> {
+  const before = await loadTeamSignature(tx, workspaceId, of);
+  const text = cleanSignatureText(input.text);
+  const { html, removed } = cleanSignatureHtml(input.html);
+  const changed = (before?.text ?? '') !== text || (before?.html ?? '') !== html;
+  if (changed) {
+    const set = { signatureText: text, signatureHtml: html };
+    if (of.emailAddressId)
+      await tx
+        .update(emailAddresses)
+        .set(set)
+        .where(
+          and(
+            eq(emailAddresses.id, of.emailAddressId),
+            eq(emailAddresses.workspaceId, workspaceId),
+          ),
+        );
+    else
+      await tx
+        .update(mailboxConnections)
+        .set(set)
+        .where(
+          and(
+            eq(mailboxConnections.id, of.mailboxConnectionId!),
+            eq(mailboxConnections.workspaceId, workspaceId),
+          ),
+        );
+  }
+  return { text, html, kept: !!(text || html), removed, changed };
+}
+
+/** Every team address's and shared mailbox's own signature in a business, by the address's or mailbox's id. */
+export async function teamSignatures(
+  tx: Tx,
+  workspaceId: string,
+): Promise<ReadonlyMap<string, TeamSignature>> {
+  const [addresses, mailboxes] = await Promise.all([
+    tx
+      .select({
+        id: emailAddresses.id,
+        text: emailAddresses.signatureText,
+        html: emailAddresses.signatureHtml,
+      })
+      .from(emailAddresses)
+      .where(eq(emailAddresses.workspaceId, workspaceId)),
+    tx
+      .select({
+        id: mailboxConnections.id,
+        text: mailboxConnections.signatureText,
+        html: mailboxConnections.signatureHtml,
+      })
+      .from(mailboxConnections)
+      .where(eq(mailboxConnections.workspaceId, workspaceId)),
+  ]);
+  return new Map(
+    [...addresses, ...mailboxes]
+      .filter((r) => emailSignatureFilled(r))
+      .map((r) => [r.id, { text: r.text, html: r.html }] as const),
+  );
+}
+
+/** Where an email goes from, as its signature sees it: one of the team's, or one of the person's own. */
+export interface SignatureSender {
+  readonly emailAddressId: string | null;
+  readonly mailboxConnectionId: string | null;
+  /** A team address (nobody's own) or a shared mailbox. */
+  readonly team: boolean;
+}
+
+/**
+ * The signature on an email a person writes, by where it goes from (the owner, 29 Nov 2026: "the individual emails
+ * should have one for each person and the team emails should have one used for it"): a team address's or shared
+ * mailbox's own, always on; on their own address or mailbox, theirs, as they set it. Null for none.
+ */
+export async function senderSignature(
+  tx: Tx,
+  workspaceId: string,
+  userId: string,
+  from: SignatureSender,
+): Promise<EmailSignature | null> {
+  if (!from.team) return loadEmailSignature(tx, workspaceId, userId);
+  const team = from.emailAddressId
+    ? await loadTeamSignature(tx, workspaceId, { emailAddressId: from.emailAddressId })
+    : from.mailboxConnectionId
+      ? await loadTeamSignature(tx, workspaceId, { mailboxConnectionId: from.mailboxConnectionId })
+      : null;
+  return team ? { ...team, auto: true } : null;
 }
 
 /**

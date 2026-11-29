@@ -4,13 +4,19 @@
  * Browser-safe: Settings → Email, the Account page, the guided setup, the composers and the command all work from
  * these.
  *
- * - **Each person has their own**, in each business (`app.email_signatures`): a plain text one, an HTML one, or both.
- *   Theirs alone to read and change.
- * - **It goes on the emails they write**, from any address: the team's, their own, or a connected mailbox, on the web,
- *   the phone, or through the Assistant asked by them. Never on an email HandsFreeOS sends by itself (a booking
- *   confirmation, an invoice, a campaign), nor on the AI teammate's own answers.
- * - **Every email they write, unless they say otherwise** (`auto`): the composer's Signature button leaves it off one
- *   email, or (with `auto` off) puts it on one.
+ * Then (29 Nov): "the individual emails should have one for each person and the team emails should have one used for
+ * it". So which one an email gets follows where it goes from (`senderSignature` in signature-store.ts):
+ *
+ * - **A team address, or a shared mailbox, has its own** (`signature_text` and `signature_html` on the address or the
+ *   mailbox): whoever writes from office@ signs as the team. Everyone reads it; those who manage email change it, in
+ *   Settings → Email on the address itself.
+ * - **Each person has their own**, in each business (`app.email_signatures`), for their own address and their own
+ *   mailbox: a plain text one, an HTML one, or both. Theirs alone to read and change.
+ * - **It goes on the emails people write**, on the web, the phone, or through the Assistant asked by them. Never on an
+ *   email HandsFreeOS sends by itself (a booking confirmation, an invoice, a campaign), nor on the AI teammate's own
+ *   answers.
+ * - **Every email they write, unless they say otherwise** (`auto`, a person's own; a team one is always on): the
+ *   composer's Signature button leaves it off one email, or (with `auto` off) puts it on one.
  * - **The HTML one is cleaned** before it's kept (signature-clean.ts, server-only), and again by the worker before it
  *   sends. Only what email can carry safely stays: no scripts, forms, frames or click actions, links that are web,
  *   mail or phone links, and pictures from an https:// link.
@@ -36,6 +42,12 @@ export interface EmailSignature {
 export interface MessageSignature {
   readonly text: string;
   readonly html: string | null;
+}
+
+/** A team address's or shared mailbox's own signature: on every email written from it. Empty strings for none. */
+export interface TeamSignature {
+  readonly text: string;
+  readonly html: string;
 }
 
 /** Nothing saved: no signature, and on by default once there is one. */
@@ -117,11 +129,20 @@ function removedList(removed: Readonly<Partial<Record<SignatureRemovedKind, numb
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
+/** "a@x.com, b@x.com and 2 more". */
+function addressList(addresses: readonly string[]): string {
+  const shown = addresses.slice(0, 3);
+  const more = addresses.length - shown.length;
+  if (more > 0) return `${shown.join(', ')} and ${more} more`;
+  if (shown.length <= 1) return shown[0] ?? 'it';
+  return `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`;
+}
+
 /** The words for signatures, as the web and the phone show them. */
 export const EMAIL_SIGNATURE_WORDS = {
   title: 'Your email signature',
   about:
-    'It goes at the bottom of the emails you write, from any of your addresses. Only yours: everyone on the team sets their own. Both boxes are optional.',
+    'It goes at the bottom of the emails you write from your own address or your own mailbox. Only yours: everyone on the team sets their own. Team addresses have their own signature, under Your addresses. Both boxes are optional.',
   textLabel: 'Plain text signature',
   textHelp: 'Just type it. Web links turn clickable on their own.',
   textPlaceholder: 'Your name\nYour job, Your business\nYour phone number',
@@ -150,21 +171,40 @@ export const EMAIL_SIGNATURE_WORDS = {
     return `We took out ${n === 1 ? '1 thing' : `${n} things`} email can’t carry safely: ${list}. The rest is kept as you pasted it.`;
   },
   pictures: 'Pictures need a web link that starts with https://.',
+  /** A team address's own signature, in Settings → Email on the address. */
+  teamLabel: 'Signature',
+  teamNone: 'No signature yet',
+  teamAdd: 'Add a signature',
+  teamChange: 'Change',
+  teamTitle: (address: string) => `Signature for ${address}`,
+  teamAbout: (address: string) =>
+    `It goes at the bottom of every email anyone on the team writes from ${address}. Both boxes are optional.`,
+  teamSaved: (address: string) => `Signature saved for ${address}.`,
+  teamRemoved: (address: string) => `Signature removed from ${address}.`,
+  cancel: 'Cancel',
   /** The composer's button. */
   chip: 'Signature',
   chipOn: 'Press it to leave your signature off this one',
+  chipOnTeam: (address: string) =>
+    `The team’s signature for ${address}. Press it to leave it off this one`,
   chipOff: 'No signature on this one',
   chipOnPhone: 'Tap to leave it off this one',
   /** Under a sent email that went with one. */
   sentWith: 'Signature',
   /** The Account page, for someone who can't open Settings → Email. */
   accountAbout:
-    'It goes at the bottom of the emails you write. Only yours: everyone on the team sets their own.',
+    'It goes at the bottom of the emails you write from your own address or your own mailbox. Only yours: everyone on the team sets their own. Team addresses have the team’s signature.',
   /** The guided setup's optional question. */
   guidedKicker: 'Optional',
   guidedQuestion: 'Want a signature on your emails?',
   guidedAbout:
-    'It goes at the bottom of the emails you write. It’s only yours, and you can skip this and add one later in Settings → Email.',
+    'It goes at the bottom of the emails you write. You can skip this and add one later in Settings → Email.',
+  guidedTeam: 'Team signature',
+  guidedTeamFor: (addresses: readonly string[]) =>
+    `On emails anyone sends from ${addressList(addresses)}.`,
+  guidedMine: 'Your signature',
+  guidedMineFor: (addresses: readonly string[]) =>
+    `On emails you send from ${addressList(addresses)}. Only yours.`,
   guidedHtmlToggle: 'I have an HTML signature too',
   guidedHtmlAbout:
     'Paste the code from your signature maker. You’ll see how it looks before anything is saved.',
@@ -174,14 +214,16 @@ export const EMAIL_SIGNATURE_WORDS = {
     'Your HTML one is kept as it is. See it, or change it, on the web in Settings → Email.',
   skip: 'Skip this',
   /** "Your email so far" and Check it over. */
-  sideLabel: 'Your signature',
+  sideLabel: 'Signature',
+  sideTeam: 'Team',
+  sideMine: 'Yours',
   sideNone: 'None',
   sideSkipped: 'Skipped',
   sidePlain: 'Plain text',
   sideHtml: 'HTML',
   sideBoth: 'Plain text and HTML',
   /** The guided setup kept them only as answers until now. */
-  reviewSaved: 'Saved as your signature when you press Set it up.',
+  reviewSaved: 'Saved when you press Set it up.',
 } as const;
 
 /** "Plain text and HTML", "HTML", "Plain text" or "None", for a signature's two boxes. */

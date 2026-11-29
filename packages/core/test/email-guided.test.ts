@@ -392,10 +392,17 @@ describe('“Your email so far”', () => {
       receive: ['HandsFreeOS'],
       signature: null,
     });
+    // blake@ is his own, so the team's and his own are both asked for.
     expect(
       emailGuidedSoFar(answers({ signature: { text: 'Blake', html: '<b>Blake</b>' } }), state())
         .signature,
-    ).toEqual(['Plain text and HTML']);
+    ).toEqual(['Team: None · Yours: Plain text and HTML']);
+    expect(
+      emailGuidedSoFar(
+        answers({ teamSignature: { text: 'Burroughs Digital' }, signature: { text: 'Blake' } }),
+        state(),
+      ).signature,
+    ).toEqual(['Team: Plain text · Yours: Plain text']);
     expect(
       emailGuidedSoFar(answers({ receive: false }), state({ lookup: siteground })).receive,
     ).toEqual(['Stays at SiteGround']);

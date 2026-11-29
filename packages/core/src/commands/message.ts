@@ -57,7 +57,7 @@ import {
   threadHeaders,
   workspaceAddresses,
 } from '../messaging/email';
-import { loadEmailSignature, messageSignatureOf } from '../messaging/signature-store';
+import { messageSignatureOf, senderSignature } from '../messaging/signature-store';
 import { claimOnReply } from '../messaging/handling';
 import { personWroteIn } from '../messaging/hands';
 import {
@@ -791,6 +791,8 @@ async function sendEmail(ctx: CommandContext, input: z.infer<typeof MessageSendI
     emailAddressId: string | null;
     mailboxConnectionId: string | null;
     provider: string;
+    /** One of the team's (an address nobody owns, or a shared mailbox): its own signature goes with it. */
+    team: boolean;
   };
   if (input.mailboxConnectionId && sealed)
     throw HfosError.rule(
@@ -824,6 +826,7 @@ async function sendEmail(ctx: CommandContext, input: z.infer<typeof MessageSendI
       emailAddressId: null,
       mailboxConnectionId: mailbox.id,
       provider: mailbox.provider,
+      team: mailbox.shared,
     };
   } else {
     // Someone else's own address is never a fallback: a team thread on it (one they shared) answers from the team's.
@@ -868,6 +871,7 @@ async function sendEmail(ctx: CommandContext, input: z.infer<typeof MessageSendI
       emailAddressId: a.id,
       mailboxConnectionId: null,
       provider: 'postmark',
+      team: !a.ownerUserId,
     };
   }
 
@@ -887,10 +891,11 @@ async function sendEmail(ctx: CommandContext, input: z.infer<typeof MessageSendI
       )[0]?.name,
     });
   const media = await emailAttachments(ctx, input.attachmentFileIds);
-  // A person's own signature on what they write (messaging/signature.ts): as they set it, or as they asked for this one.
-  // Never the system's, a workflow's or the AI teammate's (`me` is only a person), and never a campaign's.
+  // The signature on what a person writes (messaging/signature.ts): a team address's own from the team's, theirs from
+  // their own; as set, or as they asked for this one. Never on the system's, a workflow's or the AI teammate's (`me` is
+  // only a person), and never on a campaign's.
   const mySignature =
-    me && !input.campaignRecipientId ? await loadEmailSignature(ctx.tx, workspaceId, me) : null;
+    me && !input.campaignRecipientId ? await senderSignature(ctx.tx, workspaceId, me, from) : null;
   const signature =
     mySignature && (input.signature ?? mySignature.auto) ? messageSignatureOf(mySignature) : null;
   const messageId = randomUUID();

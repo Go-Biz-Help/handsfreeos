@@ -2066,11 +2066,11 @@
       "by": "own microphone"
     },
     {
-      "path": "Composer → email Signature button (leave it off this one, or put it on)",
+      "path": "Composer → email Signature button (leave it off this one, or put it on): the From address's team signature, or theirs on their own address",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:1238",
+      "file": "apps/web/src/components/inbox/composer.tsx:1260",
       "covered": "yes",
-      "by": "send_email signature"
+      "by": "send_email signature (the card says the team’s or theirs)"
     },
     {
       "path": "Thread → a sent email → the signature it went with",
@@ -2080,7 +2080,7 @@
       "by": "read_conversation_thread items signature"
     },
     {
-      "path": "Phone → Composer → email Signature button",
+      "path": "Phone → Composer → email Signature button (the From address's team signature, or theirs)",
       "kind": "do",
       "file": "apps/mobile/src/components/inbox/composer.tsx:370",
       "covered": "yes",

@@ -2018,6 +2018,9 @@ export const emailAddresses = app.table('email_addresses', {
   ownerUserId: uuid('owner_user_id'),
   /** Its own person lets the AI teammate read the mail that comes in here and draft answers only they see. */
   aiReads: boolean('ai_reads').notNull().default(false),
+  /** A team address's own signature (20261027038000), used by whoever writes from it; empty for none. */
+  signatureText: text('signature_text').notNull().default(''),
+  signatureHtml: text('signature_html').notNull().default(''),
 });
 
 /** An Outlook or Gmail mailbox; tokens and sign-in secrets are sealed by the worker. */
@@ -2051,6 +2054,9 @@ export const mailboxConnections = app.table('mailbox_connections', {
   disconnectedAt: ts('disconnected_at'),
   createdBy: userRef('created_by'),
   ...timestamps(),
+  /** A shared mailbox's own signature (20261027038000), used by whoever writes from it; empty for none. */
+  signatureText: text('signature_text').notNull().default(''),
+  signatureHtml: text('signature_html').notNull().default(''),
 });
 
 export const emailSuppressions = app.table('email_suppressions', {

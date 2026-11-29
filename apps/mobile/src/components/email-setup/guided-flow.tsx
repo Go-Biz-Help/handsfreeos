@@ -22,8 +22,10 @@ import {
   emailGuidedRows,
   emailGuidedScreensFor,
   emailGuidedSender,
+  emailGuidedSignatureAddresses,
   emailGuidedSignatureLine,
   emailGuidedSignatureToSave,
+  emailGuidedTeamSignatureToSave,
   emailGuidedStep,
   emailSetupDomainOf,
   GUIDED_SETUP_WORDS as G,
@@ -72,8 +74,8 @@ import { EmailGuidedDone, EmailGuidedLast } from './guided-last';
 /**
  * The guided email setup on the phone (the owner, 22 Nov 2026), as the web's components/email-setup/guided-flow.tsx
  * at phone size: five questions, one a screen (which email, the addresses, who reads each one, the one customers
- * hear from, where the mail arrives), and an optional sixth, the person's own email signature (plain text here; the
- * web takes an HTML one too), then Check it over, where Set it up does everything at once
+ * hear from, where the mail arrives), and an optional sixth, the email signatures (the team's, and the person's own
+ * when they have an address of their own; plain text here, the web takes HTML too), then Check it over, where Set it up does everything at once
  * (email_setup.apply). Nothing changes before that. Every answer is saved as it is given (guided_setup.save_draft),
  * so leaving and coming back, here or on the web, opens on the same question with the same answers.
  *
@@ -246,20 +248,31 @@ export function EmailGuidedFlow({
       setProblems(byPath(wrong));
       return;
     }
-    // Past the signature with nothing typed: "None" on Check it over, not a question still to come.
-    if (screen === 'signature' && !answers.signature)
-      set({ signature: { text: '', html: '', skipped: false } });
+    // Past the signatures with nothing typed: "None" on Check it over, not a question still to come.
+    if (screen === 'signature' && (!answers.signature || !answers.teamSignature)) {
+      const none = { text: '', html: '', skipped: false };
+      const now = {
+        ...answers,
+        signature: answers.signature ?? none,
+        teamSignature: answers.teamSignature ?? none,
+      };
+      set({ signature: now.signature, teamSignature: now.teamSignature });
+      onward(now);
+      return;
+    }
     onward();
   }
-  /** The optional question's Skip this: their signature stays as it is, whatever is typed. */
+  /** The optional question's Skip this: the signatures stay as they are, whatever is typed. */
   function skipSignature() {
-    const signature = {
-      text: answers.signature?.text ?? '',
-      html: answers.signature?.html ?? '',
+    const skip = (s: EmailGuidedAnswers['signature']) => ({
+      text: s?.text ?? '',
+      html: s?.html ?? '',
       skipped: true,
-    };
-    set({ signature });
-    onward({ ...answers, signature });
+    });
+    const signature = skip(answers.signature);
+    const teamSignature = skip(answers.teamSignature);
+    set({ signature, teamSignature });
+    onward({ ...answers, signature, teamSignature });
   }
   function onward(now: EmailGuidedAnswers = answers) {
     if (returnTo) {
@@ -817,29 +830,59 @@ export function EmailGuidedFlow({
     }
 
     case 'signature': {
-      const sig = answers.signature ?? { text: '', html: '', skipped: false };
+      const none = { text: '', html: '', skipped: false };
+      const sig = answers.signature ?? none;
+      const teamSig = answers.teamSignature ?? none;
+      const forWho = emailGuidedSignatureAddresses(answers, state);
+      // No address of their own: only the team's. Otherwise both, the team's first.
+      const both = forWho.mine.length > 0;
+      const box = (
+        which: 'teamSignature' | 'signature',
+        now: typeof sig,
+        title: string,
+        about: string,
+        testID: string,
+      ) => (
+        <View className="gap-1.5">
+          <Label nativeID={`${testID}-label`}>{title}</Label>
+          <Text className="text-[13px] leading-[18px] text-text-2">{about}</Text>
+          <Input
+            aria-labelledby={`${testID}-label`}
+            multiline
+            numberOfLines={4}
+            className="min-h-[112px] py-2.5"
+            style={{ textAlignVertical: 'top' }}
+            value={now.text}
+            maxLength={EMAIL_SIGNATURE_TEXT_MAX}
+            placeholder={SW.textPlaceholder}
+            onChangeText={(text) => set({ [which]: { ...now, text, skipped: false } })}
+            invalid={!!problems[`email.${which}.text`]}
+            testID={`${testID}-text`}
+          />
+          <FieldError>{problems[`email.${which}.text`]}</FieldError>
+        </View>
+      );
       return question(
         SW.guidedQuestion,
         SW.guidedAbout,
         <>
-          <View className="gap-1.5">
-            <Label nativeID="email-guided-signature-label">{SW.textLabel}</Label>
-            <Input
-              aria-labelledby="email-guided-signature-label"
-              multiline
-              numberOfLines={4}
-              className="min-h-[112px] py-2.5"
-              style={{ textAlignVertical: 'top' }}
-              value={sig.text}
-              maxLength={EMAIL_SIGNATURE_TEXT_MAX}
-              placeholder={SW.textPlaceholder}
-              onChangeText={(text) => set({ signature: { ...sig, text, skipped: false } })}
-              invalid={!!problems['email.signature.text']}
-              testID="email-guided-signature-text"
-            />
-            <FieldError>{problems['email.signature.text']}</FieldError>
-            <Text className="text-[12.5px] leading-[17px] text-text-3">{SW.textHelp}</Text>
-          </View>
+          {box(
+            'teamSignature',
+            teamSig,
+            SW.guidedTeam,
+            SW.guidedTeamFor(forWho.team),
+            'email-guided-team-signature',
+          )}
+          {both
+            ? box(
+                'signature',
+                sig,
+                SW.guidedMine,
+                SW.guidedMineFor(forWho.mine),
+                'email-guided-signature',
+              )
+            : null}
+          <Text className="text-[12.5px] leading-[17px] text-text-3">{SW.textHelp}</Text>
           <GuidedNote>
             <View className="flex-row items-start gap-2.5">
               <Icon as={Info} className="mt-0.5 size-4 text-text-2" />
@@ -848,7 +891,9 @@ export function EmailGuidedFlow({
                   {SW.htmlLabel} <Text className="font-normal text-text-3">· {SW.optional}</Text>
                 </Text>
                 <Text className="text-[13px] leading-[18px] text-text-2">
-                  {sig.html.trim() ? SW.guidedPhoneHtmlKept : SW.guidedPhoneHtml}
+                  {teamSig.html.trim() || (both && sig.html.trim())
+                    ? SW.guidedPhoneHtmlKept
+                    : SW.guidedPhoneHtml}
                 </Text>
               </View>
             </View>
@@ -946,9 +991,9 @@ export function EmailGuidedFlow({
             ) : null}
             <ReviewRow label={SW.sideLabel} action={change('signature')} testID="signature">
               <Text className="text-[15px]">
-                {emailGuidedSignatureLine(answers) ?? SW.sideNone}
+                {emailGuidedSignatureLine(answers, state) ?? SW.sideNone}
               </Text>
-              {emailGuidedSignatureToSave(answers) ? (
+              {emailGuidedSignatureToSave(answers) || emailGuidedTeamSignatureToSave(answers) ? (
                 <Text className="text-[13px] leading-[18px] text-text-2">{SW.reviewSaved}</Text>
               ) : null}
             </ReviewRow>

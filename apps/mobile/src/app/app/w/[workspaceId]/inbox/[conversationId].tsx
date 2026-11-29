@@ -263,8 +263,9 @@ function Thread() {
   const phoneDisplay = person?.phone ?? (channel === 'sms' ? (c?.counterpartDisplay ?? '') : '');
   const emailTo = channel === 'email' ? (c?.counterpart ?? null) : (person?.email ?? null);
   const email = useEmailFacts(conversationId, current === 'email' ? emailTo : null);
-  // Their own email signature, and whether this email goes with it (core's messaging/signature.ts).
-  const mySignature = useMySignature(business.id, current === 'email');
+  // The signature that goes with where it's from (a team address's own, or theirs), and whether this email goes with
+  // it (core's messaging/signature.ts).
+  const mySignature = useMySignature(business.id, current === 'email', email.fromAddressId);
   const [signaturePick, setSignaturePick] = React.useState<boolean | null>(null);
   const signatureOn = signaturePick ?? signatureStartsOn(mySignature);
   // Team email from somebody not linked yet: who already has the address, and the name their mail gave (2026-10-29).

@@ -583,6 +583,8 @@ const ROWS = {
       'who reads it',
       'add an address',
       'remove an address',
+      'team signature',
+      'address signature',
       'customers hear from',
       'let ava read this mail',
       'ai reads my email',

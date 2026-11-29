@@ -3303,30 +3303,30 @@
       "by": "fill_in_carrier_registration refuses an example that doesn’t name the business, and a set with no way to stop, in the same words"
     },
     {
-      "path": "Guided email setup (from Home and Settings → Email) → Want a signature on your emails? (optional): Plain text signature, I have an HTML signature too, How customers see it, Skip this",
+      "path": "Guided email setup (from Home and Settings → Email) → Want a signature on your emails? (optional): Team signature / Your signature (yours only with an address of their own), Plain text signature, I have an HTML signature too, How customers see it, Skip this",
       "kind": "do",
-      "file": "apps/web/src/components/email-setup/guided-flow.tsx:860",
+      "file": "apps/web/src/components/email-setup/guided-flow.tsx:883",
       "covered": "yes",
-      "by": "do_email_setup_apply email.signature (text, html, skipped); read_email_setup_get state.mySignature"
+      "by": "do_email_setup_apply email.teamSignature and email.signature (text, html, skipped); read_email_setup_get state.mySignature, state.addresses signature"
     },
     {
-      "path": "Guided email setup (from Home and Settings → Email) → Check it over → Your signature, with Change",
+      "path": "Guided email setup (from Home and Settings → Email) → Check it over → Signature (Team: … · Yours: …), with Change",
       "kind": "see",
-      "file": "apps/web/src/components/email-setup/guided-flow.tsx:994",
+      "file": "apps/web/src/components/email-setup/guided-flow.tsx:1068",
       "covered": "yes",
       "by": "the do_email_setup_apply card shows what will change"
     },
     {
-      "path": "Phone → Guided email setup (from Home) → Want a signature on your emails? (optional): Plain text signature, Skip this",
+      "path": "Phone → Guided email setup (from Home) → Want a signature on your emails? (optional): Team signature, Your signature (with an address of their own), Skip this",
       "kind": "do",
-      "file": "apps/mobile/src/components/email-setup/guided-flow.tsx:819",
+      "file": "apps/mobile/src/components/email-setup/guided-flow.tsx:832",
       "covered": "yes",
-      "by": "do_email_setup_apply email.signature"
+      "by": "do_email_setup_apply email.teamSignature and email.signature"
     },
     {
-      "path": "Phone → Guided email setup (from Home) → Check it over → Your signature, with Change",
+      "path": "Phone → Guided email setup (from Home) → Check it over → Signature (Team: … · Yours: …), with Change",
       "kind": "see",
-      "file": "apps/mobile/src/components/email-setup/guided-flow.tsx:947",
+      "file": "apps/mobile/src/components/email-setup/guided-flow.tsx:992",
       "covered": "yes",
       "by": "the do_email_setup_apply card shows what will change"
     }
