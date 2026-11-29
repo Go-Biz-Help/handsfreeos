@@ -17677,6 +17677,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/subscription.set_collection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch how a plan bills, from its next bill: charged to the card they save, or an invoice sent each time. A card that was being charged stops at the provider, and the first invoice goes out on its next bill date (or firstBillOn). A plan switched to a card waits for one, as a new plan does; nothing is sent until someone asks them for it. For an invoiced plan, firstBillOn alone moves its next invoice.
+         * @description Risk level 2. Requires money.bill. Emits subscription.collection_changed.
+         */
+        post: operations["command_subscription_set_collection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/subscription.set_connection": {
         parameters: {
             query?: never;
@@ -17707,7 +17727,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Put a customer on a maintenance plan. The plan is copied as it is sold today, so repricing the catalogue never reprices them. It starts as a draft; the worker sets it up at the provider and the first cycle makes it live.
+         * Put a customer on a maintenance plan. The plan is copied as it is sold today, so repricing the catalogue never reprices them. Charged to a card (the default), it starts as a draft waiting on their card; the worker sets it up at the provider and the first cycle makes it live. Billed by invoice, it is live at once and its first invoice goes out on startedOn (today when left out).
          * @description Risk level 3. Requires money.bill. Emits subscription.started.
          */
         post: operations["command_subscription_start"];
@@ -71916,6 +71936,45 @@ export interface operations {
             };
         };
     };
+    command_subscription_set_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    collection: "card" | "invoice";
+                    firstBillOn?: string | null;
+                    /** Format: uuid */
+                    subscriptionId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: boolean;
+                        nextBillingOn: string | null;
+                        /** @enum {string} */
+                        status: "draft" | "active" | "past_due" | "paused" | "cancelled" | "unmanaged";
+                        /** Format: uuid */
+                        subscriptionId: string;
+                    };
+                };
+            };
+        };
+    };
     command_subscription_set_connection: {
         parameters: {
             query?: never;
@@ -71963,6 +72022,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    collection?: "card" | "invoice";
                     connectionId?: string | null;
                     includes?: string[];
                     /** @enum {string} */
@@ -90955,6 +91016,8 @@ export interface operations {
                             cardExpiryYear: number | null;
                             cardLast4: string | null;
                             cardRequestedAt: string | null;
+                            /** @enum {string} */
+                            collection: "card" | "invoice";
                             connectionId: string | null;
                             /** Format: date-time */
                             createdAt: string;
@@ -110001,6 +110064,8 @@ export interface operations {
                             cardExpiryYear: number | null;
                             cardLast4: string | null;
                             cardRequestedAt: string | null;
+                            /** @enum {string} */
+                            collection: "card" | "invoice";
                             connectionId: string | null;
                             /** Format: date-time */
                             createdAt: string;
@@ -110086,6 +110151,8 @@ export interface operations {
                             cardExpiryYear: number | null;
                             cardLast4: string | null;
                             cardRequestedAt: string | null;
+                            /** @enum {string} */
+                            collection: "card" | "invoice";
                             connectionId: string | null;
                             /** Format: date-time */
                             createdAt: string;

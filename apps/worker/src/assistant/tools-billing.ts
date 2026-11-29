@@ -317,6 +317,8 @@ interface Subscription {
   totalCents?: number;
   interval: string;
   intervalCount: number;
+  /** How it bills: the card they saved, or an invoice sent each time (absent from an API older than the worker). */
+  collection?: 'card' | 'invoice';
   person: Person;
   connectionId: string | null;
   provider: string | null;
@@ -2254,8 +2256,11 @@ const manageCustomerPlan: SettingsConfirmTool = {
     if (act === 'start') {
       const { person, plan, account, blocked } = await startOf(db, ctx, args);
       const first = firstName(person.fullName);
-      const send = args['sendBy'] === undefined ? null : cardChannels(person, args);
-      const square = account?.provider === 'square';
+      const byInvoice = args['howTheyPay'] === 'invoice';
+      const firstBill = str(args['firstBillOn']) ?? null;
+      // An invoiced plan has no card to ask for: its first invoice is what goes out.
+      const send = args['sendBy'] === undefined || byInvoice ? null : cardChannels(person, args);
+      const square = account?.provider === 'square' && !byInvoice;
       return {
         card: billCard(toolCallId, 'manage_customer_plan', {
           title: `Put ${person.fullName} on ${plan.name}`,
@@ -2268,23 +2273,42 @@ const manageCustomerPlan: SettingsConfirmTool = {
               value: planPriceLabel(plan.priceCents, plan.interval, plan.intervalCount),
             },
             { label: 'Includes', value: plan.includes.join('; ') },
-            { label: 'Bills through', value: account ? accountLabel(account) : '' },
             {
-              label: 'Card link',
-              value: send
-                ? send.words || 'Nowhere to send it'
-                : 'Not sent yet — ask for their card when you’re ready',
+              label: 'How they pay',
+              value: byInvoice
+                ? 'An invoice sent each time'
+                : 'The card they save, charged each time',
             },
+            {
+              label: 'First bill',
+              value: firstBill ?? (byInvoice ? 'Today' : 'The day they add their card'),
+            },
+            { label: 'Bills through', value: account ? accountLabel(account) : '' },
+            ...(byInvoice
+              ? []
+              : [
+                  {
+                    label: 'Card link',
+                    value: send
+                      ? send.words || 'Nowhere to send it'
+                      : 'Not sent yet — ask for their card when you’re ready',
+                  },
+                ]),
           ],
           body: send ? (str(args['message']) ?? null) : null,
           confirmLabel: blocked ? '' : 'Start the plan',
           warnings: blocked
             ? [{ kind: 'blocked', text: blocked }]
             : [
-                {
-                  kind: 'note',
-                  text: `Nothing is billed until ${first} puts a card on it on their own page. It keeps what it costs today, whatever the plan costs later.`,
-                },
+                byInvoice
+                  ? {
+                      kind: 'caution',
+                      text: `${first} is sent an invoice with a link to pay it on ${firstBill ?? 'today'}, and on each bill date after, with your usual reminders. It keeps what it costs today, whatever the plan costs later.`,
+                    }
+                  : {
+                      kind: 'note',
+                      text: `Nothing is billed until ${first} puts a card on it on their own page. It keeps what it costs today, whatever the plan costs later.`,
+                    },
                 ...(send?.can.length
                   ? [
                       {
@@ -2312,6 +2336,8 @@ const manageCustomerPlan: SettingsConfirmTool = {
               customer: person.fullName,
               plan: plan.name,
               price: planPriceLabel(plan.priceCents, plan.interval, plan.intervalCount),
+              howTheyPay: byInvoice ? 'invoice' : 'card',
+              firstBillOn: firstBill,
               cardLinkSent: !!send?.can.length,
             },
       };
@@ -2479,12 +2505,15 @@ const manageCustomerPlan: SettingsConfirmTool = {
     if (act === 'start') {
       const { person, plan, account, blocked } = await startOf(db, ctx, args);
       if (blocked) throw HfosError.rule('no_payment_account', 409, blocked);
+      const byInvoice = args['howTheyPay'] === 'invoice';
       const out = await command<{ subscriptionId: string }>(db, ctx, 'subscription.start', {
         personId: person.id,
         planId: plan.id,
         connectionId: account?.id ?? null,
+        collection: byInvoice ? 'invoice' : 'card',
+        startedOn: str(args['firstBillOn']) ?? null,
       });
-      const send = args['sendBy'] === undefined ? null : cardChannels(person, args);
+      const send = args['sendBy'] === undefined || byInvoice ? null : cardChannels(person, args);
       if (send?.can.length)
         await command(db, ctx, 'subscription.request_card', {
           subscriptionId: out.subscriptionId,
@@ -3218,6 +3247,10 @@ export const billingAutoTools: Record<
                   status: planStatus(s),
                   // The badge, in the words the Plans tab's status filter uses.
                   badge: SUBSCRIPTION_WORDS[s.status] ?? s.status,
+                  howTheyPay:
+                    s.collection === 'invoice'
+                      ? 'an invoice sent each time'
+                      : 'the card they saved, charged each time',
                   since: s.startedOn,
                   nextBilling: s.nextBillingOn,
                   card: s.hasCard
@@ -3241,7 +3274,10 @@ export const billingAutoTools: Record<
                     : {}),
                   // Their own copy, which stays as it was when the plan's own list changes.
                   includes: s.includes,
-                  chargedBy: providerName(s.provider ?? account?.provider),
+                  chargedBy:
+                    s.collection === 'invoice'
+                      ? 'HandsFreeOS, by invoice'
+                      : providerName(s.provider ?? account?.provider),
                   ...(s.failedCycles > 0 || s.lastError
                     ? { lastFailure: s.lastError, failedCyclesInARow: s.failedCycles }
                     : {}),

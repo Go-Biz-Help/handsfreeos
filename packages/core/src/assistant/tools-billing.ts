@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { isLocalDate } from '../calendar/engine/zoned';
 import { PAYMENT_TERMS } from '../money/settings';
 import { uuid } from '../schemas/common';
+import { localDate } from '../schemas/money';
 import { define, dollars, text, type AssistantTool } from './tool-kit';
 
 /** A local day the business means (a due date, the day an estimate stops being good): kept as the date it is. */
@@ -134,7 +135,7 @@ export const billingTools: readonly AssistantTool[] = [
   define({
     name: 'list_plans',
     description:
-      'The maintenance plans the business sells (with ids: the price, how often each bills, its description and what it includes, the visits it covers and its members — the ones billing or with a failed payment, as the Plans table counts them), what the plans bring in a month and a year, and the customers on them (with the ids manage_customer_plan takes: where each stands, in a sentence and as the badge the screen’s status filter uses — Draft, Billing, Payment failed, Paused, Cancelled or Not managed here — since when, when it next bills, its card and when that expires, the account it is paid into and whether that needs reconnecting, who charges it, their own copy of what it includes, why its last charge failed, and when it was paused or ended and why). Pass a planId or a personId to see only those customers; for up to three, what each has billed comes too (read_subscription_get has all of it). Someone who only bills sees only their own customers’ plans.',
+      'The maintenance plans the business sells (with ids: the price, how often each bills, its description and what it includes, the visits it covers and its members — the ones billing or with a failed payment, as the Plans table counts them), what the plans bring in a month and a year, and the customers on them (with the ids manage_customer_plan takes: where each stands, in a sentence and as the badge the screen’s status filter uses — Draft, Billing, Payment failed, Paused, Cancelled or Not managed here — how they pay (the card they saved, or an invoice sent each time), since when, when it next bills, its card and when that expires, the account it is paid into and whether that needs reconnecting, who charges it, their own copy of what it includes, why its last charge failed, and when it was paused or ended and why). Pass a planId or a personId to see only those customers; for up to three, what each has billed comes too (read_subscription_get has all of it). Someone who only bills sees only their own customers’ plans.',
     input: z.object({
       planId: uuid.optional().describe('Only the customers on this plan'),
       personId: uuid.optional().describe('Only this customer’s plans'),
@@ -362,7 +363,7 @@ export const billingTools: readonly AssistantTool[] = [
   define({
     name: 'manage_customer_plan',
     description:
-      'A customer on a maintenance plan. start: put a customer (search_customers) on a plan the business sells (list_plans); it waits until they put a card on it on their own page, and sendBy emails or texts them that link straight away. pause: nothing is charged until it is started again. resume: it bills again from the next cycle. cancel: nothing more is billed and it can’t be restarted (a new plan would be started instead). ask_for_card: email or text them the link to put a new card on it. The customer-plan id (subscriptionId) comes from list_plans or customer_money. Nothing happens until the person says yes on the card.',
+      'A customer on a maintenance plan. start: put a customer (search_customers) on a plan the business sells (list_plans), paid one of two ways (howTheyPay): card, the default, waits until they put a card on it on their own page, and sendBy emails or texts them that link straight away; invoice sends them an invoice with its pay link on each bill date instead, from firstBillOn (today when left out), with the business’s usual reminders. Switching an existing plan between the two is do_subscription_set_collection. pause: nothing is charged until it is started again. resume: it bills again from the next cycle. cancel: nothing more is billed and it can’t be restarted (a new plan would be started instead). ask_for_card: email or text them the link to put a new card on it. The customer-plan id (subscriptionId) comes from list_plans or customer_money. Nothing happens until the person says yes on the card.',
     input: z.object({
       action: z.enum(['start', 'pause', 'resume', 'cancel', 'ask_for_card']),
       subscriptionId: uuid.optional().describe('Every action but start'),
@@ -373,10 +374,21 @@ export const billingTools: readonly AssistantTool[] = [
         .describe(
           'start: the payment account it bills through (get_settings with area payments). Left out, the person’s usual one',
         ),
+      howTheyPay: z
+        .enum(['card', 'invoice'])
+        .optional()
+        .describe(
+          'start: card (the default) charges the card they save each cycle; invoice sends them an invoice each cycle',
+        ),
+      firstBillOn: localDate
+        .optional()
+        .describe(
+          'start: the first bill date, today or later (YYYY-MM-DD). Card: first charged then. Invoice: the first invoice goes then; left out, today',
+        ),
       sendBy: channels
         .optional()
         .describe(
-          'start and ask_for_card: how the card link goes to them. ask_for_card left out: email, else a text',
+          'start (card only) and ask_for_card: how the card link goes to them. ask_for_card left out: email, else a text',
         ),
       message: text(2000).optional().describe('A line to go out with the card link'),
       reason: text(500).optional().describe('cancel: why, kept with it'),
