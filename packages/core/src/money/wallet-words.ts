@@ -16,7 +16,7 @@ import { money } from './format';
  * they are at or below $0 and the minimum top up charge should be $10 and that should be the default").
  */
 export const MIN_TOPUP_CENTS = 1000;
-/** A new balance's automatic top-up: at $0 or below, add $10 (`app.usage_wallets` defaults, 20261027037600). */
+/** A new balance's automatic top-up: at $0 or below, add $10 (`app.usage_wallets` defaults, 20261027037900). */
 export const DEFAULT_FLOOR_CENTS = 0;
 export const DEFAULT_TOPUP_CENTS = MIN_TOPUP_CENTS;
 

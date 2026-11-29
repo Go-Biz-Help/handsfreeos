@@ -11110,7 +11110,7 @@ The owner's call on 2026-10-27, replacing applications:
   card too, and automatic top-up charges it from the first day, like any business's. Before that, top-ups waited for
   the trial to end (from 2026-11-21), and a trial with automatic top-up on and a card saved ran down to nothing and
   couldn't buy a phone number.
-- **Automatic top-up waits for $0 and adds $10** (the owner's call, 2026-11-29; 20261027037600). Every business starts
+- **Automatic top-up waits for $0 and adds $10** (the owner's call, 2026-11-29; 20261027037900). Every business starts
   with $5, so the card is charged only once that is used. $10 is the default and the smallest top-up, for Top up now
   too. Crossing $0 starts the top-up at once (`wallet.empty` runs the same handler as `wallet.low`), and the "balance
   ran out" email goes only when no top-up is coming, or after the card said no. Texts and AI pause for the few seconds
