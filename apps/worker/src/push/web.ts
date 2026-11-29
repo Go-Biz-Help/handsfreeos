@@ -1,5 +1,5 @@
 /**
- * Pushes to browsers: computer pop-ups (the owner, 29 Nov 2026; 20261027038100).
+ * Pushes to browsers: computer pop-ups (the owner, 29 Nov 2026; 20261027038400).
  *
  * A browser that turned pop-ups on gave HandsFreeOS an address at its push service (Google's, Mozilla's, Apple's or
  * Microsoft's) and two keys. A push to it is the standard Web Push one, written here with node's own crypto rather

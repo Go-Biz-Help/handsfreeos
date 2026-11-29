@@ -299,7 +299,7 @@ const keepUnderBell = async (
   }
 };
 
-/** A browser with pop-ups on (20261027038100). */
+/** A browser with pop-ups on (20261027038400). */
 interface Computer {
   readonly id: string;
   readonly userId: string;

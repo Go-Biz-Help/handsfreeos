@@ -38,7 +38,7 @@ export function pushMoment(
   return async (ctx) => {
     const { workspaceId, organizationId } = ctx.scope;
     if (!workspaceId || !organizationId) return;
-    // A phone, or a browser with pop-ups on (20261027038100).
+    // A phone, or a browser with pop-ups on (20261027038400).
     const [anyPhone] = await rows(
       ctx.tx,
       sql`select 1 where exists (select 1 from app.push_devices where disabled_at is null)

@@ -1421,7 +1421,7 @@ const myAlerts = (name: string): SettingsConfirmTool => ({
         query<{ devices: unknown[] }>(db, ctx, 'push_device.list').catch(() => null),
         query<{ computers: unknown[] }>(db, ctx, 'web_push.list').catch(() => null),
       ]);
-      // Pop-ups on a computer get them too (20261027038100): warn only when nothing would.
+      // Pop-ups on a computer get them too (20261027038400): warn only when nothing would.
       if (phones && !phones.devices.length && computers && !computers.computers.length)
         warnings.push({
           kind: 'note',

@@ -140,7 +140,7 @@ export const userAboutGet = defineQuery({
 });
 
 /**
- * HandsFreeOS's public key for signing pushes to browsers (20261027038100), which a browser needs to sign up for
+ * HandsFreeOS's public key for signing pushes to browsers (20261027038400), which a browser needs to sign up for
  * computer pop-ups. The worker makes the key the first time it starts; until then there is none, and the web says
  * pop-ups aren't ready yet.
  */

@@ -101,7 +101,7 @@
     "apps/web/src/components/shell/missing-page.tsx": "fb8ed3e50256",
     "apps/web/src/components/shell/mobile-shell.tsx": "0c40a6d6bdf1",
     "apps/web/src/components/shell/nav-links.tsx": "fd509f8ebb5b",
-    "apps/web/src/components/shell/notifications-bell.tsx": "ef2180e72776",
+    "apps/web/src/components/shell/notifications-bell.tsx": "91106fbbb166",
     "apps/web/src/components/shell/sidebar.tsx": "bc1313c7d5ee",
     "apps/web/src/components/shell/user-menu.tsx": "abef147e141b",
     "apps/web/src/components/shell/workspace-switcher.tsx": "a94cb85f3c21",

@@ -1,5 +1,5 @@
 /**
- * 20261027038100: computer pop-ups.
+ * 20261027038400: computer pop-ups.
  *   - app.web_push_subscriptions: a person's own browsers only; a browser is live for one person at a time, and
  *     turning pop-ups on where someone else had them takes it over; people turn one off only for themselves; the
  *     worker reads and turns off the browsers of the people in its scope, and no one else's.

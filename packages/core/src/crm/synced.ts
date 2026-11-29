@@ -385,7 +385,7 @@ export function taskOfSynced(
     notes: text(row.notes),
     dueAt,
     allDay,
-    // When it reminds (20261027038000) isn't kept on the phone: no screen there sets a time on a task yet.
+    // When it reminds (20261027038300) isn't kept on the phone: no screen there sets a time on a task yet.
     remindBeforeMinutes: 0,
     dueBucket: taskDueBucket({ dueAt, allDay, doneAt }, timeZone, now),
     assignee: userRef(row.assignee_user_id, names),

@@ -42,7 +42,7 @@ create trigger web_push_subscriptions_immutable before update on app.web_push_su
   for each row execute function private.forbid_tenant_column_change('user_id', 'endpoint');
 
 comment on table app.web_push_subscriptions is
-  'A browser a person turned computer pop-ups on in (20261027038100): the worker sends a business''s pushes to it beside their phones.';
+  'A browser a person turned computer pop-ups on in (20261027038400): the worker sends a business''s pushes to it beside their phones.';
 
 -- People turn their own browsers off only as themselves ('person', 'signed_out'); the push service's answer and a
 -- takeover are HandsFreeOS's. The database's clock stamps it. The test is on current_user, which no role can fake,
@@ -117,7 +117,7 @@ create table private.web_push_key (
 );
 revoke all on private.web_push_key from public;
 comment on table private.web_push_key is
-  'HandsFreeOS''s key for signing pushes to browsers (VAPID, 20261027038100). The worker makes it once and seals the private half; nobody else writes it.';
+  'HandsFreeOS''s key for signing pushes to browsers (VAPID, 20261027038400). The worker makes it once and seals the private half; nobody else writes it.';
 
 -- The worker's: keep the key it made when there's none yet, and give back whichever is kept (two workers starting
 -- at once agree on the first).

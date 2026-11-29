@@ -90,7 +90,7 @@ export interface PushSendPayload extends PushNotice {
 
 /**
  * Of these people, the ones with this kind's switch on and at least one phone on, or a computer's pop-ups
- * (20261027038100), but never `except`.
+ * (20261027038400), but never `except`.
  */
 export async function pushAudience(
   tx: Tx,

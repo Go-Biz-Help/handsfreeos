@@ -726,7 +726,7 @@ const QUERIES: Record<SettingsArea, readonly AreaQuery[]> = {
     { name: 'user_phone.get', as: 'myCell', shape: (v, _db, ctx) => myCellRead(v, ctx) },
     // The phones their alerts go to: none means phone alerts reach nobody, and the note says how to fix it.
     { name: 'push_device.list', as: 'phonesForAlerts', shape: phonesRead },
-    // The computers their business alerts pop up on (20261027038100).
+    // The computers their business alerts pop up on (20261027038400).
     { name: 'web_push.list', as: 'computersForAlerts', shape: computersRead },
   ],
   my_calendar: [

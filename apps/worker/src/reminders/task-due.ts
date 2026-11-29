@@ -2,7 +2,7 @@
  * Tasks due (the owner, 25 Nov 2026, reminders first): a task with a time pings whoever has it at that time, with Done
  * and In 1 hour. "Remind me at 3 PM to call Bob" is such a task, which the Assistant makes (create_task).
  *
- * Or earlier, when the task says so (the owner, 29 Nov 2026; `remind_before_minutes`, 20261027038000): 15 minutes,
+ * Or earlier, when the task says so (the owner, 29 Nov 2026; `remind_before_minutes`, 20261027038300): 15 minutes,
  * an hour or a day before, "Due today at 3:00 PM" with Done and Open (`task_soon`). One ping either way. An early one
  * whose moment had already gone when the task was set or changed (made 10 minutes ahead with "1 hour before", or
  * moved on by In 1 hour when it reminds an hour or more before) pings at the time instead.

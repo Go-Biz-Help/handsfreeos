@@ -1,5 +1,5 @@
 /**
- * Pop-ups on the computer (the owner, 29 Nov 2026; 20261027038100): a browser a person turned them on in, as
+ * Pop-ups on the computer (the owner, 29 Nov 2026; 20261027038400): a browser a person turned them on in, as
  * push_device.register is a phone. The web signs the browser up with its push service, then sends what it was given
  * here; turning pop-ups off, or signing out in that browser, turns it off. Both are for people only and can be sent
  * again safely. The worker then sends that person's pushes to it beside their phones, under the same switches.

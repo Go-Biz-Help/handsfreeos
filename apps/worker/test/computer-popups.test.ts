@@ -1,5 +1,5 @@
 /**
- * Computer pop-ups (the owner, 29 Nov 2026: "All 4, plus computer pop-ups"; 20261027038100), on the real database
+ * Computer pop-ups (the owner, 29 Nov 2026: "All 4, plus computer pop-ups"; 20261027038400), on the real database
  * with the stand-in senders:
  * - a browser turned on gets a business's pushes as pop-ups, beside the phones, under the same switches, and each
  *   is kept under the bell even for someone with no phone;

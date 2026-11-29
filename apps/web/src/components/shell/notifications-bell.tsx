@@ -144,7 +144,7 @@ export function NotificationsBell({ variant }: { variant: 'sidebar' | 'header' }
 }
 
 /**
- * Under the bell's list, while this computer could show pop-ups but doesn't: one line and Turn on (20261027038100).
+ * Under the bell's list, while this computer could show pop-ups but doesn't: one line and Turn on (20261027038400).
  * Gone once they're on, and never shown where the browser can't or blocked them (Settings → Account says why).
  */
 function PopupsAsk({ userId }: { userId: string }) {

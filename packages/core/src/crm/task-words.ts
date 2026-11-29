@@ -77,7 +77,7 @@ export function dueLabel(
 }
 
 /**
- * "Remind me" on a task with a time (the owner, 29 Nov 2026; 20261027038000): how many minutes before its time it
+ * "Remind me" on a task with a time (the owner, 29 Nov 2026; 20261027038300): how many minutes before its time it
  * pings whoever has it. The web's and the phone's choices, in order; 0 is at the time, as every task did before.
  */
 export const REMIND_BEFORE_CHOICES = [0, 15, 60, 1440] as const;

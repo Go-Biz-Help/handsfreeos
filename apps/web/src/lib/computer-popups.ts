@@ -1,6 +1,6 @@
 'use client';
 /**
- * Computer pop-ups (the owner, 29 Nov 2026; 20261027038100): this browser signed up for the person's notifications,
+ * Computer pop-ups (the owner, 29 Nov 2026; 20261027038400): this browser signed up for the person's notifications,
  * so what reaches their phone also pops up on the computer, under the same Push switches. public/sw.js shows them.
  *
  * - **Turning on** asks the browser's permission, signs up with its push service using HandsFreeOS's public key

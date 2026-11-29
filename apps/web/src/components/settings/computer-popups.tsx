@@ -14,7 +14,7 @@ import {
 } from '@/lib/computer-popups';
 
 /**
- * Settings → Account → Notifications: pop-ups on this computer (20261027038100), beside the phones badge. Off, a
+ * Settings → Account → Notifications: pop-ups on this computer (20261027038400), beside the phones badge. Off, a
  * button turns them on (the browser asks first); on, a badge says so with Turn off beside it. A browser that can't
  * show them, or has them blocked, says what to do instead. What pops up follows the Push switches below.
  */

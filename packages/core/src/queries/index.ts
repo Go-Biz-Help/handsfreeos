@@ -332,7 +332,7 @@ export const queries: readonly QueryDef[] = [
   me,
   accountDeletionCheck,
   pushDeviceList,
-  // Computer pop-ups: the key a browser signs up with, and the computers that get them (20261027038100).
+  // Computer pop-ups: the key a browser signs up with, and the computers that get them (20261027038400).
   webPushKey,
   webPushList,
   // Notifications under the bell (20261027012600).

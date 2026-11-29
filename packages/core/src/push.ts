@@ -240,7 +240,7 @@ export const PUSH_CATEGORIES = {
    */
   task_due: { switch: 'tasks', buttons: ['task_done', 'task_later'] },
   /**
-   * A task's early reminder (20261027038000): 15 minutes, an hour or a day before its time, as the task says, to
+   * A task's early reminder (20261027038300): 15 minutes, an hour or a day before its time, as the task says, to
    * whoever has it. Done ticks it off; Open goes to Tasks. No In 1 hour: the time hasn't come yet.
    */
   task_soon: { switch: 'tasks', buttons: ['task_done', 'open'] },

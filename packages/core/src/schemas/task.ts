@@ -5,7 +5,7 @@ import { CompanyRef, ListInput, notApplied, PersonRef, seenId, seenText, UserRef
 const title = z.string().trim().min(1, 'Enter a task.').max(200);
 const taskNotes = z.string().trim().max(5000).nullable().optional();
 /**
- * How many minutes before its time a task with a time pings (20261027038000): 0 at the time. The screens offer 15, 60
+ * How many minutes before its time a task with a time pings (20261027038300): 0 at the time. The screens offer 15, 60
  * and 1440 (REMIND_BEFORE_CHOICES); the Assistant may say any up to a week.
  */
 export const remindBeforeMinutes = z.number().int().min(0).max(10_080);

@@ -30,7 +30,7 @@ const Faint = ({ children }: { children: string }) => (
 /**
  * Per-person notification choices, saved to the account so every business and every phone follows them: push
  * beside today's email switches. Push reaches the phones and, where they're turned on, this computer's pop-ups
- * (ComputerPopups, 20261027038100), under the same switches. Settings save a whole top-level key at a time, so a push change sends every push
+ * (ComputerPopups, 20261027038400), under the same switches. Settings save a whole top-level key at a time, so a push change sends every push
  * switch (`settings.push`) and an email change every email one (`settings.notifications`).
  */
 export function NotificationsSection({
