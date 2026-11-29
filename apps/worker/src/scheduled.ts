@@ -133,6 +133,7 @@ import {
   taskDueJob,
 } from './reminders/index';
 import { mailboxSync } from './mailbox/sync';
+import { emailServerJobs } from './email/servers';
 import { scheduledTextJobs } from './messaging/scheduled';
 import {
   UNSENT_FIRST_SWEEP_MS,
@@ -621,6 +622,8 @@ export const jobs: JobMap = {
   'email_domains.check': checkEmailDomains,
   [EMAIL_DOMAIN_CHECK_JOB]: checkEmailDomainJob,
   [EMAIL_RECEIVING_CHECK_JOB]: checkEmailReceivingJob,
+  // A business's own Postmark server, made on its first email so its mail is kept apart (email/servers.ts).
+  ...emailServerJobs,
   [SPAM_SWEEP_JOB]: sweepSpam,
   // The Deleted bin: emptied 30 days on, or at once on "Delete now" (bin/index.ts).
   ...binJobs,
