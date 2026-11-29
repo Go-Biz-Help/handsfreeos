@@ -150,6 +150,53 @@ export class StatementTypes {
   }
 }
 
+/** A `\u` escape of half a character (a surrogate), in JSON text. */
+const HALF_ESCAPE = /\\u[dD][89a-fA-F]/;
+const hexAt = (text: string, at: number): number =>
+  /^[0-9a-fA-F]{4}$/.test(text.slice(at, at + 4)) ? parseInt(text.slice(at, at + 4), 16) : -1;
+
+/**
+ * JSON text the database will take, whatever text it holds (29 Nov 2026).
+ *
+ * `JSON.stringify` writes half of a two-unit character (an emoji cut short between its halves, say) as an escape like
+ * `\ud83d`, and Postgres refuses that in json and jsonb: "Unicode low surrogate must follow a high surrogate". The
+ * whole transaction went with it. Social Outreach's Instagram stopped for a day that way: a command's stored answer
+ * held a post cut short at 200 for its card, ending in half an emoji, and every run failed "Something went wrong on our
+ * side". Text columns never had this, as the driver writes them as UTF-8, where half a character becomes "�" (U+FFFD).
+ * This makes json and jsonb do the same: an escaped half with no other half beside it becomes `�`. Whole pairs,
+ * and any text with no half in it, come back exactly as they were. `createDb` runs every json and jsonb value through
+ * it, so stored answers, events, audit rows and every table's own json columns are all covered.
+ */
+export function wellFormedJson(text: string): string {
+  if (!HALF_ESCAPE.test(text)) return text;
+  let out = '';
+  let kept = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] !== '\\') continue;
+    // A backslash starts an escape, inside a string (JSON has none outside): `\uXXXX`, or one character after it.
+    if (text[i + 1] !== 'u') {
+      i++;
+      continue;
+    }
+    const unit = hexAt(text, i + 2);
+    const isFirst = unit >= 0xd800 && unit <= 0xdbff;
+    const isSecond = unit >= 0xdc00 && unit <= 0xdfff;
+    if (isFirst && text[i + 6] === '\\' && text[i + 7] === 'u') {
+      const next = hexAt(text, i + 8);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 11; // A whole character, as two escapes.
+        continue;
+      }
+    }
+    if (isFirst || isSecond) {
+      out += `${text.slice(kept, i)}\\ufffd`;
+      kept = i + 6;
+    }
+    i += 5;
+  }
+  return out + text.slice(kept);
+}
+
 export function createDb(url: string, opts: CreateDbOptions = {}): DbHandle {
   const client = postgres(url, {
     max: opts.max ?? 10,
@@ -166,6 +213,15 @@ export function createDb(url: string, opts: CreateDbOptions = {}): DbHandle {
       new StatementTypes();
   }
   const db = drizzle(client, { schema });
+  // After drizzle(), which sets json (114) and jsonb (3802) to pass its own JSON text through as it is.
+  const serializers = client.options.serializers as Record<string, (x: unknown) => unknown>;
+  for (const oid of ['114', '3802']) {
+    const write = serializers[oid];
+    serializers[oid] = (x) => {
+      const text = write ? write(x) : x;
+      return typeof text === 'string' ? wellFormedJson(text) : text;
+    };
+  }
   return { db, client, close: () => client.end({ timeout: 5 }) };
 }
 

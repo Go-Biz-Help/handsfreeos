@@ -17,6 +17,7 @@
  */
 import { z } from 'zod';
 import { quoteData } from '../../knowledge/prompt';
+import { wholeStart } from '../../whole-characters';
 import { OWNER_LIFE_UNKNOWN } from './about-owner';
 import { POSTING_MODE_KEYS, type PostingMode } from './automation';
 import { knowsBlocks, type DraftKnows } from './knows';
@@ -473,7 +474,7 @@ export function helpfulPrompt(input: HelpfulPromptInput): string {
       : null,
     `<asked>\n${quoteData(
       input.asked.length
-        ? input.asked.map((a) => `- ${a.slice(0, HELPFUL_ASKED_TEXT_MOST)}`).join('\n')
+        ? input.asked.map((a) => `- ${wholeStart(a, HELPFUL_ASKED_TEXT_MOST)}`).join('\n')
         : 'Nothing kept yet.',
     )}\n</asked>`,
     input.platform === 'instagram'
@@ -522,7 +523,7 @@ export const INSTAGRAM_HELPFUL_SCHEMA: Record<string, unknown> = {
 export const helpfulSchemaOn = (platform: Platform = 'facebook') =>
   platform === 'instagram' ? INSTAGRAM_HELPFUL_SCHEMA : HELPFUL_SCHEMA;
 
-const line = (s: string, most: number) => s.replace(/\s+/g, ' ').trim().slice(0, most);
+const line = (s: string, most: number) => wholeStart(s.replace(/\s+/g, ' ').trim(), most);
 
 /**
  * The AI's answer as kept: one-line topic and why, the post's own line breaks, no links; on Instagram the picture to
@@ -532,12 +533,14 @@ export function checkedHelpful(
   answer: HelpfulAnswer,
   platform: Platform = 'facebook',
 ): HelpfulDraftInput['draft'] {
-  const text = noDashes(answer.text)
-    .replace(/\r\n?/g, '\n')
-    .replace(/[ \t]+/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-    .slice(0, HELPFUL_TEXT_MOST);
+  const text = wholeStart(
+    noDashes(answer.text)
+      .replace(/\r\n?/g, '\n')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim(),
+    HELPFUL_TEXT_MOST,
+  );
   const why = line(answer.why, HELPFUL_WHY_MOST);
   if (!answer.allowed)
     return {

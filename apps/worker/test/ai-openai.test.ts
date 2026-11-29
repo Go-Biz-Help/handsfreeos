@@ -491,4 +491,62 @@ describe('OpenAiProvider', () => {
     expect(await codeOf(failing(401))).toEqual({ code: 'auth', retryable: false });
     expect(await codeOf(failing(400))).toEqual({ code: 'bad_request', retryable: false });
   });
+
+  // 17 to 29 Nov 2026: out of credit came as an error in the stream, read as a busy AI, and the outreach checks asked
+  // about the same person again and again behind it.
+  it('reads out of credit in the stream as nothing to wait for, and a stream error otherwise as busy', async () => {
+    const streaming = (events: readonly Record<string, unknown>[]) =>
+      new OpenAiProvider({
+        apiKey: 'sk-test',
+        model: 'gpt-6-sol',
+        maxRetries: 0,
+        fetch: recorder(() => sse(events)).fetch,
+      })
+        .stream(request)
+        .then(
+          (): AiProviderError => {
+            throw new Error('OpenAI answered');
+          },
+          (e: unknown) => e as AiProviderError,
+        );
+    const created = {
+      type: 'response.created',
+      response: { ...base, status: 'in_progress', output: [] },
+    };
+    const noCredit =
+      'You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.';
+    for (const failed of [
+      await streaming([created, { type: 'error', code: null, message: noCredit, param: null }]),
+      await streaming([
+        created,
+        { type: 'error', code: 'insufficient_quota', message: 'Nope', param: null },
+      ]),
+      await streaming([
+        created,
+        {
+          type: 'response.failed',
+          response: {
+            ...base,
+            status: 'failed',
+            error: { code: 'insufficient_quota', message: noCredit },
+            output: [],
+          },
+        },
+      ]),
+    ]) {
+      expect(failed).toBeInstanceOf(AiProviderError);
+      expect({ code: failed.code, retryable: failed.retryable }).toEqual({
+        code: 'auth',
+        retryable: false,
+      });
+    }
+    const busy = await streaming([
+      created,
+      { type: 'error', code: 'server_error', message: 'The server had an error.', param: null },
+    ]);
+    expect({ code: busy.code, retryable: busy.retryable }).toEqual({
+      code: 'unavailable',
+      retryable: true,
+    });
+  });
 });

@@ -27,6 +27,7 @@ import {
 } from '@/components/admin/business-glance';
 import { FoundingSeatBlock } from '@/components/admin/founding-seat-block';
 import { PlanBillingBlock } from '@/components/admin/plan-billing-block';
+import { StaffPlanBlock } from '@/components/admin/staff-plan-block';
 import { SupportAccessAsk } from '@/components/admin/support-access-ask';
 import { ViewAsButton } from '@/components/admin/view-as';
 import { OwnBusinessBlock } from '@/components/admin/own-business-block';
@@ -65,7 +66,8 @@ export default async function BusinessPage({
         .POST('/v1/queries/platform.founding.business', { body: { workspaceId } })
         .then(unwrapPage)
     : null;
-  // Its plan payments and requests for more time (20261027023600): the same staff.
+  // Its plan payments and requests for more time (20261027023600), and its plan as staff change it
+  // (20261027037800): the same staff.
   const planBilling = me.staff?.permissions.includes('platform.founding.manage')
     ? await api
         .POST('/v1/queries/platform.billing.business', { body: { workspaceId } })
@@ -166,6 +168,11 @@ export default async function BusinessPage({
 
       {founding ? (
         <FoundingSeatBlock workspaceId={workspaceId} businessName={b.name} founding={founding} />
+      ) : null}
+
+      {/* Its trial, payment day, price, a special amount and monthly or yearly, changed by staff (20261027037800). */}
+      {planBilling?.plan ? (
+        <StaffPlanBlock workspaceId={workspaceId} businessName={b.name} billing={planBilling} />
       ) : null}
 
       {planBilling && (planBilling.owed || planBilling.requests.length > 0) ? (

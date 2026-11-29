@@ -1,9 +1,12 @@
 /**
  * Checking the people found by topic (src/jobs/found-checks.ts; docs/outreach.md, decision 92): HandsFreeOS says who's
  * next and how many today has room for, each one's page is read by the network's own reader, and the lines go for the
- * AI's found check; someone the network didn't show goes as missing, a warning stops the day, and the person is told
- * why when nobody waits. On made-up people.
+ * AI's found check, each cut to what HandsFreeOS takes; someone the network didn't show goes as missing, someone whose
+ * look HandsFreeOS turns away is passed over, a warning stops the day, and the person is told why when nobody waits.
+ * On made-up people.
  */
+import { CheckLookInput } from '@hfos/core/addons/outreach/checks';
+import { LOOKUP_LINE_MOST, LOOKUP_LINES } from '@hfos/core/addons/outreach/today';
 import { describe, expect, it, vi } from 'vitest';
 import type { HfosAsk } from '../src/hfos/messages';
 import type { ReadThem, Who } from '../src/jobs/checks';
@@ -20,6 +23,7 @@ vi.mock('../src/jobs/job', async (original) => ({
 }));
 
 const { checkFound, FOUND_DAY_MOST } = await import('../src/jobs/found-checks');
+const { profileLines } = await import('../src/jobs/follows/read');
 
 const BUSINESS = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 const IG = 'https://www.instagram.com';
@@ -252,5 +256,157 @@ describe('checking the people found by topic', () => {
     expect(none.line).toBe(
       'Nobody found on Alignable waits for a check, or the good fits found wait for their likes first.',
     );
+  });
+});
+
+// 29 Nov 2026: Threads' found check ended every time on "Some fields need attention", since a post went as 306
+// characters and a bio whole, past the 300 a line HandsFreeOS takes. 46 found, 3 looked at, none read by the AI.
+describe('a look HandsFreeOS can take', () => {
+  const TH = 'https://www.threads.com';
+  const post = (text: string) => ({
+    url: `${TH}/@kim.bakes/post/C0ffee`,
+    author: { username: 'kim.bakes', url: `${TH}/@kim.bakes` },
+    name: null,
+    text,
+    at: null,
+    when: null,
+    likes: null,
+    replies: null,
+    liked: null,
+    replyingTo: [],
+  });
+
+  it('cuts every line of a Threads or X profile to what HandsFreeOS takes', () => {
+    const lines = profileLines({
+      username: 'kim.bakes',
+      url: `${TH}/@kim.bakes`,
+      name: 'Kim Baker',
+      bio: 'Sourdough every Saturday.\n'.repeat(20),
+      links: [`https://kimbakes.example/${'menu/'.repeat(80)}`, '   '],
+      followers: 1234,
+      following: null,
+      followsYou: null,
+      posts: [
+        post('Fresh loaves are out of the oven and ready for pickup this morning. '.repeat(8)),
+        post('Thank you, Springfield!'),
+        post('   '),
+        post('Open late on Friday.'),
+        post('A fourth with words.'),
+        post('A fifth, never read.'),
+      ],
+    });
+    expect(lines.every((l) => l.length <= LOOKUP_LINE_MOST)).toBe(true);
+    expect(lines.map((l) => l.slice(0, 10))).toEqual([
+      'Name: Kim ',
+      'Username: ',
+      'Bio: Sourd',
+      'https://ki',
+      'Followers:',
+      'Post: Fres',
+      'Post: Than',
+      'Post: Open',
+      'Post: A fo',
+    ]);
+    expect(lines[2]).not.toContain('\n');
+    expect(lines[5]).toHaveLength(LOOKUP_LINE_MOST);
+    expect(lines[5]!.endsWith('…')).toBe(true);
+    const id = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+    expect(CheckLookInput.safeParse({ workspaceId: id, profileId: id, lines }).success).toBe(true);
+  });
+
+  it('cuts what any network’s reader gave before it goes: each line short, none blank or twice, a check’s worth', async () => {
+    const sent: HfosAsk[] = [];
+    const long = 'Home baker in Springfield, '.repeat(20);
+    await checkFound(jobWith(hfosWith({ people: [KIM] }, sent)), {
+      platform: 'threads',
+      read: reader({
+        [KIM.url]: {
+          lines: [long, '  ', long, ...Array.from({ length: 40 }, (_, i) => `Line ${i}`)],
+          missing: false,
+          followers: null,
+        },
+      }),
+    });
+    const [look] = looks(sent);
+    expect(look!.lines).toHaveLength(LOOKUP_LINES);
+    expect(look!.lines![0]).toHaveLength(LOOKUP_LINE_MOST);
+    expect(look!.lines![1]).toBe('Line 0');
+    expect(CheckLookInput.safeParse(look).success).toBe(true);
+  });
+
+  it('passes over someone whose look HandsFreeOS turns away, sent as not shown, and checks the rest', async () => {
+    const sent: HfosAsk[] = [];
+    const hfos = (async (ask: HfosAsk) => {
+      sent.push(ask);
+      if (ask.type === 'hfos-finds-next')
+        return { ok: true, value: { today: 0, perDay: 30, people: [KIM, LEO, ANA] } };
+      if (
+        ask.type === 'hfos-check-look' &&
+        ask.input.profileId === KIM.profileId &&
+        !ask.input.missing
+      )
+        return {
+          ok: false,
+          problem: {
+            message: 'Some fields need attention. Fix the ones marked and try again.',
+            rule: null,
+            status: 400,
+            recheck: false,
+          },
+        };
+      if (ask.type === 'hfos-check-look' && ask.input.profileId === ANA.profileId)
+        return {
+          ok: false,
+          problem: {
+            message: 'That person isn’t kept here anymore. Check your friends again.',
+            rule: null,
+            status: 404,
+            recheck: false,
+          },
+        };
+      return { ok: true, value: { checkId: 'x', verdict: 'waiting' } };
+    }) as unknown as Hfos;
+    const end = await checkFound(jobWith(hfos), {
+      platform: 'threads',
+      read: reader({
+        [KIM.url]: lines('Kim Baker'),
+        [LEO.url]: lines('Leo Park'),
+        [ANA.url]: lines('Ana Moss'),
+      }),
+    });
+    expect(looks(sent).map((l) => [l.profileId, l.missing])).toEqual([
+      [KIM.profileId, false],
+      // Sent again as not shown: tried another week, never first in line each time.
+      [KIM.profileId, true],
+      [LEO.profileId, false],
+      [ANA.profileId, false],
+      [ANA.profileId, true],
+    ]);
+    expect(end).toEqual({
+      line: 'Done. Checked 1 person found by topic for the AI. HandsFreeOS couldn’t take 2 people’s pages, so it went on to the next. The good fits come onto Today once it has read them.',
+      warned: false,
+    });
+  });
+
+  it('still ends the job when the sign-in ended or Social Outreach was turned off', async () => {
+    for (const problem of [
+      { message: 'Your HandsFreeOS sign-in ended.', rule: null, status: 401, recheck: true },
+      { message: 'Social Outreach is off.', rule: 'addon_inactive', status: 404, recheck: true },
+    ]) {
+      const sent: HfosAsk[] = [];
+      const hfos = (async (ask: HfosAsk) => {
+        sent.push(ask);
+        if (ask.type === 'hfos-finds-next')
+          return { ok: true, value: { today: 0, perDay: 30, people: [KIM, LEO] } };
+        return { ok: false, problem };
+      }) as unknown as Hfos;
+      await expect(
+        checkFound(jobWith(hfos), {
+          platform: 'threads',
+          read: reader({ [KIM.url]: lines('Kim Baker'), [LEO.url]: lines('Leo Park') }),
+        }),
+      ).rejects.toThrow(problem.message);
+      expect(looks(sent)).toHaveLength(1);
+    }
   });
 });
