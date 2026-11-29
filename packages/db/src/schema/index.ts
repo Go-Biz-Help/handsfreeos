@@ -8169,6 +8169,10 @@ export const workspacePlans = app.table('workspace_plans', {
   payDayChangeProblem: text('pay_day_change_problem'),
   /** Staff gave the business until then to pay: no failed-payment page, and no retries, until it passes. */
   moreTimeUntil: ts('more_time_until'),
+  /** Staff: what each of the next few payments is instead of the price; null when there's none (20261027037800). */
+  specialCents: integer('special_cents'),
+  /** Staff: how many payments the special amount is still for. Each payment uses one up. */
+  specialPaymentsLeft: integer('special_payments_left').notNull().default(0),
   ...timestamps(),
 });
 
@@ -8264,6 +8268,22 @@ export const planTimeRequests = app.table('plan_time_requests', {
   answeredBy: uuid('answered_by').references(() => users.id, { onDelete: 'set null' }),
   answeredAt: ts('answered_at'),
   ...timestamps(),
+});
+
+/**
+ * Staff changes to a business's plan (20261027037800): a trial's end, the payment day, the price, a special amount,
+ * monthly or yearly. Staff only; `before` and `after` hold what the words on the Admin page need.
+ */
+export const planChanges = platform.table('plan_changes', {
+  id: id(),
+  workspaceId: workspaceRef(),
+  kind: text('kind').notNull(),
+  before: jsonb('before').$type<Json>().notNull().default({}),
+  after: jsonb('after').$type<Json>().notNull().default({}),
+  note: text('note').notNull().default(''),
+  emailed: boolean('emailed').notNull().default(false),
+  changedBy: userRef('changed_by'),
+  createdAt: ts('created_at').notNull().defaultNow(),
 });
 
 /**
