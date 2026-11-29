@@ -8,7 +8,7 @@ const next = (page: Page) => page.getByTestId('email-guided-next').click();
  * The guided email setup (the owner, 22 Nov 2026), the way Burroughs Digital would have walked it: the website
  * name's mail goes somewhere else today (the local mail service says any oldmx-… name is looked after at SiteGround,
  * with two old mail records). One question at a time, the answers saved as they're given, nothing changed until
- * Set it up; then the last step's records, and Done once they're found.
+ * Set it up (the optional signature too); then the last step's records, and Done once they're found.
  */
 test('guided email setup: the questions, Set it up, the last step and Done', async ({ page }) => {
   test.setTimeout(300_000);
@@ -73,10 +73,25 @@ test('guided email setup: the questions, Set it up, the last step and Done', asy
   await expect(page.getByTestId('email-guided-old-stays')).toBeVisible();
   await next(page);
 
+  // 6. Optional (29 Nov 2026): their own signature, plain text, and an HTML one behind its switch, with a script in it.
+  await expect(card(page)).toHaveAttribute('data-screen', 'signature');
+  await expect(page.getByTestId('email-guided-skip')).toBeVisible();
+  await page.getByTestId('email-guided-signature-text').fill('Dale\nBurroughs Digital');
+  await expect(page.getByTestId('email-guided-signature-html')).toHaveCount(0);
+  await page.getByTestId('email-guided-signature-html-switch').click();
+  await page
+    .getByTestId('email-guided-signature-html')
+    .fill('<p><b>Dale</b> at Burroughs Digital</p><script>alert(1)</script>');
+  await expect(page.getByTestId('email-guided-signature-preview')).toBeVisible();
+  await next(page);
+
   // Check it over: nothing has changed yet.
   await expect(card(page)).toHaveAttribute('data-screen', 'review');
   await expect(card(page)).toContainText(`office@${domain}`);
   await expect(card(page)).toContainText(`dale@${domain}`);
+  await expect(page.getByTestId('email-guided-review-signature')).toContainText(
+    'Plain text and HTML',
+  );
   await next(page);
 
   // The last step: the records to add, as the worker gets them from the mail service.
@@ -107,6 +122,10 @@ test('guided email setup: the questions, Set it up, the last step and Done', asy
   await expect(page.getByTestId('domain-name')).toHaveText(domain);
   await expect(page.getByTestId('domain-receiving')).toContainText('Lands in HandsFreeOS');
   await expect(page.getByTestId('domain-records')).toContainText('found');
+  // The signature was saved with Set it up, the script taken out.
+  await expect(page.getByTestId('signature-text')).toHaveValue('Dale\nBurroughs Digital');
+  await expect(page.getByTestId('signature-html')).toHaveValue(/<b>Dale<\/b> at Burroughs Digital/);
+  await expect(page.getByTestId('signature-html')).not.toHaveValue(/script/);
   await page.getByTestId('email-guided-again').click();
   await expect(card(page)).toHaveAttribute('data-screen', 'which');
 });

@@ -1,6 +1,7 @@
 import {
   EMAIL_GUIDED_WORDS as W,
   EMAIL_SETUP_WORDS as S,
+  EMAIL_SIGNATURE_WORDS as SW,
   GUIDED_SETUP_WORDS as G,
   NO_EMAIL_SETUP,
   startingEmailGuidedAnswers,
@@ -25,7 +26,7 @@ import { ONBOARDING_SETUP_PHONE_WORDS as P } from '@/onboarding-setup/words';
 
 /**
  * The guided email setup on the phone (the owner, 22 Nov 2026), with HandsFreeOS played by a stand-in: the five
- * questions one a screen through to Set it up, with every answer saved as it's given; coming back to the answers
+ * questions and the optional signature one (29 Nov 2026), one a screen through to Set it up, with every answer saved as it's given; coming back to the answers
  * that were left, and starting over; the website name's last step, its checks and Done; Home's card; and what
  * happens with no signal, or for someone who can't change the business's email.
  */
@@ -272,7 +273,7 @@ describe('the questions', () => {
     await open();
     // Question 1: its own website name, found already.
     await screen.findByTestId('email-guided-screen-which');
-    expect(screen.getByText(G.question(1, 5))).toBeTruthy();
+    expect(screen.getByText(G.question(1, 6))).toBeTruthy();
     expect(screen.getByTestId('email-guided-own')).toBeChecked();
     expect(screen.getByTestId('email-guided-domain').props.value).toBe('burroughs.digital');
     expect(screen.getByTestId('email-guided-found')).toBeTruthy();
@@ -313,6 +314,16 @@ describe('the questions', () => {
     expect(screen.getByTestId('email-guided-old-stays')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('email-guided-next'));
 
+    // Question 6, optional: his signature, plain text on the phone.
+    await screen.findByTestId('email-guided-screen-signature');
+    expect(screen.getByText(`${G.question(6, 6)} · ${SW.guidedKicker}`)).toBeTruthy();
+    expect(screen.getByTestId('email-guided-skip')).toHaveTextContent(SW.skip);
+    await fireEvent.changeText(
+      screen.getByTestId('email-guided-signature-text'),
+      'Blake Burroughs\nBurroughs Digital',
+    );
+    await fireEvent.press(screen.getByTestId('email-guided-next'));
+
     // Check it over, in the phone's words.
     await screen.findByTestId('email-guided-screen-review');
     expect(screen.getByText(PW.reviewHint)).toBeTruthy();
@@ -321,6 +332,9 @@ describe('the questions', () => {
       { exact: false },
     );
     expect(screen.getByTestId('email-guided-review-receive')).toHaveTextContent(W.inHfos, {
+      exact: false,
+    });
+    expect(screen.getByTestId('email-guided-review-signature')).toHaveTextContent(SW.sidePlain, {
       exact: false,
     });
 
@@ -347,6 +361,7 @@ describe('the questions', () => {
           { local: 'office', reader: 'team', aiReads: false },
         ],
         receive: true,
+        signature: { text: 'Blake Burroughs\nBurroughs Digital', html: '', skipped: false },
         at: 'review',
         by: BLAKE,
       },
