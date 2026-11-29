@@ -580,6 +580,27 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
     warning:
       'A yes lifts their failed-payment page and pauses the retries until that day; a no tells them to pay now.',
   },
+  // Staff change a business's plan from its page in Admin (20261027037800). Nothing is charged on the spot.
+  'billing.staff_set_trial_end': {
+    warning:
+      'Their first payment moves with the trial’s end. Ended now, it’s charged within the hour. Their owners are emailed unless you say not to.',
+  },
+  'billing.staff_set_pay_day': {
+    warning:
+      'Nothing is charged or given back for the move. Their owners are emailed unless you say not to.',
+  },
+  'billing.staff_set_price': {
+    warning:
+      'It’s charged from their next payment on. Their owners are emailed unless you say not to.',
+  },
+  'billing.staff_set_special': {
+    warning:
+      'It’s charged instead of their price for those payments, then the price comes back. Their owners are emailed unless you say not to.',
+  },
+  'billing.staff_switch_billing': {
+    warning:
+      'Their spot moves to the other plan at once; the new price is charged from their next payment. Their owners are emailed unless you say not to.',
+  },
   'founding.give': { warning: 'Their business is on the founding plan at once, with its credit.' },
   'founding.revoke': { warning: 'The seat is free for somebody else at once.' },
   'founding.restore': { warning: 'The seat goes back on their business at once.' },

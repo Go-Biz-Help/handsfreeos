@@ -762,6 +762,25 @@ export function planMoreTimeEmail(input: {
   return { subject, text, html };
 }
 
+/**
+ * Staff changed the business's plan from its page in Admin, and ticked Email their owners (20261027037800): what
+ * changed and the next payment, in core's words (`staffPlanEmailLines`).
+ */
+export function planChangedByStaffEmail(input: {
+  business: string;
+  lines: readonly string[];
+  link: string;
+}): EmailContent {
+  const subject = `Your HandsFreeOS plan for ${input.business} has changed`;
+  const text = `${input.lines.join('\n\n')}\n\nOpen Billing & Usage: ${input.link}`;
+  const html = shell(
+    input.lines.map((l) => para(escapeHtml(l))).join('') +
+      button(input.link, 'Open Billing & Usage') +
+      small(`Sent to the owners and admins of ${escapeHtml(input.business)}.`),
+  );
+  return { subject, text, html };
+}
+
 // ---------- add-on prices (20261027028500) ----------
 
 /** A paid add-on's monthly payment didn't go through: tried again once a day, then the add-on turns off. */
