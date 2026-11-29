@@ -210,7 +210,8 @@ function checkoutWords(c: CheckoutRow): { productName: string; description: stri
     const ends = foundingLongDay(new Date(Date.now() + c.trial_days * 86_400_000).toISOString());
     return {
       productName: `HandsFreeOS — ${c.offer_name}: ${c.trial_days} days free`,
-      description: `Nothing is charged today: ${deal ?? `${c.trial_days} days free`}. This card is charged ${price} when the trial ends, on ${ends}, unless you stop it renewing first in Settings → Billing & Usage.`,
+      // The plan waits for the trial; the balance doesn't (the owner's call, 29 Nov), so the page says both.
+      description: `Your plan isn’t charged today: ${deal ?? `${c.trial_days} days free`}. This card is charged ${price} when the trial ends, on ${ends}, unless you stop it renewing first in Settings → Billing & Usage. Texts, calls and AI are billed for what you use from the start: this card tops up your balance when it runs low.`,
     };
   }
   if (period)
