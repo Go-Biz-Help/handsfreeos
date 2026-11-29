@@ -31,6 +31,7 @@ import {
   migrationSelect,
   migrationStart,
   organizationCreate,
+  subscriptionSwitchOver,
   type HumanActor,
 } from '@hfos/core/server';
 import { asWorker, rows, sql } from '@hfos/db/client';
@@ -44,6 +45,7 @@ import {
 } from '../src/migrations/adapters/registry';
 import { activateConnection, sealTokens } from '../src/migrations/engine/connection';
 import { processMigrationJobs } from '../src/migrations/engine/run';
+import { runStopOldBill } from '../src/migrations/stop-old-bill';
 import { standInMedia, type StandInMedia } from './helpers';
 
 const api = () => testDbs().api.db;
@@ -753,6 +755,78 @@ describe('the history arrives as history', () => {
     expect(said?.recommendedAction).toContain('cancel it over there');
     const notStarted = got.findings.find((f) => f.code === 'recurring_invoices.not_started');
     expect(notStarted?.recommendedAction).toContain('stop its schedule over there');
+  }, 60_000);
+
+  it('switches a repeat bill over, and stops it over there only where the sign-in may', async () => {
+    const plan = async (name: string) => {
+      const [row] = await rows<{
+        id: string;
+        status: string;
+        switched: boolean;
+        stopped: boolean;
+        steps: string | null;
+      }>(
+        admin(),
+        sql`select id::text as id, status::text as status, (switched_over_at is not null) as switched,
+              (old_bill_stopped_at is not null) as stopped, old_bill_steps as steps
+            from app.subscriptions where workspace_id = ${workspaceId}::uuid and plan_name = ${name}`,
+      );
+      return row!;
+    };
+    /** The stop job, as the worker runs it once the switch-over's event has been handled. */
+    const stopJob = (subscriptionId: string) =>
+      runStopOldBill({
+        ...deps,
+        migrationAdapters: adapters,
+        job: { id: randomUUID(), kind: 'subscription.stop_old_bill', payload: { subscriptionId } },
+        scope: { workspaceId, organizationId },
+        attempt: 1,
+        now: Date.now(),
+      } as never);
+    const fake = adapters.fake!;
+    fake.stops.length = 0;
+
+    // A recurring invoice, on a sign-in that may only read: switched over here, and the steps to stop it there.
+    const tuneUp = await plan('Monthly tune-up');
+    expect(tuneUp).toMatchObject({ status: 'unmanaged', switched: false });
+    await run(subscriptionSwitchOver, {
+      workspaceId,
+      subscriptionId: tuneUp.id,
+      collection: 'invoice',
+    });
+    await stopJob(tuneUp.id);
+    expect(fake.stops).toEqual([
+      { objectType: 'invoice_schedule', objectId: 'sch_a1', scope: 'loc_austin', stopped: false },
+    ]);
+    expect(await plan('Monthly tune-up')).toMatchObject({
+      status: 'active',
+      switched: true,
+      stopped: false,
+      steps: expect.stringContaining('Monthly tune-up'),
+    });
+    // Allowed to, it is stopped there and the steps go.
+    fake.allowStops(true);
+    await stopJob(tuneUp.id);
+    expect(await plan('Monthly tune-up')).toMatchObject({ stopped: true, steps: null });
+    // Asked again, nothing is asked of the old system: it already stopped.
+    await stopJob(tuneUp.id);
+    expect(fake.stops).toHaveLength(2);
+
+    // A card plan has no way to be stopped through the old system's API, so it is always the steps.
+    const maintenance = await plan('Maintenance plan');
+    await run(subscriptionSwitchOver, {
+      workspaceId,
+      subscriptionId: maintenance.id,
+      collection: 'card',
+    });
+    await stopJob(maintenance.id);
+    expect(fake.stops.at(-1)).toMatchObject({ objectType: 'subscription', stopped: false });
+    expect(await plan('Maintenance plan')).toMatchObject({
+      status: 'draft',
+      stopped: false,
+      steps: expect.stringContaining('Maintenance plan'),
+    });
+    fake.allowStops(false);
   }, 60_000);
 
   it('lists what nobody can move for them, found in their own data', async () => {

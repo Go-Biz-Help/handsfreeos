@@ -3062,6 +3062,7 @@ export const importSubscription: Importer = async (tx, scope, envelope) => {
     cancelledAt?: string | null;
     externalId?: string | null;
     collection?: 'card' | 'invoice';
+    cycleAnchorOn?: string | null;
     taxable?: boolean | null;
     taxRateBp?: number | null;
   };
@@ -3108,8 +3109,8 @@ export const importSubscription: Importer = async (tx, scope, envelope) => {
   await tx.execute(sql`
     insert into app.subscriptions (id, workspace_id, plan_name, price_cents, currency, interval,
       interval_count, taxable, tax_rate_bp, collection, moved_from, person_id, external_subscription_id,
-      status, started_on, current_period_start, current_period_end, next_billing_on, cancelled_at, created_at,
-      updated_at)
+      status, started_on, current_period_start, current_period_end, next_billing_on, cycle_anchor_on,
+      cancelled_at, created_at, updated_at)
     values (${id}::uuid, ${scope.workspaceId}, ${(str(d.planName) ?? 'Plan').slice(0, 160)},
       ${Math.max(0, Math.round(Number(d.priceCents ?? 0)))}, 'USD',
       ${d.interval ?? 'month'}::app.plan_interval,
@@ -3124,6 +3125,7 @@ export const importSubscription: Importer = async (tx, scope, envelope) => {
       ${cancelled ? 'cancelled' : 'unmanaged'}::app.subscription_status,
       ${str(d.startedOn)}::date, ${str(d.currentPeriodStart)}::date, ${str(d.currentPeriodEnd)}::date,
       ${cancelled ? null : (str(d.nextBillingOn) ?? null)}::date,
+      ${cancelled ? null : (str(d.cycleAnchorOn) ?? null)}::date,
       ${cancelled ? (d.cancelledAt ?? updatedAt?.toISOString() ?? new Date().toISOString()) : null}::timestamptz,
       coalesce(${createdAt?.toISOString() ?? null}::timestamptz, now()),
       coalesce(${updatedAt?.toISOString() ?? null}::timestamptz, now()))`);

@@ -271,6 +271,7 @@ const migrationLoop = runLoop(
  */
 const jobRunner = createJobRunner({
   ...services,
+  migrationAdapters,
   assistant,
   workerId,
   jobs,

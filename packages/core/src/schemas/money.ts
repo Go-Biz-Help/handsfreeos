@@ -1181,6 +1181,25 @@ export const SubscriptionSetCollectionInput = z.object({
   /** The first bill the new way, today or later. Left out: the plan's next bill date, or today. */
   firstBillOn: localDate.nullable().optional(),
 });
+/**
+ * Start a repeat bill a move brought in, here: by the card they save or by an invoice sent each time, from its next
+ * date. The old system's schedule is then stopped, through its API where that's allowed.
+ */
+export const SubscriptionSwitchOverInput = z.object({
+  ...inWorkspace,
+  subscriptionId: uuid,
+  collection: planCollection,
+  /** The first bill here, today or later. Left out: its next date there, or the one after when that's today or gone. */
+  firstBillOn: localDate.nullable().optional(),
+});
+/** Worker: what came of stopping a switched-over plan's schedule in the old system. */
+export const SubscriptionRecordOldBillInput = z.object({
+  ...inWorkspace,
+  subscriptionId: uuid,
+  /** Stopped there through its API. False: it couldn't be, and `steps` says where a person stops it. */
+  stopped: z.boolean(),
+  steps: z.string().trim().max(600).nullable().optional(),
+});
 /** Worker: one bill of a plan that is emailed an invoice, due on `dueOn`. */
 export const SubscriptionBillCycleInput = z.object({
   ...inWorkspace,
@@ -1296,6 +1315,12 @@ export const SubscriptionOut = z.object({
    * anything, and `collection` says how they paid there. Null for a plan made here.
    */
   movedFrom: migrationSource.nullable(),
+  /** When a plan a move brought in was started here (switched over). Null until then, and for a plan made here. */
+  switchedOverAt: isoDateTime.nullable(),
+  /** When the old system's own schedule for it stopped, so it bills from here alone. */
+  oldBillStoppedAt: isoDateTime.nullable(),
+  /** Where to stop that schedule by hand, while it couldn't be stopped from here. */
+  oldBillSteps: z.string().nullable(),
   includes: z.array(z.string()),
   person: personOut,
   leadId: uuid.nullable(),
@@ -1330,6 +1355,8 @@ export const SubscriptionListInput = z.object({
   planId: uuid.optional(),
   /** Billing through this connected account (the same account across a reconnect); null, through none yet. */
   connectionId: uuid.nullable().optional(),
+  /** Only the repeat bills a move brought in: not started here yet, or switched over. */
+  movedIn: z.boolean().optional(),
   limit: z.int().min(1).max(100).default(25),
   cursor: z.string().max(500).optional(),
 });

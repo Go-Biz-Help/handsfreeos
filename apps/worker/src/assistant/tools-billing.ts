@@ -322,6 +322,10 @@ interface Subscription {
   collection?: 'card' | 'invoice';
   /** The system a move brought it from, not started here (absent from an API older than the worker). */
   movedFrom?: string | null;
+  /** Switched over from that system, and whether its schedule there is known to have stopped (absent from older APIs). */
+  switchedOverAt?: string | null;
+  oldBillStoppedAt?: string | null;
+  oldBillSteps?: string | null;
   person: Person;
   connectionId: string | null;
   provider: string | null;
@@ -3292,6 +3296,15 @@ export const billingAutoTools: Record<
                     : {}),
                   // Their own copy, which stays as it was when the plan's own list changes.
                   includes: s.includes,
+                  // Switched over, its old system's schedule still has to stop: done from here where its sign-in
+                  // allowed, otherwise these are the steps, until the person says they did (Done on its page).
+                  ...(s.switchedOverAt && !s.oldBillStoppedAt && s.movedFrom
+                    ? {
+                        stopItInOldSystem:
+                          s.oldBillSteps ??
+                          `Being stopped in ${SOURCE_LABELS[s.movedFrom as keyof typeof SOURCE_LABELS] ?? s.movedFrom} now`,
+                      }
+                    : {}),
                   chargedBy: movedFromName(s)
                     ? `${movedFromName(s)}, not HandsFreeOS`
                     : s.collection === 'invoice'

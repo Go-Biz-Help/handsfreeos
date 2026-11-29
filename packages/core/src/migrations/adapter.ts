@@ -277,7 +277,37 @@ export interface CrmSourceAdapter {
     category: string,
     since: Date,
   ): AsyncIterable<SourceChange>;
+
+  /**
+   * Stopping one repeat bill a move brought in, once it has been switched over here, so its customer is billed by
+   * one system and not two (the owner, 29 Nov 2026; recurring billing plan, part 3). It is the one thing a source is
+   * ever asked to change, and only this. A sign-in not allowed to, or a kind of bill the source has no way to stop
+   * through its API, answers `stopped: false` rather than throwing; the screen then shows `repeatBillStopSteps`. A
+   * throw means try again later.
+   *
+   * Absent when a source can stop nothing this way.
+   */
+  stopRepeatBill?(
+    connection: SourceConnection,
+    scope: SourceScope,
+    bill: RepeatBill,
+  ): Promise<RepeatBillStop>;
+  /** Where a person stops one by hand, in the source's own menus. */
+  repeatBillStopSteps?(bill: RepeatBill): string;
 }
+
+/** A repeat bill a move brought in, as the source knows it. */
+export interface RepeatBill {
+  readonly objectType: string;
+  readonly objectId: string;
+  readonly planName: string;
+  readonly customerName: string | null;
+}
+
+/** What came of asking a source to stop one. */
+export type RepeatBillStop =
+  | { readonly stopped: true }
+  | { readonly stopped: false; readonly reason: 'not_allowed' | 'cannot' };
 
 /** Adapters register themselves here; the engine only ever asks for one by name. */
 export interface AdapterRegistry {

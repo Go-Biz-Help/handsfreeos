@@ -5228,6 +5228,12 @@ export const subscriptions = app.table('subscriptions', {
   cycleAnchorOn: date('cycle_anchor_on'),
   /** The system a move brought it from, not started; null for a plan made here. */
   movedFrom: migrationSource('moved_from'),
+  /** When a plan a move brought in was started here; its old system's schedule then has to stop. */
+  switchedOverAt: ts('switched_over_at'),
+  /** When that old schedule stopped: through the old system's API, or a person saying they stopped it there. */
+  oldBillStoppedAt: ts('old_bill_stopped_at'),
+  /** Where to stop it there by hand, while it couldn't be stopped from here. */
+  oldBillSteps: text('old_bill_steps'),
   startedOn: date('started_on'),
   currentPeriodStart: date('current_period_start'),
   currentPeriodEnd: date('current_period_end'),

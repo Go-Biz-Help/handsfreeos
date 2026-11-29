@@ -65,6 +65,7 @@ import {
 import { planPriceLabel } from './plans-list';
 import { StatusBadge } from './status-badge';
 import { MoneyCrumbs } from './subnav';
+import { OldBillLine, stillBilledThere, SwitchOverDialog } from './switch-over';
 
 export interface PlanCycle {
   id: string;
@@ -216,6 +217,7 @@ export function PlanPage({
   const [cancelling, setCancelling] = useState(false);
   const [moving, setMoving] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [switchingOver, setSwitchingOver] = useState(false);
   /** Billed by invoice: nothing is held at a provider, and there is no card. */
   const byInvoice = sub.collection === 'invoice';
   const square = !byInvoice && (sub.provider ?? account?.provider) === 'square';
@@ -481,9 +483,31 @@ export function PlanPage({
             is billed twice. {movedIn} keeps billing them until it’s stopped there.
           </p>
           <p className="mt-1.5 text-[13px] leading-[1.5] text-text-2">
-            To bill it here instead, start a new plan for {sub.person.fullName.split(' ')[0]} on
-            this page’s customer, then stop it in {movedIn} the same day.
+            Switch it over to bill it here instead. It starts on its next date, and HandsFreeOS
+            stops it in {movedIn} where it can, or tells you where to stop it there.
           </p>
+          {canBill ? (
+            <div className="mt-3">
+              <Button
+                size="sm"
+                onClick={() => setSwitchingOver(true)}
+                data-testid="plan-switch-over"
+              >
+                <Repeat className="h-4 w-4" strokeWidth={1.75} />
+                Switch it over
+              </Button>
+            </div>
+          ) : null}
+        </Card>
+      ) : stillBilledThere(sub) ? (
+        <Card className="mb-4 border-warning-border px-5 py-4" data-testid="plan-old-bill">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
+            <AlertTriangle className="h-4 w-4 text-warning-text" strokeWidth={1.5} />
+            Switched over from {movedFromName(sub)}
+          </h2>
+          <div className="mt-1.5">
+            <OldBillLine workspaceId={workspaceId} subscription={sub} />
+          </div>
         </Card>
       ) : sub.status === 'unmanaged' ? (
         <Card className="mb-4 border-warning-border px-5 py-4" data-testid="plan-unmanaged">
@@ -771,6 +795,16 @@ export function PlanPage({
           </div>
         </DialogContent>
       </Dialog>
+
+      {movedIn ? (
+        <SwitchOverDialog
+          open={switchingOver}
+          onOpenChange={setSwitchingOver}
+          workspaceId={workspaceId}
+          subscription={sub}
+          timeZone={timeZone}
+        />
+      ) : null}
 
       <SwitchHowTheyPayDialog
         open={switching}
