@@ -4,6 +4,7 @@
  * model (apps/worker/src/addons/outreach/chats.ts); this holds what it's asked and checks what it answers, and the
  * business's setting for who goes in Contacts. Browser-safe: the manifest carries the setting.
  */
+import { wholeStart } from '../../whole-characters';
 import { ANSWER_KEYS, type Answer } from './conversation';
 import { z } from 'zod';
 import { quoteData } from '../../knowledge/prompt';
@@ -301,7 +302,7 @@ export function checkedChatRead(
 function oneLine(text: string | null, most: number): string | null {
   const line = (text ?? '').replace(/\s+/g, ' ').trim();
   if (!line) return null;
-  return line.length <= most ? line : `${line.slice(0, most - 1).trimEnd()}…`;
+  return line.length <= most ? line : `${wholeStart(line, most - 1).trimEnd()}…`;
 }
 
 /** What the worker saves for a chat it read (`outreach.chat.read`): the checked answer, or null when it couldn't. */

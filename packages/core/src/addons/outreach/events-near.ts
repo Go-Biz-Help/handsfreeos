@@ -19,6 +19,7 @@
  * Browser-safe: the extension reads these shapes. The server's side is ./ops/events-near.ts.
  */
 import { z } from 'zod';
+import { wholeStart } from '../../whole-characters';
 import { PersonName, ProfileRef } from './saves';
 
 /** How many days apart the events near the person are read. */
@@ -88,7 +89,7 @@ const line = (most: number) =>
   z
     .string()
     .transform((t) => t.replace(/\s+/g, ' ').trim())
-    .transform((t) => (t.length > most ? `${t.slice(0, most - 1).trimEnd()}…` : t))
+    .transform((t) => (t.length > most ? `${wholeStart(t, most - 1).trimEnd()}…` : t))
     .nullable()
     .default(null)
     .transform((t) => t || null);
@@ -105,7 +106,7 @@ export const EventSeen = z.object({
     .transform((t) => t.replace(/\s+/g, ' ').trim())
     .pipe(z.string().min(1, 'Send the event’s name as its page shows it.'))
     .transform((t) =>
-      t.length > EVENT_NAME_MOST ? `${t.slice(0, EVENT_NAME_MOST - 1).trimEnd()}…` : t,
+      t.length > EVENT_NAME_MOST ? `${wholeStart(t, EVENT_NAME_MOST - 1).trimEnd()}…` : t,
     ),
   /** When, as the page wrote it: "Thursday, December 4, 2025 at 7:30 AM CST". */
   when: line(EVENT_WHEN_MOST),

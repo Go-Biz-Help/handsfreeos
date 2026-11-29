@@ -18,6 +18,7 @@
  */
 import { z } from 'zod';
 import { quoteData } from '../../knowledge/prompt';
+import { wholeStart } from '../../whole-characters';
 import { placesIn } from './fit';
 import type { PlaybookDetails } from './playbooks';
 
@@ -280,7 +281,7 @@ export function checkedPicks(
   for (const p of answer.picks) {
     const id = byName.get(p.username.replace(/^@/, '').trim().toLowerCase());
     if (!id || out.has(id) || out.size >= room) continue;
-    const why = p.why.trim().slice(0, LIKE_YOURS_WHY_MOST) || null;
+    const why = wholeStart(p.why.trim(), LIKE_YOURS_WHY_MOST) || null;
     out.set(id, why);
   }
   return [...out].map(([id, why]) => ({ id, why }));
