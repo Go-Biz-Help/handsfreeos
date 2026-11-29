@@ -434,6 +434,12 @@ const ownTeammateAndWorkflows: HandlerMap = withWorkflows(
       'subscription.paused': onPlanChanged,
       'subscription.cancelled': onPlanChanged,
       'subscription.connection_changed': [onPlanChanged, onSubscriptionLive],
+      // Switched between a card and invoices: a card that was being charged is stopped at the provider, and the
+      // plan's next bill is waited for the new way. Letting go of the provider's plan can move that first invoice.
+      'subscription.collection_changed': [onPlanChanged, onSubscriptionLive],
+      'subscription.released': onSubscriptionLive,
+      // The provider made a card plan in the moment it was switched to invoices: it is stopped there too.
+      'subscription.provider_attached': onPlanChanged,
       // The customer was asked for a card, and then put one on: the link goes out, and the plan goes live.
       'subscription.card_requested': onPlanCardRequested,
       'subscription.card_saved': [onPlanChanged, onSubscriptionLive],

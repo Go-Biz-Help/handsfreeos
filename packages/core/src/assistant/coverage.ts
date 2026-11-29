@@ -153,6 +153,11 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   'video_call.turn_away': {},
   // ---- Money and plans ----
   'subscription.set_connection': {},
+  // How they pay on a plan's page (the owner, 29 Nov 2026): a card each cycle, or an invoice sent each cycle.
+  'subscription.set_collection': {
+    about:
+      'As Switch how they pay on a plan’s page (subscriptionId from list_plans). collection invoice: the card stops being charged and an invoice goes out on each bill date from its next one, or firstBillOn. collection card: it waits for them to put a card on it (ask_for_card on manage_customer_plan sends the link). Not while it is paused. On an invoiced plan, firstBillOn alone moves its next invoice.',
+  },
   // Orders (product sellers, 20261027034500): Money → Orders and an order's page.
   'order.create': {
     about:

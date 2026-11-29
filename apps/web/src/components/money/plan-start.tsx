@@ -8,8 +8,11 @@
  * The account it will bill through is picked here rather than assumed, because it decides two things the
  * business has to know before it presses the button: Square plans are card-only, and a plan lives inside one
  * provider account for life.
+ *
+ * How they pay is picked here too (the owner, 29 Nov 2026): the card they save, charged each time, or an invoice
+ * sent each time with its pay link. Either can start on a later day, and the plan's page switches between them.
  */
-import { money } from '@hfos/core';
+import { localDateOf, money } from '@hfos/core';
 import { Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -17,7 +20,8 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
-import { Select } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
+import { RadioCard } from '@/components/ui/radio-card';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { PaymentConnectionRow, PlanRow } from '@/lib/api/types';
 import { PersonPicker, type PickedPerson } from './person-picker';
@@ -30,6 +34,28 @@ export function connectionLabel(c: PaymentConnectionRow): string {
   const name = c.label ?? c.displayName ?? c.externalAccountId;
   return name ? `${provider} · ${name}` : provider;
 }
+
+/** The two ways a plan is paid, as the start dialog and the plan's page both offer them. */
+export const HOW_THEY_PAY = {
+  card: {
+    title: 'Charge their card',
+    description: 'They put a card on it once, and it’s charged each time.',
+  },
+  invoice: {
+    title: 'Send them an invoice',
+    description: 'Each time, they get an invoice with a link to pay it, and your usual reminders.',
+  },
+} as const;
+
+/** What happens with an invoiced plan, said before it starts. */
+export const INVOICE_TRUTHS = [
+  'Each invoice goes out at 9 AM on its bill date, the way your invoices do: a text with the link to pay, or an email when they have no mobile or said STOP. Your reminders follow it until it’s paid.',
+  'Nothing is charged on its own. Switch it to their card on the plan’s page any time; it changes from the next bill.',
+];
+
+/** The business's own today, for the earliest first bill date. */
+export const todayIn = (timeZone?: string) =>
+  localDateOf(Date.now(), timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
 
 /** What a provider will and will not do with a plan, said before the button is pressed, not after. */
 export function providerTruths(provider: string | null): string[] {
@@ -51,6 +77,7 @@ export function StartPlanDialog({
   trigger,
   label = 'Put someone on a plan',
   size = 'md',
+  timeZone,
 }: {
   workspaceId: string;
   plans: readonly PlanRow[];
@@ -61,6 +88,8 @@ export function StartPlanDialog({
   /** The button's words and size: "Put on a plan", small, in a customer's Money tab. */
   label?: string;
   size?: 'sm' | 'md';
+  /** The business's time zone, for the earliest first bill date; the browser's when not known. */
+  timeZone?: string;
 }) {
   const router = useRouter();
   const live = plans.filter((p) => !p.archivedAt);
@@ -72,9 +101,15 @@ export function StartPlanDialog({
   const [connectionId, setConnectionId] = useState(
     usable.find((c) => c.isDefault)?.id ?? usable[0]?.id ?? '',
   );
+  const [collection, setCollection] = useState<'card' | 'invoice'>('card');
+  const today = todayIn(timeZone);
+  /** Empty: a card plan is first charged the day the card lands, an invoiced one is billed today. */
+  const [firstBillOn, setFirstBillOn] = useState('');
   const [busy, setBusy] = useState(false);
   const plan = live.find((p) => p.id === planId) ?? null;
   const account = usable.find((c) => c.id === connectionId) ?? null;
+  const byInvoice = collection === 'invoice';
+  const pastDay = !!firstBillOn && firstBillOn < today;
 
   async function start() {
     if (!picked || !plan) return;
@@ -87,11 +122,21 @@ export function StartPlanDialog({
             personId: picked.id,
             planId: plan.id,
             connectionId: connectionId || null,
+            collection,
+            startedOn: firstBillOn || null,
           },
         }),
       );
       setOpen(false);
-      toast.success(`${picked.fullName} is on ${plan.name}.`);
+      toast.success(
+        byInvoice
+          ? `${picked.fullName} is on ${plan.name}. ${
+              !firstBillOn || firstBillOn === today
+                ? 'The first invoice goes out today.'
+                : `The first invoice goes out on ${firstBillOn}.`
+            }`
+          : `${picked.fullName} is on ${plan.name}.`,
+      );
       router.push(`/app/w/${workspaceId}/money/plans/${out.subscriptionId}`);
       router.refresh();
     } catch (e) {
@@ -184,6 +229,48 @@ export function StartPlanDialog({
               </Select>
             </Field>
 
+            <div>
+              <p className="mb-1.5 text-xs font-medium text-text-3" id="plan-how-they-pay">
+                How they pay
+              </p>
+              <div
+                role="radiogroup"
+                aria-labelledby="plan-how-they-pay"
+                className="flex gap-2 max-sm:flex-col"
+              >
+                {(['card', 'invoice'] as const).map((c) => (
+                  <RadioCard
+                    key={c}
+                    selected={collection === c}
+                    onSelect={() => setCollection(c)}
+                    title={HOW_THEY_PAY[c].title}
+                    description={HOW_THEY_PAY[c].description}
+                    testId={`plan-pay-${c}`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <Field
+              label="First bill on"
+              htmlFor="plan-first-bill"
+              hint={
+                byInvoice
+                  ? 'Leave it empty to send the first invoice today.'
+                  : 'Leave it empty to charge them the day they add their card.'
+              }
+              error={pastDay ? 'That day has gone. Pick today or a later day.' : undefined}
+            >
+              <Input
+                id="plan-first-bill"
+                type="date"
+                value={firstBillOn}
+                min={today}
+                onChange={(e) => setFirstBillOn(e.target.value)}
+                data-testid="plan-first-bill"
+              />
+            </Field>
+
             {plan ? (
               <p className="text-[13px] text-text-2" data-testid="plan-summary">
                 {money(plan.priceCents)}{' '}
@@ -196,18 +283,24 @@ export function StartPlanDialog({
             ) : null}
 
             <ul className="flex flex-col gap-1.5 text-xs leading-[1.45] text-text-3">
-              <li>
-                The plan bills itself at the provider from here on — their retries, their card
-                updater, their bank checks. HandsFreeOS keeps each cycle as an invoice and a
-                payment.
-              </li>
-              <li>
-                A plan lives inside the account it starts in. Moving it later means cancelling this
-                one and starting another.
-              </li>
-              {providerTruths(account?.provider ?? null).map((line) => (
-                <li key={line}>{line}</li>
-              ))}
+              {byInvoice ? (
+                INVOICE_TRUTHS.map((line) => <li key={line}>{line}</li>)
+              ) : (
+                <>
+                  <li>
+                    The plan bills itself at the provider from here on — their retries, their card
+                    updater, their bank checks. HandsFreeOS keeps each cycle as an invoice and a
+                    payment.
+                  </li>
+                  <li>
+                    A plan lives inside the account it starts in. Moving it later means cancelling
+                    this one and starting another.
+                  </li>
+                  {providerTruths(account?.provider ?? null).map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </>
+              )}
             </ul>
           </div>
 
@@ -217,7 +310,7 @@ export function StartPlanDialog({
             </DialogClose>
             <Button
               loading={busy}
-              disabled={!picked || !plan || usable.length === 0}
+              disabled={!picked || !plan || usable.length === 0 || pastDay}
               data-testid="plan-start-confirm"
               onClick={() => void start()}
             >

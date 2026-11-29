@@ -16,7 +16,7 @@
  *   (`acknowledgeSubscriptions`), marking each one `unmanaged`.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { and, asc, desc, eq, inArray, ne, sql as dsql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, ne, or, sql as dsql } from 'drizzle-orm';
 import { rows, sql } from '@hfos/db/client';
 import { paymentConnections, subscriptions } from '@hfos/db/schema';
 import { HfosError } from '../errors';
@@ -108,7 +108,10 @@ const connectionLabel = (c: {
   provider: string;
 }) => c.label ?? c.displayName ?? c.provider;
 
-/** The plans still billing through an account: what a disconnect would leave unmanaged. */
+/**
+ * The plans still billing through an account: what a disconnect would leave unmanaged. A plan billed by invoice
+ * isn't one: nothing of it is held there, and its next invoice is simply paid into the business's default account.
+ */
 async function liveSubscriptionsOf(
   ctx: CommandContext,
   connectionId: string,
@@ -121,6 +124,7 @@ async function liveSubscriptionsOf(
         eq(subscriptions.workspaceId, ctx.scope.workspaceId!),
         eq(subscriptions.connectionId, connectionId),
         inArray(subscriptions.status, [...LIVE_SUBSCRIPTION_STATUSES]),
+        or(eq(subscriptions.collection, 'card'), isNotNull(subscriptions.externalSubscriptionId)),
       ),
     );
 }

@@ -75,6 +75,7 @@ export default async function PlansPage({
               workspaceId={workspaceId}
               plans={plans.plans}
               connections={connections}
+              timeZone={shell.timeZone}
             />
           </>
         ) : null}

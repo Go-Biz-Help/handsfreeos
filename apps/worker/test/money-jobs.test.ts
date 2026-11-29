@@ -12,14 +12,18 @@
 import { randomUUID } from 'node:crypto';
 import {
   addDays,
+  addPlanMonths,
   executeCommand,
   invoiceCreate,
   invoiceRecordCashPayment,
   invoiceRecordPayment,
   localDateOf,
+  localInstant,
   moneySaveSettings,
   overdueFrom,
   paymentRefund,
+  subscriptionSetCollection,
+  subscriptionStart,
   type RequestMeta,
 } from '@hfos/core/server';
 import { rows, sql } from '@hfos/db/client';
@@ -32,9 +36,12 @@ import {
   invoiceOverdueKey,
   moneySweepKey,
   subscriptionCycleKey,
+  subscriptionInvoiceCycleKey,
   ESTIMATE_NUDGE_KEY,
   MONEY_JOBS,
 } from '../src/money/jobs';
+import { INVOICE_SENT_KEY } from '../src/money/messages';
+import { firstChargeAt } from '../src/money/subscriptions';
 import { accountByExternalId } from '../src/payments/index';
 import { FAKE_CARDS } from '../src/payments/fake';
 import { systemActor } from '../src/services';
@@ -60,6 +67,8 @@ const meta = (): RequestMeta => ({ correlationId: randomUUID(), channel: 'test' 
 const scopeOf = () => ({ workspaceId: w.workspaceId, organizationId: w.organizationId });
 const today = () => localDateOf(Date.now(), CHI);
 const texts = () => textsTo(w, w.person.phone).map((t) => t.body);
+/** Nine in the morning on a day, where the business is: when every money job wakes. */
+const nineOn = (day: string) => localInstant(day, '09:00', CHI);
 
 /** When the job with this key is waiting to run. */
 const runAt = async (key: string): Promise<number> => {
@@ -509,6 +518,100 @@ describe('a maintenance plan', () => {
     expect(billed).toBeTruthy();
   }, 120_000);
 
+  it('billed by invoice, sends its invoice on the day and waits a cycle for the next', async () => {
+    const started = await run(w, subscriptionStart, {
+      workspaceId: w.workspaceId,
+      personId: w.person.id,
+      planName: 'Lawn Care Monthly',
+      priceCents: 12_000,
+      interval: 'month',
+      taxable: false,
+      connectionId: w.stripe.connectionId,
+      collection: 'invoice',
+      startedOn: addDays(today(), 3),
+    });
+    await drain(w);
+    // Armed for nine in the morning on its first bill date, and nothing raised before then.
+    const key = subscriptionInvoiceCycleKey(started.subscriptionId);
+    expect(await runAt(key)).toBe(nineOn(addDays(today(), 3)));
+    // A day passes and the bill date comes (written the way it would stand by then).
+    const due = addDays(today(), -1);
+    await rows(
+      admin(),
+      sql`update app.subscriptions set next_billing_on = ${due}::date, cycle_anchor_on = ${due}::date
+          where id = ${started.subscriptionId}`,
+    );
+    await armAndRun(MONEY_JOBS.subscriptionInvoiceCycle, key, {
+      subscriptionId: started.subscriptionId,
+    });
+    const invoices = await rows<{ id: string; status: string }>(
+      admin(),
+      sql`select id, status::text as status from app.invoices
+          where subscription_id = ${started.subscriptionId}`,
+    );
+    expect(invoices).toHaveLength(1);
+    expect(invoices[0]!.status).toBe('sent');
+    // It went the way every invoice goes, and its reminders are armed behind it.
+    expect((await rungs(invoices[0]!.id))[INVOICE_SENT_KEY]?.status).toBe('sent');
+    const next = addPlanMonths(due, 1);
+    const [plan] = await rows<{ next_billing_on: string }>(
+      admin(),
+      sql`select next_billing_on::text as next_billing_on from app.subscriptions
+          where id = ${started.subscriptionId}`,
+    );
+    expect(plan!.next_billing_on).toBe(next);
+    expect(await runAt(key)).toBe(nineOn(next));
+    // Running it again before its day raises nothing more.
+    await armAndRun(MONEY_JOBS.subscriptionInvoiceCycle, key, {
+      subscriptionId: started.subscriptionId,
+    });
+    const [count] = await rows<{ n: number }>(
+      admin(),
+      sql`select count(*)::int as n from app.invoices where subscription_id = ${started.subscriptionId}`,
+    );
+    expect(count!.n).toBe(1);
+  }, 120_000);
+
+  it('switched to invoices, stops charging the card at the provider and keeps its next date', async () => {
+    const plan = await makePlan(FAKE_CARDS.succeeds);
+    const before = await planRow(plan.id);
+    await run(w, subscriptionSetCollection, {
+      workspaceId: w.workspaceId,
+      subscriptionId: plan.id,
+      collection: 'invoice',
+    });
+    await drain(w);
+    const [row] = await rows<{
+      collection: string;
+      status: string;
+      external_subscription_id: string | null;
+      next_billing_on: string | null;
+    }>(
+      admin(),
+      sql`select collection::text as collection, status::text as status, external_subscription_id,
+            next_billing_on::text as next_billing_on
+          from app.subscriptions where id = ${plan.id}`,
+    );
+    expect(row).toMatchObject({
+      collection: 'invoice',
+      status: 'active',
+      external_subscription_id: null,
+    });
+    expect(row!.next_billing_on! >= before.next_billing_on!).toBe(true);
+    const found = await accountByExternalId(
+      w.s.db,
+      scopeOf(),
+      { provider: 'stripe', externalAccountId: w.stripe.accountId },
+      w.s.sealer,
+    );
+    const there = await w.s.payments.providers.stripe.subscriptions.get(found!.account, {
+      providerSubscriptionId: plan.providerId,
+    });
+    expect(there.status).toBe('cancelled');
+    // Its first invoice waits for its day.
+    expect(await runAt(subscriptionInvoiceCycleKey(plan.id))).toBe(nineOn(row!.next_billing_on!));
+  }, 120_000);
+
   it('puts a plan past due when the card is refused, and says so in plain words', async () => {
     const plan = await makePlan(FAKE_CARDS.failsOffSession);
     expect(await w.s.payments.fake.cycle(plan.providerId)).toMatchObject({ status: 'failed' });
@@ -521,6 +624,29 @@ describe('a maintenance plan', () => {
     expect(after.failed_cycles).toBe(1);
     expect(after.last_error).toBe('The card on this plan was refused when the provider billed it.');
   }, 120_000);
+});
+
+describe('when a card plan is first charged', () => {
+  it('is nine in the morning on its first bill date where the business is, and now once that has gone', () => {
+    const now = Date.parse('2026-11-29T20:00:00Z');
+    expect(
+      firstChargeAt({ next_billing_on: null, started_on: '2026-12-05', time_zone: CHI }, now),
+    ).toEqual({ at: '2026-12-05T15:00:00.000Z', day: '2026-12-05' });
+    // After a switch from invoices, its next bill date comes first.
+    expect(
+      firstChargeAt(
+        { next_billing_on: '2026-12-20', started_on: '2026-12-05', time_zone: CHI },
+        now,
+      ),
+    ).toEqual({ at: '2026-12-20T15:00:00.000Z', day: '2026-12-20' });
+    // A provider refuses a start in the past, so a day that has come charges at once.
+    expect(
+      firstChargeAt(
+        { next_billing_on: '2026-11-29', started_on: '2026-11-01', time_zone: CHI },
+        now,
+      ),
+    ).toBeNull();
+  });
 });
 
 describe('quiet hours, and the hourly sweep behind everything', () => {

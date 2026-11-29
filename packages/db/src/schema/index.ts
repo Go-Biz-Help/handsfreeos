@@ -4360,6 +4360,8 @@ export const paymentStatus = app.enum('payment_status', [
   'failed',
 ]);
 export const refundStatus = app.enum('refund_status', ['pending', 'succeeded', 'failed']);
+/** How a plan bills: the provider charges the saved card, or HandsFreeOS emails an invoice each cycle. */
+export const planCollection = app.enum('plan_collection', ['card', 'invoice']);
 export const subscriptionStatus = app.enum('subscription_status', [
   'draft',
   'active',
@@ -4382,6 +4384,7 @@ export type PaymentMethod = (typeof paymentMethod.enumValues)[number];
 export type PaymentStatus = (typeof paymentStatus.enumValues)[number];
 export type RefundStatus = (typeof refundStatus.enumValues)[number];
 export type SubscriptionStatus = (typeof subscriptionStatus.enumValues)[number];
+export type PlanCollection = (typeof planCollection.enumValues)[number];
 
 /** USD only in Milestone 9; the column is there so the day a second currency arrives is not a back-fill. */
 const currency = () => char('currency', { length: 3 }).notNull().default('USD');
@@ -5148,6 +5151,10 @@ export const subscriptions = app.table('subscriptions', {
   /** Set while the plan waits on the customer to put a card on it; cleared the moment one lands. */
   cardRequestedAt: ts('card_requested_at'),
   status: subscriptionStatus('status').notNull().default('draft'),
+  /** How it bills: 'card' at the provider, or 'invoice', emailed by HandsFreeOS on each bill date. */
+  collection: planCollection('collection').notNull().default('card'),
+  /** An emailed plan's bills fall on this day plus whole cycles. */
+  cycleAnchorOn: date('cycle_anchor_on'),
   startedOn: date('started_on'),
   currentPeriodStart: date('current_period_start'),
   currentPeriodEnd: date('current_period_end'),

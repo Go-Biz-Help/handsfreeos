@@ -124,9 +124,16 @@ export const SUBSCRIPTION_STATUSES = [
   'unmanaged',
 ] as const;
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
+/**
+ * How a plan bills: `card`, the provider charges the customer's saved card each cycle; `invoice`, HandsFreeOS
+ * emails them an invoice with its pay link on each bill date, and the usual reminders follow it.
+ */
+export const PLAN_COLLECTIONS = ['card', 'invoice'] as const;
+export type PlanCollection = (typeof PLAN_COLLECTIONS)[number];
 
 export const productKind = z.enum(PRODUCT_KINDS);
 export const planInterval = z.enum(PLAN_INTERVALS);
+export const planCollection = z.enum(PLAN_COLLECTIONS);
 export const estimateStatus = z.enum(ESTIMATE_STATUSES);
 export const invoiceStatus = z.enum(INVOICE_STATUSES);
 export const invoicePurpose = z.enum(INVOICE_PURPOSES);
@@ -1144,7 +1151,13 @@ export const SubscriptionStartInput = z.object({
   includes: z.array(z.string().trim().min(1).max(200)).max(30).optional(),
   leadId: uuid.nullable().optional(),
   connectionId: uuid.nullable().optional(),
+  /**
+   * The first bill date, today or later. A card plan is first charged on it (left out: the day the card lands); an
+   * emailed plan's first invoice goes out on it (left out: today).
+   */
   startedOn: localDate.nullable().optional(),
+  /** How it bills: the card they save (the default), or an invoice emailed each cycle. */
+  collection: planCollection.optional(),
 });
 export const SubscriptionRefInput = z.object({ ...inWorkspace, subscriptionId: uuid });
 /**
@@ -1155,6 +1168,31 @@ export const SubscriptionSetConnectionInput = z.object({
   ...inWorkspace,
   subscriptionId: uuid,
   connectionId: uuid.nullable(),
+});
+/**
+ * Switch how a plan bills, from its next bill: the card they save, or an invoice emailed each cycle. A card that was
+ * being charged stops at the provider; a plan moving to a card waits for one, as a new plan does.
+ */
+export const SubscriptionSetCollectionInput = z.object({
+  ...inWorkspace,
+  subscriptionId: uuid,
+  collection: planCollection,
+  /** The first bill the new way, today or later. Left out: the plan's next bill date, or today. */
+  firstBillOn: localDate.nullable().optional(),
+});
+/** Worker: one bill of a plan that is emailed an invoice, due on `dueOn`. */
+export const SubscriptionBillCycleInput = z.object({
+  ...inWorkspace,
+  subscriptionId: uuid,
+  /** The bill date this is for: a plan whose next bill date has moved on since is left alone. */
+  dueOn: localDate,
+});
+export const SubscriptionBillCycleOutput = z.object({
+  subscriptionId: uuid,
+  /** The invoice raised and emailed, or null when nothing was due. */
+  invoiceId: uuid.nullable(),
+  nextBillingOn: localDate.nullable(),
+  changed: z.boolean(),
 });
 /**
  * Ask the customer for a card. A plan bills at the provider, and neither provider will bill a customer they
@@ -1216,7 +1254,11 @@ export const SubscriptionStateOutput = z.object({
 export const SubscriptionRecordCycleInput = z.object({
   ...inWorkspace,
   subscriptionId: uuid,
-  outcome: z.enum(['activated', 'billed', 'failed', 'ended', 'unmanaged']),
+  /**
+   * `released`: a plan switched to emailed invoices was stopped at the provider, so it no longer names a plan there.
+   * Its `nextBillingOn`, when given, is the first day the provider no longer bills it.
+   */
+  outcome: z.enum(['activated', 'billed', 'failed', 'ended', 'unmanaged', 'released']),
   /** Which provider is holding the plan, once one does. Set with the first answer and never changed after. */
   provider: paymentProvider.nullable().default(null),
   externalSubscriptionId: providerId.nullable().default(null),
@@ -1246,6 +1288,8 @@ export const SubscriptionOut = z.object({
   taxCents: z.number(),
   /** What the customer's card is charged each cycle: the price plus its tax. */
   totalCents: z.number(),
+  /** How it bills: the card they saved, charged by the provider, or an invoice HandsFreeOS emails each cycle. */
+  collection: planCollection,
   includes: z.array(z.string()),
   person: personOut,
   leadId: uuid.nullable(),
