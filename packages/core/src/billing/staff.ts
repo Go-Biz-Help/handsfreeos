@@ -242,7 +242,7 @@ export const STAFF_PLAN_WORDS = {
   clearConfirm: 'Take it off',
 
   switchTitle: (business: string, to: StaffPlanPeriod) =>
-    `Bill ${business} ${to === 'year' ? 'yearly' : 'monthly'}`,
+    `Switch ${business} to ${to === 'year' ? 'yearly' : 'monthly'}`,
   switchBody: (offer: string, iso: string | null) =>
     `Their spot moves to ${offer}. What they’ve paid for runs out first${iso ? `, on ${day(iso)}` : ''}; then they’re charged the price below.`,
   switchPrice: (to: StaffPlanPeriod) => `Price ${per(to)}`,
@@ -250,7 +250,8 @@ export const STAFF_PLAN_WORDS = {
     `Their code’s ${money(cents)} off each payment ends with the switch. Set a special amount if you want to keep a deal.`,
   switchSpecialStays: (cents: number, left: number) =>
     `Their special amount (${paid(cents)} for ${payments(left)}) stays, and is charged ${left === 1 ? 'for' : 'for each of'} the new ${left === 1 ? 'payment' : 'payments'}.`,
-  switchSeats: (left: number) => `${left} ${left === 1 ? 'spot' : 'spots'} left on that plan.`,
+  switchSeats: (left: number) =>
+    `${left.toLocaleString('en-US')} ${left === 1 ? 'spot' : 'spots'} left on that plan.`,
 } as const;
 
 /** One line in Changes by staff: what changed, from what to what. */
