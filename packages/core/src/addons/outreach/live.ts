@@ -21,6 +21,7 @@
 import { z } from 'zod';
 import { addDays, localDateOf } from '../../calendar/engine/zoned';
 import { fmtDateShort, fmtTime } from '../../calendar/when';
+import { wholeStart } from '../../whole-characters';
 import {
   nextInHours,
   SENDING_MODE_KEYS,
@@ -77,7 +78,7 @@ const MIN = 60_000;
 
 /** A line cut to `most` characters, ending in "…" when it was longer. */
 export function clipLine(line: string, most = LINE_MOST): string {
-  return line.length > most ? `${line.slice(0, most - 1).trimEnd()}…` : line;
+  return line.length > most ? `${wholeStart(line, most - 1).trimEnd()}…` : line;
 }
 /** A line as it's kept: trimmed and cut short, never refused for its length. */
 const keptLine = z
@@ -662,7 +663,7 @@ export function numberedName(
   most = COMPUTER_NAME_MOST,
 ): string {
   const have = new Set(taken.map((t) => t.toLowerCase()));
-  const base = name.slice(0, most);
+  const base = wholeStart(name, most);
   if (!have.has(base.toLowerCase())) return base;
   for (let n = 2; ; n++) {
     const suffix = ` ${n}`;

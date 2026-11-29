@@ -10,9 +10,10 @@
  *     statement as the change, as the person or the worker, and nothing that guards those tables minds it.
  */
 import { randomUUID } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rows, sql, type Tx } from '../src/client';
-import { workspaceMemberships } from '../src/schema/index';
+import { commandReceipts, workspaceMemberships } from '../src/schema/index';
 import {
   as,
   asService,
@@ -98,6 +99,37 @@ describe('app.command_receipts', () => {
       outcome: 'applied',
       input_hash: 'a'.repeat(64),
     });
+  });
+
+  it('keeps an answer with half an emoji in it, as the rest of the text with "�" for the half', async () => {
+    // Social Outreach's Instagram, 29 Nov 2026: a post cut short for its card ended in half of "😂", and Postgres
+    // refused the answer ("Unicode low surrogate must follow a high surrogate"), so the whole command failed.
+    const cut = 'so we didn’t get him in any clips! 😂'.slice(0, -1);
+    const halves = { post: `${cut}…`, back: '😂'.slice(1), whole: 'In clips 😂 at last' };
+    const [viaDrizzle, viaSql] = [randomUUID(), randomUUID()];
+    await as(member)(async (tx) => {
+      await claim(tx, member, viaDrizzle);
+      await tx
+        .update(commandReceipts)
+        .set({ answer: { output: halves } })
+        .where(
+          and(eq(commandReceipts.userId, member.id), eq(commandReceipts.commandId, viaDrizzle)),
+        );
+      await claim(tx, member, viaSql);
+      await tx.execute(
+        sql`update app.command_receipts set answer = ${JSON.stringify({ output: halves })}::jsonb
+            where user_id = ${member.id} and command_id = ${viaSql}`,
+      );
+    });
+    const kept = {
+      output: {
+        post: 'so we didn’t get him in any clips! �…',
+        back: '�',
+        whole: 'In clips 😂 at last',
+      },
+    };
+    expect((await as(member)((tx) => answerOf(tx, member, viaDrizzle)))?.answer).toEqual(kept);
+    expect((await as(member)((tx) => answerOf(tx, member, viaSql)))?.answer).toEqual(kept);
   });
 
   it('keeps a final refusal, recorded in its own transaction, with its body', async () => {

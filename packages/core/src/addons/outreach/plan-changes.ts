@@ -27,6 +27,7 @@
  */
 import { z } from 'zod';
 import { zonedParts } from '../../calendar/engine/zoned';
+import { wholeStart } from '../../whole-characters';
 import { clockWords } from './live';
 import { NETWORKS, PLATFORM_KEYS } from './networks';
 import { itemKey, workKey, type PlanItem, type Work } from './plan-rules';
@@ -202,7 +203,7 @@ export function planChangeCard(
   const { change, title: said } = answered.data;
   const whole = said.trim();
   const row =
-    whole.length > CARD_ROW_MOST ? `${whole.slice(0, CARD_ROW_MOST - 1).trimEnd()}…` : whole;
+    whole.length > CARD_ROW_MOST ? `${wholeStart(whole, CARD_ROW_MOST - 1).trimEnd()}…` : whole;
   if (!row) {
     // Only Put back answers without the row's words: there was no change on it to take off.
     if (change !== 'back') return null;

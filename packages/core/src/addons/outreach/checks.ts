@@ -21,6 +21,7 @@
  */
 import { z } from 'zod';
 import { quoteData } from '../../knowledge/prompt';
+import { wholeStart } from '../../whole-characters';
 import type { DownloadMessage } from './download-read';
 import { inNetworkWords, NETWORKS, PLATFORM_KEYS, type Platform } from './networks';
 import type { PlaybookDetails } from './playbooks';
@@ -359,7 +360,7 @@ export function foundCheckPrompt(input: {
     : 'None written yet.';
   const post = input.post?.trim()
     ? input.post.length > FOUND_POST_MOST
-      ? `${input.post.slice(0, FOUND_POST_MOST - 1).trimEnd()}…`
+      ? `${wholeStart(input.post, FOUND_POST_MOST - 1).trimEnd()}…`
       : input.post
     : null;
   return [
@@ -564,7 +565,7 @@ export const REQUEST_CHECK_SCHEMA: Record<string, unknown> = {
 const oneLine = (text: string | null, most: number): string | null => {
   const line = (text ?? '').replace(/\s+/g, ' ').trim();
   if (!line) return null;
-  return line.length <= most ? line : `${line.slice(0, most - 1).trimEnd()}…`;
+  return line.length <= most ? line : `${wholeStart(line, most - 1).trimEnd()}…`;
 };
 
 /**

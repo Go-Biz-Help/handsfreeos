@@ -36,6 +36,7 @@ import {
   optOutPhrase,
   sensitiveTopic,
 } from '../../ai-team/guardrails';
+import { wholeStart } from '../../whole-characters';
 import {
   SEND_KINDS,
   WheelsState,
@@ -192,7 +193,7 @@ export function postParts(
 ): { readonly post: string; readonly postWhole: string | null } {
   const t = body.trim();
   return t.length > most
-    ? { post: `${t.slice(0, most - 1).trimEnd()}…`, postWhole: t }
+    ? { post: `${wholeStart(t, most - 1).trimEnd()}…`, postWhole: t }
     : { post: t, postWhole: null };
 }
 
