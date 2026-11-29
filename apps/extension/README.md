@@ -1307,6 +1307,22 @@ was reported. From 0.126.2:
 - When that chat ends with the person's own message, the step ends there: no draft, nothing reported, and the read
   takes them off Today's replies (`yoursLast` in `src/hfos/saves.ts`).
 
+### Threads' found checks turned away on the first person (0.160.2)
+
+The plan check of 29 Nov 2026 found Threads' **Check the people found** ending every time, about three times a day
+since at least 21 Nov, on "Some fields need attention. Fix the ones marked and try again." Of 46 people found on
+Threads, 3 had been looked at and none read by the AI, so Threads had no good fits and did no likes, follows or
+replies, only reading. Threads' and X's `profileLines` (`src/jobs/follows/read.ts`) sent each post as `Post: ` and 300
+characters, 306 in all, and a bio or link whole, past the 300 a line `outreach.check.look` takes (`LOOKUP_LINE_MOST`).
+The one turned away ended the whole job, and stayed first in line for the next. From 0.160.2:
+
+- Threads' and X's profile lines are each cut with `line()` (`src/networks/facebook/lookup.ts`), as Instagram's,
+  LinkedIn's and Alignable's are, and a blank bio or post sends no line.
+- The found checks (`src/jobs/found-checks.ts`) cut what any network's reader gives before it goes (`linesToSend`).
+- Someone whose look HandsFreeOS still turns away (a line it can't take, or someone no longer kept) is sent again as
+  not shown, so they're tried another week, and the job goes on to the next. The words at the end say how many. A
+  sign-in that ended, Social Outreach turned off, or HandsFreeOS out of reach still ends the job.
+
 ### An Instagram Likes box with only you in it (0.160.1)
 
 The problem checks of 19, 20 and 25 Nov 2026 found "Nobody read in the post’s Likes box" on Instagram three times. Each

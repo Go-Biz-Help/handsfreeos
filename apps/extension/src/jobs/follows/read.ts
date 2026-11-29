@@ -7,6 +7,7 @@
  */
 import { LOOKUP_LINES } from '@hfos/core/addons/outreach/today';
 import { NETWORKS } from '@hfos/core/addons/outreach/networks';
+import { line } from '../../networks/facebook/lookup';
 import {
   NOTHING_FOLLOW_FOUND,
   type FollowAccount,
@@ -63,16 +64,25 @@ export function accountIn(platform: FollowPlatform, url: string | null): FollowA
 export const isTheirs = (shown: Pick<FollowProfile, 'username'>, want: FollowAccount): boolean =>
   shown.username.toLowerCase() === want.username.toLowerCase();
 
-/** What someone's profile says, as lines for the AI: their name, bio, links and latest posts. */
+/**
+ * What someone's profile says, as lines for the AI: their name, bio, links and latest posts, each cut to what
+ * HandsFreeOS takes (Instagram's and LinkedIn's way). A long post or bio once went whole, and HandsFreeOS turned the
+ * check away, so Threads' found checks never got past the first person (29 Nov 2026).
+ */
 export function profileLines(profile: FollowProfile): string[] {
-  return [
-    profile.name ? `Name: ${profile.name}` : null,
+  const said = (label: string, text: string | null) => (text?.trim() ? `${label}: ${text}` : null);
+  const lines = [
+    said('Name', profile.name),
     `Username: @${profile.username}`,
-    profile.bio ? `Bio: ${profile.bio.replace(/\s+/g, ' ')}` : null,
+    said('Bio', profile.bio),
     ...profile.links,
     profile.followers !== null ? `Followers: ${profile.followers.toLocaleString()}` : null,
-    ...profile.posts.slice(0, 4).map((p) => `Post: ${p.text.replace(/\s+/g, ' ').slice(0, 300)}`),
-  ].filter((line): line is string => !!line && line.trim().length > 0);
+    ...profile.posts
+      .filter((p) => p.text.trim())
+      .slice(0, 4)
+      .map((p) => `Post: ${p.text}`),
+  ];
+  return [...new Set(lines.flatMap((l) => (l ? [line(l)] : [])).filter(Boolean))];
 }
 
 /**
