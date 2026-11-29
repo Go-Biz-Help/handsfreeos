@@ -1,11 +1,14 @@
 'use client';
 import { BELL_WORDS as W, bellTime } from '@hfos/core';
-import { Bell, ChevronRight } from 'lucide-react';
+import { Bell, ChevronRight, Monitor } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { errorMessage } from '@/lib/api/client';
 import type { BellItem } from '@/lib/api/types';
+import { POPUP_WORDS, popupState, turnOnPopups } from '@/lib/computer-popups';
 import { useNotifications, type BellAlert } from '@/lib/realtime/notifications-provider';
 import { cn } from '@/lib/utils';
 import { useWorkspaceShell } from './workspace-shell';
@@ -29,7 +32,7 @@ export function webHrefOf(path: string): string | null {
  */
 export function NotificationsBell({ variant }: { variant: 'sidebar' | 'header' }) {
   const n = useNotifications();
-  const { workspaceId } = useWorkspaceShell();
+  const { workspaceId, userId } = useWorkspaceShell();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   if (!n.enabled) return null;
@@ -133,9 +136,54 @@ export function NotificationsBell({ variant }: { variant: 'sidebar' | 'header' }
               ) : null}
             </div>
           )}
+          {open && userId ? <PopupsAsk userId={userId} /> : null}
         </SheetContent>
       </Sheet>
     </>
+  );
+}
+
+/**
+ * Under the bell's list, while this computer could show pop-ups but doesn't: one line and Turn on (20261027038100).
+ * Gone once they're on, and never shown where the browser can't or blocked them (Settings → Account says why).
+ */
+function PopupsAsk({ userId }: { userId: string }) {
+  const [state, setState] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void popupState(userId).then((s) => {
+      if (live) setState(s);
+    });
+    return () => {
+      live = false;
+    };
+  }, [userId]);
+  if (state !== 'off') return null;
+  const on = async () => {
+    setBusy(true);
+    try {
+      const ended = await turnOnPopups(userId);
+      setState(ended);
+      if (ended === 'on') toast.success(POPUP_WORDS.turnedOn);
+      else if (ended === 'blocked') toast.error(POPUP_WORDS.denied);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div
+      className="mt-4 flex items-center gap-3 rounded-menu border border-border bg-card-2 px-3 py-2.5"
+      data-testid="bell-popups"
+    >
+      <Monitor className="h-4 w-4 flex-none text-text-3" strokeWidth={1.75} />
+      <p className="min-w-0 flex-1 text-[13px] text-text-2">{POPUP_WORDS.bellAsk}</p>
+      <Button size="sm" variant="secondary" loading={busy} onClick={() => void on()}>
+        {POPUP_WORDS.bellButton}
+      </Button>
+    </div>
   );
 }
 

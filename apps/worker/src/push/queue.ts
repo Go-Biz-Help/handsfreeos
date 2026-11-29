@@ -5,7 +5,8 @@
  *   its unanswered event, the outbox row being done), so a retried job or handler finds it told and queues nothing,
  *   and one that rolls back takes its push with it. The job's key keeps two queues of one moment to one job.
  * - **Only people who want it.** Each person's switch for the kind (`private.push_on`) and at least one phone that
- *   is on; the person who did the thing hears nothing about it. Nobody left: nothing is queued.
+ *   is on, or a browser with computer pop-ups on; the person who did the thing hears nothing about it. Nobody left:
+ *   nothing is queued.
  * - **One notice for everyone.** One notification id and one command id per button, the same on every phone, so a
  *   button pressed on two phones, or twice, does its thing once (the command receipts are each person's).
  *
@@ -87,7 +88,10 @@ export interface PushSendPayload extends PushNotice {
   readonly whileWaiting?: WhileWaiting | null;
 }
 
-/** Of these people, the ones with this kind's switch on and at least one phone on, but never `except`. */
+/**
+ * Of these people, the ones with this kind's switch on and at least one phone on, or a computer's pop-ups
+ * (20261027038100), but never `except`.
+ */
 export async function pushAudience(
   tx: Tx,
   category: PushCategory,
@@ -105,7 +109,9 @@ export async function pushAudience(
         )})
           and u.deleted_at is null
           and private.push_on(u.settings, ${PUSH_CATEGORIES[category].switch})
-          and exists (select 1 from app.push_devices d where d.user_id = u.id and d.disabled_at is null)
+          and (exists (select 1 from app.push_devices d where d.user_id = u.id and d.disabled_at is null)
+            or exists (select 1 from app.web_push_subscriptions s
+                       where s.user_id = u.id and s.disabled_at is null))
         order by u.id`,
   );
   return found.map((r) => r.id);

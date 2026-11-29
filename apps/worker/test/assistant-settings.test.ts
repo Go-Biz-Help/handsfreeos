@@ -2561,6 +2561,11 @@ describe('your own account', () => {
       phones: [],
       note: expect.stringContaining('More, then Settings, then Notifications'),
     });
+    // No computer with pop-ups either, and the note says where they're turned on.
+    expect(result['computersForAlerts']).toEqual({
+      computers: [],
+      note: expect.stringContaining('Turn on pop-ups'),
+    });
   });
 
   it('reads only the rows their own screen has, and what else Settings → Account shows them', async () => {

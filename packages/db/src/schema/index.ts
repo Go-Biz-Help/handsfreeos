@@ -5328,6 +5328,29 @@ export const pushDevices = app.table('push_devices', {
 });
 
 /**
+ * A browser a person turned computer pop-ups on in (20261027038100): its push service's address and the keys a push
+ * to it is sealed with. The worker sends a business's pushes to it beside the phones, under the same switches. A
+ * browser is live for one person at a time (private.release_web_push_endpoint). People turn their own off as
+ * 'person' or 'signed_out'; the worker as 'gone', and a takeover as 'replaced'.
+ */
+export const webPushSubscriptions = app.table('web_push_subscriptions', {
+  id: id(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  endpoint: text('endpoint').notNull(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  /** "Chrome on Mac". */
+  deviceName: text('device_name'),
+  lastSeenAt: ts('last_seen_at').notNull().defaultNow(),
+  disabledAt: ts('disabled_at'),
+  /** person, signed_out, gone, replaced. */
+  disabledReason: text('disabled_reason'),
+  ...timestamps(),
+});
+
+/**
  * A push a person's phones were handed, kept for them under the bell (20261027012600). One row per person per thing:
  * a push that replaces an earlier one on the phone (the same collapse id) replaces its row and makes it new again.
  * The worker keeps them (private.keep_push_notification); people read their own and mark them seen or read. Kept 30
@@ -9294,6 +9317,7 @@ export const tables = {
   rolePermissionOverrides,
   memberPermissionOverrides,
   pushDevices,
+  webPushSubscriptions,
   notifications,
   extensionSignIns,
   userPhones,

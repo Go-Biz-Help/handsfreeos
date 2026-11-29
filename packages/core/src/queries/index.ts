@@ -31,7 +31,14 @@ import { supportQueries } from './support';
 import { practiceQueries } from './practice';
 import { ideaQueries } from './ideas';
 import { onboardingClients, onboardingStatus, platformOnboardingCounts } from './onboarding';
-import { accountDeletionCheck, pushDeviceList, userAboutGet, userPhoneGet } from './account';
+import {
+  accountDeletionCheck,
+  pushDeviceList,
+  userAboutGet,
+  userPhoneGet,
+  webPushKey,
+  webPushList,
+} from './account';
 import { notificationList, notificationQueries } from './notification';
 import { aiTeammateActivity, aiTeammateDraftList, aiTeammateGet } from './ai-team';
 import {
@@ -188,6 +195,8 @@ import {
 export {
   accountDeletionCheck,
   pushDeviceList,
+  webPushKey,
+  webPushList,
   notificationList,
   userPhoneGet,
   userAboutGet,
@@ -323,6 +332,9 @@ export const queries: readonly QueryDef[] = [
   me,
   accountDeletionCheck,
   pushDeviceList,
+  // Computer pop-ups: the key a browser signs up with, and the computers that get them (20261027038100).
+  webPushKey,
+  webPushList,
   // Notifications under the bell (20261027012600).
   ...notificationQueries,
   // Approving an extension sign-in from the phone or the web (20261027002910).

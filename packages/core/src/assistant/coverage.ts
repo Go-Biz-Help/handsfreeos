@@ -702,6 +702,9 @@ export const NEVER_FOR_THE_ASSISTANT: Readonly<Record<string, string>> = {
   'call.cancel_connect': 'hanging up a call through the person’s own cell, on its call sheet',
   'push_device.register': 'the phone signing itself up for notifications, which only the app does',
   'push_device.remove': 'the phone signing itself out of notifications, which only the app does',
+  'web_push.subscribe':
+    'the browser signing itself up for pop-ups, which only that browser can do once the person allows it',
+  'web_push.unsubscribe': 'the browser signing itself out of pop-ups, which only that browser does',
   'safety.where':
     'the phone saying where it is during a check-in with Share where I am on, which only the phone in the person’s hand knows',
   'founding.buy': 'paying on Stripe’s page, which only the person can do',

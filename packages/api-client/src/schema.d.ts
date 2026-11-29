@@ -19437,6 +19437,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/web_push.subscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get pop-ups on this computer: signs this browser up for your notifications, or refreshes it. Anyone else who turned them on in this browser stops getting theirs here.
+         * @description Risk level 1. Emits web_push.subscribed.
+         */
+        post: operations["command_web_push_subscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/web_push.unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop pop-ups on this computer: when you turn them off here, or sign out in this browser. Already off, nothing changes.
+         * @description Risk level 1. Emits web_push.unsubscribed.
+         */
+        post: operations["command_web_push_unsubscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/webinar.schedule": {
         parameters: {
             query?: never;
@@ -27851,6 +27891,46 @@ export interface paths {
          * @description Requires money.read.
          */
         post: operations["query_wallet_get"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/web_push.key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The key a browser signs up for computer pop-ups with. Public: it only lets HandsFreeOS’s own pushes through.
+         * @description Any signed-in user.
+         */
+        post: operations["query_web_push_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/web_push.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The computers you get pop-ups on: each browser where you turned on pop-ups and haven’t turned them off, newest first.
+         * @description Any signed-in user.
+         */
+        post: operations["query_web_push_list"];
         delete?: never;
         options?: never;
         head?: never;
@@ -75225,6 +75305,75 @@ export interface operations {
             };
         };
     };
+    command_web_push_subscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    deviceName?: string | null;
+                    endpoint: string;
+                    keys: {
+                        auth: string;
+                        p256dh: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        created: boolean;
+                        /** Format: uuid */
+                        subscriptionId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_web_push_unsubscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    endpoint: string;
+                    /**
+                     * @default turned_off
+                     * @enum {string}
+                     */
+                    reason?: "signed_out" | "turned_off";
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: boolean;
+                        subscriptionId: string | null;
+                    };
+                };
+            };
+        };
+    };
     command_webinar_schedule: {
         parameters: {
             query?: never;
@@ -111937,6 +112086,64 @@ export interface operations {
                             reason: string | null;
                         } | null;
                         topupCents: number;
+                    };
+                };
+            };
+        };
+    };
+    query_web_push_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        publicKey: string | null;
+                    };
+                };
+            };
+        };
+    };
+    query_web_push_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        computers: {
+                            deviceName: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            lastSeenAt: string;
+                        }[];
                     };
                 };
             };

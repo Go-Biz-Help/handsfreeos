@@ -1417,13 +1417,15 @@ const myAlerts = (name: string): SettingsConfirmTool => ({
     if (!fields.length) throw nothingChanges('Your alerts are already set that way.');
     const warnings: Warning[] = [];
     if (pushChanged && Object.values(next).some(Boolean)) {
-      const phones = await query<{ devices: unknown[] }>(db, ctx, 'push_device.list').catch(
-        () => null,
-      );
-      if (phones && !phones.devices.length)
+      const [phones, computers] = await Promise.all([
+        query<{ devices: unknown[] }>(db, ctx, 'push_device.list').catch(() => null),
+        query<{ computers: unknown[] }>(db, ctx, 'web_push.list').catch(() => null),
+      ]);
+      // Pop-ups on a computer get them too (20261027038100): warn only when nothing would.
+      if (phones && !phones.devices.length && computers && !computers.computers.length)
         warnings.push({
           kind: 'note',
-          text: 'You aren’t signed in on the HandsFreeOS phone app yet, so phone alerts start once you are.',
+          text: 'You aren’t signed in on the HandsFreeOS phone app yet, and no computer has pop-ups on, so these alerts start once one does.',
         });
     }
     return {

@@ -1,7 +1,7 @@
 {
   "area": "home",
   "title": "Home, Search everything, Needs you, the bell's notifications, Audit log, Changes and the Assistant panel itself",
-  "checkedOn": "2026-11-25",
+  "checkedOn": "2026-11-29",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/get-help.tsx": "a1fa8bee58ff",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/view-as.tsx": "242f970f8798",
@@ -101,9 +101,9 @@
     "apps/web/src/components/shell/missing-page.tsx": "fb8ed3e50256",
     "apps/web/src/components/shell/mobile-shell.tsx": "0c40a6d6bdf1",
     "apps/web/src/components/shell/nav-links.tsx": "fd509f8ebb5b",
-    "apps/web/src/components/shell/notifications-bell.tsx": "36256aed833a",
+    "apps/web/src/components/shell/notifications-bell.tsx": "ef2180e72776",
     "apps/web/src/components/shell/sidebar.tsx": "bc1313c7d5ee",
-    "apps/web/src/components/shell/user-menu.tsx": "c9385747fa6f",
+    "apps/web/src/components/shell/user-menu.tsx": "abef147e141b",
     "apps/web/src/components/shell/workspace-switcher.tsx": "a94cb85f3c21",
     "apps/web/src/components/support/get-help.tsx": "a753e0577cbd"
   },
@@ -1021,65 +1021,72 @@
     {
       "path": "Bell → unread count",
       "kind": "see",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:57",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:60",
       "covered": "yes",
       "by": "read_notification_list"
     },
     {
       "path": "Bell → opening it marks them seen",
       "kind": "do",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:57",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:60",
       "covered": "never",
       "by": "notification.seen NEVER"
     },
     {
       "path": "Bell → Needs you: add-on alerts",
       "kind": "see",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:94",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:97",
       "covered": "yes",
       "by": "what_needs_attention kind addon_alert"
     },
     {
       "path": "Bell → Needs you → press an alert",
       "kind": "do",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:142",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:190",
       "covered": "yes",
       "by": "what_needs_attention addonAlert and opens"
     },
     {
       "path": "Bell → rows: title, body, time, unread dot",
       "kind": "see",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:163",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:211",
       "covered": "yes",
       "by": "read_notification_list"
     },
     {
       "path": "Bell → press a notification: read and open",
       "kind": "do",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:163",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:211",
       "covered": "partly",
       "by": "do_notification_read; page is a path"
     },
     {
       "path": "Bell → Older",
       "kind": "see",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:124",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:127",
       "covered": "yes",
       "by": "read_notification_list"
     },
     {
       "path": "Bell → nothing yet",
       "kind": "see",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:94",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:97",
       "covered": "yes",
       "by": "read_notification_list"
     },
     {
       "path": "Bell → couldn’t load",
       "kind": "see",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:94",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:97",
       "covered": "partly",
       "by": "a failed read comes back as a refusal"
+    },
+    {
+      "path": "Bell → Get these as pop-ups on this computer, Turn on",
+      "kind": "do",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:183",
+      "covered": "person",
+      "by": "only that browser can sign itself up; the bell place text names it"
     },
     {
       "path": "Side menu → places in the person’s order",
@@ -1238,21 +1245,21 @@
     {
       "path": "Account menu → name and email",
       "kind": "see",
-      "file": "apps/web/src/components/shell/user-menu.tsx:23",
+      "file": "apps/web/src/components/shell/user-menu.tsx:24",
       "covered": "yes",
       "by": "context name; get_settings my_account"
     },
     {
       "path": "Account menu → affiliate item",
       "kind": "do",
-      "file": "apps/web/src/components/shell/user-menu.tsx:23",
+      "file": "apps/web/src/components/shell/user-menu.tsx:24",
       "covered": "partly",
       "by": "read_affiliate_mine; affiliate pages in words"
     },
     {
       "path": "Account menu → Sign out",
       "kind": "do",
-      "file": "apps/web/src/components/shell/user-menu.tsx:23",
+      "file": "apps/web/src/components/shell/user-menu.tsx:24",
       "covered": "person",
       "by": "sign-in stays with the person"
     },

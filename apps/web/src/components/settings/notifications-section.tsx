@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
+import { ComputerPopups } from './computer-popups';
 import { settingAttrs } from './setting-anchor';
 
 /** The email switches as the account keeps them, each on unless turned off (core's `EmailSwitches`). */
@@ -28,7 +29,8 @@ const Faint = ({ children }: { children: string }) => (
 
 /**
  * Per-person notification choices, saved to the account so every business and every phone follows them: push
- * beside today's email switches. Settings save a whole top-level key at a time, so a push change sends every push
+ * beside today's email switches. Push reaches the phones and, where they're turned on, this computer's pop-ups
+ * (ComputerPopups, 20261027038100), under the same switches. Settings save a whole top-level key at a time, so a push change sends every push
  * switch (`settings.push`) and an email change every email one (`settings.notifications`).
  */
 export function NotificationsSection({
@@ -36,6 +38,7 @@ export function NotificationsSection({
   agency,
   staff = false,
   phones,
+  userId,
 }: {
   initial: { readonly email: NotificationPrefs; readonly push: PushSwitches };
   /** An owner or admin of an organization: the agency digest's row shows. */
@@ -44,6 +47,8 @@ export function NotificationsSection({
   staff?: boolean;
   /** How many phones the person gets push on now. */
   phones: number;
+  /** Who's signed in: pop-ups on this computer are theirs. */
+  userId: string;
 }) {
   const [email, setEmail] = useState(initial.email);
   const [push, setPush] = useState(initial.push);
@@ -97,22 +102,26 @@ export function NotificationsSection({
         <div className="min-w-0">
           <h2 className="text-lg font-semibold tracking-tight">Notifications</h2>
           <p className="mt-1 text-[13px] text-text-2">
-            Push goes to the HandsFreeOS app on your phones. Email works as it does today.
+            Push goes to the HandsFreeOS app on your phones, and pops up on computers where you turn
+            pop-ups on. Email works as it does today.
           </p>
         </div>
-        <Badge
-          variant={phones > 0 ? 'accent' : 'gray'}
-          className="h-6 px-2.5 text-[12.5px] font-semibold"
-          title={
-            phones > 0
-              ? 'Every phone you’re signed in on gets push'
-              : 'Sign in to the HandsFreeOS app on your phone to get push'
-          }
-          data-testid="push-phones"
-        >
-          <Smartphone className="h-[13px] w-[13px]" strokeWidth={1.75} />
-          {phones === 0 ? 'No phones yet' : phones === 1 ? 'On 1 phone' : `On ${phones} phones`}
-        </Badge>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <ComputerPopups userId={userId} />
+          <Badge
+            variant={phones > 0 ? 'accent' : 'gray'}
+            className="h-6 px-2.5 text-[12.5px] font-semibold"
+            title={
+              phones > 0
+                ? 'Every phone you’re signed in on gets push'
+                : 'Sign in to the HandsFreeOS app on your phone to get push'
+            }
+            data-testid="push-phones"
+          >
+            <Smartphone className="h-[13px] w-[13px]" strokeWidth={1.75} />
+            {phones === 0 ? 'No phones yet' : phones === 1 ? 'On 1 phone' : `On ${phones} phones`}
+          </Badge>
+        </div>
       </div>
       <table className="mt-3 w-full border-separate border-spacing-0 text-[13.5px]">
         <thead>

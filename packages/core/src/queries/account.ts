@@ -4,7 +4,8 @@
  * themselves for the AI that writes as them (About you).
  */
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import { pushDevices, userAbout, userPhones } from '@hfos/db/schema';
+import { rows, sql } from '@hfos/db/client';
+import { pushDevices, userAbout, userPhones, webPushSubscriptions } from '@hfos/db/schema';
 import {
   addOrganizationOwner,
   agencyCandidates,
@@ -16,7 +17,14 @@ import {
 } from '../account/ownership';
 import { requireHuman } from '../kernel/actor';
 import { defineQuery } from '../kernel/define';
-import { PushDeviceListInput, PushDeviceListOutput } from '../schemas/push';
+import {
+  PushDeviceListInput,
+  PushDeviceListOutput,
+  WebPushKeyInput,
+  WebPushKeyOutput,
+  WebPushListInput,
+  WebPushListOutput,
+} from '../schemas/push';
 import { UserAboutGetInput, UserAboutGetOutput } from '../schemas/user-about';
 import { UserPhoneGetInput, UserPhoneGetOutput } from '../schemas/user-phone';
 import { AccountDeletionCheckInput, AccountDeletionCheckOutput } from '../schemas/user';
@@ -128,5 +136,51 @@ export const userAboutGet = defineQuery({
       .from(userAbout)
       .where(eq(userAbout.userId, me));
     return { about: row?.about ?? '', updatedAt: row?.updatedAt.toISOString() ?? null };
+  },
+});
+
+/**
+ * HandsFreeOS's public key for signing pushes to browsers (20261027038100), which a browser needs to sign up for
+ * computer pop-ups. The worker makes the key the first time it starts; until then there is none, and the web says
+ * pop-ups aren't ready yet.
+ */
+export const webPushList = defineQuery({
+  name: 'web_push.list',
+  description:
+    'The computers you get pop-ups on: each browser where you turned on pop-ups and haven’t turned them off, newest first.',
+  input: WebPushListInput,
+  output: WebPushListOutput,
+  permission: null,
+  scope: () => ({ kind: 'account' }),
+  async handler(ctx) {
+    const me = requireHuman(ctx).userId;
+    const found = await ctx.tx
+      .select({
+        id: webPushSubscriptions.id,
+        deviceName: webPushSubscriptions.deviceName,
+        lastSeenAt: webPushSubscriptions.lastSeenAt,
+      })
+      .from(webPushSubscriptions)
+      .where(and(eq(webPushSubscriptions.userId, me), isNull(webPushSubscriptions.disabledAt)))
+      .orderBy(desc(webPushSubscriptions.lastSeenAt));
+    return { computers: found.map((c) => ({ ...c, lastSeenAt: c.lastSeenAt.toISOString() })) };
+  },
+});
+
+export const webPushKey = defineQuery({
+  name: 'web_push.key',
+  description:
+    'The key a browser signs up for computer pop-ups with. Public: it only lets HandsFreeOS’s own pushes through.',
+  input: WebPushKeyInput,
+  output: WebPushKeyOutput,
+  permission: null,
+  scope: () => ({ kind: 'account' }),
+  async handler(ctx) {
+    requireHuman(ctx);
+    const [row] = await rows<{ key: string | null }>(
+      ctx.tx,
+      sql`select private.web_push_public_key() as key`,
+    );
+    return { publicKey: row?.key ?? null };
   },
 });

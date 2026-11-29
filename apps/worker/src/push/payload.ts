@@ -96,6 +96,9 @@ const TIME_SENSITIVE: ReadonlySet<PushCategory> = new Set([
   'task_soon',
 ]);
 
+/** A kind that may break through Focus on an iPhone, and goes as urgent to a browser's push service. */
+export const isTimeSensitive = (category: PushCategory): boolean => TIME_SENSITIVE.has(category);
+
 /** One moment, ready for every phone that should hear it. */
 export interface PushNotice {
   readonly notificationId: string;
@@ -161,5 +164,36 @@ export function messageFor(
           interruptionLevel: TIME_SENSITIVE.has(n.category) ? 'time-sensitive' : 'active',
         }),
     data: { ...noticeData(n) },
+  };
+}
+
+/** What a browser's pop-up shows and where it opens (public/sw.js on the web reads it). */
+export interface WebPopup {
+  readonly v: 1;
+  readonly notificationId: string;
+  readonly category: PushCategory;
+  readonly workspaceId: string | null;
+  readonly title: string;
+  /** The subtitle (the business, after the channel or kind) on its own line above the words. */
+  readonly body: string;
+  /** A path on the web app: the pop-up opens it there, never anywhere else. */
+  readonly path: string;
+  /** A pop-up with the same tag takes the place of the one before (a conversation's next message). */
+  readonly tag: string;
+  readonly quiet: boolean;
+}
+
+/** The pop-up for one browser: the same words as the phone, on the computer's own notification. */
+export function webPopupFor(n: PushNotice): WebPopup {
+  return {
+    v: 1,
+    notificationId: n.notificationId,
+    category: n.category,
+    workspaceId: n.workspaceId,
+    title: n.title,
+    body: n.subtitle ? `${n.subtitle}\n${n.body}` : n.body,
+    path: n.path,
+    tag: n.collapseId ?? n.notificationId,
+    quiet: n.quiet === true,
   };
 }

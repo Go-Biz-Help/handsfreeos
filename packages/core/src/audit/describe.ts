@@ -125,6 +125,10 @@ function describeAction(e: AuditEntry): string {
       return 'turned on notifications on a phone';
     case 'push_device.remove':
       return 'turned off notifications on a phone';
+    case 'web_push.subscribe':
+      return 'turned on pop-ups on a computer';
+    case 'web_push.unsubscribe':
+      return 'turned off pop-ups on a computer';
     case 'call.connect_me':
       return `called ${s(e.after?.to) || 'a customer'} through their cell`;
     case 'call.cancel_connect':

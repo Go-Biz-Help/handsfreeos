@@ -55,6 +55,89 @@ export const PushDeviceListOutput = z.object({
   ),
 });
 
+// ---------- computer pop-ups (20261027038100) ----------
+
+/**
+ * The push services a browser's sign-up can point at: Google's (Chrome, Edge on Android, Brave, Opera, Samsung),
+ * Mozilla's (Firefox), Apple's (Safari) and Microsoft's (Edge on Windows). The worker sends only to these, so a
+ * sign-up can't make it call anywhere else.
+ */
+export const WEB_PUSH_HOSTS = [
+  'fcm.googleapis.com',
+  'android.googleapis.com',
+  'updates.push.services.mozilla.com',
+  'web.push.apple.com',
+] as const;
+const WEB_PUSH_HOST_ENDS = ['.notify.windows.com', '.push.services.mozilla.com', '.push.apple.com'];
+
+/** A browser's push address HandsFreeOS sends to: https, on one of the push services above, nothing else. */
+export function isWebPushEndpoint(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
+  const host = url.hostname.toLowerCase();
+  return (
+    (WEB_PUSH_HOSTS as readonly string[]).includes(host) ||
+    WEB_PUSH_HOST_ENDS.some((end) => host.endsWith(end))
+  );
+}
+
+const base64url = (min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .regex(new RegExp(`^[A-Za-z0-9_-]{${min},${max}}={0,2}$`), 'Not a browser push key.');
+
+export const webPushEndpoint = z
+  .string()
+  .trim()
+  .max(1000)
+  .refine(isWebPushEndpoint, 'Not a browser push address HandsFreeOS sends to.');
+
+/** Pop-ups on in this browser: what its push service gave it (PushSubscription.toJSON()). */
+export const WebPushSubscribeInput = z.object({
+  endpoint: webPushEndpoint,
+  keys: z.object({ p256dh: base64url(80, 100), auth: base64url(16, 32) }),
+  /** "Chrome on Mac". */
+  deviceName: z.string().trim().min(1).max(120).nullable().optional(),
+});
+export const WebPushSubscribeOutput = z.object({
+  subscriptionId: uuid,
+  /** True the first time this person turns pop-ups on in this browser; false when it was refreshed or turned back on. */
+  created: z.boolean(),
+});
+
+export const WebPushUnsubscribeInput = z.object({
+  /** This browser's push address. */
+  endpoint: z.string().trim().min(1).max(1000),
+  reason: z.enum(['signed_out', 'turned_off']).default('turned_off'),
+});
+export const WebPushUnsubscribeOutput = z.object({
+  /** The browser turned off, or null when there was nothing on to turn off. */
+  subscriptionId: uuid.nullable(),
+  changed: z.boolean(),
+});
+
+/** HandsFreeOS's public key for signing pushes, which a browser signs up with; null until the worker has made it. */
+/** The computers a person gets pop-ups on: each browser where they turned them on, newest first. */
+export const WebPushListInput = z.object({});
+export const WebPushListOutput = z.object({
+  computers: z.array(
+    z.object({
+      id: uuid,
+      deviceName: z.string().nullable(),
+      lastSeenAt: z.iso.datetime(),
+    }),
+  ),
+});
+
+export const WebPushKeyInput = z.object({});
+export const WebPushKeyOutput = z.object({ publicKey: z.string().nullable() });
+
 // ---------- notifications under the bell (20261027012600) ----------
 
 /** One push kept under a person's bell: its words, its business and the screen it opens, as the push. */

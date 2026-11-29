@@ -29,7 +29,7 @@ export const quoted = (text: string, max = 140): string => {
 
 /**
  * Runs one moment's handler in a savepoint: a push never holds up the event's other work. A business where nobody
- * has a phone on (the worker sees only its own people's) costs one look and nothing more.
+ * has a phone or a computer's pop-ups on (the worker sees only its own people's) costs one look and nothing more.
  */
 export function pushMoment(
   what: string,
@@ -38,9 +38,11 @@ export function pushMoment(
   return async (ctx) => {
     const { workspaceId, organizationId } = ctx.scope;
     if (!workspaceId || !organizationId) return;
+    // A phone, or a browser with pop-ups on (20261027038100).
     const [anyPhone] = await rows(
       ctx.tx,
-      sql`select 1 from app.push_devices where disabled_at is null limit 1`,
+      sql`select 1 where exists (select 1 from app.push_devices where disabled_at is null)
+            or exists (select 1 from app.web_push_subscriptions where disabled_at is null)`,
     );
     if (!anyPhone) return;
     try {

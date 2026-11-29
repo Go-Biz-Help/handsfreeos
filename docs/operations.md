@@ -3019,6 +3019,7 @@ How it works: the worker seals new values with `WORKER_ENCRYPTION_KEY`. Each sea
 
 - **Twilio credentials are never sealed again.** Each subaccount's auth token and browser-call key stay sealed with the key that was current when that business got its phone number. The old key must stay in `WORKER_ENCRYPTION_KEYS_PREVIOUS` for as long as any of those businesses exist. Removing it breaks their texts, calls and browser calls. Twilio's requests get 500 errors, and the log shows `No key <id> to open this value. Add the old key to WORKER_ENCRYPTION_KEYS_PREVIOUS.`
 - **Mailbox sign-ins re-seal themselves** with the new key each time their access is refreshed. For a mailbox in use, that is about once an hour.
+- **The computer pop-ups key is sealed once,** the first time the worker starts, and never again. Keep the key that sealed it in `WORKER_ENCRYPTION_KEYS_PREVIOUS`. Without it the worker can't send pop-ups, and every computer would need Turn on pressed again after the row is deleted and a new key made.
 - **A rotation does not protect values that are already sealed.** If the old key leaked, anyone holding it can still open everything it sealed. Recovering from that would mean new Twilio credentials for every business, and HandsFreeOS has no tool for that yet. Guard this key closely.
 
 Rotate only when you have a reason. To rotate:
@@ -3094,7 +3095,16 @@ Rotate only when you have a reason. To rotate:
 
    You should see key IDs, each with a count.
 
-7. Remove a key from `WORKER_ENCRYPTION_KEYS_PREVIOUS` only when neither query shows its ID. Phone credentials never change, so in practice keep every old key.
+7. Run this query for the computer pop-ups key:
+
+   ```sql
+   select split_part(private_key_sealed, '.', 2) as popups_key
+   from private.web_push_key;
+   ```
+
+   You should see one key ID.
+
+8. Remove a key from `WORKER_ENCRYPTION_KEYS_PREVIOUS` only when none of these queries shows its ID. Phone credentials never change, so in practice keep every old key.
 
 ### Rough monthly cost
 
@@ -12332,6 +12342,18 @@ Each person sets these beside their email switches, on the web (Settings → Acc
 ### Phones that are gone
 
 About 15 minutes after each push, the worker asks Expo what Apple and Google said. A phone the app was removed from (`DeviceNotRegistered`) is turned off, unless the app registered it again since, and gets nothing more until the person opens the app on it again. Signing out, or turning notifications off on a phone, turns it off at once.
+
+### Pop-ups on computers
+
+A business's pushes can also pop up on a computer, in the browser, once the person presses **Turn on pop-ups on this computer** in Settings → Account (or **Turn on** under the bell) and allows it. They follow the same switches as the phones. Pushes about no business, like a new support ticket, stay on phones.
+
+There's nothing to set up. Pop-ups don't use Expo: the worker sends them itself with standard Web Push, through the browser's own push service (Google's for Chrome and Edge, Mozilla's for Firefox, Apple's for Safari). It doesn't need `EXPO_ACCESS_TOKEN` either, so they work with `"push":"none"` in the log too.
+
+- **The key:** the first time the worker starts with the migration `20261027038100_computer_popups.sql`, it makes its own key pair and keeps it in the database (`private.web_push_key`), with the private half sealed by `WORKER_ENCRYPTION_KEY`. Every later start reads the same key. Keep the old encryption key in `WORKER_ENCRYPTION_KEYS_PREVIOUS` after a rotation (see "Rotating the worker encryption key"), or pop-ups stop and the log says `could not read or make the key for computer pop-ups`.
+- **Each browser** is a row in `app.web_push_subscriptions`. One its push service says is gone (it answers 404 or 410) is turned off with `disabled_reason = 'gone'`. Turn off, and signing out, turn that browser's off with `person` or `signed_out`.
+- **A browser is one person's:** when someone else turns pop-ups on in the same browser, it moves to them (the first person's row says `replaced`).
+- **One person gets no pop-ups:** check their switch for that kind, that Settings → Account on that computer says **Pop-ups on this computer**, and that the computer itself allows notifications from the browser (on a Mac: System Settings → Notifications → the browser). On Windows, Focus assist or Do not disturb hides them.
+- **The log says `some computer pop-ups did not go`:** `computers` lists the first few, each with its `subscriptionId` (the row in `app.web_push_subscriptions`), `code` (the push service's answer) and `said`, its own words. Those browsers stay on. A 403 usually means the browser signed up with an older key: the person presses Turn off, then Turn on again, on that computer.
 
 ### When something goes wrong with push
 
