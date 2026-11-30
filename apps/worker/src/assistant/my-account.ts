@@ -19,6 +19,7 @@ import {
   MY_CELL_WORDS,
   notificationStates,
   ROLE_LABELS,
+  type CallRings,
   type WorkspaceRole,
 } from '@hfos/core/server';
 import type { Db } from '@hfos/db/client';
@@ -37,6 +38,12 @@ interface MeRead {
     name: string;
     role: string;
   }[];
+}
+
+/** call_rings.get, as far as this reads it. */
+interface CallRingsRead {
+  person: { name: string; yours: boolean };
+  rings: CallRings;
 }
 
 /** Where the phone keeps its own look, which HandsFreeOS can't see or change. */
@@ -66,10 +73,14 @@ async function sideMenuRead(db: Db, ctx: ToolContext) {
 export async function meRead(v: unknown, db: Db, ctx: ToolContext): Promise<unknown> {
   const me = v as MeRead | null;
   if (!me?.user) return null;
-  const [staff, sideMenu] = await Promise.all([
+  const [staff, sideMenu, box] = await Promise.all([
     answersSupport(db, ctx),
     sideMenuRead(db, ctx).catch(() => null),
+    // Where calls ring for them; for the founder in a customer's business, its owner's, as the box shows it.
+    query<CallRingsRead>(db, ctx, 'call_rings.get').catch(() => null),
   ]);
+  const rings = box?.rings ?? callRingsOf(me.user.settings, ctx.workspaceId);
+  const owners = box && !box.person.yours ? box.person.name : null;
   const agency = managesAnAgency({ organizations: me.organizations, businesses: me.workspaces });
   const roleOf = (role: string) => ROLE_LABELS[role as WorkspaceRole] ?? role;
   const theme = me.user.settings['theme'];
@@ -86,11 +97,19 @@ export async function meRead(v: unknown, db: Db, ctx: ToolContext): Promise<unkn
       (a) => (staff || !a.supportOnly) && (agency || !a.agencyOnly),
     ),
     alwaysOn: 'Safety check-in alerts always reach their phones; they can’t be turned off.',
-    // Where customer calls to this business ring for them (call_rings.set, 30 Nov 2026): theirs alone.
+    // Where customer calls to this business ring for them (call_rings.set, 30 Nov 2026): theirs alone, except for the
+    // founder working in a customer's business, who sees and changes its owner's.
     whereCallsRing: {
-      ...callRingsOf(me.user.settings, ctx.workspaceId),
-      says: callRingsShort(callRingsOf(me.user.settings, ctx.workspaceId)),
-      note: 'Just theirs, for this business. do_call_rings_set changes it (computer, app, cell): app rings the HandsFreeOS app on their phones like a normal call (app 1.0.1 and later, once it’s signed in and calls are turned on there); their cell must be confirmed under My cell phone first. Everything on rings at the same time; the number’s own Other phones ring as well.',
+      ...rings,
+      says: callRingsShort(rings),
+      ...(owners
+        ? {
+            whose: owners,
+            note: `${owners}’s, the owner of this business: you’re working in it as its owner, so its Where calls ring for you box shows ${owners}’s picks, and do_call_rings_set changes them for ${owners} (computer, app, cell). Only ${owners} can add or confirm their cell, and sign in to the app on their phones. Everything on rings at the same time; the number’s own Other phones ring as well.`,
+          }
+        : {
+            note: 'Just theirs, for this business. do_call_rings_set changes it (computer, app, cell): app rings the HandsFreeOS app on their phones like a normal call (app 1.0.1 and later, once it’s signed in and calls are turned on there); their cell must be confirmed under My cell phone first. Everything on rings at the same time; the number’s own Other phones ring as well.',
+          }),
     },
     ...(sideMenu ? { sideMenu } : {}),
     // The businesses switcher's list: each one they're in, with their role, and the one asked from.

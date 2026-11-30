@@ -306,4 +306,44 @@ export const CALL_RINGS_WORDS = {
     e164
       ? `${formatPhone(e164)} isn’t confirmed yet, so it can’t ring for calls. Confirm it under My cell phone in your account: HandsFreeOS calls it once, and you press 1.`
       : 'You haven’t added your cell yet, so there’s nothing to ring. Add it under My cell phone in your account: HandsFreeOS calls it once, and you press 1.',
+  /**
+   * The founder in a customer's business as its owner (30 Nov 2026, the owner: "i should be seeing what the user
+   * sees"): the business owner's picks, which the founder changes for them. Their cell is theirs to add and confirm.
+   */
+  standIn: {
+    /** "Blake’s picks", where Just for you is. */
+    badge: (first: string) => `${first}’s picks`,
+    /** "When a customer calls Bella’s Salon, these ring for Blake. You’re seeing and changing Blake’s own picks." */
+    intro: (businessName: string, first: string) =>
+      `When a customer calls ${businessName}, these ring for ${first}. You’re seeing and changing ${first}’s own picks.`,
+    computerHint: (first: string) =>
+      `Rings while HandsFreeOS is open in a browser where ${first} turned calls on.`,
+    appHint: (first: string) =>
+      `Rings like a normal call on the phones where ${first} is signed in to the HandsFreeOS app and turned calls on.`,
+    cellTitle: (first: string) => `${first}’s cell`,
+    cellHint: (first: string) =>
+      `Rings like any call. ${first} presses 1 to take it, so their cell’s voicemail can’t grab it.`,
+    addHint: (first: string) =>
+      `${first} hasn’t added a cell. They add it under My cell phone in their account, and press 1 on the call HandsFreeOS makes.`,
+    confirmHint: (first: string, e164: string) =>
+      `${formatPhone(e164)} isn’t confirmed yet. ${first} confirms it under My cell phone in their account: HandsFreeOS calls it once, and they press 1.`,
+    computerSwitch: (first: string) => `Ring HandsFreeOS on a computer for ${first}`,
+    appSwitch: (first: string) => `Ring the HandsFreeOS app for ${first}`,
+    cellSwitch: (first: string) => `Ring ${first}’s cell`,
+    nothing: (first: string) =>
+      `Nothing rings for ${first}. Calls still ring for the rest of the team, then go to voicemail or the AI teammate.`,
+    saved: {
+      computerOn: (first: string) => `HandsFreeOS on a computer rings for ${first} again`,
+      computerOff: (first: string) => `Calls won’t ring HandsFreeOS on a computer for ${first}`,
+      appOn: (first: string) => `The HandsFreeOS app rings for ${first} now`,
+      appOff: (first: string) => `Calls won’t ring the HandsFreeOS app for ${first}`,
+      cellOn: (e164: string) => `${formatPhone(e164)} rings for calls now`,
+      cellOff: (first: string) => `${first}’s cell won’t ring for calls`,
+    },
+    /** The cell check in the command. */
+    notConfirmed: (first: string, e164: string | null) =>
+      e164
+        ? `${formatPhone(e164)} isn’t confirmed yet, so it can’t ring for calls. ${first} confirms it under My cell phone in their account: HandsFreeOS calls it once, and they press 1.`
+        : `${first} hasn’t added a cell yet, so there’s nothing to ring. They add it under My cell phone in their account, and press 1 on the call HandsFreeOS makes.`,
+  },
 } as const;

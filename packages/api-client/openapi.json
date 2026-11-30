@@ -160009,6 +160009,134 @@
         }
       }
     },
+    "/v1/queries/call_rings.get": {
+      "post": {
+        "operationId": "query_call_rings_get",
+        "summary": "Where customer calls to this business ring for you: HandsFreeOS on a computer, the HandsFreeOS app on your phones, your own cell, or any mix, and your cell with whether it’s confirmed. The founder working in a customer’s business sees its owner’s.",
+        "tags": [
+          "queries"
+        ],
+        "description": "Requires inbox.use.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "workspaceId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "object",
+                      "properties": {
+                        "userId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "yours": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "userId",
+                        "name",
+                        "yours"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "rings": {
+                      "type": "object",
+                      "properties": {
+                        "computer": {
+                          "type": "boolean"
+                        },
+                        "app": {
+                          "type": "boolean"
+                        },
+                        "cell": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "computer",
+                        "app",
+                        "cell"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "picked": {
+                      "type": "boolean"
+                    },
+                    "cell": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "e164": {
+                              "type": "string"
+                            },
+                            "verifiedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "e164",
+                            "verifiedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "person",
+                    "rings",
+                    "picked",
+                    "cell"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/queries/user_about.get": {
       "post": {
         "operationId": "query_user_about_get",

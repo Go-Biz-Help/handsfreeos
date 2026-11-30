@@ -49,7 +49,7 @@
     "apps/web/src/components/settings/about-you-section.tsx": "889a667beaa6",
     "apps/web/src/components/settings/appearance-section.tsx": "383c3fcbfc5b",
     "apps/web/src/components/settings/assistant-routines-section.tsx": "5108ab64da24",
-    "apps/web/src/components/settings/call-rings-section.tsx": "d8c48b3ac17b",
+    "apps/web/src/components/settings/call-rings-section.tsx": "67452663909a",
     "apps/web/src/components/settings/computer-popups.tsx": "236b24ff4b14",
     "apps/web/src/components/settings/google-section.tsx": "8e40854795d2",
     "apps/web/src/components/settings/menu-section.tsx": "2e927c40840b",
@@ -68,6 +68,7 @@
     "apps/web/src/components/shell/workspace-shell.tsx": "e8f916bbd449",
     "apps/web/src/components/shell/workspace-switcher.tsx": "a94cb85f3c21",
     "apps/web/src/components/support/get-help.tsx": "a753e0577cbd",
+    "apps/worker/src/assistant/my-account.ts": "beafc6a86574",
     "packages/core/src/account/about-you.ts": "7893be08878a",
     "packages/core/src/account/notification-rows.ts": "bcc2d3ea8acf"
   },
@@ -1387,6 +1388,13 @@
       "file": "apps/web/src/components/settings/call-rings-section.tsx:103",
       "covered": "yes",
       "by": "get_settings my_account whereCallsRing"
+    },
+    {
+      "path": "Where calls ring for you → for the founder in a customer’s business: “Blake’s picks” badge, the owner’s picks (computer, app, cell) and cell, no Add or Confirm link, no phones named on the app row",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/call-rings-section.tsx:111",
+      "covered": "yes",
+      "by": "get_settings my_account whereCallsRing (whose), do_call_rings_set changes the owner’s"
     },
     {
       "path": "Where calls ring for you → HandsFreeOS on a computer switch",

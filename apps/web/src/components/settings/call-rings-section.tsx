@@ -1,5 +1,5 @@
 'use client';
-import { CALL_RINGS_WORDS, formatPhone, type CallRings } from '@hfos/core';
+import { CALL_RINGS_WORDS, firstNameOf, formatPhone, type CallRings } from '@hfos/core';
 import { Monitor, PhoneCall, PhoneOff, Smartphone } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type ComponentType, type ReactNode } from 'react';
@@ -9,10 +9,17 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
-import type { CellPhone } from '@/lib/api/types';
 import { useCalls } from '@/lib/calls/call-provider';
 
 const W = CALL_RINGS_WORDS;
+const S = W.standIn;
+
+/** Whose box this is and what's in it (call_rings.get). */
+export interface CallRingsBox {
+  person: { userId: string; name: string; yours: boolean };
+  rings: CallRings;
+  cell: { e164: string; verifiedAt: string | null } | null;
+}
 
 /**
  * Where calls ring for you (30 Nov 2026): when a customer calls the business, whether HandsFreeOS on a computer rings
@@ -21,20 +28,21 @@ const W = CALL_RINGS_WORDS;
  * can ring (`phones`), or says how to get one ready. The cell comes from My cell phone (`cellHref`), where it's added
  * and confirmed with one call. On Account for everyone, and at the top of Settings → Texting & calls for whoever
  * manages the number.
+ *
+ * The founder working in a customer's business as its owner sees that business owner's picks and changes them for
+ * them (the owner, 30 Nov 2026: "i should be seeing what the user sees"). The cell is the owner's to add and confirm,
+ * and this browser's calls and the phones signed in here are the founder's, so none of those show then.
  */
 export function CallRingsSection({
   workspaceId,
   businessName,
-  initial,
-  cell,
+  box,
   cellHref,
   phones = null,
 }: {
   workspaceId: string;
   businessName: string;
-  initial: CallRings;
-  /** Their own cell (user_phone.get), or null when they haven't added one. */
-  cell: CellPhone | null;
+  box: CallRingsBox;
   /** Where My cell phone is, to add, confirm or change the cell. */
   cellHref: string;
   /** The phones they're signed in on that can ring (core's ringingPhoneNames), or null when they couldn't be read. */
@@ -42,7 +50,10 @@ export function CallRingsSection({
 }) {
   const router = useRouter();
   const calls = useCalls();
-  const [rings, setRings] = useState<CallRings>(initial);
+  const { cell } = box;
+  const yours = box.person.yours;
+  const first = firstNameOf(box.person.name);
+  const [rings, setRings] = useState<CallRings>(box.rings);
   const [busy, setBusy] = useState<keyof CallRings | null>(null);
   const confirmed = cell?.verifiedAt ? cell : null;
 
@@ -55,19 +66,30 @@ export function CallRingsSection({
         }),
       );
       setRings(out.rings);
-      if (part === 'computer') calls.noteRingsHere(out.rings.computer);
+      // This browser's calls follow its own person's pick, never the business owner's the founder changed.
+      if (part === 'computer' && yours) calls.noteRingsHere(out.rings.computer);
       toast.success(
         part === 'computer'
           ? on
-            ? W.saved.computerOn
-            : W.saved.computerOff
+            ? yours
+              ? W.saved.computerOn
+              : S.saved.computerOn(first)
+            : yours
+              ? W.saved.computerOff
+              : S.saved.computerOff(first)
           : part === 'app'
             ? on
-              ? W.saved.appOn
-              : W.saved.appOff
+              ? yours
+                ? W.saved.appOn
+                : S.saved.appOn(first)
+              : yours
+                ? W.saved.appOff
+                : S.saved.appOff(first)
             : on && confirmed
               ? W.saved.cellOn(confirmed.e164)
-              : W.saved.cellOff,
+              : yours
+                ? W.saved.cellOff
+                : S.saved.cellOff(first),
       );
       router.refresh();
     } catch (e) {
@@ -77,43 +99,48 @@ export function CallRingsSection({
     }
   }
 
-  const here =
-    calls.readiness === 'ready' ? (
-      <Badge variant="ok" className="h-6 px-2.5 text-[12.5px] font-semibold">
-        <span aria-hidden className="h-2 w-2 rounded-full bg-success" />
-        {W.computer.ready}
-      </Badge>
-    ) : calls.readiness === 'off' || calls.readiness === 'starting' ? (
-      <Button
-        size="sm"
-        variant="secondary"
-        loading={calls.readiness === 'starting'}
-        onClick={() => void calls.enable()}
-        data-testid="call-rings-turn-on"
-      >
-        {W.computer.turnOn}
-      </Button>
-    ) : null;
+  const here = !yours ? null : calls.readiness === 'ready' ? (
+    <Badge variant="ok" className="h-6 px-2.5 text-[12.5px] font-semibold">
+      <span aria-hidden className="h-2 w-2 rounded-full bg-success" />
+      {W.computer.ready}
+    </Badge>
+  ) : calls.readiness === 'off' || calls.readiness === 'starting' ? (
+    <Button
+      size="sm"
+      variant="secondary"
+      loading={calls.readiness === 'starting'}
+      onClick={() => void calls.enable()}
+      data-testid="call-rings-turn-on"
+    >
+      {W.computer.turnOn}
+    </Button>
+  ) : null;
 
   return (
     <div data-testid="call-rings">
-      <Badge variant="accent" className="h-[22px] text-xs font-semibold">
-        {W.justYou}
+      <Badge
+        variant="accent"
+        className="h-[22px] text-xs font-semibold"
+        data-testid="call-rings-whose"
+      >
+        {yours ? W.justYou : S.badge(first)}
       </Badge>
       <h2 className="mt-2 text-lg font-semibold tracking-tight">{W.title}</h2>
-      <p className="mt-1 text-[13px] text-text-2">{W.intro(businessName)}</p>
+      <p className="mt-1 text-[13px] text-text-2">
+        {yours ? W.intro(businessName) : S.intro(businessName, first)}
+      </p>
 
       <div className="mt-3 flex flex-col">
         <Row
           icon={Monitor}
           title={W.computer.title}
-          hint={W.computer.hint}
+          hint={yours ? W.computer.hint : S.computerHint(first)}
           extra={rings.computer ? here : null}
           control={
             <Switch
               checked={rings.computer}
               onChange={(on) => void flip('computer', on)}
-              label={W.computer.switchLabel}
+              label={yours ? W.computer.switchLabel : S.computerSwitch(first)}
               busy={busy === 'computer'}
               testId="call-rings-computer"
             />
@@ -122,9 +149,9 @@ export function CallRingsSection({
         <Row
           icon={PhoneCall}
           title={W.app.title}
-          hint={W.app.hint}
+          hint={yours ? W.app.hint : S.appHint(first)}
           extra={
-            rings.app && phones ? (
+            yours && rings.app && phones ? (
               phones.length ? (
                 <Badge
                   variant="ok"
@@ -145,7 +172,7 @@ export function CallRingsSection({
             <Switch
               checked={rings.app}
               onChange={(on) => void flip('app', on)}
-              label={W.app.switchLabel}
+              label={yours ? W.app.switchLabel : S.appSwitch(first)}
               busy={busy === 'app'}
               testId="call-rings-app"
             />
@@ -155,7 +182,7 @@ export function CallRingsSection({
           icon={Smartphone}
           title={
             <>
-              {W.cell.title}
+              {yours ? W.cell.title : S.cellTitle(first)}
               {cell ? (
                 <span className="ml-2 font-mono text-[13.5px] font-medium text-text-2">
                   {formatPhone(cell.e164)}
@@ -163,17 +190,34 @@ export function CallRingsSection({
               ) : null}
             </>
           }
-          hint={confirmed ? W.cell.hint : cell ? W.cell.confirmHint(cell.e164) : W.cell.addHint}
+          hint={
+            yours
+              ? confirmed
+                ? W.cell.hint
+                : cell
+                  ? W.cell.confirmHint(cell.e164)
+                  : W.cell.addHint
+              : confirmed
+                ? S.cellHint(first)
+                : cell
+                  ? S.confirmHint(first, cell.e164)
+                  : S.addHint(first)
+          }
           extra={
-            <a href={cellHref} className="text-[13px] font-medium text-accent-text hover:underline">
-              {confirmed ? W.cell.change : cell ? W.cell.confirm : W.cell.add}
-            </a>
+            yours ? (
+              <a
+                href={cellHref}
+                className="text-[13px] font-medium text-accent-text hover:underline"
+              >
+                {confirmed ? W.cell.change : cell ? W.cell.confirm : W.cell.add}
+              </a>
+            ) : null
           }
           control={
             <Switch
               checked={rings.cell}
               onChange={(on) => void flip('cell', on)}
-              label={W.cell.switchLabel}
+              label={yours ? W.cell.switchLabel : S.cellSwitch(first)}
               busy={busy === 'cell'}
               disabled={!confirmed && !rings.cell}
               testId="call-rings-cell"
@@ -184,7 +228,7 @@ export function CallRingsSection({
 
       {!rings.computer && !rings.app && !rings.cell ? (
         <Callout tone="warning" icon={PhoneOff} className="mt-3" data-testid="call-rings-nothing">
-          {W.nothing}
+          {yours ? W.nothing : S.nothing(first)}
         </Callout>
       ) : null}
       <p className="mt-3 border-t border-border pt-3 text-[13px] text-text-2">{W.footer}</p>
