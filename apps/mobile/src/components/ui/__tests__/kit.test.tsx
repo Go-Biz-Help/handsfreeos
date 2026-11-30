@@ -1,7 +1,16 @@
 import { PortalHost } from '@rn-primitives/portal';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as React from 'react';
-import { Platform, Pressable, TextInput, View } from 'react-native';
+import {
+  Keyboard,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+  type EmitterSubscription,
+} from 'react-native';
 
 import { Mail } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
@@ -300,6 +309,156 @@ describe('Sheet', () => {
     it('and gives the finger back to a list inside it that starts scrolling', async () => {
       await render(sheet(jest.fn()));
       expect(screen.getByTestId('sheet').props.onResponderTerminationRequest({})).toBe(true);
+    });
+  });
+
+  // The owner, 30 Nov: the keyboard hid the box they were typing in on the Calendar's Write a post sheet.
+  describe('stands on the keyboard while it’s up', () => {
+    /** The keyboard's own events, caught as the sheet listens for them, and sent as the phone sends them. */
+    function keyboard() {
+      const heard: Record<string, ((e: unknown) => void)[]> = {};
+      const spy = jest.spyOn(Keyboard, 'addListener').mockImplementation((name, fn) => {
+        const list = (heard[name] ??= []);
+        list.push(fn as (e: unknown) => void);
+        return {
+          remove: () => {
+            heard[name] = (heard[name] ?? []).filter((f) => f !== fn);
+          },
+        } as unknown as EmitterSubscription;
+      });
+      const send = async (name: 'keyboardWillShow' | 'keyboardWillHide', height: number) => {
+        await act(async () => {
+          for (const fn of heard[name] ?? [])
+            fn({
+              duration: 0,
+              easing: 'keyboard',
+              endCoordinates: { height, width: 390, screenX: 0, screenY: 844 - height },
+              startCoordinates: { height: 0, width: 390, screenX: 0, screenY: 844 },
+            });
+        });
+      };
+      return { spy, send };
+    }
+
+    const note = (onClose: () => void) => (
+      <Sheet open onClose={onClose} title="A note about Dana" testID="sheet">
+        <Input value="" placeholder="Add a note for the team…" multiline />
+        <Button onPress={jest.fn()}>Add note</Button>
+      </Sheet>
+    );
+    // The sheet's own scroll view, which every sheet has, round what it shows.
+    type Element = ReturnType<typeof screen.getByTestId>;
+    const content = () =>
+      (screen.getByTestId('sheet').children as (Element | string)[]).find(
+        (c): c is Element => typeof c !== 'string' && 'keyboardShouldPersistTaps' in c.props,
+      )!;
+    const padding = () =>
+      StyleSheet.flatten(screen.getByTestId('sheet').props.style).paddingBottom as number;
+
+    it('rises by its height, and scrolls, so nothing being typed is behind it', async () => {
+      const k = keyboard();
+      try {
+        await render(note(jest.fn()));
+        const list = content();
+        expect(padding()).toBe(24);
+        expect(list.props.scrollEnabled).toBe(false);
+        // A tap on Add note still counts while the keyboard is up.
+        expect(list.props.keyboardShouldPersistTaps).toBe('handled');
+        await k.send('keyboardWillShow', 336);
+        expect(padding()).toBe(348);
+        expect(content().props.scrollEnabled).toBe(true);
+        await k.send('keyboardWillHide', 0);
+        expect(padding()).toBe(24);
+        expect(content().props.scrollEnabled).toBe(false);
+      } finally {
+        k.spy.mockRestore();
+      }
+    });
+
+    it('scrolls the field being typed in up above it', async () => {
+      jest.useFakeTimers();
+      const k = keyboard();
+      const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+      // The sheet's list, 300 points tall from 400 points down, once it stands on the keyboard.
+      const native = jest.spyOn(ScrollView.prototype, 'getNativeScrollRef').mockReturnValue({
+        measureInWindow: (fn: (x: number, y: number, w: number, h: number) => void) =>
+          fn(0, 400, 390, 300),
+      } as unknown as ReturnType<ScrollView['getNativeScrollRef']>);
+      // The box, 96 points tall, 650 points down: its bottom 54 points under what shows.
+      const typing = jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({
+        measureInWindow: (fn: (x: number, y: number, w: number, h: number) => void) =>
+          fn(16, 650, 358, 96),
+      } as unknown as ReturnType<typeof TextInput.State.currentlyFocusedInput>);
+      try {
+        await render(note(jest.fn()));
+        await fireEvent(content(), 'contentSizeChange', 390, 520);
+        scrollTo.mockClear();
+        await k.send('keyboardWillShow', 336);
+        await act(async () => jest.advanceTimersByTime(100));
+        expect(scrollTo).toHaveBeenLastCalledWith({ y: 54, animated: true });
+      } finally {
+        typing.mockRestore();
+        native.mockRestore();
+        scrollTo.mockRestore();
+        k.spy.mockRestore();
+        jest.useRealTimers();
+      }
+    });
+
+    it('puts the keyboard away on a drag down, and closes on the next', async () => {
+      const k = keyboard();
+      const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
+      const onClose = jest.fn();
+      try {
+        await render(note(onClose));
+        await k.send('keyboardWillShow', 336);
+        const s = screen.getByTestId('sheet');
+        const start = { nativeEvent: { touches: [{}] }, target: {} };
+        const down = (y: number) => ({
+          ...start,
+          touchHistory: {
+            numberActiveTouches: 1,
+            indexOfSingleActiveTouch: 0,
+            mostRecentTimeStamp: 32,
+            touchBank: [
+              {
+                touchActive: true,
+                startPageX: 0,
+                startPageY: 0,
+                startTimeStamp: 0,
+                currentPageX: 0,
+                currentPageY: y,
+                currentTimeStamp: 32,
+                previousPageX: 0,
+                previousPageY: y / 2,
+                previousTimeStamp: 16,
+              },
+            ],
+          },
+        });
+        await act(async () => {
+          s.props.onStartShouldSetResponderCapture({
+            ...start,
+            touchHistory: down(0).touchHistory,
+          });
+          s.props.onMoveShouldSetResponderCapture(down(80));
+          expect(s.props.onMoveShouldSetResponder(down(80))).toBe(false);
+        });
+        expect(dismiss).toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+        await k.send('keyboardWillHide', 0);
+        await act(async () => {
+          s.props.onStartShouldSetResponderCapture({
+            ...start,
+            touchHistory: down(0).touchHistory,
+          });
+          s.props.onMoveShouldSetResponderCapture(down(80));
+          expect(screen.getByTestId('sheet').props.onMoveShouldSetResponder(down(80))).toBe(true);
+        });
+      } finally {
+        dismiss.mockRestore();
+        k.spy.mockRestore();
+      }
     });
   });
 

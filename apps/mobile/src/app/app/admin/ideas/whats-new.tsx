@@ -18,7 +18,6 @@ import { DeskWaiting, Empty, FilterChips } from '@/components/admin/bits';
 import { deskHref, useDeskCan } from '@/components/admin/staff-context';
 import { SquarePen, X } from '@/components/icons';
 import { KindPill, PlainText } from '@/components/ideas/idea-bits';
-import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { Screen } from '@/components/shell/screen';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -403,7 +402,6 @@ function EditorSheet({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const keyboard = useKeyboardHeight();
   const [find, setFind] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
@@ -450,7 +448,7 @@ function EditorSheet({
       scroll
       testID="whats-new-editor"
     >
-      <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="mt-3 gap-4">
+      <View className="mt-3 gap-4">
         <View className="gap-1.5">
           <Label>{WHATS_NEW_TEAM_WORDS.titleLabel}</Label>
           <Input

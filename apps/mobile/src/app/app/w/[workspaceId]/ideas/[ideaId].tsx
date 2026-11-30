@@ -410,7 +410,6 @@ function EditSheet({
   idea: IdeaFull['idea'];
   onSaved: () => void;
 }) {
-  const keyboard = useKeyboardHeight();
   const [title, setTitle] = React.useState(idea.title);
   const [body, setBody] = React.useState(idea.body);
   const [problem, setProblem] = React.useState<string | null>(null);
@@ -442,7 +441,7 @@ function EditSheet({
 
   return (
     <Sheet open={open} onClose={onClose} title={IDEAS_WORDS.edit} testID="idea-edit-sheet">
-      <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="gap-3">
+      <View className="gap-3">
         <View className="gap-1.5">
           <Label>{IDEAS_WORDS.titleLabel}</Label>
           <Input value={title} onChangeText={setTitle} maxLength={140} testID="idea-edit-title" />

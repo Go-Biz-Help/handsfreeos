@@ -17,7 +17,6 @@ import { dayWords, DESK_PHONE_WORDS, whenWords } from '@/admin/words';
 import { DeskWaiting, Line, PickSheet, Section } from '@/components/admin/bits';
 import { deskHref, useDesk, useDeskCan } from '@/components/admin/staff-context';
 import { Eye, Sparkles } from '@/components/icons';
-import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { Screen } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -446,7 +445,6 @@ function ReplySheet({
   onSent: (internal: boolean) => void;
 }) {
   const colors = useColors();
-  const keyboard = useKeyboardHeight();
   const [body, setBody] = React.useState('');
   const [internal, setInternal] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
@@ -480,7 +478,7 @@ function ReplySheet({
       title={internal ? DESK_WORDS.internalNote : DESK_PHONE_WORDS.writeBack}
       testID="reply-sheet"
     >
-      <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="gap-3">
+      <View className="gap-3">
         <TextInput
           value={body}
           onChangeText={setBody}

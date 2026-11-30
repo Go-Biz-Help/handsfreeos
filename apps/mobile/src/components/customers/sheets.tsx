@@ -10,7 +10,6 @@ import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { Camera, Check, Images, Plus } from '@/components/icons';
-import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
@@ -19,9 +18,8 @@ import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 
 /**
- * The sheets a record opens: a note, its tags, its details, a new task and where a photo comes from. Each lifts above
- * the keyboard with the kit's `useKeyboardHeight` (step 14's fix, moved into the kit here because every screen with a
- * box at the bottom needs it).
+ * The sheets a record opens: a note, its tags, its details, a new task and where a photo comes from. The kit's sheet
+ * stands each on the keyboard while it's up, so what's typed stays in view.
  */
 
 export const RECORD_SHEET_WORDS = {
@@ -84,7 +82,6 @@ export function NoteSheet({
 }) {
   const [body, setBody] = React.useState('');
   const [busy, setBusy] = React.useState(false);
-  const keyboard = useKeyboardHeight();
   React.useEffect(() => {
     if (open) setBody('');
   }, [open]);
@@ -106,7 +103,7 @@ export function NoteSheet({
       description={RECORD_SHEET_WORDS.note.onlyTeam}
       testID="note-sheet"
     >
-      <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="gap-3">
+      <View className="gap-3">
         <Input
           value={body}
           onChangeText={setBody}
@@ -217,7 +214,6 @@ export function EditSheet({
 }) {
   const [values, setValues] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
-  const keyboard = useKeyboardHeight();
   React.useEffect(() => {
     if (open) setValues(Object.fromEntries(fields.map((f) => [f.key, f.value])));
   }, [open, fields]);
@@ -249,7 +245,7 @@ export function EditSheet({
           </View>
         ))}
       </ScrollView>
-      <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="pt-3">
+      <View className="pt-3">
         <Button
           onPress={() => {
             setBusy(true);
@@ -307,7 +303,6 @@ export function TaskSheet({
   const [due, setDue] = React.useState<'none' | 'today' | 'tomorrow' | 'week'>('today');
   const [assignee, setAssignee] = React.useState<string | null>(myUserId);
   const [busy, setBusy] = React.useState(false);
-  const keyboard = useKeyboardHeight();
   React.useEffect(() => {
     if (open) {
       setTitle('');
@@ -320,7 +315,7 @@ export function TaskSheet({
   const w = RECORD_SHEET_WORDS.task;
   return (
     <Sheet open={open} onClose={onClose} title={w.title} testID="task-sheet">
-      <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="gap-3">
+      <View className="gap-3">
         <Input
           value={title}
           onChangeText={setTitle}

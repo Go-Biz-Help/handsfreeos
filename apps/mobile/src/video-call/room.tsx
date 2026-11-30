@@ -96,7 +96,6 @@ import {
   VideoOff,
   Volume2,
 } from '@/components/icons';
-import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -1307,7 +1306,6 @@ const clock = (at: number) =>
 function ChatList({ chat }: { chat: Chat }) {
   const [text, setText] = React.useState('');
   const list = React.useRef<ScrollView>(null);
-  const keyboard = useKeyboardHeight();
   const count = chat.chatMessages.length;
   React.useEffect(() => {
     setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50);
@@ -1363,7 +1361,6 @@ function ChatList({ chat }: { chat: Chat }) {
           testID="call-chat-send"
         />
       </View>
-      {keyboard ? <View style={{ height: keyboard }} /> : null}
     </View>
   );
 }

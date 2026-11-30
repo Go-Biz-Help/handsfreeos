@@ -21,7 +21,6 @@ import {
   ThumbsDown,
   ThumbsUp,
 } from '@/components/icons';
-import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
@@ -394,16 +393,11 @@ function FeedbackForm({
   onCancel: () => void;
   onSend: (better: string, note: string) => void;
 }) {
-  const keyboard = useKeyboardHeight();
   const [better, setBetter] = React.useState(initial?.betterReply ?? reply);
   const [note, setNote] = React.useState(initial?.note ?? '');
   const said = better.trim() !== reply.trim() || !!note.trim();
   return (
-    <View
-      style={keyboard ? { paddingBottom: keyboard } : undefined}
-      className="mt-3 gap-3"
-      testID="feedback-form"
-    >
+    <View className="mt-3 gap-3" testID="feedback-form">
       <View className="gap-1.5">
         <Label>{W.betterLabel}</Label>
         <Input
@@ -552,7 +546,6 @@ function Question({
   question: string;
   choices: readonly string[];
 }) {
-  const keyboard = useKeyboardHeight();
   const [own, setOwn] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   async function answer(words: string) {
@@ -567,11 +560,7 @@ function Question({
     }
   }
   return (
-    <View
-      style={keyboard ? { paddingBottom: keyboard } : undefined}
-      className="mt-2 gap-3"
-      testID="feedback-question"
-    >
+    <View className="mt-2 gap-3" testID="feedback-question">
       <Text className="text-[15px] leading-[21px]">{question}</Text>
       {choices.length ? (
         <View className="flex-row flex-wrap gap-2">
@@ -623,7 +612,6 @@ function Suggestion({
   feedback: Feedback;
   onDone: () => void;
 }) {
-  const keyboard = useKeyboardHeight();
   const [editing, setEditing] = React.useState(false);
   const [line, setLine] = React.useState(stage.line);
   const [busy, setBusy] = React.useState<'save' | 'drop' | null>(null);
@@ -661,11 +649,7 @@ function Suggestion({
     }
   }
   return (
-    <View
-      style={keyboard ? { paddingBottom: keyboard } : undefined}
-      className="mt-2 gap-3"
-      testID="feedback-suggestion"
-    >
+    <View className="mt-2 gap-3" testID="feedback-suggestion">
       {editing ? (
         <Input
           value={line}

@@ -1,13 +1,15 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { fmtDateLong } from '@hfos/core';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { PictureWords } from '@hfos/core/addons/socialcontent/picture-look';
 import type { Creator, Post } from '@hfos/core/addons/socialcontent/shapes';
 import * as React from 'react';
 
 import { change } from '@/changes';
+import { toast } from '@/components/ui/toast';
 import { openWebPath } from '@/home/open';
 import { workerPost } from '@/lib/worker';
 
-import { CalendarBody } from '../calendar';
+import { CalendarBody, type WriteOutcome } from '../calendar';
 import { CreatorsBody, creatorsActions, type CreatorsActions } from '../creators';
 import { pageDetail, SocialcontentHomeBody } from '../home';
 import { IdeasBody } from '../ideas';
@@ -975,7 +977,7 @@ describe('the Calendar', () => {
   });
 
   it('asks which networks and how before writing a post, one for each network (the owner, 14 Nov)', async () => {
-    const onWriteFor = jest.fn().mockResolvedValue({ postId: id(40) });
+    const onWriteFor = jest.fn().mockResolvedValue({ written: { postId: id(40) } });
     await render(body({ onWriteFor }));
     await fireEvent.press(screen.getByTestId('socialcontent-calendar-write'));
     expect(onWriteFor).not.toHaveBeenCalled();
@@ -1008,6 +1010,149 @@ describe('the Calendar', () => {
     );
     await fireEvent.press(screen.getByTestId('socialcontent-write-go'));
     expect(onWriteFor).toHaveBeenLastCalledWith(['x'], 'Our spring tune-up special');
+  });
+
+  describe('after Write is pressed, says how it’s going (the owner, 30 Nov)', () => {
+    const later = new Date(NOW + 10 * 24 * 60 * 60_000).toISOString().slice(0, 10);
+    /** A write the test finishes when it likes. */
+    const held = () => {
+      let finish: (o: WriteOutcome) => void = () => {};
+      const onWriteFor = jest.fn(
+        () =>
+          new Promise<WriteOutcome>((r) => {
+            finish = r;
+          }),
+      );
+      return { onWriteFor, finish: (o: WriteOutcome) => act(async () => finish(o)) };
+    };
+    const twoWritten: WriteOutcome = {
+      written: {
+        postId: id(40),
+        postIds: [id(40), id(41)],
+        missed: [],
+        posts: [
+          {
+            postId: id(40),
+            network: 'instagram',
+            title: 'I Use What I Build',
+            postAt: `${later}T18:00:00.000Z`,
+            ownPhoto: true,
+          },
+          {
+            postId: id(41),
+            network: 'facebook',
+            title: 'Builders Who Don’t Use Their Own CRM',
+            postAt: `${later}T22:00:00.000Z`,
+            ownPhoto: false,
+          },
+        ],
+      },
+    };
+    const writeTwo = async () => {
+      await fireEvent.press(screen.getByTestId('socialcontent-calendar-write'));
+      await fireEvent.press(screen.getByTestId('socialcontent-write-network-facebook'));
+      await fireEvent.press(screen.getByTestId('socialcontent-write-go'));
+    };
+
+    it('stays up while it writes, then shows each post, its day and what it needs', async () => {
+      const w = held();
+      const onOpen = jest.fn();
+      const onGo = jest.fn();
+      await render(body({ onWriteFor: w.onWriteFor, onOpen, onGo }));
+      await writeTwo();
+      expect(w.onWriteFor).toHaveBeenCalledWith(['instagram', 'facebook'], null);
+      expect(screen.getByTestId('socialcontent-write-writing-title')).toHaveTextContent(
+        'Writing 2 posts…',
+      );
+      expect(screen.getByTestId('socialcontent-write-writing')).toHaveTextContent(
+        /For Instagram and Facebook\. The AI takes about a minute\. You can close this/,
+      );
+      await w.finish(twoWritten);
+      expect(screen.getByTestId('socialcontent-write-written-title')).toHaveTextContent(
+        '2 posts written',
+      );
+      const day = fmtDateLong(later);
+      expect(screen.getByTestId('socialcontent-write-written-where')).toHaveTextContent(
+        `They’re on your Calendar for ${day}, waiting for your OK. 1 of them uses your own photo: open it and press Add your photo before you OK it.`,
+      );
+      const first = screen.getByTestId(`socialcontent-written-${id(40)}`);
+      expect(first).toHaveTextContent(
+        /Instagram · .*6:00 PM.*Needs your photo.*I Use What I Build/,
+      );
+      expect(screen.getByTestId(`socialcontent-written-${id(41)}`)).not.toHaveTextContent(
+        /Needs your photo/,
+      );
+      // See them on the Calendar shows their week.
+      await fireEvent.press(screen.getByTestId('socialcontent-write-see'));
+      expect(onGo).toHaveBeenCalledWith('week', later);
+    });
+
+    it('says which networks the AI missed, and tries just those again', async () => {
+      const w = held();
+      await render(body({ onWriteFor: w.onWriteFor }));
+      await writeTwo();
+      await w.finish({
+        written: {
+          ...twoWritten.written,
+          missed: ['facebook'],
+          posts: [twoWritten.written.posts![0]!],
+        },
+      } as WriteOutcome);
+      expect(screen.getByTestId('socialcontent-write-missed')).toHaveTextContent(
+        'Facebook didn’t work this time.Try it again',
+      );
+      await fireEvent.press(screen.getByTestId('socialcontent-write-missed-again'));
+      expect(w.onWriteFor).toHaveBeenLastCalledWith(['facebook'], null);
+      expect(screen.getByTestId('socialcontent-write-writing-title')).toHaveTextContent(
+        'Writing your post…',
+      );
+    });
+
+    it('says why when it’s refused, and tries again with the same choices', async () => {
+      const w = held();
+      await render(body({ onWriteFor: w.onWriteFor }));
+      await writeTwo();
+      await w.finish({
+        refused: 'The AI didn’t write anything usable that time. Try again in a minute.',
+      });
+      expect(screen.getByTestId('socialcontent-write-refused-title')).toHaveTextContent(
+        'The posts weren’t written',
+      );
+      expect(screen.getByTestId('socialcontent-write-refused-why')).toHaveTextContent(
+        'The AI didn’t write anything usable that time. Try again in a minute.',
+      );
+      await fireEvent.press(screen.getByTestId('socialcontent-write-again'));
+      expect(w.onWriteFor).toHaveBeenLastCalledWith(['instagram', 'facebook'], null);
+      // Or back to the questions, the choices kept.
+      await w.finish({ refused: 'No signal. Try again when you’re back online.' });
+      await fireEvent.press(screen.getByTestId('socialcontent-write-change'));
+      expect(screen.getByTestId('socialcontent-write-network-facebook')).toBeSelected();
+      expect(screen.getByTestId('socialcontent-write-go')).toHaveTextContent('Write 2 posts');
+    });
+
+    it('closed while it writes, the button spins and a message says how it went', async () => {
+      const shown = jest.spyOn(toast, 'show');
+      const w = held();
+      try {
+        const props = { onWriteFor: w.onWriteFor };
+        const { rerender } = await render(body(props));
+        await writeTwo();
+        await fireEvent.press(screen.getByTestId('socialcontent-write-close'));
+        // The screen marks it as writing while the writing goes on.
+        await rerender(body({ ...props, busy: 'write' }));
+        expect(screen.getByTestId('socialcontent-calendar-write')).toHaveTextContent('Writing…');
+        await w.finish(twoWritten);
+        expect(shown).toHaveBeenCalledWith(
+          `Written 2 posts for ${fmtDateLong(later)}, waiting for your OK. 1 post needs your photo.`,
+        );
+        // Opened again, it asks afresh.
+        await rerender(body(props));
+        await fireEvent.press(screen.getByTestId('socialcontent-calendar-write'));
+        expect(screen.getByTestId('socialcontent-write-go')).toHaveTextContent('Write it');
+      } finally {
+        shown.mockRestore();
+      }
+    });
   });
 
   it('picks many posts and acts on them from the bar: OK, Redo, Check, Hide, More (the owner, 15 Nov)', async () => {

@@ -15,7 +15,6 @@ import { DESK_PHONE_WORDS } from '@/admin/words';
 import { DeskWaiting, Line, Section } from '@/components/admin/bits';
 import { OnlyAdmins, Row } from '@/components/admin/money-desk-bits';
 import { deskHref, useDeskCan } from '@/components/admin/staff-context';
-import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { Screen } from '@/components/shell/screen';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -338,7 +337,6 @@ function AffiliateForm({
   run: (what: string, fn: () => Promise<unknown>, said: string) => Promise<boolean>;
   onDone: () => void;
 }) {
-  const keyboard = useKeyboardHeight();
   const [rate, setRate] = React.useState(a.ownRateBp === null ? '' : String(a.ownRateBp / 100));
   const [problem, setProblem] = React.useState<string | null>(null);
   const [asking, setAsking] = React.useState<'paused' | 'ended' | null>(null);
@@ -383,7 +381,7 @@ function AffiliateForm({
 
   const decided = a.status !== 'applied' && a.status !== 'turned_down';
   return (
-    <View className="mt-4 gap-4" style={keyboard ? { paddingBottom: keyboard } : undefined}>
+    <View className="mt-4 gap-4">
       <View className="gap-1.5">
         <Line label={W.link} value={a.code} />
         <Button

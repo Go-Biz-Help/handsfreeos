@@ -35,7 +35,7 @@ import {
   timeShown,
 } from '@hfos/core/addons/socialcontent/words';
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
 import { change } from '@/changes';
 import {
@@ -44,6 +44,8 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleAlert,
+  CircleCheck,
   PenLine,
   SquareCheck,
 } from '@/components/icons';
@@ -64,6 +66,7 @@ import { deviceStore } from '@/lib/device-store';
 import { useGrants } from '@/lib/grants';
 import { cn } from '@/lib/utils';
 import { workerPost } from '@/lib/worker';
+import { useColors } from '@/theme';
 
 import {
   CompactRow,
@@ -112,6 +115,26 @@ const FILL = '/v1/addons/socialcontent/actions/socialcontent.calendar.fill';
 const REWRITE_MANY = '/v1/addons/socialcontent/actions/socialcontent.content.rewrite_many';
 /** The look picked last, kept on this phone. */
 const LOOK_KEY = 'socialcontent.calendar.look';
+
+/** One post Write a post wrote: where it went, and whether it waits for the person's own photo. */
+export interface WrittenOne {
+  readonly postId: string;
+  readonly network: PostingNetwork;
+  readonly title: string;
+  readonly postAt: string | null;
+  readonly ownPhoto: boolean;
+}
+
+/** What Write a post answers: the posts written (an older worker gives only their ids) and the networks missed. */
+export interface WriteAnswer {
+  readonly postId: string;
+  readonly postIds?: readonly string[];
+  readonly missed?: readonly PostingNetwork[];
+  readonly posts?: readonly WrittenOne[];
+}
+
+/** How a Write a post went: written, or refused, in the refusal's own words. */
+export type WriteOutcome = { readonly written: WriteAnswer } | { readonly refused: string };
 
 const networkNameOf = (n: string) => networkName(n as PostingNetwork);
 
@@ -163,6 +186,9 @@ export function CalendarScreen() {
   if (answer.data) last.current = { look, data: answer.data };
   const data = answer.data ?? (last.current?.look === look ? last.current.data : null);
   const { busy, act } = useAct(answer.reload);
+  // Write a post runs on its own rather than through `act`: its sheet shows it writing, then what it wrote and where,
+  // or why it couldn't (the owner, 30 Nov).
+  const [writing, setWriting] = React.useState(false);
   const now = useNow();
   // Deleting a post is archiving its record: owners and admins (records.archive).
   const canRemove = holds(useGrants(), 'records.archive');
@@ -243,7 +269,7 @@ export function CalendarScreen() {
       data={data}
       error={answer.error}
       online={ctx.online}
-      busy={busy}
+      busy={busy ?? (writing ? 'write' : null)}
       now={now}
       look={look}
       day={day}
@@ -291,27 +317,21 @@ export function CalendarScreen() {
           if (out?.postId) open(out.postId);
         })
       }
-      onWriteFor={(networks, ask) =>
-        act(
-          'write',
-          () =>
-            workerPost<{ postId: string; postIds?: string[]; missed?: PostingNetwork[] }>(WRITE, {
-              workspaceId: ws,
-              input: { networks, ...(ask ? { ask } : {}) },
-            }),
-          (out) =>
-            networks.length > 1
-              ? W.calendar.writtenMany(
-                  out.postIds?.length ?? 1,
-                  (out.missed ?? []).map(networkName),
-                )
-              : W.calendar.written,
-        ).then((out) => {
-          // One post opens; several show on their days.
-          if (out?.postId && networks.length === 1) open(out.postId);
-          return out;
-        })
-      }
+      onWriteFor={async (networks, ask): Promise<WriteOutcome> => {
+        setWriting(true);
+        try {
+          const written = await workerPost<WriteAnswer>(WRITE, {
+            workspaceId: ws,
+            input: { networks, ...(ask ? { ask } : {}) },
+          });
+          answer.reload();
+          return { written };
+        } catch (e) {
+          return { refused: errorMessage(e) };
+        } finally {
+          setWriting(false);
+        }
+      }}
       onAct={(kind, ids, link) => send(kind, ids, link ?? null)}
       onAsk={async (which, range) => {
         try {
@@ -384,10 +404,10 @@ export function CalendarBody({
   onOkWeek: () => void;
   onWrite: (network: PostingNetwork | null, postAt: string | null, key: string) => void;
   /**
-   * Write a post: one for each network, about the same thing, from what the person said or the AI on its own. What
-   * it gives back, when anything, is what was written (null when it was refused).
+   * Write a post: one for each network, about the same thing, from what the person said or the AI on its own. It
+   * answers with what was written and where, or the refusal's words.
    */
-  onWriteFor: (networks: readonly PostingNetwork[], ask: string | null) => unknown;
+  onWriteFor: (networks: readonly PostingNetwork[], ask: string | null) => Promise<WriteOutcome>;
   /** The bar's presses on the picked posts (the owner, 15 Nov). What it gives back is null when refused. */
   onAct: (kind: PickAct, ids: readonly string[], link?: string | null) => Promise<Sent>;
   /** The Pick sheet's picks across days not on the screen, or any date. */
@@ -630,13 +650,13 @@ export function CalendarBody({
                   <Button
                     className="flex-1"
                     variant="secondary"
-                    icon={PenLine}
-                    loading={busy === 'write'}
+                    icon={busy === 'write' ? undefined : PenLine}
+                    accessibilityState={{ disabled: other('write'), busy: busy === 'write' }}
                     disabled={other('write')}
                     onPress={() => setAsking(true)}
                     testID="socialcontent-calendar-write"
                   >
-                    {busy === 'write' ? W.calendar.writing : W.calendar.write}
+                    {busy === 'write' ? <Writing /> : W.calendar.write}
                   </Button>
                 ) : null}
               </View>
@@ -647,8 +667,12 @@ export function CalendarBody({
           open={asking}
           plan={c.plan}
           online={online}
+          timeZone={c.timeZone}
+          today={c.today}
           onClose={() => setAsking(false)}
           onWrite={onWriteFor}
+          onOpenPost={onOpen}
+          onSee={(date) => onGo('week', date)}
         />
 
         {selecting ? null : (
@@ -912,29 +936,101 @@ export function CalendarBody({
   );
 }
 
+/** The Calendar's Write a post button while the AI writes: a spinner and Writing…, still pressable to see how it goes. */
+function Writing() {
+  const colors = useColors();
+  return (
+    <>
+      <ActivityIndicator size="small" color={colors.text2} />
+      <Text numberOfLines={1}>{W.calendar.writing}</Text>
+    </>
+  );
+}
+
+type WriteStage =
+  | { readonly kind: 'ask' }
+  | { readonly kind: 'writing'; readonly networks: readonly PostingNetwork[] }
+  | {
+      readonly kind: 'written';
+      readonly ask: string | null;
+      readonly answer: WriteAnswer;
+    }
+  | {
+      readonly kind: 'refused';
+      readonly networks: readonly PostingNetwork[];
+      readonly ask: string | null;
+      readonly why: string;
+    };
+
+/** The days its posts went on, in order, in the business's zone. */
+function writtenDates(answer: WriteAnswer, timeZone: string): string[] {
+  const dates = (answer.posts ?? []).flatMap((p) =>
+    p.postAt ? [localDateOf(Date.parse(p.postAt), timeZone)] : [],
+  );
+  return [...new Set(dates)].sort();
+}
+
+/** What a Write a post says once it's done, when its sheet was closed while it wrote. */
+function writtenToastOf(answer: WriteAnswer, timeZone: string, today: string): string {
+  const posts = answer.posts ?? [];
+  const n = posts.length || answer.postIds?.length || 1;
+  const missed = answer.missed ?? [];
+  return [
+    W.calendar.writtenToast(
+      n,
+      writtenDates(answer, timeZone).map((d) => dayShown(d, today)),
+      posts.filter((p) => p.ownPhoto).length,
+    ),
+    missed.length ? W.calendar.writtenMissed(missed.map(networkName)) : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 /**
  * Write a post's two questions (the owner, 14 Nov): which networks, one or more, starting on the first with posts in
  * the plan, and whether the AI writes it on its own (the same mix Fill the calendar uses) or from what the person says
- * it's about. Each network gets its own post, written to fit it. Write it closes the sheet and writes, with the
- * Calendar's Write a post button spinning; refused, the choices stay for another go, and written, they start over.
+ * it's about. Each network gets its own post, written to fit it.
+ *
+ * Once Write is pressed the sheet stays up and says how it's going (the owner, 30 Nov: they pressed it, saw nothing,
+ * and pressed it again): writing, with a spinner and about how long; then each post written, on which day and time,
+ * which need the person's own photo, any network the AI missed with Try again, and See them on the Calendar, which
+ * shows the week they're in; or, refused, why, with Try again and the choices kept. Closed while it writes, the writing
+ * carries on, the Calendar's button spins, and a message says how it went.
  */
 function WriteSheet({
   open,
   plan,
   online,
+  timeZone,
+  today,
   onClose,
   onWrite,
+  onOpenPost,
+  onSee,
 }: {
   open: boolean;
   plan: CalendarView['plan'];
   online: boolean;
+  timeZone: string;
+  today: string;
   onClose: () => void;
-  onWrite: (networks: readonly PostingNetwork[], ask: string | null) => unknown;
+  onWrite: (networks: readonly PostingNetwork[], ask: string | null) => Promise<WriteOutcome>;
+  onOpenPost: (postId: string) => void;
+  onSee: (date: string) => void;
 }) {
+  const colors = useColors();
   // Null until one is pressed: the first network with posts in the plan.
   const [networks, setNetworks] = React.useState<readonly PostingNetwork[] | null>(null);
   const [how, setHow] = React.useState<'auto' | 'mine'>('auto');
   const [about, setAbout] = React.useState('');
+  const [stage, setStage] = React.useState<WriteStage>({ kind: 'ask' });
+  // Whether the sheet is up as the answer comes; what to do once it's gone (opening a post waits for that).
+  const up = React.useRef(open);
+  up.current = open;
+  const after = React.useRef<(() => void) | null>(null);
+  const zone = React.useRef({ timeZone, today });
+  zone.current = { timeZone, today };
   const picked = networks ?? [firstPlannedNetwork(plan)];
   const ready = online && picked.length > 0 && (how === 'auto' || about.trim().length > 0);
   const flip = (n: PostingNetwork) =>
@@ -943,24 +1039,201 @@ function WriteSheet({
         ? picked.filter((x) => x !== n)
         : POSTING_NETWORKS.filter((x) => x === n || picked.includes(x)),
     );
-  const go = () => {
-    const ask = how === 'mine' ? about.trim() : null;
-    onClose();
-    void Promise.resolve(onWrite(picked, ask)).then((out) => {
-      if (!out) return;
-      setNetworks(null);
-      setHow('auto');
-      setAbout('');
+  const write = (list: readonly PostingNetwork[], ask: string | null) => {
+    setStage({ kind: 'writing', networks: list });
+    void onWrite(list, ask).then((o) => {
+      // Written, the choices start over; refused, they stay for another go.
+      if ('written' in o) {
+        setNetworks(null);
+        setHow('auto');
+        setAbout('');
+      }
+      if (!up.current) {
+        if ('written' in o)
+          toast.show(writtenToastOf(o.written, zone.current.timeZone, zone.current.today));
+        else toast.error(W.calendar.refusedToast(list.length, o.refused));
+        setStage({ kind: 'ask' });
+        return;
+      }
+      setStage(
+        'written' in o
+          ? { kind: 'written', ask, answer: o.written }
+          : { kind: 'refused', networks: list, ask, why: o.refused },
+      );
     });
   };
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={W.calendar.write}
-      description={W.calendar.writeAsk}
-      testID="socialcontent-write-sheet"
-    >
+  // Closing a finished sheet starts it over once it's gone; closing it while it writes keeps the writing in view.
+  const closed = () => {
+    if (stage.kind === 'written' || stage.kind === 'refused') setStage({ kind: 'ask' });
+    const next = after.current;
+    after.current = null;
+    next?.();
+  };
+  const closeThen = (next: () => void) => {
+    after.current = next;
+    onClose();
+  };
+
+  let content: React.ReactNode;
+  if (stage.kind === 'writing') {
+    content = (
+      <View className="mt-4 gap-4" testID="socialcontent-write-writing">
+        <View className="flex-row items-center gap-3">
+          <ActivityIndicator size="small" color={colors.text2} />
+          <Text
+            className="flex-1 text-[16px] font-semibold"
+            accessibilityLiveRegion="polite"
+            testID="socialcontent-write-writing-title"
+          >
+            {W.calendar.writingTitle(stage.networks.length)}
+          </Text>
+        </View>
+        <Text className="text-[13.5px] leading-[19px] text-text-2">
+          {W.calendar.writingHint(stage.networks.map(networkName))}
+        </Text>
+        <Button variant="secondary" onPress={onClose} testID="socialcontent-write-close">
+          {W.calendar.writeClose}
+        </Button>
+      </View>
+    );
+  } else if (stage.kind === 'written') {
+    const answer = stage.answer;
+    const posts = answer.posts ?? [];
+    const n = posts.length || answer.postIds?.length || 1;
+    const dates = writtenDates(answer, timeZone);
+    const own = posts.filter((p) => p.ownPhoto).length;
+    const missed = answer.missed ?? [];
+    content = (
+      <View className="mt-4 gap-4" testID="socialcontent-write-written">
+        <View className="flex-row items-center gap-3">
+          <Icon as={CircleCheck} className="size-6 text-success-text" />
+          <Text
+            className="flex-1 text-[16px] font-semibold"
+            accessibilityLiveRegion="polite"
+            testID="socialcontent-write-written-title"
+          >
+            {W.calendar.writtenTitle(n)}
+          </Text>
+        </View>
+        <Text
+          className="text-[13.5px] leading-[19px] text-text-2"
+          testID="socialcontent-write-written-where"
+        >
+          {[
+            posts.length && !dates.length
+              ? W.calendar.writtenNoDay(n)
+              : W.calendar.writtenWhere(
+                  n,
+                  dates.map((d) => dayShown(d, today)),
+                ),
+            own ? W.calendar.ownPhotoHint(own, n) : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </Text>
+        {posts.length ? (
+          <View className="overflow-hidden rounded-card border border-border">
+            {posts.map((p, i) => (
+              <Pressable
+                key={p.postId}
+                role="button"
+                onPress={() => closeThen(() => onOpenPost(p.postId))}
+                className={cn(
+                  'gap-1 px-3.5 py-3 active:bg-card-2',
+                  i > 0 && 'border-t border-border',
+                )}
+                testID={`socialcontent-written-${p.postId}`}
+              >
+                <View className="flex-row items-center gap-2">
+                  <Text className="flex-1 text-[12.5px] text-text-3" numberOfLines={1}>
+                    {[networkName(p.network), p.postAt ? timeShown(p.postAt, timeZone, true) : null]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Text>
+                  {p.ownPhoto ? <Badge variant="pending">{W.calendar.ownPhoto}</Badge> : null}
+                </View>
+                <Text className="text-[14.5px] font-medium" numberOfLines={2}>
+                  {p.title}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {missed.length ? (
+          <View className="gap-2" testID="socialcontent-write-missed">
+            <Text className="text-[13.5px] leading-[19px] text-warning-text">
+              {W.calendar.writtenMissed(missed.map(networkName))}
+            </Text>
+            <Button
+              variant="secondary"
+              disabled={!online}
+              onPress={() => write(missed, stage.ask)}
+              testID="socialcontent-write-missed-again"
+            >
+              {W.calendar.tryMissed(missed.length)}
+            </Button>
+          </View>
+        ) : null}
+        <View className="gap-2">
+          {dates.length ? (
+            <Button
+              icon={CalendarCheck}
+              onPress={() => {
+                onSee(dates[0]!);
+                onClose();
+              }}
+              testID="socialcontent-write-see"
+            >
+              {W.calendar.seeWritten(n)}
+            </Button>
+          ) : null}
+          <Button variant="secondary" onPress={onClose} testID="socialcontent-write-done">
+            {W.calendar.writeDone}
+          </Button>
+        </View>
+      </View>
+    );
+  } else if (stage.kind === 'refused') {
+    const again = { networks: stage.networks, ask: stage.ask };
+    content = (
+      <View className="mt-4 gap-4" testID="socialcontent-write-refused">
+        <View className="flex-row items-center gap-3">
+          <Icon as={CircleAlert} className="size-6 text-danger-text" />
+          <Text
+            className="flex-1 text-[16px] font-semibold"
+            accessibilityLiveRegion="polite"
+            testID="socialcontent-write-refused-title"
+          >
+            {W.calendar.refusedTitle(stage.networks.length)}
+          </Text>
+        </View>
+        <Text
+          className="text-[13.5px] leading-[19px] text-text-2"
+          testID="socialcontent-write-refused-why"
+        >
+          {stage.why}
+        </Text>
+        <View className="gap-2">
+          <Button
+            icon={PenLine}
+            disabled={!online}
+            onPress={() => write(again.networks, again.ask)}
+            testID="socialcontent-write-again"
+          >
+            {W.calendar.writeAgain}
+          </Button>
+          <Button
+            variant="secondary"
+            onPress={() => setStage({ kind: 'ask' })}
+            testID="socialcontent-write-change"
+          >
+            {W.calendar.writeChange}
+          </Button>
+        </View>
+      </View>
+    );
+  } else {
+    content = (
       <View className="mt-4 gap-4">
         <View className="gap-2">
           <Text className="text-[13.5px] font-medium">{W.calendar.writeNetwork}</Text>
@@ -1010,10 +1283,27 @@ function WriteSheet({
             />
           </View>
         ) : null}
-        <Button icon={PenLine} disabled={!ready} onPress={go} testID="socialcontent-write-go">
+        <Button
+          icon={PenLine}
+          disabled={!ready}
+          onPress={() => write(picked, how === 'mine' ? about.trim() : null)}
+          testID="socialcontent-write-go"
+        >
           {W.calendar.writeGo(picked.length)}
         </Button>
       </View>
+    );
+  }
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      onClosed={closed}
+      title={W.calendar.write}
+      description={stage.kind === 'ask' ? W.calendar.writeAsk : undefined}
+      testID="socialcontent-write-sheet"
+    >
+      {content}
     </Sheet>
   );
 }

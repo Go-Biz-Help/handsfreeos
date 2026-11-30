@@ -802,7 +802,7 @@ function KindSheet({
       title={P.pickKind}
       testID="ai-setup-kind-sheet"
     >
-      <View className="mt-3 gap-2" style={keyboard ? { paddingBottom: keyboard } : undefined}>
+      <View className="mt-3 gap-2">
         <Input
           value={query}
           onChangeText={setQuery}
@@ -941,7 +941,7 @@ export function ChoiceField<T extends string | number>({
         title={sheetTitle}
         testID={`${testID}-sheet`}
       >
-        <View className="mt-3 gap-2" style={keyboard ? { paddingBottom: keyboard } : undefined}>
+        <View className="mt-3 gap-2">
           {search ? (
             <Input
               value={query}

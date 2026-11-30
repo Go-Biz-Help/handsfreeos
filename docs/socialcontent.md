@@ -213,8 +213,15 @@ Part 8 (decisions 13 to 20). The business's own posts, written by the AI from th
   Instagram always with a picture) and goes on that network's next open day. One that fails is named in the answer
   (`missed`) while the others are kept. AI on its own is planned the way Fill the calendar plans each post
   (`planWrites` for one place): the kind the weekly mix needs next, a waiting idea of that kind or the next line from
-  the lists, and the next look, so it's the same for every network picked. One post opens once written; several
-  show on their days.
+  the lists, and the next look, so it's the same for every network picked. On the web, one post opens once
+  written; several show on their days. The answer also lists each post written (`posts`: its network, title,
+  `postAt`, and `ownPhoto` when it waits for the person's own photo, so no picture is made for it).
+- **The phone's Write a post sheet says how it went** (the owner, 30 Nov: they pressed Write post, saw nothing, and
+  pressed it again, writing 8 posts on one day). Pressed, the sheet stays up: Writing N posts… with a spinner and
+  about how long. Written, it lists each post with its network, day and time, and Needs your photo where that's so,
+  says which day they're on, offers Try again for any network the AI missed, and See them on the Calendar opens
+  their week. Refused, it says why, with Try again and the choices kept. Closed while it writes, the writing carries
+  on, the Calendar's Write a post button spins (still pressable, to see how it goes) and a message says how it went.
 - **Fill on its own** (the owner, 11 Nov): a switch on the Calendar (web and phone) and in Settings → Posting, on
   until an owner or admin turns it off (`settings.auto_fill`, from `20261027025800_socialcontent_auto_fill.sql`).
   Off, a fill under way stops before its next post, the weekly top-up writes nothing and isn't queued again, and
