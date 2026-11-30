@@ -332,6 +332,13 @@ export const BusinessProfile = z
       .max(2000, 'Keep how customers agree under 2,000 characters.'),
     monthlyVolume: z.enum(['under_1000', '1000_10000', '10000_100000', 'over_100000']),
     /**
+     * A local number's plan (core's TEXTING_PLANS): Low volume ($1.50 a month, about 6,000 texts a day) or Standard
+     * ($10 a month and the carriers' $41.50 check, limits by score). Optional because older clients and
+     * registrations sent before 30 Nov 2026 don't say; `registration.submit` stores the one it sent
+     * (core's `textingPlanFor`). Toll-free numbers have no plan.
+     */
+    textingPlan: z.enum(['low_volume', 'standard']).optional(),
+    /**
      * How the business collects consent, as the wizard settled it. Optional because registrations
      * submitted before the wizard existed have no answer, and a stored submission is never rewritten.
      */

@@ -67937,6 +67937,8 @@ export interface operations {
                         termsPageUrl?: string | null;
                         termsUrl?: string | null;
                         /** @enum {string} */
+                        textingPlan?: "low_volume" | "standard";
+                        /** @enum {string} */
                         useCase: "customer_care" | "mixed" | "marketing";
                         /** Format: uri */
                         website: string;
@@ -68124,6 +68126,8 @@ export interface operations {
                         sensitiveTopics?: ("lending" | "debt" | "lead_selling" | "cannabis" | "gambling" | "alcohol" | "tobacco" | "firearms")[];
                         termsPageUrl?: string | null;
                         termsUrl?: string | null;
+                        /** @enum {string} */
+                        textingPlan?: "low_volume" | "standard";
                         /** @enum {string} */
                         useCase: "customer_care" | "mixed" | "marketing";
                         /** Format: uri */
@@ -101364,6 +101368,7 @@ export interface operations {
                             on: boolean;
                         } | null;
                         textingFees: {
+                            campaignPlan: ("low_volume" | "standard") | null;
                             card: boolean;
                             due: {
                                 amountCents: number;
@@ -101401,6 +101406,7 @@ export interface operations {
                             } | null;
                             monthlyCents: number | null;
                             paidFor: {
+                                brandLowVolume: boolean;
                                 brandPaid: boolean;
                                 brandSent: boolean;
                                 campaignCovered: boolean;

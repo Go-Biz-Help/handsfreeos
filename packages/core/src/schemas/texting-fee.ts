@@ -42,7 +42,7 @@ export const TextingFeesOut = z.object({
   card: z.boolean(),
   /** The campaign's month, when the business is charged one. */
   monthlyCents: z.int().nullable(),
-  /** What is already sent or paid for: with the volume a person picks, what sending now costs (textingFeeLines). */
+  /** What is already sent or paid for: with the plan a person picks, what sending now costs (textingFeeLines). */
   paidFor: z.object({
     brandSent: z.boolean(),
     brandPaid: z.boolean(),
@@ -50,7 +50,11 @@ export const TextingFeesOut = z.object({
     campaignCovered: z.boolean(),
     /** HandsFreeOS's own business: never charged, so sending costs nothing. */
     ours: z.boolean(),
+    /** The brand reached the carriers without their check, so Standard keeps low-volume limits until it's vetted. */
+    brandLowVolume: z.boolean(),
   }),
+  /** The plan the newest campaign was sent on (Low volume or Standard), once there is one. */
+  campaignPlan: z.enum(['low_volume', 'standard']).nullable(),
 });
 export type TextingFeesOut = z.infer<typeof TextingFeesOut>;
 

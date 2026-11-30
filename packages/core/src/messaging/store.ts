@@ -17,6 +17,7 @@ import { hasPhone, mainPhoneFirst } from '../crm/matching';
 import { HfosError } from '../errors';
 import type { CommandContext } from '../kernel/types';
 import { numberTypeOf } from './number-import';
+import { brandWentLowVolume } from '../money/texting-fees';
 import {
   storedTelephonySettings,
   type TelephonySettings,
@@ -683,6 +684,7 @@ export async function textingFeesPaidFor(tx: Tx, workspaceId: string) {
   return {
     ours: await isOurOwnBusiness(tx, workspaceId),
     brandSent: !!brand?.providerSid,
+    brandLowVolume: !!brand?.providerSid && brandWentLowVolume(brand.submission),
     brandPaid: paid('brand'),
     vettingPaid: paid('secondary_vetting'),
     campaignCovered:

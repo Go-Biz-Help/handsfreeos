@@ -910,11 +910,18 @@
       "by": "fill_in_carrier_registration useCase"
     },
     {
-      "path": "Texting → Registration → About → Roughly how many texts",
+      "path": "Texting → Registration → About → Roughly how many texts (toll-free numbers)",
       "kind": "do",
       "file": "apps/web/src/components/settings/a2p-wizard.tsx:1901",
       "covered": "yes",
       "by": "fill_in_carrier_registration volume"
+    },
+    {
+      "path": "Texting → Registration → About → How much will you text? (Low volume or Standard, local numbers)",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/texting-plan-choice.tsx:76",
+      "covered": "yes",
+      "by": "fill_in_carrier_registration plan (low_volume or standard, with each plan's price and limits in its description)"
     },
     {
       "path": "Texting → Registration → About → topics carriers treat differently, None of these",

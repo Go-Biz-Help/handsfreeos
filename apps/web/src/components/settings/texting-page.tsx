@@ -1,11 +1,14 @@
 'use client';
 import {
+  campaignMonthLine,
   guidedSetupSavedWhen,
   money,
   ownSiteBoxText,
   PHONE_SETUP_WORDS,
   sendsOffers,
+  TEXTING_PLANS,
   type BusinessAddress,
+  type TextingPlan,
 } from '@hfos/core';
 import {
   Check,
@@ -1878,7 +1881,9 @@ function SubmissionSheet({
     messageSamples?: string[];
     useCase?: string;
     monthlyVolume?: string;
+    textingPlan?: TextingPlan;
   };
+  const plan = b.textingPlan ? TEXTING_PLANS[b.textingPlan] : null;
   const rows: [string, ReactNode][] = [
     ['Legal name', b.legalName],
     ['Business type', label(BUSINESS_TYPES, b.businessType)],
@@ -1901,7 +1906,10 @@ function SubmissionSheet({
         .join(' · '),
     ],
     ['Texts about', label(USE_CASES, b.useCase)],
-    ['Texts a month', label(VOLUMES, b.monthlyVolume)],
+    // A local number sent since 30 Nov 2026 has a plan; older ones and toll-free numbers say their volume.
+    plan
+      ? ['Plan', `${plan.name}, ${money(campaignMonthLine(plan.key).cents)} a month`]
+      : ['Texts a month', label(VOLUMES, b.monthlyVolume)],
     ['How customers agree', b.optInDescription],
     [
       'Example texts',

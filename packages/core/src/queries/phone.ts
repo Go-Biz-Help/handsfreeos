@@ -18,7 +18,7 @@ import {
   unsettledTextingFee,
   workspaceMessaging,
 } from '../messaging/store';
-import { TEXTING_CAMPAIGN_MONTH_CENTS } from '../money/texting-fees';
+import { campaignMonthLine, registeredCampaignPlan } from '../money/texting-fees';
 import { PhoneSetupStatusInput, PhoneSetupStatusOutput } from '../schemas/telephony';
 import { scopeCan } from '../kernel/execute';
 
@@ -43,7 +43,7 @@ const feeOut = (f: FeeRow) => ({
 async function textingFeesOf(
   tx: Parameters<typeof unsettledTextingFee>[0],
   workspaceId: string,
-  regs: readonly { kind: string; status: string }[],
+  regs: readonly { kind: string; status: string; submission: unknown }[],
 ) {
   const due = await unsettledTextingFee(tx, workspaceId, 'registration');
   const month = await unsettledTextingFee(tx, workspaceId, 'month');
@@ -59,12 +59,17 @@ async function textingFeesOf(
     )
     .limit(1);
   const campaign = latestByKind(regs).get('a2p_campaign');
+  const campaignPlan = campaign ? registeredCampaignPlan(campaign.submission) : null;
   return {
     due: due ? feeOut(due) : null,
     month: month ? feeOut(month) : null,
     card: !!kept,
-    monthlyCents: kept && campaign?.status === 'approved' ? TEXTING_CAMPAIGN_MONTH_CENTS : null,
+    monthlyCents:
+      kept && campaign?.status === 'approved' && campaignPlan
+        ? campaignMonthLine(campaignPlan).cents
+        : null,
     paidFor: await textingFeesPaidFor(tx, workspaceId),
+    campaignPlan,
   };
 }
 
