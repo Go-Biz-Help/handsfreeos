@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import {
   addDays,
   DEFAULT_FOLLOW_UP_LADDER,
+  DEFAULT_FOLLOW_UP_REPEATS,
   executeCommand,
   leadCreate,
   localDateOf,
@@ -219,14 +220,14 @@ describe('follow-up nudges', () => {
   }
 
   it('follows up on the ladder, counted from the message they didn’t answer, until it runs out', async () => {
-    // A short ladder so the test can walk it: 4 hours, day 1, then one monthly.
+    // A short ladder so the test can walk it: 4 hours, day 1, then one a month for a month.
     await saveTeammate(w, {
       followUp: {
         ladder: [
           { after: 4, unit: 'hours' },
           { after: 1, unit: 'days' },
         ],
-        monthlyForMonths: 1,
+        repeats: [{ every: { n: 1, unit: 'months' }, for: { n: 1, unit: 'months' } }],
       },
     });
     try {
@@ -258,7 +259,10 @@ describe('follow-up nudges', () => {
       expect((await jobRow(key))?.status).toBe('done');
     } finally {
       await saveTeammate(w, {
-        followUp: { ladder: [...DEFAULT_FOLLOW_UP_LADDER], monthlyForMonths: 6 },
+        followUp: {
+          ladder: [...DEFAULT_FOLLOW_UP_LADDER],
+          repeats: [...DEFAULT_FOLLOW_UP_REPEATS],
+        },
       });
     }
   });

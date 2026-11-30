@@ -5,8 +5,8 @@
  */
 import {
   ADDON_CATALOG,
-  followUpLadderWords,
   followUpScheduleMinutes,
+  followUpScheduleWords,
   newLeadWaitWords,
   formatHours,
   TEAMMATE_LABEL_NAMES,
@@ -309,13 +309,7 @@ export function describeTeammate(config: TeammateConfig, catalogs: TeammateCatal
     );
   }
   if (config.followUp.enabled)
-    out.push(
-      `Follows up when a customer goes quiet: ${followUpLadderWords(config.followUp.ladder)}${
-        config.followUp.monthlyForMonths
-          ? `, then monthly for ${plural(config.followUp.monthlyForMonths, 'month', 'months')}`
-          : ''
-      }.`,
-    );
+    out.push(`Follows up when a customer goes quiet: ${followUpScheduleWords(config.followUp)}.`);
   out.push(
     `Says it’s an AI ${config.identity.disclosure === 'first_message' ? 'in its first message' : 'when asked'}. Never claims to be a person.`,
   );
