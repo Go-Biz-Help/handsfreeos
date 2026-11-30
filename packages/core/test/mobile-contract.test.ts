@@ -50,6 +50,8 @@ const ONLINE_COMMANDS = [
   'call.connect_me',
   'call.cancel_connect',
   'user_phone.start_verification',
+  // Settings → Where calls ring for you (30 Nov 2026): your own computer and cell, with signal.
+  'call_rings.set',
   'account.delete',
   'assistant.consent',
   'push_device.register',

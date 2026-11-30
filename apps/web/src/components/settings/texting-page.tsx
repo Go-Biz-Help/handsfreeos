@@ -8,6 +8,7 @@ import {
   sendsOffers,
   TEXTING_PLANS,
   type BusinessAddress,
+  type CallRings,
   type TextingPlan,
 } from '@hfos/core';
 import {
@@ -25,6 +26,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Callout } from '@/components/crm/chips';
+import { CallRingsSection } from '@/components/settings/call-rings-section';
 import { InboxVisibilityCard } from '@/components/settings/inbox-visibility-card';
 import { NumbersCard, type Ringable } from '@/components/settings/numbers-card';
 import { A2pWizard, CopyButton, type HostedSurfaces } from '@/components/settings/a2p-wizard';
@@ -56,6 +58,7 @@ import { RadioCard } from '@/components/ui/radio-card';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type {
+  CellPhone,
   PhoneNumberInfo,
   PhoneSetupStatus,
   RegistrationInfo,
@@ -103,6 +106,7 @@ export function TextingPage({
   businessAddress = null,
   status,
   me,
+  rings = null,
   people,
   ports,
   portsFromMigration,
@@ -127,6 +131,11 @@ export function TextingPage({
   businessAddress?: BusinessAddress | null;
   status: Status;
   me: { fullName: string; email: string };
+  /**
+   * Where calls ring for this person (call_rings.set, 30 Nov 2026), shown first once the number works; and who they are
+   * in the number's team list. Left out (the setup wizard's number step), neither shows.
+   */
+  rings?: { userId: string; initial: CallRings; cell: CellPhone | null } | null;
   /** Everyone who works the inbox, for choosing who a number rings (M17). */
   people: Ringable[];
   /** Numbers being brought from another carrier, newest first (M17). */
@@ -433,11 +442,23 @@ export function TextingPage({
       <div className="flex flex-col gap-5">
         {importsCard}
         {migratedCallout}
+        {rings && !setup ? (
+          <Card className="max-w-[820px] p-5 md:p-6" data-testid="texting-call-rings">
+            <CallRingsSection
+              workspaceId={workspaceId}
+              businessName={businessName}
+              initial={rings.initial}
+              cell={rings.cell}
+              cellHref={`/app/w/${workspaceId}/settings#my-cell`}
+            />
+          </Card>
+        ) : null}
         <PhoneCard
           workspaceId={workspaceId}
           businessName={businessName}
           status={status}
           number={working}
+          me={rings?.userId ?? null}
           contactPhone={String(
             (submission?.['contact'] as { phone?: string } | undefined)?.phone ?? '',
           )}

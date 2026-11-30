@@ -2092,6 +2092,25 @@
         "required": ["workspaceId", "itemId"]
       }
     },
+    "call_rings.set": {
+      "offline": "online",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "computer": {
+            "type": "boolean"
+          },
+          "cell": {
+            "type": "boolean"
+          }
+        },
+        "required": ["workspaceId"]
+      }
+    },
     "call.cancel_connect": {
       "offline": "online",
       "input": {

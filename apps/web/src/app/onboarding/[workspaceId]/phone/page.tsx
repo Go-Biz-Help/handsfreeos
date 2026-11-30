@@ -61,6 +61,7 @@ export default async function PhoneSetupPage({
       done={query['done'] === '1'}
       nextFor={nextFor}
       myCell={cell}
+      me={me.user.id}
     />
   );
 }

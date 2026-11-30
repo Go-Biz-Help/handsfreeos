@@ -1,16 +1,16 @@
 {
   "area": "settings-channels",
   "title": "Settings: texting, email, website chat, Facebook and Instagram, templates and lead intake",
-  "checkedOn": "2026-11-29",
+  "checkedOn": "2026-11-30",
   "files": {
-    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "4f114178dc72",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "63a4fdb4c276",
     "apps/mobile/src/app/app/w/[workspaceId]/chat-setup.tsx": "4a2af3014be3",
     "apps/mobile/src/app/app/w/[workspaceId]/facebook-setup.tsx": "6a21e9c79859",
-    "apps/mobile/src/app/app/w/[workspaceId]/phone-setup.tsx": "71dd2300c14b",
+    "apps/mobile/src/app/app/w/[workspaceId]/phone-setup.tsx": "4a386aaa6e17",
     "apps/mobile/src/components/chat-setup/guided-flow.tsx": "79c8e8160836",
     "apps/mobile/src/components/facebook-setup/guided-flow.tsx": "8891842b3961",
-    "apps/mobile/src/components/phone-setup/editors.tsx": "bdb1b3374f95",
-    "apps/mobile/src/components/phone-setup/guided-flow.tsx": "9f9126e487ad",
+    "apps/mobile/src/components/phone-setup/editors.tsx": "e30ef652689e",
+    "apps/mobile/src/components/phone-setup/guided-flow.tsx": "c9266587b344",
     "apps/mobile/src/components/phone-setup/number-picker.tsx": "bf53e3c04b02",
     "apps/web/src/app/app/oauth/finish/page.tsx": "32b5c89b1bb7",
     "apps/web/src/app/app/w/[workspaceId]/settings/email/page.tsx": "4c92cfcca856",
@@ -21,15 +21,15 @@
     "apps/web/src/app/app/w/[workspaceId]/settings/website-chat/page.tsx": "b09994efe770",
     "apps/web/src/app/onboarding/[workspaceId]/chat/page.tsx": "bc80c1f7bddb",
     "apps/web/src/app/onboarding/[workspaceId]/facebook/page.tsx": "58d14f95e4b3",
-    "apps/web/src/app/onboarding/[workspaceId]/phone/page.tsx": "12d793e8b905",
+    "apps/web/src/app/onboarding/[workspaceId]/phone/page.tsx": "db37b4f1b948",
     "apps/web/src/app/onboarding/[workspaceId]/texting/page.tsx": "83bf6bc1b4cb",
     "apps/web/src/components/chat-setup/chat-setup-flow.tsx": "84f9cbb5ffd8",
     "apps/web/src/components/facebook-setup/facebook-setup-flow.tsx": "f286e3d815b7",
     "apps/web/src/components/guided-setup/frame.tsx": "385fcee057e5",
     "apps/web/src/components/look/look-editor.tsx": "dea820065614",
-    "apps/web/src/components/phone-setup/editors.tsx": "c0db79a68415",
+    "apps/web/src/components/phone-setup/editors.tsx": "e51ce07440b7",
     "apps/web/src/components/phone-setup/number-picker.tsx": "0c548fbb78a8",
-    "apps/web/src/components/phone-setup/phone-setup-flow.tsx": "106bea7818f8",
+    "apps/web/src/components/phone-setup/phone-setup-flow.tsx": "a9b316019acb",
     "apps/web/src/components/settings/a2p-wizard.tsx": "45ac1acabcce",
     "apps/web/src/components/settings/chat-design.tsx": "160cb091cb88",
     "apps/web/src/components/settings/chat-install.tsx": "000b8ddf3f39",
@@ -45,7 +45,7 @@
     "apps/web/src/components/settings/number-import.tsx": "c09a55fe0fe4",
     "apps/web/src/components/settings/numbers-card.tsx": "740b4e41ee09",
     "apps/web/src/components/settings/phone-account-card.tsx": "c452df556a06",
-    "apps/web/src/components/settings/phone-card.tsx": "81b49c2ee88d",
+    "apps/web/src/components/settings/phone-card.tsx": "709f3add25b2",
     "apps/web/src/components/settings/port-letter.tsx": "e91925f63ea4",
     "apps/web/src/components/settings/port-step.tsx": "ef0d80282285",
     "apps/web/src/components/settings/rcs-card.tsx": "2ca7ca3b9b22",
@@ -53,7 +53,7 @@
     "apps/web/src/components/settings/site-check-help.tsx": "5a3069cc8238",
     "apps/web/src/components/settings/templates-editor.tsx": "331baf537fed",
     "apps/web/src/components/settings/test-text-dialog.tsx": "7bce9b29ee3c",
-    "apps/web/src/components/settings/texting-page.tsx": "1237130309aa",
+    "apps/web/src/components/settings/texting-page.tsx": "6519f792ecae",
     "apps/web/src/components/settings/web-person.tsx": "3e1b03dad5dc",
     "apps/web/src/components/settings/website-chat-overview.tsx": "5fb5d1cfdc6a",
     "apps/web/src/components/settings/website-chat-page.tsx": "bbf3a4ed8fa2",
@@ -3766,16 +3766,30 @@
       "by": "do_phone_setup_save with phoneNumberId and ring holding the same phones"
     },
     {
-      "path": "Texting → What rings (the setup’s question, and Change) → HandsFreeOS on a computer, Always on (the phone app doesn’t ring for calls)",
+      "path": "Texting → Where calls ring for you (top, once the number works): the same card as Settings → Account’s",
       "kind": "see",
-      "file": "apps/web/src/components/phone-setup/editors.tsx:242",
+      "file": "apps/web/src/components/settings/texting-page.tsx:446",
       "covered": "yes",
-      "by": "get_settings texting routing"
+      "by": "get_settings my_account whereCallsRing; do_call_rings_set"
     },
     {
-      "path": "Texting → What rings → A cell phone or desk phone, Best",
+      "path": "Texting → What rings (the setup’s question, and Change) → Your team, Always on: each person with Computer and Cell, (you), Hasn’t picked yet (the phone app doesn’t ring for calls yet)",
+      "kind": "see",
+      "file": "apps/web/src/components/phone-setup/editors.tsx:286",
+      "covered": "yes",
+      "by": "get_settings texting team (each person’s computer, cell and picked)"
+    },
+    {
+      "path": "Texting → What rings → Your team → Change yours (your own row)",
       "kind": "do",
-      "file": "apps/web/src/components/phone-setup/editors.tsx:116",
+      "file": "apps/web/src/components/phone-setup/editors.tsx:328",
+      "covered": "yes",
+      "by": "do_call_rings_set computer, cell (only the person asking)"
+    },
+    {
+      "path": "Texting → What rings → Other phones, Best while nobody’s own cell rings",
+      "kind": "do",
+      "file": "apps/web/src/components/phone-setup/editors.tsx:126",
       "covered": "yes",
       "by": "do_phone_setup_save ring.forwarding; or update_texting_settings ringPhones"
     },
@@ -4473,14 +4487,14 @@
       "by": "a build of the app without the worker address; the person’s own phone"
     },
     {
-      "path": "Phone → Guided phone number setup (from Getting started) → What rings → HandsFreeOS on a computer, Always on (the phone app doesn’t ring for calls)",
+      "path": "Phone → Guided phone number setup (from Getting started) → What rings → Your team, Always on: each person with Computer and Cell, (you), Hasn’t picked yet, Change yours",
       "kind": "see",
       "file": "apps/mobile/src/components/phone-setup/editors.tsx:205",
       "covered": "yes",
       "by": "get_settings texting routing"
     },
     {
-      "path": "Phone → Guided phone number setup (from Getting started, or ?next=1 once the number is bought) → What rings → A cell phone or desk phone",
+      "path": "Phone → Guided phone number setup (from Getting started, or ?next=1 once the number is bought) → What rings → Other phones",
       "kind": "do",
       "file": "apps/mobile/src/components/phone-setup/editors.tsx:99",
       "covered": "yes",
