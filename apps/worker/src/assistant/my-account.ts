@@ -9,6 +9,7 @@
  * (`managesAnAgency`), as the web's Account page and the phone's Notifications decide it.
  */
 import {
+  appVersionRings,
   APPEARANCE_LABELS,
   callRingsOf,
   callRingsShort,
@@ -18,6 +19,7 @@ import {
   MY_CELL_WORDS,
   notificationStates,
   ROLE_LABELS,
+  type CallRings,
   type WorkspaceRole,
 } from '@hfos/core/server';
 import type { Db } from '@hfos/db/client';
@@ -41,7 +43,7 @@ interface MeRead {
 /** call_rings.get, as far as this reads it. */
 interface CallRingsRead {
   person: { name: string; yours: boolean };
-  rings: { computer: boolean; cell: boolean };
+  rings: CallRings;
 }
 
 /** Where the phone keeps its own look, which HandsFreeOS can't see or change. */
@@ -103,10 +105,10 @@ export async function meRead(v: unknown, db: Db, ctx: ToolContext): Promise<unkn
       ...(owners
         ? {
             whose: owners,
-            note: `${owners}’s, the owner of this business: you’re working in it as its owner, so its Where calls ring for you box shows ${owners}’s picks, and do_call_rings_set changes them for ${owners} (computer, cell). Only ${owners} can add or confirm their cell. Everything on rings at the same time; the number’s own Other phones ring as well.`,
+            note: `${owners}’s, the owner of this business: you’re working in it as its owner, so its Where calls ring for you box shows ${owners}’s picks, and do_call_rings_set changes them for ${owners} (computer, app, cell). Only ${owners} can add or confirm their cell, and sign in to the app on their phones. Everything on rings at the same time; the number’s own Other phones ring as well.`,
           }
         : {
-            note: 'Just theirs, for this business. do_call_rings_set changes it (computer, cell); their cell must be confirmed under My cell phone first. Everything on rings at the same time; the number’s own Other phones ring as well.',
+            note: 'Just theirs, for this business. do_call_rings_set changes it (computer, app, cell): app rings the HandsFreeOS app on their phones like a normal call (app 1.0.1 and later, once it’s signed in and calls are turned on there); their cell must be confirmed under My cell phone first. Everything on rings at the same time; the number’s own Other phones ring as well.',
           }),
     },
     ...(sideMenu ? { sideMenu } : {}),
@@ -151,18 +153,33 @@ export function myCellRead(v: unknown, ctx: ToolContext): unknown {
   };
 }
 
-/** The phones their alerts go to, as Settings → Account counts them: none means phone alerts reach nobody. */
+/**
+ * The phones their alerts go to, as Settings → Account counts them: none means phone alerts reach nobody. Each says
+ * whether it can ring for customers' calls (the app, 1.0.1 and later), as Where calls ring for you names them.
+ */
 export function phonesRead(v: unknown): unknown {
   const devices =
-    (v as { devices?: { platform: string; deviceName: string | null; lastSeenAt: string }[] })
-      ?.devices ?? [];
+    (
+      v as {
+        devices?: {
+          platform: string;
+          deviceName: string | null;
+          appVersion?: string;
+          lastSeenAt: string;
+        }[];
+      }
+    )?.devices ?? [];
   if (!devices.length)
     return {
       phones: [],
       note: 'No phone gets their alerts yet: they sign in on the HandsFreeOS phone app and allow notifications there (More, then Settings, then Notifications: This phone).',
     };
   return {
-    phones: devices.map((d) => ({ phone: d.deviceName ?? d.platform, lastSeenAt: d.lastSeenAt })),
+    phones: devices.map((d) => ({
+      phone: d.deviceName ?? d.platform,
+      lastSeenAt: d.lastSeenAt,
+      canRingForCalls: appVersionRings(d.appVersion ?? '0'),
+    })),
   };
 }
 

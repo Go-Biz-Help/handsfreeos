@@ -1,4 +1,4 @@
-import { can, managesAnAgency, pushSwitchesOf } from '@hfos/core';
+import { can, managesAnAgency, pushSwitchesOf, ringingPhoneNames } from '@hfos/core';
 import type { Metadata } from 'next';
 import { DeleteAccount } from '@/components/account/delete-account';
 import { AboutYouSection } from '@/components/settings/about-you-section';
@@ -156,6 +156,7 @@ export default async function SettingsPage({
               businessName={current.name}
               box={callRings}
               cellHref="#my-cell"
+              phones={callRings.person.yours ? ringingPhoneNames(devices.devices) : null}
             />
           </Card>
         ) : null}

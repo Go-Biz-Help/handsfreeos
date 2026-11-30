@@ -40,7 +40,7 @@ import { processors } from '../src/processors/index';
 import { jobs } from '../src/scheduled';
 import { FAKE_AUTH_TOKEN, FAKE_VOICE_KEY_SECRET, fakeSid } from '../src/telephony/fake';
 import { twilioSignature } from '../src/telephony/signature';
-import { identityOf } from '../src/telephony/voice';
+import { appIdentityOf, identityOf } from '../src/telephony/voice';
 import { TEST_PUBLIC_URL, testServices, type TestServices } from './helpers';
 
 const env = testEnv();
@@ -338,6 +338,60 @@ describe('browser calling', () => {
     }
   });
 
+  it('signs the phone app up under its own identity, with the push key that wakes the phone', async () => {
+    const ask = async (app0: { platform: 'ios' | 'android'; sandbox?: boolean }) =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/telephony/voice-token',
+        payload: { workspaceId, app: app0 },
+        headers: { authorization: `Bearer ${await signInTestUser(member)}` },
+      });
+    const claimsOf = (token: string) =>
+      JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString()) as {
+        grants: { identity: string; voice: { push_credential_sid?: string } };
+      };
+    const iphone = await ask({ platform: 'ios' });
+    expect(iphone.statusCode).toBe(200);
+    const got = iphone.json() as { token: string; identity: string; rings: boolean };
+    // Its own identity, so the app can ring without the browser; and nothing rings it until they turn it on.
+    expect(got.identity).toBe(appIdentityOf(member.id));
+    expect(got.rings).toBe(false);
+    const apn = s.telephony.appPushCredentials.get(`${accountSid}:apn`);
+    expect(apn).toMatch(/^CRfake/);
+    expect(claimsOf(got.token).grants).toMatchObject({
+      identity: appIdentityOf(member.id),
+      voice: { push_credential_sid: apn },
+    });
+    // The same key again, made once; a development build and Android get their own.
+    expect(claimsOf((await ask({ platform: 'ios' })).json().token).grants.voice).toMatchObject({
+      push_credential_sid: apn,
+    });
+    const sandbox = claimsOf((await ask({ platform: 'ios', sandbox: true })).json().token);
+    expect(sandbox.grants.voice.push_credential_sid).toBe(
+      s.telephony.appPushCredentials.get(`${accountSid}:apn_sandbox`),
+    );
+    expect(sandbox.grants.voice.push_credential_sid).not.toBe(apn);
+    // A browser's token carries no push key.
+    const browser = await app.inject({
+      method: 'POST',
+      url: '/v1/telephony/voice-token',
+      payload: { workspaceId },
+      headers: { authorization: `Bearer ${await signInTestUser(member)}` },
+    });
+    expect(claimsOf(browser.json().token).grants.voice.push_credential_sid).toBeUndefined();
+
+    // Without HandsFreeOS's Android key, an Android phone hears why, and who can fix it.
+    s.telephony.setAppPushKey('fcm', false);
+    try {
+      const android = await ask({ platform: 'android' });
+      expect(android.statusCode).toBe(409);
+      expect(android.json()).toMatchObject({ error: { rule: 'app_calls_not_set_up' } });
+      expect(android.json().error.message).toContain('Android phones');
+    } finally {
+      s.telephony.setAppPushKey('fcm', true);
+    }
+  });
+
   it('makes a new calling key when the old one was deleted in Twilio, and signs with that', async () => {
     const accountRow = async () =>
       (
@@ -609,7 +663,7 @@ describe('a customer calls', () => {
       admin(),
       sql`insert into app.user_phones (user_id, e164, verified_at) values (${member.id}, ${memberCell}, now())`,
     );
-    const pick = (rings: { computer?: boolean; cell?: boolean }) =>
+    const pick = (rings: { computer?: boolean; app?: boolean; cell?: boolean }) =>
       executeCommand(api(), callRingsSet, { workspaceId, ...rings }, actor(member), meta());
     try {
       await pick({ computer: false, cell: true });
@@ -636,8 +690,25 @@ describe('a customer calls', () => {
       // A cell the person calls from is never rung for their own call.
       const own = await ringIn(fakeSid('CA'), memberCell);
       expect(own).not.toContain(`>${memberCell}</Number>`);
+
+      // Turning the app on rings it under its own identity, beside their cell, and the app's call screen gets a name.
+      await pick({ app: true });
+      const withApp = await ringIn(fakeSid('CA'));
+      expect(withApp).toContain(`<Identity>${appIdentityOf(member.id)}</Identity>`);
+      expect(withApp).not.toContain(`<Identity>${identityOf(member.id)}</Identity>`);
+      expect(withApp).toContain(`>${memberCell}</Number>`);
+      expect(withApp).toMatch(/<Parameter name="displayName" value="[^"]+"\/>/);
+      // The owner's browser and the member's app are two people ringing, not three.
+      expect(withApp).toContain('<Parameter name="teammates" value="2"/>');
+      const appToken = await app.inject({
+        method: 'POST',
+        url: '/v1/telephony/voice-token',
+        payload: { workspaceId, app: { platform: 'ios' } },
+        headers: { authorization: `Bearer ${await signInTestUser(member)}` },
+      });
+      expect((appToken.json() as { rings: boolean }).rings).toBe(true);
     } finally {
-      await pick({ computer: true, cell: false });
+      await pick({ computer: true, app: false, cell: false });
       await rows(admin(), sql`delete from app.user_phones where user_id = ${member.id}`);
     }
   });

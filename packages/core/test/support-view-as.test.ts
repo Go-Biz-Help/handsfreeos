@@ -429,17 +429,29 @@ describe('the founder', () => {
       human(founder),
       meta(),
     );
-    expect(output).toEqual({ rings: { computer: false, cell: false }, changed: true });
+    expect(output).toEqual({ rings: { computer: false, app: false, cell: false }, changed: true });
+    // The app's switch is the owner's too, and changing one switch keeps the others.
+    const app = await executeCommand(
+      api(),
+      callRingsSet,
+      { workspaceId, app: true },
+      human(founder),
+      meta(),
+    );
+    expect(app.output).toEqual({
+      rings: { computer: false, app: true, cell: false },
+      changed: true,
+    });
     const [saved] = await admin().execute<{ theirs: unknown; mine: unknown }>(
       sql`select (select settings -> 'calls' -> ${workspaceId}::text from app.users where id = ${owner.id}) as theirs,
                  (select settings -> 'calls' from app.users where id = ${founder.id}) as mine`,
     );
-    expect(saved).toEqual({ theirs: { computer: false, cell: false }, mine: null });
+    expect(saved).toEqual({ theirs: { computer: false, app: true, cell: false }, mine: null });
     // The owner sees it as their own pick.
     const theirs = await executeQuery(api(), callRingsGet, { workspaceId }, human(owner), meta());
     expect(theirs).toMatchObject({
       person: { userId: owner.id, yours: true },
-      rings: { computer: false, cell: false },
+      rings: { computer: false, app: true, cell: false },
       picked: true,
     });
     // The number's What rings: the owner is "you" there, and the founder isn't listed.
@@ -456,7 +468,7 @@ describe('the founder', () => {
       sql`select count(*)::int as n from app.events
           where event_type = 'call_rings.changed' and entity_id = ${owner.id} and actor_id = ${founder.id}`,
     );
-    expect(changed?.n).toBe(1);
+    expect(changed?.n).toBe(2);
   });
 
   it('is not on its team, and holds nothing in it', async () => {

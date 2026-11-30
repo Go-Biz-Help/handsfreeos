@@ -11,7 +11,7 @@ import { CallRingsGetInput, CallRingsGetOutput } from '../schemas/user-phone';
 export const callRingsGet = defineQuery({
   name: 'call_rings.get',
   description:
-    'Where customer calls to this business ring for you: HandsFreeOS on a computer, your own cell, or both, and your cell with whether it’s confirmed. The founder working in a customer’s business sees its owner’s.',
+    'Where customer calls to this business ring for you: HandsFreeOS on a computer, the HandsFreeOS app on your phones, your own cell, or any mix, and your cell with whether it’s confirmed. The founder working in a customer’s business sees its owner’s.',
   input: CallRingsGetInput,
   output: CallRingsGetOutput,
   permission: 'inbox.use',
@@ -21,7 +21,7 @@ export const callRingsGet = defineQuery({
     const p = await callsPersonOf(ctx.tx, input.workspaceId, me);
     return {
       person: { userId: p.userId, name: p.name, yours: p.yours },
-      rings: { computer: p.rings.computer, cell: p.rings.cell },
+      rings: { computer: p.rings.computer, app: p.rings.app, cell: p.rings.cell },
       picked: p.picked,
       cell: p.cell,
     };

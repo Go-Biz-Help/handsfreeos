@@ -126,7 +126,7 @@ export const timelineFormatAt: FormatAt = (iso, timeZone) => {
 export function describeTimeline(
   e: TimelineEntry,
   recordType: 'person' | 'company' | 'lead' | 'custom_record',
-  /** Who is reading, for "you answered in the browser". */
+  /** Who is reading, for "you answered in HandsFreeOS". */
   viewerId?: string,
   /** The workspace's zone, for appointment times. */
   timeZone?: string,
@@ -359,8 +359,8 @@ function describeCall(e: TimelineEntry, viewerId?: string): string {
           : e.meta.answeredVia === 'ai'
             ? 'the AI teammate answered'
             : viewerId && e.meta.answeredByUserId === viewerId
-              ? 'you answered in the browser'
-              : 'answered in the browser';
+              ? 'you answered in HandsFreeOS'
+              : 'answered in HandsFreeOS';
       return `called · ${callClock(num(e.meta.durationSeconds))} · ${how}`;
     }
     default:

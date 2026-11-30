@@ -1,3 +1,4 @@
+import { createPrivateKey } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { LOCAL_WEBHOOK_PASSWORD } from './email/local';
@@ -109,6 +110,18 @@ export interface WorkerEnv {
   readonly twilioAuthToken: string | null;
   /** HandsFreeOS's approved ISV customer profile (BU...): local (10DLC) registrations link under it. */
   readonly twilioPrimaryProfileSid: string | null;
+  /**
+   * The keys the phone app rings with (30 Nov 2026): Apple's VoIP Services certificate and its private key, in PEM
+   * (TWILIO_VOIP_CERT, TWILIO_VOIP_KEY), for iPhones, and Firebase's service account JSON (TWILIO_FCM_KEY) for
+   * Android. The worker puts them into each business's subaccount as Twilio push credentials. Null: calls don't ring
+   * that kind of phone yet. `problems` says what was set but couldn't be used, for the startup log.
+   */
+  readonly appCallKeys: {
+    readonly voipCert: string | null;
+    readonly voipKey: string | null;
+    readonly fcm: string | null;
+    readonly problems: readonly string[];
+  };
   readonly encryptionKey: string;
   readonly encryptionKeysPrevious: readonly string[];
   /** Local demos and tests shorten the reply reminder (milliseconds); production uses workspace settings. */
@@ -797,6 +810,7 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
     twilioAccountSid,
     twilioAuthToken,
     twilioPrimaryProfileSid: env.TWILIO_PRIMARY_PROFILE_SID || null,
+    appCallKeys: readAppCallKeys(env),
     encryptionKey,
     encryptionKeysPrevious: list(env.WORKER_ENCRYPTION_KEYS_PREVIOUS),
     reminderOverrideMs: reminder && Number.isFinite(reminder) && reminder > 0 ? reminder : null,
@@ -936,4 +950,69 @@ function readAddonPlatformKeys(
     out[name] = Object.fromEntries(entries.map(([k, v]) => [k, (v as string).trim()]));
   }
   return out;
+}
+
+/**
+ * The phone app's push keys (WorkerEnv.appCallKeys). A key that is set but looks wrong is left out and said in
+ * `problems`, never a reason to refuse to start: everything but the phone app ringing still works without it.
+ */
+export function readAppCallKeys(
+  env: Readonly<Record<string, string | undefined>>,
+): WorkerEnv['appCallKeys'] {
+  const problems: string[] = [];
+  // Fly keeps a secret's line breaks; one pasted as a single line with \n in it is put back together.
+  const pem = (v: string | undefined) => (v ?? '').replace(/\\n/g, '\n').trim() || null;
+  // openssl leaves "Bag Attributes" lines before each block, and may write the key as PKCS#8: Twilio takes the
+  // certificate block alone and the key as PKCS#1 ("BEGIN RSA PRIVATE KEY"), so both are put that way here.
+  const certText = pem(env.TWILIO_VOIP_CERT);
+  const keyText = pem(env.TWILIO_VOIP_KEY);
+  let voipCert =
+    certText?.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/)?.[0] ?? null;
+  if (certText && !voipCert)
+    problems.push(
+      'TWILIO_VOIP_CERT is not a PEM certificate (it should hold -----BEGIN CERTIFICATE-----): make cert.pem again from the .p12',
+    );
+  let voipKey: string | null = null;
+  if (keyText)
+    try {
+      voipKey = (
+        createPrivateKey(keyText).export({ type: 'pkcs1', format: 'pem' }) as string
+      ).trim();
+    } catch {
+      problems.push(
+        'TWILIO_VOIP_KEY is not a PEM private key (it should hold -----BEGIN RSA PRIVATE KEY-----): make key.pem again from the .p12',
+      );
+    }
+  if (!!voipCert !== !!voipKey) {
+    // Only one of the two set at all is the one to say; one set but unreadable was said above.
+    if (!certText || !keyText)
+      problems.push(
+        `${certText ? 'TWILIO_VOIP_KEY' : 'TWILIO_VOIP_CERT'} is missing: iPhones need both the certificate and its key`,
+      );
+    voipCert = null;
+    voipKey = null;
+  }
+  let fcm = (env.TWILIO_FCM_KEY ?? '').trim() || null;
+  if (fcm) {
+    try {
+      const parsed = JSON.parse(fcm) as {
+        type?: unknown;
+        project_id?: unknown;
+        private_key?: unknown;
+      };
+      if (
+        parsed.type !== 'service_account' ||
+        typeof parsed.project_id !== 'string' ||
+        typeof parsed.private_key !== 'string'
+      )
+        throw new Error('not a service account');
+      fcm = JSON.stringify(parsed);
+    } catch {
+      problems.push(
+        'TWILIO_FCM_KEY is not a Firebase service account key (the JSON from Project settings → Service accounts → Generate new private key)',
+      );
+      fcm = null;
+    }
+  }
+  return { voipCert, voipKey, fcm, problems };
 }

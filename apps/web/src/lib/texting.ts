@@ -1,4 +1,4 @@
-import { businessAddressOf, callRingsOf, can } from '@hfos/core';
+import { businessAddressOf, callRingsOf, can, ringingPhoneNames } from '@hfos/core';
 import type { ApiClient } from '@hfos/api-client';
 import type { ComponentProps } from 'react';
 import type { TextingPage } from '@/components/settings/texting-page';
@@ -30,6 +30,7 @@ export async function loadTexting(
     brandedOrigin,
     origin,
     callRings,
+    myPhones,
   ] = await Promise.all([
     getWorkspace(workspaceId),
     api.POST('/v1/queries/phone.setup_status', { body: { workspaceId } }).then(unwrapPage),
@@ -69,6 +70,11 @@ export async function loadTexting(
       (r) => r.data ?? null,
       () => null,
     ),
+    // The phones they're signed in on, for that card's app row: which can ring. A failed read leaves it out too.
+    api.POST('/v1/queries/push_device.list', { body: {} }).then(
+      (r) => r.data ?? null,
+      () => null,
+    ),
   ]);
   if (!can(got.workspace.permissions, 'channels.manage')) return null;
   // Everyone who works the inbox, for choosing who each number rings (M17).
@@ -102,10 +108,15 @@ export async function loadTexting(
     status,
     me: { fullName: me.user.fullName, email: me.user.email },
     // Where calls ring for them (call_rings.set), and who they are in the number's team list.
-    rings: callRings ?? {
-      person: { userId: me.user.id, name: me.user.fullName, yours: true },
-      rings: callRingsOf(me.user.settings, workspaceId),
-      cell: null,
+    rings: {
+      ...(callRings ?? {
+        person: { userId: me.user.id, name: me.user.fullName, yours: true },
+        rings: callRingsOf(me.user.settings, workspaceId),
+        cell: null,
+      }),
+      // This browser's person's phones: only theirs to show, never the founder's in place of the owner's.
+      phones:
+        myPhones && (callRings?.person.yours ?? true) ? ringingPhoneNames(myPhones.devices) : null,
     },
     people,
     ports: ports.ports,

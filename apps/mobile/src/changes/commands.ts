@@ -65,6 +65,8 @@ import {
   CallCancelConnectOutput,
   CallConnectMeInput,
   CallConnectMeOutput,
+  CallStartInput,
+  CallStartOutput,
   CompanyArchiveInput,
   CompanyArchiveOutput,
   CompanyCreateInput,
@@ -618,6 +620,8 @@ export const PHONE_COMMANDS = {
   'attention.unsnooze': command(ANYTIME, AttentionItemRefInput, AttentionItemStateOutput),
   'call.cancel_connect': command(ONLINE, CallCancelConnectInput, CallCancelConnectOutput),
   'call.connect_me': command(ONLINE, CallConnectMeInput, CallConnectMeOutput),
+  // The keypad: a call from the business number over the internet (src/calls placeCall).
+  'call.start': command(ONLINE, CallStartInput, CallStartOutput),
   'company.archive': command(ANYTIME, CompanyArchiveInput, CompanyArchiveOutput),
   'company.create': command(ANYTIME, CompanyCreateInput, CompanyCreateOutput),
   'company.restore': command(ANYTIME, CompanyRestoreInput, CompanyRestoreOutput),

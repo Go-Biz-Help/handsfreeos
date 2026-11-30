@@ -233,6 +233,11 @@ else {
 }
 if (env.pushProvider === 'none')
   log.warn('EXPO_ACCESS_TOKEN is not set: push notifications to phones are off until it is');
+for (const problem of env.appCallKeys.problems) log.error(problem);
+if (env.telephonyProvider === 'twilio' && !env.appCallKeys.voipCert && !env.appCallKeys.fcm)
+  log.warn(
+    'TWILIO_VOIP_CERT, TWILIO_VOIP_KEY and TWILIO_FCM_KEY are not set: calls don’t ring the phone app until they are',
+  );
 if (env.videoProvider === 'none')
   log.warn(
     'LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET are not set: HandsFreeOS video calls are off until they are',

@@ -255,6 +255,19 @@ export interface ExternalNumber {
 /** One number in a business's own subaccount, as Twilio lists it. */
 export type SubaccountNumber = Omit<ExternalNumber, 'accountSid' | 'accountName'>;
 
+/**
+ * The kinds of push key the phone app rings with: Apple's for store and TestFlight builds (`apn`), Apple's sandbox
+ * for development builds (`apn_sandbox`), and Google's (`fcm`).
+ */
+export type AppPushKind = 'apn' | 'apn_sandbox' | 'fcm';
+
+/** HandsFreeOS's own push keys (WorkerEnv.appCallKeys), which each subaccount's push credential is made from. */
+export interface AppPushKeys {
+  readonly voipCert: string | null;
+  readonly voipKey: string | null;
+  readonly fcm: string | null;
+}
+
 export interface TelephonyProvider {
   readonly name: 'twilio' | 'fake';
   /** The master account: webhooks it signs verify with its own token. */
@@ -285,6 +298,13 @@ export interface TelephonyProvider {
    * then refuses every browser call token it signed.
    */
   hasApiKey(account: ProviderAccount, keySid: string): Promise<boolean>;
+  /**
+   * The push key the phone app rings with in this subaccount (a Twilio push credential, CR…): made the first time
+   * it's asked for and brought up to date when HandsFreeOS's key changes, so phones signed up with it keep ringing.
+   * Null when the worker holds no key of that kind (TWILIO_VOIP_CERT and TWILIO_VOIP_KEY for iPhones,
+   * TWILIO_FCM_KEY for Android).
+   */
+  appPushCredential(account: ProviderAccount, kind: AppPushKind): Promise<string | null>;
   /** The TwiML app browser calls go through. */
   createTwimlApp(
     account: ProviderAccount,

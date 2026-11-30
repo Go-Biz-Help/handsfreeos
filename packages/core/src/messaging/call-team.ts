@@ -31,6 +31,7 @@ export async function callTeamOf(
         userId: p.user_id,
         name: p.full_name?.trim() || 'A teammate',
         computer: rings.computer,
+        app: rings.app,
         cell: rings.cell,
         picked: !!calls && calls[workspaceId] !== undefined,
       };

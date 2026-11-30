@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HandsFreeOS's one Firebase receiver (30 Nov 2026): Twilio's call pushes go to the calling kit, everything else to
+  expo-notifications, as before. Both libraries bring a receiver of their own, and Android hands each push to only one;
+  app.config.ts takes theirs out of the app.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <service
+      android:name="expo.modules.hfosphone.HfosMessagingService"
+      android:exported="false"
+      android:stopWithTask="false">
+      <intent-filter android:priority="10">
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

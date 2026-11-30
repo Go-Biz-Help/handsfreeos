@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1031756223610",
+    "project_id": "handsfreeos",
+    "storage_bucket": "handsfreeos.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1031756223610:android:99e67eba854fc065d897c3",
+        "android_client_info": {
+          "package_name": "com.gobizhelp.handsfreeos"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAR7urjN35a0VYnIthWne1mJsagGUZyC-c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

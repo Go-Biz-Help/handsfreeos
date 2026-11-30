@@ -5027,7 +5027,7 @@ Changing `WORKER_PUBLIC_URL` breaks every client's calls and texts at once. The 
 
 - **Nothing to set up per client.** When a business buys its number, the worker also creates what browser calls need in that business's subaccount: an API key (its secret is sealed with the worker's encryption key) and a TwiML app that places the calls teammates make from the browser. Both are named `HandsFreeOS calls <tag>`. If someone deletes the API key in the Twilio console, the worker makes a new one the next time a browser asks for a calling token, so teammates only need to reload the page. Nothing makes the TwiML app again, so never delete it.
 - **Ringing.** An incoming call rings, at the same time, the browsers of up to 10 teammates (those who have turned on calls) and up to 3 forwarding phones. The first to answer takes it. Only members whose role can use the inbox are rung. With more than 10 teammates who can use the inbox, the same 10 always ring. They are picked by an internal id, not by who has calls on, so the others never ring. One teammate's open browsers all ring together. **Ring for** is 20 seconds by default, and 15 or 25 can be chosen.
-- **Where calls ring for each person (30 Nov 2026).** Each person picks, for each business, whether a customer's call rings HandsFreeOS on a computer for them, their own confirmed cell (My cell phone), or both: **Where calls ring for you** on **Settings** → **Account**, at the top of **Texting & calls**, and on the phone under **More** → **Settings** (`call_rings.set`). It's kept in their own settings (`users.settings.calls[<business id>]`), so nobody picks for someone else. No pick yet: their browser rings and their cell doesn't, as before. The worker leaves out the browser of anyone who turned the computer off, and dials the confirmed cell of anyone who turned it on, behind the same "press 1" screen as the number's **Other phones**, which ring as well. Each number rings once even when it's on both lists, never the caller's own, and up to 10 phones in all. A browser where its person turned calls off says "Calls don’t ring on a computer for you" in the calls control. The number's **What rings** lists the team with each pick, then the other phones: "You: computer and cell. Blake: cell. Front desk is (256) 555-0100. It shows the customer’s number." The phone app doesn't ring for calls yet. The founder working in a customer's business sees and changes its owner's picks there (see "The founder").
+- **Where calls ring for each person (30 Nov 2026).** Each person picks, for each business, whether a customer's call rings HandsFreeOS on a computer for them, the HandsFreeOS app on their phones (app 1.0.1 and later), their own confirmed cell (My cell phone), or any mix: **Where calls ring for you** on **Settings** → **Account**, at the top of **Texting & calls**, and on the phone under **More** → **Settings** (`call_rings.set`). It's kept in their own settings (`users.settings.calls[<business id>]`), so nobody picks for someone else. No pick yet: their browser rings and nothing else does, as before. The worker leaves out the browser of anyone who turned the computer off, rings the app (identity `m…`, beside the browser's `u…`) for anyone who turned it on, and dials the confirmed cell of anyone who turned it on, behind the same "press 1" screen as the number's **Other phones**, which ring as well. Each number rings once even when it's on both lists, never the caller's own, and up to 10 phones in all. A browser where its person turned calls off says "Calls don’t ring on a computer for you" in the calls control. The number's **What rings** lists the team with each pick, then the other phones: "You: computer and cell. Blake: app and cell. Front desk is (256) 555-0100. It shows the customer’s number." The keys the app rings with are "Calls that ring the phone app" in "Push notifications: Expo". The app's **Keypad** (Inbox's top bar, app 1.0.1; the owner, 30 Nov 2026: "need a dialer in the phone app") calls any number from the business number the same way, over the internet: `call.start` records the call first (it checks the number and the usage balance), then the calling kit connects through the business's calls app with the same `To` and `CallId` the browser sends, so the worker's `/voice/outbound` places it with the business number as the caller ID, recorded like a browser call. It needs only the token and the microphone, not calls turned on to ring the phone. A business number Twilio refuses as caller ID (error 13247) fails these calls too, as it does the browser's. The founder working in a customer's business sees and changes its owner's picks there, the app's included (see "The founder").
 - **The defaults.** A number nobody has set up rings teammates' browsers for 20 seconds, with no forwarding phones, then goes to voicemail with the default greeting ("You’ve reached {business}. Leave your name, number and what you need, and we’ll call you back today."). The guided setup asks about all three before the number is bought, and the number's card changes them at any time, approved to text or not.
 - **Forwarding phones.** A forwarding phone that answers hears "Call for {business} from {caller}. Press 1 to take it." and has 6 seconds to press a key, so a cell's own voicemail can't take the call.
 - **Voicemail.** If nobody answers, the caller hears the greeting and can leave a message of up to two minutes. With **Voicemail** off, callers hear "Sorry, nobody can take your call right now. Please try again later." A number that isn't active answers "Sorry, this number is not in service."
@@ -12096,10 +12096,10 @@ page, or on a ticket, they see **Open as owner** instead, and one click takes th
   **Account** and at the top of **Texting & calls** the box is the business owner's, badged "Blake’s picks", and
   its switches change them for that owner (`call_rings.get`, `call_rings.set`). The owner is the business's first
   owner, or its organization's first owner when nobody holds the business itself. The cell stays theirs to add and
-  confirm, so the box has no Add or Confirm link then. In the number's **What rings** that owner is "(you)", and the
-  founder isn't listed. Each of these reads and writes through `private.founder_owner_calls` and
-  `private.founder_set_owner_calls`, which answer only while the founder has that business open
-  (20261027038900).
+  confirm, so the box has no Add or Confirm link then, and the app row doesn't name phones: the ones signed in here
+  are the founder's. In the number's **What rings** that owner is "(you)", and the founder isn't listed. Each of
+  these reads and writes through `private.founder_owner_calls` and `private.founder_set_owner_calls` (computer,
+  app and cell since 20261027039000), which answer only while the founder has that business open (20261027038900).
 
 **When something fails only for the founder,** it is nearly always code asking "is this person one of the
 business's people" where it means "may the person asking do this". On a page, look for `me.workspaces.find`
@@ -12399,7 +12399,7 @@ A phone only gets a push token from Expo once the app knows its Expo project, an
 
 3. **Firebase for Android.** Android pushes go through Firebase Cloud Messaging.
    1. At console.firebase.google.com, create a project named `HandsFreeOS` (Analytics off), then **Add app** → Android, with the package `com.gobizhelp.handsfreeos`. Download `google-services.json` into `apps/mobile/`.
-   2. In `apps/mobile/app.json`, under `expo.android`, add `"googleServicesFile": "./google-services.json"`, and commit both. The file holds the Firebase project's public client settings, not a secret.
+   2. Commit `apps/mobile/google-services.json`. `app.config.ts` points the build at it (`expo.android.googleServicesFile`) whenever the file is there, so there's nothing to add to `app.json`. The file holds the Firebase project's public client settings, not a secret.
    3. In Firebase, open **Project settings** → **Service accounts** → **Generate new private key**. It downloads a JSON key: that one is secret. Run `eas credentials --platform android`, choose the production profile, then **Google Service Account** → **Manage your Google Service Account Key for Push Notifications (FCM V1)** → **Set up** → upload the file. Then delete the downloaded file (move it to the Trash and empty it).
 
    You should see **FCM V1 service account key** set under the Android credentials.
@@ -12411,6 +12411,34 @@ A phone only gets a push token from Expo once the app knows its Expo project, an
 5. **Links' fingerprints.** Links in emails open the app on Android only once `assetlinks.json` names the app's signing certificates. See "Links that open the phone app".
 
 6. **Try it on real phones.** Sign in on an iPhone and an Android phone from store or internal builds. Have a customer text the business number (or text it yourself from a phone that isn't on your team): the notification shows on both, with **Reply**, **Call** and **Let AI handle** when the AI teammate could take the conversation. Reply from the lock screen: the iPhone asks for Face ID first, the Android phone for its unlock. The customer gets exactly one text.
+
+### Calls that ring the phone app
+
+From app 1.0.1, a customer's call can ring the HandsFreeOS app like a normal call, even with the app closed or the phone locked: an iPhone shows its own call screen (CallKit, woken by a VoIP push through PushKit), Android a full-screen call (woken through Firebase). Each person turns it on for themselves (**This phone** under **More** → **Settings** → **Calls**, or **The HandsFreeOS app** in **Where calls ring for you** on the web), and the app offers it once when it opens a business with a number. The calls go through Twilio's Voice SDK, so Twilio needs the keys that wake each kind of phone. They live on the worker only, as three Fly secrets, and the worker copies them into each business's own Twilio account (a push credential named "HandsFreeOS app calls", kept up to date when a key changes). Until they're set, the app's row says HandsFreeOS hasn't finished setting it up, and everything else the person picked still rings.
+
+1. **Apple's VoIP certificate (iPhones).** It's renewed once a year.
+   1. On the Mac, open **Keychain Access** → **Keychain Access** menu → **Certificate Assistant** → **Request a Certificate From a Certificate Authority**. Your email, Common Name `HandsFreeOS VoIP`, CA Email blank, **Saved to disk**. Save it to the Desktop.
+   2. At developer.apple.com → **Certificates, Identifiers & Profiles** → **Certificates** → **+** → **VoIP Services Certificate** → App ID `com.gobizhelp.handsfreeos` → upload the request → **Download**. Double-click the downloaded `voip_services.cer`; pick the **login** keychain if asked.
+   3. In Keychain Access, click **login**, then **My Certificates**. Right-click **VoIP Services: com.gobizhelp.handsfreeos** → **Export** → save to the Desktop as `voip.p12` with a password.
+   4. In Terminal (each openssl line asks for that password; the Mac's openssl 3 needs `-legacy` for Keychain's file, while `/usr/bin/openssl` takes the same lines without it):
+      ```
+      cd ~/Desktop
+      openssl pkcs12 -legacy -in voip.p12 -nokeys -out cert.pem
+      openssl pkcs12 -legacy -in voip.p12 -nocerts -nodes -out key.pem
+      grep -c BEGIN cert.pem key.pem
+      fly secrets set --app handsfreeos-worker TWILIO_VOIP_CERT="$(cat cert.pem)" TWILIO_VOIP_KEY="$(cat key.pem)"
+      rm voip.p12 cert.pem key.pem
+      ```
+      `grep` should say `cert.pem:1` and `key.pem:1` before the secrets are set. The worker takes the files as openssl writes them (the "Bag Attributes" lines, either kind of key, or pasted on one line with `\n`).
+   5. Delete the request and `voip_services.cer` from the Desktop.
+
+   A year later, make a new certificate the same way and set the secrets again: the worker updates every business's credential in place (Twilio says to update it, never delete it). Every build of the app is signed for Apple's production push service (`aps-environment` is `production` in `app.json`, the development build too), so the app always asks for the production credential.
+
+2. **Firebase (Android phones).** Do Part 4's step 3 first (the Firebase project and `google-services.json`): without it Android phones get no notifications and can't ring. Then use the same **Generate new private key** JSON for calls too, before deleting it: `fly secrets set --app handsfreeos-worker TWILIO_FCM_KEY="$(cat ~/Downloads/<the file>.json)"`.
+
+3. **What the worker says.** At start it logs each secret that's set but can't be read, with what to do ("make cert.pem again", "Generate new private key"), and a warning when none of the three is set; it still starts either way. A business's credential is made the first time a phone in it turns calls on.
+
+You should see, on a 1.0.1 phone with **This phone** on, **Ready** under it, and the web's app row say **On** and the phone's name. Call the business number from another phone: the phone rings with the caller's name, answering opens the call screen (the business's line, **Recording**, who it is, Mute, Keypad, Speaker, Hang up and their page), and the call lands on the customer's timeline as "answered in HandsFreeOS".
 
 ### What the buttons do
 

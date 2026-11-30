@@ -1,5 +1,6 @@
 import { AppState } from 'react-native';
 
+import { startPhoneCalls } from '@/calls';
 import { changes } from '@/changes';
 import { watchKeyboardOwner } from '@/keyboard/store';
 import { watchWidgetsOwner } from '@/widgets/store';
@@ -55,6 +56,7 @@ export function startApp(): Promise<void> {
     phoneCopy.start();
     documentKeeper.start();
     startPush();
+    startPhoneCalls();
     watchFollowing();
 
     // supabase-js can't tell when a phone app is in front: refresh the sign-in only while it is.

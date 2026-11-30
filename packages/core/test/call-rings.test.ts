@@ -67,6 +67,7 @@ afterAll(closeTestDbs);
 
 const team = (over: Partial<TeamRings> & { userId: string; name: string }): TeamRings => ({
   computer: true,
+  app: false,
   cell: false,
   picked: false,
   ...over,
@@ -75,28 +76,42 @@ const team = (over: Partial<TeamRings> & { userId: string; name: string }): Team
 describe('the pick', () => {
   it('rings a computer and not the cell until someone picks, and keeps each business apart', () => {
     expect(callRingsOf(null, 'ws-a')).toEqual(DEFAULT_CALL_RINGS);
-    expect(DEFAULT_CALL_RINGS).toEqual({ computer: true, cell: false });
+    expect(DEFAULT_CALL_RINGS).toEqual({ computer: true, app: false, cell: false });
     const settings = { theme: 'dark', calls: { 'ws-a': { computer: false, cell: true } } };
-    expect(callRingsOf(settings, 'ws-a')).toEqual({ computer: false, cell: true });
+    // A pick from before the app could ring (30 Nov 2026) leaves the app off.
+    expect(callRingsOf(settings, 'ws-a')).toEqual({ computer: false, app: false, cell: true });
     expect(callRingsOf(settings, 'ws-b')).toEqual(DEFAULT_CALL_RINGS);
     // A pick with a missing or odd half fills it from the defaults.
     expect(callRingsOf({ calls: { 'ws-a': { cell: 'yes' } } }, 'ws-a')).toEqual(DEFAULT_CALL_RINGS);
-    expect(withCallRings(settings, 'ws-b', { computer: true, cell: true })).toEqual({
-      'ws-a': { computer: false, cell: true },
-      'ws-b': { computer: true, cell: true },
+    expect(withCallRings(settings, 'ws-b', { computer: true, app: true, cell: true })).toEqual({
+      'ws-a': { computer: false, app: false, cell: true },
+      'ws-b': { computer: true, app: true, cell: true },
     });
   });
 
   it('says it the same way on the web and the phone', () => {
-    expect(callRingsShort({ computer: true, cell: true })).toBe('Computer and cell');
-    expect(callRingsShort({ computer: false, cell: true })).toBe('Cell');
-    expect(callRingsShort({ computer: false, cell: false })).toBe('Nothing');
+    expect(callRingsShort({ computer: true, app: false, cell: true })).toBe('Computer and cell');
+    expect(callRingsShort({ computer: true, app: true, cell: true })).toBe(
+      'Computer, app and cell',
+    );
+    expect(callRingsShort({ computer: false, app: true, cell: false })).toBe('App');
+    expect(callRingsShort({ computer: false, app: false, cell: true })).toBe('Cell');
+    expect(callRingsShort({ computer: false, app: false, cell: false })).toBe('Nothing');
     const people = [
       team({ userId: 'u1', name: 'Dana Owner', cell: true, picked: true }),
-      team({ userId: 'u2', name: 'Blake Smith', computer: false, cell: true, picked: true }),
+      team({
+        userId: 'u2',
+        name: 'Blake Smith',
+        computer: false,
+        app: true,
+        cell: true,
+        picked: true,
+      }),
       team({ userId: 'u3', name: 'Sam Lee' }),
     ];
-    expect(teamRingsLine(people, 'u1')).toBe('You: computer and cell. Blake: cell. Sam: computer.');
+    expect(teamRingsLine(people, 'u1')).toBe(
+      'You: computer and cell. Blake: app and cell. Sam: computer.',
+    );
     expect(teamOfNumber(people, [])).toHaveLength(3);
     expect(teamOfNumber(people, ['u2']).map((t) => t.name)).toEqual(['Blake Smith']);
   });
@@ -219,14 +234,19 @@ describe('call_rings.set', () => {
       sql`update app.user_phones set verified_at = now() where user_id = ${blake.id}`,
     );
     expect(await run(callRingsSet, { workspaceId: wsId, cell: true }, blake)).toEqual({
-      rings: { computer: true, cell: true },
+      rings: { computer: true, app: false, cell: true },
       changed: true,
     });
   });
 
   it('keeps what’s left out, saves only for that business, and records the change', async () => {
     expect(await run(callRingsSet, { workspaceId: wsId, computer: false }, blake)).toEqual({
-      rings: { computer: false, cell: true },
+      rings: { computer: false, app: false, cell: true },
+      changed: true,
+    });
+    // The app needs nothing confirmed: it rings the phones Blake is signed in on.
+    expect(await run(callRingsSet, { workspaceId: wsId, app: true }, blake)).toEqual({
+      rings: { computer: false, app: true, cell: true },
       changed: true,
     });
     // The same again changes nothing.
@@ -234,19 +254,20 @@ describe('call_rings.set', () => {
       false,
     );
     const [row] = await admin().select().from(users).where(eq(users.id, blake.id));
-    expect(callRingsOf(row!.settings, wsId)).toEqual({ computer: false, cell: true });
+    expect(callRingsOf(row!.settings, wsId)).toEqual({ computer: false, app: true, cell: true });
     expect(callRingsOf(row!.settings, otherWs)).toEqual(DEFAULT_CALL_RINGS);
     const changed = await admin()
       .select()
       .from(events)
       .where(and(eq(events.actorId, blake.id), eq(events.eventType, 'call_rings.changed')));
-    expect(changed.length).toBeGreaterThanOrEqual(2);
+    expect(changed.length).toBeGreaterThanOrEqual(3);
+    expect(changed.some((e) => (e.payload as { app?: boolean }).app === true)).toBe(true);
   });
 
   it('turning the cell off needs no confirmed cell', async () => {
     expect(
       (await run(callRingsSet, { workspaceId: otherWs, computer: true, cell: false }, dana)).rings,
-    ).toEqual({ computer: true, cell: false });
+    ).toEqual({ computer: true, app: false, cell: false });
   });
 
   it('is for people in the business who use the inbox, and online only from a phone', async () => {
@@ -262,6 +283,7 @@ describe('call_rings.set', () => {
     expect(status.team.find((t) => t.userId === blake.id)).toMatchObject({
       name: 'Blake Member',
       computer: false,
+      app: true,
       cell: true,
       picked: true,
     });

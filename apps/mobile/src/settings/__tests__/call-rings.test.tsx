@@ -6,6 +6,8 @@ import * as React from 'react';
 
 import CallSettings from '@/app/app/w/[workspaceId]/(tabs)/(more)/settings/calls';
 import Settings from '@/app/app/w/[workspaceId]/(tabs)/(more)/settings';
+import { phoneCalls } from '@/calls';
+import { askForMic } from '@/calls/hooks';
 import { change } from '@/changes';
 import { BusinessProvider } from '@/components/shell/business-context';
 import { toast } from '@/components/ui/toast';
@@ -13,8 +15,9 @@ import type { Business, Me } from '@/lib/businesses';
 
 /**
  * Where calls ring for you on the phone (30 Nov 2026): a row in Settings for whoever works the inbox once the business
- * has a number, and its screen, where your own computer and cell are switched (call_rings.set). Your cell can't be
- * switched on until it's confirmed under My cell phone.
+ * has a number, and its screen, where this phone (app 1.0.1), your own computer and cell are switched
+ * (call_rings.set). This phone asks for the microphone as it's turned on and says whether it's ready. Your cell can't
+ * be switched on until it's confirmed under My cell phone.
  */
 
 jest.mock('expo-router', () => ({
@@ -31,6 +34,16 @@ jest.mock('@/changes', () => ({
   ...jest.requireActual<object>('@/changes'),
   change: jest.fn(),
 }));
+const mockCalls = {
+  snapshot: { available: false, businesses: {} as Record<string, unknown> },
+  mic: 'granted' as string | null,
+};
+jest.mock('@/calls/hooks', () => ({
+  usePhoneCalls: () => mockCalls.snapshot,
+  useMicPermission: () => mockCalls.mic,
+  askForMic: jest.fn(async () => 'granted'),
+}));
+jest.mock('@/calls', () => ({ phoneCalls: { syncNow: jest.fn(async () => undefined) } }));
 jest.mock('@/components/shell/status-strip', () => ({ StatusStrip: () => null }));
 jest.mock('@/components/shell/up-to-date', () => ({ UpToDate: () => null }));
 jest.mock('@/lib/api', () => ({
@@ -89,6 +102,8 @@ async function show(screenToShow: React.ReactNode, permissions = ['workspace.rea
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockCalls.snapshot = { available: false, businesses: {} };
+  mockCalls.mic = 'granted';
   jest.spyOn(toast, 'show').mockImplementation(() => 1);
   jest.spyOn(toast, 'error').mockImplementation(() => 1);
 });
@@ -152,4 +167,70 @@ it('keeps the cell switch off until the cell is confirmed, and says how', async 
   });
   await fireEvent.press(screen.getByTestId('call-rings-cell-link'));
   expect(router.push).toHaveBeenCalledWith(`/app/w/${LONE_STAR}/settings/my-cell`);
+});
+
+it('has no This phone row in a build that can’t ring', async () => {
+  copy({ cell: 'none' });
+  await show(<CallSettings />);
+  expect(await screen.findByTestId('call-rings-computer')).toBeTruthy();
+  expect(screen.queryByTestId('call-rings-app')).toBeNull();
+  // Try it: the business's number, to call from another phone.
+  expect(screen.getByTestId('call-rings-try')).toHaveTextContent('(719) 623-2211', {
+    exact: false,
+  });
+});
+
+it('turns this phone on, asking for the microphone first, and says when it’s ready', async () => {
+  mockCalls.snapshot = { available: true, businesses: {} };
+  copy({ cell: 'none' });
+  (change as jest.Mock).mockResolvedValueOnce({
+    id: 'a',
+    queued: false,
+    output: { rings: { computer: true, app: true, cell: false }, changed: true },
+  });
+  await show(<CallSettings />);
+  const app = await screen.findByTestId('call-rings-app');
+  expect(app).not.toBeChecked();
+  expect(screen.getByTestId('call-settings')).toHaveTextContent(CALL_RINGS_WORDS.app.titleHere, {
+    exact: false,
+  });
+  await fireEvent(app, 'checkedChange', true);
+  expect(askForMic).toHaveBeenCalled();
+  expect(change).toHaveBeenCalledWith('call_rings.set', { workspaceId: LONE_STAR, app: true });
+  expect(toast.show).toHaveBeenCalledWith(CALL_RINGS_WORDS.saved.appOnHere);
+  expect(phoneCalls.syncNow).toHaveBeenCalledWith(LONE_STAR);
+  expect(await screen.findByTestId('call-rings-app-status')).toHaveTextContent(
+    CALL_RINGS_WORDS.app.signingUp,
+  );
+});
+
+it('says Ready, or what’s in the way: the microphone, or HandsFreeOS not set up yet', async () => {
+  copy({ cell: 'none', picked: { computer: true, app: true, cell: false } });
+  mockCalls.snapshot = {
+    available: true,
+    businesses: { [LONE_STAR]: { status: 'ready', message: null } },
+  };
+  await show(<CallSettings />);
+  expect(await screen.findByTestId('call-rings-app')).toBeChecked();
+  expect(screen.getByTestId('call-rings-app-status')).toHaveTextContent(CALL_RINGS_WORDS.app.ready);
+  await screen.unmount();
+
+  mockCalls.mic = 'denied';
+  await show(<CallSettings />);
+  expect(await screen.findByTestId('call-rings-app-status')).toHaveTextContent(
+    CALL_RINGS_WORDS.app.noMic,
+  );
+  await screen.unmount();
+
+  mockCalls.mic = 'granted';
+  mockCalls.snapshot = {
+    available: true,
+    businesses: {
+      [LONE_STAR]: { status: 'not-set-up', message: 'Calls can’t ring iPhones yet.' },
+    },
+  };
+  await show(<CallSettings />);
+  expect(await screen.findByTestId('call-rings-app-status')).toHaveTextContent(
+    'Calls can’t ring iPhones yet.',
+  );
 });

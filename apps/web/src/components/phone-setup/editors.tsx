@@ -85,7 +85,7 @@ function Pills<T extends string | number>({
 
 /**
  * What rings when a customer calls: up to three other phones (a desk phone, any cell), with what those phones show, and
- * the team, each where they picked (a computer, their own cell, or both). `switches`: each phone's own on and off, for
+ * the team, each where they picked (a computer, the HandsFreeOS app, their own cell, or any mix). `switches`: each phone's own on and off, for
  * a day off without removing it (Settings).
  */
 export function RingEditor({

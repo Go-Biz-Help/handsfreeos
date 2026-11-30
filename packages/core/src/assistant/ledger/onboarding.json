@@ -77,7 +77,7 @@
     "apps/web/src/components/settings/port-letter.tsx": "e91925f63ea4",
     "apps/web/src/components/settings/port-step.tsx": "ef0d80282285",
     "apps/web/src/components/settings/release-number-dialog.tsx": "7bb8208fedb8",
-    "apps/web/src/components/settings/texting-page.tsx": "6519f792ecae",
+    "apps/web/src/components/settings/texting-page.tsx": "03aceb1b47ce",
     "apps/web/src/components/settings/web-person.tsx": "3e1b03dad5dc",
     "apps/web/src/components/ui/copy-field.tsx": "e469628cd358"
   },
@@ -1695,14 +1695,14 @@
     {
       "path": "Set up → Number → Texting & calls → number bar: number, Yours from now on",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:365",
+      "file": "apps/web/src/components/settings/texting-page.tsx:371",
       "covered": "yes",
       "by": "get_settings texting number"
     },
     {
       "path": "Set up → Number → Texting & calls → number bar ⋯ → Copy number",
       "kind": "do",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1658",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1665",
       "covered": "yes",
       "by": "get_settings texting number"
     },
@@ -1716,77 +1716,77 @@
     {
       "path": "Set up → Number → Texting & calls → steps: Number, Business details, Carrier review",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:530",
+      "file": "apps/web/src/components/settings/texting-page.tsx:537",
       "covered": "yes",
       "by": "get_settings texting nextStep"
     },
     {
       "path": "Set up → Number → Texting & calls → getting your number / giving it back",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:401",
+      "file": "apps/web/src/components/settings/texting-page.tsx:407",
       "covered": "yes",
       "by": "get_settings texting nextStep"
     },
     {
       "path": "Set up → Number → Texting & calls → Get a number → intro",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:730",
+      "file": "apps/web/src/components/settings/texting-page.tsx:737",
       "covered": "partly",
       "by": "settings_help texting names the step"
     },
     {
       "path": "Set up → Number → Texting & calls → Get a number → didn’t go through",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:772",
+      "file": "apps/web/src/components/settings/texting-page.tsx:779",
       "covered": "yes",
       "by": "get_settings texting number status"
     },
     {
       "path": "Set up → Number → Texting & calls → Get a number → Toll-free / Local",
       "kind": "do",
-      "file": "apps/web/src/components/settings/texting-page.tsx:762",
+      "file": "apps/web/src/components/settings/texting-page.tsx:769",
       "covered": "yes",
       "by": "find_phone_numbers numberType (onb-4)"
     },
     {
       "path": "Set up → Number → Texting & calls → Get a number → numbers near the business shown at once",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:672",
+      "file": "apps/web/src/components/settings/texting-page.tsx:679",
       "covered": "yes",
       "by": "find_phone_numbers with nothing asked looks near the business (onb-4)"
     },
     {
       "path": "Set up → Number → Texting & calls → Get a number → Area code, Starts with, Show numbers, More choices, City and State, How far out, Digits, Look again",
       "kind": "do",
-      "file": "apps/web/src/components/settings/texting-page.tsx:784",
+      "file": "apps/web/src/components/settings/texting-page.tsx:791",
       "covered": "yes",
       "by": "find_phone_numbers areaCode (Starts with for toll-free), contains, city and state, withinMiles, anywhere (onb-4)"
     },
     {
       "path": "Set up → Number → Texting & calls → Get a number → results: number, place, Calls · Texts · Photos",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:932",
+      "file": "apps/web/src/components/settings/texting-page.tsx:939",
       "covered": "yes",
       "by": "find_phone_numbers numbers: number, shown, town, state (onb-4)"
     },
     {
       "path": "Set up → Number → Texting & calls → Get a number → pick from the results",
       "kind": "do",
-      "file": "apps/web/src/components/settings/texting-page.tsx:920",
+      "file": "apps/web/src/components/settings/texting-page.tsx:927",
       "covered": "yes",
       "by": "find_phone_numbers, then manage_phone_number get on the one picked (onb-4)"
     },
     {
       "path": "Set up → Number → Texting & calls → Get a number → Buy <number>",
       "kind": "do",
-      "file": "apps/web/src/components/settings/texting-page.tsx:950",
+      "file": "apps/web/src/components/settings/texting-page.tsx:957",
       "covered": "yes",
       "by": "manage_phone_number get on the number picked from find_phone_numbers (onb-4)"
     },
     {
       "path": "Set up → Number → Texting & calls → Get a number → I already have a number I want to keep",
       "kind": "do",
-      "file": "apps/web/src/components/settings/texting-page.tsx:743",
+      "file": "apps/web/src/components/settings/texting-page.tsx:750",
       "covered": "yes",
       "by": "number_port / number_import tools"
     },
@@ -2269,126 +2269,126 @@
     {
       "path": "Set up → Number → Register for texting now → explanation",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1346",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1353",
       "covered": "partly",
       "by": "settings_help texting"
     },
     {
       "path": "Set up → Number → Register for texting now → approved callout",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1340",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1347",
       "covered": "yes",
       "by": "get_settings texting registrations"
     },
     {
       "path": "Set up → Number → Register for texting now → Start / Pick up the registration",
       "kind": "do",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1360",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1367",
       "covered": "yes",
       "by": "read_registration_get_draft, fill_in_carrier_registration"
     },
     {
       "path": "Set up → Number → Register for texting now → owners and admins can send it",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1364",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1371",
       "covered": "yes",
       "by": "the tool’s permission refusal"
     },
     {
       "path": "Set up → Number → Carrier review → heading, checklist with states, submitted date",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1045",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1052",
       "covered": "yes",
       "by": "get_settings texting registrations"
     },
     {
       "path": "Set up → Number → Carrier review → View what we sent",
       "kind": "do",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1103",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1110",
       "covered": "yes",
       "by": "get_settings texting registrations[].submission"
     },
     {
       "path": "Set up → Number → Carrier review → Text me a test",
       "kind": "do",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1107",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1114",
       "covered": "yes",
       "by": "send_test_text, once texting is approved"
     },
     {
       "path": "Set up → Number → Texting fee due → callout and fee lines",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1150",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1157",
       "covered": "yes",
       "by": "get_settings texting textingFees"
     },
     {
       "path": "Set up → Number → Texting fee due → Pay $X / with another card",
       "kind": "do",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1210",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1217",
       "covered": "person",
       "by": "paying on Stripe’s page"
     },
     {
       "path": "Set up → Number → Texting fee due → Send it without paying (HandsFreeOS’s own)",
       "kind": "do",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1206",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1213",
       "covered": "never",
       "by": "texting_fee.pay is NEVER"
     },
     {
       "path": "Set up → Number → after paying: result, back to setup",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:176",
+      "file": "apps/web/src/components/settings/texting-page.tsx:182",
       "covered": "yes",
       "by": "get_settings texting textingFees"
     },
     {
       "path": "Set up → Number → Turned down → the carriers’ reason",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1420",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1427",
       "covered": "yes",
       "by": "get_settings texting registrations"
     },
     {
       "path": "Set up → Number → Turned down → What to fix advice",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1437",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1444",
       "covered": "partly",
       "by": "reason comes back; the advice is the page’s"
     },
     {
       "path": "Set up → Number → Turned down → opt-in line to copy",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1442",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1449",
       "covered": "no",
       "by": "written in the browser"
     },
     {
       "path": "Set up → Number → Turned down → Fix and send again",
       "kind": "do",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1455",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1462",
       "covered": "partly",
       "by": "as Send to the carriers"
     },
     {
       "path": "Set up → Number → Turned down → View what we sent",
       "kind": "do",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1458",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1465",
       "covered": "yes",
       "by": "get_settings texting registrations[].submission"
     },
     {
       "path": "Set up → Number → What happens next (support fix) → text, Send again",
       "kind": "do",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1507",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1514",
       "covered": "partly",
       "by": "registrations readable; submit can’t pass the all-green check"
     },
     {
       "path": "Set up → Number → What we sent the carriers → each field / nothing sent yet",
       "kind": "see",
-      "file": "apps/web/src/components/settings/texting-page.tsx:1569",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1576",
       "covered": "yes",
       "by": "get_settings texting registrations[].submission"
     },
