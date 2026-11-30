@@ -14,10 +14,24 @@ android {
   }
 }
 
+// expo-notifications comes ready-built: Expo's autolinking adds the Maven folder inside the package to every project
+// and lets through only its exact version, so that version is read from the package itself. A build that makes it
+// from source (Expo's buildFromSource) links it as a project instead.
+def expoNotifications = {
+  def linked = rootProject.findProject(':expo-notifications')
+  if (linked != null) return linked
+  def configPath = providers.exec {
+    workingDir projectDir
+    commandLine 'node', '--print', "require.resolve('expo-notifications/expo-module.config.json')"
+  }.standardOutput.asText.get().trim()
+  def publication = new groovy.json.JsonSlurper().parse(new File(configPath)).android.publication
+  return "${publication.groupId}:${publication.artifactId}:${publication.version}"
+}
+
 dependencies {
   // HfosMessagingService hands each push to one of these two (30 Nov 2026). The calling kit is linked by React
-  // Native's autolinking under this name (@twilio/voice-react-native-sdk), expo-notifications by Expo's.
-  implementation project(':expo-notifications')
+  // Native's autolinking under this name (@twilio/voice-react-native-sdk), expo-notifications by Expo's (above).
+  implementation expoNotifications()
   implementation project(':twilio_voice-react-native-sdk')
   implementation 'com.google.firebase:firebase-messaging:25.0.1'
   // The calling kit's own Voice SDK, which its receiver is built on (the kit keeps it to itself).
