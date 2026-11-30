@@ -32,6 +32,7 @@ import {
   ChatsCollectInput,
   ChatsCollectOutput,
   DRAFTS_THE_CHAT_MOVES,
+  chatListRow,
   mergeRecent,
   movedOn,
 } from '../chat-collect';
@@ -413,10 +414,14 @@ export const chatsCollect = defineAddonCommand(outreachAddon, {
         const recent = mergeRecent(had?.recent ?? [], read);
         const first = read[0]!;
         const last = recent[recent.length - 1]!;
+        // A chat kept with rows of LinkedIn's list of conversations in it (`chatListRow`) was never really read: its
+        // times, who wrote last and the AI's read of it go by what's read now.
+        const base = had && !had.recent.some((m) => chatListRow(m.text)) ? had : undefined;
         // Newer words than the last read are read again; older ones (scrolled up to) only fill in.
-        const newer = !had || !had.recent.length || Date.parse(last.at) > had.lastAt.getTime();
+        const newer = !base || !base.recent.length || Date.parse(last.at) > base.lastAt.getTime();
         const changed = !had || JSON.stringify(recent) !== JSON.stringify(had.recent);
-        const readState = newer ? (worthReading(recent) ? 'waiting' : 'skipped') : had.readState;
+        const readState =
+          newer || !base ? (worthReading(recent) ? 'waiting' : 'skipped') : base.readState;
         if (!had) {
           await ctx.tx.insert(fileChats).values({
             workspaceId: ws,
@@ -436,15 +441,19 @@ export const chatsCollect = defineAddonCommand(outreachAddon, {
             collectedAt: now,
           });
         } else {
-          const lastAt = new Date(Math.max(had.lastAt.getTime(), Date.parse(last.at)));
+          const lastAt = new Date(Math.max(base?.lastAt.getTime() ?? 0, Date.parse(last.at)));
           await ctx.tx
             .update(fileChats)
             .set({
-              firstAt: new Date(Math.min(had.firstAt.getTime(), Date.parse(first.at))),
+              firstAt: new Date(
+                Math.min(base?.firstAt.getTime() ?? Infinity, Date.parse(first.at)),
+              ),
               lastAt,
               lastFromMe:
-                Date.parse(last.at) >= had.lastAt.getTime() ? last.fromMe : had.lastFromMe,
-              messages: Math.max(had.messages, recent.length),
+                !base || Date.parse(last.at) >= base.lastAt.getTime()
+                  ? last.fromMe
+                  : base.lastFromMe,
+              messages: Math.max(base?.messages ?? 0, recent.length),
               profileId: profile?.id ?? had.profileId,
               recent,
               readState: changed ? readState : had.readState,
@@ -497,9 +506,9 @@ export const chatsCollect = defineAddonCommand(outreachAddon, {
         // Their message last, lately, in a chat with someone the person reached (decision 150, answer 3a): a reply, as
         // the extension's sightings are, so their phone hears and their runner drafts it next.
         const whose = profile?.id ?? had?.profileId ?? null;
-        const theirsAt = Math.max(had?.lastAt.getTime() ?? 0, Date.parse(last.at));
+        const theirsAt = Math.max(base?.lastAt.getTime() ?? 0, Date.parse(last.at));
         const theirsLast =
-          had && Date.parse(last.at) < had.lastAt.getTime() ? !had.lastFromMe : !last.fromMe;
+          base && Date.parse(last.at) < base.lastAt.getTime() ? !base.lastFromMe : !last.fromMe;
         if (whose && theirsLast && now.getTime() - theirsAt <= REPLY_FRESH_MS) {
           const kept = await keepReply(ctx, {
             me,
