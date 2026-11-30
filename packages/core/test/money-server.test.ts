@@ -78,8 +78,11 @@ import {
   subscriptionSetCollection,
   subscriptionSetConnection,
   subscriptionStart,
+  subscriptionSwitchOver,
+  subscriptionRecordOldBill,
+  subscriptionMarkOldBillStopped,
 } from '../src/server';
-import { acceptanceWording, addPlanMonths } from '../src/money/index';
+import { acceptanceWording, addPlanMonths, nextPlanBillOn } from '../src/money/index';
 import { addDays, localDateOf } from '../src/calendar/engine/zoned';
 import { business, lead as leadFacts } from './attention-fixtures';
 
@@ -2253,6 +2256,152 @@ describe('a plan billed by invoice', () => {
         ),
       'rule_violation',
       'subscription_unmanaged',
+    );
+  });
+
+  /** What a move leaves: a plan not started here, with where it came from and how they paid there. */
+  const movedIn = async (over: { collection: 'card' | 'invoice'; next: string | null }) => {
+    const started = await startOne();
+    await rows(
+      admin(),
+      sql`update app.subscriptions set status = 'unmanaged', moved_from = 'gohighlevel', connection_id = null,
+            collection = ${over.collection}::app.plan_collection, next_billing_on = ${over.next}::date,
+            cycle_anchor_on = ${over.next}::date,
+            external_subscription_id = ${over.collection === 'card' ? `sub_${randomUUID().slice(0, 8)}` : null}
+          where id = ${started.subscriptionId}::uuid`,
+    );
+    return started.subscriptionId;
+  };
+
+  it('switched over, a move’s recurring invoice bills here from the next date it hasn’t billed there', async () => {
+    // Its date there has gone, so that bill may already have gone out from there: the next one is the first here.
+    const gone = addDays(today(), -3);
+    const id = await movedIn({ collection: 'invoice', next: gone });
+    const listed = await ask(
+      subscriptionList,
+      { workspaceId: w.wsId, movedIn: true, limit: 100 },
+      w.owner,
+    );
+    expect(listed.subscriptions.map((s) => s.id)).toContain(id);
+    const out = await run(
+      subscriptionSwitchOver,
+      { workspaceId: w.wsId, subscriptionId: id, collection: 'invoice' },
+      w.owner,
+    );
+    const first = nextPlanBillOn(gone, { interval: 'month', intervalCount: 1 }, today());
+    expect(out).toMatchObject({ status: 'active', nextBillingOn: first, changed: true });
+    const plan = await planOf(id);
+    expect(plan).toMatchObject({
+      collection: 'invoice',
+      movedFrom: 'gohighlevel',
+      oldBillStoppedAt: null,
+    });
+    expect(plan.switchedOverAt).not.toBeNull();
+    // Pressed twice, it is still one plan switched over once.
+    const again = await run(
+      subscriptionSwitchOver,
+      { workspaceId: w.wsId, subscriptionId: id, collection: 'invoice' },
+      w.owner,
+    );
+    expect(again.changed).toBe(false);
+
+    // The old system couldn't be asked to stop it: the plan carries where to stop it by hand…
+    await sys(subscriptionRecordOldBill, {
+      workspaceId: w.wsId,
+      subscriptionId: id,
+      stopped: false,
+      steps: 'In GoHighLevel, open Payments, find the recurring invoice and cancel it.',
+    });
+    expect((await planOf(id)).oldBillSteps).toContain('In GoHighLevel');
+    // …until the person says they did.
+    const marked = await run(
+      subscriptionMarkOldBillStopped,
+      { workspaceId: w.wsId, subscriptionId: id },
+      w.owner,
+    );
+    expect(marked.changed).toBe(true);
+    const done = await planOf(id);
+    expect(done.oldBillStoppedAt).not.toBeNull();
+    expect(done.oldBillSteps).toBeNull();
+    // A late answer from the old system changes nothing now.
+    const late = await sys(subscriptionRecordOldBill, {
+      workspaceId: w.wsId,
+      subscriptionId: id,
+      stopped: false,
+    });
+    expect(late.changed).toBe(false);
+  });
+
+  it('switched over to a card, a move’s card plan waits for a new card and lets go of the old processor', async () => {
+    const later = addDays(today(), 10);
+    const id = await movedIn({ collection: 'card', next: later });
+    const out = await run(
+      subscriptionSwitchOver,
+      { workspaceId: w.wsId, subscriptionId: id, collection: 'card' },
+      w.owner,
+    );
+    expect(out).toMatchObject({ status: 'draft', nextBillingOn: later });
+    const plan = await planOf(id);
+    expect(plan).toMatchObject({
+      collection: 'card',
+      externalSubscriptionId: null,
+      provider: null,
+    });
+    expect(plan.cardRequestedAt).not.toBeNull();
+  });
+
+  it('won’t switch over a plan made here, one that ended there, or onto a day that has gone', async () => {
+    const mine = await startOne();
+    await expectHfos(
+      () =>
+        run(
+          subscriptionSwitchOver,
+          { workspaceId: w.wsId, subscriptionId: mine.subscriptionId, collection: 'invoice' },
+          w.owner,
+        ),
+      'rule_violation',
+      'subscription_not_moved_in',
+    );
+    const ended = await movedIn({ collection: 'invoice', next: null });
+    await rows(
+      admin(),
+      sql`update app.subscriptions set status = 'cancelled', cancelled_at = now() where id = ${ended}::uuid`,
+    );
+    await expectHfos(
+      () =>
+        run(
+          subscriptionSwitchOver,
+          { workspaceId: w.wsId, subscriptionId: ended, collection: 'invoice' },
+          w.owner,
+        ),
+      'rule_violation',
+      'subscription_cancelled',
+    );
+    const waiting = await movedIn({ collection: 'invoice', next: addDays(today(), 5) });
+    await expectHfos(
+      () =>
+        run(
+          subscriptionSwitchOver,
+          {
+            workspaceId: w.wsId,
+            subscriptionId: waiting,
+            collection: 'invoice',
+            firstBillOn: addDays(today(), -1),
+          },
+          w.owner,
+        ),
+      'validation',
+    );
+    // Nothing to stop in the old system on a plan not switched over yet.
+    await expectHfos(
+      () =>
+        run(
+          subscriptionMarkOldBillStopped,
+          { workspaceId: w.wsId, subscriptionId: waiting },
+          w.owner,
+        ),
+      'rule_violation',
+      'subscription_not_switched_over',
     );
   });
 });

@@ -23,6 +23,7 @@ import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { MigrationDetail, MigrationReviewQueue } from '@/lib/agency/migration-words';
 import { STATUS_WORDS, stepOf } from '@/lib/agency/migration-words';
 import { cn } from '@/lib/utils';
+import { RepeatBills } from '@/components/money/switch-over';
 
 type Scope = MigrationDetail['scopes'][number];
 type Inventory = MigrationDetail['inventory'][number];
@@ -938,6 +939,14 @@ function Finished({
   const open = detail.tasks.filter((t) => t.state !== 'done' && t.state !== 'not_needed');
 
   const leftBehind = detail.migration.status === 'rolled_back' ? detail.migration.leftBehind : 0;
+  /** Where its repeat bills landed: this business, or each business the agency's move brought them to. */
+  const billsIn = workspaceId
+    ? [workspaceId]
+    : [
+        ...new Set(
+          detail.scopes.flatMap((s) => (s.selected && s.workspaceId ? [s.workspaceId] : [])),
+        ),
+      ];
   const rollback = async () => {
     if (
       !confirm(
@@ -976,6 +985,10 @@ function Finished({
           waiting={detail.needsReview}
         />
       ) : null}
+      {/* The repeat bills it brought, not started here, to switch over (repeat bills, part 3). */}
+      {detail.migration.status !== 'rolled_back'
+        ? billsIn.map((ws) => <RepeatBills key={ws} workspaceId={ws} />)
+        : null}
       {/* Setup items are not failures, and the page never counts them as such. */}
       {open.length > 0 ? (
         <div className="mt-4">

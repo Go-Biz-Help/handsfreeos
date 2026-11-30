@@ -21,9 +21,10 @@
     "apps/web/src/app/app/w/[workspaceId]/settings/payments/products/page.tsx": "c54ed30500c8",
     "apps/web/src/app/onboarding/[workspaceId]/payments/page.tsx": "b8e903f9b77e",
     "apps/web/src/components/migrations/connect.tsx": "b983ac7b52f1",
-    "apps/web/src/components/migrations/wizard.tsx": "b97559ffdc17",
+    "apps/web/src/components/migrations/wizard.tsx": "1ccfd6ab902d",
     "apps/web/src/components/money/product-stock-editor.tsx": "549412bdbeea",
     "apps/web/src/components/money/products-page.tsx": "056818b11378",
+    "apps/web/src/components/money/switch-over.tsx": "fdd3ab13c478",
     "apps/web/src/components/partners/partner-card.tsx": "b27e21964bf3",
     "apps/web/src/components/partners/partner-detail.tsx": "485bf34fe90f",
     "apps/web/src/components/partners/payouts-section.tsx": "6e34f7fdae98",
@@ -1616,6 +1617,34 @@
       "file": "apps/web/src/components/migrations/wizard.tsx:839",
       "covered": "yes",
       "by": "read_migration_get → status, progress imported+merged"
+    },
+    {
+      "path": "Settings → Migrations → a migration → Brought across → Repeat bills from {system}: each plan, its customer, price, how they pay, next date; Billing here / waiting on their card once switched",
+      "kind": "see",
+      "file": "apps/web/src/components/money/switch-over.tsx:313",
+      "covered": "yes",
+      "by": "list_plans customers (status ‘Brought from {system}, not started here’, howTheyPay, nextBilling); switched-over ones as ordinary plans"
+    },
+    {
+      "path": "Settings → Migrations → a migration → Brought across → Repeat bills → Switch over (how they pay here, first bill here; confirm)",
+      "kind": "do",
+      "file": "apps/web/src/components/money/switch-over.tsx:346",
+      "covered": "yes",
+      "by": "do_subscription_switch_over collection, firstBillOn (Confirm card)"
+    },
+    {
+      "path": "Settings → Migrations → a migration → Brought across → Repeat bills → Switch over all N (each as it was paid there; confirm)",
+      "kind": "do",
+      "file": "apps/web/src/components/money/switch-over.tsx:366",
+      "covered": "yes",
+      "by": "do_subscription_switch_over, once for each plan, collection as howTheyPay says (Confirm cards)"
+    },
+    {
+      "path": "Settings → Migrations → a migration → Brought across → Repeat bills → stopping it in {system} / stopped / couldn’t stop it, its steps → Done, it’s stopped in {system}",
+      "kind": "do",
+      "file": "apps/web/src/components/money/switch-over.tsx:212",
+      "covered": "yes",
+      "by": "list_plans stopItInOldSystem; do_subscription_mark_old_bill_stopped"
     },
     {
       "path": "Settings → Migrations → a migration → n things left for you → each: label, instructions",

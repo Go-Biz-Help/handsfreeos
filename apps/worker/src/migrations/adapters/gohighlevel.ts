@@ -14,7 +14,9 @@
  *     as an empty account;
  *   - every mapper keeps whatever it did not understand in `extensions.gohighlevel` and raises a warning, so a
  *     field we guessed wrong about is visible in the findings rather than lost;
- *   - nothing here writes to GoHighLevel, ever. There is no code path in this file that is not a GET.
+ *   - nothing here writes to GoHighLevel but one thing: a recurring invoice the business has switched over to
+ *     HandsFreeOS is cancelled there (`stopRepeatBill`), so its customer is not billed by both. Every other call in
+ *     this file is a GET.
  *
  * **Two doors (0069).** A marketplace sign-in is the first, and the one to prefer: HighLevel says what it
  * granted, an agency reaches every sub-account it approved, and nobody handles a credential. The second is a
@@ -1978,6 +1980,58 @@ export function createGoHighLevelAdapter(config: GoHighLevelConfig): CrmSourceAd
       };
     },
 
+    /**
+     * The one write in this file (repeat bills, part 3; the owner, 29 Nov 2026). A recurring invoice switched over
+     * to HandsFreeOS is cancelled here, `POST /invoices/schedule/{id}/cancel`, so its customer gets each bill once.
+     * It takes `invoices/schedule.write`, which a sign-in made only to read hasn't got: that answer is "not allowed",
+     * and the screen says where to stop it by hand. HighLevel's API has no way to cancel a payment plan at all.
+     * A refusal is never asked again; only a busy or unanswered one is, by the job that asked.
+     */
+    async stopRepeatBill(connection, scope, bill) {
+      if (bill.objectType !== 'invoice_schedule') return { stopped: false, reason: 'cannot' };
+      const granted = grantedScopes(connection);
+      if (granted && !granted.has('invoices/schedule.write'))
+        return { stopped: false, reason: 'not_allowed' };
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 30_000);
+      try {
+        const res = await fetch(
+          `${API_BASE}/invoices/schedule/${encodeURIComponent(bill.objectId)}/cancel`,
+          {
+            method: 'POST',
+            headers: {
+              authorization: `Bearer ${tokenOf(connection, scope)}`,
+              version: API_VERSION,
+              accept: 'application/json',
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ altId: scope.externalScopeId, altType: 'location' }),
+            signal: controller.signal,
+          },
+        );
+        if (res.ok) return { stopped: true };
+        if (res.status === 429 || res.status >= 500)
+          throw new GhlError(
+            `GoHighLevel answered ${res.status}`,
+            res.status,
+            res.status === 429 ? 'rate_limited' : 'http_error',
+          );
+        return {
+          stopped: false,
+          reason: res.status === 401 || res.status === 403 ? 'not_allowed' : 'cannot',
+        };
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+
+    repeatBillStopSteps(bill) {
+      const whose = bill.customerName ? ` for ${bill.customerName}` : '';
+      return bill.objectType === 'invoice_schedule'
+        ? `In GoHighLevel, open Payments, find the recurring invoice “${bill.planName}”${whose} and cancel it.`
+        : `In GoHighLevel, open Payments → Subscriptions, find “${bill.planName}”${whose} and cancel it.`;
+    },
+
     normalize(record, context) {
       switch (record.objectType) {
         case 'template':
@@ -3024,6 +3078,23 @@ function todayIn(timeZone: string, at: Date = new Date()): string {
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
+ * A day of the month an anchor can really be stored as. A schedule on the last day of the month counts from the
+ * 31st, which some months haven't got: it steps back a cycle at a time to one that has, so the plan keeps both its
+ * day and its months. Null when none does within a year.
+ */
+function storableAnchor(day: string, stepMonths: number): string | null {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  for (let back = 0; back <= 12; back += Math.max(1, stepMonths)) {
+    const total = y * 12 + (m - 1) - back;
+    const year = Math.floor(total / 12);
+    const month = (total % 12) + 1;
+    if (d <= new Date(Date.UTC(year, month, 0)).getUTCDate())
+      return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+  return null;
+}
+
+/**
  * A recurring invoice, as the plan it becomes here: not started, with its price, how often, its next date and how
  * they paid there. Its lines are summed into one price, as a plan here has one; its tax rides on top, as it did.
  *
@@ -3089,6 +3160,10 @@ function scheduleEnvelope(record: SourceRecord, context: MappingContext): Canoni
       ? `${start.slice(0, 8)}${dayOfMonth === -1 ? '31' : String(Math.min(28, dayOfMonth)).padStart(2, '0')}`
       : start;
   let nextBillingOn: string | null = runsNext && runsNext >= today ? runsNext : null;
+  // The day its bills count from here once it is switched over, when it is a real date to keep.
+  const cycleAnchorOn = anchor
+    ? storableAnchor(anchor, interval === 'year' ? 12 * intervalCount : intervalCount)
+    : null;
   if (!nextBillingOn && anchor) {
     const first = nextPlanBillOn(anchor, { interval, intervalCount }, start!, { onOrAfter: true });
     nextBillingOn =
@@ -3155,6 +3230,7 @@ function scheduleEnvelope(record: SourceRecord, context: MappingContext): Canoni
       // A schedule HighLevel runs itself is not a processor's plan, so there is nothing to match up later.
       externalId: null,
       collection: byCard ? 'card' : 'invoice',
+      cycleAnchorOn,
       taxable,
       taxRateBp,
     },
