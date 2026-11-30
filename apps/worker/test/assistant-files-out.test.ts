@@ -2,13 +2,15 @@
  * Files out (the owner, 25 Nov 2026: "a spreadsheet or PDF report to download or email"): make_file reads a screen's
  * look-up as the person and writes every row, or writes the rows the Assistant gave; the file is theirs alone, kept
  * for 30 days, emailed to them when they say, and to someone else on a Confirm card. make_qr_code makes the same kind
- * of file: a QR code to print for one of the business's own pages. Every customer here is made up.
+ * of file: a QR code to print for one of the business's own pages. open_file opens one the business keeps, with the
+ * screens' own five-minute link. Every customer here is made up.
  */
 import { randomUUID } from 'node:crypto';
 import {
   AssistantCard,
   assistantToolByName,
   buildFileTable,
+  fileDelete,
   personCreate,
 } from '@hfos/core/server';
 import {
@@ -22,6 +24,7 @@ import {
 } from '@hfos/db/testing';
 import { rows, sql } from '@hfos/db/client';
 import { PDFDocument } from 'pdf-lib';
+import { extractText, getDocumentProxy } from 'unpdf';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FILES_BUCKET, madeFilePath } from '../src/assistant/files-out/store';
 import { fileTablePdf } from '../src/assistant/files-out/pdf';
@@ -379,6 +382,26 @@ describe('make_qr_code', () => {
     ).rejects.toThrow('one of the team’s own, which customers can’t open');
   });
 
+  it('prints an open house’s sign-in sheet: the street and the time under the code', async () => {
+    const page = `${APP}/a/${w.site}/418-maple/open-house/${randomUUID()}`;
+    const { file, result } = await qr({
+      link: page,
+      title: 'Welcome! Please sign in.',
+      lines: ['418 Maple Ave', 'Saturday, December 6 · 1–3 PM'],
+    });
+    expect(result['opens']).toBe(page);
+    const { text } = await extractText(await getDocumentProxy(new Uint8Array(await stored(file))), {
+      mergePages: true,
+    });
+    const words = text.replace(/\s+/g, ' ');
+    expect(words).toContain('Welcome! Please sign in.');
+    // Under the code and before what to do: the street, then the day and time.
+    expect(words.indexOf('418 Maple Ave')).toBeLessThan(
+      words.indexOf('Saturday, December 6 · 1–3 PM'),
+    );
+    expect(words.indexOf('1–3 PM')).toBeLessThan(words.indexOf('Point your phone’s camera'));
+  });
+
   it('puts the code on the business’s own domain once that serves', async () => {
     const domain = `go-${randomUUID().slice(0, 8)}.filesout.example.test`;
     // As branded_domain.add writes it, then as the worker's domain check does when the host answers.
@@ -399,6 +422,72 @@ describe('make_qr_code', () => {
     );
     const { result } = await qr({ link: `${APP}/f/${w.site}/free-quote`, title: 'Free quote' });
     expect(result['opens']).toBe(`https://${domain}/f/${w.site}/free-quote`);
+  });
+});
+
+describe('open_file', () => {
+  let personId: string;
+  beforeAll(async () => {
+    [{ id: personId }] = (await rows<{ id: string }>(
+      admin(),
+      sql`select id from app.people where workspace_id = ${w.workspaceId} order by created_at limit 1`,
+    )) as [{ id: string }];
+  });
+  /** A file on a customer, stored as an upload leaves it. */
+  const fileOn = async (name: string, mime: string, bytes: Buffer, status = 'ready') => {
+    const path = `${w.workspaceId}/person/${personId}/${randomUUID()}/${name}`;
+    await w.s.store.upload('attachments', path, bytes, mime);
+    const [row] = await rows<{ id: string }>(
+      admin(),
+      sql`insert into app.files (workspace_id, record_type, record_id, object_path, name, mime_type, size_bytes, status, created_by)
+          values (${w.workspaceId}, 'person', ${personId}, ${path}, ${name}, ${mime}, ${bytes.length},
+            ${status}::app.file_status, ${w.owner.id})
+          returning id`,
+    );
+    return row!.id;
+  };
+  const open = async (fileId: string) =>
+    (
+      await tools().run(
+        assistantToolByName.get('open_file')!,
+        argsOf('open_file', { fileId }),
+        ctx(),
+      )
+    ).result as Record<string, unknown>;
+
+  it('opens a photo in the browser and saves anything else under its name, for five minutes', async () => {
+    const photo = Buffer.from('a photo of the water heater');
+    const opened = await open(await fileOn('Water heater.jpg', 'image/jpeg', photo));
+    expect(opened).toMatchObject({ file: 'Water heater.jpg', type: 'image/jpeg', size: '1 KB' });
+    expect(opened['note']).toMatch(/works for 5 minutes and opens the file/);
+    const shown = await fetch(String(opened['link']));
+    expect(shown.status).toBe(200);
+    expect(Buffer.from(await shown.arrayBuffer()).toString()).toBe(photo.toString());
+    expect(shown.headers.get('content-disposition') ?? '').not.toMatch(/attachment/);
+
+    const sheet = await open(
+      await fileOn(
+        'Price list.xlsx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        Buffer.from('cells'),
+      ),
+    );
+    expect(sheet['note']).toMatch(/downloads the file/);
+    const saved = await fetch(String(sheet['link']));
+    expect(saved.status).toBe(200);
+    expect(saved.headers.get('content-disposition') ?? '').toMatch(
+      /Price list\.xlsx|Price%20list\.xlsx/,
+    );
+  });
+
+  it('refuses one still on its way up, one deleted, and one that isn’t there', async () => {
+    await expect(
+      open(await fileOn('Inspection.pdf', 'application/pdf', Buffer.from('%PDF'), 'pending')),
+    ).rejects.toThrow('“Inspection.pdf” is still on its way up');
+    const gone = await fileOn('Old lease.pdf', 'application/pdf', Buffer.from('%PDF'));
+    await run(w, fileDelete, { workspaceId: w.workspaceId, fileId: gone });
+    await expect(open(gone)).rejects.toThrow('That file isn’t one you can open');
+    await expect(open(randomUUID())).rejects.toThrow('That file isn’t one you can open');
   });
 });
 

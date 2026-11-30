@@ -2,7 +2,8 @@
  * Files out (the owner, 25 Nov 2026: "a spreadsheet or PDF report to download or email"). make_file runs on its own:
  * it only looks things up, as the person, and the file is theirs alone. Emailing it to someone else (an accountant, a
  * partner) waits for their OK on a card, as every email that leaves the business does. make_qr_code is the same kind
- * of file: a page to print with a QR code for one of the business's own public pages.
+ * of file: a page to print with a QR code for one of the business's own public pages. open_file opens one the business
+ * keeps (a deal's document, a photo, a recording) with a five-minute link, as tapping it on its screen does.
  */
 import { z } from 'zod';
 import {
@@ -14,6 +15,7 @@ import {
   GIVEN_ROWS_MAX,
   PDF_COLUMNS_MAX,
 } from './files-out';
+import { uuid } from '../schemas/common';
 import { define, text, type AssistantTool } from './tool-kit';
 
 const Cell = z.union([z.string().max(2_000), z.number(), z.boolean(), z.null()]);
@@ -116,9 +118,27 @@ export const filesOutTools: readonly AssistantTool[] = [
       title: text(120).describe(
         'The words over the code: what scanning it does, like "Get a free quote" or "Book online"',
       ),
+      lines: z
+        .array(text(80))
+        .max(3)
+        .optional()
+        .describe(
+          'Up to 3 short lines under the code, as an open house’s sign-in sheet has the street and the day and time',
+        ),
       emailMe: z.boolean().optional().describe('Email it to them too (no unless they said)'),
     }),
     autonomy: 'auto',
     permission: 'assistant.use',
+  }),
+  // A file the business keeps, opened as tapping it on its screen does (30 Nov 2026).
+  define({
+    name: 'open_file',
+    description:
+      'Open a file the business keeps, as tapping it on its screen does: a document, photo, recording or export on a customer, a deal or another record, by the fileId a look-up gave (get_record_details, a deal’s documents, photos, field notes, inspections or exports). Gives a link that works for 5 minutes and opens the file to whoever has it, so give it only to the person asking. Only a file they can see opens, never one in the Deleted bin. A sent document’s signed copy: get_document_file.',
+    input: z.object({
+      fileId: uuid.describe('The file’s id, from a look-up'),
+    }),
+    autonomy: 'auto',
+    permission: 'records.read',
   }),
 ];

@@ -1,28 +1,78 @@
 {
   "area": "realestate-deals",
   "title": "The Real Estate Agent add-on: a deal and every tab of it",
-  "checkedOn": "2026-11-06",
+  "checkedOn": "2026-11-30",
   "files": {
     "apps/mobile/src/addons/realestate/buyer-kit.tsx": "7ef82a5182b0",
+    "apps/mobile/src/addons/realestate/buyer.tsx": "247be0aa56ef",
+    "apps/mobile/src/addons/realestate/client-tasks.tsx": "363adc8bc9d1",
+    "apps/mobile/src/addons/realestate/client-update.tsx": "e17bc0b95193",
+    "apps/mobile/src/addons/realestate/cma.tsx": "4304f80b1296",
+    "apps/mobile/src/addons/realestate/contingencies.tsx": "d8eccba04ca9",
+    "apps/mobile/src/addons/realestate/contract.tsx": "511dc4ccfe27",
+    "apps/mobile/src/addons/realestate/dates.tsx": "aafe7a84ebf8",
+    "apps/mobile/src/addons/realestate/deal-more.tsx": "17bd5cb8ecc5",
     "apps/mobile/src/addons/realestate/deal.tsx": "87647e08ea63",
+    "apps/mobile/src/addons/realestate/documents.tsx": "f5e9019c395d",
+    "apps/mobile/src/addons/realestate/financing.tsx": "d20d0f7364f7",
+    "apps/mobile/src/addons/realestate/history.tsx": "e9d3fed02d6b",
+    "apps/mobile/src/addons/realestate/homes.tsx": "86e16793807b",
+    "apps/mobile/src/addons/realestate/inspections.tsx": "f19af7a83577",
+    "apps/mobile/src/addons/realestate/listing-description.tsx": "0a57ae58e725",
+    "apps/mobile/src/addons/realestate/listing-facts.tsx": "4321808a8fb1",
+    "apps/mobile/src/addons/realestate/listing-marketing.tsx": "8d02ce25645c",
     "apps/mobile/src/addons/realestate/listing-photos.tsx": "058d372dac28",
+    "apps/mobile/src/addons/realestate/listing-price.tsx": "f381391421a3",
+    "apps/mobile/src/addons/realestate/lockboxes.tsx": "1496376a3111",
+    "apps/mobile/src/addons/realestate/matches.tsx": "bf2990710efb",
+    "apps/mobile/src/addons/realestate/net-sheet.tsx": "f6e43be9014a",
+    "apps/mobile/src/addons/realestate/offers.tsx": "7263441e4b42",
     "apps/mobile/src/addons/realestate/open-houses.tsx": "fd32cae2ea3c",
+    "apps/mobile/src/addons/realestate/showings.tsx": "acefa753b0f4",
+    "apps/mobile/src/addons/realestate/subpage.tsx": "897a7fa04d42",
     "apps/mobile/src/addons/realestate/tours.tsx": "b2bcc72745d8",
     "apps/mobile/src/addons/realestate/voice-note.tsx": "091a8e358e5d",
     "apps/mobile/src/addons/realestate/walkthrough.tsx": "486a02d4b544",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/buyer.tsx": "24d02ef3d7e7",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/client-tasks.tsx": "fffdd6135006",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/cma/[cmaId].tsx": "dbf7e18c8edb",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/contingencies.tsx": "d8d6e5ee08bd",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/contract/[readId].tsx": "dabfc48c8f41",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/dates.tsx": "468ae149bc42",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/description.tsx": "4c581b076bb6",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/documents.tsx": "ffef6a7cb540",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/facts.tsx": "01f3e8f01e4e",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/financing.tsx": "733063e8722c",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/history.tsx": "d88fd6b2dfe8",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/homes.tsx": "be00e82a460f",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/index.tsx": "4c47d8a6c03a",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/inspections.tsx": "3f557e68688c",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/marketing.tsx": "05bb11c40100",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/matches.tsx": "7c50a2c88b1a",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/net-sheet.tsx": "eb6bd9cc5817",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/offers/[offerId]/index.tsx": "542976334e4c",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/offers/[offerId]/summary.tsx": "18bd9db261e6",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/offers/index.tsx": "a81e2818ac72",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/open-houses.tsx": "4b0c0b2e3459",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/photos.tsx": "784424c78ee0",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/price.tsx": "fbd1ae025a64",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/showings.tsx": "80a219569f31",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/tours.tsx": "4aabddc40e44",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/updates/[draftId].tsx": "ea7754eda8e3",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/deals/[dealId]/walkthrough.tsx": "6501cdd8c51d",
     "apps/web/src/addons/realestate/buyer-cards.tsx": "6c922d8f81e0",
     "apps/web/src/addons/realestate/buyer-page.tsx": "527b6b9fe919",
     "apps/web/src/addons/realestate/client-tasks-page.tsx": "86d2b0244499",
-    "apps/web/src/addons/realestate/client-update.tsx": "7a37b3457a0c",
-    "apps/web/src/addons/realestate/cma-page.tsx": "addf0639eb74",
+    "apps/web/src/addons/realestate/client-update.tsx": "152c6df8d3c3",
+    "apps/web/src/addons/realestate/cma-page.tsx": "99c77c0c6587",
     "apps/web/src/addons/realestate/contingencies-page.tsx": "9b084540cd20",
-    "apps/web/src/addons/realestate/contract-page.tsx": "e98335c76109",
+    "apps/web/src/addons/realestate/contract-page.tsx": "ebc66672dea9",
     "apps/web/src/addons/realestate/dates-page.tsx": "9860ebb04255",
     "apps/web/src/addons/realestate/deal-dialogs.tsx": "5e76134121ef",
     "apps/web/src/addons/realestate/deal-page.tsx": "61909296f21e",
     "apps/web/src/addons/realestate/deal-side.tsx": "eac9267553cc",
-    "apps/web/src/addons/realestate/description-page.tsx": "8ca6794bc2e6",
-    "apps/web/src/addons/realestate/documents-page.tsx": "ad57b0127b17",
+    "apps/web/src/addons/realestate/description-page.tsx": "e56f4c09a3b3",
+    "apps/web/src/addons/realestate/documents-page.tsx": "eaddea45cf85",
     "apps/web/src/addons/realestate/duty-drawer.tsx": "505e848c90f8",
     "apps/web/src/addons/realestate/duty-vendors.tsx": "4696b1471d6a",
     "apps/web/src/addons/realestate/duty-waits.tsx": "4cd84ac8dc26",
@@ -34,13 +84,13 @@
     "apps/web/src/addons/realestate/home-dialogs.tsx": "13682b458d40",
     "apps/web/src/addons/realestate/homes-page.tsx": "fd40c035f739",
     "apps/web/src/addons/realestate/inspections-page.tsx": "a4bed935698a",
-    "apps/web/src/addons/realestate/keeping.tsx": "f64de71e05a7",
+    "apps/web/src/addons/realestate/keeping.tsx": "088e2299960b",
     "apps/web/src/addons/realestate/listing-cards.tsx": "d8289ed714bb",
-    "apps/web/src/addons/realestate/listing-facts-page.tsx": "5f62e35a920c",
+    "apps/web/src/addons/realestate/listing-facts-page.tsx": "2966af75e206",
     "apps/web/src/addons/realestate/listing-offers-page.tsx": "fa9bffbfa46f",
     "apps/web/src/addons/realestate/listing-photos-page.tsx": "11ae8ff4cbfc",
     "apps/web/src/addons/realestate/lockboxes.tsx": "400a76beb827",
-    "apps/web/src/addons/realestate/marketing-page.tsx": "5a0153f7ac72",
+    "apps/web/src/addons/realestate/marketing-page.tsx": "e3b77ed4f630",
     "apps/web/src/addons/realestate/matches-page.tsx": "6f4a49c7d938",
     "apps/web/src/addons/realestate/net-sheet-page.tsx": "0cdc7dcd5e21",
     "apps/web/src/addons/realestate/offer-dialogs.tsx": "2de8abdbd1ef",
@@ -653,8 +703,8 @@
       "path": "A deal (listing) → The listing card: cover photo, caption, 1 of N / Add the photos",
       "kind": "see",
       "file": "apps/web/src/addons/realestate/listing-cards.tsx:124",
-      "covered": "partly",
-      "by": "realestate_get_listing photos captions, fileIds; no picture link"
+      "covered": "yes",
+      "by": "realestate_get_listing photos captions, fileIds; open_file opens it"
     },
     {
       "path": "A deal (listing) → The listing card: list price, was $X lowered/raised <date>, signed off by …",
@@ -1045,8 +1095,8 @@
       "path": "A deal → Final walkthrough card → an item’s photo (opens the full one)",
       "kind": "do",
       "file": "apps/web/src/addons/realestate/field-cards.tsx:224",
-      "covered": "partly",
-      "by": "realestate_walkthrough photoFileIds; no link to the picture"
+      "covered": "yes",
+      "by": "realestate_walkthrough photoFileIds; open_file opens it"
     },
     {
       "path": "A deal → Final walkthrough card → Show all N / fewer",
@@ -1073,8 +1123,8 @@
       "path": "A deal → Field notes → open the recording / a photo",
       "kind": "do",
       "file": "apps/web/src/addons/realestate/field-cards.tsx:98",
-      "covered": "partly",
-      "by": "realestate_field_notes audioFileId, photoFileIds; no link"
+      "covered": "yes",
+      "by": "realestate_field_notes audioFileId, photoFileIds; open_file opens it"
     },
     {
       "path": "A deal → Field notes → Show all / fewer",
@@ -1549,8 +1599,8 @@
       "path": "Documents → a document’s name (opens the file)",
       "kind": "do",
       "file": "apps/web/src/addons/realestate/documents-page.tsx:238",
-      "covered": "partly",
-      "by": "realestate_list_documents fileId; no link to open it"
+      "covered": "yes",
+      "by": "realestate_list_documents fileId; open_file opens it"
     },
     {
       "path": "Documents → reading badge: Reading…, N values to confirm, Read · all confirmed, Couldn’t read it (opens the reading)",
@@ -1619,8 +1669,8 @@
       "path": "Documents → Other files on this deal: each file (opens it)",
       "kind": "see",
       "file": "apps/web/src/addons/realestate/documents-page.tsx:397",
-      "covered": "partly",
-      "by": "get_record_details record files (name, type, size); no link"
+      "covered": "yes",
+      "by": "get_record_details record files fileId; open_file opens it"
     },
     {
       "path": "Documents → Other files → File it as a document",
@@ -1780,8 +1830,8 @@
       "path": "Documents → Exports → Download",
       "kind": "do",
       "file": "apps/web/src/addons/realestate/keeping.tsx:414",
-      "covered": "partly",
-      "by": "realestate_exports fileId; no link to the file"
+      "covered": "yes",
+      "by": "realestate_exports fileId; open_file downloads it"
     },
     {
       "path": "Documents → Exports → Export the whole transaction",
@@ -1857,8 +1907,8 @@
       "path": "Contract reading → the PDF beside the values, Open the PDF, at a page",
       "kind": "do",
       "file": "apps/web/src/addons/realestate/contract-page.tsx:432",
-      "covered": "partly",
-      "by": "realestate_get_contract_read page numbers; no link to the PDF"
+      "covered": "yes",
+      "by": "realestate_get_contract_read fileId and page numbers; open_file opens the PDF"
     },
     {
       "path": "Contract reading → Values / What it says: N to confirm, All confirmed",
@@ -1948,8 +1998,8 @@
       "path": "Contingencies → a row → the signed form (opens the file)",
       "kind": "do",
       "file": "apps/web/src/addons/realestate/contingencies-page.tsx:196",
-      "covered": "partly",
-      "by": "realestate_get_contingencies document title; no file link"
+      "covered": "yes",
+      "by": "realestate_get_contingencies document id; realestate_list_documents fileId; open_file opens it"
     },
     {
       "path": "Contingencies → a row → Record how it ended",
@@ -2991,8 +3041,8 @@
       "path": "Offer summary → Print",
       "kind": "do",
       "file": "apps/web/src/addons/realestate/offers-page.tsx:565",
-      "covered": "no",
-      "by": "printing is the browser’s; no tool prints"
+      "covered": "yes",
+      "by": "make_file format pdf: the summary’s term lines as rows, For <client>, the note and What happens next as its intro, a PDF to print"
     },
     {
       "path": "Offer summary → Share in the portal / Shared in the portal",
@@ -3495,8 +3545,8 @@
       "path": "Photos → each photo: the image, its place, caption, on the page or hidden",
       "kind": "see",
       "file": "apps/web/src/addons/realestate/listing-photos-page.tsx:139",
-      "covered": "partly",
-      "by": "realestate_get_listing photos; captions and order yes, no link to the image"
+      "covered": "yes",
+      "by": "realestate_get_listing photos (captions, order, fileIds); open_file opens it"
     },
     {
       "path": "Photos → a photo → Caption",
@@ -3859,8 +3909,8 @@
       "path": "Flyer → cover photo and three more",
       "kind": "see",
       "file": "apps/web/src/addons/realestate/flyer-page.tsx:106",
-      "covered": "partly",
-      "by": "realestate_listing_flyer photos (captions); no link to the image"
+      "covered": "yes",
+      "by": "realestate_listing_flyer photos (captions, fileIds); open_file opens it"
     },
     {
       "path": "Flyer → QR code to the public page",
@@ -3874,7 +3924,7 @@
       "kind": "do",
       "file": "apps/web/src/addons/realestate/flyer-page.tsx:75",
       "covered": "no",
-      "by": "printing is the browser’s; no tool makes a printable flyer"
+      "by": "printing is the browser’s; no tool lays out photos on a page, so the flyer isn’t made as a file (re-16)"
     },
     {
       "path": "A deal → Showings card: N waiting on the seller, N from ShowingTime to check, next three confirmed (when, agent, brokerage), what buyers said",
@@ -4098,14 +4148,14 @@
       "kind": "see",
       "file": "apps/web/src/addons/realestate/open-houses-page.tsx:159",
       "covered": "yes",
-      "by": "realestate_open_houses signInPath as a whole link; make_qr_code prints its QR code with a title like “Welcome, sign in here”"
+      "by": "realestate_open_houses signInPath as a whole link, live, next; make_qr_code draws the sheet with the street and when under the code"
     },
     {
       "path": "Open houses → Print the sign-in sheet",
       "kind": "do",
       "file": "apps/web/src/addons/realestate/open-houses-page.tsx:116",
-      "covered": "no",
-      "by": "printing is the browser’s; no tool makes the sheet"
+      "covered": "yes",
+      "by": "make_qr_code: realestate_open_houses signInPath, title “Welcome! Please sign in.”, lines the street and when; a PDF to print"
     },
     {
       "path": "Inspections → header: inspection period ends, or enter it under Key dates",
@@ -4160,8 +4210,8 @@
       "path": "Inspections → a finding’s photo (opens it)",
       "kind": "do",
       "file": "apps/web/src/addons/realestate/inspections-page.tsx:219",
-      "covered": "partly",
-      "by": "photoFileIds only; no link to the image"
+      "covered": "yes",
+      "by": "realestate_inspections photoFileIds; open_file opens it"
     },
     {
       "path": "Inspections → Add a finding / a finding: what was found, where, estimate, how serious, client’s priority, ask for, credit",
@@ -4428,6 +4478,1000 @@
       "file": "apps/mobile/src/addons/realestate/buyer-kit.tsx:70",
       "covered": "yes",
       "by": "the Assistant reads the deal from the server"
+    },
+    {
+      "path": "Phone → What they want → Price, Beds · baths, Size, Type, Areas, Must have, Nice to have, Deal-breakers, Moving by; or nothing yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/buyer.tsx:169",
+      "covered": "yes",
+      "by": "realestate_get_buyer_profile; realestate_buyer_memory (confirmed likes and deal-breakers)"
+    },
+    {
+      "path": "Phone → What they want → The search: saved on the MLS or off, asked at once when it changes, N new today",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/buyer.tsx:178",
+      "covered": "yes",
+      "by": "realestate_get_buyer_profile search; realestate_matches counts"
+    },
+    {
+      "path": "Phone → What they want → Change what they want → lowest and highest price, areas, kinds of home, beds, baths, square feet, move by, must-haves, deal-breakers → Save",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/buyer.tsx:206",
+      "covered": "yes",
+      "by": "realestate_save_buyer_profile"
+    },
+    {
+      "path": "Phone → What they want → change sheet → not an amount, not a number, move-by date errors",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/buyer.tsx:277",
+      "covered": "yes",
+      "by": "realestate_save_buyer_profile refuses what its input can’t take"
+    },
+    {
+      "path": "Phone → What they want → changes wait on this phone; the search runs again when they send",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/buyer.tsx:210",
+      "covered": "no",
+      "by": "the phone’s own queue; nothing for the Assistant"
+    },
+    {
+      "path": "Phone → What they want → Remembered: what’s kept about them",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/buyer.tsx:213",
+      "covered": "yes",
+      "by": "realestate_buyer_memory"
+    },
+    {
+      "path": "Phone → What they want → Remember something → what kind, the words (never who lives nearby) → Kept",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/buyer.tsx:225",
+      "covered": "yes",
+      "by": "realestate_remember"
+    },
+    {
+      "path": "Phone → New matches → each match: photo, New today or Changed on the MLS, price, rooms, how it fits",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/matches.tsx:133",
+      "covered": "partly",
+      "by": "realestate_matches; an MLS photo has no link"
+    },
+    {
+      "path": "Phone → New matches → Send to <client> (reaches their portal)",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/matches.tsx:150",
+      "covered": "yes",
+      "by": "realestate_send_match"
+    },
+    {
+      "path": "Phone → New matches → Not for <client> (skipped, they never saw it)",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/matches.tsx:160",
+      "covered": "yes",
+      "by": "realestate_match_dismiss"
+    },
+    {
+      "path": "Phone → New matches → Sent and Skipped; nothing new, with the search on or off",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/matches.tsx:170",
+      "covered": "yes",
+      "by": "realestate_matches state, search"
+    },
+    {
+      "path": "Phone → New matches → a listing has no saved search",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/matches.tsx:83",
+      "covered": "yes",
+      "by": "realestate_get_deal side: only a buyer deal has a search (realestate_matches)"
+    },
+    {
+      "path": "Phone → New matches → Our listings that fit",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/matches.tsx:177",
+      "covered": "yes",
+      "by": "realestate_listing_suggestions"
+    },
+    {
+      "path": "Phone → New matches → Our listings that fit → Add to their homes / Not a fit",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/matches.tsx:193",
+      "covered": "yes",
+      "by": "realestate_suggestion_add; realestate_suggestion_not_a_fit"
+    },
+    {
+      "path": "Phone → New matches → with no signal, sending waits and asks again after 30 minutes",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/matches.tsx:166",
+      "covered": "no",
+      "by": "the phone’s own queue; nothing for the Assistant"
+    },
+    {
+      "path": "Phone → Homes → deal · N homes; each home: photo, street, price, rooms, added by, Loved or Passed",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/homes.tsx:138",
+      "covered": "yes",
+      "by": "realestate_list_homes"
+    },
+    {
+      "path": "Phone → Homes → New matches row",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/homes.tsx:199",
+      "covered": "yes",
+      "by": "realestate_matches counts"
+    },
+    {
+      "path": "Phone → Homes → none yet: add an address; clients add theirs in the portal",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/homes.tsx:208",
+      "covered": "yes",
+      "by": "realestate_list_homes (none)"
+    },
+    {
+      "path": "Phone → Homes → Add a home → address, MLS number, note for the team",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/homes.tsx:226",
+      "covered": "yes",
+      "by": "realestate_add_home"
+    },
+    {
+      "path": "Phone → A home → photos, i of N",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/homes.tsx:391",
+      "covered": "partly",
+      "by": "realestate_list_homes mls (its photo count); an MLS photo has no link"
+    },
+    {
+      "path": "Phone → A home → MLS badge, and each fact with where it came from: the MLS, the listing’s words, as the agent typed",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/homes.tsx:400",
+      "covered": "yes",
+      "by": "realestate_list_homes facts, mls, sources"
+    },
+    {
+      "path": "Phone → A home → Note",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/homes.tsx:429",
+      "covered": "yes",
+      "by": "realestate_field_note_add"
+    },
+    {
+      "path": "Phone → A home → Look it up on the MLS",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/homes.tsx:436",
+      "covered": "yes",
+      "by": "realestate_look_up_home"
+    },
+    {
+      "path": "Phone → A home → Where it stands: Loved it, Passed and the other statuses",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/homes.tsx:442",
+      "covered": "yes",
+      "by": "realestate_set_home_status"
+    },
+    {
+      "path": "Phone → A home → Notes here: typed notes, voice notes with their words, photos",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/homes.tsx:469",
+      "covered": "yes",
+      "by": "realestate_field_notes; open_file opens a recording or photo"
+    },
+    {
+      "path": "Phone → A home → that home isn’t on this phone",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/homes.tsx:127",
+      "covered": "yes",
+      "by": "realestate_list_homes (a removed home isn’t listed)"
+    },
+    {
+      "path": "Phone → CMA → deal · as of; Suggested range, from N comps, most likely; or no range yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/cma.tsx:91",
+      "covered": "yes",
+      "by": "realestate_cma"
+    },
+    {
+      "path": "Phone → CMA → Comps: each comp’s line, Not counted",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/cma.tsx:113",
+      "covered": "yes",
+      "by": "realestate_cma comps"
+    },
+    {
+      "path": "Phone → CMA → sold data from <source> · verify it",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/cma.tsx:145",
+      "covered": "yes",
+      "by": "realestate_cma source"
+    },
+    {
+      "path": "Phone → CMA → Summary, with the amounts nothing in the CMA supports",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/cma.tsx:154",
+      "covered": "yes",
+      "by": "realestate_cma summary check"
+    },
+    {
+      "path": "Phone → CMA → Find comps on the MLS",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/cma.tsx:172",
+      "covered": "yes",
+      "by": "realestate_find_comps"
+    },
+    {
+      "path": "Phone → CMA → Write the summary",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/cma.tsx:180",
+      "covered": "yes",
+      "by": "realestate_draft_cma_summary"
+    },
+    {
+      "path": "Phone → CMA → finding comps and writing the summary need signal",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/cma.tsx:187",
+      "covered": "no",
+      "by": "the phone’s own signal note; nothing for the Assistant"
+    },
+    {
+      "path": "Phone → Client to-do → <name>’s to-do · N open; each: what they do, due today or no date, done (in the portal), canceled",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/client-tasks.tsx:188",
+      "covered": "yes",
+      "by": "realestate_client_tasks"
+    },
+    {
+      "path": "Phone → Client to-do → nothing asked of them yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/client-tasks.tsx:206",
+      "covered": "yes",
+      "by": "realestate_client_tasks (none)"
+    },
+    {
+      "path": "Phone → Client to-do → Add one for them → what they do (or something else), for whom, due → Add",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/client-tasks.tsx:211",
+      "covered": "yes",
+      "by": "realestate_add_client_task"
+    },
+    {
+      "path": "Phone → Client to-do → a to-do → Mark done → done by, how it was done; or only they can do this one",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/client-tasks.tsx:415",
+      "covered": "yes",
+      "by": "realestate_client_task_mark_done"
+    },
+    {
+      "path": "Phone → Client to-do → <first> isn’t in the portal yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/client-tasks.tsx:222",
+      "covered": "yes",
+      "by": "realestate_client_tasks clients.portal"
+    },
+    {
+      "path": "Phone → Client to-do → Invite / Send it again → what they’ll see, the 6-digit code, no email",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/client-tasks.tsx:230",
+      "covered": "yes",
+      "by": "do_portal_access_give"
+    },
+    {
+      "path": "Phone → Offers → deal · N offers in or out; each: name · price, Net to, badge, answer by, terms line",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/offers.tsx:174",
+      "covered": "yes",
+      "by": "realestate_offers; realestate_compare_offers net"
+    },
+    {
+      "path": "Phone → Offers → none yet; starting an offer opens on the web",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/offers.tsx:178",
+      "covered": "yes",
+      "by": "realestate_offers (none); realestate_record_offer"
+    },
+    {
+      "path": "Phone → Offers → Side by side: paying, closing, option",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/offers.tsx:221",
+      "covered": "yes",
+      "by": "realestate_compare_offers"
+    },
+    {
+      "path": "Phone → Offers → Ended: accepted, withdrawn or lost",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/offers.tsx:227",
+      "covered": "yes",
+      "by": "realestate_offers status"
+    },
+    {
+      "path": "Phone → An offer → name · vN, badge, terms, Versions",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/offers.tsx:373",
+      "covered": "yes",
+      "by": "realestate_offers versions"
+    },
+    {
+      "path": "Phone → An offer → Write a counter → price, earnest money, seller pays, option days, closing, answer within, note → Send",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/offers.tsx:417",
+      "covered": "yes",
+      "by": "realestate_record_counter"
+    },
+    {
+      "path": "Phone → An offer → writing a counter needs signal",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/offers.tsx:422",
+      "covered": "no",
+      "by": "the phone’s own signal note; nothing for the Assistant"
+    },
+    {
+      "path": "Phone → Offer summary → in one page: For <client>, in their portal since, You’d net, Closing, Risk, Versus the other",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/offers.tsx:665",
+      "covered": "yes",
+      "by": "realestate_offers summary; realestate_compare_offers"
+    },
+    {
+      "path": "Phone → Offer summary → <client> said: their choice and when",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/offers.tsx:676",
+      "covered": "yes",
+      "by": "realestate_compare_offers choices"
+    },
+    {
+      "path": "Phone → Offer summary → Call <client>, or there’s no number",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/offers.tsx:692",
+      "covered": "person",
+      "by": "call.start is the person’s own (their microphone)"
+    },
+    {
+      "path": "Phone → Offer summary → Share with <client>",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/offers.tsx:700",
+      "covered": "yes",
+      "by": "realestate_share_offer_summary"
+    },
+    {
+      "path": "Phone → Client update → deal · drafting, draft, sent, thrown away or couldn’t be written; To, subject, words",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/client-update.tsx:122",
+      "covered": "yes",
+      "by": "realestate_get_client_update"
+    },
+    {
+      "path": "Phone → Client update → Edit → subject, words → Save",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/client-update.tsx:143",
+      "covered": "yes",
+      "by": "realestate_status_email_save"
+    },
+    {
+      "path": "Phone → Client update → fair housing checks with signal",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/client-update.tsx:174",
+      "covered": "yes",
+      "by": "realestate_get_client_update flags"
+    },
+    {
+      "path": "Phone → Client update → OK, send it",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/client-update.tsx:188",
+      "covered": "yes",
+      "by": "realestate_send_client_update"
+    },
+    {
+      "path": "Phone → Client update → flagged: Still send / Edit instead",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/client-update.tsx:207",
+      "covered": "yes",
+      "by": "realestate_status_email_acknowledge_flags; realestate_send_client_update"
+    },
+    {
+      "path": "Phone → Client update → sent on; not on this phone",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/client-update.tsx:180",
+      "covered": "yes",
+      "by": "realestate_status_email_list"
+    },
+    {
+      "path": "Phone → Client update → OK’d with no signal: waiting to send",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/client-update.tsx:93",
+      "covered": "no",
+      "by": "the phone’s own queue; nothing for the Assistant"
+    },
+    {
+      "path": "Phone → Contingencies → each: what it is, ends <day> · N days, ended or no end date, state, from the offer or contract, resolved by",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/contingencies.tsx:121",
+      "covered": "yes",
+      "by": "realestate_get_contingencies"
+    },
+    {
+      "path": "Phone → Contingencies → none yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/contingencies.tsx:109",
+      "covered": "yes",
+      "by": "realestate_get_contingencies (none)"
+    },
+    {
+      "path": "Phone → Contingencies → Resolve… → satisfied, waived or expired → proof: pick the signed form → Save",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/contingencies.tsx:161",
+      "covered": "yes",
+      "by": "realestate_contingency_resolve"
+    },
+    {
+      "path": "Phone → Contingencies → Resolve… → Take a photo of the signed form",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/contingencies.tsx:304",
+      "covered": "person",
+      "by": "the camera is the person’s own"
+    },
+    {
+      "path": "Phone → Contingencies → open inspections, open financing",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/contingencies.tsx:174",
+      "covered": "yes",
+      "by": "realestate_inspections; realestate_financing"
+    },
+    {
+      "path": "Phone → Contingencies → no form: an owner or admin records it without one, on the web",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/contingencies.tsx:322",
+      "covered": "yes",
+      "by": "realestate_contingency_resolve with a reason (owners and admins)"
+    },
+    {
+      "path": "Phone → Contingencies → saves with no signal; waiting to send",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/contingencies.tsx:330",
+      "covered": "no",
+      "by": "the phone’s own queue; nothing for the Assistant"
+    },
+    {
+      "path": "Phone → Contract → file · vN, read from a scan or the text, N of M confirmed",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/contract.tsx:58",
+      "covered": "yes",
+      "by": "realestate_get_contract_read"
+    },
+    {
+      "path": "Phone → Contract → each value: page · clause, amended, waits for a person, set aside",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/contract.tsx:99",
+      "covered": "yes",
+      "by": "realestate_get_contract_read values"
+    },
+    {
+      "path": "Phone → Contract → Needs a person: what couldn’t be read",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/contract.tsx:116",
+      "covered": "yes",
+      "by": "realestate_get_contract_read unclear"
+    },
+    {
+      "path": "Phone → Contract → still being read, couldn’t be read, N values left out",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/contract.tsx:64",
+      "covered": "yes",
+      "by": "realestate_get_contract_read state, failure, dropped"
+    },
+    {
+      "path": "Phone → Contract → Confirm all N",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/contract.tsx:140",
+      "covered": "yes",
+      "by": "realestate_contract_confirm"
+    },
+    {
+      "path": "Phone → Key dates → Today, Coming up, Done: each date, amended from, not confirmed yet, two values disagree",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/dates.tsx:169",
+      "covered": "yes",
+      "by": "realestate_get_deal terms, conflicts; realestate_date_history"
+    },
+    {
+      "path": "Phone → Key dates → none entered yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/dates.tsx:164",
+      "covered": "yes",
+      "by": "realestate_get_deal terms (none)"
+    },
+    {
+      "path": "Phone → Key dates → footer: from the contract and the duty list’s rules, business days and holidays",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/dates.tsx:179",
+      "covered": "partly",
+      "by": "realestate_get_duty dueTrace; the general rule isn’t told"
+    },
+    {
+      "path": "Phone → Documents → deal · N documents; each: Signed, Out for signing, Not signed or Voided, vN signed on, the one that counts, signing",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/documents.tsx:227",
+      "covered": "yes",
+      "by": "realestate_list_documents"
+    },
+    {
+      "path": "Phone → Documents → none yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/documents.tsx:248",
+      "covered": "yes",
+      "by": "realestate_list_documents (none)"
+    },
+    {
+      "path": "Phone → Documents → Add a document → what it is, name → Take the photo / Choose from your photos",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/documents.tsx:311",
+      "covered": "person",
+      "by": "a photo from the camera or library is the person’s own upload"
+    },
+    {
+      "path": "Phone → A document → Open it",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/documents.tsx:428",
+      "covered": "yes",
+      "by": "realestate_list_documents fileId; open_file opens it"
+    },
+    {
+      "path": "Phone → A document → kept on this phone, comes on Wi‑Fi, opening needs signal, nothing can open it",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/documents.tsx:433",
+      "covered": "no",
+      "by": "the phone’s own copy; nothing for the Assistant"
+    },
+    {
+      "path": "Phone → A document → Keep on this phone",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/documents.tsx:452",
+      "covered": "no",
+      "by": "the phone’s own copy; nothing for the Assistant"
+    },
+    {
+      "path": "Phone → A document → What this phone knows: signed, signing, version N of M, locked, kind",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/documents.tsx:465",
+      "covered": "yes",
+      "by": "realestate_list_documents"
+    },
+    {
+      "path": "Phone → Documents → waiting to send · from this phone",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/documents.tsx:289",
+      "covered": "no",
+      "by": "the phone’s own queue; nothing for the Assistant"
+    },
+    {
+      "path": "Phone → Financing → the lender, loan amount, rate locked to; or no lender yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/financing.tsx:152",
+      "covered": "yes",
+      "by": "realestate_financing"
+    },
+    {
+      "path": "Phone → Financing → Call the lender",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/financing.tsx:164",
+      "covered": "person",
+      "by": "call.start is the person’s own (their microphone)"
+    },
+    {
+      "path": "Phone → Financing → Text the lender",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/financing.tsx:173",
+      "covered": "yes",
+      "by": "send_text"
+    },
+    {
+      "path": "Phone → Financing → Steps",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/financing.tsx:184",
+      "covered": "yes",
+      "by": "realestate_financing steps"
+    },
+    {
+      "path": "Phone → Financing → a step → done: proof (the lender’s letter or a deal document), done on → Mark done",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/financing.tsx:245",
+      "covered": "yes",
+      "by": "realestate_financing_mark_done"
+    },
+    {
+      "path": "Phone → Financing → a step → Take a photo of the letter",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/financing.tsx:254",
+      "covered": "person",
+      "by": "the camera is the person’s own"
+    },
+    {
+      "path": "Phone → History → each line: what happened, by a person, the AI, the client or HandsFreeOS, when",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/history.tsx:128",
+      "covered": "yes",
+      "by": "realestate_deal_history"
+    },
+    {
+      "path": "Phone → History → Show older",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/history.tsx:173",
+      "covered": "yes",
+      "by": "realestate_deal_history (older pages)"
+    },
+    {
+      "path": "Phone → History → nothing yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/history.tsx:103",
+      "covered": "yes",
+      "by": "realestate_deal_history (none)"
+    },
+    {
+      "path": "Phone → Inspections → each: report in or not booked, N findings, period ends",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/inspections.tsx:193",
+      "covered": "yes",
+      "by": "realestate_inspections"
+    },
+    {
+      "path": "Phone → Inspections → none: add it on the web",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/inspections.tsx:189",
+      "covered": "yes",
+      "by": "realestate_add_inspection"
+    },
+    {
+      "path": "Phone → Inspections → Findings: each with how serious, what to ask for, photos",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/inspections.tsx:212",
+      "covered": "yes",
+      "by": "realestate_inspections findings; open_file opens a photo"
+    },
+    {
+      "path": "Phone → Inspections → Add a finding → what, where, how serious → Add",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/inspections.tsx:244",
+      "covered": "yes",
+      "by": "realestate_add_finding"
+    },
+    {
+      "path": "Phone → Inspections → Add a finding → Photo",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/inspections.tsx:326",
+      "covered": "person",
+      "by": "the camera is the person’s own"
+    },
+    {
+      "path": "Phone → Inspections → Draft the repair request → edit the words → Send the request",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/inspections.tsx:255",
+      "covered": "yes",
+      "by": "realestate_repair_send"
+    },
+    {
+      "path": "Phone → Inspections → nothing to ask for yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/inspections.tsx:407",
+      "covered": "yes",
+      "by": "realestate_inspections draft (nothing to draft from)"
+    },
+    {
+      "path": "Phone → Description → Live · version N, or being worked on; the words; fair housing checks",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/listing-description.tsx:125",
+      "covered": "yes",
+      "by": "realestate_get_listing description"
+    },
+    {
+      "path": "Phone → Description → Versions: AI draft or by hand, live, the seller OK’d it, let through, being written",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/listing-description.tsx:148",
+      "covered": "yes",
+      "by": "realestate_get_listing description versions"
+    },
+    {
+      "path": "Phone → Description → Write a new version",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/listing-description.tsx:166",
+      "covered": "yes",
+      "by": "realestate_draft_listing_description"
+    },
+    {
+      "path": "Phone → Description → none yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/listing-description.tsx:143",
+      "covered": "yes",
+      "by": "realestate_get_listing (no description)"
+    },
+    {
+      "path": "Phone → Facts → each fact, what the MLS says and what you have, Differs",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/listing-facts.tsx:173",
+      "covered": "yes",
+      "by": "realestate_get_listing facts, mls"
+    },
+    {
+      "path": "Phone → Facts → Change a fact → which, what it is → Save",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/listing-facts.tsx:194",
+      "covered": "yes",
+      "by": "realestate_listing_confirm_facts"
+    },
+    {
+      "path": "Phone → Facts → MLS status: matches or differs, checked, status, price, facts; not looked up yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/listing-facts.tsx:223",
+      "covered": "yes",
+      "by": "realestate_get_listing mls"
+    },
+    {
+      "path": "Phone → Facts → Check again",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/listing-facts.tsx:283",
+      "covered": "yes",
+      "by": "realestate_listing_lookup"
+    },
+    {
+      "path": "Phone → Facts → none yet: ask the seller from the web",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/listing-facts.tsx:190",
+      "covered": "yes",
+      "by": "realestate_listing_request_questionnaire"
+    },
+    {
+      "path": "Phone → Marketing → Live on the MLS since · #, or not live yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/listing-marketing.tsx:130",
+      "covered": "yes",
+      "by": "realestate_listing_marketing mls"
+    },
+    {
+      "path": "Phone → Marketing → Flyer: ready, QR to the listing page",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/listing-marketing.tsx:140",
+      "covered": "yes",
+      "by": "realestate_listing_flyer"
+    },
+    {
+      "path": "Phone → Marketing → Listing page: not made yet, ready to publish, published, taken down",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/listing-marketing.tsx:153",
+      "covered": "yes",
+      "by": "realestate_listing_marketing page"
+    },
+    {
+      "path": "Phone → Marketing → Social posts: each, being written, none yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/listing-marketing.tsx:170",
+      "covered": "yes",
+      "by": "realestate_listing_marketing posts"
+    },
+    {
+      "path": "Phone → Marketing → Mark it live on the MLS → MLS number, live since → Mark it live",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/listing-marketing.tsx:183",
+      "covered": "yes",
+      "by": "realestate_mark_listing_live"
+    },
+    {
+      "path": "Phone → Marketing → Write posts",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/listing-marketing.tsx:190",
+      "covered": "yes",
+      "by": "realestate_draft_listing_posts"
+    },
+    {
+      "path": "Phone → Price → Asking, since · days · showings; or no list price yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/listing-price.tsx:164",
+      "covered": "yes",
+      "by": "realestate_listing_prices"
+    },
+    {
+      "path": "Phone → Price → a change the seller is asked about: lower or raise to, waiting on them, asked in their portal",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/listing-price.tsx:182",
+      "covered": "yes",
+      "by": "realestate_listing_prices pending"
+    },
+    {
+      "path": "Phone → Price → History: listed, changed, signed by, let through, withdrawn",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/listing-price.tsx:196",
+      "covered": "yes",
+      "by": "realestate_listing_prices history"
+    },
+    {
+      "path": "Phone → Price → Change the price → new price, why → Ask <seller>",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/listing-price.tsx:227",
+      "covered": "yes",
+      "by": "realestate_propose_price_change"
+    },
+    {
+      "path": "Phone → Price → enter the price; that’s the price already",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/listing-price.tsx:263",
+      "covered": "yes",
+      "by": "realestate_propose_price_change refusals"
+    },
+    {
+      "path": "Phone → Net sheet → each offer, and at the list price: its lines and what the seller nets",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/net-sheet.tsx:206",
+      "covered": "yes",
+      "by": "realestate_compare_offers net (and at the list price)"
+    },
+    {
+      "path": "Phone → Net sheet → an estimate, not a settlement statement; no offers or price yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/net-sheet.tsx:229",
+      "covered": "yes",
+      "by": "realestate_compare_offers"
+    },
+    {
+      "path": "Phone → Net sheet → Change the figures → payoff, listing fee (% or $), title and escrow, transfer tax, other costs and what they are → Save",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/net-sheet.tsx:231",
+      "covered": "yes",
+      "by": "realestate_net_sheet_save"
+    },
+    {
+      "path": "Phone → Showings → Asked, waiting: each request",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/showings.tsx:203",
+      "covered": "yes",
+      "by": "realestate_showings"
+    },
+    {
+      "path": "Phone → Showings → a request → Yes / Another time / No",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/showings.tsx:226",
+      "covered": "yes",
+      "by": "realestate_answer_showing"
+    },
+    {
+      "path": "Phone → Showings → request: buyers, how they get in (the lockbox code sent N hours before), feedback asked N hours after; the code is never shown",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/showings.tsx:335",
+      "covered": "yes",
+      "by": "realestate_showings; realestate_showing_settings"
+    },
+    {
+      "path": "Phone → Showings → request → Yes, confirm it / Offer another time → what to offer → Send",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/showings.tsx:356",
+      "covered": "yes",
+      "by": "realestate_answer_showing"
+    },
+    {
+      "path": "Phone → Showings → Coming up",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/showings.tsx:253",
+      "covered": "yes",
+      "by": "realestate_showings"
+    },
+    {
+      "path": "Phone → Showings → Check in (safety)",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/showings.tsx:269",
+      "covered": "no",
+      "by": "safety.check_in has no Assistant tool"
+    },
+    {
+      "path": "Phone → Showings → What buyers said: liked, didn’t, interest",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/showings.tsx:285",
+      "covered": "yes",
+      "by": "realestate_showings summary, themes"
+    },
+    {
+      "path": "Phone → Showings → Add a showing → their agent, brokerage, phone, when, at → Add",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/showings.tsx:300",
+      "covered": "yes",
+      "by": "realestate_showing_add"
+    },
+    {
+      "path": "Phone → Showings → none yet",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/showings.tsx:280",
+      "covered": "yes",
+      "by": "realestate_showings (none)"
+    },
+    {
+      "path": "Phone → Showings → answering waits and asks again after 30 minutes",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/showings.tsx:304",
+      "covered": "no",
+      "by": "the phone’s own queue; nothing for the Assistant"
+    },
+    {
+      "path": "Phone → Lockboxes → each: kind, place, serial; the code never comes onto phones",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/lockboxes.tsx:53",
+      "covered": "yes",
+      "by": "realestate_lockbox_list (never the code)"
+    },
+    {
+      "path": "Phone → Lockboxes → Who opened it: each opening",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/lockboxes.tsx:75",
+      "covered": "yes",
+      "by": "realestate_lockbox_list openings"
+    },
+    {
+      "path": "Phone → Lockboxes → none; needs signal",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/lockboxes.tsx:69",
+      "covered": "yes",
+      "by": "realestate_lockbox_list (none)"
+    },
+    {
+      "path": "Phone → A deal → More → Write a client update",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/deal-more.tsx:180",
+      "covered": "yes",
+      "by": "realestate_draft_client_update"
+    },
+    {
+      "path": "Phone → A deal → More → Close the deal (on the web)",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/deal-more.tsx:190",
+      "covered": "yes",
+      "by": "realestate_deal_close"
+    },
+    {
+      "path": "Phone → A deal → More → Next stage",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/deal-more.tsx:198",
+      "covered": "yes",
+      "by": "realestate_move_deal"
+    },
+    {
+      "path": "Phone → A deal → More → Export → Make the export",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/deal-more.tsx:390",
+      "covered": "yes",
+      "by": "realestate_deal_export"
+    },
+    {
+      "path": "Phone → A deal → More → Export → the latest: making, ready, failed",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/deal-more.tsx:356",
+      "covered": "yes",
+      "by": "realestate_exports"
+    },
+    {
+      "path": "Phone → A deal → More → Export → Share or save",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/deal-more.tsx:382",
+      "covered": "yes",
+      "by": "realestate_exports fileId; open_file downloads it"
+    },
+    {
+      "path": "Phone → A deal → More → Place / Lift the legal hold → reason",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/deal-more.tsx:440",
+      "covered": "yes",
+      "by": "do_record_hold_place; do_record_hold_lift"
+    },
+    {
+      "path": "Phone → A deal → legal hold banner → Lift",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/deal-more.tsx:82",
+      "covered": "yes",
+      "by": "read_record_hold_list; do_record_hold_lift"
+    },
+    {
+      "path": "Phone → A deal → More → Open on the web",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/realestate/deal-more.tsx:227",
+      "covered": "yes",
+      "by": "the deal’s page, from the add-on’s places"
+    },
+    {
+      "path": "Phone → A deal’s page → N photos waiting to upload",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/realestate/subpage.tsx:354",
+      "covered": "no",
+      "by": "the phone’s own queue; nothing for the Assistant"
     }
   ],
   "gaps": [
@@ -4578,6 +5622,36 @@
       "where": "What the Assistant is told the add-on covers",
       "gap": "Add-on tools are always deferred behind tool search, and the directory line names only deals, people, property, key dates, duties, deadlines, documents and alerts. That part is real. But TOOL_SEARCH_NOTE tells the model to search before saying it can't do something, and the tool names and descriptions already say showings, open_houses, listing_flyer, compare_offers, matches, cma, inspections, financing and client_update. So search finds those areas. What is missing is matching on the words people use for the links (\"listing link\", \"showing request link\", \"sign-in sheet\", \"QR code\"): only 7 keyword lists exist across the realestate ops, and the showings and open-house descriptions don't mention their links.",
       "fix": "Extend realestate/manifest.ts:1618-1619 ai.directory: \"buyer and listing deals: people, property, key dates, duties, documents and alerts; a listing’s marketing and public page, flyer, showings and lockboxes, open houses, offers and net sheet, CMAs; a buyer’s homes, matches, tours, inspections and financing; client updates\" (≤200 chars). Add keywords: realestate_showings ['showing request link','ShowingTime'], realestate_open_houses ['sign-in sheet','open house QR'], realestate_listing_marketing ['listing link','public page','MLS live'], realestate_listing_flyer ['flyer','QR code'], realestate_compare_offers ['net sheet','seller’s estimate'].",
+      "status": "fixed",
+      "pr": null
+    },
+    {
+      "id": "re-16",
+      "severity": "low",
+      "kind": "tool",
+      "where": "Flyer → Print",
+      "gap": "The flyer is a page the browser prints: the first photo, the price, the facts, the signed-off description, three more photos, the agent and a QR code. The Assistant reads all of it (realestate_listing_flyer) and can open each photo and make the QR code, but no tool lays photos out on a page, so “print me the flyer” gets the parts, not the flyer.",
+      "fix": "Left open: a flyer as a PDF needs the photos drawn on the page (pdf-lib takes JPEG and PNG only, so HEIC and WebP photos need converting first) and the add-on’s data handed to core’s file maker, which is a step of its own.",
+      "status": "open",
+      "pr": null
+    },
+    {
+      "id": "re-17",
+      "severity": "medium",
+      "kind": "tool",
+      "where": "Every photo, recording, document and export on a deal",
+      "gap": "Eleven items were only partly covered for one reason: the Assistant got each file’s id (a listing photo, a walkthrough or inspection photo, a field note’s recording, a document, a contract’s PDF, an export) but had no way to open it, so “send me the inspection report” or “show me the cover photo” ended in “open it on the deal”.",
+      "fix": "open_file (core, tools-files-out.ts): one of the business’s files by id, read as the person (a file on a deal they aren’t on, one in the Deleted bin or another business’s never answers), with the screens’ own five-minute link, shown for a picture, recording or PDF and saved under its name otherwise.",
+      "status": "fixed",
+      "pr": null
+    },
+    {
+      "id": "re-18",
+      "severity": "low",
+      "kind": "tool",
+      "where": "Open houses → Print the sign-in sheet; Offer summary → Print",
+      "gap": "Both are pages the browser prints. The sign-in sheet is a QR code with the street and when under it, which make_qr_code could only half draw (it had no lines of its own); the offer summary is term lines with a heading, which make_file can write as a PDF but no item said so.",
+      "fix": "make_qr_code takes up to 3 lines under the code (the street, the day and time); the Offer summary’s Print is make_file as a PDF.",
       "status": "fixed",
       "pr": null
     }

@@ -1,6 +1,7 @@
 /**
  * A QR code to print (make_qr_code): one Letter page with the title over the code, the code big in the middle, and
- * under it a line saying what to do, the link written out and the business's name. The code is drawn as squares, so
+ * under it any lines of its own (an open house's sign-in sheet: the street, the day and time), a line saying what to
+ * do, the link written out and the business's name. The code is drawn as squares, so
  * it stays sharp however big it's printed, from the same library and error correction as the web's Share tab and the
  * phone's link sheet (apps/mobile/src/forms/qr.ts), with the four-square border scanners need to find it.
  *
@@ -27,6 +28,8 @@ export interface QrPageWords {
   /** The page it opens, written out under it. */
   readonly link: string;
   readonly business: string;
+  /** Up to three short lines right under the code: "418 Maple Ave", "Saturday, December 6 · 1–3 PM". */
+  readonly lines?: readonly string[];
 }
 
 /** The code's squares, as the web and the phone make them. */
@@ -98,6 +101,13 @@ export async function qrCodePdf(words: QrPageWords): Promise<Buffer> {
   }
   y = top - CODE_SIDE - 6;
 
+  // Its own lines, the first in bold, each on one line.
+  for (const [i, line] of (words.lines ?? []).slice(0, 3).entries()) {
+    const font = i === 0 ? bold : regular;
+    centred(wrap(line, font, 16, room)[0] ?? '', y, 16, font);
+    y -= 22;
+  }
+  if (words.lines?.length) y -= 4;
   centred('Point your phone’s camera at the code.', y, 13, regular, GREY);
   y -= 26;
   for (const line of wrap(words.link, regular, 12, room).slice(0, 3)) {
