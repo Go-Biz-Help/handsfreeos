@@ -6,7 +6,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { readAppCallKeys } from '../src/env';
 
-const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 1024 });
+const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const PKCS8 = privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
 const CERT = '-----BEGIN CERTIFICATE-----\nMIIBfakeCertificateBody\n-----END CERTIFICATE-----';
 const FCM = JSON.stringify({
