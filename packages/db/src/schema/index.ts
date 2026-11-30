@@ -976,6 +976,11 @@ export interface PhoneRouting {
   readonly forwardedCallerId?: 'customer' | 'business';
   /** Whether customers hear "This call may be recorded." (missing: they do). Answered calls are always recorded. */
   readonly announceRecording?: boolean;
+  /**
+   * Whether someone has answered "what should ring" for this number (missing: nobody has). A number bought without
+   * the guided setup rings only HandsFreeOS on a computer, and Settings asks until this is set (29 Nov 2026).
+   */
+  readonly ringChosen?: boolean;
 }
 /** A stored copy of an MMS photo, a recording or an email attachment in the `telephony` bucket. */
 export interface MediaRef {
@@ -1985,6 +1990,32 @@ export const emailDomains = app.table('email_domains', {
   dnsHost: text('dns_host'),
   /** Its MX records as the worker last saw them, lowest priority first (the guided setup's "old records to delete"). */
   mxRecords: jsonb('mx_records').$type<{ host: string; priority: number }[]>(),
+});
+
+/**
+ * The business's own Postmark server, which its email goes out through (20261027038100), so one business's bounces
+ * and complaints never count against another's. One row a business; only the worker writes it, and people see
+ * whether it's ready, never its token.
+ */
+export const emailServers = app.table('email_servers', {
+  id: id(),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .unique()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  providerServerId: text('provider_server_id').unique(),
+  /** Its server token, sealed. */
+  tokenEnc: text('token_enc'),
+  keyId: text('key_id'),
+  /** Its Broadcasts stream; null sends campaign email through the shared server's. */
+  broadcastStream: text('broadcast_stream'),
+  /** Which events webhook it was hooked up with, as a digest: an older one is hooked up again. */
+  hookDigest: text('hook_digest'),
+  /** opening (being made, or to be made again), ready, or full (Postmark had no room). */
+  status: text('status').$type<'opening' | 'ready' | 'full'>().notNull().default('opening'),
+  lastError: text('last_error'),
+  checkedAt: ts('checked_at').notNull().defaultNow(),
+  ...timestamps(),
 });
 
 /**

@@ -126,6 +126,11 @@ export interface WorkerEnv {
   readonly postmarkMessageStream: string;
   /** The Broadcasts stream campaign email goes on (Postmark → the server → Message Streams); null until set. */
   readonly postmarkBroadcastStream: string | null;
+  /**
+   * How many servers the Postmark plan allows (POSTMARK_SERVER_LIMIT; Pro's 10 unless set), or null for no limit
+   * (`none`, for the Platform plan). Each business's own sending server counts (Postmark Part O).
+   */
+  readonly postmarkServerLimit: number | null;
   /** Basic auth on Postmark's webhooks (Postmark signs nothing). */
   readonly postmarkWebhookUser: string;
   readonly postmarkWebhookPassword: string;
@@ -480,6 +485,14 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
       'POSTMARK_SERVER_TOKEN and POSTMARK_ACCOUNT_TOKEN are required with EMAIL_TRANSPORT=postmark',
     );
   const postmarkWebhookPassword = env.POSTMARK_WEBHOOK_PASSWORD || '';
+  const serverLimit = (env.POSTMARK_SERVER_LIMIT ?? '').trim().toLowerCase();
+  const postmarkServerLimit =
+    serverLimit === 'none' || serverLimit === '0' ? null : serverLimit ? Number(serverLimit) : 10;
+  if (
+    postmarkServerLimit !== null &&
+    !(Number.isInteger(postmarkServerLimit) && postmarkServerLimit > 0)
+  )
+    throw new Error('POSTMARK_SERVER_LIMIT must be a whole number, or none for no limit');
   if (production && postmarkWebhookPassword.length < 24)
     throw new Error('POSTMARK_WEBHOOK_PASSWORD must be a long random value (24+ characters)');
 
@@ -795,6 +808,7 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
     postmarkAccountToken,
     postmarkMessageStream: env.POSTMARK_MESSAGE_STREAM || 'outbound',
     postmarkBroadcastStream: env.POSTMARK_BROADCAST_STREAM?.trim() || null,
+    postmarkServerLimit,
     postmarkWebhookUser: env.POSTMARK_WEBHOOK_USER || 'postmark',
     postmarkWebhookPassword: postmarkWebhookPassword || LOCAL_WEBHOOK_PASSWORD,
     mailDomain,

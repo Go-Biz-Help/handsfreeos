@@ -6,9 +6,9 @@
  *    billing. A failure here is retried, never skipped: a number left behind is a bill nobody will ever look at.
  * 2. **Stored files**: every object under the business's `<workspace id>/` folder, in every bucket, goes through
  *    the Storage API. Retried too: once the rows are gone nothing would say where they were.
- * 3. **Everything else outside** — a connected Stripe or Square account is told we are gone, sending domains are
- *    taken off Postmark, a branded web address is given back to the host. Best effort: each is already useless
- *    to us, a refusal is logged and the deletion goes on.
+ * 3. **Everything else outside** — a connected Stripe or Square account is told we are gone, sending domains and
+ *    the business's own sending server are taken off Postmark, a branded web address is given back to the host.
+ *    Best effort: each is already useless to us, a refusal is logged and the deletion goes on.
  * 4. **The rows** (private.purge_workspace): the history first, then the business, which takes every other table
  *    with it. In the same transaction, one `workspace.deleted` line in the organization's own log, which names
  *    the business and whoever asked and nothing that was in it.
@@ -18,7 +18,7 @@
 import { eq } from 'drizzle-orm';
 import { scheduleJob } from '@hfos/core/server';
 import { asWorker, noStatementLimit, rows, sql } from '@hfos/db/client';
-import { paymentConnections, telephonyAccounts, workspaces } from '@hfos/db/schema';
+import { emailServers, paymentConnections, telephonyAccounts, workspaces } from '@hfos/db/schema';
 import type { EventHandler } from '../handlers/types';
 import { assertInWorkspace } from '../handlers/file-removed';
 import { forgetPublicOrigin } from '../hosting/origin';
@@ -84,6 +84,10 @@ export const deleteWorkspaceJob: JobHandler = async (ctx) => {
       .select({ accountSid: telephonyAccounts.accountSid })
       .from(telephonyAccounts)
       .where(eq(telephonyAccounts.workspaceId, workspaceId));
+    const [sending] = await tx
+      .select({ serverId: emailServers.providerServerId })
+      .from(emailServers)
+      .where(eq(emailServers.workspaceId, workspaceId));
     const payments = await tx
       .select({
         id: paymentConnections.id,
@@ -119,7 +123,15 @@ export const deleteWorkspaceJob: JobHandler = async (ctx) => {
       tx,
       sql`select bucket, name from private.workspace_stored_objects(${workspaceId})`,
     );
-    return { ws, accountSid: account?.accountSid ?? null, payments, mailDomains, branded, objects };
+    return {
+      ws,
+      accountSid: account?.accountSid ?? null,
+      sendingServerId: sending?.serverId ?? null,
+      payments,
+      mailDomains,
+      branded,
+      objects,
+    };
   });
   // Already gone: a retry after the purge committed has nothing left to do.
   if (!found) return;
@@ -164,6 +176,16 @@ export const deleteWorkspaceJob: JobHandler = async (ctx) => {
       );
     }
   }
+  // Its own sending server at Postmark (Postmark Part O).
+  if (found.sendingServerId && ctx.email.servers)
+    try {
+      await ctx.email.servers.close(found.sendingServerId);
+    } catch (e) {
+      ctx.log.warn(
+        { workspaceId, serverId: found.sendingServerId, err: errorMessage(e) },
+        'a deleted business’s own sending server was not taken off the provider',
+      );
+    }
   forgetPublicOrigin(workspaceId);
   for (const d of found.branded) {
     if (!ctx.siteHost) break;

@@ -137,6 +137,8 @@ export const PhoneRoutingOut = z.object({
   forwardedCallerId: forwardedCallerId,
   /** Whether customers hear that the call is recorded. Every answered call is recorded either way. */
   announceRecording: z.boolean(),
+  /** Whether someone has said what should ring: until then Settings asks, and only HandsFreeOS on a computer rings. */
+  ringChosen: z.boolean(),
 });
 
 export const PhoneNumberBuyInput = z.object({

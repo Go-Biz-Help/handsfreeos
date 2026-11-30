@@ -46,15 +46,18 @@ import {
   emailDomainVerifiedEmail,
 } from '../emails/templates';
 import { sendThroughMailbox } from '../mailbox/send';
+import { reopenSendingServer, sendingServerFor } from '../email/servers';
 import { errorMessage } from '../outbox';
 import {
+  EmailError,
   INBOUND_REFUSALS,
   isPermanentEmailError,
   mailbox,
   type DomainState,
   type EmailAttachment,
   type EmailDomains,
-  type EmailError,
+  type OutboundEmail,
+  type SentEmail,
 } from '../email/transport';
 import {
   systemActor,
@@ -177,7 +180,7 @@ export async function sendQueuedEmail(ctx: HandlerContext, queued: Message): Pro
       await emailBrandFor(ctx.tx, ctx.storageUrl, m),
       await campaignBlocksFor(ctx.tx, ctx.storageUrl, m),
     );
-    const sent = await ctx.email.transport.send({
+    const email: OutboundEmail = {
       from: { address: from.address, name: from.displayName },
       to: m.toAddresses,
       cc: m.ccAddresses,
@@ -203,7 +206,20 @@ export async function sendQueuedEmail(ctx: HandlerContext, queued: Message): Pro
             ],
           }
         : {}),
-    });
+    };
+    // The business's own server (Postmark Part O), once it has one; the shared server until then.
+    const own = await sendingServerFor(ctx, scope, !!unsubscribe);
+    let sent: SentEmail;
+    try {
+      sent = await ctx.email.transport.send(own ? { ...email, server: own } : email);
+    } catch (e) {
+      // Its server turned its own token away (removed in Postmark, or the token made again): this email goes through
+      // the shared server, and the business's server is found again, or made again.
+      if (!own || !(e instanceof EmailError && e.httpStatus === 401)) throw e;
+      ctx.log.warn({ err: errorMessage(e) }, 'a business’s own Postmark server refused its token');
+      await reopenSendingServer(ctx.tx, scope, errorMessage(e));
+      sent = await ctx.email.transport.send(email);
+    }
     await update({
       providerMessageId: sent.providerMessageId,
       status: 'sent',

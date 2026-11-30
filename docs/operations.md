@@ -9,7 +9,7 @@ Some sections are split into named parts. The rest of this guide refers to them 
 - Fly Part 1 to Fly Part 10: "Hosting: the API and the worker on Fly.io".
 - Sync Part 1 to Sync Part 9: "Sync service: PowerSync on Fly".
 - Twilio Step 1 to Twilio Step 4: "The phone carrier: Twilio".
-- Postmark Part A to Postmark Part N: "Email: Postmark".
+- Postmark Part A to Postmark Part O: "Email: Postmark".
 - Stage 0 to Stage 9 (the go-live checklist) and Check 1 to Check 9 (the end-to-end check): "Going live, and when something goes wrong".
 
 A plain "step 5" means step 5 of the list you are reading, or of the part named next to it.
@@ -1917,6 +1917,7 @@ The defaults are right in production. Setting some of these changes real behavio
 | `POSTMARK_WEBHOOK_USER`                    | `postmark`                                                                 | The user name in Postmark's webhook addresses.                                                                                                                                                                                                                 |
 | `POSTMARK_MESSAGE_STREAM`                  | `outbound`                                                                 | Postmark's default stream for customer email.                                                                                                                                                                                                                  |
 | `POSTMARK_BROADCAST_STREAM`                | unset                                                                      | The Broadcasts stream campaign email goes on (`broadcast`). Unset in production, email campaigns pause instead of sending. Locally, Mailpit takes them either way.                                                                                             |
+| `POSTMARK_SERVER_LIMIT`                    | `10`                                                                       | How many servers the Postmark plan allows. Each business's own sending server counts, and the last 2 stay free for receiving domains (Postmark Part O). Set it to `none` once the account is on the Platform plan.                                             |
 | `MAIL_DOMAIN`                              | `mail.handsfreeos.com`                                                     | Must match the shared mail domain the database uses.                                                                                                                                                                                                           |
 | `SUPPORT_MAIL_DOMAIN`                      | `handsfreeos.com`                                                          | Where HandsFreeOS's own support mail arrives (M13). The bare domain, kept apart from the businesses' subdomain above. Changing it means changing the MX record to match.                                                                                       |
 | `SUPPORT_ADDRESSES`                        | `support,help`                                                             | The local parts that open a ticket. The first one is also the address replies are sent from. Anything else sent to the bare domain goes to HandsFreeOS's own business once it receives mail on `handsfreeos.com` (M19); until then it is accepted and dropped. |
@@ -2996,6 +2997,8 @@ There is a gap between the worker restarting and Postmark saving the new address
    ```
 
 7. Right away, save both webhooks in Postmark with the new password in their addresses.
+
+   Each business's own sending server (Postmark Part O) gets the new password by itself, with its next email once an hour has passed since the worker last looked at it. Delivery events from it are turned away until then.
 
 8. Check the inbound stream's activity in Postmark for messages that failed during the switch. "Postmark webhooks are rejected" in "Going live, and when something goes wrong" shows how to retry them.
 
@@ -4719,7 +4722,7 @@ The owner asked (2026-11-22) for every setting to be set up the way email is: on
 2. **Do you want to text customers from it?** **No, calls only** skips questions 3 and 7, and nothing asks the business to register with the carriers until it turns texting on.
 3. **Do you have an EIN?** With one, the number is local. Without one it is toll-free, because the carriers only approve a local number for a business with an EIN.
 4. **Pick your number.** Local numbers near the business's address show first. The search under them takes **City**, **State**, **How far out**, **Area code** and **Digits you’d like in it** (for toll-free: **Starts with** and the digits). Picking a number buys nothing.
-5. **When a customer calls, what should ring?** HandsFreeOS always does. Up to 3 cell or desk phones can ring too, and the business picks what those phones show: the customer's number or the business number.
+5. **When a customer calls, what should ring?** Up to 3 cell or desk phones (**Best**), and the business picks what those phones show: the customer's number or the business number. **HandsFreeOS on a computer** always rings too, but only while someone has it open in a web browser: the phone app has no way to ring for a call, and the screens say so.
 6. **What if nobody picks up?** How long to ring (15, 20 or 25 seconds), then the AI teammate answers, a voicemail, or nothing.
 7. **When is it too late to text?** 8 PM to 8 AM, hours of their own, or never.
 
@@ -4727,6 +4730,8 @@ Then **Does this look right?** lists every answer with **Change**, and **Get my 
 
 - **Saved as they go.** Every answer is saved a moment after it's given ("Saved" at the top of the page), with the question they were on. **Finish later** goes back to **Texting & calls**, whose button then reads **Carry on where you left off**. Someone back after more than 10 minutes is greeted with when they left and **Start over**. The answers live in `app.guided_setup_drafts`, one row per business and setup (`guided_setup.save_draft`, `guided_setup.get_draft`, `guided_setup.clear_draft`), readable and writable by whoever may change that setting (`private.guided_setup_permission`). Buying the number clears them. The email setup and the settings that follow keep their answers in the same table under their own name.
 - **A number taken while they were away.** Coming back, the page asks the carrier whether the number they picked is still free. If it isn't, they see "{number} was taken while you were away", pick another, and **Next** takes them back to the question they were on with every other answer kept. The same check runs just before buying. If the purchase itself fails, they are back on the number question with "We couldn’t get {number}" and the reason, and nothing was bought. It shows the same after about a minute if Twilio keeps failing, with a reason such as "The phone carrier refused HandsFreeOS’s account."
+- **Next steps after buying a number some other way** (the owner, 2026-11-29, after a customer's first call went to voicemail). **Add a number** on **Texting & calls**, the Assistant's `manage_phone_number` and the phone app's quick setup buy with `phone_number.buy`, which asks nothing about ringing, so the number rings only HandsFreeOS on a computer. Settings' **Add a number** and the Assistant's card open `/onboarding/<workspace id>/phone?next=<number id>` (`?next=number` is the business's main number): **Right now, calls ring only HandsFreeOS on a computer**, then the two questions **What should ring** (a cell ticked, the person's own when they gave one under My cell phone) and **What if nobody picks up**, then **Save and try it**. **Try it now** watches the call log for a call to the number and says what happened to it: answered and where, still going through, or why nobody picked up (a phone never rings for a call it made itself).
+- **Asking until someone chooses.** `routing.ringChosen` records that someone answered "what should ring" (`phone_setup.save` with `ring`, or `phone_number.set_routing` when the phones change). While it's false, no cell or desk phone rings and the AI teammate doesn't pick up when nobody does (`phoneRingsOnlyComputer` in `packages/core/src/guided-setup/phone.ts`), the number's card shows **Calls ring only on a computer** and **Make sure calls reach you**, with **Choose where calls go** and **Only on a computer is fine** (which saves the same phones and stops asking). Getting started's **Business number & texting** shows the same ask before texting, and the phone app's quick setup and Getting started open its own two questions (`phone-setup?next=1`).
 - **The AI teammate answers.** With a teammate, this turns on its own **Phone** setting, at the time picked (when nobody picks up, when the business is closed, or every call). A business with no teammate yet can still pick it: callers get the voicemail for now, the choice is kept in the business's texting settings (`teammateAnswers`), and the teammate starts answering the moment it's set up.
 - **Calls only.** A business that said no to texting has `texting: 'not_now'` in its texting settings. Its number counts as done on **Getting started**, the page shows no approval steps, and the card's **Approval** row reads "Texting is off. Calls only." with **Turn on texting**.
 - **Sign-up still uses the older number screen** (pick **Toll-free** or **Local**, search, then **Buy** and the number), until sign-up itself is redone. **Add a number** on the card uses it too.
@@ -4958,7 +4963,7 @@ From the moment the business has its number, **Texting & calls** shows one card,
 
 - **Calls:** **What rings**, **If nobody picks up** and **Call recording**. These work, and can be changed, before texting is approved.
 - **Texting:** **Approval** (not started, with the carriers, turned down or approved, with **See what we sent**), **Quiet hours for texts**, **When a customer waits** (the email to the team) and **STOP, START and HELP**. A calls-only business sees only **Approval**, with **Turn on texting**.
-- **At the top:** **Calls working**, where texting stands, **Text me a test** once texting is approved, and **Add a number**.
+- **At the top:** **Calls working** (or **Calls ring only on a computer**, with **Make sure calls reach you** under it, until someone says what should ring), where texting stands, **Text me a test** once texting is approved, and **Add a number**.
 - **Under it:** **Run the guided setup again** (the same questions with today's answers filled in), **Phone account and transfers** (Phone & texting on or off, its Twilio Account SID, numbers already in the account, and **Move a number here**) and **Give up {number}**.
 
 ### Webhooks: where Twilio calls the worker
@@ -5684,6 +5689,7 @@ The worker is the only part of HandsFreeOS that holds Postmark secrets. Fly Part
 | `POSTMARK_WEBHOOK_USER`         | Leave it unset. It defaults to `postmark`, the username in both webhooks.                                                                                                                                                                           |
 | `POSTMARK_MESSAGE_STREAM`       | Leave it unset. It defaults to `outbound`.                                                                                                                                                                                                          |
 | `POSTMARK_BROADCAST_STREAM`     | `broadcast`, once "Postmark Part L" is done. Not a secret. Until it's set, an email campaign pauses instead of sending ("Email campaigns aren't set up yet").                                                                                       |
+| `POSTMARK_SERVER_LIMIT`         | Leave it unset while the account is on the Pro plan (10 servers). Set it to `none` on the Platform plan, or to `5` on Basic. Not a secret. See "Postmark Part O".                                                                                   |
 | `MAIL_DOMAIN`                   | Leave it unset. It defaults to `mail.handsfreeos.com`, which the database and the app also have built in, so it can't be changed here.                                                                                                              |
 | `MAIL_FROM`                     | Nothing to do. It is already `HandsFreeOS <alerts@handsfreeos.com>` in `apps/worker/fly.toml`, and it isn't a secret.                                                                                                                               |
 
@@ -5771,7 +5777,7 @@ Take care with this password. If it is wrong, the worker answers `403`, and Post
 
 ### Postmark Part H: Set up delivery events
 
-Delivery, bounce and spam complaint events tell HandsFreeOS what happened to each email. They come from the `outbound` stream, which every business email goes through.
+Delivery, bounce and spam complaint events tell HandsFreeOS what happened to each email. This part sets them up on the shared server's `outbound` stream, which HandsFreeOS's own mail goes through, and every business's email until it has its own server. Each business's own server gets the same webhook by itself (Postmark Part O).
 
 1. Go to **Servers** → **HandsFreeOS Production** → **Default Transactional Stream**.
 2. Open the **Webhooks** tab.
@@ -6039,9 +6045,10 @@ has its server (`inbound_server_id`). A waiting domain with no server yet routes
 
 Before the first business turns it on:
 
-1. **Room for the servers.** Each receiving domain is one Postmark server. The Pro plan stops at 10 servers, and
-   Production, HandsFreeOS Support and the one Postmark made at sign-up already use three. Move the account to
-   the **Platform** plan, which has no limit, before the seventh business turns receiving on.
+1. **Room for the servers.** Each receiving domain is one Postmark server, and so is each business's own sending
+   server (Postmark Part O). The Pro plan stops at 10 servers, and Production, HandsFreeOS Support and the one
+   Postmark made at sign-up already use three. Sending servers always leave the last 2 free for receiving
+   domains. Move the account to the **Platform** plan, which has no limit, as soon as businesses start to fill it.
    - When there's no room, the business sees "HandsFreeOS can't take on another domain's mail right now".
    - The worker logs an error: "Postmark has no room for another receiving domain: move the account to the
      Platform plan". Once you've upgraded, the business clicks **Receive mail here** again.
@@ -6098,9 +6105,66 @@ If it goes wrong:
   3. If it's there with an error, check the webhook address on that server's inbound stream. It should be
      `https://postmark:<webhook password>@hooks.handsfreeos.com/webhooks/postmark/inbound`.
 
+### Postmark Part O: Each business's own sending server
+
+Every business's email goes out through a Postmark server of its own (Chris's decision, 29 Nov 2026), so one
+business's bounces and spam complaints never count against another's. Postmark pauses sending per server, not for
+the whole account, and its own guide for platforms like ours says to give each customer a server.
+
+You set up nothing per business. The worker does it:
+
+- **On a business's first email** it makes the business's server, named `<business name> · <workspace id>`. That
+  first email, and any sent in the minute or so before the server is ready, still go through the shared
+  **HandsFreeOS Production** server. Every email after that goes through the business's own.
+- **Existing businesses** move over the same way, with their next email. A business that never sends email never
+  gets a server.
+- **Each server gets** the events webhook (Postmark Part H) on its `outbound` stream, and a `broadcast` stream for
+  campaign email with HandsFreeOS's own unsubscribe link (Postmark Part L), with the same webhook. The broadcast
+  stream comes only once `POSTMARK_BROADCAST_STREAM` is set on the worker. Until then a business's campaign email
+  would go through the shared server's stream.
+- **Its token** is kept in `app.email_servers`, sealed with the worker's encryption key. Nobody can read it from
+  the app.
+- **HandsFreeOS's own mail stays on the shared server:** invitations, alerts, support replies and Supabase's
+  sign-in email. Practice businesses never get a server.
+- **Replies don't change.** Customers' replies still come back through `mail.handsfreeos.com` (the shared server's
+  inbound stream), or through the business's receiving server (Postmark Part N).
+- **Domains don't change.** Postmark keeps sending domains for the whole account, so a business's own domain works
+  from its own server with nothing to verify again.
+
+**Room for the servers.** Each business's server counts toward the plan's limit, as receiving domains do.
+
+- `POSTMARK_SERVER_LIMIT` on the worker says how many servers the plan allows. Unset, it's 10, as on the Pro plan.
+- Sending servers stop 2 short of it, so receiving domains always have room. A business with no sending server
+  still sends, through the shared server. A domain with no receiving server can't receive at all.
+- A business that finds no room sends through the shared server, and the worker tries again a day later with its
+  next email. The worker logs an error: "Postmark has no room for another business's own server".
+- On the **Platform** plan, which has no limit, set it to `none`:
+
+  ```bash
+  fly secrets set POSTMARK_SERVER_LIMIT=none --app handsfreeos-worker
+  ```
+
+  On the **Basic** plan, set it to `5`.
+
+To check how many servers are in use, open **Servers** in Postmark and count them.
+
+If it goes wrong:
+
+- **A business's email still goes through the shared server.** Look at its row in `app.email_servers`:
+  - `full`: Postmark had no room (see above). `last_error` says how many servers were in use.
+  - `opening` with a `last_error`: Postmark refused a step. The worker tries again an hour later with the
+    business's next email. Look for the error in `fly logs --app handsfreeos-worker`.
+- **Someone deleted a business's server in Postmark, or reset its token.** Nothing to do. Its next email is turned
+  away with the old token, goes through the shared server instead, and the worker finds the server again or makes a
+  new one.
+- **A business is deleted.** Its server is removed too. If Postmark won't let the worker remove servers (see
+  Postmark Part N, "Letting servers go"), it stays, sending nothing, until you delete it in Postmark.
+
 ### Where to look in Postmark
 
-1. Sign in to Postmark, open **Servers**, and pick the production server.
+1. Sign in to Postmark, open **Servers**, and pick the business's own server (`<business name> · <workspace id>`,
+   Postmark Part O). For HandsFreeOS's own mail, or a business that has no server of its own yet, pick the production
+   server.
 2. For mail to customers, open the outbound stream, then **Activity**, and search for the customer's address.
    - **Processed** means Postmark handed it to its mail servers.
    - **Delivered** means the customer's mail server accepted it. It can still land in spam.

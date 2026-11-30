@@ -198,6 +198,30 @@ describe('where each step stands', () => {
     expect(step(owner(facts({ number: { next: 'ready' } })), 'number').state).toBe('done');
   });
 
+  it('asks where calls go first while a bought number rings only a computer (29 Nov 2026)', () => {
+    const p = owner(
+      facts({
+        number: { next: 'ready', display: '(719) 623-2211', ringsOnlyComputer: true },
+        ai: { name: 'Ava' },
+      }),
+    );
+    const n = step(p, 'number');
+    expect(n).toMatchObject({ state: 'needs_fix', note: { phase: 'rings_only_computer' } });
+    expect(stepWords(n)).toMatchObject({
+      detail:
+        '(719) 623-2211 is yours. Calls ring only on a computer with HandsFreeOS open. Add your cell or have Ava answer.',
+      action: 'Choose where calls go',
+      badge: 'Calls ring only on a computer',
+    });
+    expect(stepPath('ws-1', 'number', { phase: 'rings_only_computer' })).toBe(
+      '/onboarding/ws-1/phone?next=number',
+    );
+    // Before it is bought or while it moves over, there is nothing to ring yet.
+    expect(
+      step(owner(facts({ number: { next: 'porting', ringsOnlyComputer: true } })), 'number').state,
+    ).toBe('waiting');
+  });
+
   it('tells a payment account being checked from one that needs the owner', () => {
     const at = (p: Partial<Business['payments']>) =>
       step(owner(facts({ payments: { provider: 'stripe', ...p } })), 'payments');

@@ -12,16 +12,20 @@ import { HfosError } from '../src/errors';
 import {
   GUIDED_SETUPS,
   phoneMissedNow,
+  phoneRingsOnlyComputer,
+  phoneRingSummary,
   phoneSetupAnswersFromNow,
   phoneSetupAnswersOf,
   phoneSetupFirstProblem,
   phoneSetupLines,
+  phoneSetupNextStart,
   phoneSetupNumberType,
   phoneSetupPartBody,
   phoneSetupProblems,
   phoneSetupQuestions,
   phoneSetupSaveBody,
   phoneSetupStart,
+  phoneTryResult,
   PHONE_SETUP_WORDS,
   guidedSetupSavedWhen,
   type PhoneSetupAnswers,
@@ -45,6 +49,8 @@ import {
   organizationCreate,
   personCreate,
   phoneNumberActivate,
+  phoneNumberBuy,
+  phoneNumberSetRouting,
   phoneSetupSave,
   phoneSetupStatus,
 } from '../src/server';
@@ -346,11 +352,162 @@ describe('the phone setup’s questions, worked out in one place', () => {
       textingSettled: true,
     });
     expect(lines.map((l) => [l.question, l.value])).toEqual([
-      ['ring', 'HandsFreeOS and Dale’s cell'],
+      ['ring', 'Dale’s cell and HandsFreeOS on a computer'],
       ['missed', 'Your AI teammate answers when you’re closed'],
       ['quiet', '8 PM to 8 AM'],
     ]);
     expect(lines[1]?.sub).toContain('voicemail for now');
+  });
+
+  it('never says the phone app rings: only HandsFreeOS on a computer does (29 Nov 2026)', () => {
+    expect(phoneRingSummary([], 'customer')).toEqual({
+      value: 'Only HandsFreeOS on a computer',
+      sub: 'No cell or desk phone rings. The phone app doesn’t ring for calls.',
+    });
+    expect(
+      phoneRingSummary(
+        [{ label: 'Dale’s cell', number: '(256) 555-0117', enabled: false }],
+        'customer',
+      ).sub,
+    ).toBe('Your other phone is switched off. The phone app doesn’t ring for calls.');
+    expect(JSON.stringify(PHONE_SETUP_WORDS)).not.toContain('in the phone app');
+    expect(
+      PHONE_SETUP_WORDS.done.tryCall('(719) 623-2211', 'Blake’s cell, Dale’s cell and HandsFreeOS'),
+    ).toContain('all ring');
+  });
+
+  it('asks only where calls go after a number was bought some other way, starting from a cell', () => {
+    const next: PhoneSetupContext = { ...NO_TEAMMATE, mode: 'next', businessE164: '+17196232211' };
+    const now: PhoneSetupAnswers = {
+      ...phoneSetupStart(NO_TEAMMATE),
+      morePhones: false,
+      phones: [],
+      then: 'voicemail',
+    };
+    expect(phoneSetupQuestions(now, next)).toEqual(['ring', 'missed']);
+    const start = phoneSetupNextStart(now, next, { firstName: 'Blake', cell: '+17195550148' });
+    expect(start).toMatchObject({
+      morePhones: true,
+      phones: [{ label: 'Blake’s cell', number: '(719) 555-0148', enabled: true }],
+      then: 'teammate',
+      teammateMode: 'no_answer',
+    });
+    // Without a cell on file the row waits for one; a number that already rings a phone keeps its phones.
+    expect(phoneSetupNextStart(now, next, { firstName: null, cell: null }).phones).toEqual([
+      { label: '', number: '', enabled: true },
+    ]);
+    const ringing = {
+      ...now,
+      morePhones: true,
+      phones: [{ label: 'Dale’s cell', number: '(256) 555-0117', enabled: true }],
+    };
+    expect(phoneSetupNextStart(ringing, next, { firstName: 'Blake', cell: null }).phones).toEqual(
+      ringing.phones,
+    );
+    // Saved to the number they have: what rings and what callers get, and nothing about texting.
+    expect(phoneSetupSaveBody(start, next, 'number-1')).toEqual({
+      phoneNumberId: 'number-1',
+      ring: {
+        forwarding: [{ e164: '+17195550148', label: 'Blake’s cell', enabled: true }],
+        forwardedCallerId: 'customer',
+      },
+      missed: { ringSeconds: 20, then: 'teammate', teammateMode: 'no_answer' },
+    });
+  });
+
+  it('asks what should ring while only a computer does and nobody has chosen that', () => {
+    const settings = { teammateAnswers: null };
+    const number = (
+      over: Partial<{ status: string; enabled: boolean; ringChosen: boolean }> = {},
+    ) => ({
+      status: over.status ?? 'active',
+      routing: {
+        forwarding: over.enabled === undefined ? [] : [{ enabled: over.enabled }],
+        voicemailEnabled: true,
+        ringChosen: over.ringChosen ?? false,
+      },
+    });
+    const ava = (answer: 'no_answer' | 'after_hours' | 'always', on = true) => ({
+      on,
+      answersCalls: true,
+      answer,
+    });
+    expect(phoneRingsOnlyComputer({ number: number(), settings, teammate: null })).toBe(true);
+    // Being bought, a cell that rings, or someone saying a computer is fine: nothing to ask.
+    expect(
+      phoneRingsOnlyComputer({
+        number: number({ status: 'provisioning' }),
+        settings,
+        teammate: null,
+      }),
+    ).toBe(false);
+    expect(
+      phoneRingsOnlyComputer({ number: number({ enabled: true }), settings, teammate: null }),
+    ).toBe(false);
+    expect(
+      phoneRingsOnlyComputer({ number: number({ ringChosen: true }), settings, teammate: null }),
+    ).toBe(false);
+    // A phone switched off for the day doesn't ring.
+    expect(
+      phoneRingsOnlyComputer({ number: number({ enabled: false }), settings, teammate: null }),
+    ).toBe(true);
+    // The AI teammate picking up when nobody does reaches the caller; only after hours leaves the open hours to a computer.
+    expect(phoneRingsOnlyComputer({ number: number(), settings, teammate: ava('no_answer') })).toBe(
+      false,
+    );
+    expect(phoneRingsOnlyComputer({ number: number(), settings, teammate: ava('always') })).toBe(
+      false,
+    );
+    expect(
+      phoneRingsOnlyComputer({ number: number(), settings, teammate: ava('after_hours') }),
+    ).toBe(true);
+    expect(
+      phoneRingsOnlyComputer({ number: number(), settings, teammate: ava('no_answer', false) }),
+    ).toBe(true);
+  });
+
+  it('says what happened to the test call, and why a phone didn’t ring for its own call', () => {
+    const now = {
+      forwarding: [{ e164: '+17195550148', label: 'Blake’s cell', enabled: true }],
+      teammateName: 'Ava',
+    };
+    const call = {
+      status: 'completed',
+      counterpart: '+12565550199',
+      answeredVia: null,
+      isVoicemail: false,
+      answeredByName: null,
+    } as const;
+    expect(phoneTryResult({ ...call, answeredVia: 'forwarding' }, now, '3:12 PM')).toMatchObject({
+      tone: 'ok',
+      title: 'It works. Your call at 3:12 PM was answered on Blake’s cell.',
+    });
+    expect(phoneTryResult({ ...call, answeredVia: 'ai' }, now, '3:12 PM').title).toBe(
+      'It works. Ava answered your call at 3:12 PM.',
+    );
+    expect(
+      phoneTryResult(
+        { ...call, answeredVia: 'browser', answeredByName: 'Blake Burroughs' },
+        now,
+        '3:12 PM',
+      ).title,
+    ).toBe('It works. Your call at 3:12 PM was answered in HandsFreeOS by Blake Burroughs.');
+    expect(phoneTryResult({ ...call, status: 'ringing' }, now, '3:12 PM').tone).toBe('waiting');
+    expect(phoneTryResult({ ...call, counterpart: '+17195550148' }, now, '3:12 PM')).toEqual({
+      tone: 'warning',
+      title: 'Your call at 3:12 PM didn’t ring Blake’s cell.',
+      text: 'You called from Blake’s cell, and a phone never rings for its own call. Try again from another phone.',
+    });
+    expect(phoneTryResult({ ...call, isVoicemail: true }, now, '3:12 PM').title).toBe(
+      'Nobody picked up your call at 3:12 PM, so it went to your voicemail.',
+    );
+    expect(
+      phoneTryResult(
+        { ...call, isVoicemail: true },
+        { forwarding: [], teammateName: null },
+        '3:12 PM',
+      ).text,
+    ).toContain('nobody had it open');
   });
 
   it('says when answers were saved the way a person would', () => {
@@ -525,6 +682,8 @@ describe('the last screen: the number bought and everything set, all or nothing'
         forwardedCallerId: 'business',
         ringSeconds: 15,
         voicemailEnabled: true,
+        // They answered "what should ring", so Settings never asks again.
+        ringChosen: true,
       },
     });
     expect(status.teammate).toBeNull();
@@ -656,5 +815,87 @@ describe('the last screen: the number bought and everything set, all or nothing'
       sql`select count(*)::int as n from app.ai_teammate_revisions where workspace_id = ${wsId}`,
     );
     expect(revisions?.n).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('a number bought without the setup’s questions (29 Nov 2026)', () => {
+  let ws: string;
+  let org: string;
+  let numberId: string;
+
+  it('rings only a computer until someone says what should ring', async () => {
+    const made = await run(organizationCreate, { businessName: 'Burroughs Test Co' }, owner);
+    ws = made.workspaceId;
+    org = made.organizationId;
+    const bought = await run(
+      phoneNumberBuy,
+      { workspaceId: ws, e164: randomE164(), numberType: 'local' },
+      owner,
+    );
+    numberId = bought.phoneNumberId;
+    const [account] = await asWorker(
+      testDbs().worker.db,
+      { workspaceId: ws, organizationId: org },
+      (tx) =>
+        rows<{ id: string }>(
+          tx,
+          sql`insert into app.telephony_accounts (workspace_id, provider, account_sid, status)
+            values (${ws}, 'fake', ${`ACfake${randomUUID().slice(0, 8)}`}, 'active') returning id`,
+        ),
+    );
+    await executeCommand(
+      testDbs().worker.db,
+      phoneNumberActivate,
+      {
+        workspaceId: ws,
+        phoneNumberId: numberId,
+        providerSid: `PNfake${randomUUID().slice(0, 8)}`,
+        accountId: account!.id,
+        capabilities: { sms: true, mms: true, voice: true },
+      },
+      { type: 'system', workspaceId: ws, organizationId: org },
+      meta(),
+    );
+    const status = await ask(phoneSetupStatus, { workspaceId: ws }, owner);
+    const n = status.numbers.find((x) => x.id === numberId)!;
+    expect(n.routing).toMatchObject({ forwarding: [], ringChosen: false });
+    expect(
+      phoneRingsOnlyComputer({ number: n, settings: status.settings, teammate: status.teammate }),
+    ).toBe(true);
+
+    // Changing only how long it rings isn't an answer to what rings.
+    await run(
+      phoneNumberSetRouting,
+      {
+        workspaceId: ws,
+        phoneNumberId: numberId,
+        routing: {
+          forwarding: [],
+          ringSeconds: 25,
+          voicemailEnabled: true,
+          voicemailGreeting: null,
+        },
+      },
+      owner,
+    );
+    let after = await ask(phoneSetupStatus, { workspaceId: ws }, owner);
+    expect(after.numbers.find((x) => x.id === numberId)?.routing.ringChosen).toBe(false);
+
+    // "Only on a computer is fine": what rings stays, and nothing asks again.
+    await run(
+      phoneSetupSave,
+      {
+        workspaceId: ws,
+        phoneNumberId: numberId,
+        ring: { forwarding: [], forwardedCallerId: 'customer' },
+      },
+      owner,
+    );
+    after = await ask(phoneSetupStatus, { workspaceId: ws }, owner);
+    const kept = after.numbers.find((x) => x.id === numberId)!;
+    expect(kept.routing).toMatchObject({ forwarding: [], ringSeconds: 25, ringChosen: true });
+    expect(
+      phoneRingsOnlyComputer({ number: kept, settings: after.settings, teammate: after.teammate }),
+    ).toBe(false);
   });
 });

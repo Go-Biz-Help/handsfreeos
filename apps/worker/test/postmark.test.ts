@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DnsLookup } from '../src/email/dns';
-import { createPostmark } from '../src/email/postmark';
+import { createPostmark, RECEIVING_ROOM, sendingServerName } from '../src/email/postmark';
 import { replyToOf } from '../src/processors/postmark';
-import { INBOUND_REFUSALS } from '../src/email/transport';
+import { INBOUND_REFUSALS, SERVER_REFUSALS, type OutboundEmail } from '../src/email/transport';
 
 /**
  * Postmark's domain checks against a recorded fetch and a stand-in DNS. Postmark keeps DKIM "verified" once it
@@ -357,6 +357,295 @@ describe('a receiving domain’s server (M19)', () => {
       { route: 'DELETE /servers/2', body: undefined },
       { route: 'PUT /servers/2', body: { InboundDomain: '', InboundHookUrl: '' } },
     ]);
+  });
+});
+
+describe('each business’s own sending server (Postmark Part O)', () => {
+  const HOOK = {
+    url: 'https://hooks.example.com/webhooks/postmark/events',
+    user: 'postmark',
+    password: 'secret',
+  };
+  const WS = '3f9a1c2e-0000-4000-8000-000000000001';
+  const postmark = (over: { serverLimit?: number | null; broadcastStream?: string | null } = {}) =>
+    createPostmark({
+      serverToken: 'shared-token-test',
+      accountToken: 'account-token-test',
+      stream: 'outbound',
+      broadcastStream: 'broadcast',
+      dns: dns({}),
+      eventsHook: HOOK,
+      serverLimit: 10,
+      ...over,
+    });
+  /** Answers by "METHOD /path": a body and a status, or Postmark's error shape. Records the token each call used. */
+  function mockApi(answers: Record<string, { status?: number; body: unknown }>) {
+    const seen: { route: string; token: string; body: unknown }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL, init: RequestInit = {}) => {
+        const url = new URL(String(input));
+        const route = `${init.method ?? 'GET'} ${url.pathname}`;
+        const headers = (init.headers ?? {}) as Record<string, string>;
+        seen.push({
+          route: `${route}${url.search}`,
+          token:
+            headers['X-Postmark-Server-Token'] ?? `account:${headers['X-Postmark-Account-Token']}`,
+          body: init.body ? JSON.parse(String(init.body)) : undefined,
+        });
+        const a = answers[route] ?? { status: 404, body: { ErrorCode: 404, Message: 'Not found' } };
+        return new Response(JSON.stringify(a.body), {
+          status: a.status ?? 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }),
+    );
+    return seen;
+  }
+
+  it('is named for people looking in Postmark, and found again by the business’s id', () => {
+    expect(sendingServerName('Lone Star HVAC', WS)).toBe(`Lone Star HVAC · ${WS}`);
+    expect(sendingServerName('  "Dana’s" <Cleaning>   Crew!! ', WS)).toBe(
+      `Danas Cleaning Crew · ${WS}`,
+    );
+    expect(sendingServerName('🚀', WS)).toBe(`Business · ${WS}`);
+    expect(sendingServerName('A'.repeat(80), WS)).toBe(`${'A'.repeat(30)} · ${WS}`);
+  });
+
+  it('makes a server that only sends, through the API, tracking nothing', async () => {
+    const seen = mockApi({
+      'GET /servers': { body: { TotalCount: 4, Servers: [] } },
+      'POST /servers': { body: { ID: 777, Name: 'x', ApiTokens: ['own-token'] } },
+    });
+    expect(await postmark().servers!.open(WS, 'Lone Star HVAC')).toEqual({
+      id: '777',
+      token: 'own-token',
+    });
+    expect(seen.map((c) => c.route)).toEqual([
+      `GET /servers?count=100&offset=0&name=${WS}`,
+      'GET /servers?count=1&offset=0',
+      'POST /servers',
+    ]);
+    expect(seen[2]).toMatchObject({
+      token: 'account:account-token-test',
+      body: {
+        Name: `Lone Star HVAC · ${WS}`,
+        DeliveryType: 'Live',
+        SmtpApiActivated: false,
+        RawEmailEnabled: false,
+        TrackOpens: false,
+        TrackLinks: 'None',
+      },
+    });
+  });
+
+  it('finds the business’s server again, though the business has been renamed', async () => {
+    const seen = mockApi({
+      'GET /servers': {
+        body: {
+          TotalCount: 2,
+          Servers: [
+            { ID: 1, Name: `Inbound · ${WS}.example.com` },
+            { ID: 2, Name: `Old Name LLC · ${WS}`, ApiTokens: ['found-token'] },
+          ],
+        },
+      },
+    });
+    expect(await postmark().servers!.open(WS, 'New Name')).toEqual({
+      id: '2',
+      token: 'found-token',
+    });
+    expect(seen.map((c) => c.route)).toEqual([`GET /servers?count=100&offset=0&name=${WS}`]);
+  });
+
+  it('leaves the plan’s last servers for receiving domains, and needs no count on Platform', async () => {
+    mockApi({ 'GET /servers': { body: { TotalCount: 10 - RECEIVING_ROOM, Servers: [] } } });
+    await expect(postmark().servers!.open(WS, 'Lone Star HVAC')).rejects.toMatchObject({
+      code: SERVER_REFUSALS.full,
+      permanent: true,
+    });
+    // No limit: Postmark itself says when it's full.
+    const seen = mockApi({
+      'GET /servers': { body: { TotalCount: 40, Servers: [] } },
+      'POST /servers': {
+        status: 422,
+        body: { ErrorCode: 614, Message: 'Your plan does not allow more servers.' },
+      },
+    });
+    await expect(postmark({ serverLimit: null }).servers!.open(WS, 'x')).rejects.toMatchObject({
+      code: SERVER_REFUSALS.full,
+    });
+    expect(seen.map((c) => c.route)).toEqual([
+      `GET /servers?count=100&offset=0&name=${WS}`,
+      'POST /servers',
+    ]);
+  });
+
+  it('gives it a Broadcasts stream with our own unsubscribe link, made or put right', async () => {
+    let seen = mockApi({
+      'GET /message-streams': { body: { MessageStreams: [], TotalCount: 0 } },
+      'POST /message-streams': { body: { ID: 'broadcast' } },
+    });
+    expect(await postmark().servers!.openBroadcast('own-token')).toBe('broadcast');
+    expect(seen[1]).toEqual({
+      route: 'POST /message-streams',
+      token: 'own-token',
+      body: {
+        ID: 'broadcast',
+        Name: 'Campaigns',
+        MessageStreamType: 'Broadcasts',
+        SubscriptionManagementConfiguration: { UnsubscribeHandlingType: 'Custom' },
+      },
+    });
+    // The one Postmark made with the server adds Postmark's own link: ours instead.
+    seen = mockApi({
+      'GET /message-streams': {
+        body: {
+          MessageStreams: [
+            {
+              ID: 'broadcast',
+              ArchivedAt: null,
+              SubscriptionManagementConfiguration: { UnsubscribeHandlingType: 'Postmark' },
+            },
+          ],
+        },
+      },
+      'PATCH /message-streams/broadcast': { body: { ID: 'broadcast' } },
+    });
+    expect(await postmark().servers!.openBroadcast('own-token')).toBe('broadcast');
+    expect(seen.map((c) => c.route)).toEqual([
+      'GET /message-streams?MessageStreamType=Broadcasts&IncludeArchivedStreams=true',
+      'PATCH /message-streams/broadcast',
+    ]);
+    // No Broadcasts stream on the shared server either: campaign email isn't set up.
+    seen = mockApi({});
+    expect(
+      await postmark({ broadcastStream: null }).servers!.openBroadcast('own-token'),
+    ).toBeNull();
+    expect(seen).toEqual([]);
+  });
+
+  it('hooks our events webhook to each stream, and gives an old one the new password', async () => {
+    const seen = mockApi({
+      'GET /webhooks': { body: { Webhooks: [] } },
+      'POST /webhooks': { body: { ID: 5 } },
+    });
+    await postmark().servers!.hookEvents('own-token', 'broadcast');
+    expect(seen.map((c) => c.route)).toEqual([
+      'GET /webhooks?MessageStream=outbound',
+      'POST /webhooks',
+      'GET /webhooks?MessageStream=broadcast',
+      'POST /webhooks',
+    ]);
+    expect(seen[1]).toMatchObject({
+      token: 'own-token',
+      body: {
+        Url: HOOK.url,
+        MessageStream: 'outbound',
+        HttpAuth: { Username: 'postmark', Password: 'secret' },
+        Triggers: {
+          Open: { Enabled: false },
+          Click: { Enabled: false },
+          Delivery: { Enabled: true },
+          Bounce: { Enabled: true, IncludeContent: false },
+          SpamComplaint: { Enabled: true, IncludeContent: false },
+          SubscriptionChange: { Enabled: false },
+        },
+      },
+    });
+    expect(seen[3]!.body).toMatchObject({
+      MessageStream: 'broadcast',
+      Triggers: { SubscriptionChange: { Enabled: true } },
+    });
+
+    const again = mockApi({
+      'GET /webhooks': {
+        body: {
+          Webhooks: [{ ID: 9, Url: HOOK.url, HttpAuth: { Username: 'postmark', Password: 'old' } }],
+        },
+      },
+      'PUT /webhooks/9': { body: { ID: 9 } },
+    });
+    await postmark().servers!.hookEvents('own-token', null);
+    expect(again).toEqual([
+      { route: 'GET /webhooks?MessageStream=outbound', token: 'own-token', body: undefined },
+      {
+        route: 'PUT /webhooks/9',
+        token: 'own-token',
+        body: { HttpAuth: { Username: 'postmark', Password: 'secret' } },
+      },
+    ]);
+    // Changing the password changes the digest, so every business's server is hooked up again.
+    expect(postmark().servers!.hookDigest).not.toBe(
+      createPostmark({
+        serverToken: 'x',
+        accountToken: 'y',
+        stream: 'outbound',
+        eventsHook: { ...HOOK, password: 'new' },
+      }).servers!.hookDigest,
+    );
+  });
+
+  it('removes the server of a business that’s deleted, or leaves it where the account may not', async () => {
+    let seen = mockApi({ 'DELETE /servers/777': { body: { ErrorCode: 0, Message: 'Removed' } } });
+    await postmark().servers!.close('777');
+    expect(seen.map((c) => c.route)).toEqual(['DELETE /servers/777']);
+    seen = mockApi({
+      'DELETE /servers/777': {
+        status: 422,
+        body: { ErrorCode: 604, Message: 'You do not have permission to delete servers.' },
+      },
+    });
+    await postmark().servers!.close('777');
+    expect(seen.map((c) => c.route)).toEqual(['DELETE /servers/777']);
+  });
+
+  it('sends through the business’s own server, and campaigns through the shared one until it has a stream', async () => {
+    const seen = mockApi({ 'POST /email': { body: { MessageID: 'pm-1', ErrorCode: 0 } } });
+    const email: OutboundEmail = {
+      from: { address: 'lone-star@mail.handsfreeos.com', name: 'Lone Star HVAC' },
+      to: ['dana@example.com'],
+      cc: [],
+      replyTo: null,
+      subject: 'Hello',
+      text: 'Hi',
+      html: '<p>Hi</p>',
+      messageIdHeader: '<m1@mail.handsfreeos.com>',
+      inReplyTo: null,
+      references: [],
+      attachments: [],
+      metadata: {},
+    };
+    const { transport } = postmark();
+    await transport.send(email);
+    await transport.send({
+      ...email,
+      server: { token: 'own-token', broadcastStream: 'broadcast' },
+    });
+    await transport.send({
+      ...email,
+      bulk: true,
+      server: { token: 'own-token', broadcastStream: 'broadcast' },
+    });
+    await transport.send({
+      ...email,
+      bulk: true,
+      server: { token: 'own-token', broadcastStream: null },
+    });
+    expect(seen.map((c) => [c.token, (c.body as { MessageStream: string }).MessageStream])).toEqual(
+      [
+        ['shared-token-test', 'outbound'],
+        ['own-token', 'outbound'],
+        ['own-token', 'broadcast'],
+        ['shared-token-test', 'broadcast'],
+      ],
+    );
+  });
+
+  it('is never offered without our events webhook to hook up', () => {
+    expect(
+      createPostmark({ serverToken: 'x', accountToken: 'y', stream: 'outbound' }).servers,
+    ).toBeNull();
   });
 });
 

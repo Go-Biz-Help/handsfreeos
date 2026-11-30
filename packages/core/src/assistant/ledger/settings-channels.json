@@ -9,8 +9,8 @@
     "apps/mobile/src/app/app/w/[workspaceId]/phone-setup.tsx": "71dd2300c14b",
     "apps/mobile/src/components/chat-setup/guided-flow.tsx": "79c8e8160836",
     "apps/mobile/src/components/facebook-setup/guided-flow.tsx": "8891842b3961",
-    "apps/mobile/src/components/phone-setup/editors.tsx": "1f1279a467d1",
-    "apps/mobile/src/components/phone-setup/guided-flow.tsx": "36216bb152e1",
+    "apps/mobile/src/components/phone-setup/editors.tsx": "bdb1b3374f95",
+    "apps/mobile/src/components/phone-setup/guided-flow.tsx": "9f9126e487ad",
     "apps/mobile/src/components/phone-setup/number-picker.tsx": "bf53e3c04b02",
     "apps/web/src/app/app/oauth/finish/page.tsx": "32b5c89b1bb7",
     "apps/web/src/app/app/w/[workspaceId]/settings/email/page.tsx": "4c92cfcca856",
@@ -27,9 +27,9 @@
     "apps/web/src/components/facebook-setup/facebook-setup-flow.tsx": "f286e3d815b7",
     "apps/web/src/components/guided-setup/frame.tsx": "385fcee057e5",
     "apps/web/src/components/look/look-editor.tsx": "dea820065614",
-    "apps/web/src/components/phone-setup/editors.tsx": "ef212390d4d3",
+    "apps/web/src/components/phone-setup/editors.tsx": "c0db79a68415",
     "apps/web/src/components/phone-setup/number-picker.tsx": "0c548fbb78a8",
-    "apps/web/src/components/phone-setup/phone-setup-flow.tsx": "1b96c6135e2a",
+    "apps/web/src/components/phone-setup/phone-setup-flow.tsx": "106bea7818f8",
     "apps/web/src/components/settings/a2p-wizard.tsx": "45ac1acabcce",
     "apps/web/src/components/settings/chat-design.tsx": "160cb091cb88",
     "apps/web/src/components/settings/chat-install.tsx": "000b8ddf3f39",
@@ -45,7 +45,7 @@
     "apps/web/src/components/settings/number-import.tsx": "c09a55fe0fe4",
     "apps/web/src/components/settings/numbers-card.tsx": "740b4e41ee09",
     "apps/web/src/components/settings/phone-account-card.tsx": "c452df556a06",
-    "apps/web/src/components/settings/phone-card.tsx": "69689947bcac",
+    "apps/web/src/components/settings/phone-card.tsx": "81b49c2ee88d",
     "apps/web/src/components/settings/port-letter.tsx": "e91925f63ea4",
     "apps/web/src/components/settings/port-step.tsx": "ef0d80282285",
     "apps/web/src/components/settings/rcs-card.tsx": "2ca7ca3b9b22",
@@ -53,7 +53,7 @@
     "apps/web/src/components/settings/site-check-help.tsx": "5a3069cc8238",
     "apps/web/src/components/settings/templates-editor.tsx": "331baf537fed",
     "apps/web/src/components/settings/test-text-dialog.tsx": "7bce9b29ee3c",
-    "apps/web/src/components/settings/texting-page.tsx": "82451ea75083",
+    "apps/web/src/components/settings/texting-page.tsx": "1237130309aa",
     "apps/web/src/components/settings/web-person.tsx": "3e1b03dad5dc",
     "apps/web/src/components/settings/website-chat-overview.tsx": "5fb5d1cfdc6a",
     "apps/web/src/components/settings/website-chat-page.tsx": "bbf3a4ed8fa2",
@@ -446,6 +446,13 @@
       "file": "apps/web/src/components/settings/texting-page.tsx:1182",
       "covered": "yes",
       "by": "manage_phone_number get on the number picked from find_phone_numbers, on a card with its price"
+    },
+    {
+      "path": "Texting → Add a number → Buy <number> → the next steps for it",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/texting-page.tsx:321",
+      "covered": "yes",
+      "by": "manage_phone_number get, then do_phone_setup_save with its phoneNumberId"
     },
     {
       "path": "Texting → Bring a number → Where is your number today? GoHighLevel / My own Twilio account / Another phone company",
@@ -3570,11 +3577,11 @@
       "by": "get_settings texting number"
     },
     {
-      "path": "Texting → Your business number → Calls working; Texting approved, needs approval, waiting on the carriers or turned down; Calls only; RCS on",
+      "path": "Texting → Your business number → Calls working, or Calls ring only on a computer; Texting approved, needs approval, waiting on the carriers or turned down; Calls only; RCS on",
       "kind": "see",
       "file": "apps/web/src/components/settings/phone-card.tsx:175",
       "covered": "yes",
-      "by": "get_settings texting: nextStep, messagingReady, settings.texting, rcsSender"
+      "by": "get_settings texting: nextStep, messagingReady, settings.texting, rcsSender; number routing forwarding and ringChosen"
     },
     {
       "path": "Texting → Your business number → Text me a test",
@@ -3591,7 +3598,7 @@
       "by": "find_phone_numbers, then manage_phone_number get on the one picked"
     },
     {
-      "path": "Texting → Your business number → Calls → What rings: HandsFreeOS and the phones, and what those phones show",
+      "path": "Texting → Your business number → Calls → What rings: the phones and HandsFreeOS on a computer (Only HandsFreeOS on a computer, and the phone app doesn’t ring), and what those phones show",
       "kind": "see",
       "file": "apps/web/src/components/settings/phone-card.tsx:258",
       "covered": "yes",
@@ -3731,16 +3738,37 @@
       "by": "do_phone_setup_save saves the one part, on a card to confirm; its refusal says what to fix"
     },
     {
-      "path": "Texting → What rings (the setup’s question, and Change) → HandsFreeOS, Always on",
+      "path": "Texting → Your business number → Make sure calls reach you (while only HandsFreeOS on a computer rings and nobody chose that)",
       "kind": "see",
-      "file": "apps/web/src/components/phone-setup/editors.tsx:104",
+      "file": "apps/web/src/components/settings/phone-card.tsx:291",
+      "covered": "yes",
+      "by": "get_settings texting number routing (forwarding, ringChosen) and teammate; settings-map texting onScreen"
+    },
+    {
+      "path": "Texting → Your business number → Make sure calls reach you → Choose where calls go (the next steps)",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/phone-card.tsx:302",
+      "covered": "yes",
+      "by": "do_phone_setup_save with phoneNumberId, ring and missed"
+    },
+    {
+      "path": "Texting → Your business number → Make sure calls reach you → Only on a computer is fine",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/phone-card.tsx:311",
+      "covered": "yes",
+      "by": "do_phone_setup_save with phoneNumberId and ring holding the same phones"
+    },
+    {
+      "path": "Texting → What rings (the setup’s question, and Change) → HandsFreeOS on a computer, Always on (the phone app doesn’t ring for calls)",
+      "kind": "see",
+      "file": "apps/web/src/components/phone-setup/editors.tsx:242",
       "covered": "yes",
       "by": "get_settings texting routing"
     },
     {
-      "path": "Texting → What rings → A cell phone or desk phone too",
+      "path": "Texting → What rings → A cell phone or desk phone, Best",
       "kind": "do",
-      "file": "apps/web/src/components/phone-setup/editors.tsx:122",
+      "file": "apps/web/src/components/phone-setup/editors.tsx:116",
       "covered": "yes",
       "by": "do_phone_setup_save ring.forwarding; or update_texting_settings ringPhones"
     },
@@ -4051,6 +4079,69 @@
       "file": "apps/web/src/components/phone-setup/phone-setup-flow.tsx:882",
       "covered": "yes",
       "by": "the places map: Settings → Texting & calls"
+    },
+    {
+      "path": "Texting → Next steps after buying a number (Add a number, the Assistant, the phone app) → the number, Right now calls ring only HandsFreeOS on a computer",
+      "kind": "see",
+      "file": "apps/web/src/components/phone-setup/phone-setup-flow.tsx:1082",
+      "covered": "yes",
+      "by": "get_settings texting number routing; manage_phone_number get says so on its card"
+    },
+    {
+      "path": "Texting → Next steps → Next steps: What should ring, If nobody picks up, Try it",
+      "kind": "see",
+      "file": "apps/web/src/components/phone-setup/phone-setup-flow.tsx:1065",
+      "covered": "yes",
+      "by": "settings-map texting onScreen"
+    },
+    {
+      "path": "Texting → Next steps → Do it later / Choose where calls go",
+      "kind": "do",
+      "file": "apps/web/src/components/phone-setup/phone-setup-flow.tsx:1125",
+      "covered": "yes",
+      "by": "do_phone_setup_save with phoneNumberId, ring and missed"
+    },
+    {
+      "path": "Texting → Next steps → Step 1 and 2 of 3: What should ring, What if nobody picks up, Where calls go beside them",
+      "kind": "do",
+      "file": "apps/web/src/components/phone-setup/phone-setup-flow.tsx:630",
+      "covered": "yes",
+      "by": "do_phone_setup_save ring and missed"
+    },
+    {
+      "path": "Texting → Next steps → Save and try it",
+      "kind": "do",
+      "file": "apps/web/src/components/phone-setup/phone-setup-flow.tsx:641",
+      "covered": "yes",
+      "by": "do_phone_setup_save with phoneNumberId, ring and missed"
+    },
+    {
+      "path": "Texting → Next steps → Try it now: call from another phone; waiting, it works, or why it didn’t ring (a phone never rings for its own call)",
+      "kind": "see",
+      "file": "apps/web/src/components/phone-setup/phone-setup-flow.tsx:1242",
+      "covered": "partly",
+      "by": "the call log tools read the test call; the words saying why live on the page"
+    },
+    {
+      "path": "Texting → Next steps → Try it now → Change on What rings and If nobody picks up, Change what rings",
+      "kind": "do",
+      "file": "apps/web/src/components/phone-setup/phone-setup-flow.tsx:1304",
+      "covered": "yes",
+      "by": "do_phone_setup_save ring or missed"
+    },
+    {
+      "path": "Texting → Next steps → Try it now → Go to Texting & calls / Done",
+      "kind": "do",
+      "file": "apps/web/src/components/phone-setup/phone-setup-flow.tsx:1320",
+      "covered": "yes",
+      "by": "the places map: Settings → Texting & calls, and Home"
+    },
+    {
+      "path": "Texting → Next steps → couldn’t get the number",
+      "kind": "see",
+      "file": "apps/web/src/components/phone-setup/phone-setup-flow.tsx:496",
+      "covered": "yes",
+      "by": "get_settings texting number status and lastError"
     },
     {
       "path": "Texting → Guided setup → Pick your number → Numbers you can have: number, place or Toll-free, Calls · Texts · Photos",
@@ -4375,16 +4466,16 @@
       "by": "a build of the app without the worker address; the person’s own phone"
     },
     {
-      "path": "Phone → Guided phone number setup (from Getting started) → What rings → HandsFreeOS, Always on",
+      "path": "Phone → Guided phone number setup (from Getting started) → What rings → HandsFreeOS on a computer, Always on (the phone app doesn’t ring for calls)",
       "kind": "see",
-      "file": "apps/mobile/src/components/phone-setup/editors.tsx:103",
+      "file": "apps/mobile/src/components/phone-setup/editors.tsx:205",
       "covered": "yes",
       "by": "get_settings texting routing"
     },
     {
-      "path": "Phone → Guided phone number setup (from Getting started) → What rings → A cell phone or desk phone too",
+      "path": "Phone → Guided phone number setup (from Getting started, or ?next=1 once the number is bought) → What rings → A cell phone or desk phone",
       "kind": "do",
-      "file": "apps/mobile/src/components/phone-setup/editors.tsx:114",
+      "file": "apps/mobile/src/components/phone-setup/editors.tsx:99",
       "covered": "yes",
       "by": "do_phone_setup_save ring.forwarding"
     },

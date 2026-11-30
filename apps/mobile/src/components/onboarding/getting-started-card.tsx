@@ -17,7 +17,7 @@ import {
 } from '@hfos/core';
 import { useQuery } from '@powersync/react-native';
 import * as Linking from 'expo-linking';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -97,8 +97,11 @@ function Steps({
   const setsUpAi = !isLoading && !hasTeammate && holds(grants, 'ai_team.manage');
   // The business number's guided setup runs here as on the web, until there is a number (the owner, 22 Nov 2026).
   // Moving one they have and getting approved to text are long forms, so those still email a link.
+  // And, once it's bought, where its calls go while only a computer rings (29 Nov 2026).
   const setsUpNumber = (step: OnboardingStep) =>
-    step.key === 'number' && step.note.phase === 'buy_number' && holds(grants, 'channels.manage');
+    step.key === 'number' &&
+    (step.note.phase === 'buy_number' || step.note.phase === 'rings_only_computer') &&
+    holds(grants, 'channels.manage');
   // So does the payments one (the owner, 23 Nov 2026, P4 a), until an account is connected.
   const setsUpPayments = (step: OnboardingStep) =>
     step.key === 'payments' && step.state === 'todo' && holds(grants, 'money.manage');
@@ -227,7 +230,13 @@ function Steps({
         <Button
           size="sm"
           variant={primary ? 'primary' : 'secondary'}
-          onPress={() => router.push(businessHref(business.id, 'phone-setup'))}
+          onPress={() =>
+            router.push(
+              step.note.phase === 'rings_only_computer'
+                ? (`${businessHref(business.id, 'phone-setup')}?next=1` as Href)
+                : businessHref(business.id, 'phone-setup'),
+            )
+          }
           testID="getting-started-number-setup"
         >
           {stepWords(step).action ?? PHONE_SETUP_WORDS.startCard.start}
