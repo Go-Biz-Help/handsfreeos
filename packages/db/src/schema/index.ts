@@ -974,6 +974,11 @@ export interface PhoneRouting {
   readonly forwardedCallerId?: 'customer' | 'business';
   /** Whether customers hear "This call may be recorded." (missing: they do). Answered calls are always recorded. */
   readonly announceRecording?: boolean;
+  /**
+   * Whether someone has answered "what should ring" for this number (missing: nobody has). A number bought without
+   * the guided setup rings only HandsFreeOS on a computer, and Settings asks until this is set (29 Nov 2026).
+   */
+  readonly ringChosen?: boolean;
 }
 /** A stored copy of an MMS photo, a recording or an email attachment in the `telephony` bucket. */
 export interface MediaRef {

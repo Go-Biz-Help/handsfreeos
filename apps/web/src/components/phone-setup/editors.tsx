@@ -75,8 +75,8 @@ function Pills<T extends string | number>({
 }
 
 /**
- * What rings when a customer calls: HandsFreeOS always, and up to three cell or desk phones beside it, with what
- * those phones show. `switches`: each phone's own on and off, for a day off without removing it (Settings).
+ * What rings when a customer calls: up to three cell or desk phones, with what those phones show, and HandsFreeOS on a
+ * computer always (the phone app doesn't ring for calls). `switches`: each phone's own on and off, for a day off without removing it (Settings).
  */
 export function RingEditor({
   answers: a,
@@ -97,16 +97,6 @@ export function RingEditor({
 
   return (
     <div className="flex flex-col gap-2.5" data-testid="ring-editor">
-      <div className="flex items-start gap-3 rounded-menu border border-border bg-card p-3.5">
-        <ChannelIcon icon={Globe} />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2 font-semibold">
-            {W.ring.app} <Badge variant="gray">{W.ring.appAlways}</Badge>
-          </div>
-          <div className="text-[13.5px] leading-snug text-text-2">{W.ring.appHint}</div>
-        </div>
-      </div>
-
       <div
         className={cn(
           'rounded-menu border transition-colors',
@@ -122,7 +112,9 @@ export function RingEditor({
             data-testid="phone-more"
           />
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="font-semibold">{W.ring.more}</span>
+            <span className="flex flex-wrap items-center gap-2 font-semibold">
+              {W.ring.more} <Badge variant="ok">{W.best}</Badge>
+            </span>
             <span className="text-[13.5px] leading-snug text-text-2">{W.ring.moreHint}</span>
           </span>
         </label>
@@ -237,6 +229,20 @@ export function RingEditor({
             </fieldset>
           </div>
         ) : null}
+      </div>
+
+      {/* Only the web app rings: it comes second, under the phones that ring wherever they are. */}
+      <div
+        className="flex items-start gap-3 rounded-menu border border-border bg-card p-3.5"
+        data-testid="ring-app"
+      >
+        <ChannelIcon icon={Globe} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2 font-semibold">
+            {W.ring.app} <Badge variant="gray">{W.ring.appAlways}</Badge>
+          </div>
+          <div className="text-[13.5px] leading-snug text-text-2">{W.ring.appHint}</div>
+        </div>
       </div>
       {a.morePhones ? (
         <p className="flex items-start gap-2 text-[13.5px] leading-snug text-text-2">

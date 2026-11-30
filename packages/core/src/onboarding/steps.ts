@@ -104,6 +104,11 @@ export interface OnboardingFacts {
       readonly since: string | null;
       /** The carriers' words when they turned it down. */
       readonly rejectionReason: string | null;
+      /**
+       * The number rings only HandsFreeOS on a computer and nobody has said that's what they want (29 Nov 2026):
+       * the step asks them to choose where calls go before anything else about it.
+       */
+      readonly ringsOnlyComputer?: boolean;
     };
     readonly payments: {
       readonly active: boolean;
@@ -258,8 +263,21 @@ const done = (note: StepNote = {}): Standing => ({ state: 'done', since: null, n
 /** Fewer published answers than this, or a profile under half full, is too little for the AI to go on. */
 export const ENOUGH_KNOWLEDGE_ITEMS = 5;
 
-function numberStanding(n: NonNullable<OnboardingFacts['business']>['number']): Standing {
+function numberStanding(
+  n: NonNullable<OnboardingFacts['business']>['number'],
+  aiName: string | null,
+): Standing {
   const note = { phase: n.next, number: n.display };
+  // Bought, but its calls reach nobody unless a computer has HandsFreeOS open: that comes before texting.
+  if (
+    n.ringsOnlyComputer &&
+    (n.next === 'ready' || n.next === 'awaiting_approval' || n.next === 'submit_registration')
+  )
+    return {
+      state: 'needs_fix',
+      since: null,
+      note: { ...note, phase: 'rings_only_computer', name: aiName },
+    };
   switch (n.next) {
     case 'ready':
       return done(note);
@@ -280,7 +298,7 @@ function standingOf(key: OnboardingStepKey, facts: OnboardingFacts, device: Devi
   const b = facts.business;
   switch (key) {
     case 'number':
-      return b ? numberStanding(b.number) : todo();
+      return b ? numberStanding(b.number, b.ai.name) : todo();
     case 'payments': {
       if (!b) return todo();
       const p = b.payments;

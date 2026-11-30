@@ -88,8 +88,12 @@ export const PHONE_SETUP_NIGHT = { start: '20:00', end: '08:00' } as const;
 
 /** What the questions need to know about the business they are asked in. */
 export interface PhoneSetupContext {
-  /** `new`: no number yet, every question. `again`: the business has its number, so only what it does. */
-  readonly mode: 'new' | 'again';
+  /**
+   * `new`: no number yet, every question. `again`: the business has its number, so only what it does. `next`: a
+   * number just bought some other way (Settings' Add a number, the Assistant, the phone app's quick setup), so only
+   * where its calls go: what rings and what happens when nobody picks up (29 Nov 2026).
+   */
+  readonly mode: 'new' | 'again' | 'next';
   readonly businessName: string;
   /** The business's AI teammate, or null when it has none yet. */
   readonly teammate: {
@@ -277,6 +281,36 @@ export function phoneSetupAnswersFromNow(now: {
 }
 
 /**
+ * Where the next steps after buying a number start (mode `next`): what the number does now, with the picks marked
+ * Best where nobody has chosen yet. A cell rings too, the person's own when they've given one, and the AI teammate
+ * answers when nobody picks up, as a new setup starts.
+ */
+export function phoneSetupNextStart(
+  now: PhoneSetupAnswers,
+  ctx: Pick<PhoneSetupContext, 'teammate'>,
+  me: { readonly firstName: string | null; readonly cell: string | null },
+): PhoneSetupAnswers {
+  const best = phoneSetupStart(ctx);
+  const nobodyRings = now.phones.length === 0;
+  return {
+    ...now,
+    ...(nobodyRings
+      ? {
+          morePhones: true,
+          phones: [
+            {
+              label: me.firstName ? `${me.firstName}’s cell` : '',
+              number: me.cell ? formatPhone(me.cell) : '',
+              enabled: true,
+            },
+          ],
+        }
+      : {}),
+    ...(now.then === 'teammate' ? {} : { then: best.then, teammateMode: best.teammateMode }),
+  };
+}
+
+/**
  * What a caller gets today when the phones ring out. The AI teammate when it answers calls, or when the business
  * asked for that before it had one (callers get the voicemail meanwhile); else the voicemail, or nothing.
  */
@@ -316,6 +350,7 @@ export function phoneSetupQuestions(
   ctx: Pick<PhoneSetupContext, 'mode' | 'textingSettled'>,
 ): readonly PhoneSetupQuestion[] {
   const texts = ctx.textingSettled || a.texting === true;
+  if (ctx.mode === 'next') return ['ring', 'missed'];
   if (ctx.mode === 'again')
     return [
       ...(ctx.textingSettled ? [] : (['texting'] as const)),
@@ -353,7 +388,7 @@ export function phoneSetupForwarding(
   if (a.phones.length === 0)
     problems.push({
       path: 'phones',
-      message: 'Add the phone that should ring, or untick “A cell phone or desk phone too”.',
+      message: 'Add the phone that should ring, or untick “A cell phone or desk phone”.',
     });
   const seen = new Set<string>();
   a.phones.forEach((p, i) => {
@@ -473,7 +508,7 @@ const listOf = (names: readonly string[]): string =>
 const phoneNames = (phones: readonly { readonly label: string; readonly enabled: boolean }[]) =>
   phones.filter((p) => p.enabled).map((p) => p.label.trim() || 'a phone');
 
-/** What rings, in one line and the line under it: "HandsFreeOS and Bella’s cell". */
+/** What rings, in one line and the line under it: "Bella’s cell and HandsFreeOS on a computer". */
 export function phoneRingSummary(
   phones: readonly { readonly label: string; readonly number: string; readonly enabled: boolean }[],
   callerId: 'customer' | 'business',
@@ -484,15 +519,148 @@ export function phoneRingSummary(
   const first = ringing[0];
   const off = phones.length - ringing.length;
   return {
-    value: listOf(['HandsFreeOS', ...names]),
+    value:
+      ringing.length === 0
+        ? PHONE_SETUP_WORDS.ring.onlyApp
+        : listOf([...names, PHONE_SETUP_WORDS.ring.app]),
     sub:
       ringing.length === 0
         ? off > 0
-          ? `On the computer and in the phone app. ${off === 1 ? 'One other phone is' : `${off} other phones are`} switched off.`
-          : 'On the computer and in the phone app, for anyone on your team who has it open.'
+          ? `${off === 1 ? 'Your other phone is' : `Your ${off} other phones are`} switched off. ${PHONE_SETUP_WORDS.ring.noPhoneApp}`
+          : `No cell or desk phone rings. ${PHONE_SETUP_WORDS.ring.noPhoneApp}`
         : ringing.length === 1 && first
           ? `${first.label.trim() || 'That phone'} is ${first.number.trim()}. It shows ${shows}.`
           : `Those phones show ${shows}.`,
+  };
+}
+
+/** "Blake’s cell or Dale’s cell". */
+const listOr = (names: readonly string[]): string =>
+  names.length <= 1
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
+
+/**
+ * Whether a number still rings only HandsFreeOS on a computer, with nobody having said that's what they want: no cell
+ * or desk phone rings, and the AI teammate doesn't pick up when nobody else does. Settings → Texting & calls and Home
+ * ask until someone chooses (29 Nov 2026: Blake's first call went to voicemail because no browser was open). The AI
+ * teammate answering only when the business is closed still leaves open hours ringing a computer alone.
+ */
+export function phoneRingsOnlyComputer(now: {
+  readonly number: {
+    readonly status: string;
+    readonly routing: {
+      readonly forwarding: readonly { readonly enabled: boolean }[];
+      readonly voicemailEnabled: boolean;
+      readonly ringChosen: boolean;
+    };
+  };
+  readonly settings: { readonly teammateAnswers: PhoneSetupTeammateMode | null };
+  readonly teammate: {
+    readonly on: boolean;
+    readonly answersCalls: boolean;
+    readonly answer: PhoneSetupTeammateMode;
+  } | null;
+}): boolean {
+  const n = now.number;
+  if (n.status !== 'active' || n.routing.ringChosen) return false;
+  if (n.routing.forwarding.some((f) => f.enabled)) return false;
+  const missed = phoneMissedNow({
+    routing: n.routing,
+    settings: now.settings,
+    teammate: now.teammate,
+  });
+  const aiPicksUp =
+    missed.then === 'teammate' &&
+    !missed.waiting &&
+    now.teammate?.on === true &&
+    missed.mode !== 'after_hours';
+  return !aiPicksUp;
+}
+
+/** A call to the number made from Try it now, as the call log has it. */
+export interface PhoneTryCall {
+  readonly status: string;
+  /** The number the call came from. */
+  readonly counterpart: string;
+  readonly answeredVia: 'browser' | 'forwarding' | 'bridge' | 'ai' | null;
+  readonly isVoicemail: boolean;
+  readonly answeredByName: string | null;
+}
+
+/**
+ * What happened to the test call on Try it now, in words: it rang through and somebody answered, it's ringing now, or
+ * it didn't reach anyone and why when that can be told (a phone never rings for a call it made itself). `at` is the
+ * call's time, already in the business's time zone ("3:12 PM").
+ */
+export function phoneTryResult(
+  call: PhoneTryCall,
+  now: {
+    readonly forwarding: readonly {
+      readonly e164: string;
+      readonly label: string;
+      readonly enabled: boolean;
+    }[];
+    readonly teammateName: string | null;
+  },
+  at: string,
+): {
+  readonly tone: 'ok' | 'waiting' | 'warning';
+  readonly title: string;
+  readonly text: string | null;
+} {
+  const ringing = now.forwarding.filter((f) => f.enabled);
+  const names = phoneNames(ringing);
+  const works = PHONE_SETUP_WORDS.next.worksText;
+  switch (call.answeredVia) {
+    case 'ai':
+      return {
+        tone: 'ok',
+        title: `It works. ${now.teammateName ?? 'Your AI teammate'} answered your call at ${at}.`,
+        text: 'You can read what was said in your Inbox.',
+      };
+    case 'browser':
+      return {
+        tone: 'ok',
+        title: `It works. Your call at ${at} was answered in HandsFreeOS${call.answeredByName ? ` by ${call.answeredByName}` : ''}.`,
+        text: works,
+      };
+    case 'forwarding':
+    case 'bridge':
+      return {
+        tone: 'ok',
+        title: `It works. Your call at ${at} was answered on ${names.length === 1 ? names[0] : 'one of your phones'}.`,
+        text: works,
+      };
+    case null:
+      break;
+  }
+  if (['initiated', 'ringing', 'in_progress'].includes(call.status))
+    return {
+      tone: 'waiting',
+      title: `Your call at ${at} is going through now.`,
+      text: 'Pick up, or let it ring out to hear what callers get.',
+    };
+  const self = ringing.find((f) => f.e164 === call.counterpart);
+  if (self) {
+    const name = self.label.trim() || 'that phone';
+    return {
+      tone: 'warning',
+      title: `Your call at ${at} didn’t ring ${name}.`,
+      text: `You called from ${name}, and a phone never rings for its own call. Try again from another phone.`,
+    };
+  }
+  const went = call.isVoicemail ? ', so it went to your voicemail' : '';
+  if (names.length === 0)
+    return {
+      tone: 'warning',
+      title: `Nobody picked up your call at ${at}${went}.`,
+      text: 'Only HandsFreeOS on a computer rings, and nobody had it open. Add your cell so calls reach you wherever you are.',
+    };
+  return {
+    tone: 'warning',
+    title: `Nobody picked up your call at ${at}${went}.`,
+    text: `That’s what callers get when you miss a call. If ${listOr(names)} didn’t ring, check ${names.length === 1 ? 'its number' : 'their numbers'} under What rings.`,
   };
 }
 
@@ -843,11 +1011,15 @@ export const PHONE_SETUP_WORDS = {
   ring: {
     title: 'When a customer calls, what should ring?',
     hint: 'Everything you pick rings at the same time. The first to answer takes the call.',
-    app: 'HandsFreeOS',
+    // Only the web app rings for a call: the phone app has no way to ring (29 Nov 2026, Blake's missed call).
+    app: 'HandsFreeOS on a computer',
+    onlyApp: 'Only HandsFreeOS on a computer',
     appAlways: 'Always on',
-    appHint: 'On the computer and in the phone app, for anyone on your team who has it open.',
-    more: 'A cell phone or desk phone too',
-    moreHint: 'It rings like any other call, even when HandsFreeOS is closed. Up to 3 phones.',
+    appHint: 'Rings while HandsFreeOS is open in a web browser, for anyone on your team.',
+    noPhoneApp: 'The phone app doesn’t ring for calls.',
+    more: 'A cell phone or desk phone',
+    moreHint:
+      'It rings like any other call, even when HandsFreeOS is closed. Yours, a teammate’s, or both. Up to 3 phones.',
     whose: 'Whose phone',
     whosePlaceholder: 'Dale’s cell',
     its: 'Its number',
@@ -953,7 +1125,7 @@ export const PHONE_SETUP_WORDS = {
     textingOff: 'Calls only',
     tryTitle: 'Try it now',
     tryCall: (display: string, rings: string) =>
-      `Call ${display} from another phone. ${rings} ${rings.includes(' and ') ? 'both ring' : 'rings'}.`,
+      `Call ${display} from another phone. ${rings} ${rings.includes(', ') ? 'all ring' : rings.includes(' and ') ? 'both ring' : 'rings'}.`,
     nextTitle: 'Next, because you want to text',
     approveTitle: 'Get approved to text',
     approve:
@@ -966,6 +1138,69 @@ export const PHONE_SETUP_WORDS = {
     start: 'Start texting approval',
     later: 'Do it later',
     toSettings: 'Go to Texting & calls',
+  },
+  /**
+   * Where a number's calls go, right after it was bought without the guided setup's questions: Settings' Add a
+   * number, the Assistant, or the phone app's quick setup (the owner, 29 Nov 2026, after Blake's first call went to
+   * voicemail). Two questions, then a test call that says what happened to it.
+   */
+  next: {
+    kicker: 'Your business number',
+    mine: 'It’s yours. Two quick questions so your customers’ calls reach you.',
+    mineShort: 'It’s yours. Two quick questions so calls reach you.',
+    onlyComputer: 'Right now, calls ring only HandsFreeOS on a computer.',
+    onlyComputerThen: (then: PhoneSetupThen) =>
+      then === 'nothing'
+        ? 'If nobody has it open, nobody answers your customers.'
+        : 'If nobody has it open, callers go straight to your voicemail.',
+    /** The phone app's own words: it has no way to ring for a call. */
+    onlyComputerPhone:
+      'Right now calls ring only on a computer with HandsFreeOS open. This app doesn’t ring for calls, so add your cell.',
+    stepsTitle: 'Next steps',
+    ringStep: 'What should ring',
+    ringStepHint: 'Your cell, a teammate’s phone, or HandsFreeOS on a computer.',
+    missedStep: 'If nobody picks up',
+    missedStepHint: (name: string | null) =>
+      name
+        ? `${name} answers, callers leave a voicemail, or nothing.`
+        : 'Callers leave a voicemail, or nothing.',
+    tryStep: 'Try it',
+    tryStepHint: 'Call the number from another phone and see it ring.',
+    time: 'About a minute. Your answers save as you go.',
+    start: 'Choose where calls go',
+    later: 'Do it later',
+    kickerStep: (n: number, display: string) => `Step ${n} of 3 · ${display}`,
+    asideTitle: 'Where calls go',
+    saveAndTry: 'Save and try it',
+    tryKicker: 'Step 3 of 3 · Saved',
+    tryTitle: 'Try it now',
+    tryCall: (display: string, phones: readonly string[]) =>
+      phones.length === 0
+        ? `Call ${display} from your cell or any other phone. HandsFreeOS rings if it’s open on a computer.`
+        : `Call ${display} from another phone, not ${listOr(phones)}. ${listOf(phones)} ${phones.length === 1 ? 'rings' : 'ring'}, and so does HandsFreeOS if it’s open on a computer.`,
+    waiting: 'Waiting for your call. This updates by itself.',
+    worksText:
+      'Every customer call now reaches you the same way. You can read this one in your Inbox.',
+    changeRing: 'Change what rings',
+    toSettings: 'Go to Texting & calls',
+    done: 'Done',
+    failed: (reason: string | null) =>
+      `${reason && withoutFullStop(reason) ? `${withoutFullStop(reason)}. ` : ''}Nothing was bought. Pick another number on Texting & calls.`,
+  },
+  /**
+   * Settings → Texting & calls and Home's Getting started, while a number rings only HandsFreeOS on a computer and
+   * nobody has said that's what they want (phoneRingsOnlyComputer).
+   */
+  nudge: {
+    badge: 'Calls ring only on a computer',
+    title: 'Make sure calls reach you',
+    text: (then: PhoneSetupThen, name: string | null) =>
+      `Calls ring only while someone has HandsFreeOS open on a computer. ${then === 'nothing' ? 'Otherwise nobody answers.' : 'Otherwise callers get your voicemail.'} Add a cell${name ? `, or have ${name} answer` : ''}.`,
+    home: (name: string | null) =>
+      `Calls ring only on a computer with HandsFreeOS open. Add your cell${name ? ` or have ${name} answer` : ''}.`,
+    fine: 'Only on a computer is fine',
+    fineDone: 'Got it. Calls keep ringing only on a computer.',
+    go: 'Choose where calls go',
   },
   /** Settings → Texting & calls, before there is a number. */
   startCard: {

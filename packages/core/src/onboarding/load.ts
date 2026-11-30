@@ -9,7 +9,9 @@
 import { eq } from 'drizzle-orm';
 import { rows, sql, type Tx } from '@hfos/db/client';
 import { users, workspaces } from '@hfos/db/schema';
+import { loadTeammate, teammateConfigOf } from '../ai-team/load';
 import { formatPhone } from '../crm/phone';
+import { phoneRingsOnlyComputer } from '../guided-setup/phone';
 import { HfosError } from '../errors';
 import { requireHuman } from '../kernel/actor';
 import { scopeCan } from '../kernel/execute';
@@ -59,10 +61,31 @@ async function numberFacts(
   const number = await currentNumber(tx, workspaceId);
   const regs = await loadRegistrations(tx, workspaceId);
   const ready = readiness(number, regs);
+  const messaging = await workspaceMessaging(tx, workspaceId);
   // Calls only (the phone setup's "Not now" to texting): with the number working, there is nothing left to send.
   const callsOnly =
-    ready.nextStep === 'submit_registration' &&
-    (await workspaceMessaging(tx, workspaceId)).settings.texting === 'not_now';
+    ready.nextStep === 'submit_registration' && messaging.settings.texting === 'not_now';
+  // Whether its calls reach anyone without a computer open (29 Nov 2026): only asked of a working number.
+  let ringsOnlyComputer = false;
+  if (number?.status === 'active') {
+    const mate = await loadTeammate(tx, workspaceId);
+    const phone = mate ? teammateConfigOf(mate).phone : null;
+    ringsOnlyComputer = phoneRingsOnlyComputer({
+      number: {
+        status: number.status,
+        routing: {
+          forwarding: number.routing.forwarding,
+          voicemailEnabled: number.routing.voicemailEnabled,
+          ringChosen: number.routing.ringChosen === true,
+        },
+      },
+      settings: messaging.settings,
+      teammate:
+        mate && phone
+          ? { on: mate.status !== 'off', answersCalls: phone.enabled, answer: phone.answer }
+          : null,
+    });
+  }
   const nextStep = callsOnly ? 'ready' : ready.nextStep;
   const latest = [...latestByKind(regs).values()];
   const submitted = latest
@@ -78,6 +101,7 @@ async function numberFacts(
         ? (latest.find((r) => r.status === 'rejected' || r.status === 'failed')?.rejectionReason ??
           null)
         : null,
+    ringsOnlyComputer,
   };
 }
 

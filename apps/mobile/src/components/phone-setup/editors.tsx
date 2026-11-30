@@ -80,7 +80,7 @@ function Pills<T extends string | number>({
   );
 }
 
-/** What rings when a customer calls: HandsFreeOS always, and up to three cell or desk phones beside it. */
+/** What rings when a customer calls: up to three cell or desk phones, and HandsFreeOS on a computer always. */
 export function RingEditor({ answers: a, set, problems, ctx }: PhoneEditorProps) {
   const phones = a.phones;
   // Ticking "a phone too" opens its first row, so there is somewhere to type straight away.
@@ -93,19 +93,6 @@ export function RingEditor({ answers: a, set, problems, ctx }: PhoneEditorProps)
 
   return (
     <View className="gap-2.5" testID="ring-editor">
-      <View className="flex-row items-start gap-3 rounded-menu border border-border bg-card px-4 py-3.5">
-        <View className="size-8 items-center justify-center rounded-full bg-card-2">
-          <Icon as={Globe} className="size-4 text-text-2" />
-        </View>
-        <View className="min-w-0 flex-1 gap-0.5">
-          <View className="flex-row flex-wrap items-center gap-2">
-            <Text className="text-[15px] font-semibold">{W.ring.app}</Text>
-            <Badge variant="gray">{W.ring.appAlways}</Badge>
-          </View>
-          <Text className="text-[13px] leading-[18px] text-text-2">{W.ring.appHint}</Text>
-        </View>
-      </View>
-
       <Tick
         on={a.morePhones}
         onToggle={() => set({ morePhones: !a.morePhones })}
@@ -208,6 +195,19 @@ export function RingEditor({ answers: a, set, problems, ctx }: PhoneEditorProps)
           </View>
         </View>
       ) : null}
+      {/* Only the web app rings for a call, so it comes after the phones that ring wherever they are. */}
+      <View className="flex-row items-start gap-3 rounded-menu border border-border bg-card px-4 py-3.5">
+        <View className="size-8 items-center justify-center rounded-full bg-card-2">
+          <Icon as={Globe} className="size-4 text-text-2" />
+        </View>
+        <View className="min-w-0 flex-1 gap-0.5">
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Text className="text-[15px] font-semibold">{W.ring.app}</Text>
+            <Badge variant="gray">{W.ring.appAlways}</Badge>
+          </View>
+          <Text className="text-[13px] leading-[18px] text-text-2">{W.ring.appHint}</Text>
+        </View>
+      </View>
       {a.morePhones ? (
         <View className="flex-row items-start gap-2">
           <Icon as={Phone} className="mt-0.5 size-3.5 text-text-2" />

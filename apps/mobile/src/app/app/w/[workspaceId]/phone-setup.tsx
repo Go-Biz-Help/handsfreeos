@@ -1,4 +1,5 @@
 import { businessAddressOf, holds, PHONE_SETUP_WORDS as W } from '@hfos/core';
+import { useLocalSearchParams } from 'expo-router';
 import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
@@ -21,10 +22,14 @@ import { useColors } from '@/theme';
  * phone number setup (the owner, 22 Nov 2026), one question a screen, with the number bought on the last one. It
  * opens where the person left off, with the answers they gave here or on the web. For someone who can change the
  * business's texting and calls, and it needs signal.
+ *
+ * `?next=1`: the number is bought, so only where its calls go: what rings and what happens when nobody picks up (the
+ * owner, 29 Nov 2026). Getting started and the quick setup open it while the number rings only on a computer.
  */
 export default function PhoneSetup() {
   const { business, me } = useBusiness();
   const { online } = useNetwork();
+  const params = useLocalSearchParams<{ next?: string }>();
   const allowed = holds(useGrants(), 'channels.manage');
   const calls = React.useMemo(() => phoneSetupCalls(business.id), [business.id]);
   const colors = useColors();
@@ -72,6 +77,7 @@ export default function PhoneSetup() {
         status={got.status}
         draft={got.draft}
         calls={calls}
+        nextSteps={params.next === '1'}
       />
     );
 
