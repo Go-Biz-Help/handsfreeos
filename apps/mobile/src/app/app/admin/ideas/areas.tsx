@@ -7,7 +7,6 @@ import { desk, useLive, type In, type Ok } from '@/admin/live';
 import { DeskWaiting, Empty } from '@/components/admin/bits';
 import { deskHref, useDeskCan } from '@/components/admin/staff-context';
 import { Plus } from '@/components/icons';
-import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { Screen } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -169,7 +168,6 @@ function AddSheet({
   onClose: () => void;
   onSave: (area: AreaSave) => Promise<void>;
 }) {
-  const keyboard = useKeyboardHeight();
   const [name, setName] = React.useState('');
   const [description, setDescription] = React.useState('');
   React.useEffect(() => {
@@ -195,7 +193,7 @@ function AddSheet({
 
   return (
     <Sheet open={open} onClose={onClose} title={IDEA_AREAS_WORDS.add} testID="idea-area-sheet">
-      <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="mt-3 gap-3">
+      <View className="mt-3 gap-3">
         <View className="gap-1.5">
           <Label>{IDEA_AREAS_WORDS.nameLabel}</Label>
           <Input

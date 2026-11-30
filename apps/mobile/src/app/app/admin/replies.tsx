@@ -7,7 +7,6 @@ import { REPLIES_PHONE_WORDS } from '@/admin/team-words';
 import { DeskWaiting, Empty } from '@/components/admin/bits';
 import { deskHref, useDeskCan } from '@/components/admin/staff-context';
 import { Pencil, Plus } from '@/components/icons';
-import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { Screen } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -140,7 +139,6 @@ function ReplyEditor({
   onClose: () => void;
   onDone: (said: string) => void;
 }) {
-  const keyboard = useKeyboardHeight();
   // What the sheet is about, kept while it slides away so its title doesn't change on the way down.
   const [target, setTarget] = React.useState<SavedReply | 'new'>('new');
   const [title, setTitle] = React.useState('');
@@ -223,7 +221,7 @@ function ReplyEditor({
       scroll
       testID="reply-sheet"
     >
-      <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="mt-3 gap-3">
+      <View className="mt-3 gap-3">
         <View className="gap-1.5">
           <Label nativeID="reply-title-label">{SAVED_REPLY_WORDS.titleLabel}</Label>
           <Input

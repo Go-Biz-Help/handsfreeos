@@ -3,6 +3,8 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
+  Keyboard,
+  LayoutAnimation,
   Modal,
   PanResponder,
   Platform,
@@ -11,6 +13,7 @@ import {
   TextInput,
   View,
   useWindowDimensions,
+  type KeyboardEvent,
   type PanResponderGestureState,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,7 +36,10 @@ export interface SheetProps {
   title?: string;
   description?: React.ReactNode;
   children?: React.ReactNode;
-  /** Scrolls when its content is taller than most of the screen (a long list of businesses). */
+  /**
+   * Scrolls when its content is taller than most of the screen (a long list of businesses). Every sheet scrolls while
+   * the keyboard is up, whatever this says, so the field being typed in can sit above it.
+   */
   scroll?: boolean;
   testID?: string;
   className?: string;
@@ -58,6 +64,49 @@ function closesAt(dy: number, vy: number, sheetHeight: number): boolean {
   return dy >= (sheetHeight > 0 ? Math.min(CLOSE_DISTANCE, sheetHeight / 3) : CLOSE_DISTANCE);
 }
 
+/**
+ * How much of the screen the keyboard covers while the sheet is up, from the bottom of the screen: on Android the
+ * phone's height leaves out the navigation bar, which is added back here (as `useKeyboardHeight`'s callers do). A
+ * keyboard already up as the sheet opens counts too. `onShown` hears each time it comes up, or moves to another field.
+ */
+function useKeyboardLift(active: boolean, onShown: (e: KeyboardEvent) => void): number {
+  const insets = useSafeAreaInsets();
+  const [height, setHeight] = React.useState(0);
+  const shown = React.useRef(onShown);
+  shown.current = onShown;
+  React.useEffect(() => {
+    if (!active) {
+      setHeight(0);
+      return;
+    }
+    const ios = Platform.OS === 'ios';
+    // On an iPhone the sheet rises with the keyboard, at its pace (as React Native's KeyboardAvoidingView does).
+    const ease = (e: KeyboardEvent) => {
+      if (!ios || !e.duration) return;
+      const duration = Math.max(e.duration, 10);
+      LayoutAnimation.configureNext({
+        duration,
+        update: { duration, type: LayoutAnimation.Types.keyboard },
+      });
+    };
+    const up = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      ease(e);
+      setHeight(e.endCoordinates.height);
+      shown.current(e);
+    });
+    const down = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', (e) => {
+      ease(e);
+      setHeight(0);
+    });
+    if (Keyboard.isVisible()) setHeight(Keyboard.metrics()?.height ?? 0);
+    return () => {
+      up.remove();
+      down.remove();
+    };
+  }, [active]);
+  return height ? height + (Platform.OS === 'android' ? insets.bottom : 0) : 0;
+}
+
 function useReduceMotion(): boolean {
   const [reduce, setReduce] = React.useState(false);
   React.useEffect(() => {
@@ -80,6 +129,12 @@ function useReduceMotion(): boolean {
  * that starts scrolling takes the finger back, and so does the field being typed in. On Android a list long enough to scroll keeps a drag that starts on
  * it (the phone hands it the touch before the app can ask), so there its handle drags it. Built on React Native's
  * Modal, so it sits above everything, the tab bar included; a toast shown while it's open appears over it.
+ *
+ * The keyboard never covers what's being typed (the owner, 30 Nov: the Calendar's Write a post sheet hid its box). While
+ * it's up the sheet stands on it, as tall as the screen allows, scrolls, and scrolls the field being typed in into view,
+ * again as it grows; a tap on the sheet away from a button puts the keyboard away, and so does a drag down, before
+ * a second one closes the sheet. A sheet needs nothing of its own for this: one that pads itself by the keyboard's
+ * height would stand twice as high.
  *
  * Only one modal can be up at a time on iOS: a second one asked to present while the first is still being dismissed
  * never appears. So a sheet that leads to another (the conversation's Details and actions) opens the next from
@@ -117,9 +172,49 @@ function Sheet({
   const onField = React.useRef(false);
   // Let go on its way down: it carries on down at speed, rather than easing off as a tap on the scrim does.
   const flung = React.useRef(false);
+  // Its content, which scrolls while the keyboard is up, and how tall that content is.
+  const list = React.useRef<ScrollView>(null);
+  const contentHeight = React.useRef(0);
+  // Scrolls the field being typed in up above the keyboard, or down into view, once the sheet has moved.
+  const reveal = React.useCallback(() => {
+    const field = TextInput.State.currentlyFocusedInput();
+    const view = list.current?.getNativeScrollRef();
+    if (!field || !view) return;
+    view.measureInWindow((_lx, top, _lw, tall) => {
+      field.measureInWindow((_fx, y, _fw, h) => {
+        // A field outside this sheet (on the screen under it) is left to its own screen.
+        const from = top - scrolled.current;
+        if (y < from - 1 || y + h > from + contentHeight.current + 1) return;
+        const shownTop = top + 8;
+        const shownBottom = top + tall - 8;
+        // Its bottom, where the typing is, comes into view; its top, when it's below the top and fits.
+        const by =
+          y + h > shownBottom
+            ? y + h - shownBottom
+            : y < shownTop && h <= shownBottom - shownTop
+              ? y - shownTop
+              : 0;
+        if (Math.abs(by) < 1) return;
+        list.current?.scrollTo({ y: Math.max(0, scrolled.current + by), animated: true });
+      });
+    });
+  }, []);
+  const revealing = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lift = useKeyboardLift(mounted, (e) => {
+    // Once the sheet has risen with it; on the way, its layout below asks too.
+    if (revealing.current) clearTimeout(revealing.current);
+    revealing.current = setTimeout(reveal, (Platform.OS === 'ios' ? e.duration : 0) + 40);
+  });
+  React.useEffect(
+    () => () => {
+      if (revealing.current) clearTimeout(revealing.current);
+    },
+    [],
+  );
+  const typing = lift > 0;
   // The drag is set up once; this is what it reads as it goes.
-  const latest = React.useRef({ open, onClose, reduceMotion });
-  latest.current = { open, onClose, reduceMotion };
+  const latest = React.useRef({ open, onClose, reduceMotion, typing });
+  latest.current = { open, onClose, reduceMotion, typing };
   const [pan] = React.useState(() => {
     const back = () =>
       (latest.current.reduceMotion
@@ -133,8 +228,15 @@ function Sheet({
         return false;
       },
       // Asked as the finger moves, after whatever it's on (a row, a field) has had the chance to keep it.
-      onMoveShouldSetPanResponder: (_e, g) =>
-        !onField.current && scrolled.current <= 0 && draggingDown(g),
+      onMoveShouldSetPanResponder: (_e, g) => {
+        if (onField.current || scrolled.current > 0 || !draggingDown(g)) return false;
+        // While typing, a drag down puts the keyboard away first, and leaves what's typed as it is.
+        if (latest.current.typing) {
+          Keyboard.dismiss();
+          return false;
+        }
+        return true;
+      },
       onPanResponderGrant: () => drag.stopAnimation(),
       onPanResponderMove: (_e, g) => drag.setValue(Math.max(0, g.dy)),
       onPanResponderRelease: (_e, g) => {
@@ -199,6 +301,13 @@ function Sheet({
     [progress, drag, height],
   );
 
+  // The keyboard gone, a sheet that doesn't scroll shows from its top again.
+  React.useEffect(() => {
+    if (typing || scroll) return;
+    scrolled.current = 0;
+    list.current?.scrollTo({ y: 0, animated: true });
+  }, [typing, scroll]);
+
   const onDismiss = () => {
     if (!dismissing.current) return;
     dismissing.current = false;
@@ -247,8 +356,9 @@ function Sheet({
             className,
           )}
           style={{
-            maxHeight: height * 0.9,
-            paddingBottom: Math.max(insets.bottom, 12) + 12,
+            // Standing on the keyboard, it may reach up to just under the status bar.
+            maxHeight: typing ? height - insets.top - 8 : height * 0.9,
+            paddingBottom: (typing ? lift : Math.max(insets.bottom, 12)) + 12,
             boxShadow: shadows[theme].shadow3,
             transform: [{ translateY: slide }],
           }}
@@ -258,21 +368,28 @@ function Sheet({
           {...pan.panHandlers}
         >
           <View className="mb-3 h-1 w-10 self-center rounded-full bg-border-strong" />
-          {scroll ? (
-            <ScrollView
-              bounces={false}
-              showsVerticalScrollIndicator={false}
-              scrollEventThrottle={16}
-              onScroll={(e) => {
-                scrolled.current = e.nativeEvent.contentOffset.y;
-              }}
-              testID={testID ? `${testID}-scroll` : undefined}
-            >
-              {body}
-            </ScrollView>
-          ) : (
-            body
-          )}
+          {/* Always the same scroll view, so a field keeps the keyboard as the sheet starts and stops scrolling. */}
+          <ScrollView
+            ref={list}
+            bounces={false}
+            scrollEnabled={!!scroll || typing}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            scrollEventThrottle={16}
+            onScroll={(e) => {
+              scrolled.current = e.nativeEvent.contentOffset.y;
+            }}
+            onLayout={() => {
+              if (latest.current.typing) reveal();
+            }}
+            onContentSizeChange={(_w, h) => {
+              contentHeight.current = h;
+              if (latest.current.typing) reveal();
+            }}
+            testID={testID && scroll ? `${testID}-scroll` : undefined}
+          >
+            {body}
+          </ScrollView>
         </Animated.View>
         <ToastLayer />
       </View>

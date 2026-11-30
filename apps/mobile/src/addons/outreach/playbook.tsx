@@ -60,7 +60,6 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { change, ChangeError } from '@/changes';
 import { Archive, Check, FlaskConical, Plus, RotateCcw, Sparkles, Trash } from '@/components/icons';
-import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { List, ListRow } from '@/components/shell/list';
 import { Screen } from '@/components/shell/screen';
 import { Badge } from '@/components/ui/badge';
@@ -575,7 +574,6 @@ function SectionSheet({
   const [problem, setProblem] = React.useState<string | null>(null);
   const [state, setState] = React.useState<'idle' | 'saving' | 'saved'>('idle');
   const [busy, setBusy] = React.useState(false);
-  const keyboard = useKeyboardHeight();
   /** What was saved last, as the sheet holds it: the playbook as it opened, then each save. */
   const lastSaved = React.useRef('');
   const opened = React.useRef<Section | null>(null);
@@ -658,7 +656,7 @@ function SectionSheet({
   const unsaved = draftKey !== lastSaved.current;
   return (
     <Sheet open={section !== null} onClose={close} title={title} scroll testID="playbook-sheet">
-      <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="gap-3">
+      <View className="gap-3">
         {section ? (
           <SectionEditor section={section} draft={draft} set={set} setDraft={setDraft} {...ai} />
         ) : null}

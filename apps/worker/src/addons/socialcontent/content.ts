@@ -520,7 +520,13 @@ export const writePostNow: AddonWorkerAction<z.output<typeof WriteInputShape>> =
       throw emptyPost();
     }
     const slots = await openSlots(ctx, here);
-    const kept: { postId: string; postAt: number | null }[] = [];
+    const kept: {
+      postId: string;
+      postAt: number | null;
+      network: PostingNetwork;
+      title: string;
+      ownPhoto: boolean;
+    }[] = [];
     for (const { network, post } of done) {
       const open = slots.filter((s) => s.network === network);
       const postAt = input.postAt ? new Date(input.postAt).getTime() : (open[0]?.at ?? null);
@@ -534,7 +540,14 @@ export const writePostNow: AddonWorkerAction<z.output<typeof WriteInputShape>> =
         placedBy,
         topic: kind.topic,
       });
-      kept.push({ postId, postAt });
+      kept.push({
+        postId,
+        postAt,
+        network,
+        title: post.title,
+        // A picture post the AI wants the person's own photo for waits for it (no picture is made).
+        ownPhoto: hasPictures(post.format) && post.pictureWay === 'own',
+      });
     }
     const at = kept[0]!.postAt;
     return {
@@ -543,6 +556,14 @@ export const writePostNow: AddonWorkerAction<z.output<typeof WriteInputShape>> =
       postIds: kept.map((k) => k.postId),
       // The networks whose post the AI didn't write this time.
       missed: networks.filter((n) => !done.some((d) => d.network === n)),
+      // Each post written and where it went, so the phone can say so (the owner, 30 Nov).
+      posts: kept.map((k) => ({
+        postId: k.postId,
+        network: k.network,
+        title: k.title,
+        postAt: k.postAt ? new Date(k.postAt).toISOString() : null,
+        ownPhoto: k.ownPhoto,
+      })),
     };
   },
 };

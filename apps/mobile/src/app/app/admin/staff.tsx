@@ -18,7 +18,6 @@ import { TEAM_PHONE_WORDS } from '@/admin/team-words';
 import { DeskWaiting, PickSheet, Section } from '@/components/admin/bits';
 import { deskHref, useDesk, useDeskCan } from '@/components/admin/staff-context';
 import { Check, ChevronDown, UserPlus } from '@/components/icons';
-import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { Screen } from '@/components/shell/screen';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -515,7 +514,6 @@ function InviteSheet({
   onClose: () => void;
   onSent: () => void;
 }) {
-  const keyboard = useKeyboardHeight();
   const [email, setEmail] = React.useState('');
   const [role, setRole] = React.useState<StaffRole>('agent');
   const [problem, setProblem] = React.useState<string | null>(null);
@@ -565,7 +563,7 @@ function InviteSheet({
           </Button>
         </View>
       ) : (
-        <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="mt-4 gap-3">
+        <View className="mt-4 gap-3">
           <View className="gap-1.5">
             <Label nativeID="staff-email-label">{SUPPORT_TEAM_WORDS.emailLabel}</Label>
             <Input

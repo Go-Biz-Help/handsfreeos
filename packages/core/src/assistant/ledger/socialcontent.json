@@ -851,32 +851,67 @@
       "by": "socialcontent_approve_week, on a Confirm card"
     },
     {
-      "path": "Phone → Calendar → Write a post (opens a sheet asking which networks and how first)",
+      "path": "Phone → Calendar → Write a post (opens a sheet asking which networks and how first); while it writes, Writing… with a spinner, which opens the sheet to see how it goes",
       "kind": "do",
-      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:636",
+      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:657",
       "covered": "yes",
       "by": "socialcontent_write_own_post (worker action) asks for the same: network or networks, and ask"
     },
     {
       "path": "Phone → Calendar → Write a post → Which networks? (one or more; starts on the first with posts in the plan)",
       "kind": "do",
-      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:963",
+      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:1247",
       "covered": "yes",
       "by": "socialcontent_write_own_post (networks)"
     },
     {
       "path": "Phone → Calendar → Write a post → How should the AI write it? AI on its own / My direction, and What should the post be about?",
       "kind": "do",
-      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:980",
+      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:1262",
       "covered": "yes",
       "by": "socialcontent_write_own_post (ask, or none for the AI on its own)"
     },
     {
-      "path": "Phone → Calendar → Write a post → Write it / Write N posts (one post opens once written; several show on their days)",
+      "path": "Phone → Calendar → Write a post → Write it / Write N posts (the sheet stays up and says how it goes)",
       "kind": "do",
-      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:1011",
+      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:1290",
       "covered": "yes",
       "by": "socialcontent_write_own_post (worker action)"
+    },
+    {
+      "path": "Phone → Calendar → Write a post → Writing N posts…: a spinner, for which networks, about a minute, Close (the writing carries on, the button spins and a message says how it went)",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:1080",
+      "covered": "yes",
+      "by": "socialcontent_write_own_post answers once it’s written, or refuses"
+    },
+    {
+      "path": "Phone → Calendar → Write a post → N posts written: on your Calendar for which day, which use your own photo; each post’s network, day and time, title and Needs your photo, a press opening it",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:1107",
+      "covered": "yes",
+      "by": "socialcontent_write_own_post answers with posts: each one’s network, title, postAt and ownPhoto"
+    },
+    {
+      "path": "Phone → Calendar → Write a post → written: a network the AI missed, Try it again / Try N again (just those networks)",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:1171",
+      "covered": "yes",
+      "by": "socialcontent_write_own_post (missed in its answer; networks to write them again)"
+    },
+    {
+      "path": "Phone → Calendar → Write a post → written: See them on the Calendar (the week they’re on), Done",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:1185",
+      "covered": "yes",
+      "by": "socialcontent_get_calendar (from the day they’re on, days 7)"
+    },
+    {
+      "path": "Phone → Calendar → Write a post → The posts weren’t written: why, Try again (the same choices), Change what I asked",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:1199",
+      "covered": "yes",
+      "by": "socialcontent_write_own_post refuses in the same words; asked again, writes again"
     },
     {
       "path": "Phone → Calendar → when it was filled and fills again, the plan per network, how many are OK’d, whose computer puts them up and the networks posted by hand",

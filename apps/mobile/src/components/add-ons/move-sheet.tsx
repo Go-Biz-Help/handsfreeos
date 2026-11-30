@@ -11,7 +11,6 @@ import { ActivityIndicator, ScrollView, View } from 'react-native';
 
 import { SheetTile } from '@/components/changes/change-parts';
 import { CircleAlert, CirclePause, Trash, Unplug } from '@/components/icons';
-import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FieldError, Label } from '@/components/ui/label';
@@ -58,7 +57,6 @@ const TILE: Readonly<
 };
 
 function Confirm({ flow, step }: { flow: MoveFlow; step: Extract<MoveStep, { kind: 'confirm' }> }) {
-  const keyboard = useKeyboardHeight();
   const words = ADDON_MOVE_WORDS[step.action];
   const name = step.view.name;
   const tile = TILE[step.action];
@@ -86,7 +84,7 @@ function Confirm({ flow, step }: { flow: MoveFlow; step: Extract<MoveStep, { kin
         </View>
         <Impact flow={flow} action={step.action} />
       </ScrollView>
-      <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="gap-2 pt-4">
+      <View className="gap-2 pt-4">
         {purge ? (
           <View className="mb-1 gap-1.5">
             <Label>{ADDON_PHONE_WORDS.typeName(name)}</Label>

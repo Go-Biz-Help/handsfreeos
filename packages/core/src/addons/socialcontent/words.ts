@@ -735,6 +735,47 @@ export const SOCIALCONTENT_WORDS = {
     writeAboutPlaceholder: 'For example: our spring tune-up special, 20% off through May',
     writeGo: (n: number) => (n > 1 ? `Write ${n} posts` : 'Write it'),
     writeCancel: 'Cancel',
+    /**
+     * What the phone's Write a post sheet says once Write is pressed (the owner, 30 Nov: they couldn't tell whether
+     * their posts were made, still being made, or had failed): writing, written and where, or why not.
+     */
+    writingTitle: (n: number) => (n > 1 ? `Writing ${n} posts…` : 'Writing your post…'),
+    writingHint: (networks: readonly string[]) =>
+      `For ${listShown(networks)}. The AI takes about a minute. You can close this: the writing carries on, and a message says when it’s done.`,
+    writtenTitle: (n: number) => (n > 1 ? `${count(n, 'post')} written` : 'Your post is written'),
+    /** Where they went: one day, or the first of several. */
+    writtenWhere: (n: number, days: readonly string[]) =>
+      `${n > 1 ? 'They’re' : 'It’s'} on your Calendar ${days.length > 1 ? 'from' : 'for'} ${days[0] ?? 'the next open day'}, waiting for your OK.`,
+    writtenNoDay: (n: number) =>
+      `${n > 1 ? 'They’re' : 'It’s'} under No day yet on your Calendar, waiting for your OK. Pick when ${n > 1 ? 'each goes' : 'it goes'} first.`,
+    ownPhoto: 'Needs your photo',
+    /** `own` of the `n` written are to go up with the person's own photo, which no picture is made for. */
+    ownPhotoHint: (own: number, n: number) =>
+      n === 1
+        ? 'It uses your own photo: open it and press Add your photo before you OK it.'
+        : own === 1
+          ? '1 of them uses your own photo: open it and press Add your photo before you OK it.'
+          : `${own} of them use your own photo: open each and press Add your photo before you OK it.`,
+    writtenMissed: (missed: readonly string[]) => `${listShown(missed)} didn’t work this time.`,
+    tryMissed: (n: number) => (n > 1 ? `Try ${n} again` : 'Try it again'),
+    seeWritten: (n: number) => (n > 1 ? 'See them on the Calendar' : 'See it on the Calendar'),
+    writeDone: 'Done',
+    writeClose: 'Close',
+    refusedTitle: (n: number) => (n > 1 ? 'The posts weren’t written' : 'The post wasn’t written'),
+    writeAgain: 'Try again',
+    writeChange: 'Change what I asked',
+    /** The sheet was closed while it wrote: a message says how it went. */
+    writtenToast: (n: number, days: readonly string[], ownPhoto: number) =>
+      [
+        days.length
+          ? `Written ${count(n, 'post')} ${days.length > 1 ? 'from' : 'for'} ${days[0]}, waiting for your OK.`
+          : `Written ${count(n, 'post')}, waiting for your OK.`,
+        ownPhoto ? `${count(ownPhoto, 'post')} need${ownPhoto === 1 ? 's' : ''} your photo.` : null,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    refusedToast: (n: number, why: string) =>
+      `${n > 1 ? 'The posts weren’t written' : 'The post wasn’t written'}. ${why}`,
     open: 'Open day',
     openHint: (network: string, time: string) => `${network} at ${time}`,
     writeFor: 'Write one',

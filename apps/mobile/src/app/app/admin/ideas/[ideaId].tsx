@@ -19,7 +19,6 @@ import { DeskWaiting, FilterChips, Section } from '@/components/admin/bits';
 import { deskHref, useDeskCan } from '@/components/admin/staff-context';
 import { Check, ChevronUp, Eye, EyeOff, GitMerge, Pencil } from '@/components/icons';
 import { PlainText, StatusPill } from '@/components/ideas/idea-bits';
-import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { Screen } from '@/components/shell/screen';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -522,7 +521,6 @@ function EditSheet({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const keyboard = useKeyboardHeight();
   const [title, setTitle] = React.useState(idea.title);
   const [body, setBody] = React.useState(idea.body);
   const [areaId, setAreaId] = React.useState(idea.areaId);
@@ -556,7 +554,7 @@ function EditSheet({
 
   return (
     <Sheet open={open} onClose={onClose} title={IDEAS_TEAM_WORDS.tidy} scroll testID="idea-edit">
-      <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="mt-3 gap-3">
+      <View className="mt-3 gap-3">
         <View className="gap-1.5">
           <Label>{IDEAS_TEAM_WORDS.titleLabel}</Label>
           <Input
@@ -621,7 +619,6 @@ function StatusSheet({
   onClose: () => void;
   onDone: (said: string) => void;
 }) {
-  const keyboard = useKeyboardHeight();
   const [status, setStatus] = React.useState<IdeaStatus>(idea.status);
   const [note, setNote] = React.useState('');
   const [notify, setNotify] = React.useState(true);
@@ -662,7 +659,7 @@ function StatusSheet({
       scroll
       testID="idea-status-sheet"
     >
-      <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="mt-3 gap-3">
+      <View className="mt-3 gap-3">
         <View
           className="overflow-hidden rounded-card border border-border bg-card"
           accessibilityLabel={IDEAS_WORDS.statusLabel}
@@ -737,7 +734,6 @@ function AnswerSheet({
   onClose: () => void;
   onPosted: () => void;
 }) {
-  const keyboard = useKeyboardHeight();
   const [answer, setAnswer] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
@@ -763,7 +759,7 @@ function AnswerSheet({
 
   return (
     <Sheet open={open} onClose={onClose} title={IDEAS_TEAM_WORDS.answer} testID="team-answer-sheet">
-      <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="mt-3 gap-3">
+      <View className="mt-3 gap-3">
         <Input
           value={answer}
           onChangeText={setAnswer}
@@ -801,7 +797,6 @@ function MergeSheet({
   onClose: () => void;
   onMerged: (number: number) => void;
 }) {
-  const keyboard = useKeyboardHeight();
   const [note, setNote] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
@@ -841,7 +836,7 @@ function MergeSheet({
       description={IDEAS_TEAM_WORDS.duplicateDetail}
       testID="idea-merge-sheet"
     >
-      <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="mt-3 gap-3">
+      <View className="mt-3 gap-3">
         {shown ? (
           <Text className="text-[13.5px] text-text-2">{`#${shown.number} ${shown.title}`}</Text>
         ) : null}

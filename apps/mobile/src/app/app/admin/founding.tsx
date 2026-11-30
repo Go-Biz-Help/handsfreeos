@@ -28,7 +28,6 @@ import { DeskWaiting, SearchBox, Section, useSettled } from '@/components/admin/
 import { OnlyAdmins, Row } from '@/components/admin/money-desk-bits';
 import { deskHref, useDeskCan } from '@/components/admin/staff-context';
 import { Check } from '@/components/icons';
-import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { Screen } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -598,7 +597,6 @@ function ApproveForm({
   onTurnedOn: () => void;
 }) {
   const colors = useColors();
-  const keyboard = useKeyboardHeight();
   const theirs = React.useMemo(() => foundingTheirBusinesses(application), [application]);
   // A founder with one business is the usual case, so that one is picked for you.
   const [choice, setChoice] = React.useState(() => foundingFirstChoice(theirs));
@@ -640,7 +638,7 @@ function ApproveForm({
   };
 
   return (
-    <View className="mt-4 gap-3" style={keyboard ? { paddingBottom: keyboard } : undefined}>
+    <View className="mt-4 gap-3">
       <View className="gap-1.5">
         <Label>{FOUNDING_WORDS.theirBusiness}</Label>
         <View className="overflow-hidden rounded-card border border-border bg-card">
@@ -807,7 +805,6 @@ function GiveForm({
   onGiven: (business: string) => void;
 }) {
   const colors = useColors();
-  const keyboard = useKeyboardHeight();
   const [term, setTerm] = React.useState('');
   const search = useSettled(term, 250);
   const found = useBusinessSearch(search, search.length >= 2);
@@ -839,7 +836,7 @@ function GiveForm({
   };
 
   return (
-    <View className="mt-4 gap-3" style={keyboard ? { paddingBottom: keyboard } : undefined}>
+    <View className="mt-4 gap-3">
       <View className="gap-1.5">
         <Label>{FOUNDING_WORDS.searchBusinesses}</Label>
         <SearchBox
@@ -993,7 +990,6 @@ function RevokeForm({
   onRevoked: () => void;
 }) {
   const colors = useColors();
-  const keyboard = useKeyboardHeight();
   const [reason, setReason] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
@@ -1014,7 +1010,7 @@ function RevokeForm({
   };
 
   return (
-    <View className="mt-4 gap-3" style={keyboard ? { paddingBottom: keyboard } : undefined}>
+    <View className="mt-4 gap-3">
       <View className="gap-1.5">
         <Label>{FOUNDING_WORDS.why}</Label>
         <TextInput

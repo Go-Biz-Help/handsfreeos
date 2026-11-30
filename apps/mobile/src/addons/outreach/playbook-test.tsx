@@ -34,7 +34,6 @@ import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { Bot, FlaskConical, MessageCircle, Moon, RotateCcw, Send } from '@/components/icons';
-import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { Button } from '@/components/ui/button';
 import { FilterChip } from '@/components/ui/filter-chip';
 import { Input } from '@/components/ui/input';
@@ -99,7 +98,6 @@ export function PlaybookTestSheet({
   const [reply, setReply] = React.useState('');
   const [persona, setPersona] = React.useState<TestPersona>('interested');
   const [shown, setShown] = React.useState<number | null>(null);
-  const keyboard = useKeyboardHeight();
 
   const started = chat.some((m) => m.fromMe);
   const full = testFull(chat);
@@ -150,7 +148,7 @@ export function PlaybookTestSheet({
       scroll
       testID="playbook-test"
     >
-      <View style={keyboard ? { paddingBottom: keyboard } : undefined} className="gap-3">
+      <View className="gap-3">
         <Text className="text-[14px] font-semibold">{T.person}</Text>
         <Input
           value={person.name}

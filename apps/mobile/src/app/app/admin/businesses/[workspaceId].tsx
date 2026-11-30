@@ -46,7 +46,6 @@ import {
 } from '@/components/admin/business-glance';
 import { deskHref, useDesk, useDeskCan } from '@/components/admin/staff-context';
 import { Eye, KeyRound, UserRoundSearch } from '@/components/icons';
-import { useKeyboardHeight } from '@/components/shell/keyboard';
 import { Screen } from '@/components/shell/screen';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -282,7 +281,6 @@ function WalletSection({
   canChange: boolean;
   onChanged: () => void;
 }) {
-  const keyboard = useKeyboardHeight();
   const [moving, setMoving] = React.useState<DeskWalletMove | null>(null);
   const [crediting, setCrediting] = React.useState(false);
   const [reason, setReason] = React.useState('');
@@ -349,8 +347,6 @@ function WalletSection({
       DESK_BUSINESS_PHONE_WORDS.creditPutOn,
     );
   };
-
-  const lift = keyboard ? { paddingBottom: keyboard } : undefined;
 
   return (
     <Section
@@ -420,7 +416,7 @@ function WalletSection({
         description={moving ? DESK_WALLET_STAGES[moving].what : undefined}
         testID="wallet-move-sheet"
       >
-        <View className="mt-4 gap-4" style={lift}>
+        <View className="mt-4 gap-4">
           {wallet.stage === 'agency' && wallet.balanceCents < 0 ? (
             <View className="rounded-[10px] bg-card-2 px-3.5 py-3">
               <Text className="text-[13px] text-text-2">
@@ -467,7 +463,7 @@ function WalletSection({
         description={DESK_WALLET_WORDS.creditExplain}
         testID="wallet-credit-sheet"
       >
-        <View className="mt-4 gap-4" style={lift}>
+        <View className="mt-4 gap-4">
           <View className="gap-1.5">
             <Label nativeID="wallet-credit-amount-label">{DESK_WALLET_WORDS.howMuch}</Label>
             <Input
