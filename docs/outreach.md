@@ -5387,9 +5387,10 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - **The Assistant reads it** (`outreach_plan`), and knows the part (`ai-places.ts`).
 
       **Step 2, Threads and X first** (extension 0.156.0). On these two networks HandsFreeOS decides each move and
-      the extension does it. Every other network's runner still plans for itself. Built, and **switched off for
-      now**: the build goes out first, and the two are switched on (`PLAN_DECIDES`, in HandsFreeOS alone) once a
-      day's plan has been checked against what the owner's computer really did.
+      the extension does it. Every other network's runner still plans for itself. **HandsFreeOS decides for these
+      two now** (`PLAN_DECIDES`, in HandsFreeOS alone): the build went out first, and a day's plan was checked
+      against what the owner's computer really did (29 Nov 2026, 10:47 AM to 6:22 PM in Chicago: the rules chose
+      what the extension did next 265 times in 265, on all six networks).
       - **The runner asks** (`outreach.plan.next`, `planNext` in the extension's `src/hfos/plan.ts`): where its day
         is up to, its own clock, and what only its computer knows (`PlanHere`): whether the person is away from it
         (decision 120), the reads put off till they are, whether a comment research of theirs reads now (decision
@@ -5398,7 +5399,7 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
         settings, hours, day, warning, lists and today's list: a wait and why, a step before the day, a once-a-day
         read, the hour's search, or a piece of the list's work by its key, with today's list. Times come back on the
         runner's clock. What the move changed in the day comes with it (a round of finding again begun).
-      - **Only where it decides** (`PLAN_DECIDES`: nowhere yet, then Threads and X), only the person's working
+      - **Only where it decides** (`PLAN_DECIDES`: Threads and X), only the person's working
         computer, and only a build from 0.156.0. Anyone else is told to plan for itself (`decides: false`). Taking a
         network out of `PLAN_DECIDES` hands its order back to the extension at its next go.
       - **The extension does the move as it does its own** (`asTold` in `src/auto/follows.ts`): the same read, the
@@ -5414,8 +5415,8 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - No migration. Nothing on the Plan is pressed yet (step 3), and nothing a person sees changes.
 
       **Step 2, Alignable** (extension 0.157.0). Alignable's runner asks and does the move it's sent, the same way
-      (`go` and `asTold` in `src/auto/alignable.ts`). Built, and **switched off** like Threads and X: its name goes
-      into `PLAN_DECIDES` by itself, after a day's plan has matched what it really did.
+      (`go` and `asTold` in `src/auto/alignable.ts`). Built, and **not decided by HandsFreeOS yet**: its name goes
+      into `PLAN_DECIDES` by itself, next after Threads and X, once a day with those two decided has gone well.
       - **Its own checks stay first and unchanged,** in its hours and outside them. Then it asks, and does a step
         before its day, a once-a-day read, a wait, or the piece of its list's work HandsFreeOS picked: the same pages,
         pace and limits. By itself whenever it must, as above.
@@ -5430,7 +5431,7 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - No migration, and nothing a person sees changes.
 
       **Step 2, Instagram** (extension 0.158.0). Instagram's runner asks and does the move it's sent, the same way
-      (`go` and `asTold` in `src/auto/instagram.ts`). Built, and **switched off** like the others.
+      (`go` and `asTold` in `src/auto/instagram.ts`). Built, and **not decided by HandsFreeOS yet**, like Alignable.
       - **Its own checks stay first and unchanged,** in its hours and outside them. Then it asks, and does a step
         before its day, a once-a-day read, a wait, or the piece of its list's work HandsFreeOS picked: the same pages,
         pace and limits. By itself whenever it must, as above.
@@ -5446,7 +5447,7 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - No migration, and nothing a person sees changes.
 
       **Step 2, LinkedIn** (extension 0.159.0). LinkedIn's runner asks and does the move it's sent, the same way
-      (`go` and `asTold` in `src/auto/linkedin.ts`). Built, and **switched off** like the others.
+      (`go` and `asTold` in `src/auto/linkedin.ts`). Built, and **not decided by HandsFreeOS yet**, like Alignable.
       - **Its own checks stay first and unchanged,** in its hours and outside them. Then it asks, and does a step
         before its day, a once-a-day read, a wait, or the piece of its list's work HandsFreeOS picked: the same pages,
         pace and limits, the week's invitations and the day's 40 profiles among them. By itself whenever it must, as
@@ -5465,8 +5466,8 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - No migration, and nothing a person sees changes.
 
       **Step 2, Facebook** (extension 0.160.0). Facebook's runner, the last, asks and does the move it's sent, the
-      same way (`go` and `asTold` in `src/auto/run.ts`). Built, and **switched off** like the others: every
-      network's runner asks now, and none is decided for yet.
+      same way (`go` and `asTold` in `src/auto/run.ts`). Built, and **not decided by HandsFreeOS yet**: every
+      network's runner asks now, and Facebook's goes into `PLAN_DECIDES` last.
       - **Its own checks stay first and unchanged,** in its hours and outside them: Sending not Off, the computer
         that works, Stop for today, a warning, noting on, and nothing they asked in line. Then it asks, and does a
         step before its day, a once-a-day read, the newest posts in their groups (decision 49), a wait, or the piece
@@ -5508,8 +5509,9 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - **Do now, and any change to a once-a-day read, only where HandsFreeOS decides the order** (`PLAN_DECIDES`,
         and a build that asks, `ASKS_SINCE`): a runner that plans for itself wouldn't know of either. Each row says
         what it can be told (`can`), so the menu offers only that, and a press that can't be kept is refused with the
-        reason (`outreach_plan_order_not_here`). While every network is switched off, that's Skip today and Move to
-        a time for the steps, and nothing for the reads.
+        reason (`outreach_plan_order_not_here`). On Threads and X, where it decides, a row offers all of them. On the
+        other four, till each is in `PLAN_DECIDES`, that's Skip today and Move to a time for the steps, and nothing
+        for the reads.
       - **Where the runner plans its own go, a move only holds the step till its time:** it's back on the list
         then, in its own place. Where HandsFreeOS decides, it goes first from then on, and a runner with nothing else
         to do is told to look again at that time.

@@ -27,8 +27,8 @@ the Assistant change it, and the extension does what it's sent. Decision 195 in 
    web and the phone, and the Assistant reads it (`outreach_plan`). The extension still decides for itself, so the
    plan only shows.
 2. **The app decides, the extension does** (Threads and X built, extension 0.156.0, then Alignable, 0.157.0,
-   Instagram, 0.158.0, LinkedIn, 0.159.0, and Facebook, 0.160.0: every network's runner asks now; all switched off
-   until a day's plan is checked against a real day).
+   Instagram, 0.158.0, LinkedIn, 0.159.0, and Facebook, 0.160.0: every network's runner asks now; HandsFreeOS
+   decides for Threads and X, after a day's plan matched a real day on 29 Nov 2026, and not yet for the other four).
    Each runner's `go()` asks HandsFreeOS for its next move (`nextMove` on the server, with the list and the day it
    already has) and does it, saying how it went. One network at a time, the smallest first: Threads and X, then
    Alignable, Instagram, LinkedIn, and Facebook last. Each keeps its own pace, warnings and limits. With no
@@ -84,11 +84,14 @@ the Assistant change it, and the extension does what it's sent. Decision 195 in 
 - **Who's answered** (`decides`). Only the networks in `PLAN_DECIDES`, only the person's working computer, and only a
   build from 0.156.0 (`NEXT_SINCE`, read from the request). Anyone else is told to plan for itself. Taking a network
   out of `PLAN_DECIDES` hands its order back to the extension at its next go.
-- **Switched off for now** (`PLAN_DECIDES` is empty). The build went out first, so Threads' and X's runners ask and
-  are told to plan for themselves, which they do exactly as before. They're switched on by putting `'threads'` and
-  `'x'` in `PLAN_DECIDES`, a change to HandsFreeOS alone (no new extension), once the Plan on Today has been checked
-  against what the owner's computer really did over a day (promised to Chris, 25 Nov 2026). The database tests switch
-  them on for themselves (`outreach-plan-ops.test.ts`).
+- **HandsFreeOS decides for Threads and X now** (`'threads'` and `'x'` are in `PLAN_DECIDES`, a change to
+  HandsFreeOS alone, no new extension). The build went out first, and the plan was checked against what the owner's
+  computer really did over a day, as promised to Chris on 25 Nov 2026: on 29 Nov, from 10:47 AM to 6:22 PM in
+  Chicago, the rules (`nextMove`, `planAhead`) chose what the extension did next 265 times in 265, on all six
+  networks, with the day's state read from `addon_outreach.plan_days` and what it did from
+  `addon_outreach.live_steps`. What that check couldn't see: the list itself (stood in for), and the told path
+  (`asTold`) on a real computer, which is why the two smallest networks go first and are watched for a day. The
+  database tests hold these two for themselves (`outreach-plan-ops.test.ts`).
 - **The runner** (`apps/extension/src/auto/follows.ts`). Its own checks stay first and unchanged: the working
   computer, Chrome allowing the network, Sending, a warning, noting, Stop for today, an ask in line. Then it asks
   (`planNext`, 15 seconds at most) and does the move as it does its own (`asTold`): the same reads, steps, words,
@@ -106,8 +109,8 @@ the Assistant change it, and the extension does what it's sent. Decision 195 in 
   its hours and outside them, then asks (`planNext`) and does the move (`asTold`) with the pieces its own planning
   uses: `beforeGo`, `dailyGo`, `idleGo`, `waitAsTold` and `workNext`. Its own planning follows, unchanged, for a go
   HandsFreeOS doesn't decide. `changeKept` moved to `src/hfos/plan.ts`, as every runner that asks needs it.
-- **Switched off** (`PLAN_DECIDES` is still empty). Alignable goes in by itself, after Threads and X, once a day's
-  plan there has matched what the computer did.
+- **Not decided by HandsFreeOS yet** (Alignable isn't in `PLAN_DECIDES`). It goes in by itself, next after Threads
+  and X, once a day with those two decided has gone well.
 - **`savesAway`** (`RunnerKit`, `runners.ts`): true only for Threads and X, whose runner never begins a save of the
   person's lists while they're at their computer. Alignable's tab opens away from the front and puts a save off by
   itself, so its save is sent whenever it's due, as its runner tries it, and it never waits for the screen
@@ -126,7 +129,7 @@ the Assistant change it, and the extension does what it's sent. Decision 195 in 
 - **The runner** (`apps/extension/src/auto/instagram.ts`, extension 0.158.0). `go` split as Alignable's is: its own
   checks, the ask (`planNext`), `asTold` with `beforeGo`, `dailyGo`, `idleGo`, `waitAsTold` and `workNext`, then its
   own planning, unchanged.
-- **Switched off** (`PLAN_DECIDES` is still empty), to go in by itself after a day's plan has matched.
+- **Not decided by HandsFreeOS yet** (not in `PLAN_DECIDES`), to go in by itself after the ones before it.
 - **`savesAway` is true for Instagram.** Its own order already held its followers' save till the person's away, as
   Threads' and X's does (a first day waits, a later save is left while the rest goes on), so the rule in `nextMove`
   was already its rule. The runner also turns down a save sent while they're at their computer.
@@ -140,7 +143,7 @@ the Assistant change it, and the extension does what it's sent. Decision 195 in 
 - **The runner** (`apps/extension/src/auto/linkedin.ts`, extension 0.159.0). `go` split as Alignable's is: its own
   checks, the ask (`planNext`), `asTold` with `beforeGo`, `dailyGo`, `idleGo`, `waitAsTold` and `workNext`, then its
   own planning, unchanged.
-- **Switched off** (`PLAN_DECIDES` is still empty), to go in by itself after a day's plan has matched.
+- **Not decided by HandsFreeOS yet** (not in `PLAN_DECIDES`), to go in by itself after the ones before it.
 - **`savesAway` stays `false`.** LinkedIn's tab opens away from the front and a save puts itself off, as
   Alignable's does: checked against its runner, and compared in its test.
 - **The helpful post is a move now** (`post`, `RunnerMove` in `plan.ts`). LinkedIn's runner puts today's helpful
@@ -165,7 +168,7 @@ the Assistant change it, and the extension does what it's sent. Decision 195 in 
   checks, the ask (`planNext`), `asTold` with `beforeGo`, `dailyGo`, `watchGo`, `idleGo`, `waitAsTold` and
   `workNext`, then its own planning. Its own planning is the code it had, moved into those functions so a move sent
   and a move planned are done by the same lines.
-- **Switched off** (`PLAN_DECIDES` is still empty), to go in by itself after a day's plan has matched.
+- **Not decided by HandsFreeOS yet** (not in `PLAN_DECIDES`), to go in by itself after the ones before it.
 - **The look for a referral is a move now** (`refer`, `RunnerMove` in `plan.ts`; `kit.refers`, Facebook alone).
   Facebook's runner looks for a referral, or an ask after two, to do for the person (decision 185) every half hour
   in its hours, once the day's reading is done and before the helpful post, the newest posts and the list. The rules
@@ -264,8 +267,9 @@ Step 3's command already gave the Assistant the change (`outreach_change_plan`) 
 - **A move only some runners do is sent only to those** (`kit.posts` for the helpful post, `kit.refers` for the look
   for a referral), and a runner turns down any move it doesn't know, so a new move never reaches a build that can't
   do it.
-- **Every network's runner asks now.** What's left of step 2 is switching each on (`PLAN_DECIDES`), a pull request
-  of its own per switch, after a day's plan has matched what its build really did.
+- **Every network's runner asks now, and HandsFreeOS decides for Threads and X.** What's left of step 2 is putting
+  each of the other four in `PLAN_DECIDES` (Alignable, Instagram, LinkedIn, then Facebook), a pull request of its
+  own each, after a day with the ones before it decided has gone well.
 - **Compare when a go wakes next, too,** as Alignable's test does: that's how the idle look's difference was found.
 - **A network joins step 2 by its own pull request:** its runner's `go` split the way `follows.ts` is (its own
   checks, the ask, `asTold`, then its own planning), its situations compared in a test. Its name goes into
