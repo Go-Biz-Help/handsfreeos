@@ -7,6 +7,7 @@ import {
   localInstant,
 } from '@hfos/core';
 import {
+  canPostNow,
   CONTENT_FORMATS,
   FACEBOOK_WHERE,
   formatFor,
@@ -16,6 +17,7 @@ import {
   POSTING,
   POSTING_NETWORKS,
   postLength,
+  postNowNeeds,
   postText,
   SHORT_POSTS,
   type ContentFormat,
@@ -1345,14 +1347,28 @@ export function PostBody({
               {W.post.save}
             </Button>
           ) : p.state === 'draft' ? (
-            <Button
-              loading={busy === 'ok'}
-              disabled={other('ok') || making}
-              onPress={() => actions.approve(true)}
-              testID="socialcontent-post-ok"
-            >
-              {W.post.approve}
-            </Button>
+            <>
+              <Button
+                loading={busy === 'ok'}
+                disabled={other('ok') || making}
+                onPress={() => actions.approve(true)}
+                testID="socialcontent-post-ok"
+              >
+                {W.post.approve}
+              </Button>
+              {/* Or straight up, which counts as the OK (the owner, 30 Nov); greyed while it still needs something. */}
+              {canPostNow(p) ? (
+                <Button
+                  variant="secondary"
+                  loading={busy === 'now'}
+                  disabled={other('now') || postNowNeeds(p) !== null}
+                  onPress={actions.postNow}
+                  testID="socialcontent-post-now"
+                >
+                  {W.post.postNow}
+                </Button>
+              ) : null}
+            </>
           ) : p.state === 'ready' || p.state === 'failed' ? (
             <>
               {/* A post that didn't post tries again from its card above. */}

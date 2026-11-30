@@ -526,10 +526,48 @@ export function stillNeeds(c: ReadyCheck): string | null {
     return 'It has no picture yet. Make one, or add your own photo.';
   if (c.format === 'video' && c.videos === 0)
     return 'It has no video yet. Record it from the script, then add it with Add your video.';
-  if (c.postAt === null) return 'It has no day to go yet. Pick when it goes first.';
   if (c.network === 'facebook' && c.facebookWhere.length === 0)
     return 'Pick where on Facebook it goes: your profile, your Page, or both.';
   if (c.network === 'facebook' && c.facebookWhere.includes('page') && !c.facebookPage)
     return 'Add your Facebook Page’s link in Settings → Posting first, or post it to your profile only.';
+  // Asked last, so a post with no day says nothing else is missing: Post now gives it today.
+  if (c.postAt === null) return NO_DAY;
   return null;
+}
+
+const NO_DAY = 'It has no day to go yet. Pick when it goes first.';
+
+/**
+ * Post now (the owner, 30 Nov: "a post now option on the posts in the content calendar, especially after we use the
+ * write post feature"): a post waiting to go up, a draft or an OK'd one, on a network the extension posts on, and not
+ * hidden. Pressing it counts as the OK (decision 15). A post that didn't post has Try again instead.
+ */
+export const canPostNow = (c: {
+  state: ContentState;
+  network: string;
+  hidden?: boolean;
+}): boolean =>
+  (c.state === 'draft' || c.state === 'ready') &&
+  !c.hidden &&
+  isPostingNetwork(c.network) &&
+  POSTING.networks.includes(c.network);
+
+/**
+ * What stops a post going up now, in words to show; null when nothing does. Its picture still being made, or what
+ * `stillNeeds` says it's missing, except a day, since now is its time. The screens show this in place of a Post now
+ * that would only be refused (the owner, 30 Nov: a post needing a photo says so instead of failing).
+ */
+export function postNowNeeds(c: {
+  readonly format: ContentFormat;
+  readonly stillNeeds: string | null;
+  readonly pictureState: PictureState;
+  readonly pictures: readonly unknown[];
+}): string | null {
+  if (
+    hasPictures(c.format) &&
+    c.pictures.length === 0 &&
+    (c.pictureState === 'waiting' || c.pictureState === 'making')
+  )
+    return 'Its picture is still being made. Post it once it’s done, in a minute or two.';
+  return c.stillNeeds === NO_DAY ? null : c.stillNeeds;
 }

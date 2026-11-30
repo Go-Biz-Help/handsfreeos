@@ -18,7 +18,9 @@ import {
   weekStartOf,
   type PickedLike,
 } from '../../src/addons/socialcontent/calendar-looks';
+import type { Content } from '../../src/addons/socialcontent/content-shapes';
 import { SOCIALCONTENT_WORDS as W } from '../../src/addons/socialcontent/words';
+import { writtenRow, type WrittenPost } from '../../src/addons/socialcontent/written';
 
 describe('the Calendar’s looks', () => {
   it('starts weeks on Monday, and a month’s grid on the Monday before its first', () => {
@@ -112,5 +114,80 @@ describe('picking many posts', () => {
     expect(picks(p('ready'), 'okd')).toBe(true);
     expect(picks(p('draft'), 'waiting')).toBe(true);
     expect(picks(p('draft', true), 'waiting')).toBe(false);
+  });
+});
+
+describe('Write a post’s list of what it wrote, with Post now (the owner, 30 Nov)', () => {
+  const p = (over: Partial<WrittenPost> = {}): WrittenPost => ({
+    postId: 'p1',
+    network: 'facebook',
+    title: 'Builders who don’t use their own CRM',
+    postAt: '2026-12-10T22:00:00.000Z',
+    ownPhoto: false,
+    ...over,
+  });
+  const none = { sending: new Set<string>(), sent: new Map<string, string | null>() };
+  /** The post as the Calendar has it now: only what the list reads. */
+  const now = (over: Record<string, unknown> = {}) =>
+    ({
+      state: 'draft',
+      network: 'facebook',
+      hidden: false,
+      format: 'photo',
+      pictureState: 'made',
+      pictures: [{ fileId: 'f1' }],
+      stillNeeds: null,
+      failure: null,
+      ...over,
+    }) as unknown as Content;
+
+  it('offers Post now, or leaves it to the server when the Calendar doesn’t show the post', () => {
+    expect(writtenRow(p(), now(), none)).toEqual({
+      postId: 'p1',
+      go: 'ready',
+      photo: false,
+      line: null,
+    });
+    expect(writtenRow(p(), undefined, none).go).toBe('ready');
+  });
+
+  it('has none for one waiting for the person’s own photo, until the photo’s on it', () => {
+    const own = p({ ownPhoto: true, network: 'instagram' });
+    expect(writtenRow(own, undefined, none)).toMatchObject({ go: 'none', photo: true });
+    expect(writtenRow(own, now({ pictures: [] }), none)).toMatchObject({ go: 'none', photo: true });
+    expect(writtenRow(own, now(), none)).toMatchObject({ go: 'ready', photo: false });
+  });
+
+  it('greys it, saying what’s missing, while it can’t go', () => {
+    const needs = 'Pick where on Facebook it goes: your profile, your Page, or both.';
+    expect(writtenRow(p(), now({ stillNeeds: needs }), none)).toEqual({
+      postId: 'p1',
+      go: 'blocked',
+      photo: false,
+      line: { text: needs, tone: 'warn' },
+    });
+    expect(writtenRow(p(), now({ state: 'skipped' }), none).go).toBe('none');
+  });
+
+  it('says it’s going up, or why it couldn’t, and how it went', () => {
+    const sending = { ...none, sending: new Set(['p1']) };
+    expect(writtenRow(p(), now(), sending)).toMatchObject({ go: 'sending', line: null });
+    const asked = { ...none, sent: new Map([['p1', null]]) };
+    expect(writtenRow(p(), now(), asked)).toMatchObject({
+      go: 'none',
+      line: { text: W.calendar.goingUp, tone: 'good' },
+    });
+    const refused = { ...none, sent: new Map([['p1', 'Try again in a minute.']]) };
+    expect(writtenRow(p(), undefined, refused)).toMatchObject({
+      go: 'ready',
+      line: { text: 'Try again in a minute.', tone: 'bad' },
+    });
+    expect(writtenRow(p(), now({ state: 'posted' }), asked)).toMatchObject({
+      go: 'none',
+      line: { text: 'Posted', tone: 'good' },
+    });
+    expect(
+      writtenRow(p(), now({ state: 'failed', failure: 'Facebook didn’t show it.' }), asked),
+    ).toMatchObject({ go: 'none', line: { text: 'Facebook didn’t show it.', tone: 'bad' } });
   });
 });

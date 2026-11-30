@@ -902,6 +902,8 @@ describe('the Calendar', () => {
       onTryAgain={jest.fn()}
       onLookOne={jest.fn()}
       onMarkOne={jest.fn().mockResolvedValue({ done: 1, left: 0 })}
+      onPostNow={jest.fn()}
+      onPostWritten={jest.fn().mockResolvedValue(new Map())}
       {...props}
     />
   );
@@ -1073,7 +1075,7 @@ describe('the Calendar', () => {
       );
       const day = fmtDateLong(later);
       expect(screen.getByTestId('socialcontent-write-written-where')).toHaveTextContent(
-        `They’re on your Calendar for ${day}, waiting for your OK. 1 of them uses your own photo: open it and press Add your photo before you OK it.`,
+        `They’re on your Calendar for ${day}, waiting for your OK. 1 of them uses your own photo: open it and press Add your photo before you OK it. Post now puts one up in a minute or two, from the computer that posts, without waiting for its day.`,
       );
       const first = screen.getByTestId(`socialcontent-written-${id(40)}`);
       expect(first).toHaveTextContent(
@@ -1152,6 +1154,156 @@ describe('the Calendar', () => {
       } finally {
         shown.mockRestore();
       }
+    });
+
+    it('puts what it wrote up now, one or all, and says how each went', async () => {
+      const w = held();
+      const onPostWritten = jest.fn(
+        async (ids: readonly string[]) =>
+          new Map<string, string | null>(
+            ids.map((i) => [
+              i,
+              i === id(42)
+                ? 'Pick where on Facebook it goes: your profile, your Page, or both.'
+                : null,
+            ]),
+          ),
+      );
+      const third = {
+        postId: id(42),
+        network: 'linkedin' as const,
+        title: 'Your CRM should know you',
+        postAt: `${later}T15:00:00.000Z`,
+        ownPhoto: false,
+      };
+      await render(body({ onWriteFor: w.onWriteFor, onPostWritten }));
+      await writeTwo();
+      await w.finish({
+        written: { ...twoWritten.written, posts: [...twoWritten.written.posts!, third] },
+      } as WriteOutcome);
+      // The one waiting for the person's own photo has no Post now until it's on.
+      expect(screen.queryByTestId(`socialcontent-written-${id(40)}-now`)).toBeNull();
+      await fireEvent.press(screen.getByTestId(`socialcontent-written-${id(41)}-now`));
+      expect(onPostWritten).toHaveBeenLastCalledWith([id(41)]);
+      expect(screen.getByTestId(`socialcontent-written-${id(41)}-line`)).toHaveTextContent(
+        'Going up in a minute or two.',
+      );
+      expect(screen.queryByTestId(`socialcontent-written-${id(41)}-now`)).toBeNull();
+      // One left that can go: no Post all.
+      expect(screen.queryByTestId('socialcontent-write-post-all')).toBeNull();
+      await fireEvent.press(screen.getByTestId(`socialcontent-written-${id(42)}-now`));
+      expect(screen.getByTestId(`socialcontent-written-${id(42)}-line`)).toHaveTextContent(
+        'Pick where on Facebook it goes: your profile, your Page, or both.',
+      );
+      // Refused, it can be pressed again.
+      expect(screen.getByTestId(`socialcontent-written-${id(42)}-now`)).toBeEnabled();
+    });
+
+    it('posts all that can go at once, and says what stops the rest', async () => {
+      const w = held();
+      const onPostWritten = jest.fn(
+        async (ids: readonly string[]) => new Map<string, string | null>(ids.map((i) => [i, null])),
+      );
+      const own = twoWritten.written.posts![0]!;
+      const fb = twoWritten.written.posts![1]!;
+      const li = {
+        postId: id(42),
+        network: 'linkedin' as const,
+        title: 'Your CRM should know you',
+        postAt: `${later}T15:00:00.000Z`,
+        ownPhoto: false,
+      };
+      const x = { ...li, postId: id(43), network: 'x' as const, title: 'Build it, use it' };
+      // As the Calendar has them now: the photo's on the Instagram one, and the X one is too long.
+      const data = calendarView({
+        posts: [
+          content(40, { pictures: [{ fileId: 'f1' } as never], postAt: own.postAt }),
+          content(41, { network: 'facebook', postAt: fb.postAt }),
+          content(42, { network: 'linkedin', format: 'text', postAt: li.postAt }),
+          content(43, {
+            network: 'x',
+            format: 'text',
+            postAt: x.postAt,
+            stillNeeds:
+              'Its words and tags run past the 280 characters X takes. Shorten them first.',
+          }),
+        ],
+      });
+      await render(body({ data, onWriteFor: w.onWriteFor, onPostWritten }));
+      await writeTwo();
+      await w.finish({
+        written: { ...twoWritten.written, posts: [own, fb, li, x] },
+      } as WriteOutcome);
+      expect(screen.getByTestId(`socialcontent-written-${id(40)}`)).not.toHaveTextContent(
+        /Needs your photo/,
+      );
+      expect(screen.getByTestId(`socialcontent-written-${id(43)}-line`)).toHaveTextContent(
+        'Its words and tags run past the 280 characters X takes. Shorten them first.',
+      );
+      expect(screen.getByTestId(`socialcontent-written-${id(43)}-now`)).toBeDisabled();
+      expect(screen.getByTestId('socialcontent-write-post-all')).toHaveTextContent(
+        'Post all 3 now',
+      );
+      await fireEvent.press(screen.getByTestId('socialcontent-write-post-all'));
+      expect(onPostWritten).toHaveBeenCalledWith([id(40), id(41), id(42)]);
+      for (const n of [40, 41, 42])
+        expect(screen.getByTestId(`socialcontent-written-${id(n)}-line`)).toHaveTextContent(
+          'Going up in a minute or two.',
+        );
+      expect(screen.queryByTestId('socialcontent-write-post-all')).toBeNull();
+    });
+  });
+
+  describe('Post now on its posts (the owner, 30 Nov)', () => {
+    it('puts a waiting post up now, a draft or an OK’d one', async () => {
+      const onPostNow = jest.fn();
+      const okd = content(34, { title: 'Spring tune-up', state: 'ready' });
+      await render(
+        body({
+          onPostNow,
+          data: calendarView({
+            posts: [content(30, { title: 'Porch season' }), okd],
+            undated: [content(31, { title: 'Moving checklist', postAt: null })],
+            recent: [went],
+          }),
+        }),
+      );
+      await fireEvent.press(screen.getByTestId(`socialcontent-post-${id(30)}-now`));
+      expect(onPostNow).toHaveBeenLastCalledWith(id(30));
+      await fireEvent.press(screen.getByTestId(`socialcontent-post-${id(34)}-now`));
+      expect(onPostNow).toHaveBeenLastCalledWith(id(34));
+      // One with no day yet can go now: now is its day.
+      expect(screen.getByTestId(`socialcontent-post-${id(31)}-now`)).toBeEnabled();
+      // What went up has none.
+      expect(screen.queryByTestId(`socialcontent-post-${went.id}-now`)).toBeNull();
+    });
+
+    it('keeps it greyed, saying what’s missing, when a post can’t go yet', async () => {
+      const noPhoto = content(30, {
+        stillNeeds: 'It has no picture yet. Make one, or add your own photo.',
+      });
+      const making = content(31, { pictureState: 'making' });
+      const lost = content(32, {
+        state: 'ready',
+        network: 'facebook',
+        stillNeeds:
+          'Add your Facebook Page’s link in Settings → Posting first, or post it to your profile only.',
+      });
+      const skipped = content(33, { state: 'skipped' });
+      const hidden = content(34, { hidden: true });
+      await render(
+        body({ data: calendarView({ posts: [noPhoto, making, lost, skipped, hidden] }) }),
+      );
+      expect(screen.getByTestId(`socialcontent-post-${id(30)}`)).toHaveTextContent(
+        /It has no picture yet\. Make one, or add your own photo\./,
+      );
+      expect(screen.getByTestId(`socialcontent-post-${id(30)}-now`)).toBeDisabled();
+      expect(screen.getByTestId(`socialcontent-post-${id(31)}-now`)).toBeDisabled();
+      expect(screen.getByTestId(`socialcontent-post-${id(32)}-now-needs`)).toHaveTextContent(
+        'Add your Facebook Page’s link in Settings → Posting first, or post it to your profile only.',
+      );
+      expect(screen.getByTestId(`socialcontent-post-${id(32)}-now`)).toBeDisabled();
+      expect(screen.queryByTestId(`socialcontent-post-${id(33)}-now`)).toBeNull();
     });
   });
 
@@ -1459,10 +1611,19 @@ describe('one of its posts', () => {
     );
     await fireEvent.press(screen.getByTestId('socialcontent-post-ok'));
     expect(actions.approve).toHaveBeenCalledWith(true);
+    // Post it now waits for what it still needs (the owner, 30 Nov).
+    expect(screen.getByTestId('socialcontent-post-now')).toBeDisabled();
     await fireEvent.changeText(screen.getByTestId('socialcontent-post-words'), 'New words.');
     expect(screen.queryByTestId('socialcontent-post-ok')).toBeNull();
     await fireEvent.press(screen.getByTestId('socialcontent-post-save'));
     expect(actions.save).toHaveBeenCalledWith(expect.objectContaining({ words: 'New words.' }));
+  });
+
+  it('puts a draft up now, which counts as its OK (the owner, 30 Nov)', async () => {
+    const actions = actionsMock();
+    await render(body({ actions, post: content(40, { title: 'Porch season' }) }));
+    await fireEvent.press(screen.getByTestId('socialcontent-post-now'));
+    expect(actions.postNow).toHaveBeenCalled();
   });
 
   it('counts an X post’s characters, edits the posts under it, and never offers a carousel there (decision 41)', async () => {

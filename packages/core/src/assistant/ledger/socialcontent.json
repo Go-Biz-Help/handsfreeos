@@ -886,7 +886,7 @@
       "by": "socialcontent_write_own_post answers once it’s written, or refuses"
     },
     {
-      "path": "Phone → Calendar → Write a post → N posts written: on your Calendar for which day, which use your own photo; each post’s network, day and time, title and Needs your photo, a press opening it",
+      "path": "Phone → Calendar → Write a post → N posts written: on your Calendar for which day, which use your own photo, that Post now puts one up now; each post’s network, day and time, title and Needs your photo, a press opening it",
       "kind": "see",
       "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:1107",
       "covered": "yes",
@@ -905,6 +905,20 @@
       "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:1185",
       "covered": "yes",
       "by": "socialcontent_get_calendar (from the day they’re on, days 7)"
+    },
+    {
+      "path": "Phone → Calendar → Write a post → written: each post’s Post now (none while it waits for your own photo; greyed with what it’s missing; then Going up in a minute or two, Posted, or why it couldn’t)",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:1252",
+      "covered": "yes",
+      "by": "socialcontent_post_own_post_now, on a Confirm card; it refuses saying what the post is missing; socialcontent_get_own_post (state, stillNeeds, pictureState)"
+    },
+    {
+      "path": "Phone → Calendar → Write a post → written: Post all N now / Post both now (two or more that can go)",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:1284",
+      "covered": "yes",
+      "by": "socialcontent_post_own_post_now for each, on Confirm cards"
     },
     {
       "path": "Phone → Calendar → Write a post → The posts weren’t written: why, Try again (the same choices), Change what I asked",
@@ -1017,6 +1031,13 @@
       "file": "apps/mobile/src/addons/socialcontent/calendar-picking.tsx:449",
       "covered": "yes",
       "by": "socialcontent_mark_own_posts_posted (postIds, link), on a Confirm card; socialcontent_check_own_posts"
+    },
+    {
+      "path": "Phone → Calendar → a post waiting to go up (a draft or an OK’d one): Post now, greyed while it can’t go, with what it’s missing (an OK’d one says it under the post)",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:1490",
+      "covered": "yes",
+      "by": "socialcontent_post_own_post_now, on a Confirm card; it refuses saying what the post is missing; socialcontent_get_calendar (stillNeeds, pictureState)"
     },
     {
       "path": "Phone → Calendar → a post that didn’t post: Try again, Check if it posted (Check again after a check), Mark as posted, and Checking… or what the check found",
@@ -1215,9 +1236,9 @@
       "by": "socialcontent_approve_own_post (ok), on a Confirm card"
     },
     {
-      "path": "Phone → Post → Post it now (an OK’d post, on Facebook, LinkedIn, Instagram, Threads or X; one that didn’t post has Try again)",
+      "path": "Phone → Post → Post it now (a draft, beside OK it, greyed while it still needs something; or an OK’d post; on Facebook, LinkedIn, Instagram, Threads or X; one that didn’t post has Try again)",
       "kind": "do",
-      "file": "apps/mobile/src/addons/socialcontent/own-post.tsx:1091",
+      "file": "apps/mobile/src/addons/socialcontent/own-post.tsx:1360",
       "covered": "yes",
       "by": "socialcontent_post_own_post_now, on a Confirm card"
     },
@@ -1299,11 +1320,25 @@
       "by": "socialcontent_write_own_post (ask, or none for the AI on its own)"
     },
     {
-      "path": "Calendar → Write a post → Write it / Write N posts, or Cancel (one post opens once written; several show on their days)",
+      "path": "Calendar → Write a post → Write it / Write N posts, or Cancel (one post opens once written; several are listed, each with Post now)",
       "kind": "do",
       "file": "apps/web/src/addons/socialcontent/calendar-page.tsx:817",
       "covered": "yes",
       "by": "socialcontent_write_own_post (worker action)"
+    },
+    {
+      "path": "Calendar → Write a post → N posts written: on your Calendar for which day, which use your own photo, a network the AI missed; each post’s network, day and time, title, Needs your photo, and Post now (none while it waits for your own photo; greyed with what it’s missing; then Going up in a minute or two, Posted, or why it couldn’t), its title opening it",
+      "kind": "do",
+      "file": "apps/web/src/addons/socialcontent/calendar-page.tsx:749",
+      "covered": "yes",
+      "by": "socialcontent_write_own_post answers with posts (network, title, postAt, ownPhoto) and missed; socialcontent_post_own_post_now, on a Confirm card; it refuses saying what the post is missing"
+    },
+    {
+      "path": "Calendar → Write a post → Post all N now / Post both now (two or more that can go), See them on the Calendar (the week they’re on), Done",
+      "kind": "do",
+      "file": "apps/web/src/addons/socialcontent/calendar-page.tsx:902",
+      "covered": "yes",
+      "by": "socialcontent_post_own_post_now for each, on Confirm cards; socialcontent_get_calendar (from the day they’re on, days 7)"
     },
     {
       "path": "Calendar → when it was filled and fills again, or that filling on its own is off, the plan per network",
@@ -1437,6 +1472,13 @@
       "file": "apps/web/src/addons/socialcontent/calendar-picking.tsx:565",
       "covered": "yes",
       "by": "socialcontent_mark_own_posts_posted (postIds, link), on a Confirm card; socialcontent_check_own_posts"
+    },
+    {
+      "path": "Calendar → a post waiting to go up (a draft or an OK’d one): Post now, greyed while it can’t go, with what it’s missing (an OK’d one says it under the post)",
+      "kind": "do",
+      "file": "apps/web/src/addons/socialcontent/calendar-page.tsx:1047",
+      "covered": "yes",
+      "by": "socialcontent_post_own_post_now, on a Confirm card; it refuses saying what the post is missing; socialcontent_get_calendar (stillNeeds, pictureState)"
     },
     {
       "path": "Calendar → a post that didn’t post: why, Try again, Check if it posted (Check again after a check), Mark as posted (Mark as posted anyway after a check), and Checking… or what the check found",
@@ -1649,9 +1691,9 @@
       "by": "socialcontent_approve_own_post (ok), on a Confirm card"
     },
     {
-      "path": "Post → Post it now (an OK’d post, on Facebook, LinkedIn, Instagram, Threads or X; one that didn’t post has Try again)",
+      "path": "Post → Post it now (a draft, beside OK it, greyed while it still needs something; or an OK’d post; on Facebook, LinkedIn, Instagram, Threads or X; one that didn’t post has Try again)",
       "kind": "do",
-      "file": "apps/web/src/addons/socialcontent/post-sheet.tsx:1022",
+      "file": "apps/web/src/addons/socialcontent/post-sheet.tsx:1163",
       "covered": "yes",
       "by": "socialcontent_post_own_post_now, on a Confirm card"
     },
