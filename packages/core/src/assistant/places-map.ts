@@ -669,7 +669,7 @@ export const APP_PLACES: readonly AppPlace[] = [
   },
   {
     label: 'Forms',
-    what: 'forms, surveys, quizzes and live polls customers fill in, and the website chats',
+    what: 'forms, surveys, quizzes and live polls customers fill in, each one’s link and the websites (your domain) allowed to show it, and the website chats',
     where: ['Forms'],
     onScreen: [
       'New form: its name, Form, Survey, Quiz or Live poll, or a starter; then Create',
