@@ -5,7 +5,11 @@ name: Phone app's iPhone extensions
 # weeks later. Nobody working here has a Mac, and an EAS build costs build minutes and an hour.
 #
 # Only each extension, not the whole app: `expo prebuild` writes the Xcode project, and each extension target builds
-# without CocoaPods for the simulator, unsigned, in a few minutes. The app itself still builds only on EAS.
+# for the simulator, unsigned, in a few minutes. The app itself still builds only on EAS.
+#
+# The pods are installed with ccache on, as on EAS's Macs, because that is what hands every target in the project
+# React Native's ccache compiler and linker. Without it, this built fine while the first 1.0.1 store build failed at
+# the widgets' link step (app.config.ts, `withPodsRootForExtensions`).
 #
 # macOS runners cost ten times a Linux one on a private repository, so this runs only when an extension changes, or
 # when started by hand: `gh workflow run "Phone app's iPhone extensions" --ref <branch>`.
@@ -14,6 +18,7 @@ on:
     paths:
       - apps/mobile/targets/**
       - apps/mobile/app.json
+      - apps/mobile/app.config.ts
       - .github/workflows/ios-targets.yml
   workflow_dispatch:
 
@@ -45,6 +50,16 @@ jobs:
       - name: Write the Xcode project
         working-directory: apps/mobile
         run: npx expo prebuild --platform ios --no-install
+
+      # EAS's Macs build with USE_CCACHE=1, and the Podfile then has React Native set CC, LD, CXX and LDPLUSPLUS for
+      # every target in the project, the extensions too. React Native only does that when ccache is installed.
+      - name: Install the pods as EAS does, with ccache on
+        working-directory: apps/mobile/ios
+        env:
+          USE_CCACHE: '1'
+        run: |
+          command -v ccache > /dev/null || brew install ccache
+          pod install
 
       # Every target but the app itself (HandsFreeOS), each on its own so a failure names the extension.
       - name: Build each extension for the simulator
