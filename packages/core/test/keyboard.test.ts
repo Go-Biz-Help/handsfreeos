@@ -4,6 +4,7 @@ import {
   buildKeyboardData,
   KEYBOARD_DATA_VERSION,
   KEYBOARD_LIMITS,
+  KEYBOARD_PANEL_WORDS,
   keyboardParts,
   readKeyboardData,
   readKeyboardSeen,
@@ -174,5 +175,29 @@ describe('the keyboard’s whole copy', () => {
       fullAccess: true,
     });
     expect(readKeyboardSeen('{}')).toBeNull();
+  });
+});
+
+describe('the keyboard’s words', () => {
+  it('names each button along the bottom and says where to fill an empty one', () => {
+    const w = KEYBOARD_PANEL_WORDS;
+    expect([w.templates, w.calendars, w.forms, w.links]).toEqual([
+      'Templates',
+      'Calendars',
+      'Forms',
+      'Links',
+    ]);
+    // Each empty tab names the screen on the web where it fills up.
+    expect(w.noTemplates).toContain('Settings → Templates');
+    expect(w.noBooking).toContain('Settings → Calendars → Booking site');
+    expect(w.noForms).toContain('Forms');
+    expect(w.noLinks).toContain('Settings → Workspace');
+  });
+
+  it('sorts every link onto one of the buttons', () => {
+    const tabFor = (kind: string) =>
+      kind === 'booking' ? 'calendars' : kind === 'form' ? 'forms' : 'links';
+    const kinds = buildKeyboardBusiness(base).links.map((l) => tabFor(l.kind));
+    expect(new Set(kinds)).toEqual(new Set(['calendars', 'forms', 'links']));
   });
 });

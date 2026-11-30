@@ -5,103 +5,453 @@ private let letterRows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"].map { $0.map(Str
 private let numberRows = ["1234567890", "-/:;()$&@\"", ".,?!'"].map { $0.map(String.init) }
 private let symbolRows = ["[]{}#%^*+=", "_\\|~<>€£¥•", ".,?!'"].map { $0.map(String.init) }
 
-/// The whole keyboard: the row on top (Templates, Links, the business), then the keys or a list in their place.
+/// The whole keyboard (docs/phone-keyboard.md): the brand blue bar on top (search, and the button that switches
+/// between the templates and links and the letters), then the templates and links, the letters, or a search.
 struct KeyboardView: View {
   @ObservedObject var model: KeyboardModel
 
-  static let topHeight: CGFloat = 46
+  static func topHeight(landscape: Bool) -> CGFloat { landscape ? 46 : 54 }
 
-  static func rowHeight(landscape: Bool) -> CGFloat { landscape ? 40 : 54 }
+  static func bodyHeight(landscape: Bool) -> CGFloat { landscape ? 168 : 236 }
 
-  static func height(landscape: Bool) -> CGFloat { topHeight + rowHeight(landscape: landscape) * 4 + 8 }
+  static func height(landscape: Bool) -> CGFloat { topHeight(landscape: landscape) + bodyHeight(landscape: landscape) }
+
+  /// The buttons along the bottom of the templates and links.
+  static func tabHeight(landscape: Bool) -> CGFloat { landscape ? 40 : 48 }
 
   var body: some View {
     let palette = model.palette
+    let height = Self.bodyHeight(landscape: model.landscape)
     VStack(spacing: 0) {
-      TopRow(model: model, palette: palette)
-        .frame(height: Self.topHeight)
-      Group {
-        switch model.panel {
-        case .keys:
-          Keys(model: model, palette: palette, rowHeight: Self.rowHeight(landscape: model.landscape))
-        case .templates:
-          TemplateList(model: model, palette: palette)
-        case .links:
-          LinkList(model: model, palette: palette)
-        case .businesses:
-          BusinessList(model: model, palette: palette)
+      TopBar(model: model, palette: palette)
+        .frame(height: Self.topHeight(landscape: model.landscape))
+      ZStack(alignment: .bottom) {
+        panel(palette: palette, height: height)
+        if let note = model.note {
+          NoteBanner(text: note, palette: palette) { model.dismissNote() }
+            .padding(.bottom, model.mode == .content && model.asking == nil ? Self.tabHeight(landscape: model.landscape) + 6 : 6)
         }
       }
-      .frame(height: Self.rowHeight(landscape: model.landscape) * 4 + 8)
+      .frame(height: height)
+      .clipped()
     }
     .frame(maxWidth: .infinity)
     .background(palette.tray)
   }
+
+  @ViewBuilder
+  private func panel(palette: Palette, height: CGFloat) -> some View {
+    if model.asking != nil {
+      Keys(model: model, palette: palette, rowHeight: (height - 8) / 4)
+    } else {
+      switch model.mode {
+      case .keys:
+        Keys(model: model, palette: palette, rowHeight: (height - 8) / 4)
+      case .content:
+        ContentPanel(model: model, palette: palette)
+      case .search:
+        SearchPanel(model: model, palette: palette, height: height)
+      case .businesses:
+        BusinessList(model: model, palette: palette)
+      }
+    }
+  }
 }
 
-// MARK: - The row on top
+// MARK: - The bar on top
 
-private struct TopRow: View {
+private struct TopBar: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+
+  private var words: KbWords? { model.words }
+
+  var body: some View {
+    HStack(spacing: 8) {
+      if model.asking != nil {
+        // A template's first name: typed with the letters below.
+        HStack(spacing: 8) {
+          Text(words?.askName ?? OwnWords.askName)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundColor(Color(hex: 0x2D69D8))
+            .lineLimit(1)
+            .fixedSize()
+          Text(model.name.isEmpty ? " " : model.name)
+            .font(.system(size: 16))
+            .foregroundColor(Color(hex: 0x191D25))
+            .lineLimit(1)
+            .truncationMode(.head)
+          Caret()
+          Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 11).fill(Color.white))
+        BarButton(label: words?.skip ?? OwnWords.skip, filled: false) { model.finishAsking(skip: true) }
+        BarButton(label: words?.add ?? OwnWords.add, filled: true) { model.finishAsking(skip: false) }
+      } else if model.mode == .search {
+        HStack(spacing: 8) {
+          Image(systemName: "magnifyingglass")
+            .font(.system(size: 16, weight: .medium))
+            .foregroundColor(Color(hex: 0x8A909A))
+          if model.query.isEmpty {
+            Caret()
+            Text(words?.search ?? OwnWords.search)
+              .font(.system(size: 16))
+              .foregroundColor(Color(hex: 0x8A909A))
+              .lineLimit(1)
+          } else {
+            Text(model.query)
+              .font(.system(size: 16))
+              .foregroundColor(Color(hex: 0x191D25))
+              .lineLimit(1)
+              .truncationMode(.head)
+            Caret()
+          }
+          Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 11)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 11).fill(Color.white))
+        BarButton(label: words?.cancel ?? OwnWords.cancel, filled: false) { model.cancelSearch() }
+      } else {
+        if let business = model.business, (model.data?.businesses.count ?? 0) > 1 {
+          Button(action: { model.toggleBusinesses() }) {
+            HStack(spacing: 2) {
+              Text(initials(business.name))
+                .font(.system(size: 13, weight: .bold))
+              Image(systemName: "chevron.down")
+                .font(.system(size: 11, weight: .bold))
+            }
+            .foregroundColor(model.mode == .businesses ? palette.accent : .white)
+            .padding(.horizontal, 9)
+            .frame(maxHeight: .infinity)
+            .background(RoundedRectangle(cornerRadius: 11).fill(model.mode == .businesses ? Color.white : palette.field))
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel("\(words?.switchBusiness ?? OwnWords.switchBusiness): \(business.name)")
+        }
+        Button(action: { model.startSearch() }) {
+          HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+              .font(.system(size: 16, weight: .medium))
+            Text(words?.search ?? OwnWords.search)
+              .font(.system(size: 16))
+              .lineLimit(1)
+            Spacer(minLength: 0)
+          }
+          .foregroundColor(Color.white.opacity(0.85))
+          .padding(.horizontal, 11)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .background(RoundedRectangle(cornerRadius: 11).fill(palette.field))
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(words?.search ?? OwnWords.search)
+        Button(action: {
+          if model.mode == .keys { model.showContent() } else { model.showKeys() }
+        }) {
+          Group {
+            if model.mode == .keys {
+              BrandMark()
+            } else {
+              Image(systemName: "keyboard")
+                .font(.system(size: 22, weight: .regular))
+            }
+          }
+          .foregroundColor(.white)
+          .frame(width: 46)
+          .frame(maxHeight: .infinity)
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+          model.mode == .keys ? (words?.toContent ?? OwnWords.toContent) : (words?.toLetters ?? OwnWords.toLetters))
+      }
+    }
+    .padding(.horizontal, 8)
+    .padding(.vertical, model.landscape ? 5 : 8)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(palette.bar)
+  }
+
+  /// "Lone Star HVAC" → "LS".
+  private func initials(_ name: String) -> String {
+    let letters = name.split(separator: " ").prefix(2).compactMap { $0.first }
+    return letters.isEmpty ? "•" : String(letters).uppercased()
+  }
+}
+
+/// The HandsFreeOS mark (hfos-mark.png beside this file, white on clear): the button back to the templates and links.
+private struct BrandMark: View {
+  var body: some View {
+    if let mark = UIImage(named: "hfos-mark") {
+      Image(uiImage: mark.withRenderingMode(.alwaysTemplate))
+        .resizable()
+        .scaledToFit()
+        .frame(width: 25, height: 25)
+    } else {
+      Image(systemName: "square.grid.2x2.fill")
+        .font(.system(size: 20))
+    }
+  }
+}
+
+private struct Caret: View {
+  var body: some View {
+    RoundedRectangle(cornerRadius: 1)
+      .fill(Color(hex: 0x2D69D8))
+      .frame(width: 2, height: 20)
+  }
+}
+
+private struct BarButton: View {
+  let label: String
+  let filled: Bool
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Text(label)
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundColor(filled ? Color(hex: 0x2D69D8) : Color.white.opacity(0.92))
+        .lineLimit(1)
+        .padding(.horizontal, 11)
+        .frame(maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 11).fill(filled ? Color.white : Color.clear))
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(label)
+  }
+}
+
+private struct NoteBanner: View {
+  let text: String
+  let palette: Palette
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Text(text)
+        .font(.system(size: 13.5, weight: .medium))
+        .foregroundColor(palette.warning)
+        .lineLimit(2)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10).fill(palette.warningSoft))
+        .shadow(color: palette.shadow, radius: 4, x: 0, y: 2)
+    }
+    .buttonStyle(.plain)
+    .padding(.horizontal, 8)
+  }
+}
+
+// MARK: - The templates and links
+
+private struct ContentPanel: View {
   @ObservedObject var model: KeyboardModel
   let palette: Palette
 
   var body: some View {
-    HStack(spacing: 6) {
-      if model.asking != nil {
-        Text(model.name.isEmpty ? (model.words?.askName ?? OwnWords.askName) : "\(model.name)|")
-          .font(.system(size: 16))
-          .foregroundColor(model.name.isEmpty ? palette.text2 : palette.text)
-          .lineLimit(1)
-          .truncationMode(.head)
-          .padding(.horizontal, 12)
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-          .background(RoundedRectangle(cornerRadius: 10).fill(palette.key))
-          .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.accent, lineWidth: 2))
-        Chip(label: model.words?.skip ?? OwnWords.skip, on: false, palette: palette) {
-          model.finishAsking(skip: true)
-        }
-        Chip(label: model.words?.add ?? OwnWords.add, on: true, palette: palette) {
-          model.finishAsking(skip: false)
-        }
-      } else if let note = model.note {
-        Button(action: { model.dismissNote() }) {
-          Text(note)
-            .font(.system(size: 13.5))
-            .foregroundColor(palette.warning)
-            .lineLimit(2)
-            .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 10).fill(palette.warningSoft))
-        }
-        .buttonStyle(.plain)
-      } else {
-        Chip(
-          label: model.words?.templates ?? OwnWords.templates, on: model.panel == .templates, palette: palette
-        ) { model.show(.templates) }
-        Chip(label: model.words?.links ?? OwnWords.links, on: model.panel == .links, palette: palette) {
-          model.show(.links)
-        }
-        if let business = model.business, (model.data?.businesses.count ?? 0) > 1 {
-          Chip(label: "\(business.name) ▾", on: model.panel == .businesses, palette: palette) {
-            model.show(.businesses)
-          }
-          .frame(maxWidth: 150)
-        }
-        Spacer(minLength: 0)
-        if model.panel != .keys {
-          Chip(label: model.words?.letters ?? OwnWords.letters, on: false, palette: palette) {
-            model.show(.keys)
-          }
+    VStack(spacing: 0) {
+      Group {
+        if let message = model.unavailable {
+          Message(text: message, palette: palette)
+        } else if model.tab == .templates {
+          TemplatesGrid(model: model, palette: palette)
+        } else {
+          LinksGrid(model: model, palette: palette)
         }
       }
+      .frame(maxHeight: .infinity)
+      TabBar(model: model, palette: palette)
+        .frame(height: KeyboardView.tabHeight(landscape: model.landscape))
     }
-    .padding(.horizontal, 6)
-    .padding(.top, 6)
-    .padding(.bottom, 2)
   }
 }
 
-private struct Chip: View {
+private struct TabBar: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+
+  var body: some View {
+    HStack(spacing: 0) {
+      if model.showsGlobe {
+        GlobeKey(palette: palette, model: model, plain: true)
+          .frame(width: 44)
+      }
+      ForEach(KeyboardModel.Tab.allCases) { tab in
+        TabButton(
+          icon: icon(tab), label: label(tab), on: model.tab == tab, compact: model.landscape, palette: palette
+        ) { model.showTab(tab) }
+      }
+      DeleteTab(model: model, palette: palette)
+        .frame(width: 56)
+    }
+    .padding(.horizontal, 4)
+    .overlay(Rectangle().fill(palette.divider).frame(height: 0.5), alignment: .top)
+  }
+
+  private func icon(_ tab: KeyboardModel.Tab) -> String {
+    switch tab {
+    case .templates: return "text.bubble"
+    case .calendars: return "calendar"
+    case .forms: return "list.clipboard"
+    case .links: return "link"
+    }
+  }
+
+  private func label(_ tab: KeyboardModel.Tab) -> String {
+    let words = model.words
+    switch tab {
+    case .templates: return words?.templates ?? OwnWords.templates
+    case .calendars: return words?.calendars ?? OwnWords.calendars
+    case .forms: return words?.forms ?? OwnWords.forms
+    case .links: return words?.links ?? OwnWords.links
+    }
+  }
+}
+
+private struct TabButton: View {
+  let icon: String
+  let label: String
+  let on: Bool
+  let compact: Bool
+  let palette: Palette
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      VStack(spacing: 2) {
+        Image(systemName: icon)
+          .font(.system(size: compact ? 17 : 19, weight: on ? .semibold : .regular))
+        Text(label)
+          .font(.system(size: compact ? 9.5 : 10.5, weight: .semibold))
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+      }
+      .foregroundColor(on ? palette.accentText : palette.text2)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(label)
+    .accessibilityAddTraits(on ? .isSelected : [])
+  }
+}
+
+/// Delete under the templates and links: once on the touch, then again and again while it's held.
+private struct DeleteTab: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+  @State private var down = false
+
+  var body: some View {
+    Image(systemName: "delete.left")
+      .font(.system(size: 20, weight: .regular))
+      .foregroundColor(palette.text)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(RoundedRectangle(cornerRadius: 8).fill(down ? palette.keyDown : Color.clear).padding(6))
+      .contentShape(Rectangle())
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged { _ in
+            guard !down else { return }
+            down = true
+            model.startDelete()
+          }
+          .onEnded { _ in
+            down = false
+            model.stopDelete()
+          }
+      )
+      .accessibilityElement()
+      .accessibilityLabel("Delete")
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction {
+        model.deleteBackward()
+      }
+  }
+}
+
+private struct TemplatesGrid: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+
+  var body: some View {
+    if model.business?.templates.isEmpty ?? true {
+      Message(text: model.words?.noTemplates ?? OwnWords.noTemplates, palette: palette)
+    } else {
+      VStack(spacing: 0) {
+        let folders = model.folders
+        if !folders.isEmpty {
+          ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+              FolderChip(label: model.words?.all ?? OwnWords.all, on: model.folder == nil, palette: palette) {
+                model.pickFolder(nil)
+              }
+              ForEach(folders, id: \.self) { folder in
+                FolderChip(label: folder, on: model.folder == folder, palette: palette) { model.pickFolder(folder) }
+              }
+            }
+            .padding(.horizontal, 8)
+          }
+          .frame(height: model.landscape ? 34 : 40)
+        }
+        ScrollView {
+          LazyVGrid(columns: Grid.columns(landscape: model.landscape), spacing: 6) {
+            ForEach(model.shownTemplates) { template in
+              TemplateCard(template: template, model: model, palette: palette) { model.use(template) }
+            }
+          }
+          .padding(.horizontal, 8)
+          .padding(.top, folders.isEmpty ? 8 : 0)
+          .padding(.bottom, 8)
+        }
+      }
+    }
+  }
+}
+
+private struct LinksGrid: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+
+  var body: some View {
+    let links = model.links(for: model.tab)
+    if links.isEmpty {
+      Message(text: empty, palette: palette)
+    } else {
+      ScrollView {
+        LazyVGrid(columns: Grid.columns(landscape: model.landscape), spacing: 6) {
+          ForEach(links) { link in
+            LinkCard(link: link, palette: palette) { model.use(link) }
+          }
+        }
+        .padding(8)
+      }
+    }
+  }
+
+  private var empty: String {
+    let words = model.words
+    switch model.tab {
+    case .calendars: return words?.noBooking ?? OwnWords.noBooking
+    case .forms: return words?.noForms ?? OwnWords.noForms
+    default: return words?.noLinks ?? OwnWords.noLinks
+    }
+  }
+}
+
+private enum Grid {
+  static func columns(landscape: Bool) -> [GridItem] {
+    Array(repeating: GridItem(.flexible(), spacing: 6), count: landscape ? 3 : 2)
+  }
+}
+
+private struct FolderChip: View {
   let label: String
   let on: Bool
   let palette: Palette
@@ -110,15 +460,196 @@ private struct Chip: View {
   var body: some View {
     Button(action: action) {
       Text(label)
-        .font(.system(size: 14, weight: .semibold))
-        .foregroundColor(on ? palette.onAccent : palette.accentText)
+        .font(.system(size: 13.5, weight: .semibold))
+        .foregroundColor(on ? palette.onAccent : palette.text)
         .lineLimit(1)
-        .padding(.horizontal, 14)
-        .frame(maxHeight: .infinity)
-        .background(Capsule().fill(on ? palette.accent : palette.accentSoft))
+        .padding(.horizontal, 13)
+        .frame(height: 28)
+        .background(Capsule().fill(on ? palette.accent : palette.key))
+        .shadow(color: on ? .clear : palette.shadow, radius: 0, x: 0, y: 1)
     }
     .buttonStyle(.plain)
     .accessibilityLabel(label)
+    .accessibilityAddTraits(on ? .isSelected : [])
+  }
+}
+
+/// A card: lifts a little darker while pressed, so a tap is felt.
+private struct CardPress: ButtonStyle {
+  let palette: Palette
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .background(
+        RoundedRectangle(cornerRadius: 12)
+          .fill(configuration.isPressed ? palette.keyDown : palette.key)
+          .shadow(color: palette.shadow, radius: 0, x: 0, y: 1)
+      )
+  }
+}
+
+private struct TemplateCard: View {
+  let template: KbTemplate
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+  var width: CGFloat? = nil
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .top, spacing: 4) {
+          Text(template.name)
+            .font(.system(size: 14.5, weight: .semibold))
+            .foregroundColor(palette.text)
+            .lineLimit(1)
+          Spacer(minLength: 0)
+          if template.asks {
+            Image(systemName: "person")
+              .font(.system(size: 12, weight: .semibold))
+              .foregroundColor(palette.accentText)
+          } else if template.channel == "email" {
+            Image(systemName: "envelope")
+              .font(.system(size: 12, weight: .semibold))
+              .foregroundColor(palette.accentText)
+          }
+        }
+        Text(template.preview)
+          .font(.system(size: 12.5))
+          .foregroundColor(palette.text2)
+          .lineLimit(2)
+          .multilineTextAlignment(.leading)
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, 11)
+      .padding(.vertical, 8)
+      .frame(width: width, alignment: .topLeading)
+      .frame(maxWidth: width == nil ? .infinity : nil, minHeight: 66, maxHeight: 66, alignment: .topLeading)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(CardPress(palette: palette))
+    .accessibilityLabel(accessibility)
+  }
+
+  private var accessibility: String {
+    let words = model.words
+    return [
+      template.name,
+      template.asks ? (words?.asksName ?? OwnWords.asksName) : nil,
+      template.channel == "email" ? (words?.email ?? OwnWords.email) : nil,
+      template.preview,
+    ].compactMap { $0 }.joined(separator: ". ")
+  }
+}
+
+private struct LinkCard: View {
+  let link: KbLink
+  let palette: Palette
+  var width: CGFloat? = nil
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 10) {
+        Image(systemName: icon)
+          .font(.system(size: 16, weight: .medium))
+          .foregroundColor(palette.accentText)
+          .frame(width: 34, height: 34)
+          .background(RoundedRectangle(cornerRadius: 9).fill(palette.accentSoft))
+        VStack(alignment: .leading, spacing: 1) {
+          Text(link.name)
+            .font(.system(size: 14.5, weight: .semibold))
+            .foregroundColor(palette.text)
+            .lineLimit(1)
+          Text(detail)
+            .font(.system(size: 12.5))
+            .foregroundColor(palette.text2)
+            .lineLimit(1)
+            .truncationMode(.middle)
+        }
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, 10)
+      .frame(width: width)
+      .frame(maxWidth: width == nil ? .infinity : nil, minHeight: 56, maxHeight: 56)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(CardPress(palette: palette))
+    .accessibilityLabel("\(link.name). \(detail)")
+  }
+
+  private var icon: String {
+    switch link.kind {
+    case "booking": return "calendar"
+    case "form": return "list.clipboard"
+    case "review": return "star"
+    case "website": return "globe"
+    default: return "link"
+    }
+  }
+
+  /// A form says what it is (Form, Survey, Quiz); anything else shows its address, without the https://.
+  private var detail: String {
+    if link.kind == "form" { return link.detail }
+    var url = link.url
+    for prefix in ["https://", "http://", "www."] where url.lowercased().hasPrefix(prefix) {
+      url = String(url.dropFirst(prefix.count))
+    }
+    return url
+  }
+}
+
+// MARK: - Search
+
+private struct SearchPanel: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+  let height: CGFloat
+
+  var body: some View {
+    let strip: CGFloat = model.landscape ? 58 : 72
+    VStack(spacing: 0) {
+      Group {
+        let hits = model.results
+        if model.query.trimmingCharacters(in: .whitespaces).isEmpty {
+          Hint(text: model.words?.searchHint ?? OwnWords.searchHint, palette: palette)
+        } else if hits.isEmpty {
+          Hint(text: model.words?.noMatches ?? OwnWords.noMatches, palette: palette)
+        } else {
+          ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: 6) {
+              ForEach(hits) { hit in
+                switch hit {
+                case .template(let template):
+                  TemplateCard(template: template, model: model, palette: palette, width: 200) { model.use(template) }
+                case .link(let link):
+                  LinkCard(link: link, palette: palette, width: 200) { model.use(link) }
+                }
+              }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+          }
+        }
+      }
+      .frame(height: strip)
+      Keys(model: model, palette: palette, rowHeight: (height - strip - 8) / 4)
+    }
+  }
+}
+
+private struct Hint: View {
+  let text: String
+  let palette: Palette
+
+  var body: some View {
+    Text(text)
+      .font(.system(size: 14))
+      .foregroundColor(palette.text2)
+      .lineLimit(2)
+      .multilineTextAlignment(.center)
+      .padding(.horizontal, 16)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 }
 
@@ -186,14 +717,14 @@ private struct Keys: View {
             .frame(width: unit * 1.5)
           }
           if model.showsGlobe {
-            GlobeKey(palette: palette, model: model)
+            GlobeKey(palette: palette, model: model, plain: false)
               .frame(width: unit * 1.2)
           }
           KeyCap(text: OwnWords.space, special: false, palette: palette, small: true) { model.type(" ") }
             .accessibilityLabel("space")
           KeyCap(
-            text: model.asking != nil ? (model.words?.add ?? OwnWords.add) : model.returnLabel,
-            special: true, palette: palette, small: true
+            text: model.enterLabel, special: true, palette: palette, small: true,
+            tint: model.asking != nil ? palette.accent : nil
           ) { model.enter() }
           .frame(width: unit * 2.3)
         }
@@ -212,7 +743,7 @@ private struct Keys: View {
 }
 
 /// A key: its face inset in a cell that takes the touches around it too. Types when the finger lifts; `onDown`
-/// is for delete, which starts on the touch and repeats while held.
+/// is for delete, which starts on the touch and repeats while held. A `tint` on a text key fills its face (the Add key).
 private struct KeyCap: View {
   var text: String? = nil
   var systemImage: String? = nil
@@ -226,11 +757,15 @@ private struct KeyCap: View {
 
   @State private var down = false
 
-  init(text: String, special: Bool, palette: Palette, small: Bool = false, onUp: @escaping () -> Void) {
+  init(
+    text: String, special: Bool, palette: Palette, small: Bool = false, tint: Color? = nil,
+    onUp: @escaping () -> Void
+  ) {
     self.text = text
     self.special = special
     self.palette = palette
     self.small = small
+    self.tint = tint
     self.onUp = onUp
   }
 
@@ -247,11 +782,16 @@ private struct KeyCap: View {
     self.onUp = onUp
   }
 
+  private var face: Color {
+    if text != nil, let tint { return down ? tint.opacity(0.8) : tint }
+    return down ? (special ? palette.specialDown : palette.keyDown) : (special ? palette.special : palette.key)
+  }
+
   var body: some View {
     ZStack {
       RoundedRectangle(cornerRadius: 6)
-        .fill(down ? (special ? palette.specialDown : palette.keyDown) : (special ? palette.special : palette.key))
-        .shadow(color: Color.black.opacity(0.18), radius: 0, x: 0, y: 1)
+        .fill(face)
+        .shadow(color: palette.shadow, radius: 0, x: 0, y: 1)
         .padding(.horizontal, 3)
         .padding(.vertical, 5)
       if let systemImage {
@@ -261,7 +801,7 @@ private struct KeyCap: View {
       } else if let text {
         Text(text)
           .font(.system(size: small || text.count > 2 ? 15 : 22))
-          .foregroundColor(small && !special ? palette.text2 : palette.text)
+          .foregroundColor(tint != nil ? palette.onAccent : (small && !special ? palette.text2 : palette.text))
           .lineLimit(1)
           .minimumScaleFactor(0.6)
       }
@@ -291,10 +831,11 @@ private struct KeyCap: View {
 }
 
 /// The next-keyboard key. iOS's own handler gives it the system's behaviour: a tap moves to the next keyboard, a
-/// press and hold lists them all.
+/// press and hold lists them all. `plain` draws it bare, among the buttons under the templates and links.
 private struct GlobeKey: UIViewRepresentable {
   let palette: Palette
   @ObservedObject var model: KeyboardModel
+  let plain: Bool
 
   func makeUIView(context: Context) -> UIButton {
     let button = UIButton(type: .system)
@@ -309,8 +850,8 @@ private struct GlobeKey: UIViewRepresentable {
   }
 
   func updateUIView(_ button: UIButton, context: Context) {
-    button.tintColor = UIColor(palette.text)
-    button.backgroundColor = UIColor(palette.special)
+    button.tintColor = UIColor(plain ? palette.text2 : palette.text)
+    button.backgroundColor = plain ? .clear : UIColor(palette.special)
   }
 
   func makeCoordinator() -> Coordinator { Coordinator(model: model) }
@@ -322,7 +863,7 @@ private struct GlobeKey: UIViewRepresentable {
   }
 }
 
-// MARK: - Lists
+// MARK: - Messages and the businesses
 
 private struct Message: View {
   let text: String
@@ -338,95 +879,6 @@ private struct Message: View {
   }
 }
 
-private struct Row: View {
-  let title: String
-  let detail: String
-  let palette: Palette
-  let action: () -> Void
-
-  var body: some View {
-    Button(action: action) {
-      VStack(alignment: .leading, spacing: 2) {
-        Text(title)
-          .font(.system(size: 15, weight: .semibold))
-          .foregroundColor(palette.text)
-          .lineLimit(1)
-        if !detail.isEmpty {
-          Text(detail)
-            .font(.system(size: 13))
-            .foregroundColor(palette.text2)
-            .lineLimit(1)
-        }
-      }
-      .padding(.horizontal, 12)
-      .padding(.vertical, 9)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background(RoundedRectangle(cornerRadius: 10).fill(palette.key))
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel(detail.isEmpty ? title : "\(title). \(detail)")
-  }
-}
-
-private struct TemplateList: View {
-  @ObservedObject var model: KeyboardModel
-  let palette: Palette
-
-  var body: some View {
-    if let message = model.unavailable {
-      Message(text: message, palette: palette)
-    } else if let templates = model.business?.templates, !templates.isEmpty {
-      ScrollView {
-        LazyVStack(spacing: 6) {
-          ForEach(templates) { template in
-            Row(title: template.name, detail: detail(template), palette: palette) { model.use(template) }
-          }
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-      }
-    } else {
-      Message(text: model.words?.noTemplates ?? OwnWords.noTemplates, palette: palette)
-    }
-  }
-
-  private func detail(_ template: KbTemplate) -> String {
-    [
-      template.channel == "email" ? (model.words?.email ?? OwnWords.email) : nil,
-      template.folder,
-      template.preview.isEmpty ? nil : template.preview,
-    ].compactMap { $0 }.joined(separator: " · ")
-  }
-}
-
-private struct LinkList: View {
-  @ObservedObject var model: KeyboardModel
-  let palette: Palette
-
-  var body: some View {
-    if let message = model.unavailable {
-      Message(text: message, palette: palette)
-    } else if let links = model.business?.links, !links.isEmpty {
-      ScrollView {
-        LazyVStack(spacing: 6) {
-          ForEach(links) { link in
-            Row(title: link.name, detail: detail(link), palette: palette) { model.use(link) }
-          }
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-      }
-    } else {
-      Message(text: model.words?.noLinks ?? OwnWords.noLinks, palette: palette)
-    }
-  }
-
-  private func detail(_ link: KbLink) -> String {
-    link.kind == "booking" || link.kind == "form" ? "\(link.detail) · \(link.url)" : link.url
-  }
-}
-
 private struct BusinessList: View {
   @ObservedObject var model: KeyboardModel
   let palette: Palette
@@ -435,14 +887,29 @@ private struct BusinessList: View {
     ScrollView {
       LazyVStack(spacing: 6) {
         ForEach(model.data?.businesses ?? []) { business in
-          Row(
-            title: business.id == model.business?.id ? "✓  \(business.name)" : business.name, detail: "",
-            palette: palette
-          ) { model.pick(business) }
+          Button(action: { model.pick(business) }) {
+            HStack {
+              Text(business.name)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(palette.text)
+                .lineLimit(1)
+              Spacer(minLength: 0)
+              if business.id == model.business?.id {
+                Image(systemName: "checkmark")
+                  .font(.system(size: 14, weight: .bold))
+                  .foregroundColor(palette.accentText)
+              }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 46)
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(CardPress(palette: palette))
+          .accessibilityLabel(business.name)
+          .accessibilityAddTraits(business.id == model.business?.id ? .isSelected : [])
         }
       }
-      .padding(.horizontal, 8)
-      .padding(.vertical, 6)
+      .padding(8)
     }
   }
 }

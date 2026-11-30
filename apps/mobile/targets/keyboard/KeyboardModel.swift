@@ -6,19 +6,46 @@ import UIKit
 /// that copy is newer than this keyboard. Everything else comes from the app (core's KEYBOARD_PANEL_WORDS).
 enum OwnWords {
   static let templates = "Templates"
+  static let calendars = "Calendars"
+  static let forms = "Forms"
   static let links = "Links"
+  static let all = "All"
   static let letters = "ABC"
+  static let toLetters = "Letters"
+  static let toContent = "Templates and links"
+  static let search = "Search templates and links"
+  static let searchHint = "Type to find a template or link."
+  static let noMatches = "Nothing matches that."
+  static let cancel = "Cancel"
+  static let done = "Done"
   static let noAccess =
     "Turn on Allow Full Access to see your templates and links: Settings → General → Keyboard → Keyboards → HandsFreeOS. Letters work without it."
   static let missing = "Open HandsFreeOS and sign in to see your templates and links here."
   static let newer = "Update HandsFreeOS from the App Store to see your templates and links here."
   static let noTemplates = "No templates yet."
+  static let noBooking = "No booking pages yet."
+  static let noForms = "No live forms yet."
   static let noLinks = "No links yet."
   static let askName = "Their first name"
+  static let asksName = "Asks for their first name"
   static let add = "Add"
   static let skip = "Skip"
   static let email = "Email"
+  static let switchBusiness = "Business"
   static let space = "HandsFreeOS"
+}
+
+/// A search result: a template or a link.
+enum SearchHit: Identifiable {
+  case template(KbTemplate)
+  case link(KbLink)
+
+  var id: String {
+    switch self {
+    case .template(let template): return "t|\(template.id)"
+    case .link(let link): return "l|\(link.id)"
+    }
+  }
 }
 
 /// Everything the keyboard knows and does; the views only draw it.
@@ -26,11 +53,22 @@ enum OwnWords {
 final class KeyboardModel: ObservableObject {
   enum Layer { case letters, numbers, symbols }
   enum Shift { case off, once, lock }
-  enum Panel { case keys, templates, links, businesses }
+  /// What's below the bar: the business's templates and links (where it opens), the letters, search, or the
+  /// businesses to pick from.
+  enum Mode { case content, keys, search, businesses }
+  /// The buttons along the bottom of the templates and links.
+  enum Tab: String, CaseIterable, Identifiable {
+    case templates, calendars, forms, links
+    var id: String { rawValue }
+  }
 
   @Published var layer: Layer = .letters
   @Published var shift: Shift = .off
-  @Published var panel: Panel = .keys
+  @Published var mode: Mode = .keys
+  @Published var tab: Tab = .templates
+  /// The template folder picked above the templates; nil for all of them.
+  @Published var folder: String?
+  @Published var query = ""
   @Published var load: KeyboardLoad = .missing
   @Published var business: KbBusiness?
   /// A template waiting for a first name, and what's been typed for it so far.
@@ -47,6 +85,9 @@ final class KeyboardModel: ObservableObject {
   private var lastSpaceAt = Date.distantPast
   private var repeatTask: Task<Void, Never>?
   private var noteTask: Task<Void, Never>?
+
+  /// The tab last used, in the keyboard's own defaults (no App Group needed), so it opens where the person left it.
+  private static let tabKey = "hfos.keyboard.tab"
 
   init(controller: UIInputViewController) {
     self.controller = controller
@@ -84,10 +125,19 @@ final class KeyboardModel: ObservableObject {
       business = nil
     }
     layer = .letters
-    panel = .keys
     asking = nil
     name = ""
     note = nil
+    query = ""
+    folder = nil
+    // The templates and links first, like a GIF keyboard. With nothing to show (no Full Access, nobody signed in) it
+    // opens on the letters, so it types straight away; the button at the top right says why the rest is missing.
+    if data != nil, business != nil {
+      tab = startTab()
+      mode = .content
+    } else {
+      mode = .keys
+    }
     fieldChanged()
   }
 
@@ -96,6 +146,7 @@ final class KeyboardModel: ObservableObject {
     noteTask?.cancel()
     asking = nil
     name = ""
+    query = ""
   }
 
   /// The field changed or the cursor moved: its colours, its return key and whether a capital comes next.
@@ -118,6 +169,117 @@ final class KeyboardModel: ObservableObject {
     case .continue: return "continue"
     default: return "return"
     }
+  }
+
+  // MARK: - What's below the bar
+
+  /// The button at the top right: the letters from the templates and links, and back.
+  func showKeys() {
+    mode = .keys
+    layer = .letters
+    autoCapital()
+  }
+
+  func showContent() {
+    mode = .content
+  }
+
+  func showTab(_ next: Tab) {
+    tab = next
+    mode = .content
+    UserDefaults.standard.set(next.rawValue, forKey: Self.tabKey)
+  }
+
+  func toggleBusinesses() {
+    mode = mode == .businesses ? .content : .businesses
+  }
+
+  func pickFolder(_ next: String?) {
+    folder = next
+  }
+
+  /// Where it opens: the tab last used, unless that one is empty and another isn't.
+  private func startTab() -> Tab {
+    let saved = UserDefaults.standard.string(forKey: Self.tabKey).flatMap(Tab.init(rawValue:)) ?? .templates
+    if !isEmpty(saved) { return saved }
+    return Tab.allCases.first { !isEmpty($0) } ?? saved
+  }
+
+  func isEmpty(_ tab: Tab) -> Bool {
+    tab == .templates ? (business?.templates.isEmpty ?? true) : links(for: tab).isEmpty
+  }
+
+  /// Booking pages under Calendars, forms (and surveys and quizzes) under Forms, the review link and website under Links.
+  func links(for tab: Tab) -> [KbLink] {
+    let all = business?.links ?? []
+    switch tab {
+    case .templates: return []
+    case .calendars: return all.filter { $0.kind == "booking" }
+    case .forms: return all.filter { $0.kind == "form" }
+    case .links: return all.filter { $0.kind != "booking" && $0.kind != "form" }
+    }
+  }
+
+  /// The template folders, A to Z, for the chips above the templates.
+  var folders: [String] {
+    let named = Set((business?.templates ?? []).compactMap { $0.folder })
+    return named.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+  }
+
+  /// The templates in the folder picked, most used first as the app sent them.
+  var shownTemplates: [KbTemplate] {
+    let all = business?.templates ?? []
+    guard let folder else { return all }
+    return all.filter { $0.folder == folder }
+  }
+
+  // MARK: - Search
+
+  func startSearch() {
+    guard data != nil, business != nil else {
+      mode = .content
+      return
+    }
+    query = ""
+    layer = .letters
+    shift = .off
+    mode = .search
+  }
+
+  func cancelSearch() {
+    query = ""
+    mode = .content
+  }
+
+  /// Templates and links with every word typed in them, those named that way first. Case and accents don't matter.
+  var results: [SearchHit] {
+    let wanted = Self.fold(query).split(separator: " ").map(String.init)
+    guard !wanted.isEmpty, let business else { return [] }
+    func has(_ text: String) -> Bool {
+      let folded = Self.fold(text)
+      return wanted.allSatisfy { folded.contains($0) }
+    }
+    var named: [SearchHit] = []
+    var rest: [SearchHit] = []
+    for template in business.templates {
+      if has(template.name) {
+        named.append(.template(template))
+      } else if has("\(template.name) \(template.folder ?? "") \(template.preview)") {
+        rest.append(.template(template))
+      }
+    }
+    for link in business.links {
+      if has(link.name) {
+        named.append(.link(link))
+      } else if has("\(link.name) \(link.detail) \(link.url)") {
+        rest.append(.link(link))
+      }
+    }
+    return Array((named + rest).prefix(30))
+  }
+
+  private static func fold(_ text: String) -> String {
+    text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
   }
 
   // MARK: - Keys
@@ -163,14 +325,18 @@ final class KeyboardModel: ObservableObject {
 
   /// After anything but a letter: a capital where the field wants one, unless caps lock is on.
   private func autoCapital() {
-    guard shift != .lock, asking == nil else { return }
+    guard shift != .lock, asking == nil, mode != .search else { return }
     shift = wantsCapital() ? .once : .off
   }
 
   func type(_ character: String) {
-    if asking != nil {
-      if name.count < 40 {
-        name += shift != .off ? character.uppercased() : character
+    // A first name, or a search: the letters type into the bar, not the app.
+    if asking != nil || mode == .search {
+      let typed = shift != .off ? character.uppercased() : character
+      if asking != nil {
+        if name.count < 40 { name += typed }
+      } else if query.count < 40 {
+        query += typed
       }
       if shift == .once { shift = .off }
       return
@@ -211,6 +377,10 @@ final class KeyboardModel: ObservableObject {
       if !name.isEmpty { name.removeLast() }
       return
     }
+    if mode == .search {
+      if !query.isEmpty { query.removeLast() }
+      return
+    }
     proxy?.deleteBackward()
     autoCapital()
   }
@@ -238,24 +408,40 @@ final class KeyboardModel: ObservableObject {
       finishAsking(skip: false)
       return
     }
+    if mode == .search {
+      cancelSearch()
+      return
+    }
     proxy?.insertText("\n")
     autoCapital()
   }
 
+  /// The key under the letters' return: Add for a first name, Done for a search, else what the field wants.
+  var enterLabel: String {
+    if asking != nil { return words?.add ?? OwnWords.add }
+    if mode == .search { return words?.done ?? OwnWords.done }
+    return returnLabel
+  }
+
   // MARK: - Templates and links
 
-  func show(_ next: Panel) {
-    panel = (panel == next && next != .keys) ? .keys : next
+  /// After a search result goes in, back to the templates and links; anywhere else it stays where it is, as a GIF
+  /// keyboard does.
+  private func leaveSearch() {
+    if mode == .search {
+      query = ""
+      mode = .content
+    }
   }
 
   func use(_ template: KbTemplate) {
+    leaveSearch()
     if template.asks {
       asking = template
       name = ""
       // A name starts with a capital.
       shift = .once
       layer = .letters
-      panel = .keys
       return
     }
     typeTemplate(template, name: "")
@@ -271,7 +457,6 @@ final class KeyboardModel: ObservableObject {
 
   private func typeTemplate(_ template: KbTemplate, name: String) {
     proxy?.insertText(template.fill(name))
-    panel = .keys
     layer = .letters
     note = template.note
     noteTask?.cancel()
@@ -287,10 +472,10 @@ final class KeyboardModel: ObservableObject {
 
   /// A link goes in with a space before it when it follows a word.
   func use(_ link: KbLink) {
+    leaveSearch()
     let before = proxy?.documentContextBeforeInput ?? ""
     let spaced = before.last.map { !$0.isWhitespace } ?? false
     proxy?.insertText(spaced ? " \(link.url)" : link.url)
-    panel = .keys
     autoCapital()
   }
 
@@ -298,7 +483,8 @@ final class KeyboardModel: ObservableObject {
     guard let data else { return }
     SharedStore.pick(chosen.id, in: data)
     business = chosen
-    panel = .templates
+    folder = nil
+    mode = .content
   }
 
   func dismissNote() {
@@ -312,18 +498,23 @@ final class KeyboardModel: ObservableObject {
     case .noAccess: return OwnWords.noAccess
     case .missing: return OwnWords.missing
     case .newer: return OwnWords.newer
-    case .ready: return nil
+    case .ready: return business == nil ? OwnWords.missing : nil
     }
   }
 }
 
-/// The brand's colours (apps/mobile/src/theme/tokens.ts), for a keyboard: a grey tray, keys a step off it.
+/// The brand's colours (apps/mobile/src/theme/tokens.ts), for a keyboard: the brand blue bar on top, a grey tray,
+/// keys and cards a step off it.
 struct Palette {
+  let bar: Color
+  let field: Color
   let tray: Color
   let key: Color
   let keyDown: Color
   let special: Color
   let specialDown: Color
+  let shadow: Color
+  let divider: Color
   let text: Color
   let text2: Color
   let accent: Color
@@ -334,11 +525,15 @@ struct Palette {
   let warningSoft: Color
 
   init(dark: Bool) {
+    bar = Color(hex: dark ? 0x1D4FAE : 0x2D69D8)
+    field = Color.white.opacity(dark ? 0.14 : 0.2)
     tray = Color(hex: dark ? 0x15191F : 0xE3E6EB)
     key = Color(hex: dark ? 0x2C3139 : 0xFFFFFF)
     keyDown = Color(hex: dark ? 0x3A4049 : 0xD2D6DD)
     special = Color(hex: dark ? 0x20252E : 0xC4C9D1)
     specialDown = Color(hex: dark ? 0x2C3139 : 0xAEB4BE)
+    shadow = Color.black.opacity(dark ? 0.5 : 0.18)
+    divider = Color(hex: dark ? 0x2C3139 : 0xD2D6DD)
     text = Color(hex: dark ? 0xF2F4F8 : 0x191D25)
     text2 = Color(hex: dark ? 0xA0A5AE : 0x5B616A)
     accent = Color(hex: 0x2D69D8)

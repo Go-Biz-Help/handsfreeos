@@ -10,6 +10,9 @@ The owner's picks, the same day:
   default, or "there".
 - **Release:** together with the home-screen widgets, in the 1.0.1 store release. Both add native targets and share
   one App Group, so they go to App Review once.
+- **The layout (28 November):** like a GIF keyboard, it opens on the templates and links, with buttons along the bottom
+  for each kind and a button at the top right to the letters. The owner approved the pictures in
+  `/mnt/project-files/phone-keyboard/design/` (drawn by `mock.mjs` there).
 
 ## What a person does
 
@@ -23,17 +26,27 @@ the button for them:
 
 **Using it,** in any app:
 
-- The top row has **Templates**, **Links**, the business's name (when the person has more than one business on this
-  phone) and **ABC** to go back to the letters.
-- **Templates** lists the business's text and email templates, most used first as in the inbox, each with its folder
-  and a one-line preview. Tapping one types it. A template with `{{person.first_name}}` asks "Their first name" first, in a box above the letters; **Add**
-  types it with the name, **Skip** with the default.
-- **Links** lists the booking pages, the live forms (and surveys and quizzes), the review link and the website. A link
-  typed after a word gets a space before it.
+- **It opens on the templates and links**, on the button used last (Templates the first time, or the first one with
+  something in it).
+- **The blue bar on top** has a search box and, at the top right, a keyboard button to the letters. On the letters
+  that button is the HandsFreeOS mark, back to the templates and links. With more than one business on this phone,
+  the business's initials sit at the left; tapping them lists the businesses.
+- **Along the bottom:** **Templates**, **Calendars**, **Forms**, **Links** and delete (held down, it repeats). An
+  iPhone without Face ID gets the globe there too; Android always does.
+- **Templates** shows the business's text and email templates as cards, two to a row (three in landscape), most used
+  first as in the inbox, with a two-line preview. Chips above them pick a folder (All, then the folders A to Z). A
+  person icon on a card means it asks "Their first name" first, in the bar, typed with the letters; **Add** types the
+  template with the name, **Skip** with the default. An envelope means an email template.
+- **Calendars** shows the booking pages, **Forms** the live forms, surveys and quizzes, and **Links** the review link
+  and the website. A link typed after a word gets a space before it.
+- **Tapping a card types it and stays put**, as a GIF keyboard does, so a link can follow a template.
+- **Search** types into the bar with the letters below it, and shows the templates and links with every word typed
+  (name matches first, case and accents aside) in a row above the keys. Tapping one types it and goes back; **Done**
+  or **Cancel** goes back without.
 - The letters work like the phone's own: shift once, double tap for caps lock, a capital after a full stop, two spaces
   for a full stop, delete held down repeats, and the return key says what the field wants (send, search, go).
-- Without Full Access on an iPhone, or before anyone has signed in to the app, the letters still work and the panels
-  say what to do instead.
+- Without Full Access on an iPhone, or before anyone has signed in to the app, it opens on the letters, which work;
+  the button at the top right shows what to do instead.
 
 **What's on it** is on the same settings screen: "12 templates and 5 links from Lone Star HVAC", when it was last
 updated, and **Update now**.
@@ -78,8 +91,8 @@ updated, and **Update now**.
 | Saving it for the keyboard           | `apps/mobile/modules/hfos-shared` (Swift and Kotlin)                                                                         |
 | Keeping it fresh, the screen's state | `apps/mobile/src/keyboard/` (`keep-fresh.tsx`, `store.ts`, `device.ts`); tests in `src/keyboard/__tests__`                   |
 | The Phone keyboard screen            | `apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx`                                                |
-| The iPhone keyboard                  | `apps/mobile/targets/keyboard` (SwiftUI), built by `@bacons/apple-targets` at prebuild                                       |
-| The Android keyboard                 | `apps/mobile/modules/hfos-keyboard` (an `InputMethodService`, plain Android views, no Compose)                               |
+| The iPhone keyboard                  | `apps/mobile/targets/keyboard` (SwiftUI), built by `@bacons/apple-targets` at prebuild; `hfos-mark.png` is the mark          |
+| The Android keyboard                 | `apps/mobile/modules/hfos-keyboard` (an `InputMethodService`, plain Android views, no Compose); icons in `res/drawable`      |
 | Settings search, the Assistant       | `phone.keyboard` in `settings/catalog.ts`; `SETTINGS_NEVER` in `assistant/coverage.ts`; the keyboard line in `places-map.ts` |
 
 ### The keys it uses
@@ -90,6 +103,8 @@ updated, and **Update now**.
 | `keyboard-seen`               | `{ at, fullAccess }`, each time the iPhone keyboard opens with Full Access | the iPhone keyboard  |
 | `keyboard-pick` (Android)     | `"<business id>\|<app's open business id>"`                                | the Android keyboard |
 | `hfos.keyboard.pick` (iPhone) | the same, in the keyboard's own `UserDefaults`                             | the iPhone keyboard  |
+| `keyboard-tab` (Android)      | the button last used: `templates`, `calendars`, `forms` or `links`         | the Android keyboard |
+| `hfos.keyboard.tab` (iPhone)  | the same, in the keyboard's own `UserDefaults`                             | the iPhone keyboard  |
 
 ## Privacy and App Review
 
@@ -141,4 +156,4 @@ It's native code, so it ships in a store build, never an over-the-air update. Wi
 - Word suggestions and autocorrect, emoji, accents on a long press, and other languages' layouts. The globe switches
   to the phone's own keyboard for these.
 - Filling in a customer's details. The keyboard doesn't know who the message is to.
-- Searching templates on the keyboard. The list is most used first, so the usual ones are at the top.
+- Favourites or a "recent" row. The templates are most used first, so the usual ones are at the top.
