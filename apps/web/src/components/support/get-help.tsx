@@ -129,7 +129,7 @@ export function GetHelp({
             </button>
           </DropdownMenuTrigger>
           {/* Above the phone's menu drawer, which Get help is also in. */}
-          <DropdownMenuContent side="top" align="start" className="z-[60] w-64">
+          <DropdownMenuContent side="top" align="start" className="w-64">
             <DropdownMenuItem
               className="h-auto py-2"
               onSelect={() => void showGuide()}

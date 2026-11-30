@@ -9,11 +9,13 @@ export const DropdownMenuTrigger = Menu.Trigger;
 export function DropdownMenuContent({ className, ...props }: ComponentProps<typeof Menu.Content>) {
   return (
     <Menu.Portal>
+      {/* Above a sheet or dialog (z-50): a menu opened from inside one, like a lead's ⋯ in the
+          Pipeline's side panel, would otherwise open behind it and seem to do nothing. */}
       <Menu.Content
         align="end"
         sideOffset={6}
         className={cn(
-          'z-40 min-w-[200px] rounded-menu border border-border bg-card p-1.5 shadow-2',
+          'z-[60] min-w-[200px] rounded-menu border border-border bg-card p-1.5 shadow-2',
           className,
         )}
         {...props}

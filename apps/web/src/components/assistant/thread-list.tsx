@@ -169,7 +169,7 @@ export function ThreadList({ phone }: { phone: boolean }) {
                     </button>
                   </DropdownMenuTrigger>
                   {/* Above the full-screen panel on phones. */}
-                  <DropdownMenuContent className="z-[60]">
+                  <DropdownMenuContent>
                     <DropdownMenuItem onSelect={() => setRenaming(t)}>
                       <Pencil className="h-4 w-4" strokeWidth={1.5} />
                       {ASSISTANT_WORDS.history.rename}
