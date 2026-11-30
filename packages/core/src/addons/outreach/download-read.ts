@@ -7,6 +7,7 @@
  * only each one-to-one chat's latest few (`RECENT_MESSAGES`), which the AI reads for a summary and tags. No zod, so the browser extension's panel stays small (as ./limits.ts); the schemas the server checks what's
  * sent with are in ./download.ts.
  */
+import { wholeStart } from '../../whole-characters';
 import {
   DOWNLOAD_CHATS_MOST,
   DOWNLOAD_PART_BYTES,
@@ -357,7 +358,7 @@ function wordsOf(m: Record<string, unknown>): string | null {
   const raw = m.content ?? m.text;
   const words = typeof raw === 'string' ? facebookText(raw).trim() : '';
   if (!words) return withoutWords(m);
-  return words.length > MESSAGE_MOST ? `${words.slice(0, MESSAGE_MOST - 1)}…` : words;
+  return words.length > MESSAGE_MOST ? `${wholeStart(words, MESSAGE_MOST - 1)}…` : words;
 }
 
 /**

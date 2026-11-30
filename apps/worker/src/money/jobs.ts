@@ -16,6 +16,8 @@
  * - **`estimate.expire`** — once it has stopped being good. It is reissued, never chased.
  * - **`subscription.cycle`** — what the provider's own engine doesn't tell us: the plan read back, a cycle
  *   recorded, and a plan whose charge failed marked `past_due`.
+ * - **`subscription.invoice_cycle`** — a plan billed by invoice (no provider bills it): on each bill date, at nine
+ *   where the business is, its invoice is raised and sent (`subscription.bill_cycle`), then it waits for the next.
  * - **`payment.message`** — the receipt, and the message for a payment that didn't go through where nobody
  *   was watching.
  * - **`money.plan`** (global, hourly) arms **`money.sweep`** (one per business, hourly, spread by the
@@ -39,6 +41,7 @@ import {
   overdueFrom,
   reminderSchedule,
   scheduleJob,
+  subscriptionBillCycle,
   subscriptionRecordCycle,
   uuidArray,
   workspaceMessaging,
@@ -116,6 +119,8 @@ export const MONEY_JOBS = {
   /** A receipt, and a payment that didn't go through. */
   paymentMessage: 'payment.message',
   subscriptionCycle: 'subscription.cycle',
+  /** A plan billed by invoice: its next bill raised and sent on the day. */
+  subscriptionInvoiceCycle: 'subscription.invoice_cycle',
   /** One per business, hourly: everything that should be waiting, is. */
   sweep: 'money.sweep',
   /** Global and hourly: every business has its sweep. */
@@ -132,6 +137,8 @@ export const estimateMessageKey = (estimateId: string, key: string): string =>
 export const estimateExpireKey = (estimateId: string): string => `money-expire:${estimateId}`;
 export const subscriptionCycleKey = (subscriptionId: string): string =>
   `money-cycle:${subscriptionId}`;
+export const subscriptionInvoiceCycleKey = (subscriptionId: string): string =>
+  `money-plan-invoice:${subscriptionId}`;
 export const paymentMessageKey = (paymentId: string, key: string): string =>
   `money-payment:${paymentId}:${key}`;
 export const moneySweepKey = (workspaceId: string): string => `money-sweep:${workspaceId}`;
@@ -349,6 +356,30 @@ export async function armSubscriptionCycles(
   );
 }
 
+/**
+ * Each plan billed by invoice waits for its next bill date, at nine where the business is. The job re-reads the plan
+ * when it wakes, so a date moved since (a switch, a resume) only makes it wait again.
+ */
+export async function armInvoiceCycles(
+  tx: Tx,
+  scope: TenantScope,
+  timeZone: string,
+  only: string | null,
+): Promise<void> {
+  const at = sql`((s.next_billing_on + ${MONEY_SEND_AT}::time) at time zone ${timeZone})`;
+  await tx.execute(
+    sql`insert into app.scheduled_jobs (organization_id, workspace_id, kind, dedupe_key, run_at, payload)
+        select ${scope.organizationId}::uuid, s.workspace_id, ${MONEY_JOBS.subscriptionInvoiceCycle},
+          ${'money-plan-invoice:'}::text || s.id::text, greatest(now(), ${at}),
+          jsonb_build_object('subscriptionId', s.id)
+        from app.subscriptions s
+        where s.workspace_id = ${scope.workspaceId}::uuid
+          and s.status = 'active' and s.collection = 'invoice' and s.next_billing_on is not null
+          and (${only}::uuid is null or s.id = ${only}::uuid)
+        ${keepOne()}`,
+  );
+}
+
 /** One message queued for now: a document's own, or a payment's. */
 async function armNow(
   tx: Tx,
@@ -392,8 +423,10 @@ export async function armBusinessMoney(
     await armEstimateExpiry(tx, scope, timeZone, one);
     await armEstimateNudge(tx, scope, timeZone, settings.reminders.estimateAfterDays, one);
   }
-  if (everything || only.subscriptionId)
+  if (everything || only.subscriptionId) {
     await armSubscriptionCycles(tx, scope, timeZone, only.subscriptionId ?? null);
+    await armInvoiceCycles(tx, scope, timeZone, only.subscriptionId ?? null);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1204,11 +1237,24 @@ export const onPaymentFailed: EventHandler = async (ctx) => {
   );
 };
 
-/** A plan started or came back: read it back from the provider now, then at each cycle. */
+/**
+ * A plan started or came back: read it back from the provider now, then at each cycle. One billed by invoice has
+ * nothing at a provider to read: its own job looks now, and waits for its next bill date from there.
+ */
 export const onSubscriptionLive: EventHandler = async (ctx) => {
   const scope = tenantOf(ctx.scope);
   const subscriptionId = ctx.event.entityId;
   if (!subscriptionId) return;
+  if (payloadOf(ctx)['collection'] === 'invoice') {
+    await armNow(
+      ctx.tx,
+      scope,
+      MONEY_JOBS.subscriptionInvoiceCycle,
+      subscriptionInvoiceCycleKey(subscriptionId),
+      { subscriptionId },
+    );
+    return;
+  }
   await armNow(ctx.tx, scope, MONEY_JOBS.subscriptionCycle, subscriptionCycleKey(subscriptionId), {
     subscriptionId,
   });
@@ -1317,6 +1363,56 @@ export const onInvoicePaid: EventHandler = async (ctx) => {
   });
 };
 
+// ---------------------------------------------------------------------------
+// A plan billed by invoice
+// ---------------------------------------------------------------------------
+
+/**
+ * `subscription.invoice_cycle`: a plan billed by invoice, looked at on its bill date. Before the day it only waits
+ * (a date moved since it was armed); on the day, or after a quiet spell, its bill is raised and sent through
+ * `subscription.bill_cycle`, which moves the plan on in the same transaction, and the job waits for the next one.
+ * Paused, ended or switched to a card, it stops: resuming or switching back arms it again.
+ */
+export const subscriptionInvoiceCycleJob: JobHandler = async (ctx) => {
+  const scope = tenantOf(ctx.scope);
+  const subscriptionId = String(ctx.job.payload['subscriptionId'] ?? '');
+  if (!subscriptionId) return;
+  const found = await asWorker(ctx.db, scope, async (tx) => {
+    const [plan] = await rows<{
+      status: string;
+      collection: string;
+      next_billing_on: string | null;
+    }>(
+      tx,
+      sql`select status::text as status, collection::text as collection,
+            next_billing_on::text as next_billing_on
+          from app.subscriptions
+          where workspace_id = ${scope.workspaceId} and id = ${subscriptionId}::uuid`,
+    );
+    const m = await workspaceMessaging(tx, scope.workspaceId);
+    return plan ? { plan, timeZone: m.timezone || 'UTC' } : null;
+  });
+  if (!found) return;
+  const { plan, timeZone } = found;
+  if (plan.status !== 'active' || plan.collection !== 'invoice' || !plan.next_billing_on) return;
+  const at = (day: string): JobResult => ({
+    rescheduleAt: new Date(Math.max(ctx.now, localInstant(day, MONEY_SEND_AT, timeZone))),
+  });
+  // Not the day yet: a bill date moved since this was armed, or the sweep armed it early.
+  if (localInstant(plan.next_billing_on, MONEY_SEND_AT, timeZone) > ctx.now)
+    return at(plan.next_billing_on);
+  const out = await executeCommand(
+    ctx.db,
+    subscriptionBillCycle,
+    { workspaceId: scope.workspaceId, subscriptionId, dueOn: plan.next_billing_on },
+    systemActor(scope),
+    jobMeta(ctx.job.id),
+  );
+  const next = out.output.nextBillingOn;
+  if (!next || next === plan.next_billing_on) return;
+  return at(next);
+};
+
 /** Job kind → handler, for scheduled.ts's jobs map. */
 export const moneyDocumentJobs: JobMap = {
   [MONEY_JOBS.invoiceMessage]: invoiceMessageJob,
@@ -1325,6 +1421,7 @@ export const moneyDocumentJobs: JobMap = {
   [MONEY_JOBS.estimateExpire]: estimateExpireJob,
   [MONEY_JOBS.paymentMessage]: paymentMessageJob,
   [MONEY_JOBS.subscriptionCycle]: subscriptionCycleJob,
+  [MONEY_JOBS.subscriptionInvoiceCycle]: subscriptionInvoiceCycleJob,
   [MONEY_JOBS.sweep]: sweepMoney,
   [MONEY_JOBS.plan]: planMoney,
 };

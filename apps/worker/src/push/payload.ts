@@ -68,6 +68,8 @@ export const PUSH_TTL_SECONDS: Readonly<Record<PushCategory, number>> = {
   extension_sign_in: 120,
   // "Remind me at 3 PM": a few hours late it's still worth seeing, and the task list has it either way.
   task_due: 6 * HOUR_S,
+  // The morning's tasks: by evening the task list says it, and tomorrow's replaces it.
+  tasks_today: 12 * HOUR_S,
   // A scheduled answer or an alert someone asked for: the Assistant's chat and the record have it tomorrow too.
   assistant_answer: 24 * HOUR_S,
   assistant_alert: 24 * HOUR_S,

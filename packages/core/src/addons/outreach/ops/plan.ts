@@ -16,6 +16,7 @@ import { localInstant } from '../../../calendar/engine/zoned';
 import { requireHuman } from '../../../kernel/actor';
 import { changeMoment } from '../../../kernel/moment';
 import { appVersionAtLeast } from '../../../mobile';
+import { wholeStart } from '../../../whole-characters';
 import { defineAddonCommand, defineAddonQuery } from '../../server';
 import { askNameOn, OPEN_ASK_STATES } from '../asks';
 import { businessDay } from '../automation';
@@ -394,7 +395,7 @@ export const planChange = defineAddonCommand(outreachAddon, {
       );
 
     // What the row says, as the plan shows it: kept so what's skipped can be listed and put back.
-    const title = (
+    const title = wholeStart(
       read !== null
         ? (kit.names[read] ?? read)
         : rowWords(
@@ -412,8 +413,9 @@ export const planChange = defineAddonCommand(outreachAddon, {
                 answering: false,
               },
             }),
-          )
-    ).slice(0, PLAN_CHANGE_TITLE_MOST);
+          ),
+      PLAN_CHANGE_TITLE_MOST,
+    );
     const made = new Date(now);
     // An earlier day's changes count for nothing: they go with the first change of a new day.
     await ctx.tx.delete(planChanges).where(and(mine, lt(planChanges.day, today)));

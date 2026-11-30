@@ -1795,6 +1795,8 @@ export const messages = app.table('messages', {
    * when it didn't, null when nobody checked (a connected mailbox's mail, older mail, other channels).
    */
   senderVerified: boolean('sender_verified'),
+  /** Email (20261027038000): the signature a person's email went with, as it was then. */
+  signature: jsonb('signature').$type<{ text: string; html: string | null }>(),
 });
 
 /**
@@ -1984,7 +1986,7 @@ export const emailDomains = app.table('email_domains', {
 });
 
 /**
- * The business's own Postmark server, which its email goes out through (20261027037600), so one business's bounces
+ * The business's own Postmark server, which its email goes out through (20261027038100), so one business's bounces
  * and complaints never count against another's. One row a business; only the worker writes it, and people see
  * whether it's ready, never its token.
  */
@@ -2042,6 +2044,9 @@ export const emailAddresses = app.table('email_addresses', {
   ownerUserId: uuid('owner_user_id'),
   /** Its own person lets the AI teammate read the mail that comes in here and draft answers only they see. */
   aiReads: boolean('ai_reads').notNull().default(false),
+  /** A team address's own signature (20261027038000), used by whoever writes from it; empty for none. */
+  signatureText: text('signature_text').notNull().default(''),
+  signatureHtml: text('signature_html').notNull().default(''),
 });
 
 /** An Outlook or Gmail mailbox; tokens and sign-in secrets are sealed by the worker. */
@@ -2075,6 +2080,9 @@ export const mailboxConnections = app.table('mailbox_connections', {
   disconnectedAt: ts('disconnected_at'),
   createdBy: userRef('created_by'),
   ...timestamps(),
+  /** A shared mailbox's own signature (20261027038000), used by whoever writes from it; empty for none. */
+  signatureText: text('signature_text').notNull().default(''),
+  signatureHtml: text('signature_html').notNull().default(''),
 });
 
 export const emailSuppressions = app.table('email_suppressions', {
@@ -2236,6 +2244,23 @@ export const assistantRoutines = app.table('assistant_routines', {
   pausedAt: ts('paused_at'),
   ...timestamps(),
 });
+
+/**
+ * A person's email signature in one business (20261027038000): plain text, cleaned HTML, and whether it goes on every
+ * email they write. Theirs alone to read and change; leaving the business takes it away.
+ */
+export const emailSignatures = app.table(
+  'email_signatures',
+  {
+    workspaceId: workspaceRef(),
+    userId: ownerRef(),
+    text: text('text').notNull().default(''),
+    html: text('html').notNull().default(''),
+    auto: boolean('auto').notNull().default(true),
+    ...timestamps(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.userId] })],
+);
 
 // ---------- Milestone 5: the calendar (0015-0017) ----------
 export const scheduleOwnerKind = app.enum('schedule_owner_kind', [
@@ -4381,6 +4406,8 @@ export const paymentStatus = app.enum('payment_status', [
   'failed',
 ]);
 export const refundStatus = app.enum('refund_status', ['pending', 'succeeded', 'failed']);
+/** How a plan bills: the provider charges the saved card, or HandsFreeOS emails an invoice each cycle. */
+export const planCollection = app.enum('plan_collection', ['card', 'invoice']);
 export const subscriptionStatus = app.enum('subscription_status', [
   'draft',
   'active',
@@ -4403,6 +4430,7 @@ export type PaymentMethod = (typeof paymentMethod.enumValues)[number];
 export type PaymentStatus = (typeof paymentStatus.enumValues)[number];
 export type RefundStatus = (typeof refundStatus.enumValues)[number];
 export type SubscriptionStatus = (typeof subscriptionStatus.enumValues)[number];
+export type PlanCollection = (typeof planCollection.enumValues)[number];
 
 /** USD only in Milestone 9; the column is there so the day a second currency arrives is not a back-fill. */
 const currency = () => char('currency', { length: 3 }).notNull().default('USD');
@@ -5169,6 +5197,10 @@ export const subscriptions = app.table('subscriptions', {
   /** Set while the plan waits on the customer to put a card on it; cleared the moment one lands. */
   cardRequestedAt: ts('card_requested_at'),
   status: subscriptionStatus('status').notNull().default('draft'),
+  /** How it bills: 'card' at the provider, or 'invoice', emailed by HandsFreeOS on each bill date. */
+  collection: planCollection('collection').notNull().default('card'),
+  /** An emailed plan's bills fall on this day plus whole cycles. */
+  cycleAnchorOn: date('cycle_anchor_on'),
   startedOn: date('started_on'),
   currentPeriodStart: date('current_period_start'),
   currentPeriodEnd: date('current_period_end'),
@@ -6881,8 +6913,8 @@ export const usageWallets = app.table('usage_wallets', {
   organizationId: orgRef(),
   balanceCents: bigint('balance_cents', { mode: 'number' }).notNull().default(0),
   autoTopup: boolean('auto_topup').notNull().default(true),
-  floorCents: bigint('floor_cents', { mode: 'number' }).notNull().default(1000),
-  topupCents: bigint('topup_cents', { mode: 'number' }).notNull().default(2500),
+  floorCents: bigint('floor_cents', { mode: 'number' }).notNull().default(0),
+  topupCents: bigint('topup_cents', { mode: 'number' }).notNull().default(1000),
   overdraftCents: bigint('overdraft_cents', { mode: 'number' }).notNull().default(1000),
   provider: paymentProvider('provider'),
   customerRef: text('customer_ref'),
@@ -8195,6 +8227,10 @@ export const workspacePlans = app.table('workspace_plans', {
   payDayChangeProblem: text('pay_day_change_problem'),
   /** Staff gave the business until then to pay: no failed-payment page, and no retries, until it passes. */
   moreTimeUntil: ts('more_time_until'),
+  /** Staff: what each of the next few payments is instead of the price; null when there's none (20261027037800). */
+  specialCents: integer('special_cents'),
+  /** Staff: how many payments the special amount is still for. Each payment uses one up. */
+  specialPaymentsLeft: integer('special_payments_left').notNull().default(0),
   ...timestamps(),
 });
 
@@ -8290,6 +8326,22 @@ export const planTimeRequests = app.table('plan_time_requests', {
   answeredBy: uuid('answered_by').references(() => users.id, { onDelete: 'set null' }),
   answeredAt: ts('answered_at'),
   ...timestamps(),
+});
+
+/**
+ * Staff changes to a business's plan (20261027037800): a trial's end, the payment day, the price, a special amount,
+ * monthly or yearly. Staff only; `before` and `after` hold what the words on the Admin page need.
+ */
+export const planChanges = platform.table('plan_changes', {
+  id: id(),
+  workspaceId: workspaceRef(),
+  kind: text('kind').notNull(),
+  before: jsonb('before').$type<Json>().notNull().default({}),
+  after: jsonb('after').$type<Json>().notNull().default({}),
+  note: text('note').notNull().default(''),
+  emailed: boolean('emailed').notNull().default(false),
+  changedBy: userRef('changed_by'),
+  createdAt: ts('created_at').notNull().defaultNow(),
 });
 
 /**

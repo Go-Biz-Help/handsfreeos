@@ -42,6 +42,11 @@ export const MessageSendInput = z
     emailAddressId: uuid.optional(),
     /** Email: send through a connected Outlook or Gmail mailbox instead of a workspace address. */
     mailboxConnectionId: uuid.optional(),
+    /**
+     * Email a person writes: with its signature (true) or without (false). Left out, a team address's own goes on,
+     * and their own follows their "Add it to every email I write". Only on what a person writes.
+     */
+    signature: z.boolean().optional(),
     attachmentFileIds: z.array(uuid).max(10).default([]),
     /** Set by the composer so a double-clicked send lands once. */
     clientId: z.string().trim().min(1).max(64).optional(),
@@ -375,6 +380,8 @@ export const ThreadItem = z.object({
   editedAt: isoDateTime.nullable(),
   /** The customer took it back: nothing of what it said is kept. */
   unsentAt: isoDateTime.nullable(),
+  /** Email a person wrote (20261027038000): the plain text of the signature it went with. */
+  signature: z.object({ text: z.string() }).nullable().optional(),
 });
 export type ThreadItem = z.infer<typeof ThreadItem>;
 export const ConversationThreadInput = ListInput.extend({
@@ -518,6 +525,16 @@ export const EmailComposeOptionsInput = z
     path: ['personId'],
     error: 'Pick a conversation or a customer.',
   });
+
+/**
+ * The signature an email from one address or mailbox goes with (20261027038000): a team one's own (`team`, always on),
+ * or the person's on their own (`auto`: the Signature button starts on). Null for none.
+ */
+const SenderSignatureOut = z
+  .object({ text: z.string(), html: z.string(), auto: z.boolean(), team: z.boolean() })
+  .nullable()
+  .optional();
+
 export const EmailComposeOptionsOutput = z.object({
   /** The customer's address (null when they have none). */
   to: z.string().nullable(),
@@ -538,6 +555,8 @@ export const EmailComposeOptionsOutput = z.object({
       usable: z.boolean(),
       /** The person's own address (M19): email from it stays in their own mailbox. */
       mine: z.boolean().optional(),
+      /** The signature an email from it goes with: a team address's own, or the person's on their own. */
+      signature: SenderSignatureOut,
     }),
   ),
   /** Where this email goes from unless someone picks another. */
@@ -549,8 +568,18 @@ export const EmailComposeOptionsOutput = z.object({
       provider: z.enum(['microsoft', 'google']),
       accountEmail: z.string().nullable(),
       displayName: z.string().nullable(),
+      /** The signature an email through it goes with: a shared mailbox's own, or the person's on their own. */
+      signature: SenderSignatureOut,
     }),
   ),
   /** "Re: …" for a reply in this thread. */
   replySubject: z.string().nullable(),
+  /**
+   * The asker's own email signature (20261027038000), on their own address and mailbox; null when they have none.
+   * `auto`: the button starts on. Each address and mailbox above says which one goes with it.
+   */
+  signature: z
+    .object({ text: z.string(), html: z.string(), auto: z.boolean() })
+    .nullable()
+    .optional(),
 });

@@ -75,7 +75,7 @@ import { moreSettingsConfirmTools } from './tools-settings-more';
 import { safetyAutoTools, safetyConfirmTools } from './tools-safety';
 import { setupAutoTools, setupConfirmTools } from './tools-setup';
 import { testAiTeammate } from './teammate-test';
-import { filesOutConfirmTools, makeFile } from './tools-files-out';
+import { filesOutConfirmTools, makeFile, makeQrCode } from './tools-files-out';
 import { expenseConfirmTools } from './tools-expenses';
 import { errandConfirmTools } from './tools-errand';
 import { readWebsiteBrandKit, searchWeb } from './tools-web';
@@ -821,6 +821,9 @@ const sendText: ConfirmTool = {
   },
 };
 
+/** The signature an email from one address or mailbox goes with: a team one's own (always on), or the asker's. */
+type SenderSignature = { text: string; html: string; auto: boolean; team: boolean } | null;
+
 interface ComposeOptions {
   to: string | null;
   conversationId: string | null;
@@ -833,13 +836,46 @@ interface ComposeOptions {
     isDefault: boolean;
     usable: boolean;
     mine?: boolean;
+    signature?: SenderSignature;
   }[];
   fromAddressId: string | null;
   mailboxes: {
     id: string;
     provider: 'microsoft' | 'google';
     accountEmail: string | null;
+    signature?: SenderSignature;
   }[];
+  /** The asker's own email signature here, when they have one (core's messaging/signature.ts). */
+  signature?: { text: string; html: string; auto: boolean } | null;
+}
+
+/**
+ * The signature the email goes with, by where it goes from (the owner, 29 Nov 2026): a team address's or shared
+ * mailbox's own, or the asker's. `on`: as they asked for this one (`signature`), else as it's set. Null when there's
+ * none, so the card says nothing of it.
+ */
+function signatureChoice(
+  e: {
+    opts: ComposeOptions;
+    from: ComposeOptions['addresses'][number] | null;
+    chosen: { emailAddressId?: string; mailboxConnectionId?: string } | null;
+  },
+  asked: unknown,
+): { on: boolean; team: boolean } | null {
+  const sender = e.chosen?.mailboxConnectionId
+    ? e.opts.mailboxes.find((m) => m.id === e.chosen!.mailboxConnectionId)
+    : e.chosen?.emailAddressId
+      ? e.opts.addresses.find((a) => a.id === e.chosen!.emailAddressId)
+      : e.from;
+  // An API from before says only the asker's own.
+  const s: SenderSignature | undefined =
+    sender?.signature !== undefined
+      ? sender.signature
+      : e.opts.signature
+        ? { ...e.opts.signature, team: false }
+        : null;
+  if (!s || (!s.text.trim() && !s.html.trim())) return null;
+  return { on: typeof asked === 'boolean' ? asked : s.auto, team: s.team };
 }
 
 const MAILBOX_WORDS = { google: 'Gmail', microsoft: 'Outlook' } as const;
@@ -936,6 +972,7 @@ const sendEmail: ConfirmTool = {
   async prepare(db, ctx, args, toolCallId) {
     const e = await emailTarget(db, ctx, args);
     const first = firstName(e.name);
+    const sig = signatureChoice(e, args['signature']);
     const blocked = e.opts.canEmail.ok
       ? null
       : e.opts.canEmail.reason === 'no_email'
@@ -954,6 +991,18 @@ const sendEmail: ConfirmTool = {
           },
           ...(e.cc.length ? [{ label: 'Cc', value: e.cc.join(', ') }] : []),
           { label: 'Subject', value: String(args['subject']) },
+          ...(sig === null
+            ? []
+            : [
+                {
+                  label: 'Signature',
+                  value: !sig.on
+                    ? 'Left off this one'
+                    : sig.team
+                      ? 'The team’s, at the bottom'
+                      : 'Yours, at the bottom',
+                },
+              ]),
         ],
         body: String(args['body']),
         stageFrom: null,
@@ -980,6 +1029,7 @@ const sendEmail: ConfirmTool = {
         ? { mailboxConnectionId: e.chosen.mailboxConnectionId }
         : {}),
       ...(e.cc.length ? { cc: e.cc } : {}),
+      ...(typeof args['signature'] === 'boolean' ? { signature: args['signature'] } : {}),
       clientId: clientId(extra.toolCallId),
     });
     return {
@@ -1878,6 +1928,7 @@ export const executorFor = (name: string) =>
   knowledgeServiceTools[name] ??
   serviceTools[name as keyof typeof serviceTools] ??
   (name === 'make_file' ? makeFile : undefined) ??
+  (name === 'make_qr_code' ? makeQrCode : undefined) ??
   (name === 'search_web' ? searchWeb : undefined) ??
   (name === 'read_website_brand_kit' ? readWebsiteBrandKit : undefined) ??
   confirmTools[name];
@@ -1932,6 +1983,15 @@ export function createToolExecutor(
     // A spreadsheet or report of what they can see: kept in the file store for them alone, emailed by its mailer.
     if (tool.name === 'make_file')
       return makeFile(db, ctx, args, addonActions?.services ?? null, coreLookUp(ctx));
+    // A QR code to print for one of the business's own pages, on the address those pages are on.
+    if (tool.name === 'make_qr_code')
+      return makeQrCode(
+        db,
+        ctx,
+        await addressed(args, ctx),
+        addonActions?.services ?? null,
+        webUrl,
+      );
     // A look-up on the web, on the worker's AI and wallet.
     if (tool.name === 'search_web') return searchWeb(db, ctx, args, addonActions?.services ?? null);
     // The brand kit's Match my website: the site read with the worker's safe fetch.

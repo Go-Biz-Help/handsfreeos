@@ -731,7 +731,9 @@ export function createSquarePayments(opts: {
             plan_variation_id: variationId,
             customer_id: input.customerRef,
             ...(input.methodToken ? { card_id: input.methodToken } : {}),
-            ...(input.startAt ? { start_date: input.startAt.slice(0, 10) } : {}),
+            ...(input.startOn || input.startAt
+              ? { start_date: input.startOn ?? input.startAt!.slice(0, 10) }
+              : {}),
           },
         });
         return subscriptionResult(answer.subscription);

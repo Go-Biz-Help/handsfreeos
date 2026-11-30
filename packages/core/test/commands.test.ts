@@ -261,6 +261,9 @@ describe('registry', () => {
       // "Let Ava read this mail": the switch on a person's own address, theirs alone to flip.
       'email_address.set_ai_reads',
       'email_address.update',
+      // Each person's own email signature (29 Nov 2026).
+      'email_signature.save',
+      'email_team_signature.save',
       // The business email step: onboarding's "Your business email", and Home's card.
       'email_setup.save',
       'email_domain.send_steps',
@@ -650,8 +653,10 @@ describe('registry', () => {
       'subscription.request_card',
       'subscription.record_card',
       'subscription.set_connection',
+      'subscription.set_collection',
       'subscription.cancel',
       'subscription.record_cycle',
+      'subscription.bill_cycle',
       // M16: what a business pays HandsFreeOS, and how far along the rollout it is.
       'wallet.set_auto_topup',
       'wallet.set_ai_limit',
@@ -692,6 +697,11 @@ describe('registry', () => {
       'billing.record_pay_day',
       'billing.ask_more_time',
       'billing.answer_more_time',
+      'billing.staff_set_trial_end',
+      'billing.staff_set_pay_day',
+      'billing.staff_set_price',
+      'billing.staff_set_special',
+      'billing.staff_switch_billing',
       'affiliate.apply',
       'affiliate.accept_terms',
       'affiliates.save_settings',
@@ -1117,6 +1127,7 @@ describe('registry', () => {
       'email.unmatched_list',
       'email_sender_rule.list',
       'email.compose_options',
+      'email_signature.get',
       'assistant_thread.list',
       'assistant_thread.get',
       'assistant_routine.list',

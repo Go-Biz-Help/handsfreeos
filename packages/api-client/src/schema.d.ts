@@ -1737,6 +1737,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/billing.staff_set_pay_day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: move the day of a business’s next HandsFreeOS payment to any day from tomorrow to about 13 months out, at the same hour. Nothing is charged or given back for the move; each payment after follows a month or a year on. Not during a free trial (change when it ends instead), nor while a payment has failed. Staff only.
+         * @description Risk level 3. Requires platform.founding.manage. Emits platform.plan_changed.
+         */
+        post: operations["command_billing_staff_set_pay_day"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/billing.staff_set_price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: change the regular price of a business’s HandsFreeOS plan, a month’s or a year’s, whichever it’s billed. It’s charged from its next payment on (a special amount, while it lasts, still comes first). Staff only.
+         * @description Risk level 3. Requires platform.founding.manage. Emits platform.plan_changed.
+         */
+        post: operations["command_billing_staff_set_price"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/billing.staff_set_special": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: charge a business a special amount for its next few HandsFreeOS payments (1 to 24), instead of its regular price and any code’s discount; $0 makes them free. Then the regular price comes back on its own. Null takes a special amount off. Staff only.
+         * @description Risk level 3. Requires platform.founding.manage. Emits platform.plan_changed.
+         */
+        post: operations["command_billing_staff_set_special"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/billing.staff_set_trial_end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: change the day a business’s free trial of HandsFreeOS ends, which is the day of its first payment (at the same hour it was due), or end it now so its first payment is charged within the hour. Only while the trial runs. Staff only.
+         * @description Risk level 3. Requires platform.founding.manage. Emits platform.plan_changed.
+         */
+        post: operations["command_billing_staff_set_trial_end"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/billing.staff_switch_billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: bill a business monthly instead of yearly, or yearly instead of monthly. Its spot moves to that plan at once, but what it has paid for runs out first: the next payment is the new price, for a month or a year. The price is that plan’s own unless staff give another. A code’s discount ends with the switch. Staff only.
+         * @description Risk level 3. Requires platform.founding.manage. Emits platform.plan_changed.
+         */
+        post: operations["command_billing_staff_switch_billing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/bin.empty": {
         parameters: {
             query?: never;
@@ -4827,7 +4927,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * The guided email setup’s “Set it up”: every answer at once. with free: the free address on mail.handsfreeos.com, renamed and made the one customers hear from now. with domain: the business’s own website name, added when new, with the addresses to make there (addresses: local is the name before the @, reader is me for one only you read or team, aiReads lets the AI teammate read your own), the one customers hear from (sender, an address the team reads), the name customers see (name), and whether its mail comes to HandsFreeOS (receive). Until the name’s DNS records check out, mail goes from the free address; then everything is made on its own. It only adds: an address already set up keeps who reads it, and none is removed.
+         * The guided email setup’s “Set it up”: every answer at once. with free: the free address on mail.handsfreeos.com, renamed and made the one customers hear from now. with domain: the business’s own website name, added when new, with the addresses to make there (addresses: local is the name before the @, reader is me for one only you read or team, aiReads lets the AI teammate read your own), the one customers hear from (sender, an address the team reads), the name customers see (name), and whether its mail comes to HandsFreeOS (receive). signature is your own email signature (text, html), optional on either path: saved when a box is filled and skipped is false; left out, it stays as it is. Until the name’s DNS records check out, mail goes from the free address; then everything is made on its own. It only adds: an address already set up keeps who reads it, and none is removed.
          * @description Risk level 2. Requires channels.manage. Emits email_domain.added, email_domain.planned, email_address.created, email_address.updated, email_address.ai_reads_changed, email_domain.receiving_requested.
          */
         post: operations["command_email_setup_apply"];
@@ -4877,6 +4977,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/email_signature.save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set your own email signature in this business: a plain text one, an HTML one, or both (the HTML is cleaned of anything email can’t carry safely), and whether it goes on every email you write. Both empty takes it off. It goes on emails you write, never on automatic ones or the AI teammate’s.
+         * @description Risk level 1. Requires inbox.use. Emits email_signature.changed.
+         */
+        post: operations["command_email_signature_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/email_suppression.add": {
         parameters: {
             query?: never;
@@ -4911,6 +5031,26 @@ export interface paths {
          * @description Risk level 2. Requires channels.manage. Emits email_suppression.released.
          */
         post: operations["command_email_suppression_release"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/email_team_signature.save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the signature on a team address (one nobody owns, like office@) or a shared mailbox: a plain text one, an HTML one, or both (the HTML is cleaned of anything email can’t carry safely). It goes on every email anyone writes from it, in place of their own. Both empty takes it off. A person’s own address goes with their own signature instead.
+         * @description Risk level 1. Requires channels.manage. Emits email_team_signature.changed.
+         */
+        post: operations["command_email_team_signature_save"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17677,6 +17817,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/subscription.set_collection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch how a plan bills, from its next bill: charged to the card they save, or an invoice sent each time. A card that was being charged stops at the provider, and the first invoice goes out on its next bill date (or firstBillOn). A plan switched to a card waits for one, as a new plan does; nothing is sent until someone asks them for it. For an invoiced plan, firstBillOn alone moves its next invoice.
+         * @description Risk level 2. Requires money.bill. Emits subscription.collection_changed.
+         */
+        post: operations["command_subscription_set_collection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/subscription.set_connection": {
         parameters: {
             query?: never;
@@ -17707,7 +17867,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Put a customer on a maintenance plan. The plan is copied as it is sold today, so repricing the catalogue never reprices them. It starts as a draft; the worker sets it up at the provider and the first cycle makes it live.
+         * Put a customer on a maintenance plan. The plan is copied as it is sold today, so repricing the catalogue never reprices them. Charged to a card (the default), it starts as a draft waiting on their card; the worker sets it up at the provider and the first cycle makes it live. Billed by invoice, it is live at once and its first invoice goes out on startedOn (today when left out).
          * @description Risk level 3. Requires money.bill. Emits subscription.started.
          */
         post: operations["command_subscription_start"];
@@ -21791,6 +21951,26 @@ export interface paths {
          * @description Requires channels.manage.
          */
         post: operations["query_email_setup_get"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/email_signature.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Your own email signature in this business: its plain text and HTML (empty when you have none), and whether it goes on every email you write. Given emailAddressId, the signature an email from that address goes with: a team address’s own (team true), or yours.
+         * @description Requires inbox.use.
+         */
+        post: operations["query_email_signature_get"];
         delete?: never;
         options?: never;
         head?: never;
@@ -32418,6 +32598,207 @@ export interface operations {
             };
         };
     };
+    command_billing_staff_set_pay_day: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    day: string;
+                    /** @default true */
+                    email?: boolean;
+                    /** @default  */
+                    note?: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        changeId: string;
+                        nextChargeCents: number;
+                        nextPaymentAt: string | null;
+                        /** Format: uuid */
+                        workspaceId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_billing_staff_set_price: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default true */
+                    email?: boolean;
+                    /** @default  */
+                    note?: string;
+                    priceCents: number;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        changeId: string;
+                        nextChargeCents: number;
+                        nextPaymentAt: string | null;
+                        /** Format: uuid */
+                        workspaceId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_billing_staff_set_special: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default true */
+                    email?: boolean;
+                    /** @default  */
+                    note?: string;
+                    special: {
+                        cents: number;
+                        payments: number;
+                    } | null;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        changeId: string;
+                        nextChargeCents: number;
+                        nextPaymentAt: string | null;
+                        /** Format: uuid */
+                        workspaceId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_billing_staff_set_trial_end: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default true */
+                    email?: boolean;
+                    endsOn: string | "now";
+                    /** @default  */
+                    note?: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        changeId: string;
+                        nextChargeCents: number;
+                        nextPaymentAt: string | null;
+                        /** Format: uuid */
+                        workspaceId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_billing_staff_switch_billing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default true */
+                    email?: boolean;
+                    /** @enum {string} */
+                    every: "month" | "year";
+                    /** @default  */
+                    note?: string;
+                    priceCents?: number;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        changeId: string;
+                        nextChargeCents: number;
+                        nextPaymentAt: string | null;
+                        /** Format: uuid */
+                        workspaceId: string;
+                    };
+                };
+            };
+        };
+    };
     command_bin_empty: {
         parameters: {
             query?: never;
@@ -39272,7 +39653,7 @@ export interface operations {
                          * @default which
                          * @enum {string}
                          */
-                        at?: "which" | "addresses" | "readers" | "sender" | "receive" | "review";
+                        at?: "which" | "addresses" | "readers" | "sender" | "receive" | "signature" | "review";
                         /** @default null */
                         by?: string | null;
                         /** @default  */
@@ -39285,6 +39666,24 @@ export interface operations {
                         receive?: boolean | null;
                         /** @default  */
                         sender?: string;
+                        /** @default null */
+                        signature?: {
+                            /** @default  */
+                            html?: string;
+                            /** @default false */
+                            skipped?: boolean;
+                            /** @default  */
+                            text?: string;
+                        } | null;
+                        /** @default null */
+                        teamSignature?: {
+                            /** @default  */
+                            html?: string;
+                            /** @default false */
+                            skipped?: boolean;
+                            /** @default  */
+                            text?: string;
+                        } | null;
                         /** @default null */
                         with?: ("domain" | "free") | null;
                     };
@@ -39398,6 +39797,53 @@ export interface operations {
             };
         };
     };
+    command_email_signature_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    auto?: boolean;
+                    /** @default  */
+                    html?: string;
+                    text?: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        auto: boolean;
+                        changed: boolean;
+                        html: string;
+                        kept: boolean;
+                        removed: {
+                            action?: number;
+                            form?: number;
+                            frame?: number;
+                            link?: number;
+                            other?: number;
+                            picture?: number;
+                            script?: number;
+                            style?: number;
+                        };
+                        text: string;
+                    };
+                };
+            };
+        };
+    };
     command_email_suppression_add: {
         parameters: {
             query?: never;
@@ -39456,6 +39902,55 @@ export interface operations {
                     "application/json": {
                         /** Format: uuid */
                         suppressionId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_email_team_signature_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    emailAddressId?: string;
+                    /** @default  */
+                    html?: string;
+                    /** Format: uuid */
+                    mailboxConnectionId?: string;
+                    text?: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: boolean;
+                        html: string;
+                        kept: boolean;
+                        removed: {
+                            action?: number;
+                            form?: number;
+                            frame?: number;
+                            link?: number;
+                            other?: number;
+                            picture?: number;
+                            script?: number;
+                            style?: number;
+                        };
+                        text: string;
                     };
                 };
             };
@@ -45730,6 +46225,7 @@ export interface operations {
                     }[];
                     /** @default false */
                     sendAfterQuietHours?: boolean;
+                    signature?: boolean;
                     subject?: string;
                     toEmail?: string;
                     toPhone?: string;
@@ -71916,6 +72412,45 @@ export interface operations {
             };
         };
     };
+    command_subscription_set_collection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    collection: "card" | "invoice";
+                    firstBillOn?: string | null;
+                    /** Format: uuid */
+                    subscriptionId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: boolean;
+                        nextBillingOn: string | null;
+                        /** @enum {string} */
+                        status: "draft" | "active" | "past_due" | "paused" | "cancelled" | "unmanaged";
+                        /** Format: uuid */
+                        subscriptionId: string;
+                    };
+                };
+            };
+        };
+    };
     command_subscription_set_connection: {
         parameters: {
             query?: never;
@@ -71963,6 +72498,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    collection?: "card" | "invoice";
                     connectionId?: string | null;
                     includes?: string[];
                     /** @enum {string} */
@@ -84468,6 +85005,9 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                             } | null;
+                            signature?: {
+                                text: string;
+                            } | null;
                             social: {
                                 elsewhere?: boolean;
                                 files?: string[];
@@ -85394,7 +85934,7 @@ export interface operations {
                              * @default which
                              * @enum {string}
                              */
-                            at: "which" | "addresses" | "readers" | "sender" | "receive" | "review";
+                            at: "which" | "addresses" | "readers" | "sender" | "receive" | "signature" | "review";
                             /** @default null */
                             by: string | null;
                             /** @default  */
@@ -85407,6 +85947,24 @@ export interface operations {
                             receive: boolean | null;
                             /** @default  */
                             sender: string;
+                            /** @default null */
+                            signature: {
+                                /** @default  */
+                                html: string;
+                                /** @default false */
+                                skipped: boolean;
+                                /** @default  */
+                                text: string;
+                            } | null;
+                            /** @default null */
+                            teamSignature: {
+                                /** @default  */
+                                html: string;
+                                /** @default false */
+                                skipped: boolean;
+                                /** @default  */
+                                text: string;
+                            } | null;
                             /** @default null */
                             with: ("domain" | "free") | null;
                         };
@@ -85422,6 +85980,10 @@ export interface operations {
                                 localPart: string;
                                 /** @enum {string} */
                                 reader: "me" | "team" | "other";
+                                signature?: {
+                                    html: string;
+                                    text: string;
+                                };
                             }[];
                             /** @default null */
                             aiTeammate: {
@@ -85459,6 +86021,10 @@ export interface operations {
                                     team?: {
                                         displayName: string;
                                         localPart: string;
+                                    };
+                                    teamSignature?: {
+                                        html: string;
+                                        text: string;
                                     };
                                 };
                                 /** @enum {string} */
@@ -85499,9 +86065,16 @@ export interface operations {
                             } | null;
                             mailboxes: {
                                 accountEmail: string | null;
+                                /** Format: uuid */
+                                id?: string;
                                 mine: boolean;
                                 /** @enum {string} */
                                 provider: "microsoft" | "google";
+                                shared?: boolean;
+                                signature?: {
+                                    html: string;
+                                    text: string;
+                                } | null;
                                 /** @enum {string} */
                                 status: "pending" | "active" | "reauth_required" | "error" | "disconnected";
                             }[];
@@ -85510,6 +86083,11 @@ export interface operations {
                             } | null;
                             myEmail: string | null;
                             myFirstName: string | null;
+                            /** @default null */
+                            mySignature: {
+                                html: string;
+                                text: string;
+                            } | null;
                             /** @default null */
                             myUserId: string | null;
                             sender: {
@@ -85522,6 +86100,41 @@ export interface operations {
                             slug: string;
                             websiteDomain: string | null;
                         };
+                    };
+                };
+            };
+        };
+    };
+    query_email_signature_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    emailAddressId?: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        auto: boolean;
+                        html: string;
+                        saved: boolean;
+                        team?: boolean;
+                        text: string;
                     };
                 };
             };
@@ -85616,6 +86229,12 @@ export interface operations {
                             id: string;
                             isDefault: boolean;
                             mine?: boolean;
+                            signature?: {
+                                auto: boolean;
+                                html: string;
+                                team: boolean;
+                                text: string;
+                            } | null;
                             usable: boolean;
                         }[];
                         canEmail: {
@@ -85631,8 +86250,19 @@ export interface operations {
                             id: string;
                             /** @enum {string} */
                             provider: "microsoft" | "google";
+                            signature?: {
+                                auto: boolean;
+                                html: string;
+                                team: boolean;
+                                text: string;
+                            } | null;
                         }[];
                         replySubject: string | null;
+                        signature?: {
+                            auto: boolean;
+                            html: string;
+                            text: string;
+                        } | null;
                         suppressed: {
                             /** @enum {string} */
                             reason: "hard_bounce" | "spam_complaint" | "manual";
@@ -85683,6 +86313,10 @@ export interface operations {
                             ownerName?: string | null;
                             ownerUserId?: string | null;
                             renamable?: boolean;
+                            signature?: {
+                                html: string;
+                                text: string;
+                            } | null;
                             usable: boolean;
                         }[];
                         aiTeammate?: {
@@ -85745,6 +86379,10 @@ export interface operations {
                             /** @enum {string} */
                             provider: "microsoft" | "google";
                             shared: boolean;
+                            signature?: {
+                                html: string;
+                                text: string;
+                            } | null;
                             /** @enum {string} */
                             status: "pending" | "active" | "reauth_required" | "error" | "disconnected";
                             userId: string | null;
@@ -90279,6 +90917,9 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                             } | null;
+                            signature?: {
+                                text: string;
+                            } | null;
                             social: {
                                 elsewhere?: boolean;
                                 files?: string[];
@@ -90955,6 +91596,8 @@ export interface operations {
                             cardExpiryYear: number | null;
                             cardLast4: string | null;
                             cardRequestedAt: string | null;
+                            /** @enum {string} */
+                            collection: "card" | "invoice";
                             connectionId: string | null;
                             /** Format: date-time */
                             createdAt: string;
@@ -92172,6 +92815,10 @@ export interface operations {
                                     localPart: string;
                                     /** @enum {string} */
                                     reader: "me" | "team" | "other";
+                                    signature?: {
+                                        html: string;
+                                        text: string;
+                                    };
                                 }[];
                                 /** @default null */
                                 aiTeammate: {
@@ -92209,6 +92856,10 @@ export interface operations {
                                         team?: {
                                             displayName: string;
                                             localPart: string;
+                                        };
+                                        teamSignature?: {
+                                            html: string;
+                                            text: string;
                                         };
                                     };
                                     /** @enum {string} */
@@ -92249,9 +92900,16 @@ export interface operations {
                                 } | null;
                                 mailboxes: {
                                     accountEmail: string | null;
+                                    /** Format: uuid */
+                                    id?: string;
                                     mine: boolean;
                                     /** @enum {string} */
                                     provider: "microsoft" | "google";
+                                    shared?: boolean;
+                                    signature?: {
+                                        html: string;
+                                        text: string;
+                                    } | null;
                                     /** @enum {string} */
                                     status: "pending" | "active" | "reauth_required" | "error" | "disconnected";
                                 }[];
@@ -92260,6 +92918,11 @@ export interface operations {
                                 } | null;
                                 myEmail: string | null;
                                 myFirstName: string | null;
+                                /** @default null */
+                                mySignature: {
+                                    html: string;
+                                    text: string;
+                                } | null;
                                 /** @default null */
                                 myUserId: string | null;
                                 sender: {
@@ -101197,6 +101860,23 @@ export interface operations {
                 content: {
                     "application/json": {
                         cardCount: number;
+                        changes: {
+                            after: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                            /** Format: date-time */
+                            at: string;
+                            before: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                            changedBy: string | null;
+                            emailed: boolean;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "trial_end" | "pay_day" | "price" | "special" | "billing";
+                            note: string;
+                        }[];
                         owed: {
                             amountCents: number;
                             /** Format: date-time */
@@ -101217,6 +101897,35 @@ export interface operations {
                                 /** @enum {string} */
                                 status: "pending" | "granted" | "declined";
                             } | null;
+                        } | null;
+                        plan: {
+                            changeable: boolean;
+                            codeDiscountCents: number;
+                            creditCents: number;
+                            defaultCard: string | null;
+                            every: ("month" | "year") | null;
+                            inTrial: boolean;
+                            nextChargeCents: number;
+                            nextPaymentAt: string | null;
+                            offerName: string | null;
+                            pastDue: boolean;
+                            payDayBusy: boolean;
+                            priceCents: number;
+                            regularCents: number;
+                            renewing: boolean;
+                            special: {
+                                cents: number;
+                                paymentsLeft: number;
+                            } | null;
+                            switchTo: {
+                                /** @enum {string} */
+                                every: "month" | "year";
+                                offerName: string;
+                                priceCents: number;
+                                spotsLeft: number;
+                            } | null;
+                            trialEndsAt: string | null;
+                            trialStartedAt: string | null;
                         } | null;
                         requests: {
                             answeredAt: string | null;
@@ -110001,6 +110710,8 @@ export interface operations {
                             cardExpiryYear: number | null;
                             cardLast4: string | null;
                             cardRequestedAt: string | null;
+                            /** @enum {string} */
+                            collection: "card" | "invoice";
                             connectionId: string | null;
                             /** Format: date-time */
                             createdAt: string;
@@ -110086,6 +110797,8 @@ export interface operations {
                             cardExpiryYear: number | null;
                             cardLast4: string | null;
                             cardRequestedAt: string | null;
+                            /** @enum {string} */
+                            collection: "card" | "invoice";
                             connectionId: string | null;
                             /** Format: date-time */
                             createdAt: string;
@@ -111508,7 +112221,6 @@ export interface operations {
                         cardRequested: boolean;
                         escalation: string | null;
                         floorCents: number;
-                        inTrial: boolean;
                         maxTopupCents: number;
                         opened: boolean;
                         overdraftCents: number;

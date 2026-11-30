@@ -4160,6 +4160,13 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       `FallbackProvider.backupAfterDecline`). Only while Claude is answering: never while the backup answers everything
       already, nor while the switch in /admin is on Always Claude. Its tokens are recorded and charged as OpenAI's. No
       migration, nothing in the extension.
+      - **When the backup can't answer either** (29 Nov 2026): from 17 Nov OpenAI was out of credit, and its error came
+        in the stream, read as a busy AI. Claude declined one person's check twice, the backup failed "busy", and the
+        check job waited and asked about that same person again every few seconds, so the 1,266 checks behind them
+        waited 10 days. Now a backup that fails after Claude declined leaves Claude's decline as the answer
+        (`askStructured`): that one check is "The AI couldn’t read them", tried again in a week, a draft "couldn’t write
+        that just now", and the rest go on. OpenAI's out of credit, however it comes, is never a busy AI to wait for
+        (`outOfCredit` in `packages/ai/src/openai.ts`).
 163.  **Threads and X: find posts on the topic every hour and comment, warm up the good fits, and pitch only when
       asked** (Chris, 13 Nov 2026: "I want to add Threads and X to the social media outreach and social media content
       creator add ons. these should search often for new posts related to our niche and comment on them as the main

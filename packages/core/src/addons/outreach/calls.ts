@@ -13,6 +13,7 @@
  */
 import { z } from 'zod';
 import { quoteData } from '../../knowledge/prompt';
+import { wholeStart } from '../../whole-characters';
 
 /** How long before a call its prep note is pushed. */
 export const CALL_PREP_MINUTES = 30;
@@ -193,7 +194,7 @@ export const CALL_PREP_SCHEMA: Record<string, unknown> = {
 const line = (text: string | null | undefined, most: number): string | null => {
   const t = text?.replace(/\s+/g, ' ').trim();
   if (!t) return null;
-  return t.length > most ? `${t.slice(0, most - 1).trimEnd()}…` : t;
+  return t.length > most ? `${wholeStart(t, most - 1).trimEnd()}…` : t;
 };
 
 /** A line that ends as a sentence, so the note still reads where a push puts its lines on one. */
@@ -217,16 +218,18 @@ export function callPrepNote(answer: CallPrepAnswer, people: readonly CallPerson
   }
   const talked = line(answer.talked, 160);
   const ask = line(answer.ask, 140);
-  return [
-    about,
-    talked ? `${CALL_WORDS.talked}: ${talked}` : null,
-    refer.length ? `${CALL_WORDS.referTo}: ${refer.join(', ')}` : null,
-    `${CALL_WORDS.ask}: ${ask ?? CALL_WORDS.askBest}`,
-  ]
-    .filter((l): l is string => l !== null)
-    .map(sentence)
-    .join('\n')
-    .slice(0, CALL_PREP_MOST);
+  return wholeStart(
+    [
+      about,
+      talked ? `${CALL_WORDS.talked}: ${talked}` : null,
+      refer.length ? `${CALL_WORDS.referTo}: ${refer.join(', ')}` : null,
+      `${CALL_WORDS.ask}: ${ask ?? CALL_WORDS.askBest}`,
+    ]
+      .filter((l): l is string => l !== null)
+      .map(sentence)
+      .join('\n'),
+    CALL_PREP_MOST,
+  );
 }
 
 /** The prep note with no AI, from what's known of them: their work and where, and the question that helps refer them. */

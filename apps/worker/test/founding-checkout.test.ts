@@ -37,7 +37,7 @@ import {
 import { handlers } from '../src/handlers/index';
 import { buildHttpServer } from '../src/http/server';
 import { processJobs, type JobContext } from '../src/jobs';
-import { sweepWallet } from '../src/money/recharge';
+import { runRecharge, sweepWallet } from '../src/money/recharge';
 import { processOnce } from '../src/outbox';
 import {
   FAKE_CARDS,
@@ -1078,7 +1078,7 @@ describe('a spot bought with a code', () => {
     const page = await buyWith(code);
     expect(page).toMatchObject({ setupOnly: true, saveCard: true, amountCents: 7_760 });
     expect(page.productName).toContain('14 days free');
-    expect(page.description).toContain('Nothing is charged today');
+    expect(page.description).toContain('Your plan isn’t charged today');
     expect(page.description).toContain('$77.60 a month for the first 2 months, then $97 a month');
 
     const charged = s.payments.fake.platformCharges().length;
@@ -1221,7 +1221,7 @@ describe('a spot bought with a code', () => {
       const page = s.payments.fake.checkouts().find((p) => p.checkoutId === output.checkoutId)!;
       expect(page).toMatchObject({ setupOnly: true, saveCard: true, amountCents: 9_700 });
       expect(page.productName).toContain('14 days free');
-      expect(page.description).toContain('Nothing is charged today');
+      expect(page.description).toContain('Your plan isn’t charged today');
 
       const charged = s.payments.fake.platformCharges().length;
       await s.payments.fake.payCheckout(page.sessionRef);
@@ -1233,8 +1233,8 @@ describe('a spot bought with a code', () => {
       expect(daysFromNow(trial.trial_ends_at)).toBeLessThan(14.1);
 
       // The trial's card now pays the balance too, with automatic top-up on. Every business starts with $5 against a
-      // $10 floor; put this one under its floor, whatever the tests before it spent. Nothing is charged today, so the
-      // hourly top-up leaves the card alone.
+      // $10 floor; put this one under its floor, whatever the tests before it spent. The plan waits for the trial to
+      // end, the balance doesn't (the owner's call, 29 Nov): the hourly top-up charges the card like anyone's.
       await admin().execute(
         sql`update app.usage_wallets set floor_cents = balance_cents + 1000
             where workspace_id = ${workspaceId}::uuid`,
@@ -1253,21 +1253,37 @@ describe('a spot bought with a code', () => {
           )
         )[0]?.n ?? 0;
       const topUpsBefore = await topUps();
-      await sweepWallet({
+      const walletOn = {
         ...s,
         wallet: { ...s.wallet, mode: 'on' },
-        job: { payload: {} },
         scope: { workspaceId, organizationId },
         attempt: 1,
         now: Date.now(),
-      } as unknown as JobContext);
-      await drain();
-      expect(await topUps()).toBe(topUpsBefore);
-      expect(s.payments.fake.platformCharges()).toHaveLength(charged);
-      // And Billing & Usage doesn't promise one.
+      };
+      // And Billing & Usage says one is coming, as it does for any business.
       const shown = await executeQuery(api(), walletGet, { workspaceId }, actor(owner), meta());
-      expect(shown.inTrial).toBe(true);
-      expect(balanceHeadline(shown).headline).toBe('Running low: top-ups start after your trial');
+      expect(balanceHeadline(shown).headline).toBe('Topping up shortly');
+      await sweepWallet({ ...walletOn, job: { payload: {} } } as unknown as JobContext);
+      expect(await topUps()).toBe(topUpsBefore + 1);
+      const [started] = await rows<{ id: string }>(
+        admin(),
+        sql`select id from app.wallet_recharges
+            where workspace_id = ${workspaceId}::uuid and status = 'pending'`,
+      );
+      await runRecharge({
+        ...walletOn,
+        job: { payload: { rechargeId: started!.id, warnFirst: false } },
+      } as unknown as JobContext);
+      const [done] = await rows<{ status: string }>(
+        admin(),
+        sql`select status::text as status from app.wallet_recharges where id = ${started!.id}::uuid`,
+      );
+      expect(done).toEqual({ status: 'succeeded' });
+      expect(s.payments.fake.platformCharges()).toHaveLength(charged + 1);
+      expect(s.payments.fake.platformCharges().at(-1)).toMatchObject({
+        description: 'HandsFreeOS usage top-up',
+        status: 'succeeded',
+      });
 
       // One email, set for three days before the trial ends.
       const queued = await rows<{ run_at: Date; payload: { grantId: string; endsAt: string } }>(

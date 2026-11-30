@@ -1,13 +1,13 @@
 {
   "area": "inbox",
   "title": "Inbox, a conversation, phone calls and video calls",
-  "checkedOn": "2026-11-28",
+  "checkedOn": "2026-11-29",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/inbox.tsx": "cac42d727c12",
     "apps/mobile/src/app/app/w/[workspaceId]/call/[callId].tsx": "1113c4963af3",
-    "apps/mobile/src/app/app/w/[workspaceId]/inbox/[conversationId].tsx": "7a70269c0e84",
+    "apps/mobile/src/app/app/w/[workspaceId]/inbox/[conversationId].tsx": "65fe47ba437a",
     "apps/mobile/src/components/inbox/call-sheet.tsx": "80613ce5fecf",
-    "apps/mobile/src/components/inbox/composer.tsx": "bac1d11d4cf7",
+    "apps/mobile/src/components/inbox/composer.tsx": "51114e884da1",
     "apps/mobile/src/components/inbox/conversation-parts.tsx": "ecc181d39b8f",
     "apps/mobile/src/components/inbox/my-cell-card.tsx": "292ae0ecad2a",
     "apps/mobile/src/components/inbox/new-message-sheet.tsx": "ade3961be7d2",
@@ -58,7 +58,7 @@
     "apps/web/src/components/inbox/ai-handling.tsx": "7305bcd1226c",
     "apps/web/src/components/inbox/attachment-chip.tsx": "ebcdf73e5026",
     "apps/web/src/components/inbox/bits.tsx": "1a1a9f417558",
-    "apps/web/src/components/inbox/composer.tsx": "f8c80ff6917e",
+    "apps/web/src/components/inbox/composer.tsx": "8cb8c649b4a4",
     "apps/web/src/components/inbox/contact-fields.tsx": "7d30c27cd9bb",
     "apps/web/src/components/inbox/context-panel.tsx": "eb2bcff29f71",
     "apps/web/src/components/inbox/conversation-row.tsx": "7a0eec380561",
@@ -70,7 +70,7 @@
     "apps/web/src/components/inbox/lane-switcher.tsx": "413638277229",
     "apps/web/src/components/inbox/link-person-dialog.tsx": "e4b3f3895ca0",
     "apps/web/src/components/inbox/mail-body.tsx": "20c0903ff378",
-    "apps/web/src/components/inbox/mail-card.tsx": "58e4e0c6c664",
+    "apps/web/src/components/inbox/mail-card.tsx": "a3bec968c30c",
     "apps/web/src/components/inbox/media-viewer.tsx": "eea9b3e6a2d4",
     "apps/web/src/components/inbox/message-log.tsx": "dc5c93220d39",
     "apps/web/src/components/inbox/message-sheet.tsx": "b8a8610c66f7",
@@ -2064,6 +2064,27 @@
       "file": "apps/web/src/components/voice/voice-bar.tsx:1",
       "covered": "person",
       "by": "own microphone"
+    },
+    {
+      "path": "Composer → email Signature button (leave it off this one, or put it on): the From address's team signature, or theirs on their own address",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/composer.tsx:1260",
+      "covered": "yes",
+      "by": "send_email signature (the card says the team’s or theirs)"
+    },
+    {
+      "path": "Thread → a sent email → the signature it went with",
+      "kind": "see",
+      "file": "apps/web/src/components/inbox/mail-card.tsx:106",
+      "covered": "yes",
+      "by": "read_conversation_thread items signature"
+    },
+    {
+      "path": "Phone → Composer → email Signature button (the From address's team signature, or theirs)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/composer.tsx:370",
+      "covered": "yes",
+      "by": "send_email signature"
     }
   ],
   "gaps": [
