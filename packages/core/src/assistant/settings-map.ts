@@ -666,14 +666,15 @@ const AREAS: Record<SettingsArea, AreaEntry> = {
   },
   email: {
     label: 'Email',
-    what: 'the addresses you send from, your own sending domain, connected mailboxes and blocked addresses',
+    what: 'the addresses you send from, your own sending domain, connected mailboxes, email signatures (your own, and each team address’s) and blocked addresses',
     where: ['Settings', 'Email'],
     onScreen: [
-      'Your addresses: each address with who reads it and which one customers hear from; Change on a row (rename it while it has carried no mail, Who reads it: Only me or The team, Make this the one customers hear from, Remove address); under your own address, the switch Let Ava read this mail (it names the business’s AI teammate; on, it drafts answers only you see); Add an address; Name customers see (one name, on every address)',
+      'Your addresses: each address with who reads it and which one customers hear from; Change on a row (rename it while it has carried no mail, Who reads it: Only me or The team, Make this the one customers hear from, Remove address); under a team address, its Signature (Add a signature or Change: Plain text signature and HTML signature, used by everyone who writes from it); under your own address, the switch Let Ava read this mail (it names the business’s AI teammate; on, it drafts answers only you see); Add an address; Name customers see (one name, on every address)',
+      'Your email signature: yours alone, at the bottom of the emails you write from your own address or your own mailbox: Plain text signature, HTML signature (paste it from your signature maker; anything email can’t carry safely is taken out), How customers see it (HTML or Plain text), the switch Add it to every email I write (you can still leave it off one email), Save signature and Remove it',
       'Use your own website name: Set it up, which opens the guided setup on a page of its own (which email, which addresses, who reads each one, the one customers hear from, where the mail arrives, Check it over, Set it up, then the records to add)',
       'Your website name, once there is one: Mail coming in (Receive mail here, Check now, Stop receiving here), Records with Show and Check now, Open the steps while something is left, Remove this website name; under it, Run the guided setup again',
       // Connect Gmail is greyed out as Coming soon until Google's review (NEXT_PUBLIC_GMAIL_ENABLED).
-      'Connected mailboxes: Connect Outlook, and Connect Gmail marked Coming soon',
+      'Connected mailboxes: Connect Outlook, and Connect Gmail marked Coming soon; a shared mailbox has its own Signature, like a team address',
       'Where senders’ mail goes: Remove',
       'Blocked addresses: Unblock',
       'Mail from people not in Contacts: Add or link, Dismiss',
@@ -694,6 +695,8 @@ const AREAS: Record<SettingsArea, AreaEntry> = {
       'add or remove your own sending domain, and check it',
       'receive mail at your own domain, or stop',
       'disconnect a connected mailbox',
+      'your own email signature, plain text or HTML, and whether it goes on every email you write (do_email_signature_save)',
+      'a team address’s or shared mailbox’s signature (do_email_team_signature_save)',
       'unblock an address',
       'block an address',
       'file mail from someone not in Contacts under a customer, or dismiss it',
@@ -1356,17 +1359,18 @@ export const handoverScreen = (
 const trail = (where: readonly string[]) => where.join(' → ');
 
 /**
- * The areas as the fixed part of the prompt says them: the way there and what is on it, so the model names the
- * right screen without anything being looked up per question.
+ * One area as the Assistant reads it: the way there, what is on it, what the person does themselves, how to do
+ * things there and what isn't there. `where_is` answers with it (where-is.ts).
  */
+export function settingsAreaLine(a: SettingsAreaInfo): string {
+  const handovers = a.handovers.map((h) => h.what);
+  const theirs = handovers.length ? ` They do themselves: ${handovers.join('; ')}.` : '';
+  const how = a.howTo?.length ? ` How to: ${a.howTo.join('; ')}.` : '';
+  const not = a.notHere?.length ? ` Not in HandsFreeOS: ${a.notHere.join('; ')}.` : '';
+  return `- ${a.label} (${a.area}) is at ${trail(a.where)}: ${a.what}. On it: ${a.onScreen.join('; ')}.${theirs}${how}${not}`;
+}
+
+/** Every area as `where_is` says it, one line each: what the fixed prompt held whole until 30 Nov 2026. */
 export function settingsMapText(): string {
-  return settingsAreas()
-    .map((a) => {
-      const handovers = a.handovers.map((h) => h.what);
-      const theirs = handovers.length ? ` They do themselves: ${handovers.join('; ')}.` : '';
-      const how = a.howTo?.length ? ` How to: ${a.howTo.join('; ')}.` : '';
-      const not = a.notHere?.length ? ` Not in HandsFreeOS: ${a.notHere.join('; ')}.` : '';
-      return `- ${a.label} (${a.area}) is at ${trail(a.where)}: ${a.what}. On it: ${a.onScreen.join('; ')}.${theirs}${how}${not}`;
-    })
-    .join('\n');
+  return settingsAreas().map(settingsAreaLine).join('\n');
 }

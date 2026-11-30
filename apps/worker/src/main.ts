@@ -6,6 +6,7 @@ import pino from 'pino';
 import { ADDON_WORKER_MODULES } from './addons/modules';
 import { TEAMMATE_JOBS } from './ai-team/constants';
 import { claudeWithBackup } from './ai/provider';
+import { keepWarm, KEEP_WARM_EVERY_MS } from './assistant/keep-warm';
 import { settleAssistantRuns } from './assistant/routes';
 import { scriptedAssistant } from './assistant/scripted';
 import { createToolExecutor } from './assistant/tools-write';
@@ -121,6 +122,16 @@ const assistant = model
       ),
     }
   : null;
+
+// Ask HandsFreeOS's instructions and tools stay in Claude's cache through the working day (keep-warm.ts).
+let keepingWarm: ReturnType<typeof setInterval> | null = null;
+// The scripted stand-in has nothing to keep.
+const reader = model && 'warm' in model && model.warm ? { warm: model.warm.bind(model) } : null;
+if (reader && env.assistantKeepWarm) {
+  keepWarm.start(reader, log);
+  keepingWarm = setInterval(() => void keepWarm.tick(), KEEP_WARM_EVERY_MS);
+  keepingWarm.unref();
+}
 
 // Cloudflare Turnstile: one widget for app.handsfreeos.com serves booking pages, our forms and the website chat.
 const botCheck = createBotCheck(env.turnstileSecretKey);
@@ -312,6 +323,7 @@ const shutdown = async (signal: string) => {
   // No loop sits out a wait first: the migration one may be half a minute into its own.
   for (const loop of loops) loop.wake();
   aiSwitch?.stop();
+  if (keepingWarm) clearInterval(keepingWarm);
   log.info({ signal }, 'worker stopping: closing the listener, then finishing the current passes');
   // The listener closes at once; answers streaming to someone hold it open until they end, so both go together.
   const [, answers, jobsLeft] = await Promise.all([

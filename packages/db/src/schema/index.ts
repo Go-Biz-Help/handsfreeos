@@ -2180,6 +2180,8 @@ export const assistantRuns = app.table('assistant_runs', {
   outputTokens: integer('output_tokens').notNull().default(0),
   cacheReadTokens: integer('cache_read_tokens').notNull().default(0),
   cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
+  /** Of cache_write_tokens, those kept an hour (twice the input price; 20261027038600). */
+  cacheWriteHourTokens: integer('cache_write_hour_tokens').notNull().default(0),
   toolRounds: integer('tool_rounds').notNull().default(0),
   correlationId: uuid('correlation_id').notNull(),
   error: text('error'),
@@ -3673,6 +3675,8 @@ export const aiUsage = app.table('ai_usage', {
   outputTokens: integer('output_tokens').notNull().default(0),
   cacheReadTokens: integer('cache_read_tokens').notNull().default(0),
   cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
+  /** Of cache_write_tokens, those kept an hour (twice the input price; 20261027038600). */
+  cacheWriteHourTokens: integer('cache_write_hour_tokens').notNull().default(0),
   createdAt: ts('created_at').notNull().defaultNow(),
   // Milestone 7: the teammate (for its share of the daily limit) and the run it paid for.
   teammateId: uuid('teammate_id').references((): AnyPgColumn => aiTeammates.id, {

@@ -153,14 +153,15 @@ describe('the settings map', () => {
       ...Object.keys(settingsMoneyConfirmTools),
       ...Object.keys(settingsMeConfirmTools),
     ];
-    expect(settingsTools.length).toBe(27);
+    // 28 since where_is joined the look-ups (30 Nov 2026).
+    expect(settingsTools.length).toBe(28);
     for (const name of settingsTools) expect(assistantToolByName.get(name), name).toBeTruthy();
     for (const name of settingsTools)
       expect(TEAMMATE_TOOL_NAMES as readonly string[], name).not.toContain(name);
   });
 
   it('is offered to anyone who may use the Assistant, and changes nothing on its own', () => {
-    for (const name of ['get_settings', 'settings_help'] as const) {
+    for (const name of ['get_settings', 'settings_help', 'where_is'] as const) {
       const tool = assistantToolByName.get(name)!;
       expect(tool.autonomy, name).toBe('auto');
       expect(executorFor(name), name).toBeTruthy();
@@ -168,6 +169,7 @@ describe('the settings map', () => {
     const member = toolsFor((p) => hasWorkspacePermission('member', p)).map((t) => t.name);
     expect(member).toContain('get_settings');
     expect(member).toContain('settings_help');
+    expect(member).toContain('where_is');
   });
 });
 
