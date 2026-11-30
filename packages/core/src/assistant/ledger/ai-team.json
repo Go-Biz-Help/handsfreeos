@@ -743,23 +743,16 @@
       "by": "manage_ai_teammate followsUp"
     },
     {
-      "path": "Follow up → months stepper 0–12",
-      "kind": "do",
-      "file": "apps/web/src/components/ai-team/modules.tsx:1003",
-      "covered": "yes",
-      "by": "manage_ai_teammate followUpMonths"
-    },
-    {
-      "path": "Follow up → ladder words",
+      "path": "Follow up → When they go: the schedule in words, and how many in all",
       "kind": "see",
-      "file": "apps/web/src/components/ai-team/modules.tsx:1010",
-      "covered": "partly",
-      "by": "followUpMonths readable; the ladder isn’t"
+      "file": "apps/web/src/components/ai-team/modules.tsx:1071",
+      "covered": "yes",
+      "by": "list_automations followUps (times, thenRepeats, inAll)"
     },
     {
       "path": "Follow up → Settings → Automations link",
       "kind": "do",
-      "file": "apps/web/src/components/ai-team/modules.tsx:1019",
+      "file": "apps/web/src/components/ai-team/modules.tsx:1085",
       "covered": "yes",
       "by": "update_automations"
     },

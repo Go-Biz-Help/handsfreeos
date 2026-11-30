@@ -471,9 +471,13 @@ describe('Settings → Automations', () => {
     const listed = (await read('list_automations', { group: 'leads' })).result['followUps'] as {
       times: string;
       ladder: { after: number; unit: string }[];
-      thenMonthlyForMonths: number;
+      thenRepeats: string;
+      repeats: unknown[];
+      inAll: number;
     };
     expect(listed.times).toBe(`4 hours, then ${days}`);
+    expect(listed.thenRepeats).toBe('once a month for 6 months');
+    expect(listed.inAll).toBe(15);
     const rest = listed.ladder.slice(1);
 
     // The owner's own case: the first one at 15 minutes, then an hour instead.
@@ -496,30 +500,35 @@ describe('Settings → Automations', () => {
     expect(after.revision).toBe(before.revision + 1);
     expect(after.config['followUp'].ladder).toEqual([{ after: 1, unit: 'hours' }, ...rest]);
     // Everything else stays as it was.
-    expect(after.config['followUp'].monthlyForMonths).toBe(listed.thenMonthlyForMonths);
+    expect(after.config['followUp'].repeats).toEqual(listed.repeats);
     expect(after.config['respond']).toEqual(before.config['respond']);
     expect(after.name).toBe('Ava');
   });
 
-  it('says how many follow-ups are left when the list gets shorter, and what’s wrong with times out of order', async () => {
+  it('says how many follow-ups are left when the list gets shorter, and what’s wrong with two at once', async () => {
     const { card } = await prepare('update_automations', {
       followUpTimes: [
         { after: 1, unit: 'hours' },
         { after: 2, unit: 'days' },
       ],
-      followUpMonthlyForMonths: 0,
+      followUpRepeats: [],
     });
-    expect(field(card, 'Then monthly for')!.value).toBe('6 months → none');
-    expect(card.warnings.map((w) => w.text)).toContain('That’s 2 follow-ups instead of 9.');
+    expect(field(card, 'Then repeats')!.value).toBe('once a month for 6 months → none');
+    expect(card.warnings.map((w) => w.text)).toContain('That’s 2 follow-ups in all instead of 15.');
 
     await expect(
       prepare('update_automations', {
         followUpTimes: [
-          { after: 2, unit: 'days' },
           { after: 1, unit: 'days' },
+          { after: 24, unit: 'hours' },
         ],
       }),
-    ).rejects.toThrow('Each follow-up comes after the one before.');
+    ).rejects.toThrow('No two follow-ups can go at the same time.');
+    await expect(
+      prepare('update_automations', {
+        followUpRepeats: [{ every: { n: 6, unit: 'months' }, for: { n: 3, unit: 'months' } }],
+      }),
+    ).rejects.toThrow('Every 6 months for 3 months sends nothing.');
     await expect(
       prepare('update_automations', { followUpTimes: [{ after: 2, unit: 'minutes' }] }),
     ).rejects.toThrow('At least 5 minutes.');
@@ -527,6 +536,32 @@ describe('Settings → Automations', () => {
     await expect(prepare('update_automations', { followUpTimes: ladder })).rejects.toThrow(
       'Nothing would change.',
     );
+  });
+
+  it('puts a new follow-up in its place by time and stacks repeats, only on Confirm', async () => {
+    const was = (await teammate()).config['followUp'];
+    // The owner's own case: a 4-hour one after the first, sent at the end of the list.
+    const { card, parsed } = await prepare('update_automations', {
+      followUpTimes: [...was.ladder, { after: 4, unit: 'hours' }],
+      followUpRepeats: [
+        { every: { n: 1, unit: 'months' }, for: { n: 6, unit: 'months' } },
+        { every: { n: 6, unit: 'months' }, for: { n: 10, unit: 'years' } },
+      ],
+    });
+    expect(field(card, 'Then repeats')!.value).toBe(
+      'once a month for 6 months → once a month for 6 months, then every 6 months for 10 years',
+    );
+    await confirm('update_automations', parsed);
+    const after = (await teammate()).config['followUp'];
+    expect(after.ladder.slice(0, 2)).toEqual([was.ladder[0], { after: 4, unit: 'hours' }]);
+    expect(after.ladder).toHaveLength(was.ladder.length + 1);
+    expect(after.repeats).toHaveLength(2);
+    const listed = (await read('list_automations', { group: 'leads' })).result['followUps'] as {
+      thenRepeats: string;
+      inAll: number;
+    };
+    expect(listed.thenRepeats).toBe('once a month for 6 months, then every 6 months for 10 years');
+    expect(listed.inAll).toBe(was.ladder.length + 1 + 6 + 20);
   });
 
   it('turns on calling business landlines with what each check costs on the card', async () => {

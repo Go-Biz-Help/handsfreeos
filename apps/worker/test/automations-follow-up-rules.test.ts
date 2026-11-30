@@ -57,13 +57,30 @@ describe('when follow-ups go', () => {
         { after: 2, unit: 'weeks' },
         { after: 1, unit: 'years' },
       ],
-      monthlyForMonths: 0,
+      repeats: [],
     });
     const M = 60_000;
     expect(nextFollowUpAt(c, unanswered(), [], T0)).toBe(T0 + 15 * M);
     expect(nextFollowUpAt(c, unanswered({ sent: 1 }), [], T0)).toBe(T0 + 14 * 24 * H);
     expect(nextFollowUpAt(c, unanswered({ sent: 2 }), [], T0)).toBe(T0 + 365 * 24 * H);
     expect(nextFollowUpAt(c, unanswered({ sent: 3 }), [], T0)).toBeNull();
+  });
+
+  it('goes on to the next repeat where the one before ran out', () => {
+    // Day 1, then once a month for 2 months, then every 6 months for a year.
+    const c = config({
+      ladder: [{ after: 1, unit: 'days' }],
+      repeats: [
+        { every: { n: 1, unit: 'months' }, for: { n: 2, unit: 'months' } },
+        { every: { n: 6, unit: 'months' }, for: { n: 1, unit: 'years' } },
+      ],
+    });
+    const D = 24 * H;
+    expect(nextFollowUpAt(c, unanswered({ sent: 1 }), [], T0)).toBe(T0 + 31 * D);
+    expect(nextFollowUpAt(c, unanswered({ sent: 2 }), [], T0)).toBe(T0 + 61 * D);
+    expect(nextFollowUpAt(c, unanswered({ sent: 3 }), [], T0)).toBe(T0 + 241 * D);
+    expect(nextFollowUpAt(c, unanswered({ sent: 4 }), [], T0)).toBe(T0 + 421 * D);
+    expect(nextFollowUpAt(c, unanswered({ sent: 5 }), [], T0)).toBeNull();
   });
 
   it('only starts after a question, and leaves a lead who never wrote alone when that row is off', () => {
@@ -131,7 +148,7 @@ describe('the follow-up’s turn', () => {
     n: 1,
     lastAt: T0,
     total: 15,
-    monthly: false,
+    checkIn: false,
     neverWrote: false,
     offered: [] as { label: string; startsAt: string; open: boolean }[],
   };
@@ -141,7 +158,7 @@ describe('the follow-up’s turn', () => {
     const t = turn({});
     expect(t).toContain('follow-up 1 of 15');
     expect(t).not.toContain('no-pressure');
-    expect(turn({ n: 12, monthly: true })).toContain('no-pressure');
+    expect(turn({ n: 12, checkIn: true })).toContain('no-pressure');
   });
 
   it('writes a never-replied follow-up from what they sent', () => {

@@ -4,9 +4,16 @@ import * as core from '../src/index';
 import {
   applyTeammatePatch,
   DEFAULT_FOLLOW_UP_LADDER,
+  DEFAULT_FOLLOW_UP_REPEATS,
   followUpDueAt,
   followUpLadderWords,
+  followUpRepeatCount,
+  followUpRepeatProblem,
+  followUpRepeatWords,
   followUpScheduleMinutes,
+  followUpScheduleWords,
+  followUpStepBetween,
+  sortFollowUpLadder,
   type FollowUpStep,
   emptyTeammateConfig,
   inferTeammateLabels,
@@ -22,6 +29,7 @@ import {
   newLeadWaitMs,
   newLeadWaitWords,
   upgradeTeammateConfig,
+  type FollowUpRepeat,
   type TeammatePatch,
 } from '../src/ai-team/index';
 import {
@@ -38,7 +46,7 @@ import {
 describe('defaults', () => {
   it('fills every module with the plan’s defaults', () => {
     const c = emptyTeammateConfig();
-    expect(c.version).toBe(4);
+    expect(c.version).toBe(5);
     expect(c.identity).toEqual({
       name: 'Ava',
       disclosure: 'first_message',
@@ -93,7 +101,7 @@ describe('defaults', () => {
         { after: 21, unit: 'days' },
         { after: 30, unit: 'days' },
       ],
-      monthlyForMonths: 6,
+      repeats: [{ every: { n: 1, unit: 'months' }, for: { n: 6, unit: 'months' } }],
     });
     expect(c.hours).toEqual({
       mode: 'always',
@@ -227,7 +235,7 @@ describe('parse and upgrade', () => {
         neverReplied: true,
         chaseTimes: true,
         ladder: [...DEFAULT_FOLLOW_UP_LADDER],
-        monthlyForMonths: 6,
+        repeats: [{ every: { n: 1, unit: 'months' }, for: { n: 6, unit: 'months' } }],
       });
     }
     // A version 2 document keeps what the owner chose.
@@ -251,12 +259,29 @@ describe('parse and upgrade', () => {
         { after: 36, unit: 'hours' },
         { after: 7, unit: 'days' },
       ],
-      monthlyForMonths: 2,
+      repeats: [{ every: { n: 1, unit: 'months' }, for: { n: 2, unit: 'months' } }],
     });
     expect(c.followUp).not.toHaveProperty('ladderHours');
   });
 
-  it('works out when each follow-up goes: the ladder, then monthly, then none', () => {
+  it('moves a version 4 “once a month for” to the first repeat, or none for 0', () => {
+    const repeatsOf = (followUp: Record<string, unknown> | undefined) =>
+      parseTeammateConfig({ version: 4, followUp }).followUp;
+    expect(repeatsOf({ enabled: false, monthlyForMonths: 12 })).toEqual({
+      enabled: false,
+      neverReplied: true,
+      chaseTimes: true,
+      ladder: [...DEFAULT_FOLLOW_UP_LADDER],
+      repeats: [{ every: { n: 1, unit: 'months' }, for: { n: 12, unit: 'months' } }],
+    });
+    expect(repeatsOf({ monthlyForMonths: 0 }).repeats).toEqual([]);
+    expect(repeatsOf({ monthlyForMonths: 0 })).not.toHaveProperty('monthlyForMonths');
+    // Left out, it was 6: the default repeat.
+    expect(repeatsOf({}).repeats).toEqual([...DEFAULT_FOLLOW_UP_REPEATS]);
+    expect(repeatsOf(undefined).repeats).toEqual([...DEFAULT_FOLLOW_UP_REPEATS]);
+  });
+
+  it('works out when each follow-up goes: the ladder, then each repeat in turn, then none', () => {
     const f = {
       ladder: [
         { after: 10, unit: 'minutes' },
@@ -264,7 +289,9 @@ describe('parse and upgrade', () => {
         { after: 2, unit: 'weeks' },
         { after: 1, unit: 'months' },
       ] satisfies FollowUpStep[],
-      monthlyForMonths: 2,
+      repeats: [
+        { every: { n: 1, unit: 'months' }, for: { n: 2, unit: 'months' } },
+      ] satisfies FollowUpRepeat[],
     };
     const M = 60_000;
     const month = 30 * 24 * 60;
@@ -280,9 +307,141 @@ describe('parse and upgrade', () => {
     expect(followUpDueAt(f, 1000, 3)).toBe(1000 + 14 * 24 * 60 * M);
     expect(followUpDueAt(f, 0, 6)).toBe(3 * month * M);
     expect(followUpDueAt(f, 0, 7)).toBeNull();
+    expect(followUpScheduleMinutes({ ladder: [{ after: 1, unit: 'years' }], repeats: [] })).toEqual(
+      [365 * 24 * 60],
+    );
+    // Stacked: monthly for 6 months, then every 6 months for 10 years, each from where the last left off.
+    const day = 24 * 60;
+    const stacked = followUpScheduleMinutes({
+      ladder: [{ after: 60, unit: 'days' }],
+      repeats: [
+        { every: { n: 1, unit: 'months' }, for: { n: 6, unit: 'months' } },
+        { every: { n: 6, unit: 'months' }, for: { n: 10, unit: 'years' } },
+      ],
+    });
+    expect(stacked).toHaveLength(1 + 6 + 20);
+    expect(stacked.slice(0, 8)).toEqual([60, 90, 120, 150, 180, 210, 240, 420].map((d) => d * day));
+    expect(stacked.at(-1)).toBe((240 + 20 * 180) * day);
+  });
+
+  it('counts how many follow-ups a repeat sends, a month a twelfth of a year', () => {
+    const count = (every: FollowUpRepeat['every'], forSpan: FollowUpRepeat['for']) =>
+      followUpRepeatCount({ every, for: forSpan });
+    expect(count({ n: 1, unit: 'months' }, { n: 6, unit: 'months' })).toBe(6);
+    expect(count({ n: 6, unit: 'months' }, { n: 10, unit: 'years' })).toBe(20);
+    expect(count({ n: 1, unit: 'weeks' }, { n: 6, unit: 'months' })).toBe(26);
+    expect(count({ n: 2, unit: 'weeks' }, { n: 1, unit: 'years' })).toBe(26);
+    expect(count({ n: 3, unit: 'months' }, { n: 1, unit: 'years' })).toBe(4);
+    expect(count({ n: 1, unit: 'years' }, { n: 10, unit: 'years' })).toBe(10);
+    expect(count({ n: 1, unit: 'months' }, { n: 1, unit: 'years' })).toBe(12);
+    expect(count({ n: 3, unit: 'months' }, { n: 4, unit: 'months' })).toBe(1);
+    expect(count({ n: 6, unit: 'months' }, { n: 3, unit: 'months' })).toBe(0);
+  });
+
+  it('says the whole schedule in plain words', () => {
+    expect(followUpRepeatWords(DEFAULT_FOLLOW_UP_REPEATS[0]!)).toBe('once a month for 6 months');
     expect(
-      followUpScheduleMinutes({ ladder: [{ after: 1, unit: 'years' }], monthlyForMonths: 0 }),
-    ).toEqual([365 * 24 * 60]);
+      followUpRepeatWords({ every: { n: 6, unit: 'months' }, for: { n: 10, unit: 'years' } }),
+    ).toBe('every 6 months for 10 years');
+    expect(
+      followUpRepeatWords({ every: { n: 1, unit: 'weeks' }, for: { n: 1, unit: 'years' } }),
+    ).toBe('once a week for 1 year');
+    expect(
+      followUpScheduleWords({
+        ladder: [
+          { after: 15, unit: 'minutes' },
+          { after: 4, unit: 'hours' },
+          { after: 1, unit: 'days' },
+        ],
+        repeats: [
+          { every: { n: 1, unit: 'months' }, for: { n: 6, unit: 'months' } },
+          { every: { n: 6, unit: 'months' }, for: { n: 10, unit: 'years' } },
+        ],
+      }),
+    ).toBe(
+      '15 minutes, 4 hours, then day 1, then once a month for 6 months, then every 6 months for 10 years',
+    );
+    expect(followUpScheduleWords({ ladder: [{ after: 1, unit: 'days' }], repeats: [] })).toBe(
+      'day 1',
+    );
+  });
+
+  it('finds a round time between two follow-ups for one dragged in between', () => {
+    const at = (after: number, unit: FollowUpStep['unit']): FollowUpStep => ({ after, unit });
+    expect(followUpStepBetween(at(15, 'minutes'), at(1, 'days'))).toEqual(at(4, 'hours'));
+    expect(followUpStepBetween(at(30, 'minutes'), at(4, 'hours'))).toEqual(at(2, 'hours'));
+    expect(followUpStepBetween(at(1, 'days'), at(2, 'days'))).toEqual(at(36, 'hours'));
+    expect(followUpStepBetween(at(4, 'days'), at(7, 'days'))).toEqual(at(6, 'days'));
+    expect(followUpStepBetween(at(7, 'days'), at(10, 'days'))).toEqual(at(9, 'days'));
+    // Nothing after: later than the last. Nothing before: from 5 minutes.
+    expect(followUpStepBetween(at(60, 'days'), undefined)).toEqual(at(5, 'months'));
+    expect(followUpStepBetween(undefined, at(15, 'minutes'))).toEqual(at(9, 'minutes'));
+    expect(followUpStepBetween(at(5, 'minutes'), at(7, 'minutes'))).toEqual(at(6, 'minutes'));
+    // No whole minute between, or no room before the soonest or past the latest.
+    expect(followUpStepBetween(at(5, 'minutes'), at(6, 'minutes'))).toBeNull();
+    expect(followUpStepBetween(undefined, at(5, 'minutes'))).toBeNull();
+    expect(followUpStepBetween(at(5, 'years'), undefined)).toBeNull();
+  });
+
+  it('puts a ladder in time order, however it was typed', () => {
+    expect(
+      sortFollowUpLadder([
+        { after: 15, unit: 'minutes' },
+        { after: 1, unit: 'days' },
+        { after: 60, unit: 'days' },
+        { after: 4, unit: 'hours' },
+      ]),
+    ).toEqual([
+      { after: 15, unit: 'minutes' },
+      { after: 4, unit: 'hours' },
+      { after: 1, unit: 'days' },
+      { after: 60, unit: 'days' },
+    ]);
+  });
+
+  it('refuses repeats that send nothing, run too long, or send too many, and says why', () => {
+    const r = (
+      everyN: number,
+      everyUnit: FollowUpRepeat['every']['unit'],
+      forN: number,
+      forUnit: FollowUpRepeat['for']['unit'],
+    ): FollowUpRepeat => ({
+      every: { n: everyN, unit: everyUnit },
+      for: { n: forN, unit: forUnit },
+    });
+    expect(followUpRepeatProblem([r(6, 'months', 3, 'months')], 0)).toBe(
+      'Every 6 months for 3 months sends nothing. Make “for” 6 months or longer.',
+    );
+    expect(followUpRepeatProblem([r(6, 'years', 10, 'years')], 0)).toBe('Every 5 years at most.');
+    expect(followUpRepeatProblem([r(1, 'years', 21, 'years')], 0)).toBe('For 20 years at most.');
+    expect(followUpRepeatProblem([r(0, 'weeks', 1, 'years')], 0)).toBe(
+      'Use whole numbers, 1 or more.',
+    );
+    const many = [r(1, 'weeks', 2, 'years'), r(1, 'weeks', 1, 'years')];
+    expect(followUpRepeatProblem(many, 0)).toBeNull();
+    expect(followUpRepeatProblem(many, 1)).toMatch(/^That’s 156 follow-ups in these repeats/);
+    for (const repeats of [
+      [r(6, 'months', 3, 'months')],
+      [r(1, 'weeks', 21, 'years')],
+      many,
+      Array.from({ length: 6 }, () => r(1, 'months', 1, 'months')),
+      [{ every: { n: 1, unit: 'days' }, for: { n: 1, unit: 'years' } }],
+    ])
+      expect(
+        () => parseTeammateConfig({ version: TEAMMATE_CONFIG_VERSION, followUp: { repeats } }),
+        JSON.stringify(repeats),
+      ).toThrow(ZodError);
+    // The owner's own: monthly for 6 months, then every 6 months for 10 years. None is fine too.
+    expect(
+      parseTeammateConfig({
+        version: TEAMMATE_CONFIG_VERSION,
+        followUp: { repeats: [r(1, 'months', 6, 'months'), r(6, 'months', 10, 'years')] },
+      }).followUp.repeats,
+    ).toHaveLength(2);
+    expect(
+      parseTeammateConfig({ version: TEAMMATE_CONFIG_VERSION, followUp: { repeats: [] } }).followUp
+        .repeats,
+    ).toEqual([]);
   });
 
   it('says the ladder in plain words', () => {
@@ -306,7 +465,7 @@ describe('parse and upgrade', () => {
         { after: 2, unit: 'months' },
         { after: 1, unit: 'years' },
       ]),
-    ).toBe('1 minute, 20 minutes, then 1 hour, then weeks 2 and 3, then month 2, then year 1');
+    ).toBe('1 minute, 20 minutes, 1 hour, then weeks 2 and 3, then month 2, then year 1');
   });
 
   it('refuses a ladder that goes backwards, is empty, runs too long, or is too soon or too late', () => {
@@ -322,7 +481,6 @@ describe('parse and upgrade', () => {
       { ladder: [{ after: 0, unit: 'days' }] },
       { ladder: [{ after: 1.5, unit: 'days' }] },
       { ladder: [{ after: 1, unit: 'fortnights' }] },
-      { monthlyForMonths: 13 },
     ])
       expect(() => parseTeammateConfig({ version: 3, followUp }), JSON.stringify(followUp)).toThrow(
         ZodError,
@@ -686,7 +844,7 @@ describe('labels never gate a setting', () => {
           { after: 30, unit: 'minutes' },
           { after: 1, unit: 'weeks' },
         ],
-        monthlyForMonths: 0,
+        repeats: [],
       },
     },
     hours: { hours: { mode: 'custom', custom: [{ day: 6, start: '10:00', end: '14:00' }] } },

@@ -16,7 +16,7 @@ import {
   automationPatch,
   automationRows,
   DEFAULT_FOLLOW_UP_LADDER,
-  DEFAULT_FOLLOW_UP_MONTHLY,
+  DEFAULT_FOLLOW_UP_REPEATS,
   type AdjustPanel,
   type AttentionSettings,
   type AutomationEffect,
@@ -225,7 +225,7 @@ export function AutomationsSettings({
     return {
       enabled: f.enabled ?? true,
       ladder: f.ladder ?? DEFAULT_FOLLOW_UP_LADDER,
-      monthlyForMonths: f.monthlyForMonths ?? DEFAULT_FOLLOW_UP_MONTHLY,
+      repeats: f.repeats ?? DEFAULT_FOLLOW_UP_REPEATS,
     };
   };
   const env: PanelEnv = {
