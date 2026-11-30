@@ -776,6 +776,19 @@ export const SOCIALCONTENT_WORDS = {
         .join(' '),
     refusedToast: (n: number, why: string) =>
       `${n > 1 ? 'The posts weren’t written' : 'The post wasn’t written'}. ${why}`,
+    /**
+     * Post now, on the Calendar's posts and on Write a post's list of what it wrote (the owner, 30 Nov: "need a post
+     * now option on the posts in the content calendar especially after we use the write post feature"). A post that
+     * can't go yet says what it's missing in its place.
+     */
+    postNow: 'Post now',
+    postNowLabel: (title: string) => `Post “${title}” now`,
+    postAllNow: (n: number) => (n === 2 ? 'Post both now' : `Post all ${n} now`),
+    postNowHint: (n: number) =>
+      n > 1
+        ? 'Post now puts one up in a minute or two, from the computer that posts, without waiting for its day.'
+        : 'Post now puts it up in a minute or two, from the computer that posts, without waiting for its day.',
+    goingUp: 'Going up in a minute or two.',
     open: 'Open day',
     openHint: (network: string, time: string) => `${network} at ${time}`,
     writeFor: 'Write one',

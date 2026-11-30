@@ -19,7 +19,9 @@ import { addDays, fmtDateShort, localDateOf } from '@hfos/core';
 import {
   CALENDAR,
   POSTING_NETWORKS,
+  canPostNow,
   firstPlannedNetwork,
+  postNowNeeds,
   type PostingNetwork,
 } from '@hfos/core/addons/socialcontent/calendar';
 import {
@@ -45,6 +47,7 @@ import {
   planShown,
   postingLines,
 } from '@hfos/core/addons/socialcontent/words';
+import { writtenRow, type WrittenPost } from '@hfos/core/addons/socialcontent/written';
 import {
   CalendarCheck,
   CalendarPlus,
@@ -53,6 +56,7 @@ import {
   Loader2,
   PenLine,
   Plus,
+  Send,
   SquareCheck,
   Trash2,
 } from 'lucide-react';
@@ -71,6 +75,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { apiBrowser, unwrap } from '@/lib/api/client';
+import { errorMessage } from '@/lib/api/errors';
 import { workerPost } from '@/lib/api/worker';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
 import { cn } from '@/lib/utils';
@@ -109,8 +114,9 @@ export function CalendarPage({
   const [openId, setOpenId] = useState<string | null>(openPostId);
   const [fetched, setFetched] = useState<Content | null>(null);
   const [removing, setRemoving] = useState<Content | null>(null);
-  // Write a post's two questions are up (the owner, 14 Nov).
+  // Write a post's two questions are up (the owner, 14 Nov); then, for several posts, what it wrote (the owner, 30 Nov).
   const [asking, setAsking] = useState(false);
+  const [written, setWritten] = useState<WriteDone | null>(null);
   // Picking many posts, and which kind of post shows (the owner, 15 Nov).
   const [selecting, setSelecting] = useState(false);
   const [filter, setFilter] = useState<ShowFilter>('all');
@@ -263,17 +269,21 @@ export function CalendarPage({
     act(
       'write',
       () =>
-        workerPost<{ postId: string; postIds?: string[]; missed?: PostingNetwork[] }>(WRITE, {
+        workerPost<WriteDone>(WRITE, {
           workspaceId,
           input: { networks, ...(ask ? { ask } : {}) },
         }),
+      // Several posts are listed, each with Post now (the owner, 30 Nov); an older worker's answer is said instead.
       (out) =>
-        networks.length > 1
-          ? W.calendar.writtenMany(out.postIds?.length ?? 1, (out.missed ?? []).map(networkName))
-          : W.calendar.written,
+        networks.length === 1
+          ? W.calendar.written
+          : out.posts?.length
+            ? ''
+            : W.calendar.writtenMany(out.postIds?.length ?? 1, (out.missed ?? []).map(networkName)),
     ).then((out) => {
-      // One post opens; several show on their days.
+      // One post opens; several are listed, and show on their days.
       if (out?.postId && networks.length === 1) show(out.postId);
+      else if (out?.posts?.length) setWritten(out);
       return out;
     });
 
@@ -687,13 +697,218 @@ export function CalendarPage({
           onClose={() => setAsking(false)}
           onWrite={(networks, ask) =>
             void writeFor(networks, ask).then((out) => {
-              // Written, it opens; refused, the questions stay up to change.
+              // Written, it opens or is listed; refused, the questions stay up to change.
               if (out) setAsking(false);
             })
           }
         />
       ) : null}
+      {written ? (
+        <WrittenDialog
+          workspaceId={workspaceId}
+          answer={written}
+          timeZone={c.timeZone}
+          today={c.today}
+          postOf={(id) => byId.get(id)}
+          onOpen={(id) => {
+            setWritten(null);
+            show(id);
+          }}
+          onSee={(date) => {
+            setWritten(null);
+            go('week', date);
+          }}
+          onClose={() => setWritten(null)}
+        />
+      ) : null}
     </div>
+  );
+}
+
+/** What Write a post answers: the posts written (an older worker gives only their ids) and the networks missed. */
+interface WriteDone {
+  readonly postId: string;
+  readonly postIds?: readonly string[];
+  readonly missed?: readonly PostingNetwork[];
+  readonly posts?: readonly WrittenPost[];
+}
+
+const TONES = {
+  good: 'text-success-text',
+  bad: 'text-danger-text',
+  warn: 'text-warning-text',
+} as const;
+
+/**
+ * What Write a post wrote, when it wrote several (the owner, 30 Nov: "need a post now option on the posts in the
+ * content calendar especially after we use the write post feature"): each post, on which day and time, which need the
+ * person's own photo, and Post now on each, with Post all now for two or more that can go. One waiting for the
+ * person's photo has none until the photo's on it; one that can't go yet says what it's missing; one asked for says
+ * it's going up, or why it couldn't. See them on the Calendar shows the week they're in.
+ */
+function WrittenDialog({
+  workspaceId,
+  answer,
+  timeZone,
+  today,
+  postOf,
+  onOpen,
+  onSee,
+  onClose,
+}: {
+  workspaceId: string;
+  answer: WriteDone;
+  timeZone: string;
+  today: string;
+  /** A written post as the Calendar has it now, when it's on the days shown. */
+  postOf: (postId: string) => Content | undefined;
+  onOpen: (postId: string) => void;
+  onSee: (date: string) => void;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const [sending, setSending] = useState<ReadonlySet<string>>(new Set());
+  const [sent, setSent] = useState<ReadonlyMap<string, string | null>>(new Map());
+  const posts = answer.posts ?? [];
+  const n = posts.length;
+  const dates = [
+    ...new Set(
+      posts.flatMap((p) => (p.postAt ? [localDateOf(Date.parse(p.postAt), timeZone)] : [])),
+    ),
+  ].sort();
+  const own = posts.filter((p) => p.ownPhoto).length;
+  const missed = answer.missed ?? [];
+  const rows = posts.map((p) => writtenRow(p, postOf(p.postId), { sending, sent }));
+  const canGo = rows.filter((r) => r.go === 'ready').map((r) => r.postId);
+  // One at a time, each answered on its own row, then the page drawn again.
+  const postSome = async (ids: readonly string[]) => {
+    setSending((was) => new Set([...was, ...ids]));
+    const out = new Map<string, string | null>();
+    for (const postId of ids) {
+      try {
+        await apiBrowser()
+          .POST('/v1/commands/socialcontent.content.post_now', { body: { workspaceId, postId } })
+          .then(unwrap);
+        out.set(postId, null);
+      } catch (e) {
+        out.set(postId, errorMessage(e));
+      }
+    }
+    setSent((was) => new Map([...was, ...out]));
+    setSending((was) => new Set([...was].filter((id) => !ids.includes(id))));
+    router.refresh();
+  };
+  return (
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
+      <DialogContent title={W.calendar.writtenTitle(n)}>
+        <div data-testid="socialcontent-write-written">
+          <p
+            className="mt-1 text-[13.5px] text-text-2"
+            data-testid="socialcontent-write-written-where"
+          >
+            {[
+              dates.length
+                ? W.calendar.writtenWhere(
+                    n,
+                    dates.map((d) => dayShown(d, today)),
+                  )
+                : W.calendar.writtenNoDay(n),
+              own ? W.calendar.ownPhotoHint(own, n) : null,
+              rows.some((r) => r.go !== 'none') ? W.calendar.postNowHint(n) : null,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          </p>
+          <ul className="mt-4 divide-y divide-border overflow-hidden rounded-card border border-border">
+            {posts.map((p, i) => {
+              const r = rows[i]!;
+              return (
+                <li
+                  key={p.postId}
+                  className="flex items-start gap-3 px-4 py-3"
+                  data-testid={`socialcontent-written-${p.postId}`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onOpen(p.postId)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-text-3">
+                      <span>
+                        {[
+                          networkName(p.network),
+                          p.postAt ? timeIn(p.postAt, timeZone, true) : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                      {r.photo ? <Badge variant="pending">{W.calendar.ownPhoto}</Badge> : null}
+                    </span>
+                    <span className="mt-0.5 block text-[14px] font-medium text-text hover:underline">
+                      {p.title}
+                    </span>
+                    {r.line ? (
+                      <span
+                        className={cn('mt-1 block text-[12.5px]', TONES[r.line.tone])}
+                        data-testid={`socialcontent-written-${p.postId}-line`}
+                      >
+                        {r.line.text}
+                      </span>
+                    ) : null}
+                  </button>
+                  {r.go === 'ready' || r.go === 'sending' || r.go === 'blocked' ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      loading={r.go === 'sending'}
+                      disabled={r.go !== 'ready'}
+                      onClick={() => void postSome([p.postId])}
+                      aria-label={W.calendar.postNowLabel(p.title)}
+                      data-testid={`socialcontent-written-${p.postId}-now`}
+                    >
+                      <Send className="h-3.5 w-3.5" aria-hidden />
+                      {W.calendar.postNow}
+                    </Button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          {missed.length ? (
+            <p
+              className="mt-3 text-[13px] text-warning-text"
+              data-testid="socialcontent-write-missed"
+            >
+              {W.calendar.writtenMissed(missed.map(networkName))}
+            </p>
+          ) : null}
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" onClick={onClose} data-testid="socialcontent-write-done">
+              {W.calendar.writeDone}
+            </Button>
+            {dates.length ? (
+              <Button
+                variant={canGo.length > 1 ? 'secondary' : 'primary'}
+                onClick={() => onSee(dates[0]!)}
+                data-testid="socialcontent-write-see"
+              >
+                <CalendarCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
+                {W.calendar.seeWritten(n)}
+              </Button>
+            ) : null}
+            {canGo.length > 1 ? (
+              <Button
+                onClick={() => void postSome(canGo)}
+                data-testid="socialcontent-write-post-all"
+              >
+                <Send className="h-3.5 w-3.5" aria-hidden />
+                {W.calendar.postAllNow(canGo.length)}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -824,6 +1039,61 @@ function WritePostDialog({
   );
 }
 
+/**
+ * Post now under a post waiting to go up, a draft or an OK'd one (the owner, 30 Nov). One that can't go yet keeps it
+ * greyed, with what it's missing beside it: a draft's row already says that, and a picture being made shows as being
+ * made, so only an OK'd one that lost something since says it here.
+ */
+function PostNow({
+  workspaceId,
+  post: p,
+  className,
+}: {
+  workspaceId: string;
+  post: Content;
+  className?: string;
+}) {
+  const { busy, act } = useAct();
+  if (!canPostNow(p)) return null;
+  const needs = postNowNeeds(p);
+  const making = p.pictureState === 'waiting' || p.pictureState === 'making';
+  return (
+    <div className={className}>
+      {needs && p.state !== 'draft' && !making ? (
+        <p
+          className="mb-2 text-[12.5px] text-warning-text"
+          data-testid={`socialcontent-post-${p.id}-now-needs`}
+        >
+          {needs}
+        </p>
+      ) : null}
+      <Button
+        size="sm"
+        variant="secondary"
+        loading={busy === 'now'}
+        disabled={needs !== null}
+        onClick={() =>
+          void act(
+            'now',
+            () =>
+              apiBrowser()
+                .POST('/v1/commands/socialcontent.content.post_now', {
+                  body: { workspaceId, postId: p.id },
+                })
+                .then(unwrap),
+            W.post.postNowAsked,
+          )
+        }
+        aria-label={W.calendar.postNowLabel(p.title)}
+        data-testid={`socialcontent-post-${p.id}-now`}
+      >
+        <Send className="h-3.5 w-3.5" aria-hidden />
+        {W.calendar.postNow}
+      </Button>
+    </div>
+  );
+}
+
 function PostRow({
   workspaceId,
   post: p,
@@ -912,6 +1182,10 @@ function PostRow({
             ) : null}
           </div>
         </button>
+        {/* A post waiting to go up: Post now (the owner, 30 Nov). */}
+        {pick ? null : (
+          <PostNow workspaceId={workspaceId} post={p} className="-mt-1 px-4 pb-3 pl-[76px]" />
+        )}
         {/* A post that didn't post: Try again, Check if it posted, Mark as posted (the owner, 15 Nov). */}
         {pick ? null : (
           <DidntPost

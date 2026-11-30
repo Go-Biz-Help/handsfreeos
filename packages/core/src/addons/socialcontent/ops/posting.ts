@@ -31,6 +31,7 @@ import {
   placesFor,
   placesLeft,
   POSTING,
+  postNowNeeds,
   postText,
   redoTimes,
   stillNeeds,
@@ -360,20 +361,26 @@ export const contentPostNow = defineAddonCommand(socialcontentAddon, {
     const s = await settingsOf(ctx);
     const [shown] = await contentOut(ctx, [c]);
     const at = changeMoment(ctx.meta);
-    const needs = stillNeeds({
-      network: c.network,
+    // A picture still being made says so, rather than that it has none (the owner, 30 Nov).
+    const needs = postNowNeeds({
       format: c.format,
-      words: c.words,
-      hashtags: c.hashtags,
-      chain: c.chain ?? [],
-      slides: Array.isArray(c.slides) ? c.slides : [],
-      fileIds: shown!.pictures.map((p) => p.fileId),
-      videos: shown!.pictures.filter((p) => p.mimeType?.startsWith('video/')).length,
-      postAt: at,
-      facebookWhere: c.facebookWhere,
-      facebookPage: s.facebookPage,
-      linkPlace: c.linkPlace,
-      link: s.link,
+      pictureState: c.pictureState,
+      pictures: shown!.pictures,
+      stillNeeds: stillNeeds({
+        network: c.network,
+        format: c.format,
+        words: c.words,
+        hashtags: c.hashtags,
+        chain: c.chain ?? [],
+        slides: Array.isArray(c.slides) ? c.slides : [],
+        fileIds: shown!.pictures.map((p) => p.fileId),
+        videos: shown!.pictures.filter((p) => p.mimeType?.startsWith('video/')).length,
+        postAt: at,
+        facebookWhere: c.facebookWhere,
+        facebookPage: s.facebookPage,
+        linkPlace: c.linkPlace,
+        link: s.link,
+      }),
     });
     if (needs) throw HfosError.rule('socialcontent_post_not_ready', 409, needs);
     await ctx.tx

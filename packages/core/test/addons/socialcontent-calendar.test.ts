@@ -9,6 +9,7 @@ import {
   AI_FORMATS,
   CALENDAR,
   DEFAULT_PLAN,
+  canPostNow,
   canRedo,
   chainFor,
   firstPlannedNetwork,
@@ -17,6 +18,7 @@ import {
   placesLeft,
   planOf,
   POSTING,
+  postNowNeeds,
   postsAWeek,
   SHORT_POSTS,
   postText,
@@ -179,6 +181,42 @@ describe('what a post still needs', () => {
           sizeBytes: ATTACHMENT_MAX_BYTES,
         }).success,
       ).toBe(true);
+  });
+
+  it('asks for a day last, so a post with no day says nothing else is missing', () => {
+    expect(stillNeeds({ ...ready, postAt: null, fileIds: [] })).toMatch(/no picture/);
+    expect(stillNeeds({ ...ready, network: 'facebook', postAt: null, facebookWhere: [] })).toMatch(
+      /where on Facebook/,
+    );
+  });
+
+  it('puts a waiting post up now, saying what stops it instead of failing (the owner, 30 Nov)', () => {
+    expect(canPostNow({ state: 'draft', network: 'instagram' })).toBe(true);
+    expect(canPostNow({ state: 'ready', network: 'x' })).toBe(true);
+    // Hidden, skipped, gone up, going up, didn't post (that's Try again), or a network it doesn't post on.
+    expect(canPostNow({ state: 'draft', network: 'instagram', hidden: true })).toBe(false);
+    for (const state of ['skipped', 'posted', 'posting', 'failed'] as const)
+      expect(canPostNow({ state, network: 'instagram' })).toBe(false);
+    expect(canPostNow({ state: 'draft', network: 'tiktok' })).toBe(false);
+
+    const post = { format: 'photo' as const, pictureState: 'made' as const, pictures: [{}] };
+    expect(postNowNeeds({ ...post, stillNeeds: null })).toBeNull();
+    // Now is its day.
+    expect(
+      postNowNeeds({ ...post, stillNeeds: stillNeeds({ ...ready, postAt: null }) }),
+    ).toBeNull();
+    expect(postNowNeeds({ ...post, stillNeeds: stillNeeds({ ...ready, fileIds: [] }) })).toMatch(
+      /no picture yet\. Make one, or add your own photo/,
+    );
+    // A picture still being made says so, not that it has none.
+    expect(
+      postNowNeeds({
+        ...post,
+        pictures: [],
+        pictureState: 'making',
+        stillNeeds: stillNeeds({ ...ready, fileIds: [] }),
+      }),
+    ).toBe('Its picture is still being made. Post it once it’s done, in a minute or two.');
   });
 
   it('asks where on Facebook, and for the Page’s link before posting to the Page', () => {

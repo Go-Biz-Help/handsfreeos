@@ -214,7 +214,7 @@ Part 8 (decisions 13 to 20). The business's own posts, written by the AI from th
   (`missed`) while the others are kept. AI on its own is planned the way Fill the calendar plans each post
   (`planWrites` for one place): the kind the weekly mix needs next, a waiting idea of that kind or the next line from
   the lists, and the next look, so it's the same for every network picked. On the web, one post opens once
-  written; several show on their days. The answer also lists each post written (`posts`: its network, title,
+  written; several are listed in a window, as on the phone's sheet below. The answer also lists each post written (`posts`: its network, title,
   `postAt`, and `ownPhoto` when it waits for the person's own photo, so no picture is made for it).
 - **The phone's Write a post sheet says how it went** (the owner, 30 Nov: they pressed Write post, saw nothing, and
   pressed it again, writing 8 posts on one day). Pressed, the sheet stays up: Writing N posts… with a spinner and
@@ -222,6 +222,12 @@ Part 8 (decisions 13 to 20). The business's own posts, written by the AI from th
   says which day they're on, offers Try again for any network the AI missed, and See them on the Calendar opens
   their week. Refused, it says why, with Try again and the choices kept. Closed while it writes, the writing carries
   on, the Calendar's Write a post button spins (still pressable, to see how it goes) and a message says how it went.
+- **Post now on what Write a post wrote** (the owner, 30 Nov: "need a post now option on the posts in the content
+  calendar especialy after we use the write post feature"): on the phone's sheet and the web's window, each post has
+  **Post now**, and two or more that can go have **Post all N now**, each answered on its own row (Going up in a
+  minute or two, Posted, or the refusal's words). One waiting for the person's own photo has none until the photo's on
+  it; one that can't go yet is greyed with what it's missing. Both screens decide this alike, from `writtenRow` in
+  `written.ts`, reading the post as the Calendar has it now.
 - **Fill on its own** (the owner, 11 Nov): a switch on the Calendar (web and phone) and in Settings → Posting, on
   until an owner or admin turns it off (`settings.auto_fill`, from `20261027025800_socialcontent_auto_fill.sql`).
   Off, a fill under way stops before its next post, the weekly top-up writes nothing and isn't queued again, and
@@ -595,9 +601,13 @@ Instagram from 0.133.0, Threads and X from 0.138.0. The post's sheet offers **Co
 - **Never twice:** once Post is pressed in a place it's never pressed there again on its own. One taken that hasn't
   said how it went within 20 minutes is marked as didn't post ("it may have gone up"), never retried. One still
   waiting a day past its time (the computer was off) is marked as didn't post too.
-- **Post it now** (`socialcontent.content.post_now`, risk 2: the Assistant asks first) puts an OK'd post up now: its
-  time becomes now, and it counts as the OK. On a post that didn't post the same command is **Try again** (see
-  "Picking many posts"). Places it already went up in are left out.
+- **Post it now** (`socialcontent.content.post_now`, risk 2: the Assistant asks first) puts a draft or an OK'd post up
+  now: its time becomes now, and it counts as the OK. On a post that didn't post the same command is **Try again** (see
+  "Picking many posts"). Places it already went up in are left out. Since the owner's ask of 30 Nov it's on the
+  Calendar too, as **Post now** under every post waiting to go up (`canPostNow`: a draft or OK'd one, not hidden, on a
+  network the extension posts on), and beside OK it on a draft's own screen. A post that can't go is greyed, saying
+  what it's missing rather than failing (`postNowNeeds`: its picture still being made, or `stillNeeds` but for a day,
+  since now is its day; `stillNeeds` asks for a day last so that works). The command refuses in the same words.
 - **Redo posts** (the owner, 15 Nov, after Instagram posts went up cut square): on the Calendar, on the web and the
   phone, **Select**, pick posts that went up or didn't go up (`canRedo`), then **Redo** on the bar
   (`socialcontent.content.redo`, risk 2: the Assistant asks first; no cap since the owner's second design, sent 500 at

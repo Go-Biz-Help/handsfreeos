@@ -2,7 +2,9 @@ import { addDays, fmtDateShort, holds, localDateOf } from '@hfos/core';
 import {
   CALENDAR,
   POSTING_NETWORKS,
+  canPostNow,
   firstPlannedNetwork,
+  postNowNeeds,
   type PostingNetwork,
 } from '@hfos/core/addons/socialcontent/calendar';
 import {
@@ -34,10 +36,11 @@ import {
   postingLines,
   timeShown,
 } from '@hfos/core/addons/socialcontent/words';
+import { writtenRow, type WrittenPost } from '@hfos/core/addons/socialcontent/written';
 import * as React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
-import { change } from '@/changes';
+import { ChangeError, change } from '@/changes';
 import {
   CalendarCheck,
   CalendarPlus,
@@ -47,6 +50,7 @@ import {
   CircleAlert,
   CircleCheck,
   PenLine,
+  Send,
   SquareCheck,
 } from '@/components/icons';
 import { Screen } from '@/components/shell/screen';
@@ -117,13 +121,7 @@ const REWRITE_MANY = '/v1/addons/socialcontent/actions/socialcontent.content.rew
 const LOOK_KEY = 'socialcontent.calendar.look';
 
 /** One post Write a post wrote: where it went, and whether it waits for the person's own photo. */
-export interface WrittenOne {
-  readonly postId: string;
-  readonly network: PostingNetwork;
-  readonly title: string;
-  readonly postAt: string | null;
-  readonly ownPhoto: boolean;
-}
+export type WrittenOne = WrittenPost;
 
 /** What Write a post answers: the posts written (an older worker gives only their ids) and the networks missed. */
 export interface WriteAnswer {
@@ -193,6 +191,15 @@ export function CalendarScreen() {
   // Deleting a post is archiving its record: owners and admins (records.archive).
   const canRemove = holds(useGrants(), 'records.archive');
   const open = (postId: string) => openSocialcontent(ws, 'calendar', `post=${postId}`);
+  // Post now (the owner, 30 Nov): null when it's asked for, or the refusal's own words.
+  const postNow = async (postId: string): Promise<string | null> => {
+    try {
+      await change('socialcontent.content.post_now', { workspaceId: ws, postId });
+      return null;
+    } catch (e) {
+      return e instanceof ChangeError ? e.message : errorMessage(e);
+    }
+  };
 
   const sendTurn = async (
     kind: PickAct,
@@ -358,6 +365,21 @@ export function CalendarScreen() {
       }
       onLookOne={(postId) => void send('look', [postId], null, `look:${postId}`)}
       onMarkOne={(postId, link) => send('mark', [postId], link, `mark:${postId}`)}
+      onPostNow={(postId) =>
+        void act(
+          `now:${postId}`,
+          async () =>
+            (await change('socialcontent.content.post_now', { workspaceId: ws, postId })).output,
+          W.post.postNowAsked,
+        )
+      }
+      onPostWritten={async (postIds) => {
+        // One at a time, then the Calendar asked again once.
+        const out = new Map<string, string | null>();
+        for (const id of postIds) out.set(id, await postNow(id));
+        answer.reload();
+        return out;
+      }}
     />
   );
 }
@@ -384,6 +406,8 @@ export function CalendarBody({
   onTryAgain,
   onLookOne,
   onMarkOne,
+  onPostNow,
+  onPostWritten,
 }: {
   data: CalendarView | null;
   error: string | null;
@@ -419,6 +443,12 @@ export function CalendarBody({
   onTryAgain: (postId: string) => void;
   onLookOne: (postId: string) => void;
   onMarkOne: (postId: string, link: string | null) => unknown;
+  /** Post now on a post waiting to go up: a draft or an OK'd one (the owner, 30 Nov). */
+  onPostNow: (postId: string) => void;
+  /**
+   * Post now on what Write a post wrote, one or all: for each post, null when it's asked for, or why it can't go.
+   */
+  onPostWritten: (postIds: readonly string[]) => Promise<ReadonlyMap<string, string | null>>;
 }) {
   // Write a post's two questions are up (the owner, 14 Nov).
   const [asking, setAsking] = React.useState(false);
@@ -539,6 +569,7 @@ export function CalendarBody({
       onTryAgain={() => onTryAgain(p.id)}
       onLook={() => onLookOne(p.id)}
       onMark={(link) => onMarkOne(p.id, link)}
+      onPostNow={() => onPostNow(p.id)}
     />
   );
   // An open place: a tap anywhere on it writes its post (the owner, 15 Nov).
@@ -673,6 +704,8 @@ export function CalendarBody({
           onWrite={onWriteFor}
           onOpenPost={onOpen}
           onSee={(date) => onGo('week', date)}
+          postOf={(id) => byId.get(id)}
+          onPostNow={onPostWritten}
         />
 
         {selecting ? null : (
@@ -962,6 +995,13 @@ type WriteStage =
       readonly why: string;
     };
 
+/** A written post's line, in its tone. */
+const TONES = {
+  good: 'text-success-text',
+  bad: 'text-danger-text',
+  warn: 'text-warning-text',
+} as const;
+
 /** The days its posts went on, in order, in the business's zone. */
 function writtenDates(answer: WriteAnswer, timeZone: string): string[] {
   const dates = (answer.posts ?? []).flatMap((p) =>
@@ -997,6 +1037,10 @@ function writtenToastOf(answer: WriteAnswer, timeZone: string, today: string): s
  * which need the person's own photo, any network the AI missed with Try again, and See them on the Calendar, which
  * shows the week they're in; or, refused, why, with Try again and the choices kept. Closed while it writes, the writing
  * carries on, the Calendar's button spins, and a message says how it went.
+ *
+ * Each post written has Post now, and two or more that can go have Post all now (the owner, 30 Nov). One waiting for
+ * the person's own photo has none until the photo's on it; one that can't go yet says what it's missing; one asked
+ * for says it's going up, or why it couldn't.
  */
 function WriteSheet({
   open,
@@ -1008,6 +1052,8 @@ function WriteSheet({
   onWrite,
   onOpenPost,
   onSee,
+  postOf,
+  onPostNow,
 }: {
   open: boolean;
   plan: CalendarView['plan'];
@@ -1018,6 +1064,10 @@ function WriteSheet({
   onWrite: (networks: readonly PostingNetwork[], ask: string | null) => Promise<WriteOutcome>;
   onOpenPost: (postId: string) => void;
   onSee: (date: string) => void;
+  /** A written post as the Calendar has it now, when it's on the days shown. */
+  postOf: (postId: string) => Content | undefined;
+  /** Post now on some of them: for each, null when it's asked for, or why it can't go. */
+  onPostNow: (postIds: readonly string[]) => Promise<ReadonlyMap<string, string | null>>;
 }) {
   const colors = useColors();
   // Null until one is pressed: the first network with posts in the plan.
@@ -1025,6 +1075,9 @@ function WriteSheet({
   const [how, setHow] = React.useState<'auto' | 'mine'>('auto');
   const [about, setAbout] = React.useState('');
   const [stage, setStage] = React.useState<WriteStage>({ kind: 'ask' });
+  // Post now on what it wrote: each post pressed, and how it went (null: going up; words: why not).
+  const [sending, setSending] = React.useState<ReadonlySet<string>>(new Set());
+  const [sent, setSent] = React.useState<ReadonlyMap<string, string | null>>(new Map());
   // Whether the sheet is up as the answer comes; what to do once it's gone (opening a post waits for that).
   const up = React.useRef(open);
   up.current = open;
@@ -1039,7 +1092,19 @@ function WriteSheet({
         ? picked.filter((x) => x !== n)
         : POSTING_NETWORKS.filter((x) => x === n || picked.includes(x)),
     );
+  const startOver = () => {
+    setSending(new Set());
+    setSent(new Map());
+  };
+  const postSome = (ids: readonly string[]) => {
+    setSending((was) => new Set([...was, ...ids]));
+    void onPostNow(ids).then((out) => {
+      setSent((was) => new Map([...was, ...out]));
+      setSending((was) => new Set([...was].filter((id) => !ids.includes(id))));
+    });
+  };
   const write = (list: readonly PostingNetwork[], ask: string | null) => {
+    startOver();
     setStage({ kind: 'writing', networks: list });
     void onWrite(list, ask).then((o) => {
       // Written, the choices start over; refused, they stay for another go.
@@ -1064,7 +1129,10 @@ function WriteSheet({
   };
   // Closing a finished sheet starts it over once it's gone; closing it while it writes keeps the writing in view.
   const closed = () => {
-    if (stage.kind === 'written' || stage.kind === 'refused') setStage({ kind: 'ask' });
+    if (stage.kind === 'written' || stage.kind === 'refused') {
+      setStage({ kind: 'ask' });
+      startOver();
+    }
     const next = after.current;
     after.current = null;
     next?.();
@@ -1103,6 +1171,8 @@ function WriteSheet({
     const dates = writtenDates(answer, timeZone);
     const own = posts.filter((p) => p.ownPhoto).length;
     const missed = answer.missed ?? [];
+    const rows = posts.map((p) => writtenRow(p, postOf(p.postId), { sending, sent }));
+    const canGo = rows.filter((r) => r.go === 'ready').map((r) => r.postId);
     content = (
       <View className="mt-4 gap-4" testID="socialcontent-write-written">
         <View className="flex-row items-center gap-3">
@@ -1127,36 +1197,67 @@ function WriteSheet({
                   dates.map((d) => dayShown(d, today)),
                 ),
             own ? W.calendar.ownPhotoHint(own, n) : null,
+            rows.some((r) => r.go !== 'none') ? W.calendar.postNowHint(n) : null,
           ]
             .filter(Boolean)
             .join(' ')}
         </Text>
         {posts.length ? (
           <View className="overflow-hidden rounded-card border border-border">
-            {posts.map((p, i) => (
-              <Pressable
-                key={p.postId}
-                role="button"
-                onPress={() => closeThen(() => onOpenPost(p.postId))}
-                className={cn(
-                  'gap-1 px-3.5 py-3 active:bg-card-2',
-                  i > 0 && 'border-t border-border',
-                )}
-                testID={`socialcontent-written-${p.postId}`}
-              >
-                <View className="flex-row items-center gap-2">
-                  <Text className="flex-1 text-[12.5px] text-text-3" numberOfLines={1}>
-                    {[networkName(p.network), p.postAt ? timeShown(p.postAt, timeZone, true) : null]
-                      .filter(Boolean)
-                      .join(' · ')}
+            {posts.map((p, i) => {
+              const r = rows[i]!;
+              return (
+                <Pressable
+                  key={p.postId}
+                  role="button"
+                  onPress={() => closeThen(() => onOpenPost(p.postId))}
+                  className={cn(
+                    'gap-1 px-3.5 py-3 active:bg-card-2',
+                    i > 0 && 'border-t border-border',
+                  )}
+                  testID={`socialcontent-written-${p.postId}`}
+                >
+                  <View className="flex-row items-center gap-2">
+                    <Text className="flex-1 text-[12.5px] text-text-3" numberOfLines={1}>
+                      {[
+                        networkName(p.network),
+                        p.postAt ? timeShown(p.postAt, timeZone, true) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                    {r.photo ? <Badge variant="pending">{W.calendar.ownPhoto}</Badge> : null}
+                  </View>
+                  <Text className="text-[14.5px] font-medium" numberOfLines={2}>
+                    {p.title}
                   </Text>
-                  {p.ownPhoto ? <Badge variant="pending">{W.calendar.ownPhoto}</Badge> : null}
-                </View>
-                <Text className="text-[14.5px] font-medium" numberOfLines={2}>
-                  {p.title}
-                </Text>
-              </Pressable>
-            ))}
+                  {r.line ? (
+                    <Text
+                      className={cn('text-[12.5px] leading-[17px]', TONES[r.line.tone])}
+                      testID={`socialcontent-written-${p.postId}-line`}
+                    >
+                      {r.line.text}
+                    </Text>
+                  ) : null}
+                  {r.go === 'ready' || r.go === 'sending' || r.go === 'blocked' ? (
+                    <View className="mt-1 flex-row">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon={Send}
+                        loading={r.go === 'sending'}
+                        disabled={!online || r.go !== 'ready'}
+                        onPress={() => postSome([p.postId])}
+                        accessibilityLabel={W.calendar.postNowLabel(p.title)}
+                        testID={`socialcontent-written-${p.postId}-now`}
+                      >
+                        {W.calendar.postNow}
+                      </Button>
+                    </View>
+                  ) : null}
+                </Pressable>
+              );
+            })}
           </View>
         ) : null}
         {missed.length ? (
@@ -1175,8 +1276,19 @@ function WriteSheet({
           </View>
         ) : null}
         <View className="gap-2">
+          {canGo.length > 1 ? (
+            <Button
+              icon={Send}
+              disabled={!online}
+              onPress={() => postSome(canGo)}
+              testID="socialcontent-write-post-all"
+            >
+              {W.calendar.postAllNow(canGo.length)}
+            </Button>
+          ) : null}
           {dates.length ? (
             <Button
+              variant={canGo.length > 1 ? 'secondary' : 'primary'}
               icon={CalendarCheck}
               onPress={() => {
                 onSee(dates[0]!);
@@ -1310,7 +1422,8 @@ function WriteSheet({
 
 /**
  * One post on the Calendar: its picture, network, time, format and state, title and first line; while picking, its
- * tick beside it; a post that didn't post, with Try again, Check if it posted and Mark as posted under it.
+ * tick beside it; one waiting to go up, with Post now under it; one that didn't post, with Try again, Check if it
+ * posted and Mark as posted under it.
  */
 function PostRow({
   post: p,
@@ -1323,6 +1436,7 @@ function PostRow({
   onTryAgain,
   onLook,
   onMark,
+  onPostNow,
 }: {
   post: Content;
   timeZone: string;
@@ -1334,10 +1448,12 @@ function PostRow({
   onTryAgain: () => void;
   onLook: () => void;
   onMark: (link: string | null) => unknown;
+  onPostNow: () => void;
 }) {
   const shown = (
     <View className="gap-2">
       <PostRowBody post={p} timeZone={timeZone} picked={tick?.checked ?? false} onOpen={onOpen} />
+      {tick ? null : <PostNow post={p} online={online} busy={busy} onPostNow={onPostNow} />}
       {tick ? null : (
         <DidntPost
           post={p}
@@ -1362,6 +1478,52 @@ function PostRow({
         testID={`socialcontent-post-${p.id}-pick`}
       />
       <View className="min-w-0 flex-1">{shown}</View>
+    </View>
+  );
+}
+
+/**
+ * Post now under a post waiting to go up, a draft or an OK'd one (the owner, 30 Nov). One that can't go yet keeps it
+ * greyed, with what it's missing beside it: a draft's row already says that, and a picture being made shows as being
+ * made, so only an OK'd one that lost something since says it here.
+ */
+function PostNow({
+  post: p,
+  online,
+  busy,
+  onPostNow,
+}: {
+  post: Content;
+  online: boolean;
+  busy: string | null;
+  onPostNow: () => void;
+}) {
+  if (!canPostNow(p)) return null;
+  const needs = postNowNeeds(p);
+  const making = p.pictureState === 'waiting' || p.pictureState === 'making';
+  const key = `now:${p.id}`;
+  return (
+    <View className="items-start gap-2">
+      {needs && p.state !== 'draft' && !making ? (
+        <Text
+          className="text-[12.5px] leading-[17px] text-warning-text"
+          testID={`socialcontent-post-${p.id}-now-needs`}
+        >
+          {needs}
+        </Text>
+      ) : null}
+      <Button
+        size="sm"
+        variant="secondary"
+        icon={Send}
+        loading={busy === key}
+        disabled={!online || needs !== null || (busy !== null && busy !== key)}
+        onPress={onPostNow}
+        accessibilityLabel={W.calendar.postNowLabel(p.title)}
+        testID={`socialcontent-post-${p.id}-now`}
+      >
+        {W.calendar.postNow}
+      </Button>
     </View>
   );
 }
