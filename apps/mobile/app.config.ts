@@ -4,9 +4,11 @@ import { join } from 'node:path';
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 import {
   AndroidConfig,
+  IOSConfig,
   withAndroidManifest,
   withAppBuildGradle,
   withDangerousMod,
+  withFinalizedMod,
   type ConfigPlugin,
 } from 'expo/config-plugins';
 
@@ -200,13 +202,48 @@ const withOneAudioSwitch: ConfigPlugin = (config) =>
  */
 const GOOGLE_SERVICES = './google-services.json';
 
+/**
+ * The iPhone extensions (apps/mobile/targets: the keyboard and the widgets) get `PODS_ROOT` of their own, so they link
+ * on EAS. EAS's Macs set USE_CCACHE=1, so `pod install` points the compiler and the linker of every target in the
+ * project at `$(REACT_NATIVE_PATH)/scripts/xcode/ccache-clang.sh`, and REACT_NATIVE_PATH is `${PODS_ROOT}/../../..`.
+ * Only targets that use CocoaPods have PODS_ROOT, and the extensions don't, so for them the path began at `/..` and
+ * the first 1.0.1 build failed at the widgets' link step with "unable to spawn process … ccache-clang.sh". This is
+ * the folder CocoaPods gives the app (`${SRCROOT}/Pods`), so ccache stays on for every target.
+ *
+ * It runs as the last change prebuild makes, because @bacons/apple-targets adds the extension targets in a change of
+ * its own that comes after Expo's usual Xcode one. `.github/workflows/ios-targets.yml` builds the extensions the way
+ * EAS does (pods installed, ccache on), so a pull request finds this kind of thing before a store build does.
+ */
+const APP_EXTENSION = '"com.apple.product-type.app-extension"';
+const withPodsRootForExtensions: ConfigPlugin = (config) =>
+  withFinalizedMod(config, [
+    'ios',
+    async (mod) => {
+      const { Target, XcodeUtils } = IOSConfig;
+      const project = XcodeUtils.getPbxproj(mod.modRequest.projectRoot);
+      for (const [, target] of Target.getNativeTargets(project)) {
+        if (target.productType !== APP_EXTENSION) continue;
+        for (const [, configuration] of XcodeUtils.getBuildConfigurationsForListId(
+          project,
+          target.buildConfigurationList,
+        )) {
+          configuration.buildSettings.PODS_ROOT = '"${SRCROOT}/Pods"';
+        }
+      }
+      writeFileSync(project.filepath, project.writeSync());
+      return mod;
+    },
+  ]);
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const expo = config as ExpoConfig;
   if (existsSync(join(__dirname, GOOGLE_SERVICES)))
     expo.android = { ...expo.android, googleServicesFile: GOOGLE_SERVICES };
-  const base = withOneAudioSwitch(
-    withOneFirebaseReceiver(
-      withNoScreenShareService(withOnlyThePermissionsWeUse(withNoBackups(expo))),
+  const base = withPodsRootForExtensions(
+    withOneAudioSwitch(
+      withOneFirebaseReceiver(
+        withNoScreenShareService(withOnlyThePermissionsWeUse(withNoBackups(expo))),
+      ),
     ),
   );
   return process.env.EXPO_PUBLIC_E2E === '1' ? withPlainHttpForTests(base) : base;
