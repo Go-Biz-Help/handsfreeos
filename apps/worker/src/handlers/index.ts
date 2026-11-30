@@ -48,6 +48,7 @@ import {
   onSeriesConfirm,
 } from './appointment-messages';
 import { onJobStatusChanged } from '../booking/job-texts';
+import { onSwitchedOver } from '../migrations/stop-old-bill';
 import {
   onVideoCallAiChanged,
   onVideoCallAttendeeVideoChanged,
@@ -135,6 +136,7 @@ import {
   onPlanCardRemoved,
 } from '../founding/billing';
 import { addonBillingHandlers, addonGiftHandlers } from '../founding/addon-billing';
+import { onPlanChangedByStaff } from '../founding/staff-changes';
 import { onBusinessCreated } from '../opinly';
 import { onPlanCardRequested, onPlanChanged } from '../money/subscriptions';
 import { onBridgeCancelled, onBridgeRequested, onVerificationRequested } from '../telephony/cell';
@@ -381,6 +383,9 @@ const ownTeammateAndWorkflows: HandlerMap = withWorkflows(
       'billing.pay_day_change_requested': onPayDayChangeRequested,
       'billing.card_removed': onPlanCardRemoved,
       'platform.plan_more_time_answered': onMoreTimeAnswered,
+      // Staff changed the plan from Admin (20261027037800): a moved trial gets its reminder again, and the owners and
+      // admins are emailed when staff ticked it (founding/staff-changes.ts).
+      'platform.plan_changed': onPlanChangedByStaff,
       // Paid add-ons (20261027028500): the first charge when a trial is used up, the owners and admins told of a
       // refused charge or an add-on turned off, and a new card trying again what's past due (founding/addon-billing.ts).
       ...addonBillingHandlers,
@@ -388,13 +393,14 @@ const ownTeammateAndWorkflows: HandlerMap = withWorkflows(
       // gets its contact form too, the one texting approval puts on its website (handlers/contact-form.ts).
       'workspace.created': [onBusinessCreated, onBusinessNeedsContactForm],
       // The usage wallet ran low (M16): if it has a card and automatic top-up on, the charge is queued as a job
-      // for the same reason a refund is. `wallet.empty` brings no second attempt — by then the top-up has
-      // already been tried — but it does bring the email, because a push can be switched off and at zero we do
-      // not send a text to say there is no money for texts.
+      // for the same reason a refund is. Crossing zero starts one too: a balance tops up at $0 by default (the
+      // owner's call, 29 Nov), where the crossing is `wallet.empty`, not `wallet.low`. It brings the email as well,
+      // unless a top-up is about to cover it, because a push can be switched off and at zero we do not send a
+      // text to say there is no money for texts.
       'wallet.low': onWalletLow,
       // …and somebody pressed Top up now: its charge is queued the same way (money/recharge.ts).
       'wallet.recharge_requested': onTopUpPressed,
-      'wallet.empty': onWalletEmptyNotice,
+      'wallet.empty': [onWalletLow, onWalletEmptyNotice],
       'wallet.suspended': onWalletDeclinedNotice,
       // Money (money/jobs.ts): a document that went out carries its own message and then the jobs that follow
       // it — an estimate's nudge and expiry, an invoice's reminder ladder and its overdue mark. A payment
@@ -429,9 +435,18 @@ const ownTeammateAndWorkflows: HandlerMap = withWorkflows(
       'subscription.paused': onPlanChanged,
       'subscription.cancelled': onPlanChanged,
       'subscription.connection_changed': [onPlanChanged, onSubscriptionLive],
+      // Switched between a card and invoices: a card that was being charged is stopped at the provider, and the
+      // plan's next bill is waited for the new way. Letting go of the provider's plan can move that first invoice.
+      'subscription.collection_changed': [onPlanChanged, onSubscriptionLive],
+      'subscription.released': onSubscriptionLive,
+      // The provider made a card plan in the moment it was switched to invoices: it is stopped there too.
+      'subscription.provider_attached': onPlanChanged,
       // The customer was asked for a card, and then put one on: the link goes out, and the plan goes live.
       'subscription.card_requested': onPlanCardRequested,
       'subscription.card_saved': [onPlanChanged, onSubscriptionLive],
+      // A repeat bill a move brought in, started here: its bills begin here, and its old system's schedule is
+      // stopped there (migrations/stop-old-bill.ts).
+      'subscription.switched_over': [onPlanChanged, onSubscriptionLive, onSwitchedOver],
       // Appointments follow into people's own calendars (write-through) first; then the reminders, what the
       // customer hears and the team's email (handlers/appointment-messages.ts).
       'appointment.booked': [
@@ -560,7 +575,8 @@ const ownTeammateAndWorkflows: HandlerMap = withWorkflows(
 // so there is no teammate to wake, no workflow to start and nothing to put on anyone's Home.
 export const handlers: HandlerMap = {
   // withContactAi appends the AI's look at a customer's tags and details to what happened with them (contact-ai/).
-  // withReminders appends a task's ping at its time, a scheduled question's next run and alerts (reminders/).
+  // withReminders appends a task's ping at its time, the email to someone given a task, a scheduled question's next
+  // run and alerts (reminders/).
   ...withAddons(withPush(withReminders(withAttention(withContactAi(ownTeammateAndWorkflows))))),
   ...supportHandlers,
   // Support asking to see a business's private records (Real Estate step 4).

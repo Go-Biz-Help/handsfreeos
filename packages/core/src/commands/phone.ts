@@ -224,17 +224,23 @@ export const phoneNumberSetRouting = defineCommand({
     // What forwarding phones show stays as it is unless this save names it.
     const callerId = input.routing.forwardedCallerId ?? n.routing.forwardedCallerId;
     const announce = input.routing.announceRecording ?? n.routing.announceRecording;
+    const forwarding = input.routing.forwarding.map((f) => ({
+      e164: f.e164,
+      label: f.label,
+      enabled: f.enabled,
+    }));
+    // A change to the phones is an answer to "what should ring"; saving only the ring time or the greeting isn't.
+    const ringChosen =
+      n.routing.ringChosen === true ||
+      JSON.stringify(forwarding) !== JSON.stringify(n.routing.forwarding);
     const routing = {
-      forwarding: input.routing.forwarding.map((f) => ({
-        e164: f.e164,
-        label: f.label,
-        enabled: f.enabled,
-      })),
+      forwarding,
       ringSeconds: input.routing.ringSeconds,
       voicemailEnabled: input.routing.voicemailEnabled,
       voicemailGreeting: input.routing.voicemailGreeting || null,
       ...(callerId ? { forwardedCallerId: callerId } : {}),
       ...(announce === undefined ? {} : { announceRecording: announce }),
+      ...(ringChosen ? { ringChosen: true } : {}),
     };
     await ctx.tx.update(phoneNumbers).set({ routing }).where(eq(phoneNumbers.id, n.id));
     await ctx.emit({
@@ -585,6 +591,8 @@ export const phoneSetupSave = defineCommand({
                 enabled: f.enabled,
               })),
               forwardedCallerId: input.ring.forwardedCallerId,
+              // They answered "what should ring", even with only HandsFreeOS on a computer: Settings stops asking.
+              ringChosen: true,
             }
           : {}),
         ...(input.missed

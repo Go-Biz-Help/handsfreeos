@@ -29,6 +29,7 @@ import { ensureEvening } from '../automations/evening';
 import { ensureWebsiteRescan } from '../automations/health';
 import { ensureMaintenance } from '../automations/maintenance';
 import { ensureReengage } from '../automations/reengage';
+import { ensureTasksToday } from '../reminders/tasks-today';
 import { ensureDigests, sendAttentionDigest } from './digest';
 import { settle, type SettleCause, type SettleOutcome } from './settle';
 import { isUuid, subjectRefOf } from './subjects';
@@ -78,12 +79,13 @@ export async function ensureSweeps(
 }
 
 /**
- * What every business needs waiting: its hourly sweep, its morning summary at 7 AM where it is, and Automations'
- * daily re-engage run at 10 AM (which does nothing while that's off).
+ * What every business needs waiting: its hourly sweep, its morning summary at 7 AM where it is, the push about
+ * today's tasks at 8 AM, and Automations' daily re-engage run at 10 AM (which does nothing while that's off).
  */
 export const BUSINESS_PLANNERS: readonly BusinessPlanner[] = [
   ensureSweeps,
   ensureDigests,
+  ensureTasksToday,
   ensureReengage,
   ensureMaintenance,
   ensureEvening,

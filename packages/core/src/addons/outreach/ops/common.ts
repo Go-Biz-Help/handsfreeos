@@ -19,6 +19,7 @@ import { changeMoment } from '../../../kernel/moment';
 import { isUniqueViolation } from '../../../kernel/pg-errors';
 import type { CommandContext, QueryContext } from '../../../kernel/types';
 import type { Permission } from '../../../permissions';
+import { wholeStart } from '../../../whole-characters';
 import { addonTimelineLine } from '../../server';
 import { outreachSettings, type OutreachSettings } from '../chat-read';
 import { countryRuleOn, type CountryHow, type CountryRule } from '../countries';
@@ -1199,7 +1200,7 @@ export async function recentOf(
   const shown = (recent: (typeof found)[number]['recent']): RecentMessage[] =>
     recent.slice(-RECENT_SHOWN).map((m) => ({
       fromMe: m.fromMe,
-      text: m.text.slice(0, MESSAGE_MOST),
+      text: wholeStart(m.text, MESSAGE_MOST),
       at: new Date(m.at).toISOString(),
     }));
   for (const r of refs) {

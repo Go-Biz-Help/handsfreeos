@@ -182,7 +182,7 @@ describe('Settings → Notifications', () => {
     expect(screen.getByTestId('push-urgent')).not.toBeChecked();
   });
 
-  it('saves all seven email switches when an email switch changes', async () => {
+  it('saves every email switch when an email switch changes', async () => {
     jest.mocked(change).mockResolvedValue({ id: 'c', queued: false, output: {} } as never);
     await show();
     await fireEvent.press(screen.getByTestId('email-attentionDigest'));
@@ -197,6 +197,7 @@ describe('Settings → Notifications', () => {
           agencyDigest: true,
           eveningSummary: true,
           addonEmail: true,
+          taskAssignedEmail: true,
         },
       },
     });

@@ -15,6 +15,8 @@ import { FONT_NAME } from '../look/fonts';
 import { PictureRef } from '../look/pictures';
 import { ATTENTION_ASK_ACTIONS } from '../schemas/attention';
 import { MANUAL_PAYMENT_METHODS } from '../money/status';
+import { money } from '../money/format';
+import { TEXTING_PLANS } from '../money/texting-fees';
 import { PRODUCT_KINDS } from '../schemas/money';
 import { timezone, uuid } from '../schemas/common';
 import { RichInput } from '../schemas/rcs';
@@ -511,6 +513,28 @@ export const assistantTools = [
     permission: 'workspace.read',
   }),
 
+  define({
+    name: 'where_is',
+    description:
+      'Where something is in HandsFreeOS and how to do it there, word for word as the screens say it: the whole way from the side menu, what is on the screen top to bottom, its "How to" steps, what you can change there, what the person does themselves, and what HandsFreeOS doesn’t do there. Call it before you name a tab, section or button, give steps, or say HandsFreeOS doesn’t do something. Name the places that could hold it as your instructions list them (several at once), or give their words when you don’t know which place.',
+    input: z.object({
+      places: z
+        .array(text(80))
+        .max(6)
+        .optional()
+        .describe(
+          'Places by name as your instructions list them, like "Calendars", "A customer’s page", "The phone app" or "What customers see"; a setup area’s key in brackets works too, like "territories"',
+        ),
+      words: text(200)
+        .optional()
+        .describe(
+          'What they want to find or do, in their words, when you don’t know which place holds it',
+        ),
+    }),
+    autonomy: 'auto',
+    permission: 'workspace.read',
+  }),
+
   // ---------- setting the business up (confirm) ----------
   define({
     name: 'manage_calendar',
@@ -922,7 +946,7 @@ export const assistantTools = [
   define({
     name: 'manage_phone_number',
     description:
-      'Get a business number, or give one up. Getting one costs money every month; giving one up loses it for good and customers texting or calling it reach nobody. Get only a number the person picked: one they give you, or one of find_phone_numbers’ they chose.',
+      'Get a business number, or give one up. Getting one costs money every month; giving one up loses it for good and customers texting or calling it reach nobody. Get only a number the person picked: one they give you, or one of find_phone_numbers’ they chose. A number got here rings only HandsFreeOS open in a web browser (the phone app doesn’t ring for calls), so once it is theirs ask what should ring: their cell or a teammate’s, or the AI teammate answering when nobody picks up (do_phone_setup_save with its phoneNumberId).',
     input: z.object({
       action: z.enum(['get', 'give_up']),
       number: text(20).describe('The number, like +17135551212'),
@@ -1024,7 +1048,18 @@ export const assistantTools = [
         .describe(
           'customer_care: appointments and answering customers; mixed: that and some marketing; marketing',
         ),
-      volume: z.enum(['under_1000', '1000_10000', '10000_100000', 'over_100000']).optional(),
+      volume: z
+        .enum(['under_1000', '1000_10000', '10000_100000', 'over_100000'])
+        .optional()
+        .describe(
+          'Texts a month. Asked for a toll-free number; a local number picks a plan instead',
+        ),
+      plan: z
+        .enum(['low_volume', 'standard'])
+        .optional()
+        .describe(
+          `A local number’s plan, the two boxes on What you will text about. low_volume: ${TEXTING_PLANS.low_volume.name}, ${money(TEXTING_PLANS.low_volume.monthCents)} a month from approval, ${TEXTING_PLANS.low_volume.perDay.toLowerCase()} texts a day (${TEXTING_PLANS.low_volume.perDayDetail}), ${TEXTING_PLANS.low_volume.speed.toLowerCase()}; fits most small businesses and is picked unless they say otherwise. standard: ${TEXTING_PLANS.standard.name}, ${money(TEXTING_PLANS.standard.monthCents)} a month plus the carriers’ $41.50 business check once, ${TEXTING_PLANS.standard.perDay} a day and ${TEXTING_PLANS.standard.speed}, set by the score the carriers give; for big lists or blasts that must go out within minutes`,
+        ),
       sensitive: z
         .array(z.enum(SENSITIVE_TOPIC_IDS))
         .optional()
@@ -1739,6 +1774,12 @@ export const assistantTools = [
         .describe(
           'An add-on needs you: what an add-on the business uses needs them to see, like a duty running late',
         ),
+      emailWhenGivenATask: z
+        .boolean()
+        .optional()
+        .describe(
+          'Assigned to you: an email when someone gives them a task, with what it is and when it’s due',
+        ),
     }),
     autonomy: 'confirm',
     permission: 'assistant.use',
@@ -1803,6 +1844,15 @@ export const assistantTools = [
       leadId: uuid.optional(),
       customRecordId: uuid.optional().describe('A pet, vehicle or property, from find_records'),
       notes: z.string().trim().max(2000).optional(),
+      remindBeforeMinutes: z
+        .number()
+        .int()
+        .min(0)
+        .max(10_080)
+        .optional()
+        .describe(
+          'For a task at a time, as Remind me sets it: how many minutes before that time it pings whoever has it (15, 60, 1440 a day); left out, at the time',
+        ),
     }),
     autonomy: 'auto',
     permission: 'records.write',
@@ -1810,7 +1860,7 @@ export const assistantTools = [
   define({
     name: 'update_task',
     description:
-      'Change a task’s title, due day or time, assignee, notes or the lead it’s about (null takes one off), as Edit task does.',
+      'Change a task’s title, due day or time, when it reminds, assignee, notes or the lead it’s about (null takes one off), as Edit task does.',
     input: z.object({
       taskId: uuid,
       title: text(200).optional(),
@@ -1827,6 +1877,15 @@ export const assistantTools = [
       assigneeUserId: uuid.nullable().optional(),
       notes: z.string().trim().max(2000).nullable().optional(),
       leadId: uuid.nullable().optional(),
+      remindBeforeMinutes: z
+        .number()
+        .int()
+        .min(0)
+        .max(10_080)
+        .optional()
+        .describe(
+          'Remind me, for a task at a time: how many minutes before that time it pings (15, 60, 1440 a day); 0 at the time',
+        ),
     }),
     autonomy: 'auto',
     permission: 'records.write',
@@ -2149,6 +2208,12 @@ export const assistantTools = [
         .optional()
         .describe('The address it goes from; leave out for the conversation’s own or the default'),
       cc: z.array(z.email()).max(10).optional().describe('Copies to other people'),
+      signature: z
+        .boolean()
+        .optional()
+        .describe(
+          'The signature that goes with where it’s from on it (true) or left off this one (false), as the composer’s Signature button does: a team address’s or shared mailbox’s own, or the asker’s own from their own address or mailbox. Leave out for as it’s set',
+        ),
     }),
     autonomy: 'confirm',
     permission: 'inbox.use',

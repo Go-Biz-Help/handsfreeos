@@ -18,7 +18,8 @@ import {
   unsettledTextingFee,
   workspaceMessaging,
 } from '../messaging/store';
-import { TEXTING_CAMPAIGN_MONTH_CENTS } from '../money/texting-fees';
+import { callTeamOf } from '../messaging/call-team';
+import { campaignMonthLine, registeredCampaignPlan } from '../money/texting-fees';
 import { PhoneSetupStatusInput, PhoneSetupStatusOutput } from '../schemas/telephony';
 import { scopeCan } from '../kernel/execute';
 
@@ -43,7 +44,7 @@ const feeOut = (f: FeeRow) => ({
 async function textingFeesOf(
   tx: Parameters<typeof unsettledTextingFee>[0],
   workspaceId: string,
-  regs: readonly { kind: string; status: string }[],
+  regs: readonly { kind: string; status: string; submission: unknown }[],
 ) {
   const due = await unsettledTextingFee(tx, workspaceId, 'registration');
   const month = await unsettledTextingFee(tx, workspaceId, 'month');
@@ -59,12 +60,17 @@ async function textingFeesOf(
     )
     .limit(1);
   const campaign = latestByKind(regs).get('a2p_campaign');
+  const campaignPlan = campaign ? registeredCampaignPlan(campaign.submission) : null;
   return {
     due: due ? feeOut(due) : null,
     month: month ? feeOut(month) : null,
     card: !!kept,
-    monthlyCents: kept && campaign?.status === 'approved' ? TEXTING_CAMPAIGN_MONTH_CENTS : null,
+    monthlyCents:
+      kept && campaign?.status === 'approved' && campaignPlan
+        ? campaignMonthLine(campaignPlan).cents
+        : null,
     paidFor: await textingFeesPaidFor(tx, workspaceId),
+    campaignPlan,
   };
 }
 
@@ -108,6 +114,11 @@ export const phoneSetupStatus = defineQuery({
     const mate = await loadTeammate(ctx.tx, input.workspaceId);
     const matePhone = mate ? teammateConfigOf(mate).phone : null;
     const fees = manages ? await textingFeesOf(ctx.tx, input.workspaceId, regs) : null;
+    const team = await callTeamOf(
+      ctx.tx,
+      input.workspaceId,
+      ctx.actor.type === 'human' ? ctx.actor.userId : null,
+    );
     const out = (n: NonNullable<typeof number>) => ({
       id: n.id,
       e164: n.e164,
@@ -124,6 +135,7 @@ export const phoneSetupStatus = defineQuery({
         voicemailGreeting: n.routing.voicemailGreeting,
         forwardedCallerId: n.routing.forwardedCallerId ?? ('customer' as const),
         announceRecording: n.routing.announceRecording !== false,
+        ringChosen: n.routing.ringChosen === true,
       },
       purchasedAt: iso(n.purchasedAt),
       lastError: n.lastError,
@@ -162,6 +174,7 @@ export const phoneSetupStatus = defineQuery({
               canManage: scopeCan(ctx.scope, 'ai_team.manage'),
             }
           : null,
+      team,
       rcsSender: rcs
         ? {
             id: rcs.id,

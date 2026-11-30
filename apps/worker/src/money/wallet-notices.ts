@@ -34,6 +34,8 @@ interface NoticeWallet extends Record<string, unknown> {
   auto_topup: boolean;
   suspended_reason: string | null;
   warn_fingerprint: string | null;
+  /** Its card is waiting to be tried again after a decline (`paused_until`), so no top-up is on its way. */
+  paused: boolean;
 }
 
 /**
@@ -51,7 +53,7 @@ async function loadWallet(
   const [w] = await rows<NoticeWallet>(
     ctx.tx,
     sql`select stage::text as stage, balance_cents, method_token is not null as has_card, auto_topup,
-          suspended_reason, warn_fingerprint
+          suspended_reason, warn_fingerprint, coalesce(paused_until > now(), false) as paused
         from app.usage_wallets where workspace_id = ${ws}`,
   );
   return w ?? null;
@@ -69,6 +71,11 @@ async function notice(
   const w = await loadWallet(ctx, scope.workspaceId);
   // Silent at `off`, and for good at `agency`: the agency pays, so there is nothing to tell them.
   if (!w || !walletSpeaks(w.stage)) return;
+  // A balance tops up at $0 by default (the owner's call, 29 Nov), so crossing zero is usually the moment its card is
+  // charged, and "your balance has run out" would come with every top-up. Said only when no top-up is coming: no
+  // card, automatic top-up off, suspended, or a card that said no and waits to be tried again (`runRecharge` says
+  // it then).
+  if (kind === 'empty' && w.auto_topup && w.has_card && !w.suspended_reason && !w.paused) return;
   const fingerprint = fingerprintOf(kind, w);
   if (w.warn_fingerprint === fingerprint) return;
 

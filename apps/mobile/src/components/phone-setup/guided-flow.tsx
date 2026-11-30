@@ -7,10 +7,12 @@ import {
   phoneMissedNow,
   phoneMissedSummary,
   phoneRingSummary,
+  teamOfNumber,
   phoneSetupAnswersFromNow,
   phoneSetupAnswersOf,
   phoneSetupFirstProblem,
   phoneSetupLines,
+  phoneSetupNextStart,
   phoneSetupNumberType,
   phoneSetupProblems,
   phoneSetupQuestions,
@@ -95,6 +97,8 @@ export function PhoneGuidedFlow({
   status: initial,
   draft,
   calls,
+  nextSteps = false,
+  me = null,
 }: {
   workspaceId: string;
   businessName: string;
@@ -105,6 +109,10 @@ export function PhoneGuidedFlow({
   /** The answers as they were left (guided_setup.get_draft). */
   draft: PhoneGuidedDraft;
   calls: PhoneSetupCalls;
+  /** The steps after a number was bought without these questions: only what rings and what callers get. */
+  nextSteps?: boolean;
+  /** Who's signed in, so their own row in What rings says "(you)" and offers Change yours. */
+  me?: string | null;
 }) {
   const { online } = useNetwork();
   const colors = useColors();
@@ -113,7 +121,9 @@ export function PhoneGuidedFlow({
   const usable =
     number && (number.status === 'active' || number.status === 'porting') ? number : null;
   // The path is the one the screen opened on: buying the number mid-way doesn't turn its questions into the others.
-  const [mode] = React.useState<PhoneSetupContext['mode']>(usable ? 'again' : 'new');
+  const [mode] = React.useState<PhoneSetupContext['mode']>(
+    usable ? (nextSteps ? 'next' : 'again') : 'new',
+  );
   const ctx: PhoneSetupContext = React.useMemo(
     () => ({
       mode,
@@ -126,20 +136,34 @@ export function PhoneGuidedFlow({
           }
         : null,
       // The carriers already have the registration, or approved it: wanting to text isn't a question any more.
+      // The next steps don't ask about texting at all.
       textingSettled:
-        mode === 'again' &&
-        !!usable &&
-        (usable.status === 'active' ? status.nextStep : status.localRegistrationStep) !==
-          'submit_registration',
-      businessE164: mode === 'again' ? (usable?.e164 ?? null) : null,
+        mode === 'next' ||
+        (mode === 'again' &&
+          !!usable &&
+          (usable.status === 'active' ? status.nextStep : status.localRegistrationStep) !==
+            'submit_registration'),
+      businessE164: mode !== 'new' ? (usable?.e164 ?? null) : null,
+      // Each person's own pick of where calls ring (call_rings.set): the number's own people, when it has some.
+      team: teamOfNumber(status.team, usable?.memberUserIds ?? []),
+      me,
     }),
-    [mode, businessName, status.teammate, status.nextStep, status.localRegistrationStep, usable],
+    [
+      mode,
+      businessName,
+      status.teammate,
+      status.nextStep,
+      status.localRegistrationStep,
+      status.team,
+      usable,
+      me,
+    ],
   );
 
   // What these answers start from, and the saved ones over them when they are for the same path.
   const [first] = React.useState(() => {
     const fresh = phoneSetupStart(ctx, near);
-    const start: PhoneSetupAnswers = usable
+    const now: PhoneSetupAnswers = usable
       ? {
           ...fresh,
           ...phoneSetupAnswersFromNow({
@@ -149,6 +173,8 @@ export function PhoneGuidedFlow({
           }),
         }
       : fresh;
+    // The next steps start with a cell ticked, and the AI teammate answering when nobody picks up.
+    const start = mode === 'next' ? phoneSetupNextStart(now, ctx, { firstName, cell: null }) : now;
     const kept = draft.answers && draft.answers['mode'] === mode ? draft.answers : null;
     // The number this draft picked is the one that was just bought: nothing left to ask.
     const bought =
@@ -402,8 +428,8 @@ export function PhoneGuidedFlow({
     await saving.clear();
     saving.resume();
     const fresh = phoneSetupStart(ctx, near);
-    setAnswers(
-      usable && mode === 'again'
+    const now: PhoneSetupAnswers =
+      usable && mode !== 'new'
         ? {
             ...fresh,
             ...phoneSetupAnswersFromNow({
@@ -412,8 +438,8 @@ export function PhoneGuidedFlow({
               teammate: status.teammate,
             }),
           }
-        : fresh,
-    );
+        : fresh;
+    setAnswers(mode === 'next' ? phoneSetupNextStart(now, ctx, { firstName, cell: null }) : now);
     setLost(null);
     setReturnTo(null);
     go(phoneSetupQuestions(fresh, ctx)[0]!);
@@ -786,6 +812,7 @@ function PhoneGuidedDone({
       enabled: f.enabled,
     })),
     number.routing.forwardedCallerId,
+    { team: teamOfNumber(status.team, number.memberUserIds), me: null },
   );
   const missedNow = phoneMissedNow({
     routing: number.routing,

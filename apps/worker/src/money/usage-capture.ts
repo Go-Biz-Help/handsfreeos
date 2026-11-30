@@ -181,6 +181,8 @@ export interface AiTokens {
   readonly outputTokens?: number;
   readonly cacheReadTokens?: number;
   readonly cacheWriteTokens?: number;
+  /** Of `cacheWriteTokens`, those kept an hour: priced on their own line, at twice the input price. */
+  readonly cacheWriteHourTokens?: number;
 }
 
 /**
@@ -206,12 +208,15 @@ export async function chargeAi(
   const t = input.tokens;
   // Claude Opus (Ask HandsFreeOS) has lines of its own; private.ai_spend_today picks them by the same rule.
   const keys = aiRateKeys(input.model);
+  // The writes kept an hour are a part of all the writes, priced apart; only a request that kept any has the line.
+  const hour = Math.min(Math.max(0, t.cacheWriteHourTokens ?? 0), t.cacheWriteTokens ?? 0);
   const parts: UsagePart[] = input.known
     ? [
         { key: keys.input, quantity: mtok(t.inputTokens) },
         { key: keys.output, quantity: mtok(t.outputTokens) },
         { key: keys.cacheRead, quantity: mtok(t.cacheReadTokens) },
-        { key: keys.cacheWrite, quantity: mtok(t.cacheWriteTokens) },
+        { key: keys.cacheWrite, quantity: mtok((t.cacheWriteTokens ?? 0) - hour) },
+        ...(hour > 0 ? [{ key: keys.cacheWriteHour, quantity: mtok(hour) }] : []),
       ]
     : [
         {

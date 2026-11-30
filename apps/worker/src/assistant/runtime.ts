@@ -39,6 +39,7 @@ import {
   type PromptContext,
 } from './prompt';
 import { fileContent, type AssistantModelFile } from './attachments';
+import { keepWarm } from './keep-warm';
 import * as store from './store';
 import {
   addonActionStep,
@@ -295,6 +296,7 @@ const STEP_LABEL: Record<string, string> = {
   estimates_waiting: 'Looking at estimates out',
   get_settings: 'Looking at how this is set up',
   settings_help: 'Finding where that lives',
+  where_is: 'Looking up where that is',
   manage_calendar: 'Setting up the calendar',
   manage_service: 'Setting up the service',
   manage_resource: 'Setting up the resource',
@@ -472,6 +474,8 @@ export async function ask(
   // What was offered is all that can be called: anything else the model asks for is refused below.
   const offered = new Map<string, OfferedTool>(input.tools.map((t) => [t.name, t]));
   const request = assistantRequest(input.tools, deps.provider);
+  // The fixed part stays warm through the working day once a question has used it (keep-warm.ts).
+  keepWarm.used(request);
   const messages = modelMessages(
     await store.history(deps.db, scope, run.threadId),
     input.pictures ?? [],
@@ -626,6 +630,8 @@ export async function ask(
       system: request.system,
       lasting: lastingText(input.prompt),
       context: turnText(input.prompt),
+      // The instructions, tools and business are kept an hour: questions come minutes apart (owner, 30 Nov 2026).
+      cacheHour: true,
       messages,
       tools: request.tools,
       maxRounds: MAX_ROUNDS,
@@ -768,9 +774,9 @@ export interface WarmInput {
 
 /**
  * While the person types: the provider reads the instructions, the tools and the business's lasting context ahead of
- * the question, so the question's first model call finds them in its cache instead of reading some 25,000 tokens
- * first. Only with room in today's AI limit and on the balance, and its tokens count toward the limit and are
- * charged (app.ai_usage, source `assistant`). False when nothing was read: no room, or a provider with nothing to
+ * the question, so the question's first model call finds them in its cache instead of reading some 30,000 tokens
+ * first. They're kept an hour, so within one this is only a cheap read of what's there. Only with room in today's AI
+ * limit and on the balance, and its tokens count toward the limit and are charged (app.ai_usage, source `assistant`). False when nothing was read: no room, or a provider with nothing to
  * warm (the backup AI fills its own cache).
  */
 export async function warmUp(
@@ -782,11 +788,13 @@ export async function warmUp(
   const scope = { workspaceId: input.workspaceId, organizationId: input.organizationId };
   if (await aiBudget.noRoom(deps.db, scope, deps.log)) return false;
   const request = assistantRequest(input.tools, provider);
+  keepWarm.used(request);
   const usage = await provider.warm({
     system: request.system,
     lasting: lastingText(input.prompt),
     tools: request.tools,
     messages: [],
+    cacheHour: true,
   });
   if (totalTokens(usage) === 0) return false;
   await recordAndChargeAi(deps, scope, {

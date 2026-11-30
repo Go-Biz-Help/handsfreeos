@@ -184,6 +184,21 @@ const ROWS = {
     anchor: 'notifications',
     phone: 'settings/notifications',
   },
+  'account.call_rings': {
+    page: 'account',
+    section: null,
+    label: 'Where calls ring for you',
+    words: [
+      'ring my cell',
+      'calls ring',
+      'ring on computer',
+      'forward calls to my cell',
+      'what rings',
+    ],
+    anchor: 'call-rings',
+    needs: 'inbox.use',
+    phone: 'settings/calls',
+  },
   'account.my_cell': {
     page: 'account',
     section: null,
@@ -583,6 +598,8 @@ const ROWS = {
       'who reads it',
       'add an address',
       'remove an address',
+      'team signature',
+      'address signature',
       'customers hear from',
       'let ava read this mail',
       'ai reads my email',
@@ -646,6 +663,22 @@ const ROWS = {
       'email buttons',
     ],
     anchor: 'email-look',
+  },
+  // Each person's own, on the emails they write (20261027038000); the Account page has it for those who can't open
+  // this page.
+  'email.signature': {
+    page: 'email',
+    section: null,
+    label: 'Your email signature',
+    words: [
+      'signature',
+      'email signature',
+      'html signature',
+      'sign off',
+      'my signature',
+      'signature at the bottom',
+    ],
+    needs: 'inbox.use',
   },
 
   // ---- Website chat ----

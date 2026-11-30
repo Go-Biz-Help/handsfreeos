@@ -323,6 +323,31 @@ describe('AnthropicProvider', () => {
     ]);
   });
 
+  it('caches only the instructions of a one-time question, never its words (29 Nov 2026)', async () => {
+    const { sent, fetch } = recording(() => sse(TOOL_TURN));
+    const provider = new AnthropicProvider({
+      apiKey: 'test-key',
+      model: 'claude-sonnet-5',
+      fetch,
+      maxRetries: 0,
+    });
+    const photo = { type: 'image' as const, mediaType: 'image/png' as const, data: 'AAAA' };
+    await provider.stream({
+      system: 'You check people.',
+      messages: [{ role: 'user', content: [photo, { type: 'text', text: 'Is Pat a fit?' }] }],
+      askedOnce: true,
+    });
+    const body = sent[0]!.body;
+    expect(JSON.stringify(body).split('"cache_control"').length - 1).toBe(1);
+    expect(body['system']).toEqual([
+      { type: 'text', text: 'You check people.', cache_control: { type: 'ephemeral' } },
+    ]);
+    expect((body['messages'] as { content: unknown }[])[0]!.content).toEqual([
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } },
+      { type: 'text', text: 'Is Pat a fit?' },
+    ]);
+  });
+
   it('streams a tool call’s input as it’s written, for tools that ask for it', async () => {
     const { sent, fetch } = recording(() => sse(TOOL_TURN));
     const provider = new AnthropicProvider({
@@ -378,6 +403,62 @@ describe('AnthropicProvider', () => {
     ]);
     // Once, for the answer's first block, whatever follows.
     expect(started).toEqual(['text']);
+  });
+
+  it('keeps the instructions an hour when asked, the conversation five minutes, and counts the hour’s writes (30 Nov 2026)', async () => {
+    const start = TOOL_TURN[0][1];
+    const turn = [
+      [
+        'message_start',
+        {
+          ...start,
+          message: {
+            ...start.message,
+            usage: {
+              input_tokens: 40,
+              output_tokens: 1,
+              cache_read_input_tokens: 0,
+              cache_creation_input_tokens: 7000,
+              cache_creation: { ephemeral_5m_input_tokens: 1000, ephemeral_1h_input_tokens: 6000 },
+            },
+          },
+        },
+      ],
+      ...TOOL_TURN.slice(1),
+    ] as const;
+    const { sent, fetch } = recording(() => sse(turn));
+    const provider = new AnthropicProvider({
+      apiKey: 'test-key',
+      model: 'claude-haiku-4-5',
+      fetch,
+      maxRetries: 0,
+    });
+    const answer = await provider.stream({
+      ...REQUEST,
+      lasting: 'The business.',
+      messages: [{ role: 'user', content: 'Find Mike' }],
+      cacheHour: true,
+    });
+    const hour = { type: 'ephemeral', ttl: '1h' };
+    expect(sent[0]!.body['system']).toEqual([
+      { type: 'text', text: REQUEST.system, cache_control: hour },
+      { type: 'text', text: 'The business.', cache_control: hour },
+      { type: 'text', text: REQUEST.context },
+    ]);
+    // The question itself stays at five minutes: the API takes the hour's marks only before the shorter ones.
+    expect(sent[0]!.body['messages']).toEqual([
+      {
+        role: 'user',
+        content: [{ type: 'text', text: 'Find Mike', cache_control: { type: 'ephemeral' } }],
+      },
+    ]);
+    expect(answer.usage).toEqual({
+      inputTokens: 40,
+      outputTokens: 30,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 7000,
+      cacheWriteHourTokens: 6000,
+    });
   });
 
   it('warms: reads the same instructions and tools ahead of time and answers nothing', async () => {

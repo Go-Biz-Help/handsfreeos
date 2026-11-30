@@ -59,6 +59,7 @@ import {
   screenPlace,
   settingsArea,
   settingsWhere,
+  whereIs,
   whoAnswersChat,
   type AssistantCard,
   type BinItemLike,
@@ -79,7 +80,7 @@ import type { Db } from '@hfos/db/client';
 import type { WorkerServices } from '../services';
 import { addOnBillingRead, addOnsRead, addOnsTidy, voteRead } from './addons-page';
 import { publicOriginFor } from './full-links';
-import { aboutYouRead, meRead, myCellRead, phonesRead } from './my-account';
+import { aboutYouRead, computersRead, meRead, myCellRead, phonesRead } from './my-account';
 import type { ToolContext, ToolOutcome } from './runtime';
 import { scheduleWords, type TeamSchedule } from './schedule-words';
 import { query, when, type ReadTool } from './tools-read';
@@ -726,6 +727,8 @@ const QUERIES: Record<SettingsArea, readonly AreaQuery[]> = {
     { name: 'user_phone.get', as: 'myCell', shape: (v, _db, ctx) => myCellRead(v, ctx) },
     // The phones their alerts go to: none means phone alerts reach nobody, and the note says how to fix it.
     { name: 'push_device.list', as: 'phonesForAlerts', shape: phonesRead },
+    // The computers their business alerts pop up on (20261027038400).
+    { name: 'web_push.list', as: 'computersForAlerts', shape: computersRead },
   ],
   my_calendar: [
     {
@@ -1086,6 +1089,35 @@ export const settingsReadTools: Record<
           : {}),
       },
       ...(card ? { card } : {}),
+    };
+  },
+
+  /**
+   * Where things are, looked up (30 Nov 2026): each place's whole line, word for word what the fixed instructions
+   * used to hold for every question. The same for everyone, so nothing here reads the business.
+   */
+  async where_is(_db, _ctx, args) {
+    const places = Array.isArray(args['places'])
+      ? args['places'].filter((p): p is string => typeof p === 'string')
+      : [];
+    const words = typeof args['words'] === 'string' ? args['words'] : undefined;
+    const found = whereIs({ places, ...(words ? { words } : {}) });
+    if (!found.places.length)
+      return {
+        result: {
+          places: [],
+          note: 'Nothing matched. Name places as your instructions list them, or try other words; if it still isn’t found, say you aren’t sure where it is rather than guessing.',
+        },
+      };
+    return {
+      result: {
+        places: found.places,
+        ...(found.notAPlace.length
+          ? {
+              note: `Not a place by that name: ${found.notAPlace.join(', ')}. The closest place by its words is included; check it is what they meant.`,
+            }
+          : {}),
+      },
     };
   },
 };

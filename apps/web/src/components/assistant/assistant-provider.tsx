@@ -258,8 +258,8 @@ export function useAssistant(): AssistantValue {
  * 1600 px, where the conversation keeps about 620 px with the customer pane folded away (at 1440 px its
  * header squeezed the customer's name to a letter); below that it lies over the page.
  */
-/** The provider keeps what the AI read ahead for five minutes; asking again a little before is enough. */
-const WARM_EVERY_MS = 4 * 60_000;
+/** The provider keeps what the AI read ahead for an hour; asking again a little before is enough. */
+const WARM_EVERY_MS = 50 * 60_000;
 const DOCK = '(min-width: 1024px)';
 const DOCK_ON_INBOX = '(min-width: 1600px)';
 const onInbox = (path: string, workspaceId: string) =>

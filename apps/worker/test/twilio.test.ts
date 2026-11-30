@@ -637,6 +637,52 @@ describe('local numbers (10DLC)', () => {
     ).rejects.toMatchObject({ code: 'a2p_sole_proprietor', permanent: true });
   });
 
+  it('registers Low volume as a Low-Volume Standard brand and a LOW_VOLUME campaign, Standard as vetted', async () => {
+    const seen = mockTwilio([
+      [
+        /^POST messaging\.twilio\.com\/v1\/a2p\/BrandRegistrations$/,
+        () => ({ status: 201, json: { sid: 'BNbrandtest', status: 'PENDING' } }),
+      ],
+      [
+        /^POST messaging\.twilio\.com\/v1\/Services\/MGservicetest\/Compliance\/Usa2p$/,
+        () => ({ status: 201, json: { sid: 'QEcampaigntest', campaign_status: 'PENDING' } }),
+      ],
+    ]);
+    const t = createTwilioTelephony({ ...MASTER, primaryProfileSid: 'BUprimarytest' });
+    const brandFor = async (submission: Record<string, unknown>) => {
+      await t.submitRegistration(
+        account,
+        request(
+          'a2p_brand',
+          { a2p_customer_profile: 'BUclienttest', a2p_trust_product: 'BUproducttest' },
+          submission,
+        ),
+      );
+      return seen.at(-1)!.body.get('SkipAutomaticSecVet');
+    };
+    const useCaseFor = async (submission: Record<string, unknown>) => {
+      await t.submitRegistration(
+        account,
+        request('a2p_campaign', { a2p_brand: 'BNbrandtest' }, submission),
+      );
+      return seen.at(-1)!.body.get('UsAppToPersonUsecase');
+    };
+
+    // Low volume: no vetting, and Twilio's Low Volume Mixed campaign ($1.50 a month), whatever it texts about.
+    const low = { ...business, textingPlan: 'low_volume', monthlyVolume: '1000_10000' };
+    expect(await brandFor(low)).toBe('true');
+    expect(await useCaseFor(low)).toBe('LOW_VOLUME');
+    expect(await useCaseFor({ ...low, useCase: 'mixed' })).toBe('LOW_VOLUME');
+    // Standard: vetted, and the use case it texts about ($10 a month), even at a small volume.
+    const standard = { ...business, textingPlan: 'standard', monthlyVolume: 'under_1000' };
+    expect(await brandFor(standard)).toBe('false');
+    expect(await useCaseFor(standard)).toBe('CUSTOMER_CARE');
+    expect(await useCaseFor({ ...standard, useCase: 'mixed' })).toBe('MIXED');
+    // Sent before the choice (no plan): the brand by its volume, and a Standard campaign, as its month is charged.
+    expect(await brandFor({ ...business, monthlyVolume: '1000_10000' })).toBe('false');
+    expect(await useCaseFor(business)).toBe('CUSTOMER_CARE');
+  });
+
   it('registers the trust product, brand and campaign on top of the earlier steps', async () => {
     const seen = mockTwilio([
       [

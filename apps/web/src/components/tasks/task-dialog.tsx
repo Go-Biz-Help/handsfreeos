@@ -1,5 +1,11 @@
 'use client';
-import { instantOfInput, zonedInputValue } from '@hfos/core';
+import {
+  instantOfInput,
+  REMIND_BEFORE_CHOICES,
+  remindBeforeLabel,
+  TASK_WORDS,
+  zonedInputValue,
+} from '@hfos/core';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
@@ -28,6 +34,7 @@ export interface TaskRelation {
 /**
  * Create or edit a task. Due dates are all-day unless a time is added. The date and time read on the business's
  * clock, as the Tasks list shows them, with a Time zone pick for a time set on someone else's (core `zone-pick.ts`).
+ * A task with a time says when it reminds whoever has it: at the time, or 15 minutes, an hour or a day before.
  */
 export function TaskDialog({
   workspaceId,
@@ -61,6 +68,8 @@ export function TaskDialog({
   /** What the due box opened with, so a save that didn't touch it keeps the moment exactly as it was. */
   const [opened, setOpened] = useState({ due: '', timed: false });
   const [assignee, setAssignee] = useState(myUserId);
+  /** Minutes before its time it pings: 0 at the time. */
+  const [remind, setRemind] = useState(0);
   const [leadId, setLeadId] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -76,6 +85,7 @@ export function TaskDialog({
     setOpened({ due: openedDue, timed: isTimed });
     setZone(businessZone);
     setAssignee(initial?.assignee?.id ?? myUserId);
+    setRemind(initial?.remindBeforeMinutes ?? 0);
     setLeadId(initial?.lead?.id ?? relation?.leadId ?? '');
     setErrors({});
   }, [open, initial, myUserId, relation?.leadId, businessZone]);
@@ -106,6 +116,7 @@ export function TaskDialog({
         allDay: !timed,
         assigneeUserId: assignee || null,
         leadId: leadId || null,
+        remindBeforeMinutes: remind,
       };
       if (initial) {
         // Only what was edited, each with what the dialog opened with: anyone else's change meanwhile stays.
@@ -117,6 +128,7 @@ export function TaskDialog({
             allDay: initial.allDay,
             assigneeUserId: initial.assignee?.id ?? null,
             leadId: initial.lead?.id ?? null,
+            remindBeforeMinutes: initial.remindBeforeMinutes ?? 0,
           },
           fields,
         );
@@ -215,6 +227,26 @@ export function TaskDialog({
                 ))}
               </Select>
             </Field>
+            {timed ? (
+              <Field label={TASK_WORDS.remindMe} htmlFor="t-remind">
+                <Select
+                  id="t-remind"
+                  value={String(remind)}
+                  onChange={(e) => setRemind(Number(e.target.value))}
+                  data-testid="task-remind"
+                >
+                  {/* A count the Assistant set that the screen doesn't offer stays a choice. */}
+                  {(REMIND_BEFORE_CHOICES.some((m) => m === remind)
+                    ? REMIND_BEFORE_CHOICES
+                    : [...REMIND_BEFORE_CHOICES, remind]
+                  ).map((m) => (
+                    <option key={m} value={m}>
+                      {remindBeforeLabel(m)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
           </div>
           {leads && leads.length > 0 && !relation?.leadId ? (
             <Field label="Related lead" htmlFor="t-lead">

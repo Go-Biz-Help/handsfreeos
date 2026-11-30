@@ -1,7 +1,7 @@
 {
   "area": "money",
   "title": "Money: estimates, invoices, payments and plans",
-  "checkedOn": "2026-11-28",
+  "checkedOn": "2026-11-29",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/money.tsx": "3080d215ec93",
     "apps/mobile/src/app/app/w/[workspaceId]/money/estimates/[estimateId].tsx": "f4b2d1f6ca49",
@@ -30,7 +30,7 @@
     "apps/web/src/app/app/w/[workspaceId]/money/page.tsx": "dbfecc42d0f8",
     "apps/web/src/app/app/w/[workspaceId]/money/payments/page.tsx": "80fa29954eb7",
     "apps/web/src/app/app/w/[workspaceId]/money/plans/[subscriptionId]/page.tsx": "7154f14b99f3",
-    "apps/web/src/app/app/w/[workspaceId]/money/plans/page.tsx": "a1f5cf3d7713",
+    "apps/web/src/app/app/w/[workspaceId]/money/plans/page.tsx": "c1d4e82fa52f",
     "apps/web/src/app/app/w/[workspaceId]/money/seed.ts": "fd64a6e29f19",
     "apps/web/src/components/money/copy-link.tsx": "c2ae31b0b2a4",
     "apps/web/src/components/money/document-actions.tsx": "cebb1f7b1b8d",
@@ -55,8 +55,8 @@
     "apps/web/src/components/money/payments-list.tsx": "842d1f153a67",
     "apps/web/src/components/money/person-picker.tsx": "0e44e715d4c1",
     "apps/web/src/components/money/plan-editor.tsx": "aa7bbeebe0db",
-    "apps/web/src/components/money/plan-page.tsx": "9bba3cd0351b",
-    "apps/web/src/components/money/plan-start.tsx": "569c1c7f1dc9",
+    "apps/web/src/components/money/plan-page.tsx": "62dec9431c25",
+    "apps/web/src/components/money/plan-start.tsx": "e3603bcee2b6",
     "apps/web/src/components/money/plan-visits.tsx": "cca43a62ad16",
     "apps/web/src/components/money/plans-list.tsx": "69bbce72216d",
     "apps/web/src/components/money/product-options-editor.tsx": "a4b653cdf503",
@@ -69,6 +69,7 @@
     "apps/web/src/components/money/public-shell.tsx": "7cb88b12f0ba",
     "apps/web/src/components/money/status-badge.tsx": "062e16f61359",
     "apps/web/src/components/money/subnav.tsx": "89cdcfc3713f",
+    "apps/web/src/components/money/switch-over.tsx": "fdd3ab13c478",
     "apps/web/src/components/money/totals.tsx": "65a9d913bff7"
   },
   "items": [
@@ -369,63 +370,84 @@
     {
       "path": "Money → Plans → Put someone on a plan",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-start.tsx:107",
+      "file": "apps/web/src/components/money/plan-start.tsx:152",
       "covered": "yes",
       "by": "manage_customer_plan action start"
     },
     {
       "path": "Money → Plans → Put someone on a plan → Customer picker (type a name, phone or email; Change)",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-start.tsx:130",
+      "file": "apps/web/src/components/money/plan-start.tsx:175",
       "covered": "yes",
       "by": "search_customers → personId"
     },
     {
       "path": "Money → Plans → Put someone on a plan → Plan (name — price)",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-start.tsx:148",
+      "file": "apps/web/src/components/money/plan-start.tsx:193",
       "covered": "yes",
       "by": "manage_customer_plan planId (list_plans)"
     },
     {
       "path": "Money → Plans → Put someone on a plan → ‘No plans in the catalogue yet’",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-start.tsx:155",
+      "file": "apps/web/src/components/money/plan-start.tsx:200",
       "covered": "yes",
       "by": "list_plans (empty)"
     },
     {
       "path": "Money → Plans → Put someone on a plan → Paid into (accounts, default; none yours / none connected)",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-start.tsx:164",
+      "file": "apps/web/src/components/money/plan-start.tsx:209",
       "covered": "yes",
       "by": "manage_customer_plan connectionId; get_settings payments accounts"
     },
     {
+      "path": "Money → Plans → Put someone on a plan → How they pay: Charge their card / Send them an invoice",
+      "kind": "do",
+      "file": "apps/web/src/components/money/plan-start.tsx:238",
+      "covered": "yes",
+      "by": "manage_customer_plan howTheyPay (card or invoice)"
+    },
+    {
+      "path": "Money → Plans → Put someone on a plan → First bill on (empty: card on the day it’s added, invoice today)",
+      "kind": "do",
+      "file": "apps/web/src/components/money/plan-start.tsx:265",
+      "covered": "yes",
+      "by": "manage_customer_plan firstBillOn"
+    },
+    {
       "path": "Money → Plans → Put someone on a plan → summary: price, how often, what it includes",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-start.tsx:188",
+      "file": "apps/web/src/components/money/plan-start.tsx:275",
       "covered": "yes",
       "by": "list_plans → price, includes"
     },
     {
       "path": "Money → Plans → Put someone on a plan → notes: bills itself at the provider, lives in one account, Square card-only / period-end cancel, Stripe retries",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-start.tsx:198",
+      "file": "apps/web/src/components/money/plan-start.tsx:285",
       "covered": "partly",
       "by": "start card warns of Square’s limits; not the rest"
     },
     {
+      "path": "Money → Plans → Put someone on a plan → notes for an invoiced plan: goes out at 9 AM like your invoices, reminders follow, switch any time",
+      "kind": "see",
+      "file": "apps/web/src/components/money/plan-start.tsx:287",
+      "covered": "yes",
+      "by": "manage_customer_plan start card: the invoice note"
+    },
+    {
       "path": "Money → Plans → Put someone on a plan → Start the plan / Not yet",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-start.tsx:221",
+      "file": "apps/web/src/components/money/plan-start.tsx:314",
       "covered": "yes",
       "by": "manage_customer_plan start (Confirm card); sendBy also emails or texts the card link"
     },
     {
       "path": "Money → Plans → Put someone on a plan → ‘Connect an account in Settings → Payments first’",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-start.tsx:226",
+      "file": "apps/web/src/components/money/plan-start.tsx:251",
       "covered": "yes",
       "by": "start card can’t be confirmed with nowhere to bill"
     },
@@ -621,238 +643,280 @@
     {
       "path": "Money → a plan → header: price, status badge",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:268",
+      "file": "apps/web/src/components/money/plan-page.tsx:293",
       "covered": "yes",
       "by": "list_plans customers → price, status"
     },
     {
       "path": "Money → a plan → header: customer link",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-page.tsx:275",
+      "file": "apps/web/src/components/money/plan-page.tsx:300",
       "covered": "yes",
       "by": "get_customer personId (list_plans)"
     },
     {
       "path": "Money → a plan → header: plan name · plus its tax, charged each time · since <date>",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:281",
+      "file": "apps/web/src/components/money/plan-page.tsx:306",
       "covered": "yes",
       "by": "list_plans → plan, plusTax, chargedEachTime, since"
     },
     {
       "path": "Money → a plan → standing line (next charge, refused N times, paused since, ended — reason, not managed here)",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:284",
+      "file": "apps/web/src/components/money/plan-page.tsx:309",
       "covered": "yes",
       "by": "list_plans → status, nextBilling, failedCyclesInARow, pausedAt, endedOn, cancelReason"
     },
     {
       "path": "Money → a plan → Ask for a new card",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-page.tsx:297",
+      "file": "apps/web/src/components/money/plan-page.tsx:322",
       "covered": "yes",
       "by": "manage_customer_plan ask_for_card (email, else text)"
     },
     {
       "path": "Money → a plan → Copy link",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-page.tsx:303",
+      "file": "apps/web/src/components/money/plan-page.tsx:328",
       "covered": "yes",
       "by": "get_customer_link kind plan"
     },
     {
       "path": "Money → a plan → Pause",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-page.tsx:317",
+      "file": "apps/web/src/components/money/plan-page.tsx:342",
       "covered": "yes",
       "by": "manage_customer_plan pause"
     },
     {
       "path": "Money → a plan → Start it again",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-page.tsx:328",
+      "file": "apps/web/src/components/money/plan-page.tsx:341",
       "covered": "yes",
       "by": "manage_customer_plan resume"
     },
     {
       "path": "Money → a plan → Cancel the plan / Cancel at the end of the period",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-page.tsx:339",
+      "file": "apps/web/src/components/money/plan-page.tsx:341",
       "covered": "yes",
       "by": "manage_customer_plan cancel (reason)"
     },
     {
       "path": "Money → a plan → cancel dialog: title, what happens, unmanaged warning",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:622",
+      "file": "apps/web/src/components/money/plan-page.tsx:621",
       "covered": "yes",
       "by": "manage_customer_plan cancel card warnings say the same"
     },
     {
       "path": "Money → a plan → cancel dialog → Keep it running / Cancel the plan",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-page.tsx:638",
+      "file": "apps/web/src/components/money/plan-page.tsx:706",
       "covered": "yes",
       "by": "Confirm card"
     },
     {
       "path": "Money → a plan → waiting on a card: heading and explanation",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:348",
+      "file": "apps/web/src/components/money/plan-page.tsx:357",
       "covered": "yes",
       "by": "list_plans status ‘Waiting on a card’"
     },
     {
       "path": "Money → a plan → waiting on a card: Last asked <when>",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:361",
+      "file": "apps/web/src/components/money/plan-page.tsx:396",
       "covered": "yes",
       "by": "list_plans → lastAskedForCard"
     },
     {
       "path": "Money → a plan → waiting on a card: It goes to <email or mobile>",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:367",
+      "file": "apps/web/src/components/money/plan-page.tsx:402",
       "covered": "yes",
       "by": "get_customer email, phone"
     },
     {
       "path": "Money → a plan → waiting on a card → Email them the link",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-page.tsx:380",
+      "file": "apps/web/src/components/money/plan-page.tsx:415",
       "covered": "yes",
       "by": "manage_customer_plan ask_for_card sendBy email"
     },
     {
       "path": "Money → a plan → waiting on a card → Text it instead",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-page.tsx:391",
+      "file": "apps/web/src/components/money/plan-page.tsx:376",
       "covered": "yes",
       "by": "manage_customer_plan ask_for_card sendBy sms"
     },
     {
       "path": "Money → a plan → waiting on a card → Copy link",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-page.tsx:397",
+      "file": "apps/web/src/components/money/plan-page.tsx:432",
       "covered": "yes",
       "by": "get_customer_link kind plan"
     },
     {
+      "path": "Money → a plan → Brought from {system}, not started here: how they paid there and how often, nothing billed here, Switch it over",
+      "kind": "see",
+      "file": "apps/web/src/components/money/plan-page.tsx:473",
+      "covered": "yes",
+      "by": "list_plans status ‘Brought from {system}, not started here’, howTheyPay, chargedBy ‘{system}, not HandsFreeOS’, nextBilling"
+    },
+    {
+      "path": "Money → a plan → Switch it over (a plan a move brought in): how they pay here, first bill here, what happens; confirm",
+      "kind": "do",
+      "file": "apps/web/src/components/money/plan-page.tsx:494",
+      "covered": "yes",
+      "by": "do_subscription_switch_over collection, firstBillOn (Confirm card)"
+    },
+    {
+      "path": "Money → a plan → Switched over from {system}: stopping it there, or couldn’t and its steps → Done, it’s stopped in {system}",
+      "kind": "do",
+      "file": "apps/web/src/components/money/plan-page.tsx:503",
+      "covered": "yes",
+      "by": "list_plans stopItInOldSystem; do_subscription_mark_old_bill_stopped"
+    },
+    {
       "path": "Money → a plan → still billing at the provider: account disconnected, its error, the two ways out",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:410",
+      "file": "apps/web/src/components/money/plan-page.tsx:386",
       "covered": "partly",
       "by": "list_plans status ‘not managed here’, lastFailure, accountNeedsReconnecting; the two ways out are not offered"
     },
     {
       "path": "Money → a plan → still billing → reconnect that account in Settings → Payments",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-page.tsx:423",
+      "file": "apps/web/src/components/money/plan-page.tsx:458",
       "covered": "never",
       "by": "payment_connection.connect: signing in to Stripe or Square"
     },
     {
       "path": "Money → a plan → The last charge failed: reason, retries, N cycles failed, customer told",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:435",
+      "file": "apps/web/src/components/money/plan-page.tsx:466",
       "covered": "yes",
       "by": "list_plans → lastFailure, failedCyclesInARow, status ‘Card refused, retrying’"
     },
     {
       "path": "Money → a plan → schedule: Bills on (‘the 22nd, every month’)",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:455",
+      "file": "apps/web/src/components/money/plan-page.tsx:447",
       "covered": "yes",
       "by": "list_plans → price (how often), since and nextBilling, from which the day is worded"
     },
     {
+      "path": "Money → a plan → schedule: How they pay (their card, or an invoice each time)",
+      "kind": "see",
+      "file": "apps/web/src/components/money/plan-page.tsx:497",
+      "covered": "yes",
+      "by": "list_plans → howTheyPay"
+    },
+    {
+      "path": "Money → a plan → schedule → Switch how they pay",
+      "kind": "do",
+      "file": "apps/web/src/components/money/plan-page.tsx:504",
+      "covered": "yes",
+      "by": "do_subscription_set_collection"
+    },
+    {
+      "path": "Money → a plan → switch dialog → Charge their card / Send them an invoice, first bill the new way (or next invoice on), what happens; Leave it / Switch",
+      "kind": "do",
+      "file": "apps/web/src/components/money/plan-page.tsx:812",
+      "covered": "yes",
+      "by": "do_subscription_set_collection collection, firstBillOn (Confirm card)"
+    },
+    {
       "path": "Money → a plan → schedule: Next charge",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:456",
+      "file": "apps/web/src/components/money/plan-page.tsx:448",
       "covered": "yes",
       "by": "list_plans → nextBilling, status"
     },
     {
       "path": "Money → a plan → schedule: Paid into (account link, needs reconnecting)",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:463",
+      "file": "apps/web/src/components/money/plan-page.tsx:513",
       "covered": "yes",
       "by": "list_plans → paidInto, accountNeedsReconnecting"
     },
     {
       "path": "Money → a plan → schedule: Card on file (brand •••• last4, expiry; held by provider; none yet)",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:481",
+      "file": "apps/web/src/components/money/plan-page.tsx:473",
       "covered": "yes",
       "by": "list_plans → card (brand •••• last 4, or held by the provider), cardExpires"
     },
     {
       "path": "Money → a plan → schedule: Charged by (Stripe Billing / Square Subscriptions, its id)",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:505",
+      "file": "apps/web/src/components/money/plan-page.tsx:534",
       "covered": "yes",
       "by": "list_plans → chargedBy; read_subscription_get → its id at the provider"
     },
     {
       "path": "Money → a plan → schedule: What it includes (their copy)",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:514",
+      "file": "apps/web/src/components/money/plan-page.tsx:547",
       "covered": "yes",
       "by": "list_plans → each customer’s own includes"
     },
     {
       "path": "Money → a plan → schedule note: the card never touches HandsFreeOS",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:519",
+      "file": "apps/web/src/components/money/plan-page.tsx:576",
       "covered": "yes",
       "by": "manage_customer_plan description: card goes on their own page"
     },
     {
       "path": "Money → a plan → Change the account",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-page.tsx:530",
+      "file": "apps/web/src/components/money/plan-page.tsx:591",
       "covered": "yes",
       "by": "do_subscription_set_connection"
     },
     {
       "path": "Money → a plan → account dialog → Paid into (No account, each account, default)",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-page.tsx:697",
+      "file": "apps/web/src/components/money/plan-page.tsx:920",
       "covered": "yes",
       "by": "do_subscription_set_connection connectionId"
     },
     {
       "path": "Money → a plan → account dialog → provider notes; Leave it / Save",
       "kind": "do",
-      "file": "apps/web/src/components/money/plan-page.tsx:711",
+      "file": "apps/web/src/components/money/plan-page.tsx:936",
       "covered": "yes",
       "by": "do_subscription_set_connection (Confirm card)"
     },
     {
       "path": "Money → a plan → note: a plan lives inside one account, cancel and start another",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:537",
+      "file": "apps/web/src/components/money/plan-page.tsx:527",
       "covered": "yes",
       "by": "the command’s own refusal on do_subscription_set_connection"
     },
     {
       "path": "Money → a plan → What it has billed: N invoices · N paid · N refunded",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:546",
+      "file": "apps/web/src/components/money/plan-page.tsx:489",
       "covered": "yes",
       "by": "list_plans → billed (one customer’s, up to six); read_subscription_get → all of them"
     },
     {
       "path": "Money → a plan → What it has billed → each cycle: date, number, status, total (opens the invoice)",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:567",
+      "file": "apps/web/src/components/money/plan-page.tsx:629",
       "covered": "yes",
       "by": "list_plans → billed (raised, number, state, total, owed, invoiceId); get_money_document opens one"
     },
     {
       "path": "Money → a plan → note: pausing keeps them on it; cancelling ends it; billed stays on the ledger",
       "kind": "see",
-      "file": "apps/web/src/components/money/plan-page.tsx:599",
+      "file": "apps/web/src/components/money/plan-page.tsx:661",
       "covered": "yes",
       "by": "manage_customer_plan card warnings"
     },

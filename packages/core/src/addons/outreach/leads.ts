@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import { stepStages, type RoleOverride, type RoleStage } from '../../automations/pipeline-roles';
+import { wholeStart } from '../../whole-characters';
 import { PLATFORMS, type Platform } from './networks';
 
 /** The most a lead's source keeps (core's `source`). */
@@ -23,7 +24,7 @@ export function leadSourceOf(platform: Platform, groupName: string | null): stri
   const whole = `${network} · ${group}`;
   return whole.length <= LEAD_SOURCE_MOST
     ? whole
-    : `${whole.slice(0, LEAD_SOURCE_MOST - 1).trimEnd()}…`;
+    : `${wholeStart(whole, LEAD_SOURCE_MOST - 1).trimEnd()}…`;
 }
 
 /** A lead's title: "Dana Reyes (Facebook)". */

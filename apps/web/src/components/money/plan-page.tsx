@@ -16,8 +16,16 @@
  * updater — which is what keeps HandsFreeOS in the lightest PCI bracket. So a plan starts **waiting on the
  * customer**, this page says so and who the link went to, and "Ask for a new card" sends the same link again
  * when a card expires, rather than leaving the business to make a phone call.
+ *
+ * A plan can be billed **by invoice** instead (the owner, 29 Nov 2026): nothing is held at a provider, and each bill
+ * date raises an invoice and sends it with its pay link. "Switch how they pay" moves a plan either way from its next
+ * bill.
+ *
+ * A plan a **move brought in** (`movedFrom`) is unmanaged too, but nothing was disconnected: it arrived not started,
+ * with how they paid over there, and the old system still bills it until it is stopped there. The page says that,
+ * not the disconnected-account story.
  */
-import { dayLabel, localInstant, money, whenLabel } from '@hfos/core';
+import { dayLabel, localInstant, money, SOURCE_LABELS, whenLabel } from '@hfos/core';
 import {
   AlertTriangle,
   Ban,
@@ -39,17 +47,25 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
-import { Select } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { PaymentConnectionRow, PaymentListRow, SubscriptionRow } from '@/lib/api/types';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
 import { cn } from '@/lib/utils';
 import { CopyLinkButton } from './copy-link';
 import { listState } from './list-bits';
-import { connectionLabel, providerTruths } from './plan-start';
+import { RadioCard } from '@/components/ui/radio-card';
+import {
+  connectionLabel,
+  HOW_THEY_PAY,
+  INVOICE_TRUTHS,
+  providerTruths,
+  todayIn,
+} from './plan-start';
 import { planPriceLabel } from './plans-list';
 import { StatusBadge } from './status-badge';
 import { MoneyCrumbs } from './subnav';
+import { OldBillLine, stillBilledThere, SwitchOverDialog } from './switch-over';
 
 export interface PlanCycle {
   id: string;
@@ -65,6 +81,10 @@ export interface PlanCycle {
 
 const PROVIDER_NAME: Readonly<Record<string, string>> = { stripe: 'Stripe', square: 'Square' };
 const providerName = (p: string | null) => (p ? (PROVIDER_NAME[p] ?? p) : 'the provider');
+
+/** The system a move brought a plan from, by name: "GoHighLevel". */
+const movedFromName = (sub: SubscriptionRow): string | null =>
+  sub.movedFrom ? (SOURCE_LABELS[sub.movedFrom] ?? sub.movedFrom) : null;
 /** What the provider's own billing engine is called, as the canvas names it. */
 const engineName = (p: string | null) =>
   p === 'square' ? 'Square Subscriptions' : p === 'stripe' ? 'Stripe Billing' : 'the provider';
@@ -82,6 +102,11 @@ function billsOnWording(sub: SubscriptionRow): string {
       ? `every ${sub.intervalCount === 1 ? 'quarter' : `${sub.intervalCount} quarters`}`
       : `every ${sub.intervalCount === 1 ? 'month' : `${sub.intervalCount} months`}`;
   return `${nth}, ${every}`;
+}
+/** "month", "3 months", "year": how often it bills, after the word "every". */
+function billsEvery(sub: SubscriptionRow): string {
+  const unit = sub.interval === 'year' ? 'year' : sub.interval === 'quarter' ? 'quarter' : 'month';
+  return sub.intervalCount === 1 ? unit : `${sub.intervalCount} ${unit}s`;
 }
 const ordinal = (n: number) =>
   n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
@@ -114,19 +139,30 @@ function standingOf(sub: SubscriptionRow, timeZone: string): string {
         ? `Being set up at ${providerName(sub.provider)}. It starts billing once they have it.`
         : 'Not billing yet — it has no account to bill through.';
     case 'active':
+      if (sub.collection === 'invoice')
+        return sub.nextBillingOn
+          ? `Billed by invoice. The next one goes out ${onDay(sub.nextBillingOn, timeZone)}.`
+          : 'Billed by invoice.';
       return sub.nextBillingOn
         ? `Next charge ${onDay(sub.nextBillingOn, timeZone)}`
         : 'Billing at the provider';
     case 'past_due':
       return `The card was refused${sub.failedCycles > 1 ? ` ${sub.failedCycles} times` : ''}. ${providerName(sub.provider)} keeps retrying it.`;
-    case 'paused':
+    case 'paused': {
+      const nothing =
+        sub.collection === 'invoice' ? 'No invoices go out.' : 'Nothing is being charged.';
       return sub.pausedAt
-        ? `Paused since ${whenLabel(Date.parse(sub.pausedAt), timeZone)}. Nothing is being charged.`
-        : 'Paused. Nothing is being charged.';
+        ? `Paused since ${whenLabel(Date.parse(sub.pausedAt), timeZone)}. ${nothing}`
+        : `Paused. ${nothing}`;
+    }
     case 'cancelled':
       return `Ended${sub.endedOn ? ` ${onDay(sub.endedOn, timeZone)}` : ''}${sub.cancelReason ? ` — ${sub.cancelReason}` : ''}`;
-    case 'unmanaged':
+    case 'unmanaged': {
+      const from = movedFromName(sub);
+      if (from)
+        return `Brought from ${from}, not started here. Nothing here ${sub.collection === 'invoice' ? 'sends them an invoice' : 'charges them'}.`;
       return 'Still billing at the provider, and no longer managed here.';
+    }
     default:
       return '';
   }
@@ -180,7 +216,11 @@ export function PlanPage({
   const [busy, setBusy] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [moving, setMoving] = useState(false);
-  const square = (sub.provider ?? account?.provider) === 'square';
+  const [switching, setSwitching] = useState(false);
+  const [switchingOver, setSwitchingOver] = useState(false);
+  /** Billed by invoice: nothing is held at a provider, and there is no card. */
+  const byInvoice = sub.collection === 'invoice';
+  const square = !byInvoice && (sub.provider ?? account?.provider) === 'square';
   const billing = sub.status === 'active' || sub.status === 'past_due';
   /** A plan cannot bill anybody until the customer has put a card on their own page. */
   const waitingOnCard = sub.status === 'draft' && !sub.hasCard;
@@ -188,7 +228,14 @@ export function PlanPage({
   const usable = connections.filter(
     (c) => c.status === 'active' && (c.usableByMe || c.id === sub.connectionId),
   );
-  const canMove = sub.status === 'draft' || sub.status === 'unmanaged';
+  /** Brought in by a move, not started: the old system still bills it, and nothing here does. */
+  const movedIn = sub.status === 'unmanaged' ? movedFromName(sub) : null;
+  // An invoiced plan a move brought in names no account until it is started here, so there is nothing to move.
+  const canMove = byInvoice
+    ? sub.status !== 'cancelled' && sub.status !== 'unmanaged' && !sub.externalSubscriptionId
+    : sub.status === 'draft' || sub.status === 'unmanaged';
+  /** Switching how they pay: not once it has ended, not while it is paused, not while a lost account still bills it. */
+  const canSwitch = sub.status === 'draft' || sub.status === 'active' || sub.status === 'past_due';
 
   async function run(key: string, fn: () => Promise<void>) {
     setBusy(key);
@@ -292,7 +339,7 @@ export function PlanPage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 max-md:w-full">
-          {canBill && (billing || sub.status === 'paused') && sub.hasCard ? (
+          {canBill && !byInvoice && (billing || sub.status === 'paused') && sub.hasCard ? (
             <>
               <Button
                 variant="secondary"
@@ -319,7 +366,12 @@ export function PlanPage({
               variant="secondary"
               className="max-md:h-11 max-md:flex-1"
               loading={busy === 'pause'}
-              onClick={act('pause', 'Paused. Nothing is charged until you start it again.')}
+              onClick={act(
+                'pause',
+                byInvoice
+                  ? 'Paused. No invoices go out until you start it again.'
+                  : 'Paused. Nothing is charged until you start it again.',
+              )}
               data-testid="plan-pause"
             >
               <Pause className="h-4 w-4" strokeWidth={1.5} />
@@ -330,7 +382,12 @@ export function PlanPage({
             <Button
               className="max-md:h-11 max-md:flex-1"
               loading={busy === 'resume'}
-              onClick={act('resume', 'Billing again from the next cycle.')}
+              onClick={act(
+                'resume',
+                byInvoice
+                  ? 'Started again. The next invoice goes out on its next bill date.'
+                  : 'Billing again from the next cycle.',
+              )}
               data-testid="plan-resume"
             >
               <Play className="h-4 w-4" strokeWidth={1.5} />
@@ -412,7 +469,47 @@ export function PlanPage({
         </Card>
       ) : null}
 
-      {sub.status === 'unmanaged' ? (
+      {movedIn ? (
+        <Card className="mb-4 border-warning-border px-5 py-4" data-testid="plan-moved-in">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
+            <Unplug className="h-4 w-4 text-warning-text" strokeWidth={1.5} />
+            Brought from {movedIn}, not started here
+          </h2>
+          <p className="mt-1.5 text-[13px] leading-[1.5] text-text-2">
+            {byInvoice
+              ? `${movedIn} sent ${sub.person.fullName.split(' ')[0]} an invoice for this every ${billsEvery(sub)}.`
+              : `${movedIn} charged ${sub.person.fullName.split(' ')[0]}’s card for this every ${billsEvery(sub)}.`}{' '}
+            HandsFreeOS doesn’t {byInvoice ? 'send them anything' : 'charge them'} for it, so nobody
+            is billed twice. {movedIn} keeps billing them until it’s stopped there.
+          </p>
+          <p className="mt-1.5 text-[13px] leading-[1.5] text-text-2">
+            Switch it over to bill it here instead. It starts on its next date, and HandsFreeOS
+            stops it in {movedIn} where it can, or tells you where to stop it there.
+          </p>
+          {canBill ? (
+            <div className="mt-3">
+              <Button
+                size="sm"
+                onClick={() => setSwitchingOver(true)}
+                data-testid="plan-switch-over"
+              >
+                <Repeat className="h-4 w-4" strokeWidth={1.75} />
+                Switch it over
+              </Button>
+            </div>
+          ) : null}
+        </Card>
+      ) : stillBilledThere(sub) ? (
+        <Card className="mb-4 border-warning-border px-5 py-4" data-testid="plan-old-bill">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
+            <AlertTriangle className="h-4 w-4 text-warning-text" strokeWidth={1.5} />
+            Switched over from {movedFromName(sub)}
+          </h2>
+          <div className="mt-1.5">
+            <OldBillLine workspaceId={workspaceId} subscription={sub} />
+          </div>
+        </Card>
+      ) : sub.status === 'unmanaged' ? (
         <Card className="mb-4 border-warning-border px-5 py-4" data-testid="plan-unmanaged">
           <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
             <Unplug className="h-4 w-4 text-warning-text" strokeWidth={1.5} />
@@ -458,13 +555,37 @@ export function PlanPage({
       <div className="grid grid-cols-1 items-start gap-5 min-[1360px]:grid-cols-[340px_minmax(0,1fr)]">
         <Card className="px-5 pb-4 pt-4" data-testid="plan-schedule">
           <h2 className="mb-1 text-base font-semibold tracking-tight">The schedule</h2>
+          <Row label="How they pay">
+            <span className="flex flex-col items-end" data-testid="plan-how-they-pay">
+              {movedIn
+                ? byInvoice
+                  ? `An invoice each time, in ${movedIn}`
+                  : `Their card, charged each time, in ${movedIn}`
+                : byInvoice
+                  ? 'An invoice each time'
+                  : 'Their card, charged each time'}
+              {canBill && canSwitch ? (
+                <button
+                  type="button"
+                  className="text-xs text-accent-text hover:underline"
+                  onClick={() => setSwitching(true)}
+                  data-testid="plan-switch-pay"
+                >
+                  Switch how they pay
+                </button>
+              ) : null}
+            </span>
+          </Row>
           <Row label="Bills on">{billsOnWording(sub)}</Row>
-          <Row label="Next charge">
+          <Row
+            label={movedIn ? `Next bill in ${movedIn}` : byInvoice ? 'Next invoice' : 'Next charge'}
+          >
             {sub.status === 'paused'
               ? 'Nothing while it is paused'
               : sub.status === 'cancelled'
                 ? 'Nothing — it has ended'
-                : (onDay(sub.nextBillingOn, timeZone) ?? 'When the provider sets it')}
+                : (onDay(sub.nextBillingOn, timeZone) ??
+                  (movedIn ? 'Not known' : byInvoice ? 'Not set' : 'When the provider sets it'))}
           </Row>
           <Row label="Paid into">
             {account ? (
@@ -484,35 +605,41 @@ export function PlanPage({
               <span className="text-text-3">No account — it cannot bill</span>
             )}
           </Row>
-          <Row label="Card on file">
-            {planCard ? (
-              <span className="flex flex-col items-end" data-testid="plan-card">
-                <span className="flex items-center gap-1.5">
-                  <CreditCard className="h-3.5 w-3.5 text-text-3" strokeWidth={1.5} />
-                  {planCard.brand} •••• {planCard.last4}
-                </span>
-                {sub.cardExpiryMonth && sub.cardExpiryYear ? (
-                  <span className="text-xs text-text-3">
-                    Expires {String(sub.cardExpiryMonth).padStart(2, '0')} /{' '}
-                    {String(sub.cardExpiryYear).slice(-2)}
+          {byInvoice ? null : (
+            <Row label="Card on file">
+              {planCard ? (
+                <span className="flex flex-col items-end" data-testid="plan-card">
+                  <span className="flex items-center gap-1.5">
+                    <CreditCard className="h-3.5 w-3.5 text-text-3" strokeWidth={1.5} />
+                    {planCard.brand} •••• {planCard.last4}
                   </span>
-                ) : null}
-              </span>
-            ) : sub.hasCard ? (
-              <span className="text-text-3" data-testid="plan-card">
-                Held by {providerName(sub.provider ?? account?.provider ?? null)}
-              </span>
-            ) : (
-              <span className="text-text-3" data-testid="plan-card">
-                None yet — they have not added one
-              </span>
-            )}
-          </Row>
-          <Row label="Charged by">
+                  {sub.cardExpiryMonth && sub.cardExpiryYear ? (
+                    <span className="text-xs text-text-3">
+                      Expires {String(sub.cardExpiryMonth).padStart(2, '0')} /{' '}
+                      {String(sub.cardExpiryYear).slice(-2)}
+                    </span>
+                  ) : null}
+                </span>
+              ) : sub.hasCard ? (
+                <span className="text-text-3" data-testid="plan-card">
+                  Held by {providerName(sub.provider ?? account?.provider ?? null)}
+                </span>
+              ) : (
+                <span className="text-text-3" data-testid="plan-card">
+                  None yet — they have not added one
+                </span>
+              )}
+            </Row>
+          )}
+          <Row label={byInvoice ? 'Sent by' : 'Charged by'}>
             <span className="flex flex-col items-end" data-testid="plan-engine">
-              {engineName(sub.provider ?? account?.provider ?? null)}
+              {byInvoice ? 'HandsFreeOS' : engineName(sub.provider ?? account?.provider ?? null)}
               <span className="text-xs text-text-3">
-                {sub.externalSubscriptionId ?? 'Not set up there yet'}
+                {byInvoice
+                  ? sub.externalSubscriptionId
+                    ? 'Stopping the card charges at the provider'
+                    : 'Raised and sent on each bill date'
+                  : (sub.externalSubscriptionId ?? 'Not set up there yet')}
               </span>
             </span>
           </Row>
@@ -521,12 +648,16 @@ export function PlanPage({
               <span className="text-text-2">{sub.includes.join(', ')}</span>
             </Row>
           ) : null}
-          <Note tone="quiet">
-            The card never touches HandsFreeOS:{' '}
-            {providerName(sub.provider ?? account?.provider ?? null)} holds the number and keeps it
-            working when it expires.{' '}
-            {providerTruths(sub.provider ?? account?.provider ?? null)[0] ?? ''}
-          </Note>
+          {byInvoice ? (
+            <Note tone="quiet">{INVOICE_TRUTHS[0]}</Note>
+          ) : (
+            <Note tone="quiet">
+              The card never touches HandsFreeOS:{' '}
+              {providerName(sub.provider ?? account?.provider ?? null)} holds the number and keeps
+              it working when it expires.{' '}
+              {providerTruths(sub.provider ?? account?.provider ?? null)[0] ?? ''}
+            </Note>
+          )}
           {canBill && canMove ? (
             <Button
               variant="secondary"
@@ -560,8 +691,9 @@ export function PlanPage({
           </div>
           {cycles.length === 0 ? (
             <p className="border-t border-border px-5 py-4 text-[13px] text-text-3">
-              Nothing has been billed yet. The first cycle raises an invoice here, and the receipt
-              goes to {sub.person.fullName.split(' ')[0]} on its own.
+              {byInvoice
+                ? `Nothing has been billed yet. Each bill date raises an invoice here and sends it to ${sub.person.fullName.split(' ')[0]} to pay.`
+                : `Nothing has been billed yet. The first cycle raises an invoice here, and the receipt goes to ${sub.person.fullName.split(' ')[0]} on its own.`}
             </p>
           ) : (
             <ul>
@@ -605,6 +737,12 @@ export function PlanPage({
                   This plan has ended. What it billed stays on the ledger, and{' '}
                   {sub.person.fullName.split(' ')[0]} keeps the visits they have already paid for.
                 </>
+              ) : byInvoice ? (
+                <>
+                  Pausing stops the invoices and keeps {sub.person.fullName.split(' ')[0]} on the
+                  plan. Cancelling ends it now; invoices already sent stay as they are, so void any
+                  you don’t want paid.
+                </>
               ) : square ? (
                 <>
                   Pausing stops the charges and keeps {sub.person.fullName.split(' ')[0]} on the
@@ -634,9 +772,11 @@ export function PlanPage({
         >
           <div className="mt-4 text-[13px] text-text-2" data-testid="plan-cancel-dialog">
             <p>
-              {sub.status === 'unmanaged'
-                ? `This plan is billing at ${providerName(sub.provider)} with an account that is disconnected, so cancelling here only closes the record. Cancel it at ${providerName(sub.provider)} as well, or nobody stops the charges.`
-                : `${sub.person.fullName} keeps the visits they have already paid for.`}
+              {movedIn
+                ? `Nothing here bills this plan, so cancelling only closes the record. ${movedIn} keeps billing ${sub.person.fullName.split(' ')[0]} until it’s stopped there.`
+                : sub.status === 'unmanaged'
+                  ? `This plan is billing at ${providerName(sub.provider)} with an account that is disconnected, so cancelling here only closes the record. Cancel it at ${providerName(sub.provider)} as well, or nobody stops the charges.`
+                  : `${sub.person.fullName} keeps the visits they have already paid for.`}
             </p>
           </div>
           <div className="mt-5 flex justify-end gap-2">
@@ -656,6 +796,25 @@ export function PlanPage({
         </DialogContent>
       </Dialog>
 
+      {movedIn ? (
+        <SwitchOverDialog
+          open={switchingOver}
+          onOpenChange={setSwitchingOver}
+          workspaceId={workspaceId}
+          subscription={sub}
+          timeZone={timeZone}
+        />
+      ) : null}
+
+      <SwitchHowTheyPayDialog
+        open={switching}
+        onOpenChange={setSwitching}
+        workspaceId={workspaceId}
+        subscription={sub}
+        square={(sub.provider ?? account?.provider) === 'square'}
+        timeZone={timeZone}
+      />
+
       <ChangeAccountDialog
         open={moving}
         onOpenChange={setMoving}
@@ -664,6 +823,152 @@ export function PlanPage({
         connections={usable}
       />
     </>
+  );
+}
+
+/**
+ * How they pay, switched from the next bill (the owner, 29 Nov 2026). The first bill the new way is the plan's next
+ * bill date unless another day is picked, so a cycle already paid for is never billed twice. On an invoiced plan,
+ * picking only a day moves its next invoice.
+ */
+function SwitchHowTheyPayDialog({
+  open,
+  onOpenChange,
+  workspaceId,
+  subscription,
+  square,
+  timeZone,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  workspaceId: string;
+  subscription: SubscriptionRow;
+  /** The card is charged at Square, which only stops a plan at the end of the period paid for. */
+  square: boolean;
+  timeZone: string;
+}) {
+  const router = useRouter();
+  const sub = subscription;
+  const now = sub.collection === 'invoice' ? 'invoice' : 'card';
+  const [to, setTo] = useState<'card' | 'invoice'>(now === 'card' ? 'invoice' : 'card');
+  const [day, setDay] = useState('');
+  const [busy, setBusy] = useState(false);
+  const today = todayIn(timeZone);
+  const first = sub.person.fullName.split(' ')[0];
+  const next = sub.nextBillingOn && sub.nextBillingOn >= today ? sub.nextBillingOn : null;
+  const pastDay = !!day && day < today;
+  const firstWords = day
+    ? onDay(day, timeZone)
+    : to === 'invoice' && sub.status === 'past_due'
+      ? 'today'
+      : next
+        ? onDay(next, timeZone)
+        : to === 'invoice'
+          ? 'today'
+          : 'the day they add it';
+  const said =
+    to === now
+      ? day
+        ? `The next invoice moves to ${onDay(day, timeZone)}.`
+        : 'Pick the day the next invoice should go out.'
+      : to === 'invoice'
+        ? `${
+            sub.externalSubscriptionId
+              ? square
+                ? `Square stops charging ${first}’s card at the end of the period they’ve paid for. `
+                : `${first}’s card stops being charged. `
+              : ''
+          }The first invoice goes out ${firstWords}, then one on each bill date.`
+        : `No more invoices. ${
+            sub.hasCard
+              ? `The card ${first} already put on it is charged from ${firstWords}.`
+              : `${first} needs to put a card on it first: send them the link from this page. It’s charged from ${firstWords} once they have.`
+          }`;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title="How they pay"
+        description="It changes from the next bill. Nothing already billed is touched."
+      >
+        <div className="mt-4 flex flex-col gap-3.5" data-testid="plan-switch-dialog">
+          <div role="radiogroup" aria-label="How they pay" className="flex flex-col gap-2">
+            {(['card', 'invoice'] as const).map((c) => (
+              <RadioCard
+                key={c}
+                selected={to === c}
+                onSelect={() => setTo(c)}
+                title={`${HOW_THEY_PAY[c].title}${c === now ? ' (now)' : ''}`}
+                description={HOW_THEY_PAY[c].description}
+                testId={`plan-switch-${c}`}
+              />
+            ))}
+          </div>
+          <Field
+            label={to === now ? 'Next invoice on' : 'First bill the new way'}
+            htmlFor="plan-switch-day"
+            hint={to === now ? undefined : 'Leave it empty for the plan’s next bill date.'}
+            error={pastDay ? 'That day has gone. Pick today or a later day.' : undefined}
+          >
+            <Input
+              id="plan-switch-day"
+              type="date"
+              value={day}
+              min={today}
+              onChange={(e) => setDay(e.target.value)}
+              data-testid="plan-switch-day"
+            />
+          </Field>
+          <p className="text-[13px] leading-[1.5] text-text-2" data-testid="plan-switch-said">
+            {said}
+          </p>
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <DialogClose asChild>
+            <Button variant="secondary">Leave it</Button>
+          </DialogClose>
+          <Button
+            loading={busy}
+            disabled={pastDay || (to === now && !day)}
+            data-testid="plan-switch-confirm"
+            onClick={() =>
+              void (async () => {
+                setBusy(true);
+                try {
+                  unwrap(
+                    await apiBrowser().POST('/v1/commands/subscription.set_collection', {
+                      body: {
+                        workspaceId,
+                        subscriptionId: sub.id,
+                        collection: to,
+                        firstBillOn: day || null,
+                      },
+                    }),
+                  );
+                  onOpenChange(false);
+                  toast.success(
+                    to === now
+                      ? 'Saved. The next invoice goes out on the new day.'
+                      : to === 'invoice'
+                        ? 'Switched. They’ll get an invoice on each bill date.'
+                        : sub.hasCard
+                          ? 'Switched. Their card is charged from the next bill.'
+                          : 'Switched. Send them the link to put a card on it.',
+                  );
+                  router.refresh();
+                } catch (e) {
+                  toast.error(errorMessage(e));
+                } finally {
+                  setBusy(false);
+                }
+              })()
+            }
+          >
+            {to === now ? 'Save' : 'Switch'}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -696,7 +1001,9 @@ function ChangeAccountDialog({
         description={
           unmanaged
             ? 'Point it back at the account it is billing through, and HandsFreeOS follows it again from the next cycle.'
-            : 'The plan has not been set up at a provider yet, so it can still be billed anywhere.'
+            : subscription.collection === 'invoice'
+              ? 'It’s billed by invoice, so each invoice from now on is paid into the account picked here.'
+              : 'The plan has not been set up at a provider yet, so it can still be billed anywhere.'
         }
       >
         <div className="mt-4" data-testid="plan-account-dialog">

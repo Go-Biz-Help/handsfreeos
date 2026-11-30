@@ -17,6 +17,7 @@
  * ./ops/finds.ts.
  */
 import { z } from 'zod';
+import { wholeStart } from '../../whole-characters';
 import { SearchRound } from './goal';
 import { GroupRef } from './activity';
 import { DownloadCounts } from './download';
@@ -269,7 +270,7 @@ export const FindIn = z.object({
     .min(1)
     .max(4_000)
     .transform((t) =>
-      t.length > FIND_SAID_MOST ? `${t.slice(0, FIND_SAID_MOST - 1).trimEnd()}…` : t,
+      t.length > FIND_SAID_MOST ? `${wholeStart(t, FIND_SAID_MOST - 1).trimEnd()}…` : t,
     )
     .nullable()
     .default(null),

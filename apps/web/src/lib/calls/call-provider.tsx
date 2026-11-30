@@ -72,6 +72,13 @@ export interface CallsValue {
   readonly available: boolean;
   /** The business number customers see. */
   readonly callerId: string | null;
+  /**
+   * Whether customers' calls ring on a computer for this person (Where calls ring for you). Off, the browser still
+   * places calls, and its calls control says calls don't ring here.
+   */
+  readonly ringsHere: boolean;
+  /** Where calls ring for you just changed here: the calls control follows without asking the worker again. */
+  noteRingsHere(rings: boolean): void;
   readonly view: CallView;
   readonly dialer: CallTarget | null;
   enable(): Promise<boolean>;
@@ -144,6 +151,8 @@ const NONE: CallsValue = {
   problem: null,
   available: false,
   callerId: null,
+  ringsHere: true,
+  noteRingsHere: noop,
   view: IDLE,
   dialer: null,
   enable: async () => false,
@@ -179,6 +188,7 @@ export function CallProvider({
   const [readiness, setReadiness] = useState<CallsReadiness>('checking');
   const [problem, setProblem] = useState<string | null>(null);
   const [callerId, setCallerId] = useState<string | null>(null);
+  const [ringsHere, setRingsHere] = useState(true);
   const [view, setViewState] = useState<CallView>(IDLE);
   const [dialer, setDialer] = useState<CallTarget | null>(null);
   const viewRef = useRef<CallView>(IDLE);
@@ -200,6 +210,7 @@ export function CallProvider({
     const next = await voiceToken(workspaceId);
     tokenRef.current = next;
     setCallerId(next.callerId);
+    setRingsHere(next.rings !== false);
     return next;
   }, [workspaceId]);
 
@@ -316,6 +327,7 @@ export function CallProvider({
       if ('token' in result) {
         tokenRef.current = result.token;
         setCallerId(result.token.callerId);
+        setRingsHere(result.token.rings !== false);
         setProblem(null);
         if (remembered(workspaceId)) await enableRef.current();
         else setReadiness('off');
@@ -460,6 +472,8 @@ export function CallProvider({
       problem,
       available: readiness !== 'checking' && readiness !== 'unavailable',
       callerId,
+      ringsHere,
+      noteRingsHere: setRingsHere,
       view,
       dialer,
       enable,
@@ -479,6 +493,7 @@ export function CallProvider({
       readiness,
       problem,
       callerId,
+      ringsHere,
       view,
       dialer,
       enable,

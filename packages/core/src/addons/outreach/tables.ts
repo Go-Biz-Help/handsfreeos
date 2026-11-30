@@ -1433,6 +1433,36 @@ export const checks = addonOutreach.table(
 );
 
 /**
+ * A cheaper model tried beside the usual one on a check (20261027038500; apps/worker's `CHECK_TRIAL`, the owner's pick
+ * of 30 Nov 2026): each model's answer and what it cost, for comparing before any switch. Only the usual answer is
+ * acted on. The worker writes these; a person may read them.
+ */
+export const checkTrials = addonOutreach.table(
+  'check_trials',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceRef(),
+    checkId: uuid('check_id').notNull(),
+    model: text('model').notNull(),
+    answer: jsonb('answer'),
+    usage: jsonb('usage'),
+    failure: text('failure'),
+    mainModel: text('main_model').notNull(),
+    mainAnswer: jsonb('main_answer').notNull(),
+    mainUsage: jsonb('main_usage').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique().on(t.workspaceId, t.id),
+    unique().on(t.workspaceId, t.checkId, t.model),
+    foreignKey({
+      columns: [t.workspaceId, t.checkId],
+      foreignColumns: [checks.workspaceId, checks.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+/**
  * The AI's partner check of someone with the business's customers' attention (decision 81, ../partners.ts): a group's
  * admin, someone with a following, or a business with the same customers. What their profile said waits in `lines`
  * until the AI reads it, then goes; a good or maybe is on the Partners list, its stage kept as each is reached. Each
@@ -2229,6 +2259,7 @@ export const OUTREACH_TABLES = {
   automation,
   autopilotPeople,
   checks,
+  checkTrials,
   commentResearch,
   commentSamples,
   computers,

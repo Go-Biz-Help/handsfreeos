@@ -276,9 +276,12 @@ describe('the questions', () => {
     expect(screen.getByTestId('review-number')).toHaveTextContent('(713) 555-0148', {
       exact: false,
     });
-    expect(screen.getByTestId('review-ring')).toHaveTextContent('HandsFreeOS and Dale’s cell', {
-      exact: false,
-    });
+    expect(screen.getByTestId('review-ring')).toHaveTextContent(
+      'Dale’s cell and HandsFreeOS on a computer',
+      {
+        exact: false,
+      },
+    );
     expect(screen.queryByTestId('review-have')).toBeNull();
     // Saved as they went, with the screen they were on.
     await waitFor(() =>

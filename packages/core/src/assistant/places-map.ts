@@ -669,7 +669,7 @@ export const APP_PLACES: readonly AppPlace[] = [
   },
   {
     label: 'Forms',
-    what: 'forms, surveys, quizzes and live polls customers fill in, and the website chats',
+    what: 'forms, surveys, quizzes and live polls customers fill in, each one’s link and the websites (your domain) allowed to show it, and the website chats',
     where: ['Forms'],
     onScreen: [
       'New form: its name, Form, Survey, Quiz or Live poll, or a starter; then Create',
@@ -1083,7 +1083,7 @@ export const APP_PLACES: readonly AppPlace[] = [
 /** What is on every page, around the page itself. */
 export const EVERY_PAGE: readonly string[] = [
   'Top of the side menu, on every business page: the bell beside the HandsFreeOS name, the business name (press it to switch businesses, Create workspace to add one, or the Agency area), Search everything (⌘K or Ctrl K), and Ask HandsFreeOS (⌘J or Ctrl J), which is you',
-  'The bell (in the bar along the top on a narrow screen) opens Notifications: Needs you first, the add-ons’ alerts still open, then Recent, what HandsFreeOS sent to their phone for this business in the last 30 days, newest first, with the ones not opened yet marked; pressing one opens what it’s about, and Show older shows more. Its count is what came since they last opened it, and the alerts still open. What they’re sent at all is Settings → Account (Notifications)',
+  'The bell (in the bar along the top on a narrow screen) opens Notifications: Needs you first, the add-ons’ alerts still open, then Recent, what HandsFreeOS sent to their phone or computer for this business in the last 30 days, newest first, with the ones not opened yet marked; pressing one opens what it’s about, and Show older shows more. Under the list, on a computer that could show pop-ups but doesn’t yet, Turn on gets them as pop-ups on that computer. Its count is what came since they last opened it, and the alerts still open. What they’re sent at all is Settings → Account (Notifications), where Turn on pop-ups on this computer sits beside the phones badge',
   'Ask HandsFreeOS, the panel: Your chats lists their chats here, newest first (⋯ on one has Rename and Archive; only they can see them, and renaming or archiving one is theirs to do), New chat starts a fresh one, and Close hides the panel. Under the box: Talk out loud to talk instead of type and hear the answer, Stop to end an answer, Send; Copy under an answer copies it, and a card waiting for an OK has its own buttons',
   'Search everything finds, for whoever may see them, customers, companies, leads, estimates, invoices and payments, messages and calls, appointments, tasks, notes, files and the words inside them, forms and their answers, Knowledge, the business’s own kinds of records, Real Estate’s listings, deals, homes and properties, and settings; archived things show under Archived, and the Deleted bin to whoever may delete for good. Enter with no row picked opens the Search page with every result. A place hidden from the side menu isn’t found by it, but still opens from a link',
   'Settings has its own Search settings box at the top of its menu',

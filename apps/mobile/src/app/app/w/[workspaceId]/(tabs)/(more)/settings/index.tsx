@@ -2,6 +2,9 @@ import {
   ABOUT_YOU_WORDS,
   APPEARANCE_WORDS,
   BALANCE_WORDS,
+  CALL_RINGS_WORDS,
+  callRingsOf,
+  callRingsShort,
   FACEBOOK_SETUP_WORDS,
   formatPhone,
   holds,
@@ -16,6 +19,7 @@ import {
   SAFETY_PHONE_WORDS,
   SETTINGS_SEARCH_WORDS,
 } from '@hfos/core';
+import { useQuery } from '@powersync/react-native';
 import { router } from 'expo-router';
 import * as React from 'react';
 import { View } from 'react-native';
@@ -32,6 +36,7 @@ import {
   Layers,
   LogOut,
   Moon,
+  PhoneCall,
   ScanFace,
   ShieldCheck,
   Smartphone,
@@ -56,7 +61,8 @@ import { toast } from '@/components/ui/toast';
 import { APPEARANCE_LABELS, setAppearance, useAppearance, type Appearance } from '@/lib/appearance';
 import { biometrics, unlockLabel, type BiometricInfo } from '@/lib/biometrics';
 import { useGrants } from '@/lib/grants';
-import { useMyCell } from '@/inbox/cell';
+import { useBusinessNumber, useMyCell } from '@/inbox/cell';
+import { settingsOf } from '@/push/switches';
 import { isKept, useKeepChoices } from '@/lib/businesses';
 import { testToolsEnabled } from '@/lib/config';
 import { lockEnabledFor, setLockEnabledFor } from '@/lib/lock';
@@ -98,6 +104,17 @@ export default function Settings() {
   const documentBytes = useKeptDocumentBytes();
   const mobileData = useMobileDataAllowed();
   const { cell } = useMyCell();
+  // Where calls ring for you, for anyone who works the inbox once the business has a number (30 Nov 2026).
+  const number = useBusinessNumber(business.id);
+  const { data: profile } = useQuery<{ settings: string | null }>(
+    'SELECT settings FROM my_profile WHERE id = ?',
+    [userId],
+  );
+  const profileSettings = profile[0]?.settings ?? null;
+  const rings = React.useMemo(
+    () => callRingsOf(settingsOf(profileSettings), business.id),
+    [profileSettings, business.id],
+  );
   // The business's balance is for whoever manages its money here (0106).
   const { whole } = useMoneyRole();
   // The main offer is for everyone in a business that uses it; who may change it is the screen's to say.
@@ -166,6 +183,16 @@ export default function Settings() {
         <SettingFlashContext.Provider value={flashing}>
           <ListLabel>{PHONE_SETTINGS_WORDS.thisPhone}</ListLabel>
           <List>
+            {number && holds(grants, 'inbox.use') ? (
+              <ListRow
+                icon={PhoneCall}
+                label={CALL_RINGS_WORDS.title}
+                detail={callRingsShort(rings)}
+                onPress={() => router.push(businessHref(business.id, 'settings/calls'))}
+                testID="setting-call-rings"
+                settingKey="account.call_rings"
+              />
+            ) : null}
             <ListRow
               icon={Smartphone}
               label={MY_CELL_WORDS.title}

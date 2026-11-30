@@ -5,6 +5,9 @@
  * the same ones behind Change, so a setting is asked and changed in the same words.
  */
 import {
+  CALL_RINGS_WORDS,
+  callRingsParts,
+  callRingsShort,
   PHONE_SETUP_GREETING_MAX,
   PHONE_SETUP_MAX_PHONES,
   PHONE_SETUP_RING_SECONDS,
@@ -14,12 +17,16 @@ import {
   type PhoneSetupAnswers,
   type PhoneSetupContext,
   type PhoneSetupTeammateMode,
+  type TeamRings,
 } from '@hfos/core';
-import { Globe, Phone, Plus, Trash2, Volume2 } from 'lucide-react';
+import { Globe, Phone, Plus, Trash2, Users, Volume2 } from 'lucide-react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { useEffect, useId, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { ChoiceTile, Choices, GuidedNote } from '@/components/guided-setup/frame';
 import { ChannelIcon } from '@/components/inbox/bits';
+import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FieldError, Label } from '@/components/ui/field';
@@ -27,6 +34,8 @@ import { Input, Select } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+
+const T = CALL_RINGS_WORDS.team;
 
 export interface PhoneEditorProps {
   readonly answers: PhoneSetupAnswers;
@@ -75,8 +84,9 @@ function Pills<T extends string | number>({
 }
 
 /**
- * What rings when a customer calls: HandsFreeOS always, and up to three cell or desk phones beside it, with what
- * those phones show. `switches`: each phone's own on and off, for a day off without removing it (Settings).
+ * What rings when a customer calls: up to three other phones (a desk phone, any cell), with what those phones show, and
+ * the team, each where they picked (a computer, their own cell, or both). `switches`: each phone's own on and off, for
+ * a day off without removing it (Settings).
  */
 export function RingEditor({
   answers: a,
@@ -97,16 +107,6 @@ export function RingEditor({
 
   return (
     <div className="flex flex-col gap-2.5" data-testid="ring-editor">
-      <div className="flex items-start gap-3 rounded-menu border border-border bg-card p-3.5">
-        <ChannelIcon icon={Globe} />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2 font-semibold">
-            {W.ring.app} <Badge variant="gray">{W.ring.appAlways}</Badge>
-          </div>
-          <div className="text-[13.5px] leading-snug text-text-2">{W.ring.appHint}</div>
-        </div>
-      </div>
-
       <div
         className={cn(
           'rounded-menu border transition-colors',
@@ -122,7 +122,11 @@ export function RingEditor({
             data-testid="phone-more"
           />
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="font-semibold">{W.ring.more}</span>
+            <span className="flex flex-wrap items-center gap-2 font-semibold">
+              {W.ring.more}
+              {/* Best while nobody's own cell rings: then nothing rings when HandsFreeOS is closed. */}
+              {ctx.team?.some((t) => t.cell) ? null : <Badge variant="ok">{W.best}</Badge>}
+            </span>
             <span className="text-[13.5px] leading-snug text-text-2">{W.ring.moreHint}</span>
           </span>
         </label>
@@ -238,12 +242,99 @@ export function RingEditor({
           </div>
         ) : null}
       </div>
+
+      {/*
+       * The team: each person picks for themselves where calls ring (call_rings.set, 30 Nov 2026), so nobody ticks it
+       * here. It comes second, under the phones that ring wherever they are. Without the team (it isn't known), the
+       * computer row as before.
+       */}
+      {ctx.team?.length ? (
+        <TeamRow team={ctx.team} me={ctx.me ?? null} />
+      ) : (
+        <div
+          className="flex items-start gap-3 rounded-menu border border-border bg-card p-3.5"
+          data-testid="ring-app"
+        >
+          <ChannelIcon icon={Globe} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 font-semibold">
+              {W.ring.app} <Badge variant="gray">{W.ring.appAlways}</Badge>
+            </div>
+            <div className="text-[13.5px] leading-snug text-text-2">{W.ring.appHint}</div>
+          </div>
+        </div>
+      )}
       {a.morePhones ? (
         <p className="flex items-start gap-2 text-[13.5px] leading-snug text-text-2">
           <Phone className="mt-0.5 h-3.5 w-3.5 flex-none" strokeWidth={1.75} />
           {W.ring.press1(ctx.businessName)}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Everyone the number rings, each with where calls ring for them. Only their own pick, so it's shown, not ticked:
+ * your own row offers Change yours, which opens Where calls ring for you on your Account.
+ */
+function TeamRow({ team, me }: { team: readonly TeamRings[]; me: string | null }) {
+  const { workspaceId } = useParams<{ workspaceId: string }>();
+  return (
+    <div
+      className="flex items-start gap-3 rounded-menu border border-border bg-card p-3.5"
+      data-testid="ring-team"
+    >
+      <ChannelIcon icon={Users} />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2 font-semibold">
+          {T.title} <Badge variant="gray">{T.always}</Badge>
+        </div>
+        <div className="text-[13.5px] leading-snug text-text-2">{T.hint}</div>
+        <ul className="mt-2.5 flex flex-col">
+          {team.map((t) => {
+            const parts = callRingsParts(t);
+            return (
+              <li
+                key={t.userId}
+                className="flex flex-wrap items-center gap-2.5 border-t border-border py-2"
+                data-testid={`ring-team-${t.userId}`}
+              >
+                <Avatar name={t.name} seed={t.userId} size="sm" />
+                <span className="text-[13.5px] font-medium">
+                  {t.name}
+                  {t.userId === me ? (
+                    <span className="ml-1 font-normal text-text-3">{T.you}</span>
+                  ) : null}
+                </span>
+                <span className="flex flex-wrap items-center gap-1.5">
+                  {parts.length ? (
+                    parts.map((p) => (
+                      <Badge key={p} variant="accent">
+                        {p}
+                      </Badge>
+                    ))
+                  ) : (
+                    <Badge variant="pending">{callRingsShort(t)}</Badge>
+                  )}
+                  {!t.picked ? (
+                    <span className="text-[12.5px] text-text-3">{T.notPicked}</span>
+                  ) : null}
+                </span>
+                {t.userId === me && workspaceId ? (
+                  <Link
+                    href={`/app/w/${workspaceId}/settings#call-rings`}
+                    className="ml-auto text-[13px] font-medium text-accent-text hover:underline"
+                    data-testid="ring-team-change"
+                  >
+                    {T.changeYours}
+                  </Link>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </div>
   );
 }

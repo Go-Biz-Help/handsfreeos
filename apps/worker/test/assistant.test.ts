@@ -481,7 +481,7 @@ describe('the Assistant', () => {
       });
     try {
       expect((await warm()).json()).toEqual({ warmed: true });
-      // What it read keeps for five minutes, so the panel opening again soon reads nothing.
+      // What it read keeps for an hour, so the panel opening again soon reads nothing.
       expect((await warm()).json()).toEqual({ warmed: false });
       expect(warmed).toHaveLength(1);
       await ask(ownerToken, 'What needs attention?', {}, reading);
@@ -490,7 +490,10 @@ describe('the Assistant', () => {
         system: asked[0]!.system,
         lasting: asked[0]!.lasting,
         tools: asked[0]!.tools,
+        // Both kept for an hour, so the marks match too.
+        cacheHour: true,
       });
+      expect(asked[0]!.cacheHour).toBe(true);
       // Its tokens count toward the day's limit, as the Assistant's.
       expect(
         await rows(

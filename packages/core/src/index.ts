@@ -76,6 +76,8 @@ export * from './messaging/social';
 export * from './messaging/email-records';
 export * from './messaging/email-setup';
 export * from './messaging/email-guided';
+// Each person's email signature, plain text and HTML (20261027038000).
+export * from './messaging/signature';
 // Facebook and Instagram lead ads' answers, consent boxes and access (funnels).
 export * from './messaging/lead-ads';
 export * from './messaging/video-link';
@@ -90,6 +92,7 @@ export * from './assistant/consent';
 // How the business is set up, and where each part of it lives (M12).
 export * from './assistant/settings-map';
 export * from './assistant/places-map';
+export * from './assistant/where-is';
 export * from './assistant/screen-place';
 export * from './assistant/coverage';
 // The Assistant's words, and the settings people have of their own (M10 step 17).

@@ -10,6 +10,7 @@
  * sent as written (`own`). Their numbers stay on the card as ones not in the playbook now.
  */
 import { z } from 'zod';
+import { wholeStart } from '../../whole-characters';
 import { PLAYBOOK_LIMITS, type PlaybookDetails } from './playbooks';
 import {
   firstMessagesOf,
@@ -130,7 +131,7 @@ export function nextOpener(
 /** A long opener cut short for a list: its first line, up to `most` characters. */
 export function openerShort(text: string, most = 90): string {
   const one = text.trim().replace(/\s+/g, ' ');
-  return one.length <= most ? one : `${one.slice(0, most - 1).trimEnd()}…`;
+  return one.length <= most ? one : `${wholeStart(one, most - 1).trimEnd()}…`;
 }
 
 /**

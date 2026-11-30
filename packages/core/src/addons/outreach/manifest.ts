@@ -300,6 +300,7 @@ export const outreachAddon = defineAddon({
     'automation',
     'autopilot_people',
     'calls',
+    'check_trials',
     'checks',
     'comment_research',
     'comment_samples',

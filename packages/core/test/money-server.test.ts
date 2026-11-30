@@ -66,6 +66,8 @@ import {
   planCreate,
   productCreate,
   productList,
+  subscriptionBillCycle,
+  subscriptionCancel,
   subscriptionGet,
   subscriptionList,
   subscriptionPause,
@@ -73,10 +75,15 @@ import {
   subscriptionRecordCycle,
   subscriptionRequestCard,
   subscriptionResume,
+  subscriptionSetCollection,
   subscriptionSetConnection,
   subscriptionStart,
+  subscriptionSwitchOver,
+  subscriptionRecordOldBill,
+  subscriptionMarkOldBillStopped,
 } from '../src/server';
-import { acceptanceWording } from '../src/money/index';
+import { acceptanceWording, addPlanMonths, nextPlanBillOn } from '../src/money/index';
+import { addDays, localDateOf } from '../src/calendar/engine/zoned';
 import { business, lead as leadFacts } from './attention-fixtures';
 
 /** The sentence the customer's page renders for this estimate; the command stores whatever it is given. */
@@ -1953,6 +1960,449 @@ describe('a maintenance plan', () => {
       w.owner,
     );
     expect(back.status).toBe('active');
+  });
+});
+
+describe('a plan billed by invoice', () => {
+  const CHICAGO = 'America/Chicago';
+  const today = () => localDateOf(Date.now(), CHICAGO);
+  const planOf = async (subscriptionId: string) =>
+    (await ask(subscriptionGet, { workspaceId: w.wsId, subscriptionId }, w.owner)).subscription;
+  /** A bill date that has come: written the way a day passing would leave it. */
+  const dueYesterday = async (subscriptionId: string) => {
+    const day = addDays(today(), -1);
+    await rows(
+      admin(),
+      sql`update app.subscriptions set next_billing_on = ${day}::date, cycle_anchor_on = ${day}::date
+          where id = ${subscriptionId}::uuid`,
+    );
+    return day;
+  };
+  async function account(): Promise<string> {
+    const [row] = await rows<{ id: string }>(
+      admin(),
+      sql`insert into app.payment_connections (workspace_id, provider, environment, status,
+            external_account_id, label, token_enc, token_key_id, connected_at)
+          values (${w.wsId}, 'stripe', 'test', 'active', ${`acct_${randomUUID().slice(0, 8)}`},
+            'Invoices account', 'sealed', 'test-key', now())
+          returning id`,
+    );
+    return row!.id;
+  }
+  const startOne = async (over: Record<string, unknown> = {}) =>
+    run(
+      subscriptionStart,
+      {
+        workspaceId: w.wsId,
+        personId: w.personId,
+        planName: 'Lawn Care Monthly',
+        priceCents: 12_000,
+        interval: 'month',
+        taxable: false,
+        connectionId: await account(),
+        collection: 'invoice',
+        ...over,
+      },
+      w.owner,
+    );
+
+  it('is live at once, with nothing to wait for and no card to ask for', async () => {
+    const started = await startOne();
+    expect(started).toMatchObject({ status: 'active', nextBillingOn: today() });
+    const plan = await planOf(started.subscriptionId);
+    expect(plan).toMatchObject({
+      collection: 'invoice',
+      cardRequestedAt: null,
+      startedOn: today(),
+    });
+    await expectHfos(
+      () =>
+        run(
+          subscriptionRequestCard,
+          { workspaceId: w.wsId, subscriptionId: started.subscriptionId, channels: ['email'] },
+          w.owner,
+        ),
+      'rule_violation',
+      'subscription_billed_by_invoice',
+    );
+    // A card plan still starts the way it always has.
+    const byCard = await startOne({ collection: undefined });
+    expect((await planOf(byCard.subscriptionId)).collection).toBe('card');
+    expect(byCard.status).toBe('draft');
+  });
+
+  it('starts on a later day, and never on one that has gone', async () => {
+    const later = addDays(today(), 10);
+    const started = await startOne({ startedOn: later });
+    expect(started.nextBillingOn).toBe(later);
+    await expectHfos(() => startOne({ startedOn: addDays(today(), -1) }), 'validation');
+    // Nothing is billed before its day.
+    const early = await sys(subscriptionBillCycle, {
+      workspaceId: w.wsId,
+      subscriptionId: started.subscriptionId,
+      dueOn: later,
+    });
+    expect(early).toMatchObject({ invoiceId: null, changed: false });
+  });
+
+  it('raises and sends its invoice on the day, once, and moves on a cycle', async () => {
+    const started = await startOne();
+    const due = await dueYesterday(started.subscriptionId);
+    const billed = await sys(subscriptionBillCycle, {
+      workspaceId: w.wsId,
+      subscriptionId: started.subscriptionId,
+      dueOn: due,
+    });
+    expect(billed.changed).toBe(true);
+    expect(billed.nextBillingOn).toBe(addPlanMonths(due, 1));
+    const invoice = await ask(
+      invoiceGet,
+      { workspaceId: w.wsId, invoiceId: billed.invoiceId },
+      w.owner,
+    );
+    expect(invoice.invoice).toMatchObject({
+      status: 'sent',
+      balanceCents: 12_000,
+      purpose: 'subscription',
+    });
+    expect(invoice.invoice.lines[0]!.description).toMatch(/^For /);
+    // The invoice goes out the way every invoice does: its `invoice.sent` asks for it to be sent.
+    const [sent] = await rows<{ payload: { channels: string[] } }>(
+      admin(),
+      sql`select payload from app.events where entity_id = ${billed.invoiceId}::uuid
+          and event_type = 'invoice.sent'`,
+    );
+    expect(sent!.payload.channels).toEqual(['email']);
+    // The same bill again (a retried job) finds nothing left to do.
+    const again = await sys(subscriptionBillCycle, {
+      workspaceId: w.wsId,
+      subscriptionId: started.subscriptionId,
+      dueOn: due,
+    });
+    expect(again).toMatchObject({ invoiceId: null, changed: false });
+    const [count] = await rows<{ n: number }>(
+      admin(),
+      sql`select count(*)::int as n from app.invoices where subscription_id = ${started.subscriptionId}::uuid`,
+    );
+    expect(count!.n).toBe(1);
+  });
+
+  it('ignores what a provider says about it, and bills nothing while paused', async () => {
+    const started = await startOne();
+    await sys(subscriptionRecordCycle, {
+      workspaceId: w.wsId,
+      subscriptionId: started.subscriptionId,
+      outcome: 'ended',
+      message: 'Ended at the provider.',
+    });
+    expect((await planOf(started.subscriptionId)).status).toBe('active');
+    await run(
+      subscriptionPause,
+      { workspaceId: w.wsId, subscriptionId: started.subscriptionId },
+      w.owner,
+    );
+    const due = await dueYesterday(started.subscriptionId);
+    expect(
+      (
+        await sys(subscriptionBillCycle, {
+          workspaceId: w.wsId,
+          subscriptionId: started.subscriptionId,
+          dueOn: due,
+        })
+      ).changed,
+    ).toBe(false);
+    // Paused, it can't be switched; started again, it picks up from today, not from the bill it missed.
+    await expectHfos(
+      () =>
+        run(
+          subscriptionSetCollection,
+          { workspaceId: w.wsId, subscriptionId: started.subscriptionId, collection: 'card' },
+          w.owner,
+        ),
+      'rule_violation',
+      'subscription_paused',
+    );
+    const resumed = await run(
+      subscriptionResume,
+      { workspaceId: w.wsId, subscriptionId: started.subscriptionId },
+      w.owner,
+    );
+    expect(resumed.nextBillingOn! >= today()).toBe(true);
+  });
+
+  it('switches to a card from its next bill and waits for one, then back with a day of its own', async () => {
+    const started = await startOne({ startedOn: addDays(today(), 5) });
+    const toCard = await run(
+      subscriptionSetCollection,
+      { workspaceId: w.wsId, subscriptionId: started.subscriptionId, collection: 'card' },
+      w.owner,
+    );
+    expect(toCard).toMatchObject({ status: 'draft', nextBillingOn: addDays(today(), 5) });
+    const waiting = await planOf(started.subscriptionId);
+    expect(waiting).toMatchObject({ collection: 'card', hasCard: false });
+    expect(waiting.cardRequestedAt).not.toBeNull();
+    // Nothing was sent: asking them for the card is its own button.
+    const asked = await rows(
+      admin(),
+      sql`select 1 from app.events where entity_id = ${started.subscriptionId}::uuid
+          and event_type = 'subscription.card_requested'`,
+    );
+    expect(asked).toHaveLength(0);
+
+    const back = await run(
+      subscriptionSetCollection,
+      {
+        workspaceId: w.wsId,
+        subscriptionId: started.subscriptionId,
+        collection: 'invoice',
+        firstBillOn: addDays(today(), 20),
+      },
+      w.owner,
+    );
+    expect(back).toMatchObject({ status: 'active', nextBillingOn: addDays(today(), 20) });
+    expect((await planOf(started.subscriptionId)).cardRequestedAt).toBeNull();
+    await expectHfos(
+      () =>
+        run(
+          subscriptionSetCollection,
+          {
+            workspaceId: w.wsId,
+            subscriptionId: started.subscriptionId,
+            collection: 'invoice',
+            firstBillOn: addDays(today(), -2),
+          },
+          w.owner,
+        ),
+      'validation',
+    );
+  });
+
+  it('switched from a card that was charging, waits for the provider to let go before its first invoice', async () => {
+    const byCard = await startOne({ collection: 'card' });
+    const providerPlan = `sub_${randomUUID().slice(0, 8)}`;
+    const nextCharge = addDays(today(), 12);
+    await sys(subscriptionRecordCycle, {
+      workspaceId: w.wsId,
+      subscriptionId: byCard.subscriptionId,
+      outcome: 'activated',
+      externalSubscriptionId: providerPlan,
+      currentPeriodStart: addDays(today(), -18),
+      currentPeriodEnd: nextCharge,
+      nextBillingOn: nextCharge,
+    });
+    const switched = await run(
+      subscriptionSetCollection,
+      { workspaceId: w.wsId, subscriptionId: byCard.subscriptionId, collection: 'invoice' },
+      w.owner,
+    );
+    // The cycle the card already paid for is never invoiced: the first invoice is the day it would next charge.
+    expect(switched).toMatchObject({ status: 'active', nextBillingOn: nextCharge });
+    const [stops] = await rows<{ payload: { stopsAtProvider: boolean } }>(
+      admin(),
+      sql`select payload from app.events where entity_id = ${byCard.subscriptionId}::uuid
+          and event_type = 'subscription.collection_changed'`,
+    );
+    expect(stops!.payload.stopsAtProvider).toBe(true);
+    // A provider that only stops at the end of a later period moves the first invoice to that day.
+    const stopsOn = addDays(today(), 15);
+    await sys(subscriptionRecordCycle, {
+      workspaceId: w.wsId,
+      subscriptionId: byCard.subscriptionId,
+      outcome: 'released',
+      externalSubscriptionId: providerPlan,
+      nextBillingOn: stopsOn,
+    });
+    const released = await planOf(byCard.subscriptionId);
+    expect(released).toMatchObject({ externalSubscriptionId: null, nextBillingOn: stopsOn });
+    // Cancelling one is cancelling it: nothing more goes out.
+    await run(
+      subscriptionCancel,
+      { workspaceId: w.wsId, subscriptionId: byCard.subscriptionId },
+      w.owner,
+    );
+    expect((await planOf(byCard.subscriptionId)).nextBillingOn).toBeNull();
+  });
+
+  it('one a move brought in stays not started, whichever account it is pointed at', async () => {
+    const started = await startOne();
+    // What a move leaves: billed by invoice over there, unmanaged here, with where it came from.
+    await rows(
+      admin(),
+      sql`update app.subscriptions set status = 'unmanaged', moved_from = 'gohighlevel', connection_id = null
+          where id = ${started.subscriptionId}::uuid`,
+    );
+    expect(await planOf(started.subscriptionId)).toMatchObject({
+      status: 'unmanaged',
+      collection: 'invoice',
+      movedFrom: 'gohighlevel',
+    });
+    const moved = await run(
+      subscriptionSetConnection,
+      {
+        workspaceId: w.wsId,
+        subscriptionId: started.subscriptionId,
+        connectionId: await account(),
+      },
+      w.owner,
+    );
+    expect(moved.status).toBe('unmanaged');
+    // And switching how it is paid is not how it starts either.
+    await expectHfos(
+      () =>
+        run(
+          subscriptionSetCollection,
+          { workspaceId: w.wsId, subscriptionId: started.subscriptionId, collection: 'card' },
+          w.owner,
+        ),
+      'rule_violation',
+      'subscription_unmanaged',
+    );
+  });
+
+  /** What a move leaves: a plan not started here, with where it came from and how they paid there. */
+  const movedIn = async (over: { collection: 'card' | 'invoice'; next: string | null }) => {
+    const started = await startOne();
+    await rows(
+      admin(),
+      sql`update app.subscriptions set status = 'unmanaged', moved_from = 'gohighlevel', connection_id = null,
+            collection = ${over.collection}::app.plan_collection, next_billing_on = ${over.next}::date,
+            cycle_anchor_on = ${over.next}::date,
+            external_subscription_id = ${over.collection === 'card' ? `sub_${randomUUID().slice(0, 8)}` : null}
+          where id = ${started.subscriptionId}::uuid`,
+    );
+    return started.subscriptionId;
+  };
+
+  it('switched over, a move’s recurring invoice bills here from the next date it hasn’t billed there', async () => {
+    // Its date there has gone, so that bill may already have gone out from there: the next one is the first here.
+    const gone = addDays(today(), -3);
+    const id = await movedIn({ collection: 'invoice', next: gone });
+    const listed = await ask(
+      subscriptionList,
+      { workspaceId: w.wsId, movedIn: true, limit: 100 },
+      w.owner,
+    );
+    expect(listed.subscriptions.map((s) => s.id)).toContain(id);
+    const out = await run(
+      subscriptionSwitchOver,
+      { workspaceId: w.wsId, subscriptionId: id, collection: 'invoice' },
+      w.owner,
+    );
+    const first = nextPlanBillOn(gone, { interval: 'month', intervalCount: 1 }, today());
+    expect(out).toMatchObject({ status: 'active', nextBillingOn: first, changed: true });
+    const plan = await planOf(id);
+    expect(plan).toMatchObject({
+      collection: 'invoice',
+      movedFrom: 'gohighlevel',
+      oldBillStoppedAt: null,
+    });
+    expect(plan.switchedOverAt).not.toBeNull();
+    // Pressed twice, it is still one plan switched over once.
+    const again = await run(
+      subscriptionSwitchOver,
+      { workspaceId: w.wsId, subscriptionId: id, collection: 'invoice' },
+      w.owner,
+    );
+    expect(again.changed).toBe(false);
+
+    // The old system couldn't be asked to stop it: the plan carries where to stop it by hand…
+    await sys(subscriptionRecordOldBill, {
+      workspaceId: w.wsId,
+      subscriptionId: id,
+      stopped: false,
+      steps: 'In GoHighLevel, open Payments, find the recurring invoice and cancel it.',
+    });
+    expect((await planOf(id)).oldBillSteps).toContain('In GoHighLevel');
+    // …until the person says they did.
+    const marked = await run(
+      subscriptionMarkOldBillStopped,
+      { workspaceId: w.wsId, subscriptionId: id },
+      w.owner,
+    );
+    expect(marked.changed).toBe(true);
+    const done = await planOf(id);
+    expect(done.oldBillStoppedAt).not.toBeNull();
+    expect(done.oldBillSteps).toBeNull();
+    // A late answer from the old system changes nothing now.
+    const late = await sys(subscriptionRecordOldBill, {
+      workspaceId: w.wsId,
+      subscriptionId: id,
+      stopped: false,
+    });
+    expect(late.changed).toBe(false);
+  });
+
+  it('switched over to a card, a move’s card plan waits for a new card and lets go of the old processor', async () => {
+    const later = addDays(today(), 10);
+    const id = await movedIn({ collection: 'card', next: later });
+    const out = await run(
+      subscriptionSwitchOver,
+      { workspaceId: w.wsId, subscriptionId: id, collection: 'card' },
+      w.owner,
+    );
+    expect(out).toMatchObject({ status: 'draft', nextBillingOn: later });
+    const plan = await planOf(id);
+    expect(plan).toMatchObject({
+      collection: 'card',
+      externalSubscriptionId: null,
+      provider: null,
+    });
+    expect(plan.cardRequestedAt).not.toBeNull();
+  });
+
+  it('won’t switch over a plan made here, one that ended there, or onto a day that has gone', async () => {
+    const mine = await startOne();
+    await expectHfos(
+      () =>
+        run(
+          subscriptionSwitchOver,
+          { workspaceId: w.wsId, subscriptionId: mine.subscriptionId, collection: 'invoice' },
+          w.owner,
+        ),
+      'rule_violation',
+      'subscription_not_moved_in',
+    );
+    const ended = await movedIn({ collection: 'invoice', next: null });
+    await rows(
+      admin(),
+      sql`update app.subscriptions set status = 'cancelled', cancelled_at = now() where id = ${ended}::uuid`,
+    );
+    await expectHfos(
+      () =>
+        run(
+          subscriptionSwitchOver,
+          { workspaceId: w.wsId, subscriptionId: ended, collection: 'invoice' },
+          w.owner,
+        ),
+      'rule_violation',
+      'subscription_cancelled',
+    );
+    const waiting = await movedIn({ collection: 'invoice', next: addDays(today(), 5) });
+    await expectHfos(
+      () =>
+        run(
+          subscriptionSwitchOver,
+          {
+            workspaceId: w.wsId,
+            subscriptionId: waiting,
+            collection: 'invoice',
+            firstBillOn: addDays(today(), -1),
+          },
+          w.owner,
+        ),
+      'validation',
+    );
+    // Nothing to stop in the old system on a plan not switched over yet.
+    await expectHfos(
+      () =>
+        run(
+          subscriptionMarkOldBillStopped,
+          { workspaceId: w.wsId, subscriptionId: waiting },
+          w.owner,
+        ),
+      'rule_violation',
+      'subscription_not_switched_over',
+    );
   });
 });
 

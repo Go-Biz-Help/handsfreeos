@@ -20,6 +20,9 @@ export function stepPath(
   step: OnboardingStepKey,
   opts: { readonly passkeys?: boolean; readonly phase?: string | undefined } = {},
 ): string | null {
+  // A number whose calls reach only a computer: its next steps, where they choose what rings (29 Nov 2026).
+  if (step === 'number' && opts.phase === 'rings_only_computer')
+    return `/onboarding/${workspaceId}/phone?next=number`;
   if (isWizardStep(step)) return setupPath(workspaceId, step);
   const base = `/app/w/${workspaceId}`;
   switch (step) {

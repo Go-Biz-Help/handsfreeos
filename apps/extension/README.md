@@ -1307,6 +1307,40 @@ was reported. From 0.126.2:
 - When that chat ends with the person's own message, the step ends there: no draft, nothing reported, and the read
   takes them off Today's replies (`yoursLast` in `src/hfos/saves.ts`).
 
+### LinkedIn's list of conversations read as the open one (0.160.3)
+
+The owner's screenshot of 30 Nov 2026 showed LinkedIn people on Needs you who "wrote back" with the same words each
+time: "Ernest Cochran Sponsored · We honor your service by making education more accessible. Press return to go to
+conversation details", a sponsored row of LinkedIn's list of conversations. The open conversation's reader
+(`src/networks/linkedin/chat.ts`) takes the longest list on the page that leads to no conversation when nothing labels
+the messages, and LinkedIn's newer list (decision 150), whose rows link to none, is longer than most conversations. So
+every row of the list, ads too, went in as a message in each chat Read my chats opened: every LinkedIn chat kept since
+6 Nov was the list, and nobody's real messages. People were put in your hands by the person's own rows ("You: …"),
+and the AI marked some "said no" on another person's row. From 0.160.3:
+
+- The list of conversations (labelled Conversation List, `inChatList` in `src/networks/linkedin/chats.ts`) is never
+  the conversation, nor where its name comes from; a row with LinkedIn's "Press return to go to…" line is never a
+  message; and LinkedIn's own headings (Conversation List, Messaging, New message) are never who it's with.
+- An ad in the list ("Sponsored • …") is no conversation: Read my chats doesn't open it, and it's never a reply.
+- HandsFreeOS keeps no such row from any version (`chatListRow` in core's `chat-collect.ts`), and a chat kept with them
+  goes by what's read next.
+
+### Threads' found checks turned away on the first person (0.160.2)
+
+The plan check of 29 Nov 2026 found Threads' **Check the people found** ending every time, about three times a day
+since at least 21 Nov, on "Some fields need attention. Fix the ones marked and try again." Of 46 people found on
+Threads, 3 had been looked at and none read by the AI, so Threads had no good fits and did no likes, follows or
+replies, only reading. Threads' and X's `profileLines` (`src/jobs/follows/read.ts`) sent each post as `Post: ` and 300
+characters, 306 in all, and a bio or link whole, past the 300 a line `outreach.check.look` takes (`LOOKUP_LINE_MOST`).
+The one turned away ended the whole job, and stayed first in line for the next. From 0.160.2:
+
+- Threads' and X's profile lines are each cut with `line()` (`src/networks/facebook/lookup.ts`), as Instagram's,
+  LinkedIn's and Alignable's are, and a blank bio or post sends no line.
+- The found checks (`src/jobs/found-checks.ts`) cut what any network's reader gives before it goes (`linesToSend`).
+- Someone whose look HandsFreeOS still turns away (a line it can't take, or someone no longer kept) is sent again as
+  not shown, so they're tried another week, and the job goes on to the next. The words at the end say how many. A
+  sign-in that ended, Social Outreach turned off, or HandsFreeOS out of reach still ends the job.
+
 ### An Instagram Likes box with only you in it (0.160.1)
 
 The problem checks of 19, 20 and 25 Nov 2026 found "Nobody read in the post’s Likes box" on Instagram three times. Each
@@ -1465,8 +1499,8 @@ until it is, the runner asks, is told to plan for itself, and does exactly what 
 The second step of decision 195 (`docs/outreach.md`): the app decides and the extension does, a network at a time.
 Threads' and X's runner goes first, as the smallest. Every other network's runner plans for itself as before.
 
-HandsFreeOS switches this on by itself (`PLAN_DECIDES` in core's `plan-next.ts`), and hasn't yet: until it does, the
-runner asks, is told to plan for itself, and does exactly what it did before.
+HandsFreeOS decides for Threads and X by itself (`PLAN_DECIDES` in core's `plan-next.ts`), with no new build: where
+it doesn't decide, the runner asks, is told to plan for itself, and does exactly what it did before.
 
 - **Its own checks come first, unchanged** (`go` in `src/auto/follows.ts`): this is the computer that works, the
   network is on and Chrome allows it, its Sending isn't Off, no warning today, noting on, Stop for today not pressed,

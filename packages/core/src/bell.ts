@@ -25,9 +25,9 @@ export const BELL_WORDS = {
   label: (n: number) =>
     n === 0 ? 'Notifications' : n === 1 ? 'Notifications: 1 new' : `Notifications: ${n} new`,
   /** Under the title, while there's anything to show. */
-  about: `What HandsFreeOS sent to your phone for this business in the last ${NOTIFICATIONS_KEPT_DAYS} days. Press one to open it.`,
+  about: `What HandsFreeOS sent to your phone or computer for this business in the last ${NOTIFICATIONS_KEPT_DAYS} days. Press one to open it.`,
   /** With nothing kept and no alert open. */
-  none: `Nothing yet. What HandsFreeOS sends to your phone for this business shows up here for ${NOTIFICATIONS_KEPT_DAYS} days.`,
+  none: `Nothing yet. What HandsFreeOS sends to your phone or computer for this business shows up here for ${NOTIFICATIONS_KEPT_DAYS} days.`,
   /** Over the add-ons' alerts still open, kept at the top until each is done. */
   needsYou: 'Needs you',
   /** Over the notifications, when alerts are above them. */

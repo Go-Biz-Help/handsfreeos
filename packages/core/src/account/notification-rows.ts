@@ -27,6 +27,8 @@ export interface EmailSwitches {
   readonly agencyDigest: boolean;
   /** What an add-on the business uses needs you to see (Real Estate step 5). */
   readonly addonEmail: boolean;
+  /** Someone gave you a task (the owner, 29 Nov 2026): what it is and when it's due. */
+  readonly taskAssignedEmail: boolean;
 }
 export type EmailSwitch = keyof EmailSwitches;
 
@@ -97,16 +99,17 @@ const PUSH_ROWS = [
     key: 'notifications.assigned',
     title: 'Assigned to you',
     detail: 'Leads, conversations and tasks',
-    description: 'When someone gives you a lead, a conversation, a task or an item on Home.',
+    description:
+      'When someone gives you a lead, a conversation, a task or an item on Home. The email is for tasks: what it is and when it’s due.',
     push: 'assigned',
-    email: null,
+    email: 'taskAssignedEmail',
   },
   {
     key: 'notifications.tasks',
     title: 'Tasks due',
-    detail: 'A task with a time, when that time comes',
+    detail: 'At a task’s time, and at 8 AM',
     description:
-      'When a task you have comes due at the time it’s set for, like a reminder you asked the Assistant for. Tap Done, or In 1 hour to hear again later. A task due on a day, with no time, doesn’t ping.',
+      'When a task you have comes due at the time it’s set for, like a reminder you asked the Assistant for. Tap Done, or In 1 hour to hear again later. And at 8 AM, how many tasks you have due that day or overdue, when you have any.',
     push: 'tasks',
     email: null,
   },
@@ -208,7 +211,7 @@ const EMAIL_ROWS = [
     title: 'Morning summary',
     detail: 'At 7 AM, what needs you today',
     description:
-      'One email at 7 AM with today’s jobs, who to call, and what needs your attention, urgent first.',
+      'One email at 7 AM with today’s jobs, who to call, your tasks due today or overdue, and what needs your attention, urgent first.',
     push: null,
     email: 'attentionDigest',
   },

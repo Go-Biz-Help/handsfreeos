@@ -1,8 +1,10 @@
 import { and, eq, isNotNull } from 'drizzle-orm';
 import {
   callerAttestationOf,
+  callRingsOf,
   callUpdateStatus,
   executeCommand,
+  firstNameOf,
   HfosError,
   loadTeammate,
   openHoursOf,
@@ -10,7 +12,7 @@ import {
   type PhoneAnswerMode,
 } from '@hfos/core/server';
 import { asWorker, rows, sql } from '@hfos/db/client';
-import { calls, phoneNumbers, telephonyAccounts, userPhones } from '@hfos/db/schema';
+import { calls, phoneNumbers, telephonyAccounts, userPhones, users } from '@hfos/db/schema';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { runtimeConfigOf } from '../ai-team/config';
@@ -55,6 +57,7 @@ import {
   voicemailTwiml,
   voicemailVerbs,
   voiceUrls,
+  type Forwarding,
   type Routing,
   type VoiceUrls,
 } from '../telephony/voice';
@@ -263,8 +266,60 @@ function toTeammate(
 }
 
 /**
+ * Where calls ring for each person the number rings (call_rings.set, 30 Nov 2026): their browser while they keep
+ * HandsFreeOS on a computer (everyone, until they pick), and their own confirmed cell when they picked it, behind the
+ * same "press 1" screen as the number's other phones. Someone whose account can't be read rings as before.
+ */
+async function ringPeople(
+  deps: HttpDeps,
+  scope: TenantScope,
+  identities: readonly string[],
+): Promise<{ readonly identities: string[]; readonly cells: Forwarding[] }> {
+  const ids = identities.map(userIdOfIdentity).filter((id): id is string => !!id);
+  if (!ids.length) return { identities: [...identities], cells: [] };
+  const found = await asWorker(deps.httpDb, scope, (tx) =>
+    rows<{ id: string; full_name: string | null; settings: unknown; cell: string | null }>(
+      tx,
+      sql`select u.id, u.full_name, u.settings,
+                 (select up.e164 from app.user_phones up
+                   where up.user_id = u.id and up.verified_at is not null
+                   order by up.verified_at desc limit 1) as cell
+            from app.users u
+           where u.id = any (${`{${ids.join(',')}}`}::uuid[])`,
+    ),
+  );
+  const byId = new Map(found.map((p) => [p.id, p]));
+  const browsers = identities.filter((identity) => {
+    const person = byId.get(userIdOfIdentity(identity) ?? '');
+    return !person || callRingsOf(person.settings, scope.workspaceId).computer;
+  });
+  const cells = ids.flatMap((id) => {
+    const person = byId.get(id);
+    if (!person?.cell || !callRingsOf(person.settings, scope.workspaceId).cell) return [];
+    const name = person.full_name?.trim();
+    return [
+      { e164: person.cell, label: name ? `${firstNameOf(name)}’s cell` : 'a teammate’s cell' },
+    ];
+  });
+  return { identities: browsers, cells };
+}
+
+/** The number's own phones first, then people's cells, each number once. */
+function phonesOnce(...lists: readonly (readonly Forwarding[])[]): Forwarding[] {
+  const seen = new Set<string>();
+  const once: Forwarding[] = [];
+  for (const f of lists.flat())
+    if (!seen.has(f.e164)) {
+      seen.add(f.e164);
+      once.push(f);
+    }
+  return once;
+}
+
+/**
  * Rings the team for a call: every teammate's browser and each enabled forwarding phone, or the voicemail when
- * nobody can be rung (or the balance can't pay for ringing out). `dialResult` is where Twilio says how the
+ * nobody can be rung (or the balance can't pay for ringing out). Each person's own pick (ringPeople) says whether
+ * their browser rings and whether their cell does. `dialResult` is where Twilio says how the
  * ringing went: the usual one, or the one after the AI teammate handed the call on.
  */
 async function teamTwiml(
@@ -277,9 +332,10 @@ async function teamTwiml(
   const scope = scopeOf(route);
   const routing = routingOf(route.routing);
   const from = call.from;
+  const people = await ringPeople(deps, scope, route.client_identities ?? []);
   // Calling the business line from a forwarding phone (the owner's cell) should not ring that phone.
-  const forwarding = routing.forwarding.filter((f) => f.e164 !== from);
-  const identities = (route.client_identities ?? []).slice(0, 10);
+  const forwarding = phonesOnce(routing.forwarding, people.cells).filter((f) => f.e164 !== from);
+  const identities = people.identities.slice(0, 10);
   /**
    * **Inbound is never hard-blocked** (M16, step 9). A customer hearing "not in service" is the business's
    * reputation, and Twilio bills us for the inbound leg whether we answer or not — refusing saves almost
@@ -707,7 +763,19 @@ export function registerVoiceRoutes(app: FastifyInstance, deps: HttpDeps): void 
       identity,
       ttlSeconds: TOKEN_TTL_SECONDS,
     });
+    // Whether customers' calls ring here for this person (call_rings.set): they may keep calls off a computer.
+    const [me] = await asWorker(deps.httpDb, { workspaceId }, (tx) =>
+      tx.select({ settings: users.settings }).from(users).where(eq(users.id, actor.userId)),
+    );
+    const rings = me ? callRingsOf(me.settings, workspaceId).computer : true;
     // The caller ID customers see, and whether the carrier is the fake one (the browser then uses a stand-in device).
-    return { token, identity, expiresAt, callerId: number.e164, provider: deps.telephony.name };
+    return {
+      token,
+      identity,
+      expiresAt,
+      callerId: number.e164,
+      provider: deps.telephony.name,
+      rings,
+    };
   });
 }

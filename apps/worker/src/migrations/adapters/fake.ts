@@ -42,6 +42,10 @@ export interface FakeSource {
   readonly calls: { category: string; scope: string; cursor: unknown }[];
   /** Take a category away from the sign-in, to prove a permission gap never shows as an empty account. */
   denyScope(scope: string): void;
+  /** Every repeat bill it was asked to stop, and whether it was let (repeat bills, part 3). */
+  readonly stops: { objectType: string; objectId: string; scope: string; stopped: boolean }[];
+  /** Let the sign-in stop repeat bills, as one with `invoices/schedule.write` can. Off at the start. */
+  allowStops(on: boolean): void;
   reset(): void;
 }
 
@@ -247,6 +251,33 @@ const onPlan = (
     status,
     startDate: started,
     nextChargeDate: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString(),
+    contactDetails: { id: contactId },
+  },
+});
+
+/**
+ * A recurring invoice: a schedule the old system runs itself, raising and sending an invoice each month. Nothing at
+ * a processor, so it has no processor's id; the invoices it already made name it by `scheduleId`.
+ */
+const onSchedule = (
+  id: string,
+  contactId: string,
+  name: string,
+  dollars: number,
+  started: string,
+): FakeRecord => ({
+  objectType: 'invoice_schedule',
+  objectId: id,
+  createdAt: `${started}T10:00:00.000Z`,
+  updatedAt: `${started}T10:00:00.000Z`,
+  payload: {
+    _id: id,
+    name,
+    status: 'active',
+    liveMode: true,
+    schedule: { rrule: { intervalType: 'monthly', interval: 1, startDate: started } },
+    items: [{ name, qty: 1, amount: dollars }],
+    total: dollars,
     contactDetails: { id: contactId },
   },
 });
@@ -621,10 +652,21 @@ const AUSTIN_RECORDS: readonly FakeRecord[] = [
     { name: 'Service call', qty: 1, amount: 129, productId: 'prd_service' },
   ]),
   // Half paid, and still owed: the one that must never be chased from here.
-  billed('inv_a2', 'con_a2', 'INV-1120', 'partially_paid', 420.5, 200, '2021-05-02T10:00:00.000Z', [
-    { name: 'Annual plan', qty: 1, amount: 349.5 },
-    { name: 'Filter pack', qty: 2, amount: 35.5 },
-  ]),
+  // Raised by a recurring invoice, so it sits on that plan's history here.
+  billed(
+    'inv_a2',
+    'con_a2',
+    'INV-1120',
+    'partially_paid',
+    420.5,
+    200,
+    '2021-05-02T10:00:00.000Z',
+    [
+      { name: 'Annual plan', qty: 1, amount: 349.5 },
+      { name: 'Filter pack', qty: 2, amount: 35.5 },
+    ],
+    { scheduleId: 'sch_a1' },
+  ),
   // In a currency HandsFreeOS does not hold: said out loud rather than stored as though it were dollars.
   billed(
     'inv_a3',
@@ -647,6 +689,8 @@ const AUSTIN_RECORDS: readonly FakeRecord[] = [
   // A plan still charging at the old system's processor, and one that was cancelled.
   onPlan('sub_a1', 'con_a2', 'Maintenance plan', 29, 'active', '2021-03-20T10:00:00.000Z'),
   onPlan('sub_a2', 'con_a4', 'Filter club', 12, 'cancelled', '2022-01-10T10:00:00.000Z'),
+  // And an invoice the old system sends every month on its own schedule.
+  onSchedule('sch_a1', 'con_a2', 'Monthly tune-up', 79, '2021-05-02'),
 
   // ---------- what people wrote down, and what is still to do ----------
   todo('tsk_a1', 'con_a1', 'Order the replacement coil', '2024-03-04T09:00:00.000Z', {
@@ -1008,6 +1052,7 @@ const CATEGORY_TYPE: Record<string, string> = {
   invoices: 'invoice',
   estimates: 'estimate',
   subscriptions: 'subscription',
+  recurring_invoices: 'invoice_schedule',
   tasks: 'task',
   calendars: 'calendar',
   appointments: 'appointment',
@@ -1048,6 +1093,7 @@ const SCOPE_NAMES: Record<string, readonly string[]> = {
   invoices: ['invoices.readonly'],
   estimates: ['invoices.readonly'],
   subscriptions: ['payments/subscriptions.readonly'],
+  recurring_invoices: ['invoices/schedule.readonly'],
   tasks: ['contacts.readonly'],
   calendars: ['calendars.readonly'],
   appointments: ['calendars/events.readonly'],
@@ -1063,6 +1109,8 @@ const SCOPE_NAMES: Record<string, readonly string[]> = {
 
 export function createFakeSourceAdapter(): FakeSource {
   const calls: { category: string; scope: string; cursor: unknown }[] = [];
+  const stops: FakeSource['stops'] = [];
+  let stopsAllowed = false;
   // Companies are out of reach from the start, on purpose: every run of the stand-in then has one category
   // the sign-in was not allowed to read, so "we were not allowed to look" is exercised rather than assumed.
   // Custom fields are the other half of the pair — readable, and with nowhere here to put them.
@@ -1293,6 +1341,25 @@ export function createFakeSourceAdapter(): FakeSource {
         : null;
     },
 
+    /** Like HighLevel's: a recurring invoice can be stopped when the sign-in may write them; a card plan never. */
+    async stopRepeatBill(_connection, scope, bill) {
+      const stopped = bill.objectType === 'invoice_schedule' && stopsAllowed;
+      stops.push({
+        objectType: bill.objectType,
+        objectId: bill.objectId,
+        scope: scope.externalScopeId,
+        stopped,
+      });
+      if (stopped) return { stopped: true };
+      return {
+        stopped: false,
+        reason: bill.objectType === 'invoice_schedule' ? 'not_allowed' : 'cannot',
+      };
+    },
+
+    repeatBillStopSteps: (bill) =>
+      `In the stand-in agency, open Payments, find “${bill.planName}” and cancel it.`,
+
     normalize(record, context: MappingContext): readonly CanonicalEnvelope[] {
       const p = record.payload;
       const base = {
@@ -1404,6 +1471,44 @@ export function createFakeSourceAdapter(): FakeSource {
               },
             },
           ];
+        case 'invoice_schedule':
+          return [
+            {
+              ...base,
+              canonicalType: 'subscription',
+              category: 'recurring_invoices',
+              relationships: [
+                {
+                  category: 'contacts',
+                  objectType: 'contact',
+                  objectId:
+                    str((p['contactDetails'] as Record<string, unknown> | undefined)?.['id']) ?? '',
+                  role: 'contact',
+                  required: true,
+                },
+              ],
+              data: {
+                planName: str(p['name']) ?? 'Recurring invoice',
+                priceCents: Math.round(Number(p['total'] ?? 0) * 100),
+                interval: 'month',
+                intervalCount: 1,
+                status: 'active',
+                startedOn: str(
+                  ((p['schedule'] as Record<string, unknown>)['rrule'] as Record<string, unknown>)[
+                    'startDate'
+                  ],
+                ),
+                currentPeriodStart: null,
+                currentPeriodEnd: null,
+                nextBillingOn: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000)
+                  .toISOString()
+                  .slice(0, 10),
+                cancelledAt: null,
+                externalId: null,
+                collection: 'invoice',
+              },
+            },
+          ];
         case 'product': {
           const prices = Array.isArray(p['prices'])
             ? (p['prices'] as Record<string, unknown>[])
@@ -1500,6 +1605,7 @@ export function createFakeSourceAdapter(): FakeSource {
                   unitPriceCents: Math.round(Number(it['amount'] ?? 0) * 100),
                   taxable: true,
                 })),
+                planRef: str(p['scheduleId']),
               },
             },
           ];
@@ -2037,8 +2143,14 @@ export function createFakeSourceAdapter(): FakeSource {
     adapter,
     calls,
     denyScope: (s) => denied.add(s),
+    stops,
+    allowStops: (on) => {
+      stopsAllowed = on;
+    },
     reset: () => {
       calls.length = 0;
+      stops.length = 0;
+      stopsAllowed = false;
       denied.clear();
       denied.add('companies.readonly');
     },

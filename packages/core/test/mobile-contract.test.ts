@@ -50,6 +50,8 @@ const ONLINE_COMMANDS = [
   'call.connect_me',
   'call.cancel_connect',
   'user_phone.start_verification',
+  // Settings → Where calls ring for you (30 Nov 2026): your own computer and cell, with signal.
+  'call_rings.set',
   'account.delete',
   'assistant.consent',
   'push_device.register',
@@ -393,6 +395,8 @@ const QUERIES = [
   'user_about.get',
   // In your hands, with signal: whether someone on the team has a customer, and the list of everyone they have.
   'person.in_hands',
+  // The email composer's Signature button, with signal: someone's own signature isn't kept on the phone (29 Nov 2026).
+  'email_signature.get',
 ];
 
 /** An input's JSON Schema, without the regex a format already stands for (a uuid's, a date-time's). */

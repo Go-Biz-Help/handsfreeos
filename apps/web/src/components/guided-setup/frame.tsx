@@ -423,6 +423,7 @@ export function GuidedFooter({
   error,
   nextIcon = true,
   testId = 'guided',
+  skip,
 }: {
   onBack?: (() => void) | undefined;
   onNext: () => void;
@@ -431,6 +432,8 @@ export function GuidedFooter({
   error?: string | null;
   nextIcon?: boolean;
   testId?: string;
+  /** An optional question's way past it, beside Next: "Skip this". */
+  skip?: { readonly label: string; readonly onSkip: () => void } | undefined;
 }) {
   return (
     <div className="mt-auto flex flex-col gap-3 border-t border-border pt-4">
@@ -444,10 +447,23 @@ export function GuidedFooter({
         ) : (
           <span />
         )}
-        <Button size="lg" onClick={onNext} loading={busy} data-testid={`${testId}-next`}>
-          {nextLabel}
-          {nextIcon ? <ArrowRight className="h-4 w-4" strokeWidth={1.75} /> : null}
-        </Button>
+        <span className="flex flex-wrap items-center gap-2">
+          {skip ? (
+            <Button
+              size="lg"
+              variant="ghost"
+              onClick={skip.onSkip}
+              disabled={busy}
+              data-testid={`${testId}-skip`}
+            >
+              {skip.label}
+            </Button>
+          ) : null}
+          <Button size="lg" onClick={onNext} loading={busy} data-testid={`${testId}-next`}>
+            {nextLabel}
+            {nextIcon ? <ArrowRight className="h-4 w-4" strokeWidth={1.75} /> : null}
+          </Button>
+        </span>
       </div>
     </div>
   );

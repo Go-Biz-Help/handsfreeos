@@ -33,6 +33,47 @@ export interface OutboundEmail {
    * says "no bulk sends").
    */
   readonly bulk?: boolean;
+  /**
+   * The business's own server at the mail service (Postmark Part O), so its bounces and complaints count against
+   * nobody else. Absent, the email goes through the shared server.
+   */
+  readonly server?: SendingServer;
+}
+
+/** A business's own sending server: its token, and its campaign stream once it has one. */
+export interface SendingServer {
+  readonly token: string;
+  /** Null sends the business's campaign email through the shared server's Broadcasts stream. */
+  readonly broadcastStream: string | null;
+}
+
+/**
+ * Each business's own sending server at the mail service (Postmark Part O). Every call is safe to repeat: what is
+ * already there is found again, not made twice.
+ */
+export interface EmailServers {
+  /**
+   * The business's server, found again by its name or made: its id and token. Refused with `SERVER_REFUSALS.full`
+   * when the plan has no room, or only the room kept for receiving domains is left.
+   */
+  open(workspaceId: string, businessName: string): Promise<{ id: string; token: string }>;
+  /**
+   * Its Broadcasts stream, made where it's missing, with our own unsubscribe link rather than the service's. Null
+   * when campaign email has no stream on the shared server either.
+   */
+  openBroadcast(token: string): Promise<string | null>;
+  /**
+   * Our events webhook (delivery, bounce, spam complaint) on its one-to-one stream, and on its Broadcasts stream
+   * when it has one: added where it's missing, and given the current password where it has an old one.
+   */
+  hookEvents(token: string, broadcastStream: string | null): Promise<void>;
+  /**
+   * What the events webhook is now (its address and credentials), as a digest: a server hooked up with a different
+   * one is hooked up again, so changing the webhook password reaches every business's server.
+   */
+  readonly hookDigest: string;
+  /** The server goes, for a business that's deleted. One the account may not remove through the API stays. */
+  close(serverId: string): Promise<void>;
 }
 
 export interface SentEmail {
@@ -105,6 +146,12 @@ export const INBOUND_REFUSALS = {
    * the domain waits for its MX, and gets its server when the MX check finds it.
    */
   noMx: '610',
+} as const;
+
+/** Why the service wouldn't make a business its own sending server. */
+export const SERVER_REFUSALS = {
+  /** No room on the plan, or only the room kept for receiving domains (Postmark's code; ours uses the same). */
+  full: INBOUND_REFUSALS.full,
 } as const;
 
 /** A refusal. Permanent ones (a bad address, a stopped recipient) are recorded on the message; the rest retry. */

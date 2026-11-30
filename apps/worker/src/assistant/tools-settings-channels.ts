@@ -18,12 +18,14 @@ import {
   money,
   movesWithSidsAlone,
   normalizeChatOrigins,
+  TEXTING_PLANS,
   transferRequestText,
   whoAnswersChat,
   type ChatCorners,
   type EmailDnsRecord,
   type EmailDomainRecordsLike,
   type PictureRef,
+  type TextingPlan,
 } from '@hfos/core';
 import {
   emailAddressReassign,
@@ -287,14 +289,22 @@ const managePhoneNumber: SettingsConfirmTool = {
   async commit(db, ctx, args) {
     const href = `/app/w/${ctx.workspaceId}/settings/texting`;
     if (action(args) === 'get') {
-      await command(db, ctx, 'phone_number.buy', {
-        e164: args['number'],
-        numberType: str(args['numberType']) ?? 'local',
-      });
+      const { phoneNumberId } = await command<{ phoneNumberId: string }>(
+        db,
+        ctx,
+        'phone_number.buy',
+        { e164: args['number'], numberType: str(args['numberType']) ?? 'local' },
+      );
+      // Bought this way nobody was asked what rings, so only HandsFreeOS on a computer does: a caller gets the
+      // voicemail whenever no browser is open (29 Nov 2026, Blake's first call). The card links the next steps.
       return {
-        outcome: `${phoneLine(String(args['number']))} is being set up`,
-        href,
+        outcome: `${phoneLine(String(args['number']))} is being set up. For now calls ring only HandsFreeOS on a computer, so callers get your voicemail when it isn’t open. Open the next steps to choose what rings.`,
+        href: `/onboarding/${ctx.workspaceId}/phone?next=${phoneNumberId}`,
         command: 'phone_number.buy',
+        answer: {
+          phoneNumberId,
+          next: 'Nothing rings yet but HandsFreeOS open in a web browser (the phone app doesn’t ring for calls). Ask the person what should ring: their cell or a teammate’s (do_phone_setup_save with this phoneNumberId and ring.forwarding), or the AI teammate answering when nobody picks up (missed.then teammate). The card’s link opens the next steps, which ask both and then a test call.',
+        },
       };
     }
     const status = await phoneStatus(db, ctx);
@@ -777,6 +787,7 @@ const REGISTRATION_ANSWERS: Readonly<Record<string, string>> = {
   contactPhone: 'Contact’s phone',
   useCase: 'Texts are for',
   volume: 'How many',
+  plan: 'How much',
   sensitive: 'Topics the carriers treat differently',
   samples: 'Example texts',
   optInPath: 'How customers agree',
@@ -796,6 +807,10 @@ const STEP_BEFORE_IT_GOES = { at: 7, title: 'Before it goes' } as const;
 function answerLine(key: string, value: unknown): string {
   if (key === 'useCase') return USE_WORDS[String(value)] ?? String(value);
   if (key === 'volume') return VOLUME_WORDS[String(value)] ?? String(value);
+  if (key === 'plan') {
+    const plan = TEXTING_PLANS[value as TextingPlan];
+    return plan ? `${plan.name}, ${money(plan.monthCents)} a month` : String(value);
+  }
   if (key === 'optInPath') return OPT_IN_WORDS[String(value)] ?? String(value);
   if (key === 'businessType') return String(value).replace('_', ' ');
   if ((key === 'ownPolicyUrl' || key === 'ownTermsUrl') && value === '')
