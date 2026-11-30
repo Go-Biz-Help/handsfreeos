@@ -1,6 +1,8 @@
 'use client';
 import {
   clockOffsetMs,
+  SIGN_IN_CHECK_EVERY_MS,
+  SIGN_IN_RENEW_AHEAD_MS,
   SIGN_IN_RENEW_BEFORE_MS,
   signInIssuedAt,
   signInTimeLeftMs,
@@ -14,6 +16,9 @@ import { supabaseBrowser } from './client';
  * dropped the sign-in ("Sign in to continue.", 10 Nov 2026). Here the time left is judged by the server's clock
  * (`auth/clock` in core): the sign-in supabase-js last handed out is used while it has time left, and renewed once
  * when it hasn't.
+ *
+ * supabase-js's own renewal timer is off (lib/supabase/client), as it renewed every 30 seconds on such a computer (30
+ * Nov 2026): an open page in view checks here instead, on the same 30 seconds, by the server's clock.
  */
 
 /** The sign-in as supabase-js last said (undefined until it first says). */
@@ -36,6 +41,13 @@ function watch() {
     offset = clockOffsetMs(issuedAt, Date.now());
     for (const listener of listeners) listener();
   });
+  if (typeof document === 'undefined') return;
+  // A page out of view renews when it next sends something, as supabase-js's timer stopped there too.
+  const check = () => {
+    if (document.visibilityState === 'visible') void signedIn(SIGN_IN_RENEW_AHEAD_MS);
+  };
+  setInterval(check, SIGN_IN_CHECK_EVERY_MS);
+  document.addEventListener('visibilitychange', check);
 }
 
 function renew(): Promise<Session | null> {
@@ -51,17 +63,22 @@ function renew(): Promise<Session | null> {
   return renewing;
 }
 
-/** The signed-in session, renewed only when it's truly about to run out; null when signed out. */
-export async function browserSession(): Promise<Session | null> {
-  watch();
+/** The signed-in session, renewed when it has `renewWithinMs` or less left by the server's clock; null when signed out. */
+async function signedIn(renewWithinMs: number): Promise<Session | null> {
   // Before supabase-js first says, its own read, which renews a sign-in near its end.
   const session = current !== undefined ? current : (await supabaseBrowser().auth.getSession()).data.session;
   if (!session) return null;
   const left = signInTimeLeftMs(session.expires_at ?? 0, Date.now(), offset);
-  if (left > SIGN_IN_RENEW_BEFORE_MS) return session;
+  if (left > renewWithinMs) return session;
   const renewed = await renew();
   // A renewal refused while the sign-in still has time: it still works until then.
   return renewed ?? (left > 0 ? session : null);
+}
+
+/** The signed-in session, renewed only when it's truly about to run out; null when signed out. */
+export async function browserSession(): Promise<Session | null> {
+  watch();
+  return signedIn(SIGN_IN_RENEW_BEFORE_MS);
 }
 
 /** The access token a request from the browser carries, or null when signed out. */
