@@ -100,6 +100,15 @@ export function MailCard({
             {item.body}
           </div>
         )}
+        {/* The sender's own signature, as it went with this email (20261027038000). */}
+        {out && item.signature?.text ? (
+          <div
+            data-testid="sent-signature"
+            className="whitespace-pre-wrap border-t border-dashed border-border pt-2 text-[12.5px] leading-[1.5] text-text-3 [overflow-wrap:anywhere]"
+          >
+            {item.signature.text}
+          </div>
+        ) : null}
         {item.media.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
             {item.media.map((m) => (

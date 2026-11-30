@@ -105,6 +105,7 @@ import {
   emailUnmatchedList,
 } from './email';
 import { emailComposeOptions } from './email-compose';
+import { emailSignatureGet } from './email-signature';
 import { emailSetupGet } from './email-setup';
 import { invitationPreview } from './invitation.preview';
 import { intakeList } from './intake';
@@ -262,7 +263,7 @@ export {
   callSuggestionList,
 };
 
-export { emailComposeOptions };
+export { emailComposeOptions, emailSignatureGet };
 
 import { addonQueries } from './addon';
 import { ADDON_CATALOG } from '../addons/catalog';
@@ -385,6 +386,7 @@ export const queries: readonly QueryDef[] = [
   emailUnmatchedList,
   emailSenderRuleList,
   emailComposeOptions,
+  emailSignatureGet,
   assistantThreadList,
   assistantThreadGet,
   assistantRoutineList,

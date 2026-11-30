@@ -2134,6 +2134,13 @@
       "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx:294",
       "covered": "yes",
       "by": "read_my_calendar_setup_get; do_my_calendar_setup_save"
+    },
+    {
+      "path": "Account → Your email signature (only for those who work the Inbox but can’t open Settings → Email)",
+      "kind": "do",
+      "file": "apps/web/src/app/app/w/[workspaceId]/settings/page.tsx:113",
+      "covered": "yes",
+      "by": "do_email_signature_save text, html, auto; read_email_signature_get"
     }
   ],
   "gaps": [

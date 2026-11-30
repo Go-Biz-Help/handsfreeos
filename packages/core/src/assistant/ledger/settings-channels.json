@@ -13,7 +13,7 @@
     "apps/mobile/src/components/phone-setup/guided-flow.tsx": "9f9126e487ad",
     "apps/mobile/src/components/phone-setup/number-picker.tsx": "bf53e3c04b02",
     "apps/web/src/app/app/oauth/finish/page.tsx": "32b5c89b1bb7",
-    "apps/web/src/app/app/w/[workspaceId]/settings/email/page.tsx": "5d5c6e369088",
+    "apps/web/src/app/app/w/[workspaceId]/settings/email/page.tsx": "4c92cfcca856",
     "apps/web/src/app/app/w/[workspaceId]/settings/facebook-instagram/page.tsx": "dd7668234a51",
     "apps/web/src/app/app/w/[workspaceId]/settings/lead-intake/page.tsx": "3a358f27f274",
     "apps/web/src/app/app/w/[workspaceId]/settings/templates/page.tsx": "8bac184b35c2",
@@ -25,7 +25,7 @@
     "apps/web/src/app/onboarding/[workspaceId]/texting/page.tsx": "83bf6bc1b4cb",
     "apps/web/src/components/chat-setup/chat-setup-flow.tsx": "84f9cbb5ffd8",
     "apps/web/src/components/facebook-setup/facebook-setup-flow.tsx": "f286e3d815b7",
-    "apps/web/src/components/guided-setup/frame.tsx": "1a40339296da",
+    "apps/web/src/components/guided-setup/frame.tsx": "385fcee057e5",
     "apps/web/src/components/look/look-editor.tsx": "dea820065614",
     "apps/web/src/components/phone-setup/editors.tsx": "c0db79a68415",
     "apps/web/src/components/phone-setup/number-picker.tsx": "0c548fbb78a8",
@@ -36,7 +36,8 @@
     "apps/web/src/components/settings/chat-look-parts.tsx": "f7a53fa395ae",
     "apps/web/src/components/settings/email-addresses.tsx": "0a161e86d75f",
     "apps/web/src/components/settings/email-look.tsx": "f1d622ca10af",
-    "apps/web/src/components/settings/email-page.tsx": "6221abb63a87",
+    "apps/web/src/components/settings/email-page.tsx": "d63adaaa0146",
+    "apps/web/src/components/settings/email-signature.tsx": "0955047f6761",
     "apps/web/src/components/settings/facebook-instagram-overview.tsx": "762c9b38ab69",
     "apps/web/src/components/settings/facebook-instagram-page.tsx": "15ae43871871",
     "apps/web/src/components/settings/inbox-visibility-card.tsx": "e7ce1e333cd7",
@@ -4582,6 +4583,62 @@
       "file": "apps/mobile/src/components/phone-setup/guided-flow.tsx:868",
       "covered": "yes",
       "by": "read_registration_get_draft, fill_in_carrier_registration; onboarding_send_link emails the link"
+    },
+    {
+      "path": "Email → Your email signature → Plain text signature",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/email-signature.tsx:86",
+      "covered": "yes",
+      "by": "do_email_signature_save text; read_email_signature_get"
+    },
+    {
+      "path": "Email → Your email signature → HTML signature (pasted from a signature maker, cleaned when saved)",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/email-signature.tsx:127",
+      "covered": "yes",
+      "by": "do_email_signature_save html; read_email_signature_get"
+    },
+    {
+      "path": "Email → Your email signature → How customers see it, HTML / Plain text",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/email-signature.tsx:153",
+      "covered": "partly",
+      "by": "read_email_signature_get gives both as kept; the drawn preview is the screen’s"
+    },
+    {
+      "path": "Email → Your email signature → We took out … email can’t carry safely",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/email-signature.tsx:186",
+      "covered": "yes",
+      "by": "do_email_signature_save answers removed, by kind"
+    },
+    {
+      "path": "Email → Your email signature → Add it to every email I write",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/email-signature.tsx:264",
+      "covered": "yes",
+      "by": "do_email_signature_save auto"
+    },
+    {
+      "path": "Email → Your email signature → Remove it / Save signature",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/email-signature.tsx:277",
+      "covered": "yes",
+      "by": "do_email_signature_save (both empty takes it off)"
+    },
+    {
+      "path": "Email → Your addresses → a team address → Signature: Add a signature / Change, Plain text signature, HTML signature, How customers see it, Remove it / Cancel / Save signature",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/email-addresses.tsx:272",
+      "covered": "yes",
+      "by": "do_email_team_signature_save emailAddressId, text, html (both empty takes it off); read_email_setup_status addresses signature"
+    },
+    {
+      "path": "Email → Connected mailboxes → a shared mailbox → Signature: Add a signature / Change, the same boxes, Remove it / Cancel / Save signature",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/email-page.tsx:722",
+      "covered": "yes",
+      "by": "do_email_team_signature_save mailboxConnectionId, text, html; read_email_setup_status mailboxes signature"
     }
   ],
   "gaps": [

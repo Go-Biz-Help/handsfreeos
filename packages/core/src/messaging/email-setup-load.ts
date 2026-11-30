@@ -3,12 +3,13 @@
  * under row-level security: the business's addresses, its domains with their records and plans, mailboxes, and who
  * is setting it up. The step's screens, its command and Home's card all read it this way.
  */
-import { asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { rows, sql, type Tx } from '@hfos/db/client';
 import {
   emailAddresses,
   emailDomainLookups,
   emailDomains,
+  emailSignatures,
   mailboxConnections,
 } from '@hfos/db/schema';
 import { loadTeammate } from '../ai-team/load';
@@ -67,6 +68,8 @@ export async function loadEmailSetupState(
       ownerUserId: emailAddresses.ownerUserId,
       aiReads: emailAddresses.aiReads,
       domain: emailDomains.domain,
+      signatureText: emailAddresses.signatureText,
+      signatureHtml: emailAddresses.signatureHtml,
     })
     .from(emailAddresses)
     .leftJoin(emailDomains, eq(emailDomains.id, emailAddresses.emailDomainId))
@@ -79,10 +82,14 @@ export async function loadEmailSetupState(
     .orderBy(asc(emailDomains.createdAt));
   const mailboxes = await tx
     .select({
+      id: mailboxConnections.id,
       provider: mailboxConnections.provider,
       accountEmail: mailboxConnections.accountEmail,
       status: mailboxConnections.status,
       userId: mailboxConnections.userId,
+      shared: mailboxConnections.shared,
+      signatureText: mailboxConnections.signatureText,
+      signatureHtml: mailboxConnections.signatureHtml,
     })
     .from(mailboxConnections)
     .where(eq(mailboxConnections.workspaceId, workspaceId))
@@ -92,6 +99,11 @@ export async function loadEmailSetupState(
     .from(emailDomainLookups)
     .where(eq(emailDomainLookups.workspaceId, workspaceId));
   const teammate = await loadTeammate(tx, workspaceId);
+  // Their own signature, for the last question: row security shows only theirs.
+  const [signature] = await tx
+    .select({ text: emailSignatures.text, html: emailSignatures.html })
+    .from(emailSignatures)
+    .where(and(eq(emailSignatures.workspaceId, workspaceId), eq(emailSignatures.userId, userId)));
 
   const sender = addresses.find((a) => a.isDefault) ?? null;
   const free = addresses.find((a) => !a.emailDomainId && !a.ownerUserId) ?? null;
@@ -167,6 +179,9 @@ export async function loadEmailSetupState(
       // Whether someone else lets the AI read their mail is theirs to know.
       aiReads: a.ownerUserId === userId && a.aiReads,
       isDefault: a.isDefault,
+      signature: a.ownerUserId
+        ? { text: '', html: '' }
+        : { text: a.signatureText, html: a.signatureHtml },
     })),
     aiTeammate: teammate ? { name: teammate.name, on: teammate.status !== 'off' } : null,
     lookup: lookup
@@ -178,13 +193,17 @@ export async function loadEmailSetupState(
           lookedAt: iso(lookup.lookedAt)!,
         }
       : null,
+    mySignature: signature ?? { text: '', html: '' },
     mailboxes: mailboxes
       .filter((m) => m.status !== 'disconnected' && m.status !== 'pending')
       .map((m) => ({
+        id: m.id,
         provider: m.provider,
         accountEmail: m.accountEmail,
         status: m.status,
         mine: m.userId === userId,
+        shared: m.shared,
+        signature: m.shared ? { text: m.signatureText, html: m.signatureHtml } : null,
       })),
     canManage: !!ws?.canManage,
   };

@@ -51,6 +51,8 @@ export const SCREEN_READS = [
   'document_template.list',
   'email_sender_rule.list',
   'email_setup.get',
+  // The asker's own email signature (29 Nov 2026): Settings → Email and the Account page show it.
+  'email_signature.get',
   'estimate.list',
   'form.catalogs',
   'founding.mine',
@@ -296,7 +298,7 @@ const SCREEN_READ_MORE: Readonly<Record<string, string>> = {
   'my_calendar_setup.get':
     'It is what the guided My calendar setup (Getting started’s Connect your calendar, and Settings → My calendar) starts from, always the person’s own: their hours (weekly; null while weekdays 9 to 5 apply), their zone, time off still coming up, their Google or Outlook calendar (connection) and Zoom account (meeting), and whether a calendar they’re on leaves time to drive (drive: the setup asks where their day starts) or makes Zoom links (zoom: it asks about Zoom). do_my_calendar_setup_save carries the setup’s answers out; signing in to Google, Outlook or Zoom is the person’s own.',
   'email_setup.get':
-    'Its answer is what Set up your business email (Home, and the onboarding setup’s Your business email stop) starts from: state, the business’s addresses, domains with their records (each found or waiting) and where each domain’s DNS is managed, the person’s own address and connected mailboxes; and answers, the onboarding stop’s starting picks. do_email_domain_send_steps emails a domain’s records to whoever adds them. guided is where the guided email setup starts, from Home’s card and Settings → Email (which email, the addresses and who reads each one, the one customers hear from, where the mail arrives), and state.lookup what do_email_setup_look_up found for a website name; do_email_setup_apply carries the guided answers out.',
+    'Its answer is what Set up your business email (Home, and the onboarding setup’s Your business email stop) starts from: state, the business’s addresses, domains with their records (each found or waiting) and where each domain’s DNS is managed, the person’s own address and connected mailboxes; and answers, the onboarding stop’s starting picks. do_email_domain_send_steps emails a domain’s records to whoever adds them. guided is where the guided email setup starts, from Home’s card and Settings → Email (which email, the addresses and who reads each one, the one customers hear from, where the mail arrives, and the person’s own email signature, optional, starting from state.mySignature), and state.lookup what do_email_setup_look_up found for a website name; do_email_setup_apply carries the guided answers out.',
   'audit.list':
     'Each entry comes as the Audit log’s row says it: who did it, what they did in words (did), its kind (the label on the row), and noticedByHandsFree on what the Action Center noticed on its own, rows the log hides until Show what HandsFreeOS noticed is ticked. Filter by person is actorId for a person or one workflow, channel workflow for All workflows, actorType system for HandsFreeOS, and for the AI teammate both actorType ai_employee (what it did) and category ai_team (what people did about it: hand-offs, its answers on a lead). Filter by activity is category (customers is Contacts, inbox is Inbox & texting, ai_team is the AI teammate); its Workflows choice also shows what workflows did (actorType workflow), and its Assistant choice is channel assistant. Today, 7 days and 30 days are since; nextCursor reads the next page.',
   'idea.areas':

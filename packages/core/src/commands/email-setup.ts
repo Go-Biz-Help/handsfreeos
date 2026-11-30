@@ -18,7 +18,7 @@ import { emailAddresses, emailDomainLookups, emailDomains } from '@hfos/db/schem
 import { HfosError } from '../errors';
 import { requireHuman } from '../kernel/actor';
 import { defineCommand } from '../kernel/define';
-import { executeCommandWithin } from '../kernel/execute';
+import { executeCommandWithin, scopeCan } from '../kernel/execute';
 import type { CommandContext } from '../kernel/types';
 import {
   EMAIL_GUIDED_WORDS,
@@ -27,6 +27,8 @@ import {
   emailGuidedPlan,
   emailGuidedProblems,
   emailGuidedSender,
+  emailGuidedSignatureToSave,
+  emailGuidedTeamSignatureToSave,
   type EmailGuidedAnswers,
 } from '../messaging/email-guided';
 import {
@@ -57,7 +59,10 @@ import {
   EmailSetupSaveInput,
   EmailSetupSaveOutput,
 } from '../schemas/email-setup';
+import { cleanSignatureText } from '../messaging/signature';
+import { cleanSignatureHtml } from '../messaging/signature-clean';
 import { applyDomainPlan, emailAddressCreate, emailAddressUpdate, emailDomainAdd } from './email';
+import { emailSignatureSave, emailTeamSignatureSave } from './email-signature';
 
 const inWorkspace = (i: { workspaceId: string }) => ({
   kind: 'workspace' as const,
@@ -84,13 +89,18 @@ async function setPlan(
     .where(eq(emailDomains.id, d.id))
     .returning({ id: emailDomains.id });
   if (!row) throw HfosError.forbidden();
+  // The history says a signature is planned, never its words.
+  const told = (p: EmailDomainPlan) =>
+    p.teamSignature
+      ? { ...p, teamSignature: { text: !!p.teamSignature.text, html: !!p.teamSignature.html } }
+      : p;
   await ctx.emit({
     type: 'email_domain.planned',
     entityType: 'email_domain',
     entityId: d.id,
     payload: { domain: d.domain },
-    before: { plan: d.plan },
-    after: { domain: d.domain, plan: after },
+    before: { plan: told(d.plan) },
+    after: { domain: d.domain, plan: told(after) },
   });
 }
 
@@ -328,7 +338,19 @@ async function applyGuided(
   }
   out.emailDomainId = id;
   await dropOtherPlans(ctx, state, id);
-  const plan = emailGuidedPlan(answers, state, me);
+  // The team's signature goes with the plan, for the team's addresses it makes once the records are in.
+  const team = emailGuidedTeamSignatureToSave(answers);
+  const plan = {
+    ...emailGuidedPlan(answers, state, me),
+    ...(team
+      ? {
+          teamSignature: {
+            text: cleanSignatureText(team.text),
+            html: cleanSignatureHtml(team.html).html,
+          },
+        }
+      : {}),
+  };
   await setPlan(ctx, { id, domain, plan: d?.plan ?? {} }, plan);
   if (d?.status === 'verified') {
     out.changes.push(...(await applyDomainPlan(ctx, id)));
@@ -355,10 +377,65 @@ async function applyGuided(
   if (plan.receive) out.changes.push(`Mail to ${domain} comes here once its records are in`);
 }
 
+/**
+ * The last question, each through its own command when a box is filled; skipped or left empty, each stays as it was.
+ *
+ * - The team's: on the free address and the team's addresses the answers name that are there already. Those still to
+ *   be made get it from the plan as they're made (applyDomainPlan).
+ * - Their own: someone who doesn't work the inbox has none to save.
+ */
+async function saveGuidedSignature(
+  ctx: CommandContext,
+  state: EmailSetupState,
+  answers: EmailGuidedAnswers,
+  out: Saved,
+) {
+  const ws = ctx.scope.workspaceId!;
+  const team = emailGuidedTeamSignatureToSave(answers);
+  if (team) {
+    const domain = answers.with === 'domain' ? emailGuidedDomain(answers.domain) : null;
+    const named = domain
+      ? answers.addresses
+          .filter((a) => a.reader === 'team' && a.local.trim())
+          .map((a) => `${a.local.trim().toLowerCase()}@${domain}`)
+      : [];
+    const there = await ctx.tx
+      .select({
+        id: emailAddresses.id,
+        address: emailAddresses.address,
+        owner: emailAddresses.ownerUserId,
+      })
+      .from(emailAddresses)
+      .where(eq(emailAddresses.workspaceId, ws));
+    const ids = there
+      .filter((a) => !a.owner && (a.id === state.free?.id || named.includes(a.address)))
+      .map((a) => a.id);
+    let changed = false;
+    for (const emailAddressId of ids) {
+      const saved = await executeCommandWithin(ctx, emailTeamSignatureSave, {
+        workspaceId: ws,
+        emailAddressId,
+        ...team,
+      });
+      changed ||= saved.output.changed;
+    }
+    // Still to be made, they get it from the plan.
+    const later = named.some((n) => !there.some((a) => a.address === n));
+    if (changed || later) out.changes.push('Saves the team’s email signature');
+  }
+  const signature = emailGuidedSignatureToSave(answers);
+  if (!signature || !scopeCan(ctx.scope, 'inbox.use')) return;
+  const saved = await executeCommandWithin(ctx, emailSignatureSave, {
+    workspaceId: ws,
+    ...signature,
+  });
+  if (saved.output.changed) out.changes.push('Saves your email signature');
+}
+
 export const emailSetupApply = defineCommand({
   name: 'email_setup.apply',
   description:
-    'The guided email setup’s “Set it up”: every answer at once. with free: the free address on mail.handsfreeos.com, renamed and made the one customers hear from now. with domain: the business’s own website name, added when new, with the addresses to make there (addresses: local is the name before the @, reader is me for one only you read or team, aiReads lets the AI teammate read your own), the one customers hear from (sender, an address the team reads), the name customers see (name), and whether its mail comes to HandsFreeOS (receive). Until the name’s DNS records check out, mail goes from the free address; then everything is made on its own. It only adds: an address already set up keeps who reads it, and none is removed.',
+    'The guided email setup’s “Set it up”: every answer at once. with free: the free address on mail.handsfreeos.com, renamed and made the one customers hear from now. with domain: the business’s own website name, added when new, with the addresses to make there (addresses: local is the name before the @, reader is me for one only you read or team, aiReads lets the AI teammate read your own), the one customers hear from (sender, an address the team reads), the name customers see (name), and whether its mail comes to HandsFreeOS (receive). signature is your own email signature (text, html), optional on either path: saved when a box is filled and skipped is false; left out, it stays as it is. Until the name’s DNS records check out, mail goes from the free address; then everything is made on its own. It only adds: an address already set up keeps who reads it, and none is removed.',
   risk: 2,
   input: EmailSetupApplyInput,
   output: EmailSetupApplyOutput,
@@ -384,6 +461,7 @@ export const emailSetupApply = defineCommand({
       );
     const out: Saved = { changes: [], emailDomainId: null };
     await applyGuided(ctx, state, input.email, out);
+    await saveGuidedSignature(ctx, state, input.email, out);
     const [now] = await ctx.tx
       .select({ address: emailAddresses.address })
       .from(emailAddresses)
