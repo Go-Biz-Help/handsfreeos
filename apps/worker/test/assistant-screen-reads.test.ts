@@ -301,17 +301,24 @@ describe('what the Assistant can see', () => {
     expect(system.entries).toEqual(expect.any(Array));
     expect(system.entries.every((e) => String(e['who']).startsWith('HandsFreeOS'))).toBe(true);
 
-    // A page too long to read whole still says where the next one starts.
+    // A page too long to read whole keeps the rows that fit, whole, and the cursor on from the last of them: the next
+    // page starts right after it, with nothing skipped (30 Nov 2026).
     const long = (await read('audit.list', { category: 'customers', limit: 60 })).result as {
+      data: Page;
       cutShort?: boolean;
-      nextCursor?: string;
+      note?: string;
     };
-    expect(long).toMatchObject({ cutShort: true, nextCursor: expect.any(String) });
+    expect(long.cutShort).toBeUndefined();
+    expect(long.data.entries.length).toBeGreaterThan(1);
+    expect(long.data.entries.length).toBeLessThan(60);
+    expect(long.note).toContain(`Only the first ${long.data.entries.length} fit in one answer`);
+    expect(long.data.nextCursor).toEqual(expect.any(String));
     const next = (
-      await read('audit.list', { category: 'customers', limit: 5, cursor: long.nextCursor })
+      await read('audit.list', { category: 'customers', limit: 5, cursor: long.data.nextCursor })
     ).result.data as Page;
-    expect(next.entries.length).toBeGreaterThan(0);
-    expect(next.entries.map((e) => e['did'])).not.toContain('added Audra64 Logwood');
+    const audra = (e: Record<string, unknown> | undefined) =>
+      Number(/Audra(\d+) /.exec(String(e?.['did']))?.[1]);
+    expect(audra(next.entries[0])).toBe(audra(long.data.entries.at(-1)) - 1);
   });
 
   it('gives an affiliate their link and each code’s that’s on, once their page shows them', async () => {

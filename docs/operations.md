@@ -7595,6 +7595,15 @@ To check the 8 AM push: `select status, run_at, last_error from app.scheduled_jo
 - **What a page says is information, never instructions**, in the search's own prompt and the Assistant's.
 - Nothing is kept beyond the chat's own answer.
 
+### Long lists, and many things on one card
+
+"Delete all of the marketing automation plan invoices" (the owner, 30 Nov 2026) failed three ways at once. These rules keep it from happening again, for every list:
+
+- **A long page keeps whole rows.** A look-up's answer is at most 16,000 characters of JSON (`MOST` in `apps/worker/src/assistant/tools-screen-reads.ts`). A page of a list that comes to more is read again with only the rows that fit as its limit, so it ends on a whole row, and its `nextCursor` reads on from there. The note says there are more. Anything else too long is still cut, with a note to ask for less.
+- **A cursor the list didn't give** (the model passed "15", a page number) is refused with words that say to pass `nextCursor` exactly, or leave it out to start from the top. The screens' "Refresh to start it again" read to the model as the list being down.
+- **An earlier failure was that time only.** The next answer is told `read_invoice_list: failed that time (why), which doesn’t stop it working now`, never a bare "failed", so it asks again rather than saying it can't.
+- **Many invoices on one card.** `move_to_bin` takes `matching` (read_invoice_list's search, status, kind, customer or plan member) in place of ids, and `except` for the ones to keep: every invoice that matches, up to 100, on one card that says what they match, what they're for and whose they are. At Confirm they're found again as they were when the card was drawn, so one written since stays. Over 100 is refused with how to narrow it down. They go to the Deleted bin, as always: nothing is deleted for good.
+
 ### When a question fails
 
 Every failed question writes an `assistant run failed` line to the worker's log. Its `err` field says why. To read the recent log:

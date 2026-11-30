@@ -12,8 +12,10 @@
  */
 import { z } from 'zod';
 import { PARTNER_TERMS_MOST } from '../partners/settings';
+import { INVOICE_STATUSES } from '../money/status';
 import { BinKind } from '../schemas/bin';
 import { uuid } from '../schemas/common';
+import { INVOICE_PURPOSES } from '../schemas/money';
 import { define, dollars, text, type AssistantTool } from './tool-kit';
 
 const share = z
@@ -55,12 +57,47 @@ export const moreSettingsTools: readonly AssistantTool[] = [
   define({
     name: 'move_to_bin',
     description:
-      'Delete through the Deleted bin, as Delete for good… does on the screens: customers with everything only about them, conversations, one booking, leads, companies, records of the business’s own kinds, or invoices, paid ones too (one still out for payment with nothing paid is voided first; a paid one’s payments leave the Money totals while it’s deleted; one waits while money is on its way or disputed, and one a partner earned from stays). They wait 30 days in Settings → Deleted bin, where restore_from_bin brings them back, and are gone after that. The card says what goes with them and what stays. Up to 100 at once, a booking one at a time. Ids from search_customers, get_customer, list_leads, list_inbox, find_conversations, find_records, customer_money or read_invoice_list. Archiving (archive_or_restore) or voiding an invoice (manage_invoice) keeps everything instead: use this only when they ask to delete.',
+      'Delete through the Deleted bin, as Delete for good… does on the screens: customers with everything only about them, conversations, one booking, leads, companies, records of the business’s own kinds, or invoices, paid ones too (one still out for payment with nothing paid is voided first; a paid one’s payments leave the Money totals while it’s deleted; one waits while money is on its way or disputed, and one a partner earned from stays). They wait 30 days in Settings → Deleted bin, where restore_from_bin brings them back, and are gone after that. The card says what goes with them and what stays. Up to 100 at once on one card, a booking one at a time. Ids from search_customers, get_customer, list_leads, list_inbox, find_conversations, find_records, customer_money or read_invoice_list. Many invoices that one look-up finds (“all the Marketing Automation plan invoices”) go by matching instead of ids, with read_invoice_list’s filters, and except for any they said to keep: every one that matches, on one card. Archiving (archive_or_restore) or voiding an invoice (manage_invoice) keeps everything instead: use this only when they ask to delete.',
     input: z.object({
       kind: BinKind.describe(
         'person: customers; appointment: a booking; custom_record: a record of the business’s own kinds; invoice: invoices',
       ),
-      ids: z.array(uuid).min(1).max(100),
+      ids: z.array(uuid).min(1).max(100).optional().describe('What to delete; or matching'),
+      matching: z
+        .object({
+          search: z
+            .string()
+            .trim()
+            .min(1)
+            .max(120)
+            .optional()
+            .describe(
+              'As Search on Money → Invoices: words in its number, title or customer’s name',
+            ),
+          status: z
+            .array(z.enum(INVOICE_STATUSES))
+            .min(1)
+            .optional()
+            .describe('Only these: draft, sent, partly_paid, paid, overdue, void'),
+          purpose: z
+            .array(z.enum(INVOICE_PURPOSES))
+            .min(1)
+            .optional()
+            .describe(
+              'Only these kinds: subscription is a plan’s (Plan), quick a one-time one, standard, deposit, balance, setup_fee',
+            ),
+          personId: uuid.optional().describe('Only this customer’s'),
+          subscriptionId: uuid.optional().describe('Only this plan member’s'),
+        })
+        .optional()
+        .describe(
+          'kind invoice, in place of ids: every invoice read_invoice_list finds with these filters, up to 100',
+        ),
+      except: z
+        .array(uuid)
+        .max(100)
+        .optional()
+        .describe('With matching: invoices to leave out, by id from read_invoice_list'),
       tellCustomers: z
         .boolean()
         .default(true)
