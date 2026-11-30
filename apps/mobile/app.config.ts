@@ -5,6 +5,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 import {
   AndroidConfig,
   withAndroidManifest,
+  withAppBuildGradle,
   withDangerousMod,
   type ConfigPlugin,
 } from 'expo/config-plugins';
@@ -174,6 +175,25 @@ const withOneFirebaseReceiver: ConfigPlugin = (config) =>
   });
 
 /**
+ * Two copies of the same audio library (30 Nov 2026): Twilio's calling kit brings com.twilio:audioswitch, and LiveKit's
+ * video calls bring their own copy of it with the same classes (com.github.davidliu:audioswitch), so the Android build
+ * refuses both. The app keeps LiveKit's: it has everything the calling kit uses (checked against both, 1.2.2 and
+ * LiveKit's), plus what LiveKit needs on top.
+ */
+const AUDIOSWITCH_ONCE = `
+// Added by app.config.ts (withOneAudioSwitch): LiveKit's copy of audioswitch serves the calling kit too.
+configurations.all {
+    exclude group: 'com.twilio', module: 'audioswitch'
+}
+`;
+const withOneAudioSwitch: ConfigPlugin = (config) =>
+  withAppBuildGradle(config, (mod) => {
+    if (!mod.modResults.contents.includes('withOneAudioSwitch'))
+      mod.modResults.contents += AUDIOSWITCH_ONCE;
+    return mod;
+  });
+
+/**
  * Firebase's settings for the Android app (google-services.json, which isn't secret): Android phones get pushes, and
  * calls, only from a build that has them. Until the file is added (docs/operations.md, "Firebase for Android") a build
  * still works, without either.
@@ -184,8 +204,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const expo = config as ExpoConfig;
   if (existsSync(join(__dirname, GOOGLE_SERVICES)))
     expo.android = { ...expo.android, googleServicesFile: GOOGLE_SERVICES };
-  const base = withOneFirebaseReceiver(
-    withNoScreenShareService(withOnlyThePermissionsWeUse(withNoBackups(expo))),
+  const base = withOneAudioSwitch(
+    withOneFirebaseReceiver(
+      withNoScreenShareService(withOnlyThePermissionsWeUse(withNoBackups(expo))),
+    ),
   );
   return process.env.EXPO_PUBLIC_E2E === '1' ? withPlainHttpForTests(base) : base;
 };
