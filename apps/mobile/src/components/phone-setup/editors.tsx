@@ -1,4 +1,7 @@
 import {
+  CALL_RINGS_WORDS,
+  callRingsParts,
+  callRingsShort,
   PHONE_SETUP_GREETING_MAX,
   PHONE_SETUP_MAX_PHONES,
   PHONE_SETUP_RING_SECONDS,
@@ -8,13 +11,17 @@ import {
   type PhoneSetupAnswers,
   type PhoneSetupContext,
   type PhoneSetupTeammateMode,
+  type TeamRings,
 } from '@hfos/core';
+import { router } from 'expo-router';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
 import { ChoiceField, TextArea, Tick } from '@/components/ai-setup/fields';
 import { ChoiceTile, Choices, GuidedNote } from '@/components/guided-setup/frame';
-import { Globe, Phone, Plus, Trash } from '@/components/icons';
+import { Globe, Phone, Plus, Trash, Users } from '@/components/icons';
+import { businessHref, useBusinessIfAny } from '@/components/shell/business-context';
+import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -29,6 +36,8 @@ import { PHONE_SETUP_PHONE_WORDS as PW } from '@/phone-setup/words';
  * phone-setup/editors.tsx: what rings, what happens when nobody picks up, and quiet hours. Same words, same answers.
  * Settings → Texting & calls (where the web opens them again behind Change) stays on the web.
  */
+const T = CALL_RINGS_WORDS.team;
+
 export interface PhoneEditorProps {
   readonly answers: PhoneSetupAnswers;
   readonly set: (patch: Partial<PhoneSetupAnswers>) => void;
@@ -80,7 +89,7 @@ function Pills<T extends string | number>({
   );
 }
 
-/** What rings when a customer calls: HandsFreeOS always, and up to three cell or desk phones beside it. */
+/** What rings when a customer calls: up to three cell or desk phones, and HandsFreeOS on a computer always. */
 export function RingEditor({ answers: a, set, problems, ctx }: PhoneEditorProps) {
   const phones = a.phones;
   // Ticking "a phone too" opens its first row, so there is somewhere to type straight away.
@@ -93,19 +102,6 @@ export function RingEditor({ answers: a, set, problems, ctx }: PhoneEditorProps)
 
   return (
     <View className="gap-2.5" testID="ring-editor">
-      <View className="flex-row items-start gap-3 rounded-menu border border-border bg-card px-4 py-3.5">
-        <View className="size-8 items-center justify-center rounded-full bg-card-2">
-          <Icon as={Globe} className="size-4 text-text-2" />
-        </View>
-        <View className="min-w-0 flex-1 gap-0.5">
-          <View className="flex-row flex-wrap items-center gap-2">
-            <Text className="text-[15px] font-semibold">{W.ring.app}</Text>
-            <Badge variant="gray">{W.ring.appAlways}</Badge>
-          </View>
-          <Text className="text-[13px] leading-[18px] text-text-2">{W.ring.appHint}</Text>
-        </View>
-      </View>
-
       <Tick
         on={a.morePhones}
         onToggle={() => set({ morePhones: !a.morePhones })}
@@ -208,6 +204,26 @@ export function RingEditor({ answers: a, set, problems, ctx }: PhoneEditorProps)
           </View>
         </View>
       ) : null}
+      {/*
+       * The team: each person picks for themselves where calls ring (call_rings.set, 30 Nov 2026), so nobody ticks it
+       * here. It comes after the phones that ring wherever they are. Without the team, the computer row as before.
+       */}
+      {ctx.team?.length ? (
+        <TeamRow team={ctx.team} me={ctx.me ?? null} />
+      ) : (
+        <View className="flex-row items-start gap-3 rounded-menu border border-border bg-card px-4 py-3.5">
+          <View className="size-8 items-center justify-center rounded-full bg-card-2">
+            <Icon as={Globe} className="size-4 text-text-2" />
+          </View>
+          <View className="min-w-0 flex-1 gap-0.5">
+            <View className="flex-row flex-wrap items-center gap-2">
+              <Text className="text-[15px] font-semibold">{W.ring.app}</Text>
+              <Badge variant="gray">{W.ring.appAlways}</Badge>
+            </View>
+            <Text className="text-[13px] leading-[18px] text-text-2">{W.ring.appHint}</Text>
+          </View>
+        </View>
+      )}
       {a.morePhones ? (
         <View className="flex-row items-start gap-2">
           <Icon as={Phone} className="mt-0.5 size-3.5 text-text-2" />
@@ -216,6 +232,74 @@ export function RingEditor({ answers: a, set, problems, ctx }: PhoneEditorProps)
           </Text>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * Everyone the number rings, each with where calls ring for them. Only their own pick, so it's shown, not ticked: your
+ * own row offers Change yours, which opens Settings → Where calls ring for you.
+ */
+function TeamRow({ team, me }: { team: readonly TeamRings[]; me: string | null }) {
+  const business = useBusinessIfAny()?.business ?? null;
+  return (
+    <View
+      className="flex-row items-start gap-3 rounded-menu border border-border bg-card px-4 py-3.5"
+      testID="ring-team"
+    >
+      <View className="size-8 items-center justify-center rounded-full bg-card-2">
+        <Icon as={Users} className="size-4 text-text-2" />
+      </View>
+      <View className="min-w-0 flex-1 gap-0.5">
+        <View className="flex-row flex-wrap items-center gap-2">
+          <Text className="text-[15px] font-semibold">{T.title}</Text>
+          <Badge variant="gray">{T.always}</Badge>
+        </View>
+        <Text className="text-[13px] leading-[18px] text-text-2">{T.hint}</Text>
+        <View className="mt-2">
+          {team.map((t) => {
+            const parts = callRingsParts(t);
+            return (
+              <View
+                key={t.userId}
+                className="flex-row flex-wrap items-center gap-2 border-t border-border py-2"
+                testID={`ring-team-${t.userId}`}
+              >
+                <Avatar name={t.name} seed={t.userId} size="sm" />
+                <Text className="text-[14px] font-medium">
+                  {t.name}
+                  {t.userId === me ? <Text className="text-text-3">{` ${T.you}`}</Text> : null}
+                </Text>
+                {parts.length ? (
+                  parts.map((p) => (
+                    <Badge key={p} variant="accent">
+                      {p}
+                    </Badge>
+                  ))
+                ) : (
+                  <Badge variant="pending">{callRingsShort(t)}</Badge>
+                )}
+                {!t.picked ? (
+                  <Text className="text-[12.5px] text-text-3">{T.notPicked}</Text>
+                ) : null}
+                {t.userId === me && business ? (
+                  <Pressable
+                    onPress={() => router.push(businessHref(business.id, 'settings/calls'))}
+                    accessibilityRole="link"
+                    hitSlop={8}
+                    className="ml-auto"
+                    testID="ring-team-change"
+                  >
+                    <Text className="text-[13.5px] font-medium text-accent-text">
+                      {T.changeYours}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      </View>
     </View>
   );
 }

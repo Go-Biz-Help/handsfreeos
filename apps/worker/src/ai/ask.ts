@@ -117,6 +117,9 @@ export async function askStructured<S extends z.ZodType>(
     messages: input.messages,
     maxTokens: (input.maxTokens ?? 2048) + THINKING_ROOM,
     responseFormat: { schema: input.schema },
+    // One question with nothing before it is asked once: its words aren't worth caching (`askedOnce`). A
+    // conversation's later questions read its earlier turns back, so those stay cached.
+    ...(input.messages.length === 1 ? { askedOnce: true } : {}),
   };
   const turn = await answerOf(ctx, scope, provider, request, input);
   try {
@@ -130,7 +133,22 @@ export async function askStructured<S extends z.ZodType>(
         : null;
     if (!backup) throw badOutput(e);
     ctx.log.info({ source: input.usage.source }, 'Claude declined: the backup AI answers');
-    const again = await answerOf(ctx, scope, backup, request, input);
+    let again: AiTurn;
+    try {
+      again = await answerOf(ctx, scope, backup, request, input);
+    } catch (failed) {
+      // The backup is a second chance at an answer Claude declined. When it can't answer either (out of credit, down),
+      // the answer is still Claude's decline, never a busy AI: a caller that waits out a busy AI asked about the same
+      // one again and again, and everyone behind it waited too (the outreach checks, 19 to 29 Nov 2026, while the
+      // backup was out of credit). A stop the caller asked for stays a stop.
+      const stopped =
+        failed instanceof AiAskError &&
+        failed.cause instanceof AiProviderError &&
+        failed.cause.code === 'aborted';
+      if (failed instanceof AiAskError && failed.code === 'provider_error' && !stopped)
+        throw badOutput(e);
+      throw failed;
+    }
     try {
       return parsedAnswer(again, backup, input);
     } catch (e2) {

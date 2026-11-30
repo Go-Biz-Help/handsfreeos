@@ -2092,6 +2092,25 @@
         "required": ["workspaceId", "itemId"]
       }
     },
+    "call_rings.set": {
+      "offline": "online",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "computer": {
+            "type": "boolean"
+          },
+          "cell": {
+            "type": "boolean"
+          }
+        },
+        "required": ["workspaceId"]
+      }
+    },
     "call.cancel_connect": {
       "offline": "online",
       "input": {
@@ -6023,6 +6042,9 @@
           "mailboxConnectionId": {
             "type": "string",
             "format": "uuid"
+          },
+          "signature": {
+            "type": "boolean"
           },
           "attachmentFileIds": {
             "default": [],
@@ -17638,6 +17660,11 @@
                 "type": "null"
               }
             ]
+          },
+          "remindBeforeMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10080
           }
         },
         "required": ["workspaceId", "title"]
@@ -17775,6 +17802,11 @@
               }
             ]
           },
+          "remindBeforeMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10080
+          },
           "base": {
             "type": "object",
             "properties": {
@@ -17868,6 +17900,9 @@
                     "type": "null"
                   }
                 ]
+              },
+              "remindBeforeMinutes": {
+                "type": ["number", "null"]
               }
             }
           }
@@ -18344,6 +18379,22 @@
             "format": "uuid"
           },
           "personId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["workspaceId"]
+      }
+    },
+    "email_signature.get": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "emailAddressId": {
             "type": "string",
             "format": "uuid"
           }

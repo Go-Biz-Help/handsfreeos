@@ -70,6 +70,7 @@ import {
 } from '../src/push/index';
 import { refusalLog, REFUSALS_LOGGED } from '../src/push/send';
 import { aiCanTake } from '../src/push/urgent';
+import { TASK_ASSIGNEE_EMAILED } from '../src/reminders/task-assigned-email';
 import { jobs } from '../src/scheduled';
 import { systemActor } from '../src/services';
 import { newCustomer, replyNow, teammateWorld, textIn, type TeammateWorld } from './ai-team-world';
@@ -1368,7 +1369,15 @@ describe('the moments, on a business with phones', () => {
               and payload -> 'refs' ->> 'taskId' = ${taskId}`,
       );
       expect(queued!.n).toBe(0);
-      expect(await once()).toMatchObject({ done: 1 });
+      // The event, and the assigned email's marker: that email committed on its own the first time, so it went once.
+      expect(await once()).toMatchObject({ done: 2 });
+      const [emailed] = await rows<{ n: number }>(
+        admin(),
+        sql`select count(*)::int as n from app.events
+            where workspace_id = ${w.workspaceId} and event_type = ${TASK_ASSIGNEE_EMAILED}
+              and entity_id = ${taskId}`,
+      );
+      expect(emailed!.n).toBe(1);
       await drain(w, 20_000, map);
       expect(toRiley()).toHaveLength(before + 1);
       expect(dataOf(toRiley().at(-1)!.message).refs).toMatchObject({ taskId });

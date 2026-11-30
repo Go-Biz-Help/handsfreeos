@@ -15,6 +15,9 @@ export * from './messaging/phone-account';
 export * from './messaging/call-consent';
 export * from './messaging/caller';
 export * from './messaging/registration-fingerprint';
+// Cleaning an HTML email signature: sanitize-html, so never in the browser-safe barrel.
+export * from './messaging/signature-clean';
+export * from './messaging/signature-store';
 // Reads a wallet in the caller's transaction, so it needs a database client and cannot live in the
 // browser-safe `./money` barrel beside the rest of the money code.
 export * from './money/wallet-gate';

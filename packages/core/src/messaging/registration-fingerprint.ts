@@ -9,7 +9,8 @@
  *
  * Both sides hash the details after the same schema (`BusinessProfile`) has read them, keys sorted, so the same
  * answers always give the same string. The ticks the business confirms are left out: they're checked at the send
- * itself, and ticking one shouldn't mean opening four websites again.
+ * itself, and ticking one shouldn't mean opening four websites again. So is the plan (Low volume or Standard): no
+ * check reads it, and switching it on the last step shouldn't either.
  */
 import { createHash } from 'node:crypto';
 
@@ -29,7 +30,7 @@ function sorted(value: unknown): unknown {
 
 /** The fingerprint of a registration's details: sha-256, in hex. */
 export function registrationFingerprint(kind: string, business: object): string {
-  const { confirmed: _ticks, ...rest } = business as Record<string, unknown>;
+  const { confirmed: _ticks, textingPlan: _plan, ...rest } = business as Record<string, unknown>;
   return createHash('sha256')
     .update(JSON.stringify(sorted({ kind, business: rest })))
     .digest('hex');

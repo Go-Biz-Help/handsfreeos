@@ -4,6 +4,7 @@ import {
   BALANCE_WORDS,
   balanceHeadline,
   MIN_AI_DAILY_LIMIT_CENTS,
+  MIN_TOPUP_CENTS,
   money,
   parseMoney,
   topUpCapLine,
@@ -291,7 +292,7 @@ export function UsagePage({
               onBlur={() => {
                 const cents = Math.round(Number(topup) * 100);
                 if (Number.isFinite(cents) && cents !== wallet.topupCents)
-                  save({ topupCents: Math.max(500, cents) }, BALANCE_WORDS.saved);
+                  save({ topupCents: Math.max(MIN_TOPUP_CENTS, cents) }, BALANCE_WORDS.saved);
               }}
             />
           </label>

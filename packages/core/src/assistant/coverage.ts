@@ -153,6 +153,21 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   'video_call.turn_away': {},
   // ---- Money and plans ----
   'subscription.set_connection': {},
+  // How they pay on a plan's page (the owner, 29 Nov 2026): a card each cycle, or an invoice sent each cycle.
+  'subscription.set_collection': {
+    about:
+      'As Switch how they pay on a plan’s page (subscriptionId from list_plans). collection invoice: the card stops being charged and an invoice goes out on each bill date from its next one, or firstBillOn. collection card: it waits for them to put a card on it (ask_for_card on manage_customer_plan sends the link). Not while it is paused. On an invoiced plan, firstBillOn alone moves its next invoice.',
+  },
+  // Repeat bills a move brought in (the owner, 29 Nov 2026; recurring billing plan, part 3): Switch over on the
+  // move's results, and the plan's page.
+  'subscription.switch_over': {
+    about:
+      'As Switch over on a move’s Repeat bills list, for a plan a move brought in that isn’t started here (list_plans says "brought from"). collection card: it waits for their card, and ask_for_card on manage_customer_plan sends the link. collection invoice: an invoice goes out on each bill date from its next date there, or firstBillOn. Its schedule in the old system is then stopped from here where the sign-in allows; otherwise list_plans says where to stop it by hand.',
+  },
+  'subscription.mark_old_bill_stopped': {
+    about:
+      'As Done, it’s stopped there on a switched-over plan: only once the person says they stopped it in the old system themselves.',
+  },
   // Orders (product sellers, 20261027034500): Money → Orders and an order's page.
   'order.create': {
     about:
@@ -312,6 +327,10 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
       'This closes the business’s phone account for good. Turning it on again makes a new one.',
   },
   'phone_number.set_recording_notice': {},
+  'call_rings.set': {
+    about:
+      'Only ever for the person asking, never someone else: each person picks where calls ring for them. Their cell must be confirmed first (My cell phone); if it isn’t, say so rather than trying.',
+  },
   // The guided phone setup's last screen, and each Change on the number's card (22 Nov 2026).
   'phone_setup.save': {
     about:
@@ -352,6 +371,17 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   'rcs_sender.connect': {},
   // ---- Settings → Email ----
   'mailbox.disconnect': {},
+  // Each person's own email signature (29 Nov 2026): Settings → Email, and the Account page for those who can't open
+  // it. Theirs alone, so the Assistant sets only the asker's.
+  'email_signature.save': {
+    about:
+      'Only the asker’s own signature, which goes on emails they write from their own address or their own mailbox (a team address has its own: do_email_team_signature_save). text is the plain text one, html the HTML one (as pasted from a signature maker; it’s cleaned of anything email can’t carry safely), both empty takes it off; give both as they should end up, so read_email_signature_get first to keep the one not being changed. auto true puts it on every email they write; left out keeps what it was.',
+  },
+  // A team address's own signature, or a shared mailbox's (29 Nov 2026): on the address in Settings → Email.
+  'email_team_signature.save': {
+    about:
+      'The signature on a team address (read_email_setup_get’s state.addresses with reader team: emailAddressId is its id) or a shared mailbox (state.mailboxes with shared true: mailboxConnectionId is its id); exactly one of the two. It goes on every email anyone writes from it, in place of their own. text is the plain text one, html the HTML one (cleaned of anything email can’t carry safely); both empty takes it off. Give both as they should end up: the address’s signature there shows what it has now.',
+  },
   // The guided email setup (22 Nov 2026): Settings → Email's Set it up, and Home's card. Its first question looks the
   // website name up, and its last screen carries the answers out.
   'email_setup.look_up': {
@@ -360,7 +390,7 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   },
   'email_setup.apply': {
     about:
-      'Pass email whole: read_email_setup_get’s guided, with what changes. with is domain or free; domain is the website name, or freeLocal the name before @ on the free address; name is the name customers see; addresses are the new ones (local, the name before @; reader, me for only the person asking or team; aiReads, true to let the AI teammate read the person’s own); sender is the local of the address customers hear from, which the team must read; receive is true for mail to the website name to arrive in HandsFreeOS, false to keep it where it goes today. It only adds: an address already set up is changed with manage_email_settings.',
+      'Pass email whole: read_email_setup_get’s guided, with what changes. with is domain or free; domain is the website name, or freeLocal the name before @ on the free address; name is the name customers see; addresses are the new ones (local, the name before @; reader, me for only the person asking or team; aiReads, true to let the AI teammate read the person’s own); sender is the local of the address customers hear from, which the team must read; receive is true for mail to the website name to arrive in HandsFreeOS, false to keep it where it goes today; teamSignature (optional) is the signature for the team’s addresses (the ones it sets up, and the free one), text and html; signature (optional) is the asker’s own, for their own addresses; each saved with the rest (skipped true or null leaves it as it is). It only adds: an address already set up is changed with manage_email_settings.',
     warning:
       'This adds the website name and its addresses, which are made once its records are found; booking emails move to the address customers hear from then. Mail arrives here only after the mail record is changed where the website name is looked after.',
   },
@@ -580,6 +610,27 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
     warning:
       'A yes lifts their failed-payment page and pauses the retries until that day; a no tells them to pay now.',
   },
+  // Staff change a business's plan from its page in Admin (20261027037800). Nothing is charged on the spot.
+  'billing.staff_set_trial_end': {
+    warning:
+      'Their first payment moves with the trial’s end. Ended now, it’s charged within the hour. Their owners are emailed unless you say not to.',
+  },
+  'billing.staff_set_pay_day': {
+    warning:
+      'Nothing is charged or given back for the move. Their owners are emailed unless you say not to.',
+  },
+  'billing.staff_set_price': {
+    warning:
+      'It’s charged from their next payment on. Their owners are emailed unless you say not to.',
+  },
+  'billing.staff_set_special': {
+    warning:
+      'It’s charged instead of their price for those payments, then the price comes back. Their owners are emailed unless you say not to.',
+  },
+  'billing.staff_switch_billing': {
+    warning:
+      'Their spot moves to the other plan at once; the new price is charged from their next payment. Their owners are emailed unless you say not to.',
+  },
   'founding.give': { warning: 'Their business is on the founding plan at once, with its credit.' },
   'founding.revoke': { warning: 'The seat is free for somebody else at once.' },
   'founding.restore': { warning: 'The seat goes back on their business at once.' },
@@ -676,6 +727,9 @@ export const NEVER_FOR_THE_ASSISTANT: Readonly<Record<string, string>> = {
   'call.cancel_connect': 'hanging up a call through the person’s own cell, on its call sheet',
   'push_device.register': 'the phone signing itself up for notifications, which only the app does',
   'push_device.remove': 'the phone signing itself out of notifications, which only the app does',
+  'web_push.subscribe':
+    'the browser signing itself up for pop-ups, which only that browser can do once the person allows it',
+  'web_push.unsubscribe': 'the browser signing itself out of pop-ups, which only that browser does',
   'safety.where':
     'the phone saying where it is during a check-in with Share where I am on, which only the phone in the person’s hand knows',
   'founding.buy': 'paying on Stripe’s page, which only the person can do',
@@ -747,6 +801,10 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
   'account.about_you': [{ tool: 'update_my_account', field: 'aboutYou' }],
   'account.appearance': [{ tool: 'update_my_account', field: 'appearance' }],
   'account.menu': [{ tool: 'arrange_my_menu', field: 'places' }],
+  'account.call_rings': [
+    { tool: 'do_call_rings_set', field: 'computer' },
+    { tool: 'do_call_rings_set', field: 'cell' },
+  ],
   'account.notifications': [
     { tool: 'update_my_alerts', field: 'turnOn' },
     { tool: 'update_my_alerts', field: 'turnOff' },
@@ -764,7 +822,10 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
     { tool: 'update_my_alerts', field: 'turnOn', value: 'booking' },
     { tool: 'update_my_account', field: 'emailWhenBooked' },
   ],
-  'notifications.assigned': [{ tool: 'update_my_alerts', field: 'turnOn', value: 'assigned' }],
+  'notifications.assigned': [
+    { tool: 'update_my_alerts', field: 'turnOn', value: 'assigned' },
+    { tool: 'update_my_account', field: 'emailWhenGivenATask' },
+  ],
   'notifications.qualifying': [{ tool: 'update_my_alerts', field: 'turnOn', value: 'qualifying' }],
   'notifications.documents': [{ tool: 'update_my_alerts', field: 'turnOn', value: 'documents' }],
   'notifications.stock': [{ tool: 'update_my_alerts', field: 'turnOn', value: 'stock' }],
@@ -959,6 +1020,9 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
     { tool: 'do_email_address_reassign', field: 'to' },
     { tool: 'do_email_address_remove', field: 'emailAddressId' },
     { tool: 'do_email_address_set_ai_reads', field: 'aiReads' },
+    { tool: 'do_email_team_signature_save', field: 'emailAddressId' },
+    { tool: 'do_email_team_signature_save', field: 'text' },
+    { tool: 'do_email_team_signature_save', field: 'html' },
   ],
   'email.own_domain': [
     { tool: 'manage_email_settings', field: 'action', value: 'add_domain' },
@@ -968,7 +1032,10 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
     { tool: 'do_email_domain_receive', field: 'emailDomainId' },
     { tool: 'do_email_domain_stop_receiving', field: 'emailDomainId' },
   ],
-  'email.mailboxes': [{ tool: 'do_mailbox_disconnect', field: 'connectionId' }],
+  'email.mailboxes': [
+    { tool: 'do_mailbox_disconnect', field: 'connectionId' },
+    { tool: 'do_email_team_signature_save', field: 'mailboxConnectionId' },
+  ],
   'email.blocked': [
     { tool: 'manage_email_settings', field: 'action', value: 'unblock' },
     { tool: 'block_email_address', field: 'address' },
@@ -980,6 +1047,11 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
   'email.sender_rules': [{ tool: 'do_email_sender_rule_remove', field: 'address' }],
   // How your emails look (design tools, part 5): kept in the brand kit, so look.set changes it.
   'email.look': [{ tool: 'do_look_set', field: 'email' }],
+  'email.signature': [
+    { tool: 'do_email_signature_save', field: 'text' },
+    { tool: 'do_email_signature_save', field: 'html' },
+    { tool: 'do_email_signature_save', field: 'auto' },
+  ],
   // Settings → Website chat, and each chat in Forms → Website chats, changed as its screen does.
   'website_chat.who_answers': [{ tool: 'manage_website_chat', field: 'answeredByAi' }],
   'website_chat.daily_limit': [{ tool: 'manage_website_chat', field: 'dailyCap' }],

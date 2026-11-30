@@ -32,6 +32,8 @@ export const OnboardingSetupStateOut = AiSetupStateOut.extend({
     /** When the details went to the carriers, while they're reviewing them. */
     since: z.iso.datetime().nullable(),
     rejectionReason: z.string().nullable(),
+    /** It rings only HandsFreeOS on a computer, and nobody has said that's what they want: the next steps ask. */
+    ringsOnlyComputer: z.boolean().optional(),
   }),
   payments: z.object({
     active: z.boolean(),

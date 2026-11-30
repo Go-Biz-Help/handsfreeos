@@ -168,6 +168,7 @@ const EMAIL_KEYS: Record<string, EmailSwitch> = {
   emailWhenBooked: 'bookingEmail',
   emailWhenPaid: 'paymentEmail',
   emailWhenAddonNeedsYou: 'addonEmail',
+  emailWhenGivenATask: 'taskAssignedEmail',
 };
 
 /** Which email goes with which switch, named as its row on Settings → Account's Notifications ("Urgent items"). */

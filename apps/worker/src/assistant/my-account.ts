@@ -1,7 +1,8 @@
 /**
  * The person's own account, as Settings → Account shows it to them (get_settings, area my_account): their name and the
  * email they sign in with, the web app's appearance, every alert as it is set now, their side menu as it's drawn, the
- * businesses they're in with their role in each, About you, their cell, and the phones their alerts reach.
+ * businesses they're in with their role in each, About you, their cell, where customer calls ring for them, and the
+ * phones their alerts reach.
  *
  * Only the rows their own screen shows. New support tickets is HandsFreeOS's own support people's alone: anyone else is
  * never told it exists (the owner, 2026-10-27). Daily agency digest is for an agency's owners and admins
@@ -9,6 +10,8 @@
  */
 import {
   APPEARANCE_LABELS,
+  callRingsOf,
+  callRingsShort,
   formatPhone,
   managesAnAgency,
   menuSummary,
@@ -82,6 +85,12 @@ export async function meRead(v: unknown, db: Db, ctx: ToolContext): Promise<unkn
       (a) => (staff || !a.supportOnly) && (agency || !a.agencyOnly),
     ),
     alwaysOn: 'Safety check-in alerts always reach their phones; they can’t be turned off.',
+    // Where customer calls to this business ring for them (call_rings.set, 30 Nov 2026): theirs alone.
+    whereCallsRing: {
+      ...callRingsOf(me.user.settings, ctx.workspaceId),
+      says: callRingsShort(callRingsOf(me.user.settings, ctx.workspaceId)),
+      note: 'Just theirs, for this business. do_call_rings_set changes it (computer, cell); their cell must be confirmed under My cell phone first. Everything on rings at the same time; the number’s own Other phones ring as well.',
+    },
     ...(sideMenu ? { sideMenu } : {}),
     // The businesses switcher's list: each one they're in, with their role, and the one asked from.
     businesses: me.workspaces.map((w) => ({
@@ -136,5 +145,26 @@ export function phonesRead(v: unknown): unknown {
     };
   return {
     phones: devices.map((d) => ({ phone: d.deviceName ?? d.platform, lastSeenAt: d.lastSeenAt })),
+  };
+}
+
+/**
+ * The computers their business alerts pop up on (20261027038400): each browser where they turned pop-ups on. Only
+ * that browser can turn them on or off, so the note says where.
+ */
+export function computersRead(v: unknown): unknown {
+  const computers =
+    (v as { computers?: { deviceName: string | null; lastSeenAt: string }[] })?.computers ?? [];
+  if (!computers.length)
+    return {
+      computers: [],
+      note: 'No computer shows their alerts as pop-ups. On the computer they want them on, they press Turn on pop-ups on this computer under Notifications in Settings → Account, or Turn on under the bell, and allow it when the browser asks.',
+    };
+  return {
+    computers: computers.map((c) => ({
+      computer: c.deviceName ?? 'A browser',
+      lastSeenAt: c.lastSeenAt,
+    })),
+    note: 'Pop-ups follow the same push switches as the phones, for business alerts. Only that browser can turn its own off: Turn off beside Pop-ups on this computer, in Settings → Account there.',
   };
 }

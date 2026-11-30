@@ -29,6 +29,7 @@ import {
   socialNote,
   socialReplyWindow,
   SOCIAL_TEXT_LIMITS,
+  signatureStartsOn,
   splitName,
   switchRefusal,
   textNote,
@@ -109,6 +110,7 @@ import { dropReplyPhoto, sendReply, takeReplyPhoto, type TrayPhoto } from '@/inb
 import { threadEntries, type ThreadEntry } from '@/inbox/thread-entries';
 import { useConversation, useThread } from '@/inbox/use-conversation';
 import { useEmailFacts } from '@/inbox/use-email';
+import { useMySignature } from '@/inbox/use-my-signature';
 import { useOwnMailDraft, type OwnMailDraft } from '@/inbox/use-own-mail-draft';
 import { useSender } from '@/inbox/use-sender';
 import { useLanes, useMembers, useNow } from '@/inbox/use-inbox';
@@ -261,6 +263,11 @@ function Thread() {
   const phoneDisplay = person?.phone ?? (channel === 'sms' ? (c?.counterpartDisplay ?? '') : '');
   const emailTo = channel === 'email' ? (c?.counterpart ?? null) : (person?.email ?? null);
   const email = useEmailFacts(conversationId, current === 'email' ? emailTo : null);
+  // The signature that goes with where it's from (a team address's own, or theirs), and whether this email goes with
+  // it (core's messaging/signature.ts).
+  const mySignature = useMySignature(business.id, current === 'email', email.fromAddressId);
+  const [signaturePick, setSignaturePick] = React.useState<boolean | null>(null);
+  const signatureOn = signaturePick ?? signatureStartsOn(mySignature);
   // Team email from somebody not linked yet: who already has the address, and the name their mail gave (2026-10-29).
   // Someone's own mail is shared first (the owner's pick), so it asks nothing until then.
   const sender = useSender(
@@ -595,6 +602,7 @@ function Thread() {
         photos,
         quiet: null,
         emailAddressId: current === 'email' ? email.fromAddressId : null,
+        signature: current === 'email' && mySignature ? signatureOn : undefined,
         rich: extras,
         cardPhotos: carousel
           ? (rich?.cards ?? []).flatMap((card) => {
@@ -608,6 +616,7 @@ function Thread() {
       setBoxKey((k) => k + 1);
       setSubject('');
       setPhotos([]);
+      setSignaturePick(null);
       if (extras) {
         // A carousel's pictures went with it; any taken for cards of a draft that became something else go.
         if (!carousel) for (const photo of Object.values(cardPhotos)) dropReplyPhoto(userId, photo);
@@ -1051,6 +1060,11 @@ function Thread() {
               fromNumber={data.fromNumber}
               fromEmail={email.fromAddress}
               fromEmailOwn={email.fromOwn}
+              signature={
+                mySignature && !editing
+                  ? { on: signatureOn, onToggle: () => setSignaturePick(!signatureOn) }
+                  : null
+              }
               elsewhere={
                 sameChannel ? null : current === 'email' ? emailTo : (person?.phone ?? null)
               }

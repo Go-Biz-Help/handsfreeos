@@ -59,6 +59,10 @@ export const USAGE_KEYS = [
   'ai.opus.output.mtok',
   'ai.opus.cache_read.mtok',
   'ai.opus.cache_write.mtok',
+  // What the AI keeps for an hour rather than five minutes costs twice the input price to write, not a quarter more
+  // (20261027038600): Ask HandsFreeOS keeps its instructions and tools that long (`AiRequest.cacheHour`).
+  'ai.cache_write_1h.mtok',
+  'ai.opus.cache_write_1h.mtok',
   // ---------- the AI's hearing and voice (Deepgram, and Rime's voices) ----------
   /** Listening live while the AI teammate is on a phone call, per minute of the call. */
   'speech.live.minute',
@@ -153,6 +157,8 @@ export const USAGE_KEY_UNITS: Readonly<Record<UsageKey, UsageUnit>> = {
   'ai.opus.output.mtok': 'mtok',
   'ai.opus.cache_read.mtok': 'mtok',
   'ai.opus.cache_write.mtok': 'mtok',
+  'ai.cache_write_1h.mtok': 'mtok',
+  'ai.opus.cache_write_1h.mtok': 'mtok',
   'speech.live.minute': 'minute',
   'speech.recording.minute': 'minute',
   'speech.voice.kchar': 'kchar',
@@ -291,6 +297,8 @@ export interface AiRateKeys {
   readonly output: UsageKey;
   readonly cacheRead: UsageKey;
   readonly cacheWrite: UsageKey;
+  /** What's written to be kept an hour (`AiUsage.cacheWriteHourTokens`), at twice the input price. */
+  readonly cacheWriteHour: UsageKey;
 }
 
 /**
@@ -305,12 +313,14 @@ export function aiRateKeys(model: string | null | undefined): AiRateKeys {
         output: 'ai.opus.output.mtok',
         cacheRead: 'ai.opus.cache_read.mtok',
         cacheWrite: 'ai.opus.cache_write.mtok',
+        cacheWriteHour: 'ai.opus.cache_write_1h.mtok',
       }
     : {
         input: 'ai.input.mtok',
         output: 'ai.output.mtok',
         cacheRead: 'ai.cache_read.mtok',
         cacheWrite: 'ai.cache_write.mtok',
+        cacheWriteHour: 'ai.cache_write_1h.mtok',
       };
 }
 
@@ -479,6 +489,23 @@ export const SEED_RATES: readonly {
     roundUpTo: 'none',
     notes:
       'Ask HandsFreeOS (claude-opus-5-5) cache write, a quarter more than input. Charged $7.50.',
+  },
+  {
+    key: 'ai.cache_write_1h.mtok',
+    costMicros: 4_000_000,
+    markupBp: 15_000,
+    minChargeCents: 0,
+    roundUpTo: 'none',
+    notes: 'claude-sonnet-5 cache write kept for an hour, twice input. Charged $6.00.',
+  },
+  {
+    key: 'ai.opus.cache_write_1h.mtok',
+    costMicros: 8_000_000,
+    markupBp: 15_000,
+    minChargeCents: 0,
+    roundUpTo: 'none',
+    notes:
+      'Ask HandsFreeOS (claude-opus-5-5) cache write kept for an hour, twice input. Charged $12.00.',
   },
   {
     key: 'speech.live.minute',

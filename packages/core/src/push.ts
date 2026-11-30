@@ -51,7 +51,7 @@ export const PUSH_SWITCHES = [
   'documents',
   /** Stock (20261027034600): a product the business counts is down to its number to hear at. */
   'stock',
-  /** Tasks due (20261027036600): a task with a time, at that time, to whoever has it. */
+  /** Tasks due (20261027036600): a task with a time, at that time, to whoever has it; and the 8 AM list of today's. */
   'tasks',
   /**
    * What you asked the Assistant for (20261027036600): the answer to a question it asks on a schedule, and an alert
@@ -239,6 +239,16 @@ export const PUSH_CATEGORIES = {
    * In 1 hour makes it due an hour from then, so it comes back. Opens Tasks.
    */
   task_due: { switch: 'tasks', buttons: ['task_done', 'task_later'] },
+  /**
+   * A task's early reminder (20261027038300): 15 minutes, an hour or a day before its time, as the task says, to
+   * whoever has it. Done ticks it off; Open goes to Tasks. No In 1 hour: the time hasn't come yet.
+   */
+  task_soon: { switch: 'tasks', buttons: ['task_done', 'open'] },
+  /**
+   * The morning's tasks (the owner, 29 Nov 2026): at 8 AM where the business is, how many tasks a person has due
+   * today and overdue, with the first few by name. Under the same switch as `task_due`. Opens Tasks.
+   */
+  tasks_today: { switch: 'tasks', buttons: ['open'] },
   /**
    * What someone asked the Assistant for (20261027036600), to them alone: the answer to a question it asks on a
    * schedule (Open goes to its chat), or an alert they set (Open goes to what it's about).

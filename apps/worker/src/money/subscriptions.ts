@@ -18,12 +18,16 @@
  *
  * `recordPlanCycle` is the other half: a cycle the provider billed becomes an invoice and a payment here, so a
  * plan's money sits in the same ledger as every other dollar the business takes.
+ *
+ * A plan billed **by invoice** is nobody's at a provider: its bills are money/jobs.ts's `subscription.invoice_cycle`.
+ * All this does for one is stop the card plan it used to be, when it was switched from a card.
  */
 import {
   executeCommand,
   invoiceCreate,
   invoiceRecordPayment,
   invoiceSend,
+  localInstant,
   money,
   planChargeOf,
   scheduleJob,
@@ -75,6 +79,9 @@ function providerInterval(
 interface PlanRow extends Record<string, unknown> {
   id: string;
   status: string;
+  collection: string;
+  next_billing_on: string | null;
+  time_zone: string | null;
   plan_name: string;
   price_cents: number;
   interval: string;
@@ -100,7 +107,8 @@ interface PlanRow extends Record<string, unknown> {
   customer_phone: string | null;
 }
 
-const PLAN_SELECT = sql`select s.id, s.status::text as status, s.plan_name,
+const PLAN_SELECT = sql`select s.id, s.status::text as status, s.collection::text as collection,
+      s.next_billing_on::text as next_billing_on, w.timezone as time_zone, s.plan_name,
       s.price_cents::float8 as price_cents, s.interval::text as interval, s.interval_count, s.taxable,
       s.tax_rate_bp, s.includes, s.person_id, s.lead_id, s.connection_id, s.provider::text as provider, s.external_subscription_id,
       s.customer_ref, s.method_token, s.card_requested_at,
@@ -110,6 +118,7 @@ const PLAN_SELECT = sql`select s.id, s.status::text as status, s.plan_name,
       nullif(btrim(concat_ws(' ', pe.first_name, pe.last_name)), '') as customer_name,
       pe.email::text as customer_email, pe.phone as customer_phone
     from app.subscriptions s
+    join app.workspaces w on w.id = s.workspace_id
     left join app.payment_connections pc on pc.id = s.connection_id
     left join app.people pe on pe.id = s.person_id`;
 
@@ -175,6 +184,36 @@ async function accountFor(
   return found ? { provider: name, account: found.account } : null;
 }
 
+/**
+ * When the card is first charged: the plan's first bill date (or, after a switch from invoices, its next one) at nine
+ * in the morning where the business is, as long as that is still to come. Null charges it the moment it is made at
+ * the provider — which is right for a plan whose day has come, since a provider refuses a start in the past.
+ */
+export function firstChargeAt(
+  plan: Pick<PlanRow, 'next_billing_on' | 'started_on' | 'time_zone'>,
+  now: number,
+): { at: string; day: string } | null {
+  for (const day of [plan.next_billing_on, plan.started_on]) {
+    if (!day) continue;
+    const at = localInstant(day, '09:00', plan.time_zone || 'UTC');
+    if (at > now) return { at: new Date(at).toISOString(), day };
+  }
+  return null;
+}
+
+/** How many times a plan has been switched between a card and invoices: each new card plan is made under its own key. */
+async function timesSwitched(db: Db, scope: TenantScope, subscriptionId: string): Promise<number> {
+  const [row] = await asWorker(db, scope, (tx) =>
+    rows<{ n: number }>(
+      tx,
+      sql`select count(*)::int as n from app.events
+          where workspace_id = ${scope.workspaceId} and entity_type = 'subscription'
+            and entity_id = ${subscriptionId}::uuid and event_type = 'subscription.collection_changed'`,
+    ),
+  );
+  return Number(row?.n ?? 0);
+}
+
 /** What the provider said, written down here. A plan we have already cancelled is never re-opened by it. */
 async function record(
   db: Db,
@@ -214,6 +253,8 @@ async function record(
  * | active or past due | paused | resumed there |
  * | cancelled | running | cancelled there (Square: at the end of the period it has been paid for) |
  * | unmanaged | anything | left alone — the tokens are gone, and only reconnecting brings it back |
+ * | billed by invoice | running (it charged a card before) | cancelled there, then let go of here |
+ * | billed by invoice | nothing | nothing — no provider bills it |
  */
 export const runPlanSync: JobHandler = async (ctx) => {
   const { workspaceId, organizationId } = ctx.scope;
@@ -224,6 +265,8 @@ export const runPlanSync: JobHandler = async (ctx) => {
   const plan = await planById(ctx.db, scope, subscriptionId);
   // Gone, or nobody's to drive: an unmanaged plan is still billing at the provider with tokens we destroyed.
   if (!plan || plan.status === 'unmanaged') return;
+  // Billed by invoice: nothing to keep at a provider. The card plan it used to be, if any, is stopped below.
+  if (plan.collection === 'invoice' && !plan.external_subscription_id) return;
 
   const found = await accountFor(ctx, scope, plan);
   if (!found) {
@@ -247,6 +290,33 @@ export const runPlanSync: JobHandler = async (ctx) => {
   const later = (ms: number) => ({ rescheduleAt: new Date(ctx.now + ms) });
 
   try {
+    // ---- switched to emailed invoices: the card stops being charged ----
+    if (plan.collection === 'invoice' && plan.external_subscription_id) {
+      const providerPlanId = plan.external_subscription_id;
+      let state = await api.subscriptions.get(account, { providerSubscriptionId: providerPlanId });
+      // Square only ends a plan at the end of the period already paid for, and says when: the first invoice waits
+      // for that day, so nobody pays twice for one period.
+      if (state.status !== 'cancelled')
+        state = await api.subscriptions.cancel(account, {
+          providerSubscriptionId: providerPlanId,
+          atPeriodEnd: false,
+        });
+      await executeCommand(
+        ctx.db,
+        subscriptionRecordCycle,
+        {
+          workspaceId: scope.workspaceId,
+          subscriptionId: plan.id,
+          outcome: 'released' as const,
+          externalSubscriptionId: providerPlanId,
+          nextBillingOn: state.status === 'cancelled' ? null : asDate(state.cancelAt),
+        },
+        systemActor(scope),
+        workerMeta(),
+      );
+      return;
+    }
+
     // ---- not at the provider yet: make it ----
     if (!plan.external_subscription_id) {
       if (plan.status === 'cancelled') return;
@@ -261,6 +331,10 @@ export const runPlanSync: JobHandler = async (ctx) => {
         return;
       }
       const every = providerInterval(plan.interval, plan.interval_count);
+      const startAt = firstChargeAt(plan, ctx.now);
+      // One plan made at the provider per time it starts charging a card: a plan switched to invoices and back is
+      // made again, and the key the first one was made under would hand that cancelled one back.
+      const switches = await timesSwitched(ctx.db, scope, plan.id);
       const state = await api.subscriptions.create(account, {
         customerRef: plan.customer_ref,
         // The card the customer put on their own page: the provider's token for it, never a number.
@@ -270,8 +344,9 @@ export const runPlanSync: JobHandler = async (ctx) => {
         interval: every.interval,
         intervalCount: every.count,
         name: plan.plan_name,
-        startAt: plan.started_on ? `${plan.started_on}T00:00:00.000Z` : null,
-        idempotencyKey: `plan-${plan.id}`,
+        startAt: startAt?.at ?? null,
+        startOn: startAt?.day ?? null,
+        idempotencyKey: switches ? `plan-${plan.id}-${switches}` : `plan-${plan.id}`,
         metadata: { subscriptionId: plan.id, workspaceId: scope.workspaceId },
       });
       await record(ctx.db, scope, plan.id, state, 'activated', provider);

@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import {
+  callRingsSet,
   callStart,
   createTokenVerifier,
   executeCommand,
@@ -600,6 +601,45 @@ describe('a customer calls', () => {
       .from(webhookDeliveries)
       .where(eq(webhookDeliveries.workspaceId, workspaceId));
     expect(stored.every((d) => d.status !== 'failed')).toBe(true);
+  });
+
+  it('rings each person where they picked: a cell instead of the browser, and the browser when nothing else rings', async () => {
+    const memberCell = '+17135550177';
+    await rows(
+      admin(),
+      sql`insert into app.user_phones (user_id, e164, verified_at) values (${member.id}, ${memberCell}, now())`,
+    );
+    const pick = (rings: { computer?: boolean; cell?: boolean }) =>
+      executeCommand(api(), callRingsSet, { workspaceId, ...rings }, actor(member), meta());
+    try {
+      await pick({ computer: false, cell: true });
+      const sid = fakeSid('CA');
+      const body = await ringIn(sid);
+      // The owner hasn't picked: their browser rings, as before.
+      expect(body).toContain(`<Identity>${identityOf(owner.id)}</Identity>`);
+      expect(body).not.toContain(`<Identity>${identityOf(member.id)}</Identity>`);
+      // The member's own cell, behind the same press-1 screen, beside the number's own phone.
+      expect(body).toContain(`>${CELL}</Number>`);
+      expect(body).toContain(`>${memberCell}</Number>`);
+      // The browser that does ring says whose cell is ringing too ("Test voice-member" is Test).
+      expect(body).toMatch(/<Parameter name="alsoRinging" value="[^"]*Test’s cell"\/>/);
+
+      // Their browser hears that calls don't ring there for them.
+      const token = await app.inject({
+        method: 'POST',
+        url: '/v1/telephony/voice-token',
+        payload: { workspaceId },
+        headers: { authorization: `Bearer ${await signInTestUser(member)}` },
+      });
+      expect((token.json() as { rings: boolean }).rings).toBe(false);
+
+      // A cell the person calls from is never rung for their own call.
+      const own = await ringIn(fakeSid('CA'), memberCell);
+      expect(own).not.toContain(`>${memberCell}</Number>`);
+    } finally {
+      await pick({ computer: true, cell: false });
+      await rows(admin(), sql`delete from app.user_phones where user_id = ${member.id}`);
+    }
   });
 });
 

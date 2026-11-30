@@ -26,6 +26,7 @@ import type { SiteHost } from './hosting';
 import type { Opinly } from './opinly';
 import type { PracticeKit } from './practice/kit';
 import type { PictureMaker } from './pictures';
+import type { MigrationAdapters } from './migrations/adapters/registry';
 import type { TelephonyProvider } from './telephony/provider';
 import type { DriveTimer } from './geo/driving';
 import type { PlaceFinder } from './geo/places';
@@ -99,6 +100,12 @@ export interface WorkerServices {
    */
   readonly pictures?: PictureMaker | null;
   readonly sealer: Sealer;
+  /**
+   * The CRMs businesses moved here from (M11), for the one job that asks one of them to change something: stopping a
+   * repeat bill once it is switched over here (migrations/stop-old-bill.ts). Absent, that job gives the person the
+   * steps to stop it by hand.
+   */
+  readonly migrationAdapters?: MigrationAdapters | null;
   /** Tests and local demos shorten the reply reminder; production uses each workspace's setting. */
   readonly reminderOverrideMs: number | null;
   /** How often to ask the carrier about a registration under review. */
@@ -139,7 +146,14 @@ export interface WorkerServices {
    * The model behind workflow AI steps, the AI builder and the knowledge base (none without a key). Each
    * business's own daily AI limit, shared with the Assistant, is in the database (ai/budget.ts).
    */
-  readonly ai: { readonly provider: AiProvider | null };
+  readonly ai: {
+    readonly provider: AiProvider | null;
+    /**
+     * Claude with another model, on the same key and with no backup: for trying a cheaper model beside the usual one
+     * before switching (outreach's people checks on Claude Haiku, 30 Nov 2026). Absent without Claude.
+     */
+    readonly withModel?: (model: string) => AiProvider;
+  };
   /**
    * The Assistant, for the questions people ask it to ask on a schedule (reminders/questions.ts): the same model and
    * tools as Ask HandsFreeOS. Absent where it isn't set up, and those questions wait.

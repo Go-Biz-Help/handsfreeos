@@ -188,7 +188,7 @@ export class AnthropicProvider implements AiProvider {
           model: this.model,
           max_tokens: request.maxTokens ?? 2048,
           system: systemOf(request),
-          messages: messagesOf(request.messages, harder),
+          messages: messagesOf(request.messages, harder, request.askedOnce === true),
           ...(tools.length ? { tools } : {}),
           ...(tools.length && this.toolEachTurn ? { tool_choice: ANY_TOOL } : {}),
           ...(this.thinkingOff ? { thinking: THINKING_OFF } : {}),
@@ -297,14 +297,18 @@ export class AnthropicProvider implements AiProvider {
 
 /**
  * Tools, then the fixed instructions, form a prefix the API caches (the same for every conversation with the same
- * tools); a conversation's lasting part is cached after it; the per-question context comes last, uncached.
+ * tools); a conversation's lasting part is cached after it; the per-question context comes last, uncached. With
+ * `cacheHour` both are kept for an hour; the conversation's own marks after them stay at five minutes, which the API
+ * allows only in that order (an hour's entries before five minutes').
  */
 function systemOf(request: AiRequest): Anthropic.TextBlockParam[] {
+  const mark: Anthropic.CacheControlEphemeral = request.cacheHour
+    ? { type: 'ephemeral', ttl: '1h' }
+    : { type: 'ephemeral' };
   const system: Anthropic.TextBlockParam[] = [
-    { type: 'text', text: request.system, cache_control: { type: 'ephemeral' } },
+    { type: 'text', text: request.system, cache_control: mark },
   ];
-  if (request.lasting)
-    system.push({ type: 'text', text: request.lasting, cache_control: { type: 'ephemeral' } });
+  if (request.lasting) system.push({ type: 'text', text: request.lasting, cache_control: mark });
   if (request.context) system.push({ type: 'text', text: request.context });
   return system;
 }
@@ -337,11 +341,14 @@ function firstBlockOf(type: string): AiFirstBlock {
 }
 
 function usageOf(u: Anthropic.Usage): AiUsage {
+  // The hour-long writes are priced apart (twice input, not a quarter more), so they're counted apart too.
+  const hour = u.cache_creation?.ephemeral_1h_input_tokens ?? 0;
   return {
     inputTokens: u.input_tokens,
     outputTokens: u.output_tokens,
     cacheReadTokens: u.cache_read_input_tokens ?? 0,
     cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
+    ...(hour > 0 ? { cacheWriteHourTokens: hour } : {}),
   };
 }
 
@@ -354,8 +361,15 @@ function usageOf(u: Anthropic.Usage): AiUsage {
 function messagesOf(
   messages: readonly AiMessage[],
   harder: AiRequest['effortFrom'] | null = null,
+  /**
+   * `AiRequest.askedOnce`: no message is marked. A mark makes the API write everything up to it into the cache at
+   * 1.25x the input price, which pays back only when a later request reads it; a one-time question's words are never
+   * read again (each of outreach's people checks paid the extra quarter on its person's words, 29 Nov 2026).
+   */
+  once = false,
 ): Anthropic.MessageParam[] {
   const out = messages.map(toAnthropic);
+  if (once) return out;
   const lastImage = out.findLastIndex(
     (m) => typeof m.content !== 'string' && m.content.some((b) => BULKY.has(b.type)),
   );

@@ -667,6 +667,7 @@ export const subscriptionList = defineQuery({
             ${input.status?.length ? sql`and s.status::text = any(${textArray(input.status)})` : sql``}
             ${input.personId ? sql`and s.person_id = ${input.personId}::uuid` : sql``}
             ${input.planId ? sql`and s.plan_id = ${input.planId}::uuid` : sql``}
+            ${input.movedIn ? sql`and s.moved_from is not null` : sql``}
             ${accountClause(sql`s.connection_id`, input.connectionId)}
             ${cursorClause(input.cursor, 's')}
           order by s.created_at desc, s.id desc

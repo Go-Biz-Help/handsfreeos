@@ -7,6 +7,10 @@
  * and they pick another. With the number already there, the same questions open without the ones about getting it
  * ("Run the guided setup again" on Settings → Texting & calls).
  *
+ * Next steps (`nextFor`, the owner, 29 Nov 2026): a number just bought without these questions, from Settings' Add a
+ * number, the Assistant or the phone app, opens on what is ringing now, asks only what should ring and what happens
+ * when nobody picks up, saves, and then watches for a test call and says what happened to it.
+ *
  * Which questions a path asks, what is wrong with an answer and the lines beside the questions are core's
  * (guided-setup/phone.ts), shared with the phone.
  */
@@ -20,19 +24,32 @@ import {
   phoneSetupAnswersFromNow,
   phoneSetupAnswersOf,
   phoneSetupFirstProblem,
+  phoneRingsOnlyComputer,
+  teamOfNumber,
   phoneSetupLines,
+  phoneSetupNextStart,
   phoneSetupNumberType,
   phoneSetupProblems,
   phoneSetupQuestions,
   phoneSetupSaveBody,
   phoneSetupStart,
+  phoneTryResult,
   formatPhone,
+  normalizePhone,
   type PhoneSetupAnswers,
   type PhoneSetupContext,
   type PhoneSetupQuestion,
   type PhoneSetupScreen,
 } from '@hfos/core';
-import { Check, CircleAlert, MessageCircle, Phone, PhoneCall } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  CircleAlert,
+  MessageCircle,
+  Phone,
+  PhoneCall,
+  TriangleAlert,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -74,6 +91,9 @@ export function PhoneSetupFlow({
   status,
   draft,
   done,
+  nextFor = null,
+  myCell = null,
+  me = null,
 }: {
   workspaceId: string;
   businessName: string;
@@ -87,14 +107,25 @@ export function PhoneSetupFlow({
   draft: { readonly answers: Record<string, unknown> | null; readonly savedAt: string | null };
   /** `?done=1`: back on the page after the number was bought. */
   done: boolean;
+  /** `?next=<number>`: the next steps for a number just bought some other way. */
+  nextFor?: string | null;
+  /** The person's own cell, offered first in the next steps. */
+  myCell?: string | null;
+  /** Who's signed in, so their own row in What rings says "(you)" and offers Change yours. */
+  me?: string | null;
 }) {
   useLiveRefresh(['phone_number', 'registration', 'workspace', 'ai_teammate']);
   const router = useRouter();
   const settings = `/app/w/${workspaceId}/settings/texting`;
-  const number = status.number;
+  // The number the next steps are about, while it's still the business's; `number` is its main one (Home's link).
+  const target = nextFor
+    ? (status.numbers.find((n) => n.id === nextFor) ??
+      (nextFor === 'number' ? status.number : null))
+    : null;
+  const number = target ?? status.number;
   const usable =
     number && (number.status === 'active' || number.status === 'porting') ? number : null;
-  const mode: PhoneSetupContext['mode'] = usable ? 'again' : 'new';
+  const mode: PhoneSetupContext['mode'] = target ? 'next' : usable ? 'again' : 'new';
   const ctx: PhoneSetupContext = useMemo(
     () => ({
       mode,
@@ -112,24 +143,46 @@ export function PhoneSetupFlow({
         (usable.status === 'active' ? status.nextStep : status.localRegistrationStep) !==
           'submit_registration',
       businessE164: usable?.e164 ?? null,
+      // Each person's own pick of where calls ring (call_rings.set): the number's own people, when it has some.
+      team: teamOfNumber(status.team, usable?.memberUserIds ?? []),
+      me,
     }),
-    [mode, businessName, status.teammate, status.nextStep, status.localRegistrationStep, usable],
+    [
+      mode,
+      businessName,
+      status.teammate,
+      status.nextStep,
+      status.localRegistrationStep,
+      status.team,
+      usable,
+      me,
+    ],
   );
 
   // What these answers start from, and the saved ones over them when they are for the same path.
   const [first] = useState(() => {
     const fresh = phoneSetupStart(ctx, near);
-    const start: PhoneSetupAnswers = usable
-      ? {
-          ...fresh,
-          ...phoneSetupAnswersFromNow({
-            routing: usable.routing,
-            settings: status.settings,
-            teammate: status.teammate,
-          }),
-        }
-      : fresh;
-    const kept = draft.answers && draft.answers['mode'] === mode ? draft.answers : null;
+    const fromNow = (n: NonNullable<typeof number>): PhoneSetupAnswers => ({
+      ...fresh,
+      ...phoneSetupAnswersFromNow({
+        routing: n.routing,
+        settings: status.settings,
+        teammate: status.teammate,
+      }),
+    });
+    const start: PhoneSetupAnswers =
+      mode === 'next' && number
+        ? phoneSetupNextStart(fromNow(number), ctx, { firstName, cell: myCell })
+        : usable
+          ? fromNow(usable)
+          : fresh;
+    // A next-steps draft is for the number it was about.
+    const kept =
+      draft.answers &&
+      draft.answers['mode'] === mode &&
+      (mode !== 'next' || draft.answers['nextFor'] === nextFor)
+        ? draft.answers
+        : null;
     // The number this draft picked is the one that was just bought: nothing left to ask.
     const bought =
       !!usable && draft.answers?.['mode'] === 'new'
@@ -155,13 +208,19 @@ export function PhoneSetupFlow({
     const asked = phoneSetupQuestions(first.answers, ctx);
     return at === 'review' || (at && asked.includes(at)) ? at : asked[0]!;
   });
-  const [view, setView] = useState<'questions' | 'getting' | 'done'>(
+  const [view, setView] = useState<'intro' | 'questions' | 'getting' | 'done' | 'try'>(
     number?.status === 'provisioning'
       ? 'getting'
-      : (done && usable) || first.bought
-        ? 'done'
-        : 'questions',
+      : mode === 'next'
+        ? first.kept
+          ? 'questions'
+          : 'intro'
+        : (done && usable) || first.bought
+          ? 'done'
+          : 'questions',
   );
+  /** When the test call on Try it now may have started: calls before it aren't the test. */
+  const [tryFrom, setTryFrom] = useState<number | null>(null);
   const [lost, setLost] = useState<Lost | null>(first.failed);
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -186,7 +245,9 @@ export function PhoneSetupFlow({
   const saving = useGuidedDraft(
     workspaceId,
     'phone',
-    view === 'questions' ? { mode, ...answers, at: screen } : null,
+    view === 'questions'
+      ? { mode, ...(mode === 'next' ? { nextFor } : {}), ...answers, at: screen }
+      : null,
     { hadDraft: first.kept },
   );
 
@@ -242,10 +303,29 @@ export function PhoneSetupFlow({
   // Bought: the answers are spent. Not bought: back to the number question, with why, and the answers still here.
   useEffect(() => {
     if (view !== 'getting' || !number) return;
-    if (number.status === 'active') {
+    if (number.status === 'active' && mode === 'next') {
+      // Bought: its next steps start with what rings now. The answers start again from the number as it is.
+      setAnswers(
+        phoneSetupNextStart(
+          {
+            ...answers,
+            ...phoneSetupAnswersFromNow({
+              routing: number.routing,
+              settings: status.settings,
+              teammate: status.teammate,
+            }),
+          },
+          ctx,
+          { firstName, cell: myCell },
+        ),
+      );
+      setView('intro');
+    } else if (number.status === 'active') {
       setView('done');
       void saving.clear();
       router.replace(`/onboarding/${workspaceId}/phone?done=1`);
+    } else if (number.status === 'failed' && mode === 'next') {
+      setView('questions');
     } else if (number.status === 'failed') {
       saving.resume();
       setLost({ kind: 'failed', display: number.display, why: number.lastError });
@@ -279,6 +359,12 @@ export function PhoneSetupFlow({
     }
     if (screen === 'number') setLost(null);
     const after = questions[i + 1];
+    // The next steps have no Check it over: the last question, or a Change from Try it now, saves.
+    if (mode === 'next' && (returnTo || !after)) {
+      setReturnTo(null);
+      void finish();
+      return;
+    }
     if (returnTo || !after) {
       setReturnTo(null);
       // A changed answer can open a question that wasn't asked before (wanting to text asks about the EIN): that
@@ -342,6 +428,14 @@ export function PhoneSetupFlow({
         return;
       }
       await saving.clear();
+      if (mode === 'next') {
+        // A little before now, so a call already ringing as they press Save still counts.
+        setTryFrom(Date.now() - 15_000);
+        setView('try');
+        top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        router.refresh();
+        return;
+      }
       toast.success('Saved. Your number is set up the way you said.');
       router.push(settings);
       router.refresh();
@@ -363,18 +457,17 @@ export function PhoneSetupFlow({
     await saving.clear();
     saving.resume();
     const fresh = phoneSetupStart(ctx, near);
-    setAnswers(
-      usable
-        ? {
-            ...fresh,
-            ...phoneSetupAnswersFromNow({
-              routing: usable.routing,
-              settings: status.settings,
-              teammate: status.teammate,
-            }),
-          }
-        : fresh,
-    );
+    const now: PhoneSetupAnswers = usable
+      ? {
+          ...fresh,
+          ...phoneSetupAnswersFromNow({
+            routing: usable.routing,
+            settings: status.settings,
+            teammate: status.teammate,
+          }),
+        }
+      : fresh;
+    setAnswers(mode === 'next' ? phoneSetupNextStart(now, ctx, { firstName, cell: myCell }) : now);
     setLost(null);
     setStartingOver(false);
     setReturnTo(null);
@@ -412,6 +505,70 @@ export function PhoneSetupFlow({
       </Card>,
     );
 
+  if (mode === 'next' && number?.status === 'failed')
+    return page(
+      <Card
+        className="mx-auto flex w-full max-w-[640px] flex-col gap-4 rounded-dialog p-6 sm:p-9"
+        data-testid="phone-next-failed"
+      >
+        <h1 className="text-[22px] font-semibold tracking-[-0.015em]">
+          {W.number.failedTitle(number.display)}
+        </h1>
+        <p className="text-text-2">{W.next.failed(number.lastError)}</p>
+        <div>
+          <ButtonLink href={settings} variant="primary" size="lg">
+            {W.next.toSettings}
+          </ButtonLink>
+        </div>
+      </Card>,
+      G.close,
+    );
+
+  if (mode === 'next' && view === 'intro' && usable)
+    return page(
+      <NextIntro
+        status={status}
+        number={usable}
+        leaving={leaving}
+        onLater={() => void leave()}
+        onStart={() => {
+          setView('questions');
+          go(questions[0]!);
+        }}
+      />,
+    );
+
+  if (mode === 'next' && view === 'try' && usable && tryFrom !== null) {
+    const shown = phoneSetupLines(answers, ctx);
+    return page(
+      <TryScreen
+        workspaceId={workspaceId}
+        status={status}
+        number={usable}
+        from={tryFrom}
+        lines={shown}
+        forwarding={
+          answers.morePhones
+            ? answers.phones
+                .map((p) => ({
+                  e164: normalizePhone(p.number),
+                  label: p.label,
+                  enabled: p.enabled,
+                }))
+                .filter((p): p is { e164: string; label: string; enabled: boolean } => !!p.e164)
+            : []
+        }
+        settings={settings}
+        onChange={(q) => {
+          setReturnTo('review');
+          setView('questions');
+          go(q);
+        }}
+      />,
+      G.close,
+    );
+  }
+
   if (view === 'done' && usable)
     return page(
       <DoneScreen
@@ -425,12 +582,18 @@ export function PhoneSetupFlow({
     );
 
   const lines = phoneSetupLines(answers, ctx);
-  const steps: GuidedStep[] = lines.map((l, at) => ({
-    key: l.question,
-    label: l.label,
-    value: l.value,
-    state: at < i ? 'done' : at === i ? 'now' : 'todo',
-  }));
+  const steps: GuidedStep[] = [
+    ...lines.map((l, at) => ({
+      key: l.question,
+      label: l.label,
+      value: l.value,
+      state: at < i ? ('done' as const) : at === i ? ('now' as const) : ('todo' as const),
+    })),
+    // The next steps end with a test call.
+    ...(mode === 'next'
+      ? [{ key: 'try', label: W.next.tryStep, value: null, state: 'todo' as const }]
+      : []),
+  ];
   const when = draft.savedAt ? guidedSetupSavedWhen(draft.savedAt, new Date()) : null;
   const banner = (
     <>
@@ -478,19 +641,20 @@ export function PhoneSetupFlow({
       ) : null}
     </>
   );
-  const position = `${G.question(i + 1, questions.length)} · ${W.stop}`;
+  const position =
+    mode === 'next' && usable
+      ? W.next.kickerStep(i + 1, usable.display)
+      : `${G.question(i + 1, questions.length)} · ${W.stop}`;
+  const last = returnTo === 'review' || (!returnTo && i === questions.length - 1);
   const footer = (nextLabel?: string) => (
     <GuidedFooter
-      onBack={i > 0 ? back : undefined}
+      onBack={i > 0 ? back : mode === 'next' ? () => setView('intro') : undefined}
       onNext={next}
       busy={busy}
       error={error}
       testId="phone-setup"
       nextLabel={
-        nextLabel ??
-        (returnTo === 'review' || (!returnTo && i === questions.length - 1)
-          ? G.checkItOver
-          : G.next)
+        nextLabel ?? (last ? (mode === 'next' ? W.next.saveAndTry : G.checkItOver) : G.next)
       }
     />
   );
@@ -628,7 +792,7 @@ export function PhoneSetupFlow({
         hint={hint}
         banner={banner}
         steps={steps}
-        stepsTitle={W.soFar}
+        stepsTitle={mode === 'next' ? W.next.asideTitle : W.soFar}
         footer={footer(opts.nextLabel)}
       >
         {children}
@@ -793,6 +957,7 @@ function DoneScreen({
       enabled: f.enabled,
     })),
     number.routing.forwardedCallerId,
+    { team: teamOfNumber(status.team, number.memberUserIds), me: null },
   );
   const missedNow = phoneMissedNow({
     routing: number.routing,
@@ -885,6 +1050,300 @@ function DoneScreen({
           </ButtonLink>
         </div>
       )}
+    </Card>
+  );
+}
+
+/** The next steps' first screen: the number is theirs, what rings now, and the three steps ahead. */
+function NextIntro({
+  status,
+  number,
+  leaving,
+  onLater,
+  onStart,
+}: {
+  status: PhoneSetupStatus;
+  number: NonNullable<PhoneSetupStatus['number']>;
+  leaving: boolean;
+  onLater: () => void;
+  onStart: () => void;
+}) {
+  const now = {
+    number,
+    settings: status.settings,
+    teammate: status.teammate,
+    team: teamOfNumber(status.team, number.memberUserIds),
+  };
+  const only = phoneRingsOnlyComputer(now);
+  const then = phoneMissedNow({ ...now, routing: number.routing }).then;
+  const steps: readonly (readonly [string, string])[] = [
+    [W.next.ringStep, W.next.ringStepHint],
+    [W.next.missedStep, W.next.missedStepHint(status.teammate?.name ?? null)],
+    [W.next.tryStep, W.next.tryStepHint],
+  ];
+  return (
+    <Card
+      className="mx-auto flex w-full max-w-[720px] flex-col gap-6 rounded-dialog p-6 sm:p-9"
+      data-testid="phone-next-intro"
+    >
+      <div className="flex items-start gap-4">
+        <span className="inline-flex h-11 w-11 flex-none items-center justify-center rounded-full bg-success-soft text-success-text">
+          <Check className="h-5 w-5" strokeWidth={2.5} />
+        </span>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="text-xs font-medium uppercase tracking-[0.04em] text-text-3">
+            {W.next.kicker}
+          </div>
+          <h1 className="font-mono text-[30px] font-medium leading-tight tracking-[-0.01em]">
+            {number.display}
+          </h1>
+          <p className="text-[15px] text-text-2">{W.next.mine}</p>
+        </div>
+      </div>
+      {only ? (
+        <Callout tone="warning" icon={TriangleAlert} data-testid="phone-next-only-computer">
+          <span>
+            <span className="font-semibold">{W.next.onlyComputer}</span>{' '}
+            {W.next.onlyComputerThen(then)}
+          </span>
+        </Callout>
+      ) : null}
+      <div className="flex flex-col gap-2.5">
+        <div className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-text-3">
+          {W.next.stepsTitle}
+        </div>
+        <ol className="flex flex-col gap-2">
+          {steps.map(([title, hint], at) => (
+            <li
+              key={title}
+              className="flex items-start gap-3 rounded-menu border border-border bg-card p-3.5"
+            >
+              <span
+                aria-hidden
+                className="mt-px inline-flex h-6 w-6 flex-none items-center justify-center rounded-full border-[1.5px] border-accent text-[12px] font-semibold text-accent-text"
+              >
+                {at + 1}
+              </span>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-semibold">{title}</span>
+                <span className="text-[13.5px] leading-snug text-text-2">{hint}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+        <span className="text-[13px] text-text-3">{W.next.time}</span>
+        <span className="flex flex-wrap gap-2">
+          <Button
+            variant="ghost"
+            size="lg"
+            onClick={onLater}
+            disabled={leaving}
+            data-testid="phone-next-later"
+          >
+            {W.next.later}
+          </Button>
+          <Button size="lg" onClick={onStart} data-testid="phone-next-start">
+            {W.next.start}
+            <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+          </Button>
+        </span>
+      </div>
+    </Card>
+  );
+}
+
+/** How often Try it now looks for the test call, and for how long. */
+const TRY_EVERY_MS = 3_000;
+const TRY_FOR_MS = 15 * 60_000;
+
+/**
+ * Try it now: the answers are saved, so call the number from another phone. The page looks for that call in the call
+ * log and says what happened to it: answered and where, or why it reached nobody.
+ */
+function TryScreen({
+  workspaceId,
+  status,
+  number,
+  from,
+  lines,
+  forwarding,
+  settings,
+  onChange,
+}: {
+  workspaceId: string;
+  status: PhoneSetupStatus;
+  number: NonNullable<PhoneSetupStatus['number']>;
+  /** When the test may have started: calls before it aren't the test. */
+  from: number;
+  /** What rings and what happens when nobody picks up, as just saved. */
+  lines: ReturnType<typeof phoneSetupLines>;
+  /** The phones that ring, as just saved. */
+  forwarding: readonly { e164: string; label: string; enabled: boolean }[];
+  settings: string;
+  onChange: (q: PhoneSetupQuestion) => void;
+}) {
+  type Call = {
+    status: string;
+    counterpart: string;
+    direction: string;
+    occurredAt: string;
+    answeredVia: 'browser' | 'forwarding' | 'bridge' | 'ai' | null;
+    isVoicemail: boolean;
+    answeredBy: { fullName: string } | null;
+  };
+  const [call, setCall] = useState<Call | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const until = Date.now() + TRY_FOR_MS;
+    const look = async () => {
+      try {
+        const got = unwrap(
+          await apiBrowser().POST('/v1/queries/call.log', {
+            body: { workspaceId, filter: 'all', limit: 10 },
+          }),
+        );
+        if (cancelled) return;
+        const test = (got.items as Call[]).find(
+          (c) => c.direction === 'inbound' && Date.parse(c.occurredAt) >= from,
+        );
+        if (test) setCall(test);
+      } catch {
+        // Looked again on the next tick.
+      }
+    };
+    void look();
+    const timer = setInterval(() => {
+      if (Date.now() > until) clearInterval(timer);
+      else void look();
+    }, TRY_EVERY_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [workspaceId, from]);
+
+  const phones = forwarding.filter((f) => f.enabled).map((f) => f.label.trim() || 'a phone');
+  const at = call
+    ? new Intl.DateTimeFormat('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZone: status.timezone,
+      }).format(new Date(call.occurredAt))
+    : '';
+  const result = call
+    ? phoneTryResult(
+        {
+          status: call.status,
+          counterpart: call.counterpart,
+          answeredVia: call.answeredVia,
+          isVoicemail: call.isVoicemail,
+          answeredByName: call.answeredBy?.fullName ?? null,
+        },
+        { forwarding, teammateName: status.teammate?.name ?? null },
+        at,
+      )
+    : null;
+  const rows = lines.filter((l) => l.question === 'ring' || l.question === 'missed');
+  return (
+    <Card
+      className="mx-auto flex w-full max-w-[720px] flex-col gap-5 rounded-dialog p-6 sm:p-9"
+      data-testid="phone-next-try"
+    >
+      <div className="flex flex-col gap-1.5">
+        <div className="text-xs font-medium uppercase tracking-[0.04em] text-text-3">
+          {W.next.tryKicker}
+        </div>
+        <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.015em]">
+          {W.next.tryTitle}
+        </h1>
+        <p className="text-[15px] text-text-2">{W.next.tryCall(number.display, phones)}</p>
+      </div>
+
+      <div aria-live="polite" data-testid="phone-next-try-result">
+        {!result || result.tone === 'waiting' ? (
+          <div className="flex items-start gap-3 rounded-menu border border-border bg-card-2 px-4 py-3.5 text-[14px] text-text-2">
+            <span
+              aria-hidden
+              className="mt-0.5 h-[18px] w-[18px] flex-none animate-spin rounded-full border-2 border-accent-soft border-t-accent"
+            />
+            <span className="flex flex-col gap-0.5">
+              <span className={result ? 'font-semibold text-text' : undefined}>
+                {result?.title ?? W.next.waiting}
+              </span>
+              {result?.text ? <span>{result.text}</span> : null}
+            </span>
+          </div>
+        ) : result.tone === 'ok' ? (
+          <div
+            className="flex items-start gap-3 rounded-menu bg-success-soft px-4 py-3.5 text-[14px] text-success-text"
+            data-testid="phone-next-try-works"
+          >
+            <span className="inline-flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full bg-success text-white">
+              <Check className="h-3.5 w-3.5" strokeWidth={3} />
+            </span>
+            <span className="flex flex-col gap-0.5">
+              <span className="font-semibold">{result.title}</span>
+              {result.text ? <span>{result.text}</span> : null}
+            </span>
+          </div>
+        ) : (
+          <Callout
+            tone="warning"
+            icon={TriangleAlert}
+            data-testid="phone-next-try-missed"
+            action={
+              <Button size="sm" variant="secondary" onClick={() => onChange('ring')}>
+                {W.next.changeRing}
+              </Button>
+            }
+          >
+            <span className="flex flex-col gap-0.5">
+              <span className="font-semibold">{result.title}</span>
+              {result.text ? <span>{result.text}</span> : null}
+            </span>
+          </Callout>
+        )}
+      </div>
+
+      <div className="overflow-hidden rounded-menu bg-card-2">
+        {rows.map((l) => (
+          <div
+            key={l.question}
+            className="flex items-start justify-between gap-4 border-b border-border px-4 py-3 last:border-b-0"
+            data-testid={`try-${l.question}`}
+          >
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <div className="text-[12.5px] font-semibold text-text-3">{l.label}</div>
+              <div className="font-semibold">{l.value}</div>
+              {l.sub ? <div className="text-[13px] text-text-2">{l.sub}</div> : null}
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onChange(l.question)}
+              data-testid={`try-change-${l.question}`}
+            >
+              {G.change}
+            </Button>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+        <ButtonLink href={settings} variant="ghost" data-testid="phone-next-to-settings">
+          {W.next.toSettings}
+        </ButtonLink>
+        <ButtonLink
+          href={`/app/w/${workspaceId}`}
+          variant="primary"
+          size="lg"
+          data-testid="phone-next-done"
+        >
+          {W.next.done}
+        </ButtonLink>
+      </div>
     </Card>
   );
 }

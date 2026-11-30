@@ -687,6 +687,8 @@ export const tasks = app.table('tasks', {
   sealViewerIds: uuid('seal_viewer_ids').array().notNull().default([]),
   /** In the Deleted bin with a customer, conversation or booking (20261027000400): hidden until it comes back. */
   binItemId: binItemRef(),
+  /** How many minutes before its time a task with a time pings (20261027038300): 0 at the time. */
+  remindBeforeMinutes: integer('remind_before_minutes').notNull().default(0),
 });
 
 export const activities = app.table('activities', {
@@ -974,6 +976,11 @@ export interface PhoneRouting {
   readonly forwardedCallerId?: 'customer' | 'business';
   /** Whether customers hear "This call may be recorded." (missing: they do). Answered calls are always recorded. */
   readonly announceRecording?: boolean;
+  /**
+   * Whether someone has answered "what should ring" for this number (missing: nobody has). A number bought without
+   * the guided setup rings only HandsFreeOS on a computer, and Settings asks until this is set (29 Nov 2026).
+   */
+  readonly ringChosen?: boolean;
 }
 /** A stored copy of an MMS photo, a recording or an email attachment in the `telephony` bucket. */
 export interface MediaRef {
@@ -1795,6 +1802,8 @@ export const messages = app.table('messages', {
    * when it didn't, null when nobody checked (a connected mailbox's mail, older mail, other channels).
    */
   senderVerified: boolean('sender_verified'),
+  /** Email (20261027038000): the signature a person's email went with, as it was then. */
+  signature: jsonb('signature').$type<{ text: string; html: string | null }>(),
 });
 
 /**
@@ -1984,6 +1993,32 @@ export const emailDomains = app.table('email_domains', {
 });
 
 /**
+ * The business's own Postmark server, which its email goes out through (20261027038100), so one business's bounces
+ * and complaints never count against another's. One row a business; only the worker writes it, and people see
+ * whether it's ready, never its token.
+ */
+export const emailServers = app.table('email_servers', {
+  id: id(),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .unique()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  providerServerId: text('provider_server_id').unique(),
+  /** Its server token, sealed. */
+  tokenEnc: text('token_enc'),
+  keyId: text('key_id'),
+  /** Its Broadcasts stream; null sends campaign email through the shared server's. */
+  broadcastStream: text('broadcast_stream'),
+  /** Which events webhook it was hooked up with, as a digest: an older one is hooked up again. */
+  hookDigest: text('hook_digest'),
+  /** opening (being made, or to be made again), ready, or full (Postmark had no room). */
+  status: text('status').$type<'opening' | 'ready' | 'full'>().notNull().default('opening'),
+  lastError: text('last_error'),
+  checkedAt: ts('checked_at').notNull().defaultNow(),
+  ...timestamps(),
+});
+
+/**
  * The website name a business last asked about in the guided email setup, before adding it (20261027033800): where
  * its mail goes and where its DNS is looked after. One row a business; only the worker writes it.
  */
@@ -2016,6 +2051,9 @@ export const emailAddresses = app.table('email_addresses', {
   ownerUserId: uuid('owner_user_id'),
   /** Its own person lets the AI teammate read the mail that comes in here and draft answers only they see. */
   aiReads: boolean('ai_reads').notNull().default(false),
+  /** A team address's own signature (20261027038000), used by whoever writes from it; empty for none. */
+  signatureText: text('signature_text').notNull().default(''),
+  signatureHtml: text('signature_html').notNull().default(''),
 });
 
 /** An Outlook or Gmail mailbox; tokens and sign-in secrets are sealed by the worker. */
@@ -2049,6 +2087,9 @@ export const mailboxConnections = app.table('mailbox_connections', {
   disconnectedAt: ts('disconnected_at'),
   createdBy: userRef('created_by'),
   ...timestamps(),
+  /** A shared mailbox's own signature (20261027038000), used by whoever writes from it; empty for none. */
+  signatureText: text('signature_text').notNull().default(''),
+  signatureHtml: text('signature_html').notNull().default(''),
 });
 
 export const emailSuppressions = app.table('email_suppressions', {
@@ -2139,6 +2180,8 @@ export const assistantRuns = app.table('assistant_runs', {
   outputTokens: integer('output_tokens').notNull().default(0),
   cacheReadTokens: integer('cache_read_tokens').notNull().default(0),
   cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
+  /** Of cache_write_tokens, those kept an hour (twice the input price; 20261027038600). */
+  cacheWriteHourTokens: integer('cache_write_hour_tokens').notNull().default(0),
   toolRounds: integer('tool_rounds').notNull().default(0),
   correlationId: uuid('correlation_id').notNull(),
   error: text('error'),
@@ -2210,6 +2253,23 @@ export const assistantRoutines = app.table('assistant_routines', {
   pausedAt: ts('paused_at'),
   ...timestamps(),
 });
+
+/**
+ * A person's email signature in one business (20261027038000): plain text, cleaned HTML, and whether it goes on every
+ * email they write. Theirs alone to read and change; leaving the business takes it away.
+ */
+export const emailSignatures = app.table(
+  'email_signatures',
+  {
+    workspaceId: workspaceRef(),
+    userId: ownerRef(),
+    text: text('text').notNull().default(''),
+    html: text('html').notNull().default(''),
+    auto: boolean('auto').notNull().default(true),
+    ...timestamps(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.userId] })],
+);
 
 // ---------- Milestone 5: the calendar (0015-0017) ----------
 export const scheduleOwnerKind = app.enum('schedule_owner_kind', [
@@ -3615,6 +3675,8 @@ export const aiUsage = app.table('ai_usage', {
   outputTokens: integer('output_tokens').notNull().default(0),
   cacheReadTokens: integer('cache_read_tokens').notNull().default(0),
   cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
+  /** Of cache_write_tokens, those kept an hour (twice the input price; 20261027038600). */
+  cacheWriteHourTokens: integer('cache_write_hour_tokens').notNull().default(0),
   createdAt: ts('created_at').notNull().defaultNow(),
   // Milestone 7: the teammate (for its share of the daily limit) and the run it paid for.
   teammateId: uuid('teammate_id').references((): AnyPgColumn => aiTeammates.id, {
@@ -4355,6 +4417,8 @@ export const paymentStatus = app.enum('payment_status', [
   'failed',
 ]);
 export const refundStatus = app.enum('refund_status', ['pending', 'succeeded', 'failed']);
+/** How a plan bills: the provider charges the saved card, or HandsFreeOS emails an invoice each cycle. */
+export const planCollection = app.enum('plan_collection', ['card', 'invoice']);
 export const subscriptionStatus = app.enum('subscription_status', [
   'draft',
   'active',
@@ -4377,6 +4441,7 @@ export type PaymentMethod = (typeof paymentMethod.enumValues)[number];
 export type PaymentStatus = (typeof paymentStatus.enumValues)[number];
 export type RefundStatus = (typeof refundStatus.enumValues)[number];
 export type SubscriptionStatus = (typeof subscriptionStatus.enumValues)[number];
+export type PlanCollection = (typeof planCollection.enumValues)[number];
 
 /** USD only in Milestone 9; the column is there so the day a second currency arrives is not a back-fill. */
 const currency = () => char('currency', { length: 3 }).notNull().default('USD');
@@ -5107,7 +5172,21 @@ export const partnerTaxForms = app.table('partner_tax_forms', {
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 
-/** Our mirror of a plan billing at the provider. 'unmanaged' is one whose account was disconnected. */
+/** The systems a business can move here from (Milestone 11, 0064-0066). Above `subscriptions`, which names one. */
+export const migrationSource = app.enum('migration_source', [
+  'gohighlevel',
+  'hubspot',
+  'salesforce',
+  'jobber',
+  'housecall_pro',
+  'servicetitan',
+  'follow_up_boss',
+]);
+
+/**
+ * Our mirror of a plan billing at the provider. 'unmanaged' is one whose account was disconnected, or one a move
+ * brought in not started (`movedFrom` says which system).
+ */
 export const subscriptions = app.table('subscriptions', {
   id: id(),
   workspaceId: workspaceRef(),
@@ -5143,6 +5222,18 @@ export const subscriptions = app.table('subscriptions', {
   /** Set while the plan waits on the customer to put a card on it; cleared the moment one lands. */
   cardRequestedAt: ts('card_requested_at'),
   status: subscriptionStatus('status').notNull().default('draft'),
+  /** How it bills: 'card' at the provider, or 'invoice', emailed by HandsFreeOS on each bill date. */
+  collection: planCollection('collection').notNull().default('card'),
+  /** An emailed plan's bills fall on this day plus whole cycles. */
+  cycleAnchorOn: date('cycle_anchor_on'),
+  /** The system a move brought it from, not started; null for a plan made here. */
+  movedFrom: migrationSource('moved_from'),
+  /** When a plan a move brought in was started here; its old system's schedule then has to stop. */
+  switchedOverAt: ts('switched_over_at'),
+  /** When that old schedule stopped: through the old system's API, or a person saying they stopped it there. */
+  oldBillStoppedAt: ts('old_bill_stopped_at'),
+  /** Where to stop it there by hand, while it couldn't be stopped from here. */
+  oldBillSteps: text('old_bill_steps'),
   startedOn: date('started_on'),
   currentPeriodStart: date('current_period_start'),
   currentPeriodEnd: date('current_period_end'),
@@ -5319,6 +5410,29 @@ export const pushDevices = app.table('push_devices', {
 });
 
 /**
+ * A browser a person turned computer pop-ups on in (20261027038400): its push service's address and the keys a push
+ * to it is sealed with. The worker sends a business's pushes to it beside the phones, under the same switches. A
+ * browser is live for one person at a time (private.release_web_push_endpoint). People turn their own off as
+ * 'person' or 'signed_out'; the worker as 'gone', and a takeover as 'replaced'.
+ */
+export const webPushSubscriptions = app.table('web_push_subscriptions', {
+  id: id(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  endpoint: text('endpoint').notNull(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  /** "Chrome on Mac". */
+  deviceName: text('device_name'),
+  lastSeenAt: ts('last_seen_at').notNull().defaultNow(),
+  disabledAt: ts('disabled_at'),
+  /** person, signed_out, gone, replaced. */
+  disabledReason: text('disabled_reason'),
+  ...timestamps(),
+});
+
+/**
  * A push a person's phones were handed, kept for them under the bell (20261027012600). One row per person per thing:
  * a push that replaces an earlier one on the phone (the same collapse id) replaces its row and makes it new again.
  * The worker keeps them (private.keep_push_notification); people read their own and mark them seen or read. Kept 30
@@ -5441,15 +5555,7 @@ export const peopleInHands = app.table('people_in_hands', {
 });
 
 // ---------- Milestone 11: moving a business here from another CRM (0064-0066) ----------
-export const migrationSource = app.enum('migration_source', [
-  'gohighlevel',
-  'hubspot',
-  'salesforce',
-  'jobber',
-  'housecall_pro',
-  'servicetitan',
-  'follow_up_boss',
-]);
+// `migrationSource` is defined above `subscriptions`, which names the system a plan was moved in from.
 export const migrationInstallKind = app.enum('migration_install_kind', ['agency', 'location']);
 /**
  * How a source was connected (0069). `oauth` is a sign-in the person approved, and the source said what it
@@ -6855,8 +6961,8 @@ export const usageWallets = app.table('usage_wallets', {
   organizationId: orgRef(),
   balanceCents: bigint('balance_cents', { mode: 'number' }).notNull().default(0),
   autoTopup: boolean('auto_topup').notNull().default(true),
-  floorCents: bigint('floor_cents', { mode: 'number' }).notNull().default(1000),
-  topupCents: bigint('topup_cents', { mode: 'number' }).notNull().default(2500),
+  floorCents: bigint('floor_cents', { mode: 'number' }).notNull().default(0),
+  topupCents: bigint('topup_cents', { mode: 'number' }).notNull().default(1000),
   overdraftCents: bigint('overdraft_cents', { mode: 'number' }).notNull().default(1000),
   provider: paymentProvider('provider'),
   customerRef: text('customer_ref'),
@@ -8169,6 +8275,10 @@ export const workspacePlans = app.table('workspace_plans', {
   payDayChangeProblem: text('pay_day_change_problem'),
   /** Staff gave the business until then to pay: no failed-payment page, and no retries, until it passes. */
   moreTimeUntil: ts('more_time_until'),
+  /** Staff: what each of the next few payments is instead of the price; null when there's none (20261027037800). */
+  specialCents: integer('special_cents'),
+  /** Staff: how many payments the special amount is still for. Each payment uses one up. */
+  specialPaymentsLeft: integer('special_payments_left').notNull().default(0),
   ...timestamps(),
 });
 
@@ -8264,6 +8374,22 @@ export const planTimeRequests = app.table('plan_time_requests', {
   answeredBy: uuid('answered_by').references(() => users.id, { onDelete: 'set null' }),
   answeredAt: ts('answered_at'),
   ...timestamps(),
+});
+
+/**
+ * Staff changes to a business's plan (20261027037800): a trial's end, the payment day, the price, a special amount,
+ * monthly or yearly. Staff only; `before` and `after` hold what the words on the Admin page need.
+ */
+export const planChanges = platform.table('plan_changes', {
+  id: id(),
+  workspaceId: workspaceRef(),
+  kind: text('kind').notNull(),
+  before: jsonb('before').$type<Json>().notNull().default({}),
+  after: jsonb('after').$type<Json>().notNull().default({}),
+  note: text('note').notNull().default(''),
+  emailed: boolean('emailed').notNull().default(false),
+  changedBy: userRef('changed_by'),
+  createdAt: ts('created_at').notNull().defaultNow(),
 });
 
 /**
@@ -9265,6 +9391,7 @@ export const tables = {
   rolePermissionOverrides,
   memberPermissionOverrides,
   pushDevices,
+  webPushSubscriptions,
   notifications,
   extensionSignIns,
   userPhones,

@@ -184,6 +184,59 @@ describe('what a registration costs', () => {
     expect(free.fee).toBeNull();
   });
 
+  it('stores the plan it sent, prices the vetting by it, and shows the campaign’s plan', async () => {
+    const plansOf = (wsId: string) =>
+      rows<{ kind: string; plan: string | null }>(
+        admin(),
+        sql`select kind::text as kind, submission->>'textingPlan' as plan
+            from app.telephony_registrations where workspace_id = ${wsId} order by created_at`,
+      );
+    // Low volume picked at a big volume: no vetting, and every step says Low volume.
+    const low = await freshBusiness('Fees Low Volume Core Co');
+    const sentLow = await run(
+      registrationSubmit,
+      {
+        workspaceId: low,
+        kind: 'a2p_10dlc',
+        business: { ...business, monthlyVolume: '10000_100000', textingPlan: 'low_volume' },
+      },
+      owner,
+    );
+    expect(sentLow.fee?.amountCents).toBe(1_950);
+    expect((await plansOf(low)).map((r) => r.plan)).toEqual(
+      (await plansOf(low)).map(() => 'low_volume'),
+    );
+    expect((await ask(phoneSetupStatus, { workspaceId: low }, owner)).textingFees).toMatchObject({
+      campaignPlan: 'low_volume',
+      paidFor: { brandLowVolume: false },
+    });
+    // A caller that doesn't say gets the plan its volume points to, written down so its month is priced by it.
+    const big = await freshBusiness('Fees Standard Core Co');
+    const sentBig = await run(
+      registrationSubmit,
+      {
+        workspaceId: big,
+        kind: 'a2p_10dlc',
+        business: { ...business, monthlyVolume: 'over_100000' },
+      },
+      owner,
+    );
+    expect(sentBig.fee?.amountCents).toBe(6_100);
+    expect(new Set((await plansOf(big)).map((r) => r.plan))).toEqual(new Set(['standard']));
+    // Toll-free numbers have no plan, even when one is given.
+    const tollFree = await freshBusiness('Fees Plan Toll Free Co', 'toll_free');
+    await run(
+      registrationSubmit,
+      {
+        workspaceId: tollFree,
+        kind: 'toll_free_verification',
+        business: { ...business, textingPlan: 'standard' },
+      },
+      owner,
+    );
+    expect((await plansOf(tollFree)).every((r) => r.plan === null)).toBe(true);
+  });
+
   it('charges HandsFreeOS’s own business nothing, and puts aside a fee it was given before', async () => {
     const wsId = await freshBusiness('Fees Ours Co');
     // Sent before it was marked ours: it owes the fee like anyone.

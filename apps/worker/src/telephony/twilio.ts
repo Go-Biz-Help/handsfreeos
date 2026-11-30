@@ -12,7 +12,11 @@ import {
   sensitiveFlags,
   START_KEYWORDS,
   STOP_KEYWORDS,
+  TEXTING_PLANS,
+  textingPlanFor,
+  registeredCampaignPlan,
   tradingName,
+  type TextingPlan,
 } from '@hfos/core';
 import {
   ProviderError,
@@ -323,6 +327,8 @@ interface Business {
   messageSamples: string[];
   optInDescription: string;
   monthlyVolume: string;
+  /** A local number's plan; absent on registrations sent before 30 Nov 2026 (core's `textingPlanFor`). */
+  textingPlan?: TextingPlan;
   /** How customers agree (wizard answer); absent on registrations sent before the wizard asked. */
   optInPath?: 'hosted' | 'own_site' | 'in_person';
   /** The page with the tick box, and a picture or page of what customers see or hear. */
@@ -458,6 +464,16 @@ const A2P_USE_CASE: Record<string, string> = {
   mixed: 'MIXED',
   marketing: 'MARKETING',
 };
+/**
+ * The campaign's use case code. A Low volume business registers Twilio's Low Volume Mixed campaign (`LOW_VOLUME`):
+ * any mix of customer care and offers, $1.50 a month instead of $10, at the lowest speed. Standard registers the
+ * use case it texts about. What it texts about still goes in the description and the samples either way.
+ */
+function campaignUseCase(b: Business): string {
+  // A submission from before the choice is a Standard campaign, as its month is charged (registeredCampaignPlan).
+  if (registeredCampaignPlan(b) === 'low_volume') return 'LOW_VOLUME';
+  return A2P_USE_CASE[b.useCase] ?? 'CUSTOMER_CARE';
+}
 /**
  * What the business texts, as the carriers read it after "<legal name> sends". Workflows text on their own
  * (speed to lead, missed-call text back, reminders, estimate follow-ups, review requests), and the carriers
@@ -822,8 +838,9 @@ async function submitBrand(
       CustomerProfileBundleSid: profileSid,
       A2PProfileBundleSid: productSid,
       BrandType: 'STANDARD',
-      // Low-Volume Standard: small senders skip the paid secondary vetting.
-      SkipAutomaticSecVet: b.monthlyVolume === 'under_1000' ? 'true' : 'false',
+      // Low volume is a Low-Volume Standard brand, which skips the paid secondary vetting; Standard is vetted, so
+      // its limits and speed follow the Trust Score.
+      SkipAutomaticSecVet: TEXTING_PLANS[textingPlanFor(b)].vetting ? 'false' : 'true',
     },
   );
   return stateOf(res.sid, res.status ?? 'PENDING', BRAND_STATUS, res);
@@ -872,7 +889,7 @@ async function submitCampaign(
       Description: useCaseDescription(b),
       MessageFlow: b.optInDescription.slice(0, 2048),
       MessageSamples: samples,
-      UsAppToPersonUsecase: A2P_USE_CASE[b.useCase] ?? 'CUSTOMER_CARE',
+      UsAppToPersonUsecase: campaignUseCase(b),
       HasEmbeddedLinks: String(samples.some((x) => /https?:\/\/|www\./i.test(x))),
       HasEmbeddedPhone: String(samples.some((x) => /\d{3}\D{0,3}\d{3}\D{0,3}\d{4}/.test(x))),
       // What the carriers are told about stopping, starting and getting help. Increasingly required rather

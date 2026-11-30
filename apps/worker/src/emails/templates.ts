@@ -233,8 +233,8 @@ export interface MorningJob {
 }
 
 /**
- * Once a day, at 7 AM where the business is (Automations' "Morning brief"): today's jobs, who to call, and
- * whatever else needs this person, urgent first. Only sent to someone who has something.
+ * Once a day, at 7 AM where the business is (Automations' "Morning brief"): today's jobs, who to call, their tasks
+ * due today or overdue, and whatever else needs this person, urgent first. Only sent to someone who has something.
  */
 export function attentionMorningEmail(input: {
   readonly business: string;
@@ -245,6 +245,8 @@ export function attentionMorningEmail(input: {
   readonly jobs?: readonly MorningJob[];
   /** Who to call today: follow-ups due, hot leads, quotes waiting, visits not confirmed. */
   readonly call?: readonly MorningItem[];
+  /** Their own tasks: today's, soonest first, then the overdue ones. */
+  readonly tasks?: readonly MorningItem[];
   readonly urgent: readonly MorningItem[];
   /** The rest, ranked; the email lists the top few. */
   readonly rest: readonly MorningItem[];
@@ -256,11 +258,13 @@ export function attentionMorningEmail(input: {
 }): EmailContent {
   const jobs = input.jobs ?? [];
   const call = input.call ?? [];
+  const tasks = input.tasks ?? [];
   const n = input.total;
   const urgent = input.urgent.length;
   const subject = [
     jobs.length ? `${count(jobs.length, 'job')} today` : '',
     call.length ? `${count(call.length, 'call')} to make` : '',
+    tasks.length ? `${count(tasks.length, 'task')} to do` : '',
     n > 0 ? `${count(n, 'thing')} need${n === 1 ? 's' : ''} your attention today` : '',
     urgent > 0 ? `${urgent} urgent` : '',
   ]
@@ -269,6 +273,7 @@ export function attentionMorningEmail(input: {
   const tally = [
     input.affectedCents > 0 ? `${moneyLabel(input.affectedCents)} affected` : '',
     jobs.length ? count(jobs.length, 'job') : '',
+    tasks.length ? count(tasks.length, 'task') : '',
     n > 0 ? `${count(n, 'thing')} to look at` : '',
     urgent > 0 ? `${urgent} urgent` : '',
   ]
@@ -292,6 +297,7 @@ export function attentionMorningEmail(input: {
     '',
     ...(jobs.length ? ['Today’s jobs', ...jobs.map((j) => `- ${jobLine(j)}: ${j.link}`), ''] : []),
     ...section('Who to call today', call),
+    ...section('Your tasks', tasks),
     ...section('Urgent', input.urgent),
     ...section(input.urgent.length ? 'Also needs you' : 'Needs you', input.rest),
     `Open the Action Center: ${input.homeLink}`,
@@ -342,6 +348,7 @@ export function attentionMorningEmail(input: {
       `<p style="font-size: 12.5px; color: #5b616a; margin: 0 0 4px;">${escapeHtml(tally)}</p>` +
       htmlJobs +
       htmlSection('Who to call today', call) +
+      htmlSection('Your tasks', tasks) +
       htmlSection('Urgent', input.urgent) +
       htmlSection(input.urgent.length ? 'Also needs you' : 'Needs you', input.rest) +
       button(input.homeLink, 'Open the Action Center') +
@@ -688,7 +695,7 @@ export function foundingTrialEndingEmail(input: {
   const subject = `Your HandsFreeOS free trial for ${input.business} ends ${input.ends}`;
   const lines = [
     `Your free trial of HandsFreeOS ends on ${input.ends}. That day we charge ${input.amount} to your card for your first ${input.period} on your ${input.offer} spot, and it renews each ${input.period} from there.`,
-    'Nothing to do if you’re staying. To change the card or stop it renewing, go to Settings → Billing & Usage before then. If you stop it, nothing is charged and your spot goes back when the trial ends.',
+    'Nothing to do if you’re staying. To change the card or stop it renewing, go to Settings → Billing & Usage before then. If you stop it, the plan isn’t charged and your spot goes back when the trial ends.',
   ];
   const text = `${lines.join('\n\n')}\n\nOpen Billing & Usage: ${input.link}`;
   const html = shell(
@@ -757,6 +764,25 @@ export function planMoreTimeEmail(input: {
   const html = shell(
     lines.map((l) => para(escapeHtml(l))).join('') +
       button(input.link, 'Open Billing') +
+      small(`Sent to the owners and admins of ${escapeHtml(input.business)}.`),
+  );
+  return { subject, text, html };
+}
+
+/**
+ * Staff changed the business's plan from its page in Admin, and ticked Email their owners (20261027037800): what
+ * changed and the next payment, in core's words (`staffPlanEmailLines`).
+ */
+export function planChangedByStaffEmail(input: {
+  business: string;
+  lines: readonly string[];
+  link: string;
+}): EmailContent {
+  const subject = `Your HandsFreeOS plan for ${input.business} has changed`;
+  const text = `${input.lines.join('\n\n')}\n\nOpen Billing & Usage: ${input.link}`;
+  const html = shell(
+    input.lines.map((l) => para(escapeHtml(l))).join('') +
+      button(input.link, 'Open Billing & Usage') +
       small(`Sent to the owners and admins of ${escapeHtml(input.business)}.`),
   );
   return { subject, text, html };
@@ -994,6 +1020,67 @@ export function teamBookingEmail(input: {
       `<p style="font-size: 15px; line-height: 1.5; margin: 0 0 12px;"><strong>${escapeHtml(input.customer)}</strong> ${escapeHtml(input.sentence)}.</p>` +
       `<table style="width: 100%; border-collapse: collapse; font-size: 13px; margin: 0 0 14px;">${shown.map(([k, v]) => detailRow(k, v)).join('')}</table>` +
       button(input.link, 'Open in HandsFreeOS') +
+      small(off),
+  );
+  return { subject, text, html };
+}
+
+/** A note cut at a word near `max` characters, with an ellipsis. */
+const clipped = (text: string, max: number): string => {
+  const t = text.replace(/\s+/g, ' ');
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
+};
+
+/**
+ * Someone gave you a task (the owner, 29 Nov 2026): what it is, when it's due and who it's about, beside the push
+ * the same moment sends. Only when a person gave it to someone else; Settings → Account turns it off.
+ */
+export function taskAssignedEmail(input: {
+  /** Who gave it: "Dana Reyes", or null when their name isn't known. */
+  by: string | null;
+  business: string;
+  title: string;
+  /** "Fri, Nov 29 at 3:00 PM", "Fri, Nov 29", or null for no due date. */
+  due: string | null;
+  /** The customer, company or lead it's about: "Dale Burroughs". */
+  about: string | null;
+  notes: string | null;
+  link: string;
+}): EmailContent {
+  const who = input.by ?? 'Someone';
+  const subject = `Task for you: ${input.title}${input.due ? `, due ${input.due}` : ''}`;
+  const sentence = `${who} gave you a task at ${input.business}.`;
+  const notes = input.notes?.trim() ? clipped(input.notes.trim(), 400) : null;
+  const rows: [string, string | null][] = [
+    ['Task', input.title],
+    ['Due', input.due],
+    ['About', input.about],
+    ['Notes', notes],
+  ];
+  const shown = rows.filter((r): r is [string, string] => !!r[1]);
+  const off = 'Turn these off in Settings, then Account.';
+  const text = [
+    sentence,
+    '',
+    ...shown.map(([k, v]) => `${k}: ${v}`),
+    '',
+    `Open your tasks: ${input.link}`,
+    '',
+    off,
+  ].join('\n');
+  const html = shell(
+    preheader(input.due ? `Due ${input.due}` : input.title) +
+      wordmark +
+      `<p style="font-size: 15px; line-height: 1.5; margin: 0 0 12px;"><strong>${escapeHtml(who)}</strong>${escapeHtml(
+        sentence.slice(who.length),
+      )}</p>` +
+      `<table style="width: 100%; border-collapse: collapse; font-size: 13px; margin: 0 0 14px;">${shown
+        .map(([k, v]) => detailRow(k, v))
+        .join('')}</table>` +
+      button(input.link, 'Open your tasks') +
       small(off),
   );
   return { subject, text, html };

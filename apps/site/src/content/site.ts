@@ -155,8 +155,9 @@ export const typicalUsage = { low: 30, high: 60 } as const;
 
 /**
  * The free trial on both founding spots (the owner's ask, 2026-11-13): the first 14 days free. The card is taken at
- * sign-up on Stripe's page and nothing is charged; the first payment is the day the trial ends, unless they stop it
- * renewing first, which gives the spot back. One free trial a person, and a business.
+ * sign-up on Stripe's page and the plan isn't charged; its first payment is the day the trial ends, unless they stop it
+ * renewing first, which gives the spot back. One free trial a person, and a business. The usage balance isn't part of
+ * the trial: the card tops it up from day one, like anyone's (the owner's call, 2026-11-29).
  *
  * The database gives it (`platform.founding_offers.trial_days`, 20261027027000); these are the site's words for it, the
  * way the prices above are. Change one and change the other.
@@ -169,7 +170,7 @@ export const freeTrial = {
   button: 'Start my 14-day free trial',
   /** Under a spot's price: "14 days free, then $97 a month." */
   then: (spot: FoundingSpotContent) => `14 days free, then ${spot.priceLabel} ${spot.per}.`,
-  line: 'Your first 14 days are free. You add a card when you sign up, and nothing is charged until the trial ends. Stop it before then in Settings and you pay nothing.',
+  line: 'Your first 14 days are free. You add a card when you sign up, and your plan isn’t charged until the trial ends. Stop it before then in Settings and you pay nothing for the plan. The texts, calls and AI you use come out of your balance: you start with $5, and when it runs out your card adds $10.',
 } as const;
 
 /**

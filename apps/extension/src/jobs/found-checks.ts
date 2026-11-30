@@ -17,7 +17,9 @@
 import { checkPaceOf } from '@hfos/core/addons/outreach/checks';
 import { FINDS_NEXT_MOST, FOUND_CHECKS } from '@hfos/core/addons/outreach/finds';
 import { NETWORKS, type Platform } from '@hfos/core/addons/outreach/networks';
-import type { FindsNext } from '../hfos/messages';
+import { LOOKUP_LINES } from '@hfos/core/addons/outreach/today';
+import type { CheckLookInput, CheckLooked, FindsNext, HfosAnswer } from '../hfos/messages';
+import { line } from '../networks/facebook/lookup';
 import { counted } from '../words';
 import type { ReadThem, Who } from './checks';
 import { paced, pause, valueOf, type Job, type JobEnd } from './job';
@@ -48,13 +50,30 @@ export interface FoundChecksOn {
 export const FOUND_DAY_MOST = FOUND_CHECKS.most;
 
 /** How it went, in words for the person. */
-function summary(sent: number, missing: number, platform: Platform): string {
+function summary(sent: number, missing: number, platform: Platform, skipped = 0): string {
   const parts = [`Checked ${counted(sent, 'person', 'people')} found by topic for the AI.`];
   if (missing)
     parts.push(`${NETWORKS[platform].name} didn’t show ${counted(missing, PAGE[platform])}.`);
+  if (skipped)
+    parts.push(
+      `HandsFreeOS couldn’t take ${counted(skipped, 'person’s page', 'people’s pages')}, so it went on to the next.`,
+    );
   if (sent) parts.push('The good fits come onto Today once it has read them.');
   return parts.join(' ');
 }
+
+/** What a network's reader gave, as HandsFreeOS takes it: each line cut short, none blank or twice, a check's worth. */
+export const linesToSend = (lines: readonly string[]): string[] =>
+  [...new Set(lines.map((l) => line(l)).filter(Boolean))].slice(0, LOOKUP_LINES);
+
+/**
+ * HandsFreeOS turned one person's look away as it was sent, not the job: a line it couldn't take, or someone no longer
+ * kept. Anything else (the sign-in ended, Social Outreach turned off, HandsFreeOS out of reach) still ends the job.
+ */
+const turnedAway = (answer: HfosAnswer<CheckLooked>): boolean =>
+  !answer.ok &&
+  answer.problem.rule === null &&
+  (answer.problem.status === 400 || answer.problem.status === 404);
 
 /** The line when nobody's listed: today's all checked, or nobody found waits for a check. */
 function noneLine(next: FindsNext, platform: Platform): string {
@@ -67,8 +86,10 @@ function noneLine(next: FindsNext, platform: Platform): string {
 /**
  * Checks the next people found by topic on a network, up to `most` and today's room there, each read by `on.read`
  * (`readThemOnInstagram`, `readThemOnLinkedIn`, `readThemOnAlignable`). Someone the network didn't show is sent as
- * missing, and tried again in a week. A batch smaller than a day's that filled, with today's room left, comes back
- * `again` for its next batch later.
+ * missing, and tried again in a week. Someone whose look HandsFreeOS turns away is sent again as missing and passed
+ * over, so the rest are still checked: once, one turned away ended the whole job and stayed first in line, and Threads'
+ * found checks never got past them (29 Nov 2026). A batch smaller than a day's that filled, with today's room left,
+ * comes back `again` for its next batch later.
  */
 export async function checkFound(
   job: Job,
@@ -80,6 +101,9 @@ export async function checkFound(
   let sent = 0;
   let missing = 0;
   let asked = 0;
+  // Passed over this time, so a later ask in the same run doesn't read them again.
+  const skipped = new Set<string>();
+  const said = () => summary(sent, missing, on.platform, skipped.size);
   let last: FindsNext | null = null;
   // One ask takes up to 40: past it, it asks again for the rest of the day's room, till an ask comes back short.
   for (let left = Math.max(1, most); left > 0;) {
@@ -98,15 +122,14 @@ export async function checkFound(
     last = next;
     const before = asked;
     for (const who of next.people) {
-      if (job.stopped())
-        return { line: `Stopped. ${summary(sent, missing, on.platform)}`, warned: false };
+      if (skipped.has(who.profileId)) continue;
+      if (job.stopped()) return { line: `Stopped. ${said()}`, warned: false };
       if (asked > 0) {
         job.progress(
           `Checked ${counted(sent, 'person', 'people')} found. Waiting a moment before the next…`,
         );
         await pause(paced(pace));
-        if (job.stopped())
-          return { line: `Stopped. ${summary(sent, missing, on.platform)}`, warned: false };
+        if (job.stopped()) return { line: `Stopped. ${said()}`, warned: false };
       }
       asked++;
       job.progress(`${asked} of ${before + next.people.length}: reading ${who.name}’s ${name}…`);
@@ -117,20 +140,28 @@ export async function checkFound(
         // The network went elsewhere: tried again in a week.
         read = { lines: [], missing: true, followers: null };
       }
-      if ('end' in read)
-        return { ...read.end, line: `${read.end.line} ${summary(sent, missing, on.platform)}` };
-      valueOf(
-        await job.hfos({
-          type: 'hfos-check-look',
-          input: {
-            workspaceId: job.businessId,
-            profileId: who.profileId,
-            lines: read.lines,
-            missing: read.missing,
-            ...(read.seen ? { seen: read.seen } : {}),
-          },
-        }),
-      );
+      if ('end' in read) return { ...read.end, line: `${read.end.line} ${said()}` };
+      const look = (input: CheckLookInput) => job.hfos({ type: 'hfos-check-look', input });
+      const answer = await look({
+        workspaceId: job.businessId,
+        profileId: who.profileId,
+        lines: linesToSend(read.lines),
+        missing: read.missing,
+        ...(read.seen ? { seen: read.seen } : {}),
+      });
+      if (turnedAway(answer)) {
+        // Sent again as not shown, so they're tried another week rather than first in line each time.
+        const again = await look({
+          workspaceId: job.businessId,
+          profileId: who.profileId,
+          lines: [],
+          missing: true,
+        });
+        if (!turnedAway(again)) valueOf(again);
+        skipped.add(who.profileId);
+        continue;
+      }
+      valueOf(answer);
       if (read.missing) missing++;
       else sent++;
     }
@@ -140,7 +171,7 @@ export async function checkFound(
   const more =
     most < FOUND_DAY_MOST && asked >= most && last && last.today + last.people.length < last.perDay;
   return {
-    line: `Done. ${summary(sent, missing, on.platform)}`,
+    line: `Done. ${said()}`,
     warned: false,
     ...(more ? { again: true } : {}),
   };

@@ -163,6 +163,8 @@ export function practiceServices(real: WorkerServices, run: PracticeRun): Partia
     ...real.email,
     transport: practiceTransport(real.email.transport, run, real.email.mailDomain),
     ...(kit ? { domains: kit.emailDomains } : {}),
+    // No server of its own at Postmark: its email goes only to the staff member, through the shared one.
+    servers: null,
   };
   return {
     mailer: practiceMailer(real.mailer, run),

@@ -69,6 +69,8 @@ export interface ToolLoopInput {
   readonly lasting?: string;
   /** What changes per question: the time, the page, the business brief. */
   readonly context?: string;
+  /** Keep `system` and `lasting` in the provider's cache for an hour, not five minutes (`AiRequest.cacheHour`). */
+  readonly cacheHour?: boolean;
   /** The conversation so far, ending with the person's turn. It isn't changed; the result has the new turns. */
   readonly messages: readonly AiMessage[];
   readonly tools: readonly AiToolDefinition[];
@@ -215,6 +217,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<ToolLoopResult>
           system: input.system,
           ...(input.lasting ? { lasting: input.lasting } : {}),
           ...(input.context ? { context: input.context } : {}),
+          ...(input.cacheHour ? { cacheHour: true } : {}),
           messages,
           tools: input.tools,
           maxTokens: input.maxTokens,

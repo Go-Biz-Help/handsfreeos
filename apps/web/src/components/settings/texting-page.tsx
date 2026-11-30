@@ -1,11 +1,15 @@
 'use client';
 import {
+  campaignMonthLine,
   guidedSetupSavedWhen,
   money,
   ownSiteBoxText,
   PHONE_SETUP_WORDS,
   sendsOffers,
+  TEXTING_PLANS,
   type BusinessAddress,
+  type CallRings,
+  type TextingPlan,
 } from '@hfos/core';
 import {
   Check,
@@ -22,6 +26,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Callout } from '@/components/crm/chips';
+import { CallRingsSection } from '@/components/settings/call-rings-section';
 import { InboxVisibilityCard } from '@/components/settings/inbox-visibility-card';
 import { NumbersCard, type Ringable } from '@/components/settings/numbers-card';
 import { A2pWizard, CopyButton, type HostedSurfaces } from '@/components/settings/a2p-wizard';
@@ -53,6 +58,7 @@ import { RadioCard } from '@/components/ui/radio-card';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type {
+  CellPhone,
   PhoneNumberInfo,
   PhoneSetupStatus,
   RegistrationInfo,
@@ -100,6 +106,7 @@ export function TextingPage({
   businessAddress = null,
   status,
   me,
+  rings = null,
   people,
   ports,
   portsFromMigration,
@@ -124,6 +131,11 @@ export function TextingPage({
   businessAddress?: BusinessAddress | null;
   status: Status;
   me: { fullName: string; email: string };
+  /**
+   * Where calls ring for this person (call_rings.set, 30 Nov 2026), shown first once the number works; and who they are
+   * in the number's team list. Left out (the setup wizard's number step), neither shows.
+   */
+  rings?: { userId: string; initial: CallRings; cell: CellPhone | null } | null;
   /** Everyone who works the inbox, for choosing who a number rings (M17). */
   people: Ringable[];
   /** Numbers being brought from another carrier, newest first (M17). */
@@ -318,6 +330,7 @@ export function TextingPage({
               ports={ports}
               porting={porting}
               bring={bringing}
+              onBought={(id) => router.push(`/onboarding/${workspaceId}/phone?next=${id}`)}
             />
           </div>
         </Card>
@@ -429,11 +442,23 @@ export function TextingPage({
       <div className="flex flex-col gap-5">
         {importsCard}
         {migratedCallout}
+        {rings && !setup ? (
+          <Card className="max-w-[820px] p-5 md:p-6" data-testid="texting-call-rings">
+            <CallRingsSection
+              workspaceId={workspaceId}
+              businessName={businessName}
+              initial={rings.initial}
+              cell={rings.cell}
+              cellHref={`/app/w/${workspaceId}/settings#my-cell`}
+            />
+          </Card>
+        ) : null}
         <PhoneCard
           workspaceId={workspaceId}
           businessName={businessName}
           status={status}
           number={working}
+          me={rings?.userId ?? null}
           contactPhone={String(
             (submission?.['contact'] as { phone?: string } | undefined)?.phone ?? '',
           )}
@@ -800,6 +825,7 @@ function NumberStep({
   near = null,
   bring = null,
   onNew,
+  onBought,
 }: {
   workspaceId: string;
   failed: PhoneNumberInfo | null;
@@ -809,6 +835,8 @@ function NumberStep({
   bring?: 'carrier' | 'choose' | null;
   /** Where "A new number instead" goes, when buying one isn't this screen's job (the guided setup's). */
   onNew?: () => void;
+  /** Once a number is bought: its next steps, where they choose what rings (29 Nov 2026). */
+  onBought?: (phoneNumberId: string) => void;
   /** The kind to search first. Toll-free unless the setup wizard's EIN question said local. */
   numberType?: NumberType;
   /** In setup: the business's city, where local numbers are looked for first, straight away. */
@@ -912,12 +940,17 @@ function NumberStep({
     if (!pickedNumber) return;
     setBuying(true);
     try {
-      unwrap(
+      const got = unwrap(
         await apiBrowser().POST('/v1/commands/phone_number.buy', {
           body: { workspaceId, e164: pickedNumber.e164, numberType: type },
         }),
       );
-      toast.success(`${pickedNumber.display} bought. Calls ring now.`);
+      // Until someone says what should ring, only HandsFreeOS on a computer does: the next steps ask.
+      if (onBought) {
+        onBought(got.phoneNumberId);
+        return;
+      }
+      toast.success(`${pickedNumber.display} is yours.`);
       router.refresh();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -1869,7 +1902,9 @@ function SubmissionSheet({
     messageSamples?: string[];
     useCase?: string;
     monthlyVolume?: string;
+    textingPlan?: TextingPlan;
   };
+  const plan = b.textingPlan ? TEXTING_PLANS[b.textingPlan] : null;
   const rows: [string, ReactNode][] = [
     ['Legal name', b.legalName],
     ['Business type', label(BUSINESS_TYPES, b.businessType)],
@@ -1892,7 +1927,10 @@ function SubmissionSheet({
         .join(' · '),
     ],
     ['Texts about', label(USE_CASES, b.useCase)],
-    ['Texts a month', label(VOLUMES, b.monthlyVolume)],
+    // A local number sent since 30 Nov 2026 has a plan; older ones and toll-free numbers say their volume.
+    plan
+      ? ['Plan', `${plan.name}, ${money(campaignMonthLine(plan.key).cents)} a month`]
+      : ['Texts a month', label(VOLUMES, b.monthlyVolume)],
     ['How customers agree', b.optInDescription],
     [
       'Example texts',

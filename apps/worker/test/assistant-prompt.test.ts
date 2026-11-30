@@ -8,7 +8,7 @@ import {
   deskSectionsFor,
   screenPlace,
 } from '@hfos/core/server';
-import { answerBlocks } from '@hfos/core';
+import { answerBlocks, APP_PLACES, placeLine, settingsArea, settingsAreaLine } from '@hfos/core';
 import { describe, expect, it } from 'vitest';
 import {
   contextText,
@@ -22,6 +22,7 @@ import { ADDON_WORKER_MODULES } from '../src/addons/modules';
 import { assistantRequest } from '../src/assistant/runtime';
 import { allAddonActionTools } from '../src/assistant/tools-addons';
 import { allScreenActionTools } from '../src/assistant/tools-screen-actions';
+import { settingsReadTools } from '../src/assistant/tools-settings';
 
 const PROMPT: PromptContext = {
   businessName: 'Lone Star HVAC',
@@ -317,6 +318,39 @@ describe('Assistant context (PERF-M20)', () => {
   });
 });
 
+describe('where things are, looked up (30 Nov 2026)', () => {
+  it('holds every place in short and sends it to where_is for what is on the screen and how to do things', () => {
+    expect(SYSTEM).toContain('call where_is with the names of the places that could hold it');
+    expect(SYSTEM).toContain(
+      '- Territories (territories) is at Settings → Calendars → Territories',
+    );
+    expect(SYSTEM).toContain('- An invoice is at Money → Invoices, then press the invoice');
+    // What is on each screen isn't read with every question any more.
+    expect(SYSTEM).not.toContain(APP_PLACES[0]!.onScreen[0]!);
+    expect(SYSTEM.length).toBeLessThan(45_000);
+    const request = assistantRequest(assistantTools, { toolSearch: true });
+    expect(request.tools.find((t) => t.name === 'where_is')?.deferred).toBeFalsy();
+  });
+
+  it('answers with each place’s whole line, and says when nothing matched', async () => {
+    const ctx = { workspaceId: 'w1' } as never;
+    const ask = (args: Record<string, unknown>) =>
+      settingsReadTools['where_is']!(null as never, ctx, args) as Promise<{
+        result: { places: string[]; note?: string };
+      }>;
+    const found = await ask({ places: ['Territories', 'An invoice'] });
+    expect(found.result.places).toEqual([
+      settingsAreaLine(settingsArea('territories')),
+      placeLine(APP_PLACES.find((p) => p.label === 'An invoice')!),
+    ]);
+    expect(found.result.note).toBeUndefined();
+    expect((await ask({ places: ['Quiet hours'] })).result.note).toContain(
+      'Not a place by that name',
+    );
+    expect((await ask({ words: 'the' })).result).toMatchObject({ places: [] });
+  });
+});
+
 describe('what every question sends (assistantRequest)', () => {
   const addonTools = allAddonAiTools(ADDON_SERVER_MODULES);
   const inView = (tools: readonly AiToolDefinition[]) =>
@@ -328,7 +362,7 @@ describe('what every question sends (assistantRequest)', () => {
     const all = assistantRequest([...assistantTools, ...addonTools], searching);
     expect(addonTools.filter((t) => t.addonId === 'outreach').length).toBeGreaterThan(60);
     expect(inView(all.tools)).toEqual(inView(core.tools));
-    expect(inView(core.tools).length).toBeLessThan(30);
+    expect(inView(core.tools).length).toBeLessThanOrEqual(30);
     expect(all.system).toBe(core.system);
     expect(all.tools.filter((t) => t.name.startsWith('outreach_')).every((t) => t.deferred)).toBe(
       true,

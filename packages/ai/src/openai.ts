@@ -135,7 +135,9 @@ export class OpenAiProvider implements AiProvider {
         )
           final = event.response;
         else if (event.type === 'error')
-          throw new AiProviderError(event.message, 'unavailable', true);
+          throw outOfCredit(event.code, event.message)
+            ? new AiProviderError(event.message, 'auth', false)
+            : new AiProviderError(event.message, 'unavailable', true);
       }
       if (!final)
         throw new AiProviderError('OpenAI’s answer stopped part way', 'unavailable', true);
@@ -301,13 +303,24 @@ function usageOf(u: OpenAiResponse['usage']): AiUsage {
   };
 }
 
+/**
+ * OpenAI saying the account is out of credit, however it says it: a 429 with `insufficient_quota` before the answer
+ * starts, or an error in the stream with no status ("You have no credits remaining…", seen 17 to 29 Nov 2026). Waiting
+ * won't fix it, so it's never a busy AI to try again.
+ */
+const outOfCredit = (code: string | null | undefined, message: string | null | undefined) =>
+  code === 'insufficient_quota' ||
+  /\b(no credits remaining|insufficient[_ ]quota|exceeded your current quota)\b/i.test(
+    message ?? '',
+  );
+
 function fromOpenAi(response: OpenAiResponse): AiTurn {
-  if (response.status === 'failed')
-    throw new AiProviderError(
-      response.error?.message ?? 'OpenAI couldn’t answer',
-      'unavailable',
-      true,
-    );
+  if (response.status === 'failed') {
+    const message = response.error?.message ?? 'OpenAI couldn’t answer';
+    throw outOfCredit(response.error?.code, message)
+      ? new AiProviderError(message, 'auth', false)
+      : new AiProviderError(message, 'unavailable', true);
+  }
   let text = '';
   let refused = false;
   const toolCalls: AiTurn['toolCalls'][number][] = [];
@@ -367,9 +380,9 @@ function providerError(e: unknown): AiProviderError {
     return new AiProviderError('Could not reach OpenAI', 'unavailable', true);
   if (e instanceof OpenAI.APIError) {
     const status = e.status ?? 0;
-    // Out of credit is a 429 too, and waiting won't fix it.
-    if (status === 429 && e.code === 'insufficient_quota')
-      return new AiProviderError(e.message, 'auth', false, status);
+    // Out of credit, as a 429 or as an error in the stream with no status: waiting won't fix it.
+    if (outOfCredit(e.code, e.message))
+      return new AiProviderError(e.message, 'auth', false, status || undefined);
     if (status === 429) return new AiProviderError(e.message, 'rate_limited', true, status);
     // An error in the middle of the stream has no status: the server's own trouble.
     if (status === 0 || status >= 500)

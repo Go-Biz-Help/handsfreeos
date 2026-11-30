@@ -28,8 +28,8 @@ import { zonedParts } from '../../src/calendar/engine/zoned';
 import { outreachBusiness, refused, runAs, runWith } from './outreach-fixture';
 
 /**
- * Threads and X switched on, as they will be: the switch itself (`PLAN_DECIDES`) is off until a day's plan has been
- * checked against a real day, so what a runner is answered once it's on is held here.
+ * Threads and X, where HandsFreeOS decides (`PLAN_DECIDES`), held to these two here whichever networks join them
+ * later: what a runner is answered where it decides, and what any other network's is.
  */
 vi.mock('../../src/addons/outreach/plan-next', async (original) => ({
   ...(await original<object>()),

@@ -430,6 +430,11 @@ export type SubscriptionRow = {
   interval_count: number;
   taxable: boolean;
   tax_rate_bp: number;
+  collection: string;
+  moved_from: string | null;
+  switched_over_at: Date | string | null;
+  old_bill_stopped_at: Date | string | null;
+  old_bill_steps: string | null;
   includes: unknown;
   person_id: string;
   first_name: string | null;
@@ -502,7 +507,9 @@ export const invoiceSelect = sql`
 export const subscriptionSelect = sql`
   select s.id, s.public_ref, s.status::text as status, s.plan_id, s.plan_name,
     s.price_cents::float8 as price_cents, s.interval::text as interval, s.interval_count, s.taxable,
-    s.tax_rate_bp, s.includes, ${PERSON_COLUMNS}, s.lead_id, s.connection_id, s.provider::text as provider,
+    s.tax_rate_bp, s.collection::text as collection, s.moved_from::text as moved_from, s.switched_over_at,
+    s.old_bill_stopped_at, s.old_bill_steps, s.includes, ${PERSON_COLUMNS}, s.lead_id, s.connection_id,
+    s.provider::text as provider,
     s.external_subscription_id, (s.method_token is not null) as has_card, s.card_brand, s.card_last4,
     s.card_expiry_month, s.card_expiry_year, s.card_requested_at,
     s.started_on::text as started_on, s.current_period_start::text as current_period_start,
@@ -863,6 +870,11 @@ export function subscriptionOut(r: SubscriptionRow) {
     taxRateBp: Number(r.tax_rate_bp ?? 0),
     taxCents: charge.taxCents,
     totalCents: charge.totalCents,
+    collection: (r.collection === 'invoice' ? 'invoice' : 'card') as 'card' | 'invoice',
+    movedFrom: (r.moved_from ?? null) as never,
+    switchedOverAt: moneyIso(r.switched_over_at),
+    oldBillStoppedAt: moneyIso(r.old_bill_stopped_at),
+    oldBillSteps: r.old_bill_steps ?? null,
     includes: Array.isArray(r.includes) ? r.includes.filter((x) => typeof x === 'string') : [],
     person: personOf(r),
     leadId: r.lead_id,

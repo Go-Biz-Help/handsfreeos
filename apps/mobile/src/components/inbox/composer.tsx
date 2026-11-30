@@ -1,6 +1,7 @@
 import {
   COMPOSER_WORDS,
   composerPlaceholder,
+  EMAIL_SIGNATURE_WORDS,
   crossChannelLine,
   emailFromLabel,
   isSocialChannel,
@@ -25,12 +26,14 @@ import { Image, Pressable, TextInput, View } from 'react-native';
 
 import {
   Camera,
+  Check,
   CircleAlert,
   Clock,
   Image as ImageIcon,
   Mail,
   MessageCircle,
   Paperclip,
+  PenLine,
   Phone,
   RectangleEllipsis,
   Video,
@@ -156,6 +159,7 @@ export function Composer({
   askingVideo = false,
   onAskVideo,
   counter = null,
+  signature = null,
 }: {
   userId: string;
   mode: ComposerMode;
@@ -205,6 +209,8 @@ export function Composer({
   onAskVideo?: () => void;
   /** A Messenger or Instagram reply's length against what it takes ("912 / 1,000"), once that's worth saying. */
   counter?: { readonly label: string | null; readonly over: boolean } | null;
+  /** An email's Signature button, for someone with a signature here: on for this one or not. */
+  signature?: { readonly on: boolean; readonly onToggle: () => void } | null;
 }) {
   const colors = useColors();
   const [choosing, setChoosing] = React.useState(false);
@@ -346,6 +352,39 @@ export function Composer({
           </View>
           <Text className="min-w-0 flex-1 text-xs leading-[17px] text-text-3" testID="photos-saved">
             {photosSavedLine(first)}
+          </Text>
+        </View>
+      ) : null}
+      {mode === 'email' && signature && !off ? (
+        <View className="flex-row items-center gap-2 px-1">
+          <Pressable
+            role="switch"
+            accessibilityLabel={EMAIL_SIGNATURE_WORDS.chip}
+            accessibilityState={{ checked: signature.on }}
+            onPress={signature.onToggle}
+            hitSlop={{ top: 8, bottom: 8 }}
+            className={cn(
+              'h-[30px] flex-row items-center gap-1.5 rounded-full border px-3',
+              signature.on ? 'border-accent bg-accent-soft' : 'border-border-strong bg-card',
+            )}
+            testID="composer-signature"
+          >
+            <Icon
+              as={signature.on ? Check : PenLine}
+              className={cn('size-3.5', signature.on ? 'text-accent-text' : 'text-text-2')}
+              strokeWidth={signature.on ? 2.25 : 1.75}
+            />
+            <Text
+              className={cn(
+                'text-[13px] font-medium',
+                signature.on ? 'text-accent-text' : 'text-text-2',
+              )}
+            >
+              {EMAIL_SIGNATURE_WORDS.chip}
+            </Text>
+          </Pressable>
+          <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-text-3">
+            {signature.on ? EMAIL_SIGNATURE_WORDS.chipOnPhone : EMAIL_SIGNATURE_WORDS.chipOff}
           </Text>
         </View>
       ) : null}

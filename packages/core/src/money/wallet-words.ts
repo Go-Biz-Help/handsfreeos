@@ -10,8 +10,15 @@
  */
 import { money } from './format';
 
-/** The smallest top-up the commands accept (`WalletTopUpInput`), so a page can say so before the API does. */
-export const MIN_TOPUP_CENTS = 500;
+/**
+ * The smallest top-up the commands accept (`WalletTopUpInput`), so a page can say so before the API does. $10, and
+ * $10 is also what a new balance adds by default, at $0 (the owner's call, 29 Nov: "they shouldn't get charged until
+ * they are at or below $0 and the minimum top up charge should be $10 and that should be the default").
+ */
+export const MIN_TOPUP_CENTS = 1000;
+/** A new balance's automatic top-up: at $0 or below, add $10 (`app.usage_wallets` defaults, 20261027037900). */
+export const DEFAULT_FLOOR_CENTS = 0;
+export const DEFAULT_TOPUP_CENTS = MIN_TOPUP_CENTS;
 
 /**
  * The daily AI limit (20261027012500): the most a business's AI may be charged in a day, which the business sets
@@ -58,8 +65,6 @@ export interface WalletShown {
   readonly floorCents: number;
   readonly card: unknown | null;
   readonly suspended: { readonly reason: string | null } | null;
-  /** In the plan's free trial, when automatic top-ups wait. Missing from an older server: read as not. */
-  readonly inTrial?: boolean;
 }
 
 /** How the balance is read: fine, worth a glance, or stopped. */
@@ -72,8 +77,8 @@ export interface BalanceHeadline {
 
 /**
  * The sentence over the number. A balance under the floor with a card and automatic top-up on is not a worry —
- * it is a charge on its way — so it reads as fine; the same balance with nothing to charge does not. Nor does it
- * in a free trial, where the charge waits until the trial ends.
+ * it is a charge on its way — so it reads as fine; the same balance with nothing to charge does not. A free trial
+ * reads the same: its plan waits for the trial to end, its balance tops up like anyone's (the owner's call, 29 Nov).
  */
 export function balanceHeadline(w: WalletShown): BalanceHeadline {
   if (w.suspended) return { headline: 'Texts and calls have stopped', tone: 'bad' };
@@ -81,7 +86,6 @@ export function balanceHeadline(w: WalletShown): BalanceHeadline {
   if (w.balanceCents <= 0) return { headline: 'Your balance has run out', tone: 'bad' };
   if (w.balanceCents <= w.floorCents) {
     if (!w.autoTopup || !w.card) return { headline: 'Running low', tone: 'warn' };
-    if (w.inTrial) return { headline: 'Running low: top-ups start after your trial', tone: 'warn' };
     return { headline: 'Topping up shortly', tone: 'ok' };
   }
   return { headline: 'You’re fine', tone: 'ok' };
@@ -168,7 +172,7 @@ export const BALANCE_WORDS = {
   autoSwitch: 'Top up automatically',
   autoOn: 'Automatic top-up is on.',
   autoOff: 'Automatic top-up is off.',
-  floorLabel: 'Top up when it drops below',
+  floorLabel: 'Top up when it gets down to',
   amountLabel: 'Add this much',
   saved: 'Saved.',
   save: 'Save',

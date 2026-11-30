@@ -1,9 +1,12 @@
 import {
   EMAIL_GUIDED_WORDS as W,
   EMAIL_PLAN_ADDRESSES_MAX,
+  EMAIL_SIGNATURE_TEXT_MAX,
+  EMAIL_SIGNATURE_WORDS as SW,
   emailGuidedAnswersFrom,
   emailGuidedDnsLabel,
   emailGuidedDomain,
+  emailGuidedDraftOf,
   emailGuidedFirstProblemScreen,
   emailGuidedFound,
   emailGuidedIdeas,
@@ -19,6 +22,10 @@ import {
   emailGuidedRows,
   emailGuidedScreensFor,
   emailGuidedSender,
+  emailGuidedSignatureAddresses,
+  emailGuidedSignatureLine,
+  emailGuidedSignatureToSave,
+  emailGuidedTeamSignatureToSave,
   emailGuidedStep,
   emailSetupDomainOf,
   GUIDED_SETUP_WORDS as G,
@@ -67,7 +74,8 @@ import { EmailGuidedDone, EmailGuidedLast } from './guided-last';
 /**
  * The guided email setup on the phone (the owner, 22 Nov 2026), as the web's components/email-setup/guided-flow.tsx
  * at phone size: five questions, one a screen (which email, the addresses, who reads each one, the one customers
- * hear from, where the mail arrives), then Check it over, where Set it up does everything at once
+ * hear from, where the mail arrives), and an optional sixth, the email signatures (the team's, and the person's own
+ * when they have an address of their own; plain text here, the web takes HTML too), then Check it over, where Set it up does everything at once
  * (email_setup.apply). Nothing changes before that. Every answer is saved as it is given (guided_setup.save_draft),
  * so leaving and coming back, here or on the web, opens on the same question with the same answers.
  *
@@ -174,7 +182,7 @@ export function EmailGuidedFlow({
     workspaceId,
     'email',
     view === 'questions' && (touched || first.kept)
-      ? { ...answers, at: screen, by: state.myUserId }
+      ? emailGuidedDraftOf({ ...answers, at: screen, by: state.myUserId })
       : null,
     { hadDraft: !!first.kept },
   );
@@ -240,14 +248,41 @@ export function EmailGuidedFlow({
       setProblems(byPath(wrong));
       return;
     }
+    // Past the signatures with nothing typed: "None" on Check it over, not a question still to come.
+    if (screen === 'signature' && (!answers.signature || !answers.teamSignature)) {
+      const none = { text: '', html: '', skipped: false };
+      const now = {
+        ...answers,
+        signature: answers.signature ?? none,
+        teamSignature: answers.teamSignature ?? none,
+      };
+      set({ signature: now.signature, teamSignature: now.teamSignature });
+      onward(now);
+      return;
+    }
+    onward();
+  }
+  /** The optional question's Skip this: the signatures stay as they are, whatever is typed. */
+  function skipSignature() {
+    const skip = (s: EmailGuidedAnswers['signature']) => ({
+      text: s?.text ?? '',
+      html: s?.html ?? '',
+      skipped: true,
+    });
+    const signature = skip(answers.signature);
+    const teamSignature = skip(answers.teamSignature);
+    set({ signature, teamSignature });
+    onward({ ...answers, signature, teamSignature });
+  }
+  function onward(now: EmailGuidedAnswers = answers) {
     if (returnTo) {
       setReturnTo(null);
       // A changed answer can leave an earlier question wanting (a name change drops the address customers hear
       // from): that one comes first, then Check it over.
-      go(emailGuidedFirstProblemScreen(answers, state) ?? 'review');
+      go(emailGuidedFirstProblemScreen(now, state) ?? 'review');
       return;
     }
-    const after = emailGuidedStep(screen, answers, 1);
+    const after = emailGuidedStep(screen, now, 1);
     if (after) go(after);
   }
   const back = () => {
@@ -382,7 +417,11 @@ export function EmailGuidedFlow({
     <GuidedPage
       screen={screen}
       testID="email-guided"
-      kicker={q ? G.question(q.n, q.of) : W.reviewKicker}
+      kicker={
+        q
+          ? `${G.question(q.n, q.of)}${screen === 'signature' ? ` · ${SW.guidedKicker}` : ''}`
+          : W.reviewKicker
+      }
       settingUp={W.kicker}
       progress={{ at: i + 1, of: asked.length + 1 }}
       title={title}
@@ -397,7 +436,12 @@ export function EmailGuidedFlow({
       {children}
     </GuidedPage>
   );
-  const question = (title: string, hint: string | undefined, children: React.ReactNode) =>
+  const question = (
+    title: string,
+    hint: string | undefined,
+    children: React.ReactNode,
+    skip?: { readonly label: string; readonly onSkip: () => void },
+  ) =>
     page(
       title,
       hint,
@@ -408,6 +452,7 @@ export function EmailGuidedFlow({
         busy={busy}
         error={error}
         testID="email-guided"
+        skip={skip}
         nextLabel={
           returnTo || emailGuidedStep(screen, answers, 1) === 'review' ? G.checkItOver : G.next
         }
@@ -784,6 +829,80 @@ export function EmailGuidedFlow({
       );
     }
 
+    case 'signature': {
+      const none = { text: '', html: '', skipped: false };
+      const sig = answers.signature ?? none;
+      const teamSig = answers.teamSignature ?? none;
+      const forWho = emailGuidedSignatureAddresses(answers, state);
+      // No address of their own: only the team's. Otherwise both, the team's first.
+      const both = forWho.mine.length > 0;
+      const box = (
+        which: 'teamSignature' | 'signature',
+        now: typeof sig,
+        title: string,
+        about: string,
+        testID: string,
+      ) => (
+        <View className="gap-1.5">
+          <Label nativeID={`${testID}-label`}>{title}</Label>
+          <Text className="text-[13px] leading-[18px] text-text-2">{about}</Text>
+          <Input
+            aria-labelledby={`${testID}-label`}
+            multiline
+            numberOfLines={4}
+            className="min-h-[112px] py-2.5"
+            style={{ textAlignVertical: 'top' }}
+            value={now.text}
+            maxLength={EMAIL_SIGNATURE_TEXT_MAX}
+            placeholder={SW.textPlaceholder}
+            onChangeText={(text) => set({ [which]: { ...now, text, skipped: false } })}
+            invalid={!!problems[`email.${which}.text`]}
+            testID={`${testID}-text`}
+          />
+          <FieldError>{problems[`email.${which}.text`]}</FieldError>
+        </View>
+      );
+      return question(
+        SW.guidedQuestion,
+        SW.guidedAbout,
+        <>
+          {box(
+            'teamSignature',
+            teamSig,
+            SW.guidedTeam,
+            SW.guidedTeamFor(forWho.team),
+            'email-guided-team-signature',
+          )}
+          {both
+            ? box(
+                'signature',
+                sig,
+                SW.guidedMine,
+                SW.guidedMineFor(forWho.mine),
+                'email-guided-signature',
+              )
+            : null}
+          <Text className="text-[12.5px] leading-[17px] text-text-3">{SW.textHelp}</Text>
+          <GuidedNote>
+            <View className="flex-row items-start gap-2.5">
+              <Icon as={Info} className="mt-0.5 size-4 text-text-2" />
+              <View className="min-w-0 flex-1 gap-0.5">
+                <Text className="text-[13.5px] font-semibold">
+                  {SW.htmlLabel} <Text className="font-normal text-text-3">· {SW.optional}</Text>
+                </Text>
+                <Text className="text-[13px] leading-[18px] text-text-2">
+                  {teamSig.html.trim() || (both && sig.html.trim())
+                    ? SW.guidedPhoneHtmlKept
+                    : SW.guidedPhoneHtml}
+                </Text>
+              </View>
+            </View>
+          </GuidedNote>
+        </>,
+        { label: SW.skip, onSkip: skipSignature },
+      );
+    }
+
     case 'review': {
       const own = answers.with === 'domain';
       const d = own ? emailSetupDomainOf(state, { domain }) : null;
@@ -797,7 +916,7 @@ export function EmailGuidedFlow({
       const change = (to: EmailGuidedScreen) => (
         <Pressable
           role="button"
-          accessibilityLabel={`${W.change}: ${to === 'which' ? W.reviewEmail : to === 'addresses' ? W.reviewAddresses : W.reviewWhere}`}
+          accessibilityLabel={`${W.change}: ${to === 'which' ? W.reviewEmail : to === 'addresses' ? W.reviewAddresses : to === 'signature' ? SW.sideLabel : W.reviewWhere}`}
           onPress={() => {
             setReturnTo('review');
             go(to);
@@ -870,6 +989,14 @@ export function EmailGuidedFlow({
                 ) : null}
               </ReviewRow>
             ) : null}
+            <ReviewRow label={SW.sideLabel} action={change('signature')} testID="signature">
+              <Text className="text-[15px]">
+                {emailGuidedSignatureLine(answers, state) ?? SW.sideNone}
+              </Text>
+              {emailGuidedSignatureToSave(answers) || emailGuidedTeamSignatureToSave(answers) ? (
+                <Text className="text-[13px] leading-[18px] text-text-2">{SW.reviewSaved}</Text>
+              ) : null}
+            </ReviewRow>
             <ReviewRow label={W.nameLabel} action={null} testID="name">
               <Input
                 value={answers.name}

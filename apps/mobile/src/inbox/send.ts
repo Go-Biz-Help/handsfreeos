@@ -52,6 +52,8 @@ export interface Reply {
   readonly quiet: Exclude<QuietChoice, 'ask'> | null;
   /** Email: the business's address it goes from, when the person picked one. */
   readonly emailAddressId?: string | null;
+  /** Email: their own signature on it or not, from the Signature button; left out, as they set it in Settings. */
+  readonly signature?: boolean | undefined;
   /** A text's buttons, card or carousel (RCS, 0103): core's `checkRich` value, as message.send takes it. */
   readonly rich?: RichInput | null;
   /**
@@ -94,6 +96,9 @@ export async function sendReply(reply: Reply): Promise<{ id: string; clientId: s
       ...(reply.channel === 'email' && reply.subject ? { subject: reply.subject } : {}),
       ...(reply.channel === 'email' && reply.emailAddressId
         ? { emailAddressId: reply.emailAddressId }
+        : {}),
+      ...(reply.channel === 'email' && reply.signature !== undefined
+        ? { signature: reply.signature }
         : {}),
       attachmentFileIds: reply.photos.map((p) => p.fileId),
       ...(reply.channel === 'sms' && reply.rich ? { rich: reply.rich } : {}),

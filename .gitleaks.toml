@@ -53,7 +53,13 @@ paths = ['''pnpm-lock\.yaml''', '''\.gitleaks\.toml''', '''design/.*\.dc\.html$'
 # The usage rate card's keys (core's USAGE_KEYS, mirrored in SQL), like `a2p.brand.vetting`: lowercase words joined
 # by dots after `key:`, which the generic rule reads as a random token. Names, never secrets, and they come back
 # every time someone edits a rate-card line, so the shape is let through rather than each commit's fingerprint.
+#
+# Firebase's Android client key in apps/mobile/google-services.json (calls ring the phone app, 30 Nov 2026). Google
+# says it isn't a secret: it only names the Firebase project, ships inside every copy of the app, and is locked to
+# the app's package. The owner chose to keep the file in the code (30 Nov 2026), as Google and Expo intend. Only this
+# exact value is let through; any other Google key is still caught, and the service-account key never goes in here.
 regexes = [
   '''^pk-4URAEI_KUurk_6J8t-fX_Hg2OjhEeT1fjYPs4h5$''',
   '''^(number|sms|mms|voice|ai|speech|a2p)\.[a-z0-9_]+(\.[a-z0-9_]+)*$''',
+  '''^AIzaSyAR7urjN35a0VYnIthWne1mJsagGUZyC-c$''',
 ]

@@ -4160,6 +4160,13 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       `FallbackProvider.backupAfterDecline`). Only while Claude is answering: never while the backup answers everything
       already, nor while the switch in /admin is on Always Claude. Its tokens are recorded and charged as OpenAI's. No
       migration, nothing in the extension.
+      - **When the backup can't answer either** (29 Nov 2026): from 17 Nov OpenAI was out of credit, and its error came
+        in the stream, read as a busy AI. Claude declined one person's check twice, the backup failed "busy", and the
+        check job waited and asked about that same person again every few seconds, so the 1,266 checks behind them
+        waited 10 days. Now a backup that fails after Claude declined leaves Claude's decline as the answer
+        (`askStructured`): that one check is "The AI couldn’t read them", tried again in a week, a draft "couldn’t write
+        that just now", and the rest go on. OpenAI's out of credit, however it comes, is never a busy AI to wait for
+        (`outOfCredit` in `packages/ai/src/openai.ts`).
 163.  **Threads and X: find posts on the topic every hour and comment, warm up the good fits, and pitch only when
       asked** (Chris, 13 Nov 2026: "I want to add Threads and X to the social media outreach and social media content
       creator add ons. these should search often for new posts related to our niche and comment on them as the main
@@ -5380,9 +5387,10 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - **The Assistant reads it** (`outreach_plan`), and knows the part (`ai-places.ts`).
 
       **Step 2, Threads and X first** (extension 0.156.0). On these two networks HandsFreeOS decides each move and
-      the extension does it. Every other network's runner still plans for itself. Built, and **switched off for
-      now**: the build goes out first, and the two are switched on (`PLAN_DECIDES`, in HandsFreeOS alone) once a
-      day's plan has been checked against what the owner's computer really did.
+      the extension does it. Every other network's runner still plans for itself. **HandsFreeOS decides for these
+      two now** (`PLAN_DECIDES`, in HandsFreeOS alone): the build went out first, and a day's plan was checked
+      against what the owner's computer really did (29 Nov 2026, 10:47 AM to 6:22 PM in Chicago: the rules chose
+      what the extension did next 265 times in 265, on all six networks).
       - **The runner asks** (`outreach.plan.next`, `planNext` in the extension's `src/hfos/plan.ts`): where its day
         is up to, its own clock, and what only its computer knows (`PlanHere`): whether the person is away from it
         (decision 120), the reads put off till they are, whether a comment research of theirs reads now (decision
@@ -5391,7 +5399,7 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
         settings, hours, day, warning, lists and today's list: a wait and why, a step before the day, a once-a-day
         read, the hour's search, or a piece of the list's work by its key, with today's list. Times come back on the
         runner's clock. What the move changed in the day comes with it (a round of finding again begun).
-      - **Only where it decides** (`PLAN_DECIDES`: nowhere yet, then Threads and X), only the person's working
+      - **Only where it decides** (`PLAN_DECIDES`: Threads and X), only the person's working
         computer, and only a build from 0.156.0. Anyone else is told to plan for itself (`decides: false`). Taking a
         network out of `PLAN_DECIDES` hands its order back to the extension at its next go.
       - **The extension does the move as it does its own** (`asTold` in `src/auto/follows.ts`): the same read, the
@@ -5407,8 +5415,8 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - No migration. Nothing on the Plan is pressed yet (step 3), and nothing a person sees changes.
 
       **Step 2, Alignable** (extension 0.157.0). Alignable's runner asks and does the move it's sent, the same way
-      (`go` and `asTold` in `src/auto/alignable.ts`). Built, and **switched off** like Threads and X: its name goes
-      into `PLAN_DECIDES` by itself, after a day's plan has matched what it really did.
+      (`go` and `asTold` in `src/auto/alignable.ts`). Built, and **not decided by HandsFreeOS yet**: its name goes
+      into `PLAN_DECIDES` by itself, next after Threads and X, once a day with those two decided has gone well.
       - **Its own checks stay first and unchanged,** in its hours and outside them. Then it asks, and does a step
         before its day, a once-a-day read, a wait, or the piece of its list's work HandsFreeOS picked: the same pages,
         pace and limits. By itself whenever it must, as above.
@@ -5423,7 +5431,7 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - No migration, and nothing a person sees changes.
 
       **Step 2, Instagram** (extension 0.158.0). Instagram's runner asks and does the move it's sent, the same way
-      (`go` and `asTold` in `src/auto/instagram.ts`). Built, and **switched off** like the others.
+      (`go` and `asTold` in `src/auto/instagram.ts`). Built, and **not decided by HandsFreeOS yet**, like Alignable.
       - **Its own checks stay first and unchanged,** in its hours and outside them. Then it asks, and does a step
         before its day, a once-a-day read, a wait, or the piece of its list's work HandsFreeOS picked: the same pages,
         pace and limits. By itself whenever it must, as above.
@@ -5439,7 +5447,7 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - No migration, and nothing a person sees changes.
 
       **Step 2, LinkedIn** (extension 0.159.0). LinkedIn's runner asks and does the move it's sent, the same way
-      (`go` and `asTold` in `src/auto/linkedin.ts`). Built, and **switched off** like the others.
+      (`go` and `asTold` in `src/auto/linkedin.ts`). Built, and **not decided by HandsFreeOS yet**, like Alignable.
       - **Its own checks stay first and unchanged,** in its hours and outside them. Then it asks, and does a step
         before its day, a once-a-day read, a wait, or the piece of its list's work HandsFreeOS picked: the same pages,
         pace and limits, the week's invitations and the day's 40 profiles among them. By itself whenever it must, as
@@ -5458,8 +5466,8 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - No migration, and nothing a person sees changes.
 
       **Step 2, Facebook** (extension 0.160.0). Facebook's runner, the last, asks and does the move it's sent, the
-      same way (`go` and `asTold` in `src/auto/run.ts`). Built, and **switched off** like the others: every
-      network's runner asks now, and none is decided for yet.
+      same way (`go` and `asTold` in `src/auto/run.ts`). Built, and **not decided by HandsFreeOS yet**: every
+      network's runner asks now, and Facebook's goes into `PLAN_DECIDES` last.
       - **Its own checks stay first and unchanged,** in its hours and outside them: Sending not Off, the computer
         that works, Stop for today, a warning, noting on, and nothing they asked in line. Then it asks, and does a
         step before its day, a once-a-day read, the newest posts in their groups (decision 49), a wait, or the piece
@@ -5501,8 +5509,9 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - **Do now, and any change to a once-a-day read, only where HandsFreeOS decides the order** (`PLAN_DECIDES`,
         and a build that asks, `ASKS_SINCE`): a runner that plans for itself wouldn't know of either. Each row says
         what it can be told (`can`), so the menu offers only that, and a press that can't be kept is refused with the
-        reason (`outreach_plan_order_not_here`). While every network is switched off, that's Skip today and Move to
-        a time for the steps, and nothing for the reads.
+        reason (`outreach_plan_order_not_here`). On Threads and X, where it decides, a row offers all of them. On the
+        other four, till each is in `PLAN_DECIDES`, that's Skip today and Move to a time for the steps, and nothing
+        for the reads.
       - **Where the runner plans its own go, a move only holds the step till its time:** it's back on the list
         then, in its own place. Where HandsFreeOS decides, it goes first from then on, and a runner with nothing else
         to do is told to look again at that time.
@@ -5548,6 +5557,19 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
         each, so a long run of comments never pushes the messages off the list; the phone's copy does the same
         (`waitingOfCopy`). The count, the pushes, the extension's icon and Today keep messages and comments one kind.
       - No migration. The Assistant knows both parts (`ai-places.ts`) and can approve either (`only`).
+197.  **People checks: Claude Haiku tried beside the usual model before any switch** (Chris, 30 Nov 2026, "do 2 and
+      3", after the check reader's catch-up of about 1,150 people used the whole $20 daily AI limit on 29 Nov). Two
+      changes:
+      - **A one-time question isn't cached** (`askedOnce`, set by `askStructured` for one question with nothing before
+        it). Claude charged 1.25x the input price to save each person's words for a next time that never came; the
+        instructions before them are still cached and read at a tenth. A conversation's later questions still read
+        its earlier turns back.
+      - **Haiku answers the next 100 checks too, and only the usual answer counts** (`CHECK_TRIAL` in
+        `apps/worker/src/addons/outreach/checks.ts`). Each pair, with what each cost, is kept in
+        `addon_outreach.check_trials` for comparing; a Haiku that can't answer is written down with why. Switching
+        the checks to Haiku is a later step, only if its answers match, and needs its own price line first: every
+        model but Opus is priced on the Sonnet line today (`aiRateKeys`, `private.ai_spend_today`), so the trial's
+        Haiku calls count against the daily limit at Sonnet's price.
 
 ## Rules worth knowing before changing anything
 

@@ -1,7 +1,7 @@
 {
   "area": "pipeline-tasks",
   "title": "Pipeline, Tasks and Approvals",
-  "checkedOn": "2026-11-28",
+  "checkedOn": "2026-11-29",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/approvals.tsx": "2c9c246bd2a4",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/tasks.tsx": "f094f03c9b02",
@@ -50,7 +50,7 @@
     "apps/web/src/components/pipeline/lost-reason-dialog.tsx": "cc53e1b2c72f",
     "apps/web/src/components/pipeline/qualification-card.tsx": "bae443297eb8",
     "apps/web/src/components/pipeline/stage-column.tsx": "1707b168042f",
-    "apps/web/src/components/tasks/task-dialog.tsx": "1714eecb5a55",
+    "apps/web/src/components/tasks/task-dialog.tsx": "b0fdf8022b4b",
     "apps/web/src/components/tasks/task-list.tsx": "3037204f8554",
     "apps/web/src/components/tasks/tasks-page.tsx": "45cd27a4de8c",
     "apps/web/src/components/timeline/log-activity-sheet.tsx": "7f502a2a0c95",
@@ -1647,6 +1647,13 @@
       "file": "apps/web/src/components/tasks/task-dialog.tsx:204",
       "covered": "yes",
       "by": "create_task / update_task assigneeUserId"
+    },
+    {
+      "path": "Task dialog → Remind me (timed)",
+      "kind": "do",
+      "file": "apps/web/src/components/tasks/task-dialog.tsx:231",
+      "covered": "yes",
+      "by": "create_task / update_task remindBeforeMinutes"
     },
     {
       "path": "Task dialog → Notes",

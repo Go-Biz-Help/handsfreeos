@@ -11,6 +11,25 @@ import type { ChatSummary } from './types';
 import { threadFromUrl } from './urls';
 import { isLinkedInText, isWhen, UI_WORDS } from './vocabulary';
 
+/** The label of LinkedIn's list of conversations, on the list and its heading. */
+const CHAT_LIST = /^conversation list$/i;
+
+/**
+ * Whether a part of the page is in LinkedIn's list of conversations: the list its newer look labels Conversation List,
+ * whose rows link to none of them. Each row ends with LinkedIn's line for screen readers: ". Press return to go to
+ * conversation details". Until 0.160.3 the open conversation's reader (./chat.ts) took this list, the longest on the
+ * page, for the conversation's messages, so every row in it, a sponsored one too, went in as a message in each chat it
+ * read (the owner's screenshot, 30 Nov 2026).
+ */
+export function inChatList(element: Element): boolean {
+  for (let at: Element | null = element; at; at = at.parentElement)
+    if (CHAT_LIST.test(clean(at.getAttribute('aria-label')))) return true;
+  return false;
+}
+
+/** LinkedIn's line for screen readers at the foot of each row of its list of conversations. */
+export const CHAT_LIST_LINE = /\bpress return to go to\b/i;
+
 /** What LinkedIn says about a conversation that isn't the last thing in it: "1 new notification", "Sponsored". */
 const ABOUT_IT =
   /^(\d+ new (notifications?|messages?)|sponsored|inmail|active now|status is \w+)$/i;
@@ -70,15 +89,17 @@ export interface ListedRow {
  * as shown, its label kept ("InMail • …"), so a reader can tell it apart.
  */
 export function listedRows(root: Element): ListedRow[] {
-  return rowsIn(root).map(({ row, name }) => {
+  return rowsIn(root).flatMap(({ row, name }) => {
     const said = row.querySelector('p');
-    return {
-      name,
-      preview: (said && shownText(said)) || null,
-      when: clean(row.querySelector('time')?.textContent) || null,
-    };
+    const preview = (said && shownText(said)) || null;
+    // An ad in the list ("Sponsored • …") is nobody's conversation: never opened, read or taken for a reply.
+    if (preview && SPONSORED.test(preview)) return [];
+    return [{ name, preview, when: clean(row.querySelector('time')?.textContent) || null }];
   });
 }
+
+/** The line of an ad in the list of conversations: "Sponsored • We honor your service…". */
+const SPONSORED = /^sponsored\b/i;
 
 /** The rows of the newer list that link to no conversation, each with its heading and the name it shows. */
 function rowsIn(root: Element): { row: Element; heading: Element; name: string }[] {

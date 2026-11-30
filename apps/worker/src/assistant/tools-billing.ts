@@ -42,6 +42,7 @@ import {
   PAYMENT_PROVIDER_LABELS,
   planPriceLabel,
   purposeLabel,
+  SOURCE_LABELS,
   SUBSCRIPTION_WORDS,
   PAY_OUTSIDE_LABEL,
   TERMS_WORDS,
@@ -317,6 +318,14 @@ interface Subscription {
   totalCents?: number;
   interval: string;
   intervalCount: number;
+  /** How it bills: the card they saved, or an invoice sent each time (absent from an API older than the worker). */
+  collection?: 'card' | 'invoice';
+  /** The system a move brought it from, not started here (absent from an API older than the worker). */
+  movedFrom?: string | null;
+  /** Switched over from that system, and whether its schedule there is known to have stopped (absent from older APIs). */
+  switchedOverAt?: string | null;
+  oldBillStoppedAt?: string | null;
+  oldBillSteps?: string | null;
   person: Person;
   connectionId: string | null;
   provider: string | null;
@@ -2174,8 +2183,17 @@ interface Cycle {
   createdAt: string;
 }
 
-const planStatus = (s: Subscription) =>
-  s.status === 'draft' && s.hasCard ? 'Being set up' : (PLAN_STATUS[s.status] ?? s.status);
+/** The system a move brought a plan from, by name, while it is not started here. */
+const movedFromName = (s: Subscription): string | null =>
+  s.status === 'unmanaged' && s.movedFrom
+    ? (SOURCE_LABELS[s.movedFrom as keyof typeof SOURCE_LABELS] ?? s.movedFrom)
+    : null;
+
+const planStatus = (s: Subscription) => {
+  const from = movedFromName(s);
+  if (from) return `Brought from ${from}, not started here; ${from} still bills it`;
+  return s.status === 'draft' && s.hasCard ? 'Being set up' : (PLAN_STATUS[s.status] ?? s.status);
+};
 
 /** The link-to-a-card channels: the ones asked for, else email when they have one, else a text. */
 function cardChannels(person: Person, args: Args) {
@@ -2254,8 +2272,11 @@ const manageCustomerPlan: SettingsConfirmTool = {
     if (act === 'start') {
       const { person, plan, account, blocked } = await startOf(db, ctx, args);
       const first = firstName(person.fullName);
-      const send = args['sendBy'] === undefined ? null : cardChannels(person, args);
-      const square = account?.provider === 'square';
+      const byInvoice = args['howTheyPay'] === 'invoice';
+      const firstBill = str(args['firstBillOn']) ?? null;
+      // An invoiced plan has no card to ask for: its first invoice is what goes out.
+      const send = args['sendBy'] === undefined || byInvoice ? null : cardChannels(person, args);
+      const square = account?.provider === 'square' && !byInvoice;
       return {
         card: billCard(toolCallId, 'manage_customer_plan', {
           title: `Put ${person.fullName} on ${plan.name}`,
@@ -2268,23 +2289,42 @@ const manageCustomerPlan: SettingsConfirmTool = {
               value: planPriceLabel(plan.priceCents, plan.interval, plan.intervalCount),
             },
             { label: 'Includes', value: plan.includes.join('; ') },
-            { label: 'Bills through', value: account ? accountLabel(account) : '' },
             {
-              label: 'Card link',
-              value: send
-                ? send.words || 'Nowhere to send it'
-                : 'Not sent yet — ask for their card when you’re ready',
+              label: 'How they pay',
+              value: byInvoice
+                ? 'An invoice sent each time'
+                : 'The card they save, charged each time',
             },
+            {
+              label: 'First bill',
+              value: firstBill ?? (byInvoice ? 'Today' : 'The day they add their card'),
+            },
+            { label: 'Bills through', value: account ? accountLabel(account) : '' },
+            ...(byInvoice
+              ? []
+              : [
+                  {
+                    label: 'Card link',
+                    value: send
+                      ? send.words || 'Nowhere to send it'
+                      : 'Not sent yet — ask for their card when you’re ready',
+                  },
+                ]),
           ],
           body: send ? (str(args['message']) ?? null) : null,
           confirmLabel: blocked ? '' : 'Start the plan',
           warnings: blocked
             ? [{ kind: 'blocked', text: blocked }]
             : [
-                {
-                  kind: 'note',
-                  text: `Nothing is billed until ${first} puts a card on it on their own page. It keeps what it costs today, whatever the plan costs later.`,
-                },
+                byInvoice
+                  ? {
+                      kind: 'caution',
+                      text: `${first} is sent an invoice with a link to pay it on ${firstBill ?? 'today'}, and on each bill date after, with your usual reminders. It keeps what it costs today, whatever the plan costs later.`,
+                    }
+                  : {
+                      kind: 'note',
+                      text: `Nothing is billed until ${first} puts a card on it on their own page. It keeps what it costs today, whatever the plan costs later.`,
+                    },
                 ...(send?.can.length
                   ? [
                       {
@@ -2312,6 +2352,8 @@ const manageCustomerPlan: SettingsConfirmTool = {
               customer: person.fullName,
               plan: plan.name,
               price: planPriceLabel(plan.priceCents, plan.interval, plan.intervalCount),
+              howTheyPay: byInvoice ? 'invoice' : 'card',
+              firstBillOn: firstBill,
               cardLinkSent: !!send?.can.length,
             },
       };
@@ -2402,8 +2444,14 @@ const manageCustomerPlan: SettingsConfirmTool = {
           409,
           `${first}’s ${s.planName} has already ended, so there’s nothing to cancel.`,
         );
-      const warnings: Warning[] =
-        s.status === 'unmanaged'
+      const warnings: Warning[] = movedFromName(s)
+        ? [
+            {
+              kind: 'caution',
+              text: `Nothing here bills it, so cancelling only closes the record. ${movedFromName(s)} keeps billing ${first} until it’s stopped there.`,
+            },
+          ]
+        : s.status === 'unmanaged'
           ? [
               {
                 kind: 'caution',
@@ -2479,12 +2527,15 @@ const manageCustomerPlan: SettingsConfirmTool = {
     if (act === 'start') {
       const { person, plan, account, blocked } = await startOf(db, ctx, args);
       if (blocked) throw HfosError.rule('no_payment_account', 409, blocked);
+      const byInvoice = args['howTheyPay'] === 'invoice';
       const out = await command<{ subscriptionId: string }>(db, ctx, 'subscription.start', {
         personId: person.id,
         planId: plan.id,
         connectionId: account?.id ?? null,
+        collection: byInvoice ? 'invoice' : 'card',
+        startedOn: str(args['firstBillOn']) ?? null,
       });
-      const send = args['sendBy'] === undefined ? null : cardChannels(person, args);
+      const send = args['sendBy'] === undefined || byInvoice ? null : cardChannels(person, args);
       if (send?.can.length)
         await command(db, ctx, 'subscription.request_card', {
           subscriptionId: out.subscriptionId,
@@ -2735,7 +2786,7 @@ const updateAutoTopup: SettingsConfirmTool = {
       { label: 'Card on file', value: w ? (card ?? 'None yet') : '' },
       ...(w?.opened ? [{ label: 'Balance now', value: money(w.balanceCents) }] : []),
     ];
-    const charges = `charges ${topupCents === undefined ? '' : `${money(topupCents)} `}to ${cardShort ?? 'the card on file'} by itself whenever the balance drops below ${floorCents === undefined ? 'the amount set' : money(floorCents)}`;
+    const charges = `charges ${topupCents === undefined ? '' : `${money(topupCents)} `}to ${cardShort ?? 'the card on file'} by itself whenever the balance gets down to ${floorCents === undefined ? 'the amount set' : money(floorCents)}`;
     return {
       card: billCard(toolCallId, 'update_auto_topup', {
         title: 'Change automatic top-up',
@@ -3218,6 +3269,10 @@ export const billingAutoTools: Record<
                   status: planStatus(s),
                   // The badge, in the words the Plans tab's status filter uses.
                   badge: SUBSCRIPTION_WORDS[s.status] ?? s.status,
+                  howTheyPay:
+                    s.collection === 'invoice'
+                      ? 'an invoice sent each time'
+                      : 'the card they saved, charged each time',
                   since: s.startedOn,
                   nextBilling: s.nextBillingOn,
                   card: s.hasCard
@@ -3241,7 +3296,20 @@ export const billingAutoTools: Record<
                     : {}),
                   // Their own copy, which stays as it was when the plan's own list changes.
                   includes: s.includes,
-                  chargedBy: providerName(s.provider ?? account?.provider),
+                  // Switched over, its old system's schedule still has to stop: done from here where its sign-in
+                  // allowed, otherwise these are the steps, until the person says they did (Done on its page).
+                  ...(s.switchedOverAt && !s.oldBillStoppedAt && s.movedFrom
+                    ? {
+                        stopItInOldSystem:
+                          s.oldBillSteps ??
+                          `Being stopped in ${SOURCE_LABELS[s.movedFrom as keyof typeof SOURCE_LABELS] ?? s.movedFrom} now`,
+                      }
+                    : {}),
+                  chargedBy: movedFromName(s)
+                    ? `${movedFromName(s)}, not HandsFreeOS`
+                    : s.collection === 'invoice'
+                      ? 'HandsFreeOS, by invoice'
+                      : providerName(s.provider ?? account?.provider),
                   ...(s.failedCycles > 0 || s.lastError
                     ? { lastFailure: s.lastError, failedCyclesInARow: s.failedCycles }
                     : {}),

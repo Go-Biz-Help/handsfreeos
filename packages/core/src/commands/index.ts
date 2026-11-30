@@ -223,6 +223,7 @@ import {
   mailboxResync,
 } from './email';
 import { emailReceive, emailSuppressionRecord } from './email-inbound';
+import { emailSignatureSave, emailTeamSignatureSave } from './email-signature';
 import {
   emailDomainSendSteps,
   emailSetupApply,
@@ -241,6 +242,7 @@ import {
 } from './call';
 import { userAboutSet } from './user-about';
 import { userPhoneRecordCall, userPhoneStartVerification, userPhoneVerify } from './user-phone';
+import { callRingsSet } from './call-rings';
 import { accountDelete, accountNoteDeleted, assistantConsent } from './account';
 import { companyCreate } from './company.create';
 import { companyRestore } from './company.restore';
@@ -507,6 +509,7 @@ import { partnerPayoutCommands } from './partner-payouts';
 import { subscriptionCommands } from './subscription';
 import { foundingCommands } from './founding';
 import { billingCommands } from './billing';
+import { billingStaffCommands } from './billing-staff';
 import { affiliateCommands } from './affiliates';
 import { walletCommands } from './wallet';
 import { phoneModelCommands } from './phone-model';
@@ -518,6 +521,7 @@ import { mailFolderCommands } from './mail-folder';
 import { ownMailDraftCommands } from './own-mail-draft';
 import { aiProviderCommands } from './ai-provider';
 import { pushDeviceRegister, pushDeviceRemove } from './push-device';
+import { webPushSubscribe, webPushUnsubscribe } from './web-push';
 import { notificationCommands } from './notification';
 import { extensionSignInAnswer } from './extension-sign-in';
 import {
@@ -668,6 +672,7 @@ export {
   userPhoneRecordCall,
   userPhoneStartVerification,
   userPhoneVerify,
+  callRingsSet,
   userAboutSet,
   accountDelete,
   accountNoteDeleted,
@@ -677,6 +682,8 @@ export {
   emailAddressRemove,
   emailAddressSetAiReads,
   emailAddressUpdate,
+  emailSignatureSave,
+  emailTeamSignatureSave,
   emailClaimUnmatched,
   emailDismissUnmatched,
   emailDomainAdd,
@@ -970,6 +977,7 @@ export const commands: readonly CommandDef[] = [
   userPhoneStartVerification,
   userPhoneRecordCall,
   userPhoneVerify,
+  callRingsSet,
   userAboutSet,
   emailDomainAdd,
   emailDomainVerify,
@@ -984,6 +992,9 @@ export const commands: readonly CommandDef[] = [
   emailAddressRemove,
   emailAddressSetAiReads,
   emailAddressUpdate,
+  // Each person's own email signature, and a team address's own (20261027038000).
+  emailSignatureSave,
+  emailTeamSignatureSave,
   // The business email step: onboarding's "Your business email", and Home's card.
   emailSetupSave,
   emailDomainSendSteps,
@@ -1269,6 +1280,7 @@ export const commands: readonly CommandDef[] = [
   ...walletCommands,
   ...foundingCommands,
   ...billingCommands,
+  ...billingStaffCommands,
   // HandsFreeOS's own affiliate program (20261027014000).
   ...affiliateCommands,
   ...phoneModelCommands,
@@ -1284,6 +1296,8 @@ export const commands: readonly CommandDef[] = [
   moneySaveSettings,
   pushDeviceRegister,
   pushDeviceRemove,
+  webPushSubscribe,
+  webPushUnsubscribe,
   // Notifications under the bell: opened, and pressed (20261027012600).
   ...notificationCommands,
   // Approving an extension sign-in from the phone or the web (20261027002910).
@@ -1476,6 +1490,7 @@ export * from './subscription';
 export * from './wallet';
 export * from './money-shared';
 export * from './push-device';
+export * from './web-push';
 export * from './notification';
 export * from './extension-sign-in';
 export * from './migration';
@@ -1489,6 +1504,7 @@ export * from './inbox-visibility';
 export * from './branded-domain';
 export * from './founding';
 export * from './billing';
+export * from './billing-staff';
 export * from './phone-model';
 export * from './phone-listener';
 export * from './problem-report';

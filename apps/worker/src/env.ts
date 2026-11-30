@@ -126,6 +126,11 @@ export interface WorkerEnv {
   readonly postmarkMessageStream: string;
   /** The Broadcasts stream campaign email goes on (Postmark → the server → Message Streams); null until set. */
   readonly postmarkBroadcastStream: string | null;
+  /**
+   * How many servers the Postmark plan allows (POSTMARK_SERVER_LIMIT; Pro's 10 unless set), or null for no limit
+   * (`none`, for the Platform plan). Each business's own sending server counts (Postmark Part O).
+   */
+  readonly postmarkServerLimit: number | null;
   /** Basic auth on Postmark's webhooks (Postmark signs nothing). */
   readonly postmarkWebhookUser: string;
   readonly postmarkWebhookPassword: string;
@@ -287,6 +292,12 @@ export interface WorkerEnv {
    * tool every time. Models without tool search, such as Claude Sonnet 5, always send every tool.
    */
   readonly assistantToolSearch: boolean;
+  /**
+   * Keep Ask HandsFreeOS's instructions and tools in Claude's cache through the working day (keep-warm.ts): under a
+   * cent a read, once one has gone 50 minutes unread, so the next question doesn't pay to write them again. On by
+   * default; ASSISTANT_KEEP_WARM=off stops it.
+   */
+  readonly assistantKeepWarm: boolean;
   /**
    * How much Ask HandsFreeOS thinks before it answers (Claude's effort, the backup's reasoning effort). Less is
    * faster: `low` by default, so a look-up answers in a couple of seconds; `medium` or `high` think longer.
@@ -480,6 +491,14 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
       'POSTMARK_SERVER_TOKEN and POSTMARK_ACCOUNT_TOKEN are required with EMAIL_TRANSPORT=postmark',
     );
   const postmarkWebhookPassword = env.POSTMARK_WEBHOOK_PASSWORD || '';
+  const serverLimit = (env.POSTMARK_SERVER_LIMIT ?? '').trim().toLowerCase();
+  const postmarkServerLimit =
+    serverLimit === 'none' || serverLimit === '0' ? null : serverLimit ? Number(serverLimit) : 10;
+  if (
+    postmarkServerLimit !== null &&
+    !(Number.isInteger(postmarkServerLimit) && postmarkServerLimit > 0)
+  )
+    throw new Error('POSTMARK_SERVER_LIMIT must be a whole number, or none for no limit');
   if (production && postmarkWebhookPassword.length < 24)
     throw new Error('POSTMARK_WEBHOOK_PASSWORD must be a long random value (24+ characters)');
 
@@ -624,6 +643,9 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
   const assistantToolSearch = (env.ASSISTANT_TOOL_SEARCH || 'on') as string;
   if (!['on', 'off'].includes(assistantToolSearch))
     throw new Error('ASSISTANT_TOOL_SEARCH must be on or off');
+  const assistantKeepWarm = (env.ASSISTANT_KEEP_WARM?.trim() || 'on') as string;
+  if (!['on', 'off'].includes(assistantKeepWarm))
+    throw new Error('ASSISTANT_KEEP_WARM must be on or off');
   const assistantEffort = (env.ASSISTANT_EFFORT?.trim() || 'low') as string;
   if (!['low', 'medium', 'high'].includes(assistantEffort))
     throw new Error('ASSISTANT_EFFORT must be low, medium or high');
@@ -795,6 +817,7 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
     postmarkAccountToken,
     postmarkMessageStream: env.POSTMARK_MESSAGE_STREAM || 'outbound',
     postmarkBroadcastStream: env.POSTMARK_BROADCAST_STREAM?.trim() || null,
+    postmarkServerLimit,
     postmarkWebhookUser: env.POSTMARK_WEBHOOK_USER || 'postmark',
     postmarkWebhookPassword: postmarkWebhookPassword || LOCAL_WEBHOOK_PASSWORD,
     mailDomain,
@@ -860,6 +883,7 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
     assistantModel: env.ASSISTANT_MODEL || 'claude-opus-5-5',
     aiModel: env.AI_MODEL || 'claude-sonnet-5',
     assistantToolSearch: assistantToolSearch === 'on',
+    assistantKeepWarm: assistantKeepWarm === 'on',
     assistantEffort: assistantEffort as WorkerEnv['assistantEffort'],
     openAiApiKey,
     openAiModel: env.OPENAI_MODEL?.trim() || 'gpt-6-sol',

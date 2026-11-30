@@ -1888,7 +1888,16 @@ const takeBackPlan = (migrationId: string): ReadonlyArray<readonly [string, Take
                    and not ${madeHere(migrationId, 'invoice', sql`i.id`)})`,
     },
   ],
-  ['subscription', { table: 'subscriptions', away: 'delete' }],
+  // A plan a person has switched over is billing from here now, the business's own plan, so it stays (repeat
+  // bills, part 3). One still not started goes.
+  [
+    'subscription',
+    {
+      table: 'subscriptions',
+      away: 'delete',
+      keepWhen: () => sql`t.switched_over_at is not null`,
+    },
+  ],
   [
     'product',
     { table: 'products', away: sql`archived_at = now()`, untouched: sql`t.archived_at is null` },
