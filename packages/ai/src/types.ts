@@ -146,6 +146,12 @@ export interface AiRequest {
    * provider without one answers from what it knows. Each search is paid for beside the tokens (`AiTurn.webSearches`).
    */
   readonly webSearch?: { readonly maxUses: number };
+  /**
+   * A one-time question: nothing after the instructions will be sent again, so a provider that charges more to save
+   * the messages for next time (Claude's cache write is 1.25x the input price) shouldn't save them. Only for one
+   * question with no conversation before it; a tool loop or a chat reads its earlier turns back from the cache.
+   */
+  readonly askedOnce?: boolean;
 }
 
 /** A page the model's web search found, and what of it the answer quoted. */

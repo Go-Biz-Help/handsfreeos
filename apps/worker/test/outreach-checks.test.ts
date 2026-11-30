@@ -20,7 +20,7 @@ import { closeTestDbs, createTestUser, testDbs, type TestUser } from '@hfos/db/t
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { outreachBusiness, runAs } from '../../../packages/core/test/addons/outreach-fixture';
 import { addonJobs, withAddons } from '../src/addons/index';
-import { CHECK_PEOPLE_JOB } from '../src/addons/outreach/checks';
+import { CHECK_PEOPLE_JOB, CHECK_TRIAL } from '../src/addons/outreach/checks';
 import { GUESS_COUNTRIES_JOB } from '../src/addons/outreach/countries';
 import { LIVE_PRUNE_JOB } from '../src/addons/outreach/live';
 import { scriptedAi } from '../src/ai/scripted';
@@ -361,6 +361,63 @@ describe('checking the people the person knows', () => {
       { name: 'Made Up Person 1', verdict: 'failed', why: ['The AI couldn’t read them'] },
       { name: 'Made Up Person 2', verdict: 'good', why: ['Owns a business'] },
     ]);
+  });
+
+  // The owner's pick, 30 Nov 2026: Claude Haiku tried beside the usual model on 100 people before any switch.
+  it('asks the trial model too, keeps only the usual answer, and writes both down with what each cost', async () => {
+    const scripted = scriptedAi();
+    const trialModels: string[] = [];
+    let trialFails = true;
+    const s = testServices({
+      ai: {
+        provider: scripted,
+        withModel: (model) => ({
+          id: 'anthropic',
+          model,
+          stream: (request, options) => {
+            trialModels.push(model);
+            // The trial model fails its first check: written down with why, and the check is read all the same.
+            if (trialFails) {
+              trialFails = false;
+              return Promise.reject(new AiProviderError('Overloaded', 'unavailable', true));
+            }
+            return scripted.stream(request, options);
+          },
+        }),
+      },
+    });
+    const ws = await looked('Outreach Trial Co', [
+      ['Owner at Lane Plumbing'],
+      ['Owner at Cho Electric'],
+    ]);
+    await drain(s, ws);
+    expect(trialModels).toEqual([CHECK_TRIAL!.model, CHECK_TRIAL!.model]);
+    expect((await states(ws)).map((c) => c.verdict)).toEqual(['good', 'good']);
+    const trials = await rows<{
+      model: string;
+      answer: { fit: string } | null;
+      usage: { outputTokens: number } | null;
+      failure: string | null;
+      main_answer: { fit: string };
+      main_usage: { outputTokens: number };
+    }>(
+      admin(),
+      sql`select model, answer, usage, failure, main_answer, main_usage
+          from addon_outreach.check_trials where workspace_id = ${ws}`,
+    );
+    expect(trials).toHaveLength(2);
+    const failed = trials.filter((t) => t.failure !== null);
+    const answered = trials.filter((t) => t.failure === null);
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toMatchObject({ model: 'claude-haiku-5-5', answer: null, usage: null });
+    expect(failed[0]!.failure).toMatch(/^provider_error: /);
+    expect(answered[0]).toMatchObject({
+      model: 'claude-haiku-5-5',
+      answer: { fit: 'good' },
+      main_answer: { fit: 'good' },
+    });
+    expect(typeof answered[0]!.usage!.outputTokens).toBe('number');
+    expect(typeof answered[0]!.main_usage.outputTokens).toBe('number');
   });
 });
 

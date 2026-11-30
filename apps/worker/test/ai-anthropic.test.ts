@@ -323,6 +323,31 @@ describe('AnthropicProvider', () => {
     ]);
   });
 
+  it('caches only the instructions of a one-time question, never its words (29 Nov 2026)', async () => {
+    const { sent, fetch } = recording(() => sse(TOOL_TURN));
+    const provider = new AnthropicProvider({
+      apiKey: 'test-key',
+      model: 'claude-sonnet-5',
+      fetch,
+      maxRetries: 0,
+    });
+    const photo = { type: 'image' as const, mediaType: 'image/png' as const, data: 'AAAA' };
+    await provider.stream({
+      system: 'You check people.',
+      messages: [{ role: 'user', content: [photo, { type: 'text', text: 'Is Pat a fit?' }] }],
+      askedOnce: true,
+    });
+    const body = sent[0]!.body;
+    expect(JSON.stringify(body).split('"cache_control"').length - 1).toBe(1);
+    expect(body['system']).toEqual([
+      { type: 'text', text: 'You check people.', cache_control: { type: 'ephemeral' } },
+    ]);
+    expect((body['messages'] as { content: unknown }[])[0]!.content).toEqual([
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } },
+      { type: 'text', text: 'Is Pat a fit?' },
+    ]);
+  });
+
   it('streams a tool call’s input as it’s written, for tools that ask for it', async () => {
     const { sent, fetch } = recording(() => sse(TOOL_TURN));
     const provider = new AnthropicProvider({

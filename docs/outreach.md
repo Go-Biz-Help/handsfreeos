@@ -5557,6 +5557,19 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
         each, so a long run of comments never pushes the messages off the list; the phone's copy does the same
         (`waitingOfCopy`). The count, the pushes, the extension's icon and Today keep messages and comments one kind.
       - No migration. The Assistant knows both parts (`ai-places.ts`) and can approve either (`only`).
+197.  **People checks: Claude Haiku tried beside the usual model before any switch** (Chris, 30 Nov 2026, "do 2 and
+      3", after the check reader's catch-up of about 1,150 people used the whole $20 daily AI limit on 29 Nov). Two
+      changes:
+      - **A one-time question isn't cached** (`askedOnce`, set by `askStructured` for one question with nothing before
+        it). Claude charged 1.25x the input price to save each person's words for a next time that never came; the
+        instructions before them are still cached and read at a tenth. A conversation's later questions still read
+        its earlier turns back.
+      - **Haiku answers the next 100 checks too, and only the usual answer counts** (`CHECK_TRIAL` in
+        `apps/worker/src/addons/outreach/checks.ts`). Each pair, with what each cost, is kept in
+        `addon_outreach.check_trials` for comparing; a Haiku that can't answer is written down with why. Switching
+        the checks to Haiku is a later step, only if its answers match, and needs its own price line first: every
+        model but Opus is priced on the Sonnet line today (`aiRateKeys`, `private.ai_spend_today`), so the trial's
+        Haiku calls count against the daily limit at Sonnet's price.
 
 ## Rules worth knowing before changing anything
 
