@@ -11836,6 +11836,12 @@ The last one is the check that matters, because it is the only one a customer wo
   somebody's DNS for a week is not something to silently repoint.
 - **A name pointed at us that nobody set up gets a 404**, not one of our pages. The web app asks the worker
   which business a host is and serves nothing when the answer is nobody.
+- **The pages on it call the worker from the browser.** Change-or-cancel, the booking page, forms, money
+  pages and the chat window all read and write `/public/…` on `hooks.handsfreeos.com` from the customer's
+  browser. The worker's CORS rule (`isBrandedOrigin` in `apps/worker/src/http/sites.ts`) lets a working
+  domain's `https://` origin do that on `/public/…` only, and keeps the answer a minute. `WEB_ORIGINS` stays
+  our own address: a business’s domain never needs adding there. Until 30 Nov 2026 the rule was missing, and every
+  such page on a working domain said "We couldn’t reach the booking service".
 - **If the worker is unreachable**, the web app serves nothing on a branded domain rather than guessing, and
   every link builder falls back to `app.handsfreeos.com`. A confirmation text going out on the wrong name is
   a far smaller failure than one not going out at all.

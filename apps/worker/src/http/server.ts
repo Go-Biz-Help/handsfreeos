@@ -91,7 +91,7 @@ import { scanSiteForms } from './site-forms';
 import { practiceAware } from '../practice/kit';
 import { practiceForRequest } from '../practice/request';
 import { inPractice, practiceRunFor, type PracticeRun } from '../practice/scope';
-import { registerSiteRoutes } from './sites';
+import { isBrandedOrigin, registerSiteRoutes } from './sites';
 import { registerSpeechRoutes } from './speech';
 import { registerEmailRoutes } from './email';
 import { registerMoneyRoutes } from './money';
@@ -390,6 +390,25 @@ export async function buildHttpServer(deps: HttpDeps): Promise<FastifyInstance> 
           origin: true,
         });
       const form = /^\/intake\/f\/(ik_[A-Za-z0-9]{20})/.exec(req.url);
+      // A customer's page on a business's own domain (M17) calls `/public/…` from that domain: it may, once
+      // the domain is working. Everything else is the app's own screens, on our address only.
+      const origin = req.headers.origin;
+      if (
+        !form &&
+        req.url.startsWith('/public/') &&
+        typeof origin === 'string' &&
+        !deps.webOrigins.includes(origin)
+      ) {
+        void isBrandedOrigin(deps, origin).then(
+          (ok) =>
+            done(null, {
+              ...corsBase,
+              origin: ok ? [...deps.webOrigins, origin] : [...deps.webOrigins],
+            }),
+          () => done(null, { ...corsBase, origin: [...deps.webOrigins] }),
+        );
+        return;
+      }
       if (!form) return done(null, { ...corsBase, origin: [...deps.webOrigins] });
       void formOrigins(deps, form[1]!).then(
         (origins) =>
