@@ -188,7 +188,7 @@ export class AnthropicProvider implements AiProvider {
           model: this.model,
           max_tokens: request.maxTokens ?? 2048,
           system: systemOf(request),
-          messages: messagesOf(request.messages, harder),
+          messages: messagesOf(request.messages, harder, request.askedOnce === true),
           ...(tools.length ? { tools } : {}),
           ...(tools.length && this.toolEachTurn ? { tool_choice: ANY_TOOL } : {}),
           ...(this.thinkingOff ? { thinking: THINKING_OFF } : {}),
@@ -354,8 +354,15 @@ function usageOf(u: Anthropic.Usage): AiUsage {
 function messagesOf(
   messages: readonly AiMessage[],
   harder: AiRequest['effortFrom'] | null = null,
+  /**
+   * `AiRequest.askedOnce`: no message is marked. A mark makes the API write everything up to it into the cache at
+   * 1.25x the input price, which pays back only when a later request reads it; a one-time question's words are never
+   * read again (each of outreach's people checks paid the extra quarter on its person's words, 29 Nov 2026).
+   */
+  once = false,
 ): Anthropic.MessageParam[] {
   const out = messages.map(toAnthropic);
+  if (once) return out;
   const lastImage = out.findLastIndex(
     (m) => typeof m.content !== 'string' && m.content.some((b) => BULKY.has(b.type)),
   );

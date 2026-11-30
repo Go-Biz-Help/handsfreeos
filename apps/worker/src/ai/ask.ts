@@ -117,6 +117,9 @@ export async function askStructured<S extends z.ZodType>(
     messages: input.messages,
     maxTokens: (input.maxTokens ?? 2048) + THINKING_ROOM,
     responseFormat: { schema: input.schema },
+    // One question with nothing before it is asked once: its words aren't worth caching (`askedOnce`). A
+    // conversation's later questions read its earlier turns back, so those stay cached.
+    ...(input.messages.length === 1 ? { askedOnce: true } : {}),
   };
   const turn = await answerOf(ctx, scope, provider, request, input);
   try {

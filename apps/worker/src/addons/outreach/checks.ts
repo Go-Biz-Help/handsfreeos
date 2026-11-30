@@ -61,7 +61,13 @@ import {
 import { executeCommand } from '@hfos/core/server';
 import { asWorker, rows, sql } from '@hfos/db/client';
 import type { JobResult } from '../../jobs';
-import { AiAskError, askedTwice, askStructured } from '../../ai/ask';
+import {
+  AiAskError,
+  askedTwice,
+  askStructured,
+  notAskedWords,
+  type AskStructuredResult,
+} from '../../ai/ask';
 import { scheduleAddonJob } from '../queue';
 import type { AddonEventContext, AddonJobContext } from '../types';
 
@@ -69,6 +75,73 @@ export const CHECK_PEOPLE_JOB = 'outreach.check_people';
 /** How many people one read takes. */
 export const CHECK_PEOPLE_BATCH = 20;
 const HOUR = 3_600_000;
+
+/**
+ * A cheaper model tried beside the usual one on a business's next people checks, before any switch (the owner's pick,
+ * 30 Nov 2026: test Claude Haiku next to the current model on 100 people, and switch only if its answers match). The
+ * usual model's answer is the one kept and acted on; the trial model's is only written down beside it
+ * (addon_outreach.check_trials), with what each cost, to be compared. Null tries nothing.
+ */
+export const CHECK_TRIAL: { readonly model: string; readonly people: number } | null = {
+  model: 'claude-haiku-5-5',
+  people: 100,
+};
+
+/** How many more of this business's checks the trial model reads: none without one, or once it has read its share. */
+async function trialRoom(ctx: AddonJobContext): Promise<number> {
+  const trial = CHECK_TRIAL;
+  if (!trial || !ctx.ai.withModel) return 0;
+  const [done] = await asWorker(ctx.db, ctx.scope, (tx) =>
+    rows<{ n: number }>(
+      tx,
+      sql`select count(*)::int as n from addon_outreach.check_trials
+          where workspace_id = ${ctx.scope.workspaceId} and model = ${trial.model}`,
+    ),
+  );
+  return Math.max(0, trial.people - (done?.n ?? 0));
+}
+
+/**
+ * The trial model's answer to the same check, asked once with no backup, written down beside the usual model's.
+ * Whatever goes wrong here is noted and passed over: the check itself is already answered. A day's limit or an empty
+ * balance writes nothing, so that check's place goes to a later one.
+ */
+async function askBeside(
+  ctx: AddonJobContext,
+  checkId: string,
+  main: AskStructuredResult<unknown>,
+  ask: (services: AddonJobContext) => Promise<AskStructuredResult<unknown>>,
+): Promise<void> {
+  const trial = CHECK_TRIAL;
+  if (!trial || !ctx.ai.withModel) return;
+  let beside: AskStructuredResult<unknown> | null = null;
+  let failure: string | null = null;
+  try {
+    beside = await ask({ ...ctx, ai: { provider: ctx.ai.withModel(trial.model) } });
+  } catch (e) {
+    if (!(e instanceof AiAskError)) {
+      ctx.log.warn({ err: e, checkId }, 'Outreach check trial failed');
+      return;
+    }
+    if (e.code === 'budget_reached' || e.code === 'wallet_empty') return;
+    failure = `${e.code}: ${notAskedWords(e)}`.slice(0, 1000);
+  }
+  try {
+    await asWorker(ctx.db, ctx.scope, (tx) =>
+      tx.execute(
+        sql`insert into addon_outreach.check_trials
+              (workspace_id, check_id, model, answer, usage, failure, main_model, main_answer, main_usage)
+            values (${ctx.scope.workspaceId}, ${checkId}, ${trial.model},
+              ${beside ? JSON.stringify(beside.value) : null}::jsonb,
+              ${beside ? JSON.stringify(beside.usage) : null}::jsonb, ${failure},
+              ${main.model}, ${JSON.stringify(main.value)}::jsonb, ${JSON.stringify(main.usage)}::jsonb)
+            on conflict (workspace_id, check_id, model) do nothing`,
+      ),
+    );
+  } catch (e) {
+    ctx.log.warn({ err: e, checkId }, 'Outreach check trial wasn’t written down');
+  }
+}
 
 /** `outreach.check.looked`: the people waiting are read now. */
 export async function checkLooked(ctx: AddonEventContext): Promise<void> {
@@ -329,6 +402,7 @@ export async function checkPeopleJob(ctx: AddonJobContext): Promise<JobResult> {
             content: checkPrompt(knownOf(person)),
           };
 
+  let trials = await trialRoom(ctx);
   for (const person of found.waiting.slice(0, CHECK_PEOPLE_BATCH)) {
     let answer: ReturnType<typeof checkedAnswer> | null;
     try {
@@ -336,11 +410,9 @@ export async function checkPeopleJob(ctx: AddonJobContext): Promise<JobResult> {
       const messages = [{ role: 'user' as const, content: ask.content }];
       const usage = { source: 'addon' as const, addonId: ctx.manifest.id };
       // A request check answers what to do with the request too (decision 136).
-      // An unusable answer is asked for once more, and the backup answers one Claude declines twice; a busy AI is asked
-      // once more after a few seconds (`askedTwice`).
-      const { value } = await askedTwice((last) =>
+      const askWith = (services: typeof ctx, last: boolean) =>
         'request' in ask
-          ? askStructured(ctx, ctx.scope, {
+          ? askStructured(services, ctx.scope, {
               system: ask.system,
               messages,
               schema: REQUEST_CHECK_SCHEMA,
@@ -349,7 +421,7 @@ export async function checkPeopleJob(ctx: AddonJobContext): Promise<JobResult> {
               usage,
               backupWhenDeclined: last,
             })
-          : askStructured(ctx, ctx.scope, {
+          : askStructured(services, ctx.scope, {
               system: ask.system,
               messages,
               schema: CHECK_SCHEMA,
@@ -357,9 +429,15 @@ export async function checkPeopleJob(ctx: AddonJobContext): Promise<JobResult> {
               maxTokens: 500,
               usage,
               backupWhenDeclined: last,
-            }),
-      );
-      answer = checkedAnswer(value, playbooks);
+            });
+      // An unusable answer is asked for once more, and the backup answers one Claude declines twice; a busy AI is asked
+      // once more after a few seconds (`askedTwice`).
+      const main = await askedTwice((last) => askWith(ctx, last));
+      answer = checkedAnswer(main.value, playbooks);
+      if (trials > 0) {
+        trials -= 1;
+        await askBeside(ctx, person.id, main, (services) => askWith(services, false));
+      }
     } catch (e) {
       if (!(e instanceof AiAskError)) throw e;
       // The day's limit or an empty balance: the rest wait a few hours. Not set up: they wait for the next look.

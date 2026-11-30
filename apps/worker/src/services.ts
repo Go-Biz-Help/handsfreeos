@@ -139,7 +139,14 @@ export interface WorkerServices {
    * The model behind workflow AI steps, the AI builder and the knowledge base (none without a key). Each
    * business's own daily AI limit, shared with the Assistant, is in the database (ai/budget.ts).
    */
-  readonly ai: { readonly provider: AiProvider | null };
+  readonly ai: {
+    readonly provider: AiProvider | null;
+    /**
+     * Claude with another model, on the same key and with no backup: for trying a cheaper model beside the usual one
+     * before switching (outreach's people checks on Claude Haiku, 30 Nov 2026). Absent without Claude.
+     */
+    readonly withModel?: (model: string) => AiProvider;
+  };
   /**
    * The Assistant, for the questions people ask it to ask on a schedule (reminders/questions.ts): the same model and
    * tools as Ask HandsFreeOS. Absent where it isn't set up, and those questions wait.
