@@ -1991,6 +1991,32 @@ export const emailDomains = app.table('email_domains', {
 });
 
 /**
+ * The business's own Postmark server, which its email goes out through (20261027038100), so one business's bounces
+ * and complaints never count against another's. One row a business; only the worker writes it, and people see
+ * whether it's ready, never its token.
+ */
+export const emailServers = app.table('email_servers', {
+  id: id(),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .unique()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  providerServerId: text('provider_server_id').unique(),
+  /** Its server token, sealed. */
+  tokenEnc: text('token_enc'),
+  keyId: text('key_id'),
+  /** Its Broadcasts stream; null sends campaign email through the shared server's. */
+  broadcastStream: text('broadcast_stream'),
+  /** Which events webhook it was hooked up with, as a digest: an older one is hooked up again. */
+  hookDigest: text('hook_digest'),
+  /** opening (being made, or to be made again), ready, or full (Postmark had no room). */
+  status: text('status').$type<'opening' | 'ready' | 'full'>().notNull().default('opening'),
+  lastError: text('last_error'),
+  checkedAt: ts('checked_at').notNull().defaultNow(),
+  ...timestamps(),
+});
+
+/**
  * The website name a business last asked about in the guided email setup, before adding it (20261027033800): where
  * its mail goes and where its DNS is looked after. One row a business; only the worker writes it.
  */

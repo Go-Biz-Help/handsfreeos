@@ -9,7 +9,7 @@ Some sections are split into named parts. The rest of this guide refers to them 
 - Fly Part 1 to Fly Part 10: "Hosting: the API and the worker on Fly.io".
 - Sync Part 1 to Sync Part 9: "Sync service: PowerSync on Fly".
 - Twilio Step 1 to Twilio Step 4: "The phone carrier: Twilio".
-- Postmark Part A to Postmark Part N: "Email: Postmark".
+- Postmark Part A to Postmark Part O: "Email: Postmark".
 - Stage 0 to Stage 9 (the go-live checklist) and Check 1 to Check 9 (the end-to-end check): "Going live, and when something goes wrong".
 
 A plain "step 5" means step 5 of the list you are reading, or of the part named next to it.
@@ -1917,6 +1917,7 @@ The defaults are right in production. Setting some of these changes real behavio
 | `POSTMARK_WEBHOOK_USER`                    | `postmark`                                                                 | The user name in Postmark's webhook addresses.                                                                                                                                                                                                                 |
 | `POSTMARK_MESSAGE_STREAM`                  | `outbound`                                                                 | Postmark's default stream for customer email.                                                                                                                                                                                                                  |
 | `POSTMARK_BROADCAST_STREAM`                | unset                                                                      | The Broadcasts stream campaign email goes on (`broadcast`). Unset in production, email campaigns pause instead of sending. Locally, Mailpit takes them either way.                                                                                             |
+| `POSTMARK_SERVER_LIMIT`                    | `10`                                                                       | How many servers the Postmark plan allows. Each business's own sending server counts, and the last 2 stay free for receiving domains (Postmark Part O). Set it to `none` once the account is on the Platform plan.                                             |
 | `MAIL_DOMAIN`                              | `mail.handsfreeos.com`                                                     | Must match the shared mail domain the database uses.                                                                                                                                                                                                           |
 | `SUPPORT_MAIL_DOMAIN`                      | `handsfreeos.com`                                                          | Where HandsFreeOS's own support mail arrives (M13). The bare domain, kept apart from the businesses' subdomain above. Changing it means changing the MX record to match.                                                                                       |
 | `SUPPORT_ADDRESSES`                        | `support,help`                                                             | The local parts that open a ticket. The first one is also the address replies are sent from. Anything else sent to the bare domain goes to HandsFreeOS's own business once it receives mail on `handsfreeos.com` (M19); until then it is accepted and dropped. |
@@ -2996,6 +2997,8 @@ There is a gap between the worker restarting and Postmark saving the new address
    ```
 
 7. Right away, save both webhooks in Postmark with the new password in their addresses.
+
+   Each business's own sending server (Postmark Part O) gets the new password by itself, with its next email once an hour has passed since the worker last looked at it. Delivery events from it are turned away until then.
 
 8. Check the inbound stream's activity in Postmark for messages that failed during the switch. "Postmark webhooks are rejected" in "Going live, and when something goes wrong" shows how to retry them.
 
@@ -5676,6 +5679,7 @@ The worker is the only part of HandsFreeOS that holds Postmark secrets. Fly Part
 | `POSTMARK_WEBHOOK_USER`         | Leave it unset. It defaults to `postmark`, the username in both webhooks.                                                                                                                                                                           |
 | `POSTMARK_MESSAGE_STREAM`       | Leave it unset. It defaults to `outbound`.                                                                                                                                                                                                          |
 | `POSTMARK_BROADCAST_STREAM`     | `broadcast`, once "Postmark Part L" is done. Not a secret. Until it's set, an email campaign pauses instead of sending ("Email campaigns aren't set up yet").                                                                                       |
+| `POSTMARK_SERVER_LIMIT`         | Leave it unset while the account is on the Pro plan (10 servers). Set it to `none` on the Platform plan, or to `5` on Basic. Not a secret. See "Postmark Part O".                                                                                   |
 | `MAIL_DOMAIN`                   | Leave it unset. It defaults to `mail.handsfreeos.com`, which the database and the app also have built in, so it can't be changed here.                                                                                                              |
 | `MAIL_FROM`                     | Nothing to do. It is already `HandsFreeOS <alerts@handsfreeos.com>` in `apps/worker/fly.toml`, and it isn't a secret.                                                                                                                               |
 
@@ -5763,7 +5767,7 @@ Take care with this password. If it is wrong, the worker answers `403`, and Post
 
 ### Postmark Part H: Set up delivery events
 
-Delivery, bounce and spam complaint events tell HandsFreeOS what happened to each email. They come from the `outbound` stream, which every business email goes through.
+Delivery, bounce and spam complaint events tell HandsFreeOS what happened to each email. This part sets them up on the shared server's `outbound` stream, which HandsFreeOS's own mail goes through, and every business's email until it has its own server. Each business's own server gets the same webhook by itself (Postmark Part O).
 
 1. Go to **Servers** → **HandsFreeOS Production** → **Default Transactional Stream**.
 2. Open the **Webhooks** tab.
@@ -6031,9 +6035,10 @@ has its server (`inbound_server_id`). A waiting domain with no server yet routes
 
 Before the first business turns it on:
 
-1. **Room for the servers.** Each receiving domain is one Postmark server. The Pro plan stops at 10 servers, and
-   Production, HandsFreeOS Support and the one Postmark made at sign-up already use three. Move the account to
-   the **Platform** plan, which has no limit, before the seventh business turns receiving on.
+1. **Room for the servers.** Each receiving domain is one Postmark server, and so is each business's own sending
+   server (Postmark Part O). The Pro plan stops at 10 servers, and Production, HandsFreeOS Support and the one
+   Postmark made at sign-up already use three. Sending servers always leave the last 2 free for receiving
+   domains. Move the account to the **Platform** plan, which has no limit, as soon as businesses start to fill it.
    - When there's no room, the business sees "HandsFreeOS can't take on another domain's mail right now".
    - The worker logs an error: "Postmark has no room for another receiving domain: move the account to the
      Platform plan". Once you've upgraded, the business clicks **Receive mail here** again.
@@ -6090,9 +6095,66 @@ If it goes wrong:
   3. If it's there with an error, check the webhook address on that server's inbound stream. It should be
      `https://postmark:<webhook password>@hooks.handsfreeos.com/webhooks/postmark/inbound`.
 
+### Postmark Part O: Each business's own sending server
+
+Every business's email goes out through a Postmark server of its own (Chris's decision, 29 Nov 2026), so one
+business's bounces and spam complaints never count against another's. Postmark pauses sending per server, not for
+the whole account, and its own guide for platforms like ours says to give each customer a server.
+
+You set up nothing per business. The worker does it:
+
+- **On a business's first email** it makes the business's server, named `<business name> · <workspace id>`. That
+  first email, and any sent in the minute or so before the server is ready, still go through the shared
+  **HandsFreeOS Production** server. Every email after that goes through the business's own.
+- **Existing businesses** move over the same way, with their next email. A business that never sends email never
+  gets a server.
+- **Each server gets** the events webhook (Postmark Part H) on its `outbound` stream, and a `broadcast` stream for
+  campaign email with HandsFreeOS's own unsubscribe link (Postmark Part L), with the same webhook. The broadcast
+  stream comes only once `POSTMARK_BROADCAST_STREAM` is set on the worker. Until then a business's campaign email
+  would go through the shared server's stream.
+- **Its token** is kept in `app.email_servers`, sealed with the worker's encryption key. Nobody can read it from
+  the app.
+- **HandsFreeOS's own mail stays on the shared server:** invitations, alerts, support replies and Supabase's
+  sign-in email. Practice businesses never get a server.
+- **Replies don't change.** Customers' replies still come back through `mail.handsfreeos.com` (the shared server's
+  inbound stream), or through the business's receiving server (Postmark Part N).
+- **Domains don't change.** Postmark keeps sending domains for the whole account, so a business's own domain works
+  from its own server with nothing to verify again.
+
+**Room for the servers.** Each business's server counts toward the plan's limit, as receiving domains do.
+
+- `POSTMARK_SERVER_LIMIT` on the worker says how many servers the plan allows. Unset, it's 10, as on the Pro plan.
+- Sending servers stop 2 short of it, so receiving domains always have room. A business with no sending server
+  still sends, through the shared server. A domain with no receiving server can't receive at all.
+- A business that finds no room sends through the shared server, and the worker tries again a day later with its
+  next email. The worker logs an error: "Postmark has no room for another business's own server".
+- On the **Platform** plan, which has no limit, set it to `none`:
+
+  ```bash
+  fly secrets set POSTMARK_SERVER_LIMIT=none --app handsfreeos-worker
+  ```
+
+  On the **Basic** plan, set it to `5`.
+
+To check how many servers are in use, open **Servers** in Postmark and count them.
+
+If it goes wrong:
+
+- **A business's email still goes through the shared server.** Look at its row in `app.email_servers`:
+  - `full`: Postmark had no room (see above). `last_error` says how many servers were in use.
+  - `opening` with a `last_error`: Postmark refused a step. The worker tries again an hour later with the
+    business's next email. Look for the error in `fly logs --app handsfreeos-worker`.
+- **Someone deleted a business's server in Postmark, or reset its token.** Nothing to do. Its next email is turned
+  away with the old token, goes through the shared server instead, and the worker finds the server again or makes a
+  new one.
+- **A business is deleted.** Its server is removed too. If Postmark won't let the worker remove servers (see
+  Postmark Part N, "Letting servers go"), it stays, sending nothing, until you delete it in Postmark.
+
 ### Where to look in Postmark
 
-1. Sign in to Postmark, open **Servers**, and pick the production server.
+1. Sign in to Postmark, open **Servers**, and pick the business's own server (`<business name> · <workspace id>`,
+   Postmark Part O). For HandsFreeOS's own mail, or a business that has no server of its own yet, pick the production
+   server.
 2. For mail to customers, open the outbound stream, then **Activity**, and search for the customer's address.
    - **Processed** means Postmark handed it to its mail servers.
    - **Delivered** means the customer's mail server accepted it. It can still land in spam.
