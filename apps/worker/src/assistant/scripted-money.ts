@@ -3,7 +3,7 @@ import type { ScriptRule } from '@hfos/ai';
 /**
  * The scripted Assistant's money phrases (M9, step 13): "What are we owed?", "What's overdue?", "What did we
  * collect this month?", "Which estimates are waiting?", "Does she owe us anything?" on a customer's page, and
- * the two that wait for an OK — sending an estimate and writing down cash.
+ * the ones that wait for an OK — sending an estimate, writing down cash, and deleting a plan's invoices.
  *
  * The rules only decide which tool to call and what to say about its result: every figure in an answer comes
  * back from the real query, so a wrong number here would be a wrong number in the product.
@@ -30,6 +30,8 @@ const count = (n: number, one: string) => (n === 1 ? `one ${one}` : `${n} ${one}
 const personOnPage = (context: string) => new RegExp(`\\(person id ${UUID}\\)`).exec(context)?.[1];
 
 const SEND = new RegExp(`send (?:the )?estimate ${UUID}`, 'i');
+/** "Delete all of the marketing automation plan invoices" (the owner, 30 Nov 2026). */
+const DELETE_PLAN_INVOICES = /\bdelete all (?:of )?(?:the |my )?(.+?) plan invoices\b/i;
 const RECORD = new RegExp(
   `record \\$?([\\d,]+(?:\\.\\d{2})?)(?: (cash|cheque|check))? (?:on|against) (?:invoice )?${UUID}`,
   'i',
@@ -113,6 +115,24 @@ export const moneyRules: ScriptRule[] = [
       const out = parse(r['send_estimate']);
       if (out['error']) return `That estimate can’t be sent: ${String(out['error'])}`;
       return `Here it is, ready to go to ${str(out['customer'], 'them')} for ${str(out['total'], 'the quoted amount')}. Nothing is sent until you OK it.`;
+    },
+  },
+  {
+    // "Delete all of the marketing automation plan invoices": every one that matches, on one card, by what they match.
+    when: DELETE_PLAN_INVOICES,
+    calls: (q) => [
+      {
+        name: 'move_to_bin',
+        arguments: {
+          kind: 'invoice',
+          matching: { search: DELETE_PLAN_INVOICES.exec(q)![1], purpose: ['subscription'] },
+        },
+      },
+    ],
+    reply: (_q, r) => {
+      const out = parse(r['move_to_bin']);
+      if (out['error']) return `Those can’t be deleted: ${String(out['error'])}`;
+      return `Here are all ${count(Number(out['invoices'] ?? 0), 'plan invoice')} on one card. Nothing is deleted until you OK it.`;
     },
   },
   {

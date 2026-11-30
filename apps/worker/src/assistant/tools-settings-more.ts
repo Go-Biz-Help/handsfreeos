@@ -670,9 +670,8 @@ interface BinPreview {
 }
 
 /** The delete's own input: a booking is one at a time, and says whether its customers are told. */
-function binDelete(args: Args): { kind: BinKind; name: string; input: Args } {
+function binDelete(args: Args, ids = idsOf(args)): { kind: BinKind; name: string; input: Args } {
   const kind = String(args['kind']) as BinKind;
-  const ids = Array.isArray(args['ids']) ? (args['ids'] as string[]) : [];
   const c = BIN_COMMANDS[kind];
   if (!c) throw HfosError.validation([{ path: 'kind', message: 'Pick what to delete.' }]);
   if (kind !== 'appointment') return { kind, name: c.name, input: { [c.key]: ids } };
@@ -688,6 +687,131 @@ function binDelete(args: Args): { kind: BinKind; name: string; input: Args } {
   };
 }
 
+const idsOf = (args: Args) => (Array.isArray(args['ids']) ? (args['ids'] as string[]) : []);
+
+/** The most one card deletes, as the screens' Delete for good… takes. */
+const BIN_AT_ONCE = 100;
+
+interface InvoiceMatch {
+  search?: string;
+  status?: string[];
+  purpose?: string[];
+  personId?: string;
+  subscriptionId?: string;
+}
+interface InvoicePage {
+  invoices: { id: string; number: string | null; title: string | null; createdAt: string }[];
+  nextCursor: string | null;
+}
+/** What to delete, and for invoices found by what they match, what each is for (its title, else its number). */
+interface BinTargets {
+  ids: string[];
+  titles?: string[];
+}
+
+/** What `matching` says, in the words of Money → Invoices' search and filters, for the card. */
+function matchWords(m: InvoiceMatch): string {
+  const words = [
+    m.search ? `“${m.search}”` : '',
+    m.purpose?.length
+      ? m.purpose.map((p) => (p === 'subscription' ? 'plan' : p.replace(/_/g, ' '))).join(' or ')
+      : '',
+    m.status?.length ? m.status.map((x) => x.replace(/_/g, ' ')).join(' or ') : '',
+    m.personId ? 'one customer’s' : '',
+    m.subscriptionId ? 'one plan member’s' : '',
+  ].filter(Boolean);
+  return words.length ? words.join(', ') : 'every invoice';
+}
+
+/**
+ * The invoices `matching` finds, read as the person reads Money → Invoices (read_invoice_list's filters), without the
+ * ones they said to keep (`except`): the many a request like “delete all the Marketing Automation plan invoices” means,
+ * on one card, rather than ids the model collects a page at a time (30 Nov 2026). At Confirm they're found again as
+ * they were when the card was drawn (`drawnAt`): one written since isn't on the card, so it stays.
+ */
+async function invoicesMatching(
+  db: Db,
+  ctx: ToolContext,
+  args: Args,
+  drawnAt?: Date | null,
+): Promise<InvoicePage['invoices']> {
+  const m = (args['matching'] ?? {}) as InvoiceMatch;
+  const keep = new Set(Array.isArray(args['except']) ? (args['except'] as string[]) : []);
+  const found: InvoicePage['invoices'] = [];
+  let cursor: string | null = null;
+  // Enough pages for 100 and every one kept, and one over to tell there are too many.
+  for (let page = 0; page < 4; page++) {
+    const got: InvoicePage = await query<InvoicePage>(db, ctx, 'invoice.list', {
+      ...(m.search ? { search: m.search } : {}),
+      ...(m.status?.length ? { status: m.status } : {}),
+      ...(m.purpose?.length ? { purpose: m.purpose } : {}),
+      ...(m.personId ? { personId: m.personId } : {}),
+      ...(m.subscriptionId ? { subscriptionId: m.subscriptionId } : {}),
+      limit: BIN_AT_ONCE,
+      ...(cursor ? { cursor } : {}),
+    });
+    for (const i of got.invoices)
+      if (!keep.has(i.id) && (!drawnAt || new Date(i.createdAt) <= drawnAt)) found.push(i);
+    if (!got.nextCursor || found.length > BIN_AT_ONCE) break;
+    cursor = got.nextCursor;
+  }
+  return found;
+}
+
+/** What to delete: the ids as given, or the invoices `matching` finds. */
+async function binTargets(
+  db: Db,
+  ctx: ToolContext,
+  args: Args,
+  drawnAt?: Date | null,
+): Promise<BinTargets> {
+  if (!args['matching']) {
+    const ids = idsOf(args);
+    if (!ids.length)
+      throw HfosError.validation(
+        [{ path: 'ids', message: 'Say what to delete.' }],
+        'Say what to delete: its ids from a look-up, or, for invoices, what they match.',
+      );
+    return { ids };
+  }
+  if (args['kind'] !== 'invoice')
+    throw HfosError.validation(
+      [{ path: 'matching', message: 'Only invoices go by what they match.' }],
+      'Only invoices can be picked by what they match. Pick the others by their ids from a look-up.',
+    );
+  if (idsOf(args).length)
+    throw HfosError.validation(
+      [{ path: 'ids', message: 'Give ids or matching, not both.' }],
+      'Give the invoices’ ids or what they match, not both.',
+    );
+  const m = args['matching'] as InvoiceMatch;
+  const found = await invoicesMatching(db, ctx, args, drawnAt);
+  if (!found.length)
+    throw HfosError.notFound(
+      `No invoices match ${matchWords(m)}${Array.isArray(args['except']) && args['except'].length ? ' once the ones to keep are left out' : ''}. Check the words with read_invoice_list, as Money → Invoices’ search finds them.`,
+    );
+  if (found.length > BIN_AT_ONCE)
+    throw HfosError.rule(
+      'bin_too_many',
+      409,
+      `More than ${BIN_AT_ONCE} invoices match ${matchWords(m)}, and one card deletes up to ${BIN_AT_ONCE}. Narrow it down: one status, one kind or one customer at a time.`,
+    );
+  return {
+    ids: found.map((i) => i.id),
+    titles: found.map((i) => i.title?.trim() || i.number || BIN_WORDS.kinds.invoice),
+  };
+}
+
+/** Things with the same name, said once with how many: 54 invoices are mostly a few plans' names. */
+function grouped(names: readonly string[], shown = 3): string {
+  const counts = new Map<string, number>();
+  for (const n of names) counts.set(n, (counts.get(n) ?? 0) + 1);
+  const parts = [...counts].map(([n, c]) => (c > 1 ? `${n} (${c})` : n));
+  return parts.length > shown
+    ? `${parts.slice(0, shown).join(', ')} and ${parts.length - shown} more`
+    : parts.join(', ');
+}
+
 /**
  * Moving things to the Deleted bin (the owner, 2026-10-27): the card is the screens' delete box — what goes with them,
  * what stays, and that they wait 30 days — read from what deleting them would take now. One that can't go yet is said
@@ -695,8 +819,9 @@ function binDelete(args: Args): { kind: BinKind; name: string; input: Args } {
  */
 const moveToBin: SettingsConfirmTool = {
   async prepare(db, ctx, args, toolCallId) {
-    const { kind } = binDelete(args);
-    const { items } = await query<BinPreview>(db, ctx, 'bin.preview', { kind, ids: args['ids'] });
+    const { ids, titles } = await binTargets(db, ctx, args);
+    const { kind } = binDelete(args, ids);
+    const { items } = await query<BinPreview>(db, ctx, 'bin.preview', { kind, ids });
     if (items.length === 0)
       throw HfosError.notFound('None of those are here anymore: they may be deleted already.');
     const stopped = items.filter((i) => i.rule);
@@ -709,27 +834,75 @@ const moveToBin: SettingsConfirmTool = {
       );
     const names = items.map((i) => i.name ?? BIN_WORDS.kinds[kind]);
     const box = binDeleteBox(kind, names, binContentsTotal(items.map((i) => i.contents)));
+    // Many invoices are told apart by who they're for, and said once per name rather than 54 times over.
+    const customers = [
+      ...new Set(items.flatMap((i) => (i.contents.who ?? []).filter((w): w is string => !!w))),
+    ];
+    const kept = Array.isArray(args['except']) ? args['except'].length : 0;
+    const fields: Field[] =
+      kind === 'invoice'
+        ? [
+            ...(args['matching']
+              ? [{ label: 'Matching', value: matchWords(args['matching'] as InvoiceMatch) }]
+              : []),
+            {
+              label: names.length > 1 ? `${names.length} invoices` : 'Invoice',
+              value: grouped(titles ?? names),
+            },
+            ...(customers.length
+              ? [
+                  {
+                    label: customers.length > 1 ? 'Customers' : 'Customer',
+                    value:
+                      customers.length > 5
+                        ? `${customers.slice(0, 5).join(', ')} and ${customers.length - 5} more`
+                        : customers.join(', '),
+                  },
+                ]
+              : []),
+            ...(args['matching'] && kept
+              ? [{ label: 'Left out', value: kept === 1 ? '1 invoice' : `${kept} invoices` }]
+              : []),
+          ]
+        : [
+            {
+              label: BIN_WORDS.kinds[kind],
+              value:
+                names.length > 3
+                  ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`
+                  : names.join(', '),
+            },
+          ];
     const card = settingsCard(toolCallId, 'move_to_bin', {
       title: box.title,
-      fields: [
-        {
-          label: BIN_WORDS.kinds[kind],
-          value:
-            names.length > 3
-              ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`
-              : names.join(', '),
-        },
-      ],
+      fields,
       confirmLabel: BIN_WORDS.submit,
     });
     return {
       card: { ...card, body: box.lines.join('\n') },
-      result: { waiting: true, deleting: names, says: box.lines },
+      result: {
+        waiting: true,
+        ...(kind === 'invoice'
+          ? { invoices: names.length, deleting: grouped(titles ?? names, 10), customers }
+          : { deleting: names }),
+        says: box.lines,
+      },
     };
   },
 
-  async commit(db, ctx, args) {
-    const { kind, name, input } = binDelete(args);
+  async commit(db, ctx, args, extra) {
+    // Invoices picked by what they match are found again as the card found them.
+    const ids = args['matching']
+      ? (
+          await binTargets(
+            db,
+            ctx,
+            args,
+            await toolCallDrawnAt(db, ctx, extra.toolCallId).catch(() => null),
+          )
+        ).ids
+      : idsOf(args);
+    const { kind, name, input } = binDelete(args, ids);
     const out = await command<{ deleted: { name: string }[] }>(db, ctx, name, input);
     return {
       outcome: binDeletedWords(

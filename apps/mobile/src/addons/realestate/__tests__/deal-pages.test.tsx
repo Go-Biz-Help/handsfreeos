@@ -350,7 +350,8 @@ describe('a duty (board 79)', () => {
     await renderDuty();
     await fireEvent.press(screen.getByTestId('re-duty-photo'));
     await fireEvent.press(screen.getByTestId('re-duty-camera'));
-    await waitFor(() => expect(change).toHaveBeenCalledTimes(2));
+    // The sheet waits 450 ms before the camera opens, half of waitFor's usual second: CI's busy runner overran it.
+    await waitFor(() => expect(change).toHaveBeenCalledTimes(2), { timeout: 3000 });
     expect(changes.addPhoto).toHaveBeenCalledWith(
       { workspaceId: WS, recordType: 'custom_record', recordId: SMITH },
       { localName: 'binder.jpg', sizeBytes: 2048 },

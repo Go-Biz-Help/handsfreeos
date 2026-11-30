@@ -4,7 +4,7 @@
   "checkedOn": "2026-11-30",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/businesses.tsx": "7ec6af7d1307",
-    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "63a4fdb4c276",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "1bc740e47407",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/usage.tsx": "721acb308191",
     "apps/mobile/src/bin/calls.ts": "e1814b870b95",
     "apps/mobile/src/components/billing/fix-on-web.tsx": "5f8501ee1a12",

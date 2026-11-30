@@ -466,76 +466,144 @@ export async function runScreenRead(
     : { ...ownArguments(tool, args), ...(await scopeIds(db, ctx, tool, args)) };
   // What the model may add to shape the answer (one stage of a funnel) isn't the query's to take.
   for (const key of tool.more ?? []) delete input[key];
-  const got = await executeQuery(db, tool.query, input, ctx.actor, {
-    correlationId: ctx.correlationId,
-    channel: 'assistant',
-  });
   // The Add-ons page's vote, the Roadmap and an add-on's connections, as their screens say them.
-  const page = addonsPageReads[tool.query.name];
-  const data = page
-    ? await page(got, args, db, ctx, webUrl)
-    : tool.query.name === videoCallGet.name
-      ? withJoin(got, webUrl)
-      : tool.query.name === leadBoard.name
-        ? boardSummary(got as Board, args['shown'])
-        : tool.query.name === scheduleTeam.name
-          ? scheduleWords(got as TeamSchedule)
-          : tool.query.name === chatWidgetGet.name
-            ? withSnippet(got)
-            : tool.query.name === affiliateMine.name
-              ? withAffiliateLinks(got, true)
-              : tool.query.name === platformAffiliates.name ||
-                  tool.query.name === platformAffiliate.name
-                ? withAffiliateLinks(got, false)
-                : tool.query.name === ADDON_SETTINGS
-                  ? withDefaults(got)
-                  : tool.query.name === onboardingSetupGet.name
-                    ? setupRead(got)
-                    : tool.query.name === aiSetupGet.name
-                      ? aiSetupRead(got)
-                      : tool.query.name === onboardingStatus.name
-                        ? gettingStartedRead(got)
-                        : tool.query.name === onboardingClients.name
-                          ? clientsRead(got, webUrl)
-                          : tool.query.name === migrationGet.name
-                            ? migrationRead(got, webUrl)
-                            : tool.query.name === platformBusinessGet.name
-                              ? withAddonGifts(got)
-                              : tool.query.name === platformProblemReportGet.name
-                                ? forClaude(got)
-                                : tool.query.name === platformOnboardingCounts.name
-                                  ? withMatomo(got, args)
-                                  : tool.query.name === auditList.name
-                                    ? auditRead(got)
-                                    : tool.query.name === funnelGet.name
-                                      ? funnelRead(got, args['stageId'])
-                                      : tool.query.name === partnerGet.name
-                                        ? partnerRead(got)
-                                        : tool.query.name === importGet.name
-                                          ? importRead(got)
-                                          : // Documents, as their screens say them.
-                                            (documentReads[tool.query.name]?.(
-                                              got,
-                                              args,
-                                              ctx.timezone,
-                                            ) ?? got);
+  const shaped = async (got: unknown): Promise<unknown> => {
+    const page = addonsPageReads[tool.query.name];
+    return page
+      ? await page(got, args, db, ctx, webUrl)
+      : tool.query.name === videoCallGet.name
+        ? withJoin(got, webUrl)
+        : tool.query.name === leadBoard.name
+          ? boardSummary(got as Board, args['shown'])
+          : tool.query.name === scheduleTeam.name
+            ? scheduleWords(got as TeamSchedule)
+            : tool.query.name === chatWidgetGet.name
+              ? withSnippet(got)
+              : tool.query.name === affiliateMine.name
+                ? withAffiliateLinks(got, true)
+                : tool.query.name === platformAffiliates.name ||
+                    tool.query.name === platformAffiliate.name
+                  ? withAffiliateLinks(got, false)
+                  : tool.query.name === ADDON_SETTINGS
+                    ? withDefaults(got)
+                    : tool.query.name === onboardingSetupGet.name
+                      ? setupRead(got)
+                      : tool.query.name === aiSetupGet.name
+                        ? aiSetupRead(got)
+                        : tool.query.name === onboardingStatus.name
+                          ? gettingStartedRead(got)
+                          : tool.query.name === onboardingClients.name
+                            ? clientsRead(got, webUrl)
+                            : tool.query.name === migrationGet.name
+                              ? migrationRead(got, webUrl)
+                              : tool.query.name === platformBusinessGet.name
+                                ? withAddonGifts(got)
+                                : tool.query.name === platformProblemReportGet.name
+                                  ? forClaude(got)
+                                  : tool.query.name === platformOnboardingCounts.name
+                                    ? withMatomo(got, args)
+                                    : tool.query.name === auditList.name
+                                      ? auditRead(got)
+                                      : tool.query.name === funnelGet.name
+                                        ? funnelRead(got, args['stageId'])
+                                        : tool.query.name === partnerGet.name
+                                          ? partnerRead(got)
+                                          : tool.query.name === importGet.name
+                                            ? importRead(got)
+                                            : // Documents, as their screens say them.
+                                              (documentReads[tool.query.name]?.(
+                                                got,
+                                                args,
+                                                ctx.timezone,
+                                              ) ?? got);
+  };
+  const read = async (asked: Record<string, unknown>) =>
+    shaped(
+      await executeQuery(db, tool.query, asked, ctx.actor, {
+        correlationId: ctx.correlationId,
+        channel: 'assistant',
+      }).catch((e: unknown) => {
+        throw readOnWords(e);
+      }),
+    );
+  const data = await read(input);
   const json = JSON.stringify(data ?? null);
+  if (json.length <= MOST) return { result: { data } };
+  // A page of a list too long to read whole: the rows that fit, whole, with the cursor that reads on from the last of
+  // them. Cut anywhere else, the rows after the cut were never seen and no cursor led to them (30 Nov 2026: 60
+  // invoices asked for at once came back as 15 and a broken half, and the model guessed a page number).
+  const fit = rowsThatFit(data, MOST - FIT_ROOM);
+  if (fit && 'limit' in tool.input.shape) {
+    const fewer = await read({ ...input, limit: fit.rows });
+    const next = (fewer as { nextCursor?: unknown } | null)?.nextCursor;
+    if (JSON.stringify(fewer ?? null).length <= MOST)
+      return {
+        result: {
+          data: fewer,
+          ...(typeof next === 'string' && next
+            ? {
+                note: `Only the first ${fit.rows} fit in one answer. There are more: ask again with cursor set to nextCursor, exactly as it is, to read the next ones.`,
+              }
+            : {}),
+        },
+      };
+  }
   // A list's next page, kept when the rest is cut, so it can still be read on from.
   const next = (data as { nextCursor?: unknown } | null)?.nextCursor;
   return {
-    result:
-      json.length <= MOST
-        ? { data }
-        : {
-            data: `${json.slice(0, MOST)}…`,
-            cutShort: true,
-            ...(typeof next === 'string' && next ? { nextCursor: next } : {}),
-            note:
-              typeof next === 'string' && next
-                ? 'That was too long to read whole: ask it again with a smaller limit or a narrower filter. nextCursor reads on from the end of this page, so it skips what was cut.'
-                : 'That was too long to read whole: ask it for less (a smaller page, a narrower search).',
-          },
+    result: {
+      data: `${json.slice(0, MOST)}…`,
+      cutShort: true,
+      ...(typeof next === 'string' && next ? { nextCursor: next } : {}),
+      note:
+        typeof next === 'string' && next
+          ? 'That was too long to read whole: ask it again with a smaller limit or a narrower filter. nextCursor reads on from the end of this page, so it skips what was cut.'
+          : 'That was too long to read whole: ask it for less (a smaller page, a narrower search).',
+    },
   };
+}
+
+/** Room kept beside the rows that fit for the note that says there are more. */
+const FIT_ROOM = 400;
+
+/**
+ * How many of a page's rows fit in `most` characters of JSON, whole: for an answer that is one list of rows and a
+ * `nextCursor` (every paged list's shape), when more than one row came and not all of them fit. Null for anything else.
+ */
+export function rowsThatFit(data: unknown, most: number): { key: string; rows: number } | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !('nextCursor' in data))
+    return null;
+  const lists = Object.entries(data as Row).filter(([, v]) => Array.isArray(v));
+  if (lists.length !== 1) return null;
+  const [key, list] = lists[0] as [string, unknown[]];
+  let length = JSON.stringify({ ...(data as Row), [key]: [] }).length;
+  let rows = 0;
+  for (const row of list) {
+    length += JSON.stringify(row ?? null).length + (rows ? 1 : 0);
+    if (length > most) break;
+    rows += 1;
+  }
+  return rows >= 1 && rows < list.length ? { key, rows } : null;
+}
+
+/**
+ * A list that can't carry on from a cursor, said for the model: the screens' words tell a person to refresh, which
+ * the model read as the list being down (30 Nov 2026), when it had passed a page number of its own.
+ */
+function readOnWords(e: unknown): unknown {
+  if (
+    !(e instanceof HfosError) ||
+    e.code !== 'validation' ||
+    !Array.isArray(e.details) ||
+    !(e.details as { path?: unknown }[]).some(
+      (d) => d?.path === 'cursor' || (Array.isArray(d?.path) && d.path[0] === 'cursor'),
+    )
+  )
+    return e;
+  return HfosError.validation(
+    e.details,
+    'That cursor isn’t one this list gave. Pass nextCursor exactly as the last answer gave it, or leave cursor out to read the list from the top; a page number or a count doesn’t work as one.',
+  );
 }
 
 /** What the panel says while one runs. */

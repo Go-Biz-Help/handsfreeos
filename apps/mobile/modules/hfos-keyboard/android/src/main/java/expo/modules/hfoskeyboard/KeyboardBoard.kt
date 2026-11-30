@@ -1,0 +1,1257 @@
+package expo.modules.hfoskeyboard
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.PorterDuff
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.StateListDrawable
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+/** What the board asks of the keyboard service. */
+interface BoardHost {
+  fun type(text: String)
+  fun deleteBackward()
+  fun enter()
+  /** Up to `count` characters before the cursor. */
+  fun before(count: Int): String
+  /** Whether the field wants a capital here: the start of a sentence, a name field. */
+  fun wantsCapital(): Boolean
+  fun nextKeyboard()
+  fun pickKeyboard()
+  fun enterLabel(): String
+}
+
+/**
+ * The words only the keyboard says: before the app has written its copy, or when that copy is newer than this
+ * keyboard. Everything else comes from the app (core's KEYBOARD_PANEL_WORDS).
+ */
+private object Own {
+  const val templates = "Templates"
+  const val calendars = "Calendars"
+  const val forms = "Forms"
+  const val links = "Links"
+  const val all = "All"
+  const val letters = "ABC"
+  const val toLetters = "Letters"
+  const val toContent = "Templates and links"
+  const val search = "Search templates and links"
+  const val searchHint = "Type to find a template or link."
+  const val noMatches = "Nothing matches that."
+  const val cancel = "Cancel"
+  const val done = "Done"
+  const val missing = "Open HandsFreeOS and sign in to see your templates and links here."
+  const val newer = "Update HandsFreeOS from the Play Store to see your templates and links here."
+  const val noTemplates = "No templates yet."
+  const val noBooking = "No booking pages yet."
+  const val noForms = "No live forms yet."
+  const val noLinks = "No links yet."
+  const val askName = "Their first name"
+  const val asksName = "Asks for their first name"
+  const val add = "Add"
+  const val skip = "Skip"
+  const val email = "Email"
+  const val switchBusiness = "Business"
+  const val space = "HandsFreeOS"
+}
+
+private enum class Layer { LETTERS, NUMBERS, SYMBOLS }
+private enum class Shift { OFF, ONCE, LOCK }
+
+/** What's below the bar: the templates and links (where it opens), the letters, search, or the businesses. */
+private enum class Mode { CONTENT, KEYS, SEARCH, BUSINESSES }
+
+/** The buttons along the bottom of the templates and links; `key` is what KeyboardStore remembers. */
+private enum class Tab(val key: String) {
+  TEMPLATES("templates"),
+  CALENDARS("calendars"),
+  FORMS("forms"),
+  LINKS("links"),
+}
+
+/** The brand's colours (apps/mobile/src/theme/tokens.ts), for a keyboard: the brand blue bar, a grey tray, keys and
+ * cards a step off it. */
+private class Palette(dark: Boolean) {
+  val bar = if (dark) 0xFF1D4FAE.toInt() else 0xFF2D69D8.toInt()
+  val field = if (dark) 0x24FFFFFF else 0x33FFFFFF
+  val onBar = 0xFFFFFFFF.toInt()
+  val onBar2 = 0xD9FFFFFF.toInt()
+  val tray = if (dark) 0xFF15191F.toInt() else 0xFFE3E6EB.toInt()
+  val key = if (dark) 0xFF2C3139.toInt() else 0xFFFFFFFF.toInt()
+  val keyDown = if (dark) 0xFF3A4049.toInt() else 0xFFD2D6DD.toInt()
+  val special = if (dark) 0xFF20252E.toInt() else 0xFFC4C9D1.toInt()
+  val specialDown = if (dark) 0xFF2C3139.toInt() else 0xFFAEB4BE.toInt()
+  val shadow = if (dark) 0x80000000.toInt() else 0x2E000000
+  val text = if (dark) 0xFFF2F4F8.toInt() else 0xFF191D25.toInt()
+  val text2 = if (dark) 0xFFA0A5AE.toInt() else 0xFF5B616A.toInt()
+  val placeholder = 0xFF8A909A.toInt()
+  val ink = 0xFF191D25.toInt()
+  val accent = 0xFF2D69D8.toInt()
+  val onAccent = 0xFFFFFFFF.toInt()
+  val accentSoft = if (dark) 0xFF1F2D48.toInt() else 0xFFE9F0FD.toInt()
+  val accentText = if (dark) 0xFF7CA4EB.toInt() else 0xFF2D69D8.toInt()
+  val warning = if (dark) 0xFFF5C97A.toInt() else 0xFF6B4300.toInt()
+  val warningSoft = if (dark) 0xFF2D2210.toInt() else 0xFFFFEDD8.toInt()
+  val divider = if (dark) 0xFF2C3139.toInt() else 0xFFD2D6DD.toInt()
+}
+
+private val LETTER_ROWS = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+private val NUMBER_ROWS = listOf("1234567890", "-/:;()$&@\"", ".,?!'")
+private val SYMBOL_ROWS = listOf("[]{}#%^*+=", "_\\|~<>€£¥•", ".,?!'")
+
+/** A search result: a template or a link. */
+private sealed class Hit {
+  data class Template(val template: KbTemplate) : Hit()
+  data class Link(val link: KbLink) : Hit()
+}
+
+/**
+ * The HandsFreeOS keyboard's views (docs/phone-keyboard.md): the brand blue bar on top (search, and the button that
+ * switches between the templates and links and the letters), then the templates and links, the letters, or a search.
+ * Plain Android views, no Compose.
+ */
+@SuppressLint("ClickableViewAccessibility", "SetTextI18n")
+class KeyboardBoard(private val context: Context, private val host: BoardHost) {
+  private val handler = Handler(Looper.getMainLooper())
+  private val density = context.resources.displayMetrics.density
+  private var palette = Palette(isDark())
+  private var landscape = false
+
+  val root = LinearLayout(context)
+  private val top = FrameLayout(context)
+  private val body = FrameLayout(context)
+
+  private var data: KbLoad = KbLoad.Missing
+  private var business: KbBusiness? = null
+  private var layer = Layer.LETTERS
+  private var shift = Shift.OFF
+  private var lastShiftTap = 0L
+  private var lastSpaceAt = 0L
+  private var mode = Mode.KEYS
+  private var tab = Tab.TEMPLATES
+  /** The template folder picked above the templates; null for all of them. */
+  private var folder: String? = null
+  private val query = StringBuilder()
+
+  /** A template waiting for a first name, and what's been typed for it so far. */
+  private var asking: KbTemplate? = null
+  private val name = StringBuilder()
+  private var note: String? = null
+  private val hideNote = Runnable {
+    note = null
+    drawBody()
+  }
+
+  private val letterKeys = ArrayList<Pair<TextView, Char>>()
+  private var shiftKey: TextView? = null
+  private var repeating: Runnable? = null
+
+  init {
+    root.orientation = LinearLayout.VERTICAL
+    root.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(TOP)))
+    root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(BODY)))
+    // Clear of the navigation bar where the system draws the keyboard behind it (Android 15's edge to edge).
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      root.setOnApplyWindowInsetsListener { view, insets ->
+        val bottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+        view.setPadding(0, 0, 0, bottom)
+        insets
+      }
+    }
+  }
+
+  // ---------- opening and closing ----------
+
+  fun open(loaded: KbLoad, shown: KbBusiness?) {
+    palette = Palette(isDark())
+    landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    top.layoutParams = top.layoutParams.apply { height = dp(if (landscape) TOP_LANDSCAPE else TOP) }
+    body.layoutParams = body.layoutParams.apply { height = dp(if (landscape) BODY_LANDSCAPE else BODY) }
+    data = loaded
+    business = shown
+    layer = Layer.LETTERS
+    asking = null
+    name.setLength(0)
+    query.setLength(0)
+    folder = null
+    note = null
+    handler.removeCallbacks(hideNote)
+    // The templates and links first, like a GIF keyboard. With nothing to show (nobody signed in) it opens on the
+    // letters, so it types straight away; the button at the top right says why the rest is missing.
+    if (loaded is KbLoad.Ready && shown != null) {
+      tab = startTab()
+      mode = Mode.CONTENT
+    } else {
+      mode = Mode.KEYS
+    }
+    shift = if (host.wantsCapital()) Shift.ONCE else Shift.OFF
+    root.setBackgroundColor(palette.tray)
+    drawTop()
+    drawBody()
+  }
+
+  fun close() {
+    stopRepeat()
+    handler.removeCallbacks(hideNote)
+    asking = null
+    name.setLength(0)
+    query.setLength(0)
+  }
+
+  private val words: KbWords?
+    get() = (data as? KbLoad.Ready)?.words
+
+  private fun word(key: String, fallback: String) = words?.get(key, fallback) ?: fallback
+
+  private fun redraw() {
+    drawTop()
+    drawBody()
+  }
+
+  // ---------- what's below the bar ----------
+
+  /** Where it opens: the tab last used, unless that one is empty and another isn't. */
+  private fun startTab(): Tab {
+    val saved = Tab.entries.firstOrNull { it.key == KeyboardStore.tab(context) } ?: Tab.TEMPLATES
+    if (!isEmpty(saved)) return saved
+    return Tab.entries.firstOrNull { !isEmpty(it) } ?: saved
+  }
+
+  private fun isEmpty(t: Tab): Boolean =
+    if (t == Tab.TEMPLATES) business?.templates.isNullOrEmpty() else linksFor(t).isEmpty()
+
+  /** Booking pages under Calendars, forms (and surveys and quizzes) under Forms, the review link and website under Links. */
+  private fun linksFor(t: Tab): List<KbLink> {
+    val all = business?.links.orEmpty()
+    return when (t) {
+      Tab.TEMPLATES -> emptyList()
+      Tab.CALENDARS -> all.filter { it.kind == "booking" }
+      Tab.FORMS -> all.filter { it.kind == "form" }
+      Tab.LINKS -> all.filter { it.kind != "booking" && it.kind != "form" }
+    }
+  }
+
+  /** The template folders, A to Z, for the chips above the templates. */
+  private fun folders(): List<String> =
+    business?.templates.orEmpty().mapNotNull { it.folder }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+
+  private fun showTab(next: Tab) {
+    tab = next
+    mode = Mode.CONTENT
+    KeyboardStore.saveTab(context, next.key)
+    redraw()
+  }
+
+  private fun showKeys() {
+    mode = Mode.KEYS
+    layer = Layer.LETTERS
+    shift = if (host.wantsCapital()) Shift.ONCE else Shift.OFF
+    redraw()
+  }
+
+  private fun showContent() {
+    mode = Mode.CONTENT
+    redraw()
+  }
+
+  private fun startSearch() {
+    if (data !is KbLoad.Ready || business == null) {
+      showContent()
+      return
+    }
+    query.setLength(0)
+    layer = Layer.LETTERS
+    shift = Shift.OFF
+    mode = Mode.SEARCH
+    redraw()
+  }
+
+  private fun cancelSearch() {
+    query.setLength(0)
+    mode = Mode.CONTENT
+    redraw()
+  }
+
+  /** Templates and links with every word typed in them, those named that way first. Case and accents don't matter. */
+  private fun results(): List<Hit> {
+    val wanted = fold(query.toString()).split(' ').filter { it.isNotEmpty() }
+    val current = business
+    if (wanted.isEmpty() || current == null) return emptyList()
+    fun has(text: String): Boolean {
+      val folded = fold(text)
+      return wanted.all { folded.contains(it) }
+    }
+    val named = ArrayList<Hit>()
+    val rest = ArrayList<Hit>()
+    for (t in current.templates) {
+      if (has(t.name)) named.add(Hit.Template(t))
+      else if (has("${t.name} ${t.folder ?: ""} ${t.preview}")) rest.add(Hit.Template(t))
+    }
+    for (l in current.links) {
+      if (has(l.name)) named.add(Hit.Link(l))
+      else if (has("${l.name} ${l.detail} ${l.url}")) rest.add(Hit.Link(l))
+    }
+    return (named + rest).take(30)
+  }
+
+  private fun fold(text: String): String =
+    java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+      .replace(Regex("\\p{Mn}+"), "")
+      .lowercase()
+
+  // ---------- the bar on top ----------
+
+  private fun drawTop() {
+    top.removeAllViews()
+    top.setBackgroundColor(palette.bar)
+    val row = LinearLayout(context).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      val v = if (landscape) dp(5) else dp(8)
+      setPadding(dp(8), v, dp(8), v)
+    }
+    top.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    when {
+      asking != null -> {
+        // A template's first name: typed with the letters below.
+        val box = whiteBox()
+        box.addView(TextView(context).apply {
+          text = word("askName", Own.askName)
+          textSize = 12f
+          typeface = Typeface.DEFAULT_BOLD
+          setTextColor(palette.accent)
+          setSingleLine()
+          setPadding(0, 0, dp(8), 0)
+        })
+        box.addView(TextView(context).apply {
+          text = name.toString()
+          textSize = 16f
+          setTextColor(palette.ink)
+          setSingleLine()
+          ellipsize = TextUtils.TruncateAt.START
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+          weight = 0f
+        })
+        box.addView(caret())
+        row.addView(box, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        row.addView(barButton(word("skip", Own.skip), filled = false) { finishAsking(skip = true) })
+        row.addView(barButton(word("add", Own.add), filled = true) { finishAsking(skip = false) })
+      }
+      mode == Mode.SEARCH -> {
+        val box = whiteBox()
+        box.addView(icon(R.drawable.hfos_kb_search, palette.placeholder, 18), LinearLayout.LayoutParams(dp(18), dp(18))
+          .apply { setMargins(0, 0, dp(8), 0) })
+        if (query.isEmpty()) {
+          box.addView(caret())
+          box.addView(TextView(context).apply {
+            text = word("search", Own.search)
+            textSize = 16f
+            setTextColor(palette.placeholder)
+            setSingleLine()
+            ellipsize = TextUtils.TruncateAt.END
+          })
+        } else {
+          box.addView(TextView(context).apply {
+            text = query.toString()
+            textSize = 16f
+            setTextColor(palette.ink)
+            setSingleLine()
+            ellipsize = TextUtils.TruncateAt.START
+          })
+          box.addView(caret())
+        }
+        row.addView(box, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        row.addView(barButton(word("cancel", Own.cancel), filled = false) { cancelSearch() })
+      }
+      else -> {
+        val ready = data as? KbLoad.Ready
+        val current = business
+        if (ready != null && ready.businesses.size > 1 && current != null) {
+          val on = mode == Mode.BUSINESSES
+          val pill = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(9), 0, dp(6), 0)
+            background = rounded(if (on) palette.onBar else palette.field, 11f)
+            contentDescription = "${word("switchBusiness", Own.switchBusiness)}: ${current.name}"
+            addView(TextView(context).apply {
+              text = initials(current.name)
+              textSize = 13f
+              typeface = Typeface.DEFAULT_BOLD
+              setTextColor(if (on) palette.accent else palette.onBar)
+            })
+            addView(icon(R.drawable.hfos_kb_chevron, if (on) palette.accent else palette.onBar, 14), LinearLayout.LayoutParams(dp(14), dp(14)))
+            setOnClickListener {
+              it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+              mode = if (mode == Mode.BUSINESSES) Mode.CONTENT else Mode.BUSINESSES
+              redraw()
+            }
+          }
+          row.addView(pill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            .apply { setMargins(0, 0, dp(8), 0) })
+        }
+        val field = LinearLayout(context).apply {
+          orientation = LinearLayout.HORIZONTAL
+          gravity = Gravity.CENTER_VERTICAL
+          setPadding(dp(11), 0, dp(11), 0)
+          background = rounded(palette.field, 11f)
+          contentDescription = word("search", Own.search)
+          addView(icon(R.drawable.hfos_kb_search, palette.onBar2, 18), LinearLayout.LayoutParams(dp(18), dp(18))
+            .apply { setMargins(0, 0, dp(8), 0) })
+          addView(TextView(context).apply {
+            text = word("search", Own.search)
+            textSize = 16f
+            setTextColor(palette.onBar2)
+            setSingleLine()
+            ellipsize = TextUtils.TruncateAt.END
+          })
+          setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            startSearch()
+          }
+        }
+        row.addView(field, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        // The button at the top right: the letters from the templates and links, and back.
+        val toLetters = mode != Mode.KEYS
+        val swap = FrameLayout(context).apply {
+          contentDescription = if (toLetters) word("toLetters", Own.toLetters) else word("toContent", Own.toContent)
+          val image = if (toLetters) icon(R.drawable.hfos_kb_keyboard, palette.onBar, 26)
+          else ImageView(context).apply {
+            setImageResource(R.drawable.hfos_kb_mark)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+          }
+          addView(image, FrameLayout.LayoutParams(dp(if (toLetters) 26 else 25), dp(if (toLetters) 26 else 25), Gravity.CENTER))
+          setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            if (toLetters) showKeys() else showContent()
+          }
+        }
+        row.addView(swap, LinearLayout.LayoutParams(dp(46), ViewGroup.LayoutParams.MATCH_PARENT).apply {
+          setMargins(dp(8), 0, 0, 0)
+        })
+      }
+    }
+  }
+
+  private fun whiteBox() = LinearLayout(context).apply {
+    orientation = LinearLayout.HORIZONTAL
+    gravity = Gravity.CENTER_VERTICAL
+    setPadding(dp(12), 0, dp(12), 0)
+    background = rounded(0xFFFFFFFF.toInt(), 11f)
+  }
+
+  private fun caret() = View(context).apply {
+    background = rounded(palette.accent, 1f)
+    layoutParams = LinearLayout.LayoutParams(dp(2), dp(20)).apply { setMargins(dp(1), 0, dp(1), 0) }
+  }
+
+  private fun barButton(label: String, filled: Boolean, press: () -> Unit): TextView = TextView(context).apply {
+    text = label
+    textSize = 15f
+    typeface = Typeface.DEFAULT_BOLD
+    gravity = Gravity.CENTER
+    setSingleLine()
+    setTextColor(if (filled) palette.accent else palette.onBar)
+    background = if (filled) rounded(0xFFFFFFFF.toInt(), 11f) else null
+    setPadding(dp(11), 0, dp(11), 0)
+    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
+      .apply { setMargins(dp(8), 0, 0, 0) }
+    contentDescription = label
+    setOnClickListener {
+      it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+      press()
+    }
+  }
+
+  /** "Lone Star HVAC" → "LS". */
+  private fun initials(name: String): String =
+    name.split(' ').filter { it.isNotEmpty() }.take(2).map { it.first() }.joinToString("").uppercase().ifEmpty { "•" }
+
+  // ---------- the panel below ----------
+
+  private fun drawBody() {
+    body.removeAllViews()
+    strip = null
+    val panel = when {
+      asking != null -> keys()
+      mode == Mode.KEYS -> keys()
+      mode == Mode.CONTENT -> content()
+      mode == Mode.SEARCH -> search()
+      else -> businessList()
+    }
+    body.addView(panel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    note?.let { shown ->
+      val above = if (mode == Mode.CONTENT && asking == null) tabHeight() + dp(6) else dp(6)
+      body.addView(TextView(context).apply {
+        text = shown
+        textSize = 13.5f
+        setTextColor(palette.warning)
+        maxLines = 2
+        ellipsize = TextUtils.TruncateAt.END
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+        background = rounded(palette.warningSoft, 10f)
+        elevation = dp(3).toFloat()
+        setOnClickListener { hideNote.run() }
+      }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
+        .apply { setMargins(dp(8), 0, dp(8), above) })
+    }
+  }
+
+  private fun tabHeight() = dp(if (landscape) 40 else 48)
+
+  private fun columns() = if (landscape) 3 else 2
+
+  // ---------- the templates and links ----------
+
+  private fun content(): View {
+    val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    val list: View = unavailable()?.let { message(it) } ?: if (tab == Tab.TEMPLATES) templates() else links()
+    column.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+    column.addView(tabBar(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, tabHeight()))
+    return column
+  }
+
+  private fun tabBar(): View {
+    val bar = LinearLayout(context).apply {
+      orientation = LinearLayout.HORIZONTAL
+      setPadding(dp(4), 0, dp(4), 0)
+    }
+    val wrap = LinearLayout(context).apply {
+      orientation = LinearLayout.VERTICAL
+      addView(View(context).apply { setBackgroundColor(palette.divider) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
+      addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+    }
+    // The next keyboard: a tap goes back to the one used before, a long press shows the phone's picker.
+    bar.addView(FrameLayout(context).apply {
+      contentDescription = "Next keyboard"
+      addView(icon(R.drawable.hfos_kb_globe, palette.text2, 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+      setOnClickListener { host.nextKeyboard() }
+      setOnLongClickListener {
+        host.pickKeyboard()
+        true
+      }
+    }, LinearLayout.LayoutParams(dp(44), ViewGroup.LayoutParams.MATCH_PARENT))
+    for (t in Tab.entries) {
+      val on = t == tab
+      val color = if (on) palette.accentText else palette.text2
+      val label = when (t) {
+        Tab.TEMPLATES -> word("templates", Own.templates)
+        Tab.CALENDARS -> word("calendars", Own.calendars)
+        Tab.FORMS -> word("forms", Own.forms)
+        Tab.LINKS -> word("links", Own.links)
+      }
+      val drawable = when (t) {
+        Tab.TEMPLATES -> R.drawable.hfos_kb_templates
+        Tab.CALENDARS -> R.drawable.hfos_kb_calendar
+        Tab.FORMS -> R.drawable.hfos_kb_forms
+        Tab.LINKS -> R.drawable.hfos_kb_links
+      }
+      bar.addView(LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        contentDescription = label
+        isSelected = on
+        val size = if (landscape) 18 else 21
+        addView(icon(drawable, color, size), LinearLayout.LayoutParams(dp(size), dp(size)))
+        addView(TextView(context).apply {
+          text = label
+          textSize = if (landscape) 9.5f else 10.5f
+          typeface = Typeface.DEFAULT_BOLD
+          setTextColor(color)
+          setSingleLine()
+          gravity = Gravity.CENTER
+        })
+        setOnClickListener {
+          it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+          showTab(t)
+        }
+      }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+    }
+    // Delete: once on the touch, then again and again while it's held.
+    bar.addView(FrameLayout(context).apply {
+      contentDescription = "Delete"
+      val face = FrameLayout(context)
+      face.addView(icon(R.drawable.hfos_kb_delete, palette.text, 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+      addView(face, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+        setMargins(dp(4), dp(6), dp(4), dp(6))
+      })
+      setOnClickListener { deleteBackward() }
+      setOnTouchListener { view, event ->
+        when (event.actionMasked) {
+          MotionEvent.ACTION_DOWN -> {
+            face.background = rounded(palette.keyDown, 8f)
+            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            deleteBackward()
+            startRepeat { deleteBackward() }
+          }
+          MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            face.background = null
+            stopRepeat()
+          }
+        }
+        true
+      }
+    }, LinearLayout.LayoutParams(dp(56), ViewGroup.LayoutParams.MATCH_PARENT))
+    return wrap
+  }
+
+  private fun templates(): View {
+    val all = business?.templates.orEmpty()
+    if (all.isEmpty()) return message(word("noTemplates", Own.noTemplates))
+    val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    val folders = folders()
+    if (folders.isNotEmpty()) {
+      val chips = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(8), 0, dp(8), 0)
+      }
+      chips.addView(folderChip(word("all", Own.all), folder == null) { pickFolder(null) })
+      folders.forEach { f -> chips.addView(folderChip(f, folder == f) { pickFolder(f) }) }
+      column.addView(HorizontalScrollView(context).apply {
+        isHorizontalScrollBarEnabled = false
+        addView(chips, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+      }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(if (landscape) 34 else 40)))
+    }
+    val shown = folder?.let { f -> all.filter { it.folder == f } } ?: all
+    column.addView(grid(shown.map { t -> templateCard(t, null) }, padTop = folders.isEmpty()),
+      LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+    return column
+  }
+
+  private fun pickFolder(next: String?) {
+    folder = next
+    drawBody()
+  }
+
+  private fun links(): View {
+    val links = linksFor(tab)
+    if (links.isEmpty()) {
+      return message(when (tab) {
+        Tab.CALENDARS -> word("noBooking", Own.noBooking)
+        Tab.FORMS -> word("noForms", Own.noForms)
+        else -> word("noLinks", Own.noLinks)
+      })
+    }
+    return grid(links.map { l -> linkCard(l, null) }, padTop = true)
+  }
+
+  /** Cards two to a row (three in landscape), scrolling. */
+  private fun grid(cards: List<View>, padTop: Boolean): View {
+    val column = LinearLayout(context).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(dp(5), if (padTop) dp(5) else 0, dp(5), dp(5))
+    }
+    cards.chunked(columns()).forEach { rowCards ->
+      val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+      rowCards.forEach { card ->
+        val height = card.layoutParams?.height ?: ViewGroup.LayoutParams.WRAP_CONTENT
+        row.addView(card, LinearLayout.LayoutParams(0, height, 1f).apply {
+          setMargins(dp(3), dp(3), dp(3), dp(3))
+        })
+      }
+      repeat(columns() - rowCards.size) {
+        row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
+      }
+      column.addView(row)
+    }
+    return ScrollView(context).apply {
+      isVerticalScrollBarEnabled = true
+      addView(column, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+  }
+
+  private fun folderChip(label: String, on: Boolean, press: () -> Unit): TextView = TextView(context).apply {
+    text = label
+    textSize = 13.5f
+    typeface = Typeface.DEFAULT_BOLD
+    gravity = Gravity.CENTER
+    setSingleLine()
+    setTextColor(if (on) palette.onAccent else palette.text)
+    background = if (on) rounded(palette.accent, 14f) else lifted(palette.key, 14f)
+    setPadding(dp(13), 0, dp(13), 0)
+    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(28))
+      .apply { setMargins(0, 0, dp(6), 0) }
+    contentDescription = label
+    isSelected = on
+    setOnClickListener {
+      it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+      press()
+    }
+  }
+
+  /** A card a template or link goes in with; darker while pressed, so a tap is felt. */
+  private fun card(width: Int?, height: Int, press: () -> Unit): LinearLayout = LinearLayout(context).apply {
+    background = StateListDrawable().apply {
+      addState(intArrayOf(android.R.attr.state_pressed), lifted(palette.keyDown, 12f))
+      addState(intArrayOf(), lifted(palette.key, 12f))
+    }
+    minimumHeight = dp(height)
+    layoutParams = LinearLayout.LayoutParams(width?.let { dp(it) } ?: ViewGroup.LayoutParams.MATCH_PARENT, dp(height))
+    setOnClickListener {
+      it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+      press()
+    }
+  }
+
+  private fun templateCard(t: KbTemplate, width: Int?): View = card(width, 66) { useTemplate(t) }.apply {
+    orientation = LinearLayout.VERTICAL
+    setPadding(dp(11), dp(7), dp(9), dp(7))
+    val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+    head.addView(TextView(context).apply {
+      text = t.name
+      textSize = 14.5f
+      typeface = Typeface.DEFAULT_BOLD
+      setTextColor(palette.text)
+      setSingleLine()
+      ellipsize = TextUtils.TruncateAt.END
+    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    val badge = when {
+      t.asks -> R.drawable.hfos_kb_person
+      t.channel == "email" -> R.drawable.hfos_kb_mail
+      else -> null
+    }
+    if (badge != null) {
+      head.addView(icon(badge, palette.accentText, 14), LinearLayout.LayoutParams(dp(14), dp(14)).apply {
+        setMargins(dp(4), dp(2), 0, 0)
+      })
+    }
+    addView(head)
+    addView(TextView(context).apply {
+      text = t.preview
+      textSize = 12.5f
+      setTextColor(palette.text2)
+      maxLines = 2
+      ellipsize = TextUtils.TruncateAt.END
+    })
+    contentDescription = listOfNotNull(
+      t.name,
+      if (t.asks) word("asksName", Own.asksName) else null,
+      if (t.channel == "email") word("email", Own.email) else null,
+      t.preview,
+    ).joinToString(". ")
+  }
+
+  private fun linkCard(l: KbLink, width: Int?): View = card(width, 56) { typeLink(l.url) }.apply {
+    orientation = LinearLayout.HORIZONTAL
+    gravity = Gravity.CENTER_VERTICAL
+    setPadding(dp(10), 0, dp(10), 0)
+    val drawable = when (l.kind) {
+      "booking" -> R.drawable.hfos_kb_calendar
+      "form" -> R.drawable.hfos_kb_forms
+      "review" -> R.drawable.hfos_kb_star
+      "website" -> R.drawable.hfos_kb_globe
+      else -> R.drawable.hfos_kb_links
+    }
+    addView(FrameLayout(context).apply {
+      background = rounded(palette.accentSoft, 9f)
+      addView(icon(drawable, palette.accentText, 18), FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
+    }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { setMargins(0, 0, dp(10), 0) })
+    // A form says what it is (Form, Survey, Quiz); anything else shows its address, without the https://.
+    val detail = if (l.kind == "form") l.detail else l.url.replace(Regex("^(?i)(https?://)?(www\\.)?"), "")
+    addView(LinearLayout(context).apply {
+      orientation = LinearLayout.VERTICAL
+      addView(TextView(context).apply {
+        text = l.name
+        textSize = 14.5f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(palette.text)
+        setSingleLine()
+        ellipsize = TextUtils.TruncateAt.END
+      })
+      addView(TextView(context).apply {
+        text = detail
+        textSize = 12.5f
+        setTextColor(palette.text2)
+        setSingleLine()
+        ellipsize = TextUtils.TruncateAt.MIDDLE
+      })
+    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    contentDescription = "${l.name}. $detail"
+  }
+
+  // ---------- search ----------
+
+  /** The results above the keys while searching, redrawn as each letter is typed (the keys stay put). */
+  private var strip: FrameLayout? = null
+
+  private fun search(): View {
+    val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    val holder = FrameLayout(context)
+    strip = holder
+    drawStrip()
+    column.addView(holder, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(if (landscape) 58 else 72)))
+    column.addView(keys(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+    return column
+  }
+
+  private fun drawStrip() {
+    val holder = strip ?: return
+    holder.removeAllViews()
+    val hits = results()
+    val shown: View = when {
+      query.isBlank() -> hint(word("searchHint", Own.searchHint))
+      hits.isEmpty() -> hint(word("noMatches", Own.noMatches))
+      else -> {
+        val row = LinearLayout(context).apply {
+          orientation = LinearLayout.HORIZONTAL
+          gravity = Gravity.CENTER_VERTICAL
+          setPadding(dp(5), 0, dp(5), 0)
+        }
+        hits.forEach { hit ->
+          val card = when (hit) {
+            is Hit.Template -> templateCard(hit.template, 200)
+            is Hit.Link -> linkCard(hit.link, 200)
+          }
+          row.addView(card, (card.layoutParams as LinearLayout.LayoutParams).apply { setMargins(dp(3), 0, dp(3), 0) })
+        }
+        HorizontalScrollView(context).apply {
+          isHorizontalScrollBarEnabled = false
+          addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+      }
+    }
+    holder.addView(shown, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+  }
+
+  private fun hint(text: String): View = TextView(context).apply {
+    this.text = text
+    textSize = 14f
+    setTextColor(palette.text2)
+    gravity = Gravity.CENTER
+    maxLines = 2
+    setPadding(dp(16), 0, dp(16), 0)
+  }
+
+  // ---------- the keys ----------
+
+  private fun keys(): View {
+    letterKeys.clear()
+    shiftKey = null
+    val column = LinearLayout(context).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(dp(3), dp(4), dp(3), dp(4))
+    }
+    val rows = when (layer) {
+      Layer.LETTERS -> LETTER_ROWS
+      Layer.NUMBERS -> NUMBER_ROWS
+      Layer.SYMBOLS -> SYMBOL_ROWS
+    }
+    // Row 1: ten keys.
+    column.addView(row().apply { rows[0].forEach { addView(charKey(it), weight(1f)) } }, rowParams())
+    // Row 2: nine letters inset by half a key, or ten numbers and symbols.
+    column.addView(row().apply {
+      if (layer == Layer.LETTERS) addView(View(context), weight(0.5f))
+      rows[1].forEach { addView(charKey(it), weight(1f)) }
+      if (layer == Layer.LETTERS) addView(View(context), weight(0.5f))
+    }, rowParams())
+    // Row 3: shift (or the other symbols), the rest, delete.
+    column.addView(row().apply {
+      when (layer) {
+        Layer.LETTERS -> addView(shiftKeyView(), weight(1.5f))
+        Layer.NUMBERS -> addView(specialKey("#+=") { switchLayer(Layer.SYMBOLS) }, weight(1.5f))
+        Layer.SYMBOLS -> addView(specialKey("123") { switchLayer(Layer.NUMBERS) }, weight(1.5f))
+      }
+      val wide = if (layer == Layer.LETTERS) 1f else 1.4f
+      rows[2].forEach { addView(charKey(it), weight(wide)) }
+      addView(specialKey("⌫", repeat = true) { deleteBackward() }.apply { contentDescription = "Delete" }, weight(1.5f))
+    }, rowParams())
+    // Row 4: letters or numbers, the next keyboard, space, return.
+    column.addView(row().apply {
+      if (layer == Layer.LETTERS) addView(specialKey("123") { switchLayer(Layer.NUMBERS) }, weight(1.5f))
+      else addView(specialKey(word("letters", Own.letters)) { switchLayer(Layer.LETTERS) }, weight(1.5f))
+      addView(
+        specialKey("🌐", onLong = { host.pickKeyboard() }) { host.nextKeyboard() }
+          .apply { contentDescription = "Next keyboard" },
+        weight(1.2f),
+      )
+      addView(charKey(' ', label = Own.space), weight(5f))
+      addView(enterKey(), weight(2.3f))
+    }, rowParams())
+    updateCase()
+    return column
+  }
+
+  /** Add for a first name (in the brand blue), Done for a search, else what the field wants. */
+  private fun enterKey(): View {
+    val label = when {
+      asking != null -> word("add", Own.add)
+      mode == Mode.SEARCH -> word("done", Own.done)
+      else -> host.enterLabel()
+    }
+    if (asking == null) return specialKey(label) { enter() }
+    val face = key(label, special = true, repeat = false, onLong = null) { enter() }
+    face.background = rounded(palette.accent, 7f)
+    face.setTextColor(palette.onAccent)
+    return wrap(face)
+  }
+
+  private fun row() = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+
+  private fun rowParams() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+
+  private fun weight(w: Float) = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, w)
+
+  private fun charKey(c: Char, label: String? = null): View {
+    val view = key(label ?: c.toString(), special = false, repeat = false, onLong = null) { typeChar(c) }
+    if (label != null) {
+      view.textSize = 14f
+      view.setTextColor(palette.text2)
+    }
+    if (c.isLetter()) letterKeys.add(view to c)
+    return wrap(view)
+  }
+
+  private fun specialKey(
+    label: String,
+    repeat: Boolean = false,
+    onLong: (() -> Unit)? = null,
+    press: () -> Unit,
+  ): View = wrap(key(label, special = true, repeat = repeat, onLong = onLong, press = press))
+
+  private fun shiftKeyView(): View {
+    val view = key("⇧", special = true, repeat = false, onLong = null) { tapShift() }
+    view.contentDescription = "Shift"
+    shiftKey = view
+    return wrap(view)
+  }
+
+  /** The key's face inside a cell that takes the touches in the gaps around it too. */
+  private fun wrap(face: TextView): View = FrameLayout(context).apply {
+    setPadding(dp(3), dp(4), dp(3), dp(4))
+    addView(face, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    setOnTouchListener { _, event -> face.dispatchTouchEvent(event) }
+  }
+
+  private fun key(
+    label: String,
+    special: Boolean,
+    repeat: Boolean,
+    onLong: (() -> Unit)?,
+    press: () -> Unit,
+  ): TextView {
+    val up = if (special) palette.special else palette.key
+    val down = if (special) palette.specialDown else palette.keyDown
+    return TextView(context).apply {
+      text = label
+      textSize = if (label.length > 2) 15f else 21f
+      gravity = Gravity.CENTER
+      setTextColor(palette.text)
+      setSingleLine()
+      background = rounded(up, 7f)
+      contentDescription = label
+      // TalkBack's double tap clicks; fingers use the touches below.
+      setOnClickListener { press() }
+      var longFired = false
+      val longPress = Runnable {
+        longFired = true
+        onLong?.invoke()
+      }
+      setOnTouchListener { view, event ->
+        when (event.actionMasked) {
+          MotionEvent.ACTION_DOWN -> {
+            background = rounded(down, 7f)
+            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            longFired = false
+            if (repeat) {
+              press()
+              startRepeat(press)
+            } else if (onLong != null) {
+              handler.postDelayed(longPress, 450)
+            }
+          }
+          MotionEvent.ACTION_UP -> {
+            background = rounded(up, 7f)
+            handler.removeCallbacks(longPress)
+            if (repeat) stopRepeat() else if (!longFired) press()
+          }
+          MotionEvent.ACTION_CANCEL -> {
+            background = rounded(up, 7f)
+            handler.removeCallbacks(longPress)
+            stopRepeat()
+          }
+        }
+        true
+      }
+    }
+  }
+
+  private fun startRepeat(press: () -> Unit) {
+    stopRepeat()
+    val again = object : Runnable {
+      override fun run() {
+        press()
+        handler.postDelayed(this, 60)
+      }
+    }
+    repeating = again
+    handler.postDelayed(again, 400)
+  }
+
+  private fun stopRepeat() {
+    repeating?.let { handler.removeCallbacks(it) }
+    repeating = null
+  }
+
+  private fun switchLayer(next: Layer) {
+    layer = next
+    drawBody()
+  }
+
+  private fun tapShift() {
+    val now = SystemClock.uptimeMillis()
+    shift = when (shift) {
+      Shift.OFF -> Shift.ONCE
+      Shift.ONCE -> if (now - lastShiftTap < 350) Shift.LOCK else Shift.OFF
+      Shift.LOCK -> Shift.OFF
+    }
+    lastShiftTap = now
+    updateCase()
+  }
+
+  private fun updateCase() {
+    val upper = shift != Shift.OFF
+    for ((view, c) in letterKeys) view.text = if (upper) c.uppercaseChar().toString() else c.toString()
+    shiftKey?.apply {
+      text = if (shift == Shift.LOCK) "⇪" else "⇧"
+      setTextColor(if (shift == Shift.OFF) palette.text else palette.accent)
+    }
+  }
+
+  /** After anything but a letter: a capital where the field wants one, unless caps lock is on. */
+  private fun autoCapital() {
+    if (shift == Shift.LOCK || asking != null || mode == Mode.SEARCH) return
+    shift = if (host.wantsCapital()) Shift.ONCE else Shift.OFF
+    updateCase()
+  }
+
+  // ---------- typing ----------
+
+  private fun typeChar(c: Char) {
+    // A first name, or a search: the letters type into the bar, not the app.
+    if (asking != null || mode == Mode.SEARCH) {
+      val typed = if (c.isLetter() && shift != Shift.OFF) c.uppercaseChar() else c
+      if (asking != null) {
+        if (name.length < 40) name.append(typed)
+      } else if (query.length < 40) {
+        query.append(typed)
+      }
+      if (shift == Shift.ONCE) shift = Shift.OFF
+      updateCase()
+      drawTop()
+      if (asking == null) drawStrip()
+      return
+    }
+    if (c == ' ') {
+      val now = SystemClock.uptimeMillis()
+      val before = host.before(2)
+      // Two spaces after a word end the sentence, as on the phone's own keyboard.
+      if (now - lastSpaceAt < 800 && before.length == 2 && before[0].isLetterOrDigit() && before[1] == ' ') {
+        host.deleteBackward()
+        host.type(". ")
+        lastSpaceAt = 0
+      } else {
+        host.type(" ")
+        lastSpaceAt = now
+      }
+      autoCapital()
+      return
+    }
+    lastSpaceAt = 0
+    if (c.isLetter()) {
+      host.type(if (shift != Shift.OFF) c.uppercaseChar().toString() else c.toString())
+      if (shift == Shift.ONCE) {
+        shift = Shift.OFF
+        updateCase()
+      }
+    } else {
+      host.type(c.toString())
+      // A sentence's end goes back to the letters, as the phone's own keyboard does.
+      if (layer != Layer.LETTERS && (c == '.' || c == '?' || c == '!' || c == '\'')) switchLayer(Layer.LETTERS)
+      autoCapital()
+    }
+  }
+
+  private fun deleteBackward() {
+    if (asking != null) {
+      if (name.isNotEmpty()) name.setLength(name.length - 1)
+      drawTop()
+      return
+    }
+    if (mode == Mode.SEARCH) {
+      if (query.isNotEmpty()) query.setLength(query.length - 1)
+      drawTop()
+      drawStrip()
+      return
+    }
+    host.deleteBackward()
+    autoCapital()
+  }
+
+  private fun enter() {
+    if (asking != null) {
+      finishAsking(skip = false)
+      return
+    }
+    if (mode == Mode.SEARCH) {
+      cancelSearch()
+      return
+    }
+    host.enter()
+    autoCapital()
+  }
+
+  // ---------- templates and links ----------
+
+  private fun message(text: String): View = TextView(context).apply {
+    this.text = text
+    textSize = 15f
+    setTextColor(palette.text2)
+    gravity = Gravity.CENTER
+    setPadding(dp(24), dp(16), dp(24), dp(16))
+  }
+
+  /** The panel's words when there's nothing to list: no copy yet, or a newer one. */
+  private fun unavailable(): String? = when (data) {
+    is KbLoad.Missing -> Own.missing
+    is KbLoad.Newer -> Own.newer
+    is KbLoad.Ready -> if (business == null) Own.missing else null
+  }
+
+  private fun businessList(): View {
+    val ready = data as? KbLoad.Ready ?: return message(Own.missing)
+    val column = LinearLayout(context).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(dp(8), dp(5), dp(8), dp(8))
+    }
+    ready.businesses.forEach { b ->
+      column.addView(card(null, 46) {
+        KeyboardStore.pick(context, ready, b.id)
+        business = b
+        folder = null
+        mode = Mode.CONTENT
+        redraw()
+      }.apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(14), 0, dp(14), 0)
+        addView(TextView(context).apply {
+          text = if (b.id == business?.id) "✓  ${b.name}" else b.name
+          textSize = 15f
+          typeface = Typeface.DEFAULT_BOLD
+          setTextColor(palette.text)
+          setSingleLine()
+          ellipsize = TextUtils.TruncateAt.END
+        })
+        contentDescription = b.name
+        (layoutParams as LinearLayout.LayoutParams).setMargins(0, dp(3), 0, dp(3))
+      })
+    }
+    return ScrollView(context).apply {
+      addView(column, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+  }
+
+  /** After a search result goes in, back to the templates and links; anywhere else it stays, as a GIF keyboard does. */
+  private fun leaveSearch() {
+    if (mode == Mode.SEARCH) {
+      query.setLength(0)
+      mode = Mode.CONTENT
+    }
+  }
+
+  private fun useTemplate(template: KbTemplate) {
+    leaveSearch()
+    if (template.asks) {
+      asking = template
+      name.setLength(0)
+      // A name starts with a capital.
+      shift = Shift.ONCE
+      layer = Layer.LETTERS
+      redraw()
+      return
+    }
+    typeTemplate(template, "")
+  }
+
+  private fun finishAsking(skip: Boolean) {
+    val template = asking ?: return
+    val typed = if (skip) "" else name.toString()
+    asking = null
+    name.setLength(0)
+    typeTemplate(template, typed)
+  }
+
+  private fun typeTemplate(template: KbTemplate, firstName: String) {
+    host.type(template.fill(firstName))
+    layer = Layer.LETTERS
+    note = template.note
+    handler.removeCallbacks(hideNote)
+    if (note != null) handler.postDelayed(hideNote, 6000)
+    shift = if (host.wantsCapital()) Shift.ONCE else Shift.OFF
+    redraw()
+  }
+
+  /** A link goes in with a space before it when it follows a word. */
+  private fun typeLink(url: String) {
+    leaveSearch()
+    val before = host.before(1)
+    host.type(if (before.isNotEmpty() && !before[0].isWhitespace()) " $url" else url)
+    autoCapital()
+    redraw()
+  }
+
+  // ---------- drawing helpers ----------
+
+  private fun dp(value: Int): Int = (value * density).toInt()
+
+  private fun isDark(): Boolean =
+    context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
+  private fun rounded(color: Int, radius: Float): GradientDrawable = GradientDrawable().apply {
+    setColor(color)
+    cornerRadius = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, radius, context.resources.displayMetrics)
+  }
+
+  /** A rounded face with a hairline shadow under it, as the keys have on the phone's own keyboard. */
+  private fun lifted(color: Int, radius: Float): Drawable =
+    LayerDrawable(arrayOf(rounded(palette.shadow, radius), rounded(color, radius))).apply {
+      setLayerInset(1, 0, 0, 0, dp(1).coerceAtLeast(1))
+    }
+
+  /** One of the keyboard's icons (res/drawable/hfos_kb_*.xml, white), in `color`. */
+  private fun icon(drawable: Int, color: Int, size: Int): ImageView = ImageView(context).apply {
+    setImageResource(drawable)
+    setColorFilter(color, PorterDuff.Mode.SRC_IN)
+    scaleType = ImageView.ScaleType.FIT_CENTER
+    layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+  }
+
+  private companion object {
+    /** The bar on top, and the panel below it: four rows of keys, or the templates and links in their place. */
+    const val TOP = 54
+    const val BODY = 236
+    const val TOP_LANDSCAPE = 46
+    const val BODY_LANDSCAPE = 168
+  }
+}

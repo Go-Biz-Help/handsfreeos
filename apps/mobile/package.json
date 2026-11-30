@@ -15,6 +15,7 @@
     "check:sqlcipher": "bash scripts/check-sqlcipher.sh"
   },
   "dependencies": {
+    "@bacons/apple-targets": "5.0.0",
     "@config-plugins/react-native-webrtc": "15.0.2",
     "@expo-google-fonts/hanken-grotesk": "0.4.3",
     "@expo-google-fonts/jetbrains-mono": "0.4.1",
@@ -72,6 +73,7 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
+    "react-native-android-widget": "0.26.0",
     "react-native-gesture-handler": "2.32.0",
     "react-native-reanimated": "4.5.1",
     "react-native-safe-area-context": "5.7.0",

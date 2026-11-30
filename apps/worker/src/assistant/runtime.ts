@@ -367,6 +367,12 @@ const PICTURES_GONE = (n: number) =>
 /** Said beside a question whose files the model can no longer read: like pictures, they aren't kept. */
 const FILES_GONE = (names: readonly string[]) =>
   `(${names.length === 1 ? `A file came with this: ${names[0]}. It isn’t` : `Files came with this: ${names.join(', ')}. They aren’t`} kept, so ask them to send ${names.length === 1 ? 'it' : 'them'} again if you need to read ${names.length === 1 ? 'it' : 'them'} again.)`;
+/**
+ * A tool that failed in an earlier answer, with why, said as that one time: a bare "failed" read as the tool being down,
+ * and the next answer said it couldn't pull up the list without asking again (30 Nov 2026).
+ */
+const FAILED_THEN = (tool: string, error: string | null | undefined) =>
+  `${tool}: failed that time${error ? ` (${error.length > 200 ? `${error.slice(0, 199)}…` : error})` : ''}, which doesn’t stop it working now`;
 /** Said with a question that is only pictures or files. */
 const PICTURES_ONLY = '(They sent only this, with no words.)';
 
@@ -409,8 +415,10 @@ export function modelMessages(
       }
       return;
     }
-    const notes = h.actions.map(
-      (a) => `${a.tool}: ${a.status}${a.result ? ` ${JSON.stringify(a.result)}` : ''}`,
+    const notes = h.actions.map((a) =>
+      a.status === 'failed'
+        ? FAILED_THEN(a.tool, a.error)
+        : `${a.tool}: ${a.status}${a.result ? ` ${JSON.stringify(a.result)}` : ''}`,
     );
     const text = [h.text, notes.length ? `(What I did: ${notes.join('; ')})` : '']
       .filter(Boolean)
