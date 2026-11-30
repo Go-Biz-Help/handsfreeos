@@ -8,7 +8,7 @@ import { setUpTexting, textFromCustomer } from './telephony';
  * deletes a customer from their page, finds them in Settings → Deleted bin from their old link, brings them back,
  * deletes two at once from Contacts and empties the bin; deletes conversations from the inbox, picked or open;
  * deletes a booking still to come, which is cancelled first with the customer told; and (20261027000800) deletes a
- * lead and a company from their pages and brings them back.
+ * lead and a company from their pages and brings them back, then deletes the lead from the Pipeline's side panel.
  */
 test('a customer deleted, found in the bin, brought back; two at once; the bin emptied', async ({
   page,
@@ -227,4 +227,15 @@ test('a lead and a company deleted from their pages, and brought back', async ({
   await abc.getByTestId('bin-restore').click();
   await expect(page.getByText('ABC Dental is back in Contacts.')).toBeVisible();
   await expect(bin).toContainText('The bin is empty');
+
+  // From the Pipeline's side panel too: its ⋯ menu opens above the panel, not hidden behind it.
+  await page.goto(`/app/w/${workspaceId}/pipeline`);
+  await page.locator('[data-testid^="lead-card-"]', { hasText: 'Roof replacement' }).click();
+  const panel = page.getByRole('dialog', { name: 'Lead' });
+  await expect(panel.getByTestId('lead-detail')).toBeVisible();
+  await panel.getByTestId('lead-menu').click();
+  await page.getByTestId('lead-delete').click();
+  await expect(page.getByRole('dialog', { name: /Delete this lead for good\?/ })).toBeVisible();
+  await page.getByTestId('delete-confirm').click();
+  await expect(page.getByTestId('lead-detail')).toHaveCount(0);
 });
