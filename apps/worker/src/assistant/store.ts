@@ -320,6 +320,8 @@ export interface HistoryItem {
     readonly tool: string;
     readonly status: string;
     readonly result: unknown;
+    /** Why it failed, when it did. */
+    readonly error?: string | null;
   }[];
 }
 
@@ -352,9 +354,15 @@ export async function history(
       ...new Set(msgs.flatMap((m) => (m.role === 'assistant' && m.run_id ? [m.run_id] : []))),
     ];
     const calls = runIds.length
-      ? await rows<{ run_id: string; tool: string; status: string; result: unknown }>(
+      ? await rows<{
+          run_id: string;
+          tool: string;
+          status: string;
+          result: unknown;
+          error: string | null;
+        }>(
           tx,
-          sql`select run_id, tool, status, result from app.assistant_tool_calls
+          sql`select run_id, tool, status, result, error from app.assistant_tool_calls
               where run_id = any(${uuidArray(runIds)}) and thread_id = ${threadId}
               order by run_id, created_at`,
         )
@@ -368,7 +376,12 @@ export async function history(
         m.role === 'assistant'
           ? calls
               .filter((c) => c.run_id === m.run_id)
-              .map((c) => ({ tool: c.tool, status: c.status, result: c.result }))
+              .map((c) => ({
+                tool: c.tool,
+                status: c.status,
+                result: c.result,
+                ...(c.status === 'failed' && c.error ? { error: c.error } : {}),
+              }))
           : [],
     }));
   });
