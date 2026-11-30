@@ -1,4 +1,10 @@
-import { onboardingSetupNumberLine, ONBOARDING_SETUP_WORDS as W, WIZARD_WORDS } from '@hfos/core';
+import {
+  onboardingSetupNumberLine,
+  ONBOARDING_SETUP_WORDS as W,
+  PHONE_SETUP_WORDS,
+  WIZARD_WORDS,
+} from '@hfos/core';
+import { router, type Href } from 'expo-router';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -39,18 +45,40 @@ export function NumberScreen({
 }: OwnScreenProps) {
   const n = state.numberSetup;
   if (!can('channels.manage')) return <Note icon={Info}>{W.cantDo}</Note>;
+  // Bought, and only a computer rings for it, which this app can't be: where its calls go comes first (29 Nov 2026).
+  const reach = n.ringsOnlyComputer ? (
+    <Note
+      tone="warning"
+      icon={TriangleAlert}
+      action={
+        <Button
+          size="sm"
+          onPress={() => router.push(`/app/w/${workspaceId}/phone-setup?next=1` as Href)}
+          testID="setup-number-calls-reach-you"
+        >
+          {PHONE_SETUP_WORDS.next.start}
+        </Button>
+      }
+      testID="setup-number-only-computer"
+    >
+      {PHONE_SETUP_WORDS.next.onlyComputerPhone}
+    </Note>
+  ) : null;
   if (n.next === 'ready' && n.display)
     return (
-      <View
-        className="flex-row items-center gap-3.5 rounded-menu border border-border p-4"
-        testID="setup-number-ready"
-      >
-        <View className="size-10 items-center justify-center rounded-full bg-success-soft">
-          <Icon as={Phone} className="size-[18px] text-success-text" />
+      <View className="gap-3">
+        {reach}
+        <View
+          className="flex-row items-center gap-3.5 rounded-menu border border-border p-4"
+          testID="setup-number-ready"
+        >
+          <View className="size-10 items-center justify-center rounded-full bg-success-soft">
+            <Icon as={Phone} className="size-[18px] text-success-text" />
+          </View>
+          <Text className="min-w-0 flex-1 text-[15px] font-medium">
+            {WIZARD_WORDS.numberReady(n.display)}
+          </Text>
         </View>
-        <Text className="min-w-0 flex-1 text-[15px] font-medium">
-          {WIZARD_WORDS.numberReady(n.display)}
-        </Text>
       </View>
     );
   if (n.next !== 'buy_number') {
@@ -58,6 +86,7 @@ export function NumberScreen({
     const register = n.next === 'submit_registration' || n.next === 'rejected';
     return (
       <View className="gap-3" testID={`setup-number-${n.next}`}>
+        {reach}
         {line ? (
           <Note
             tone={n.next === 'rejected' ? 'danger' : n.next === 'provisioning' ? 'accent' : 'info'}

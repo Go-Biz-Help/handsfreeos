@@ -29,11 +29,13 @@ import { TodayOutput } from './today';
  * The networks HandsFreeOS decides for: their runner asks for its next move and does it. Taken off here, a runner
  * plans for itself at its next go.
  *
- * None yet. Threads' and X's runners ask from `NEXT_SINCE`, Alignable's from 0.157.0, Instagram's from 0.158.0,
- * LinkedIn's from 0.159.0 and Facebook's from 0.160.0: every network's does now. Each waits to be put here: once the
- * plan HandsFreeOS shows (step 1) has been checked against what a working computer really did over a day.
+ * Threads and X, the first two: over a whole working day (29 Nov 2026, 10:47 AM to 6:22 PM in Chicago) the
+ * rules here chose what the owner's computer really did next, 265 times in 265, on all six networks. Every network's
+ * runner asks now (Threads' and X's from `NEXT_SINCE`, Alignable's from 0.157.0, Instagram's from 0.158.0,
+ * LinkedIn's from 0.159.0 and Facebook's from 0.160.0). The other four wait to be put here, one at a time, each after
+ * a day with the ones before it deciding has gone well: Alignable, Instagram, LinkedIn, then Facebook.
  */
-export const PLAN_DECIDES: readonly Platform[] = [];
+export const PLAN_DECIDES: readonly Platform[] = ['threads', 'x'];
 
 /**
  * The first build with a runner that asks and does what it's sent (Threads' and X's): an older one isn't answered.

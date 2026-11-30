@@ -59,7 +59,7 @@ own.** Live billing starts only when a person switches it over.
   whole without them.
 - **Each arrives as a plan not started**: `unmanaged`, so nothing bills it and nothing is sent, with its price, how
   often, its next date and how they paid there in `collection`. `subscriptions.moved_from` names the system it came
-  from (migration `20261027038000`, which also fills it in for plans moved in before), and the plan's page says
+  from (migration `20261027038700`, which also fills it in for plans moved in before), and the plan's page says
   "Brought from GoHighLevel, not started here" instead of the disconnected-account story.
 - **How a recurring invoice maps.** Its lines are summed into one price, less its discount; tax rides on top at the
   highest rate on its lines, as it did there. The next date is HighLevel's own next run when it names one, otherwise

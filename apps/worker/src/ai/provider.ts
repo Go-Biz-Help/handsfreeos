@@ -73,11 +73,15 @@ export function createAi(
   /** Add-ons' own lines for the stand-in's teammate (their modules' `scriptedTeammate`), tried before core's. */
   scriptedTeammate: readonly TeammateRule[] = [],
 ): WorkerServices['ai'] {
-  const provider =
-    env.assistantProvider === 'anthropic' && env.anthropicApiKey
-      ? claudeWithBackup(env, aiSwitch, { model: env.aiModel }, { model: env.openAiModel })
-      : env.assistantProvider === 'scripted'
-        ? scriptedAi([], { teammate: scriptedTeammate })
-        : null;
-  return { provider };
+  const claudeKey = env.assistantProvider === 'anthropic' ? env.anthropicApiKey : undefined;
+  const provider = claudeKey
+    ? claudeWithBackup(env, aiSwitch, { model: env.aiModel }, { model: env.openAiModel })
+    : env.assistantProvider === 'scripted'
+      ? scriptedAi([], { teammate: scriptedTeammate })
+      : null;
+  if (!claudeKey) return { provider };
+  return {
+    provider,
+    withModel: (model) => new AnthropicProvider({ apiKey: claudeKey, model, maxRetries: 1 }),
+  };
 }

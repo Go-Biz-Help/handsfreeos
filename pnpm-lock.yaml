@@ -171,6 +171,9 @@ importers:
       pino:
         specifier: ^10.0.0
         version: 10.3.1
+      sanitize-html:
+        specifier: ^2.18.2
+        version: 2.18.2
       zod:
         specifier: ^4.6.6
         version: 4.6.7
@@ -821,19 +824,31 @@ importers:
       drizzle-orm:
         specifier: ^0.45.0
         version: 0.45.2(postgres@3.4.9(patch_hash=cb2cba7af948f51271d8555cbca38baca54b43ae03039763b81cabec58001198))
+      html-to-text:
+        specifier: ^9.0.5
+        version: 9.0.5
       jose:
         specifier: ^6.2.0
         version: 6.2.12
       libphonenumber-js:
         specifier: ^1.13.13
         version: 1.13.13
+      sanitize-html:
+        specifier: ^2.18.2
+        version: 2.18.2
       zod:
         specifier: ^4.6.6
         version: 4.6.7
     devDependencies:
+      '@types/html-to-text':
+        specifier: ^9.0.4
+        version: 9.0.4
       '@types/node':
         specifier: ^22.20.0
         version: 22.20.2
+      '@types/sanitize-html':
+        specifier: ^2.16.1
+        version: 2.16.1
       typescript:
         specifier: ^5.9.0
         version: 5.9.3

@@ -1,29 +1,29 @@
 {
   "area": "onboarding",
   "title": "Onboarding and getting set up",
-  "checkedOn": "2026-11-26",
+  "checkedOn": "2026-11-30",
   "files": {
     "apps/mobile/src/app/app/index.tsx": "73fbf8b3712b",
     "apps/mobile/src/app/app/w/[workspaceId]/email-setup.tsx": "e0a5aca6094a",
     "apps/mobile/src/app/app/w/[workspaceId]/setup.tsx": "db9834128278",
     "apps/mobile/src/components/ai-setup/screens.tsx": "cda7ad04ca31",
     "apps/mobile/src/components/ai-setup/try-ava.tsx": "98bce89daa16",
-    "apps/mobile/src/components/email-setup/guided-flow.tsx": "86b4db79d021",
+    "apps/mobile/src/components/email-setup/guided-flow.tsx": "3a7349456e5b",
     "apps/mobile/src/components/email-setup/guided-last.tsx": "5cb3684d3242",
     "apps/mobile/src/components/email-setup/screens.tsx": "d611416b7a54",
-    "apps/mobile/src/components/guided-setup/frame.tsx": "1576e47f6c50",
+    "apps/mobile/src/components/guided-setup/frame.tsx": "f9e5fb1e719d",
     "apps/mobile/src/components/onboarding-setup/business.tsx": "c8d4223a317b",
     "apps/mobile/src/components/onboarding-setup/create-business.tsx": "6cbd61109a08",
     "apps/mobile/src/components/onboarding-setup/frame.tsx": "9c4dd3dcf6cb",
     "apps/mobile/src/components/onboarding-setup/look.tsx": "94e41896520a",
-    "apps/mobile/src/components/onboarding-setup/number.tsx": "928071d1d003",
+    "apps/mobile/src/components/onboarding-setup/number.tsx": "adfe218d78a0",
     "apps/mobile/src/components/onboarding-setup/page.tsx": "8bc7baad0367",
     "apps/mobile/src/components/onboarding-setup/quick-setup.tsx": "03350302e17c",
     "apps/mobile/src/components/onboarding-setup/screens.tsx": "a3fb4e191251",
     "apps/mobile/src/components/onboarding/phone-tour.tsx": "0bfd1790f091",
     "apps/mobile/src/onboarding-setup/calls.ts": "66a478253231",
     "apps/mobile/src/onboarding-setup/use-onboarding-setup.ts": "9f7b55950621",
-    "apps/mobile/src/onboarding-setup/words.ts": "b848b29f51e1",
+    "apps/mobile/src/onboarding-setup/words.ts": "2eca4d39ceb4",
     "apps/mobile/src/onboarding/use-getting-started.ts": "e53c6c94e50d",
     "apps/web/src/app/founding/checkout/[id]/page.tsx": "d69df8611fd2",
     "apps/web/src/app/onboarding/[workspaceId]/email/page.tsx": "13ad4ccb3365",
@@ -43,12 +43,12 @@
     "apps/web/src/components/calendars/booking-site-form.tsx": "f9c406f07de7",
     "apps/web/src/components/calendars/services-page.tsx": "b24ab458a23f",
     "apps/web/src/components/calendars/weekly-hours.tsx": "86cab98e3be1",
-    "apps/web/src/components/email-setup/guided-flow.tsx": "015b82a68464",
+    "apps/web/src/components/email-setup/guided-flow.tsx": "2f2c5ab754a5",
     "apps/web/src/components/email-setup/guided-last.tsx": "1c6ffc7892bb",
     "apps/web/src/components/email-setup/screens.tsx": "8a7246489931",
     "apps/web/src/components/founding/checkout-status.tsx": "4b7a8ee5c68e",
     "apps/web/src/components/founding/pick-plan.tsx": "5d5233afe8e5",
-    "apps/web/src/components/guided-setup/frame.tsx": "1a40339296da",
+    "apps/web/src/components/guided-setup/frame.tsx": "385fcee057e5",
     "apps/web/src/components/home/phone-app-dialog.tsx": "7082b1060829",
     "apps/web/src/components/import/import-progress.tsx": "7e4630e2d20c",
     "apps/web/src/components/import/import-wizard.tsx": "8059c3d41607",
@@ -77,7 +77,7 @@
     "apps/web/src/components/settings/port-letter.tsx": "e91925f63ea4",
     "apps/web/src/components/settings/port-step.tsx": "ef0d80282285",
     "apps/web/src/components/settings/release-number-dialog.tsx": "7bb8208fedb8",
-    "apps/web/src/components/settings/texting-page.tsx": "82451ea75083",
+    "apps/web/src/components/settings/texting-page.tsx": "6519f792ecae",
     "apps/web/src/components/settings/web-person.tsx": "3e1b03dad5dc",
     "apps/web/src/components/ui/copy-field.tsx": "e469628cd358"
   },
@@ -1110,6 +1110,13 @@
       "file": "apps/web/src/components/onboarding-setup/screens.tsx:582",
       "covered": "yes",
       "by": "answers.hasEin"
+    },
+    {
+      "path": "Phone → Set up → Your business number → Right now calls ring only on a computer: Choose where calls go",
+      "kind": "do",
+      "file": "apps/mobile/src/components/onboarding-setup/number.tsx:62",
+      "covered": "yes",
+      "by": "do_phone_setup_save with phoneNumberId, ring and missed"
     },
     {
       "path": "Phone → Set up → Your business number → status: getting it, turned down, in review",
@@ -3301,6 +3308,34 @@
       "file": "apps/web/src/components/settings/a2p-wizard.tsx:2315",
       "covered": "yes",
       "by": "fill_in_carrier_registration refuses an example that doesn’t name the business, and a set with no way to stop, in the same words"
+    },
+    {
+      "path": "Guided email setup (from Home and Settings → Email) → Want a signature on your emails? (optional): Team signature / Your signature (yours only with an address of their own), Plain text signature, I have an HTML signature too, How customers see it, Skip this",
+      "kind": "do",
+      "file": "apps/web/src/components/email-setup/guided-flow.tsx:883",
+      "covered": "yes",
+      "by": "do_email_setup_apply email.teamSignature and email.signature (text, html, skipped); read_email_setup_get state.mySignature, state.addresses signature"
+    },
+    {
+      "path": "Guided email setup (from Home and Settings → Email) → Check it over → Signature (Team: … · Yours: …), with Change",
+      "kind": "see",
+      "file": "apps/web/src/components/email-setup/guided-flow.tsx:1068",
+      "covered": "yes",
+      "by": "the do_email_setup_apply card shows what will change"
+    },
+    {
+      "path": "Phone → Guided email setup (from Home) → Want a signature on your emails? (optional): Team signature, Your signature (with an address of their own), Skip this",
+      "kind": "do",
+      "file": "apps/mobile/src/components/email-setup/guided-flow.tsx:832",
+      "covered": "yes",
+      "by": "do_email_setup_apply email.teamSignature and email.signature"
+    },
+    {
+      "path": "Phone → Guided email setup (from Home) → Check it over → Signature (Team: … · Yours: …), with Change",
+      "kind": "see",
+      "file": "apps/mobile/src/components/email-setup/guided-flow.tsx:992",
+      "covered": "yes",
+      "by": "the do_email_setup_apply card shows what will change"
     }
   ],
   "gaps": [

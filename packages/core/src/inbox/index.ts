@@ -12,6 +12,7 @@ export * from './rich-draft';
 export * from './conversation';
 export * from './rows';
 export * from './calls';
+export * from './call-rings';
 export * from './notes';
 export * from './contact';
 export * from './compose';

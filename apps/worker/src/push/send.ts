@@ -37,7 +37,13 @@ import { z } from 'zod';
 import type { JobContext, JobHandler, JobMap } from '../jobs';
 import { errorMessage } from '../outbox';
 import { tenantOf } from '../services';
-import { messageFor, type PushNotice } from './payload';
+import {
+  isTimeSensitive,
+  messageFor,
+  PUSH_TTL_SECONDS,
+  webPopupFor,
+  type PushNotice,
+} from './payload';
 import {
   DEVICE_GONE,
   PUSH_CHUNK,
@@ -48,6 +54,7 @@ import {
   type PushTicket,
 } from './provider';
 import { PUSH_JOBS } from './queue';
+import { webPushTopic, type WebPushOptions, type WebPushSender } from './web';
 
 const MINUTE = 60_000;
 /** Expo asks for receipts to be read about 15 minutes after sending. */
@@ -267,7 +274,7 @@ const keepUnderBell = async (
   ctx: JobContext,
   tx: Tx,
   p: z.infer<typeof SendPayload>,
-  devices: readonly Device[],
+  devices: readonly { readonly userId: string }[],
 ) => {
   const userIds = [...new Set(devices.map((d) => d.userId))];
   if (userIds.length === 0) return;
@@ -291,6 +298,134 @@ const keepUnderBell = async (
     );
   }
 };
+
+/** A browser with pop-ups on (20261027038400). */
+interface Computer {
+  readonly id: string;
+  readonly userId: string;
+  readonly endpoint: string;
+  readonly p256dh: string;
+  readonly auth: string;
+}
+
+/** The browsers with pop-ups on for these people whose switch for the kind is on: the phones' rule. */
+async function liveComputers(
+  tx: Tx,
+  category: PushCategory,
+  userIds: readonly string[],
+): Promise<Computer[]> {
+  if (userIds.length === 0) return [];
+  return rows<Computer & Record<string, unknown>>(
+    tx,
+    sql`select s.id, s.user_id as "userId", s.endpoint, s.p256dh, s.auth
+        from app.web_push_subscriptions s join app.users u on u.id = s.user_id
+        where s.user_id in (${sql.join(
+          userIds.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )})
+          and s.disabled_at is null and u.deleted_at is null
+          and private.push_on(u.settings, ${PUSH_CATEGORIES[category].switch})
+        order by s.user_id, s.created_at, s.id`,
+  );
+}
+
+/** Browsers their push service no longer knows: off, unless they signed up again after `sentAt`. */
+async function turnOffGoneComputers(tx: Tx, ids: readonly string[], sentAt: Date): Promise<number> {
+  if (ids.length === 0) return 0;
+  const off = await rows<{ id: string }>(
+    tx,
+    sql`update app.web_push_subscriptions set disabled_at = now(), disabled_reason = 'gone'
+        where id in (${sql.join(
+          ids.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )})
+          and disabled_at is null and last_seen_at <= ${sentAt.toISOString()}::timestamptz
+        returning id`,
+  );
+  return off.length;
+}
+
+/** Browsers sent to at once: each is its own request to its push service. */
+const COMPUTER_CHUNK = 10;
+
+/**
+ * The same push as a pop-up on each computer with them on (a business's pushes only), under the phones' rules: never
+ * twice to one browser (the same `_delivery` record, by the browser's row), kept under the bell of whoever it
+ * reached, and a browser its push service no longer knows turned off. A request with no answer may have gone, so it
+ * isn't sent again either.
+ */
+async function sendToComputers(
+  ctx: JobContext,
+  web: WebPushSender,
+  p: z.infer<typeof SendPayload>,
+  scope: SystemScope,
+  handedOver: string[],
+  done: ReadonlySet<string>,
+): Promise<void> {
+  const computers = (
+    await asWorker(ctx.db, scope, (tx) => liveComputers(tx, p.category, p.userIds))
+  ).filter((c) => !done.has(c.id));
+  if (computers.length === 0) return;
+  const popup = JSON.stringify(webPopupFor(p));
+  const opts: WebPushOptions = {
+    ttl: PUSH_TTL_SECONDS[p.category],
+    urgency: isTimeSensitive(p.category) ? 'high' : 'normal',
+    topic: p.collapseId ? webPushTopic(p.collapseId) : null,
+  };
+  let reachedAll = 0;
+  for (let i = 0; i < computers.length; i += COMPUTER_CHUNK) {
+    const chunk = computers.slice(i, i + COMPUTER_CHUNK);
+    const ids = chunk.map((c) => c.id);
+    const startedAt = await asWorker(ctx.db, {}, async (tx) => {
+      await writeDelivery(tx, ctx.job.id, { handedOver, inFlight: ids });
+      const [clock] = await rows<{ now: Date | string }>(tx, sql`select now() as now`);
+      return new Date(clock!.now);
+    });
+    const results = await Promise.all(chunk.map((c) => web.send(c, popup, opts)));
+    handedOver.push(...ids);
+    const gone: string[] = [];
+    const reached: Computer[] = [];
+    const refused: { id: string; code: number | null; said: string }[] = [];
+    results.forEach((r, k) => {
+      const c = chunk[k]!;
+      if (r.status === 'ok') reached.push(c);
+      else if (r.status === 'gone') gone.push(c.id);
+      else {
+        // No answer at all may still have gone: it counts as reaching them, as a phone's does.
+        if (r.code === null) reached.push(c);
+        refused.push({ id: c.id, code: r.code, said: r.message.replace(TOKENS, '[token]') });
+      }
+    });
+    reachedAll += reached.length;
+    const turnedOff = await asWorker(ctx.db, scope, async (tx) => {
+      await writeDelivery(tx, ctx.job.id, { handedOver, inFlight: [] });
+      await keepUnderBell(ctx, tx, p, reached);
+      return turnOffGoneComputers(tx, gone, startedAt);
+    });
+    if (turnedOff > 0)
+      ctx.log.info(
+        { notificationId: p.notificationId, turnedOff },
+        'computers whose browser is gone turned off',
+      );
+    if (refused.length > 0)
+      ctx.log.warn(
+        {
+          notificationId: p.notificationId,
+          computers: refused.slice(0, REFUSALS_LOGGED).map((r) => ({
+            subscriptionId: r.id,
+            code: r.code,
+            said: r.said.slice(0, 300),
+          })),
+          refused: refused.length,
+        },
+        'some computer pop-ups did not go',
+      );
+  }
+  ctx.log.info(
+    { notificationId: p.notificationId, category: p.category, computers: reachedAll },
+    'pop-ups sent',
+  );
+}
 
 /** Counts of each error word, for a log line that says what went wrong without saying to whom. */
 const tally = (errors: readonly string[]) =>
@@ -330,15 +465,17 @@ export const pushSendJob: JobHandler = async (ctx) => {
     return;
   }
   const p = parsed.data;
+  const whose = whoseOf(p.category);
   const provider = ctx.push.provider;
-  if (!provider) {
+  // Computer pop-ups carry a business's pushes; support tickets and sign-in prompts stay on the phones.
+  const web = whose === 'business' ? (ctx.push.web ?? null) : null;
+  if (!provider && !web) {
     ctx.log.info(
       { notificationId: p.notificationId },
       'push is off (no Expo access token); not sent',
     );
     return;
   }
-  const whose = whoseOf(p.category);
   if ((whose !== 'business') !== (p.workspaceId === null)) {
     ctx.log.warn(
       { notificationId: p.notificationId, category: p.category },
@@ -356,11 +493,13 @@ export const pushSendJob: JobHandler = async (ctx) => {
   // A try that stopped partway: whatever was in flight may have gone, so it counts as handed over.
   const handedOver = [...(p._delivery?.handedOver ?? []), ...(p._delivery?.inFlight ?? [])];
   const done = new Set(handedOver);
-  const devices = (
-    await asWorker(ctx.db, scope, (tx) => phones.find(tx, p.category, p.userIds))
-  ).filter((d) => !done.has(d.id));
+  const devices = provider
+    ? (await asWorker(ctx.db, scope, (tx) => phones.find(tx, p.category, p.userIds))).filter(
+        (d) => !done.has(d.id),
+      )
+    : [];
   const notice: PushNotice = p;
-  for (let i = 0; i < devices.length; i += PUSH_CHUNK) {
+  for (let i = 0; provider && i < devices.length; i += PUSH_CHUNK) {
     const chunk = devices.slice(i, i + PUSH_CHUNK);
     const ids = chunk.map((d) => d.id);
     // The database's clock, as a phone's last_seen_at is: registering again after this keeps a phone on.
@@ -447,6 +586,7 @@ export const pushSendJob: JobHandler = async (ctx) => {
       { notificationId: p.notificationId, category: p.category, phones: devices.length },
       'push sent',
     );
+  if (web) await sendToComputers(ctx, web, p, scope, handedOver, done);
 };
 
 export const pushReceiptsJob: JobHandler = async (ctx) => {

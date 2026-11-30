@@ -2197,6 +2197,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/call_rings.set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose where customer calls to this business ring for you: HandsFreeOS on a computer (`computer`), your own confirmed cell (`cell`), or both. Just yours; each person picks their own. Leave one out to keep it. Your cell must be confirmed first (My cell phone).
+         * @description Risk level 1. Requires inbox.use. Emits call_rings.changed.
+         */
+        post: operations["command_call_rings_set"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/call_suggestion.decide": {
         parameters: {
             query?: never;
@@ -4927,7 +4947,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * The guided email setup’s “Set it up”: every answer at once. with free: the free address on mail.handsfreeos.com, renamed and made the one customers hear from now. with domain: the business’s own website name, added when new, with the addresses to make there (addresses: local is the name before the @, reader is me for one only you read or team, aiReads lets the AI teammate read your own), the one customers hear from (sender, an address the team reads), the name customers see (name), and whether its mail comes to HandsFreeOS (receive). Until the name’s DNS records check out, mail goes from the free address; then everything is made on its own. It only adds: an address already set up keeps who reads it, and none is removed.
+         * The guided email setup’s “Set it up”: every answer at once. with free: the free address on mail.handsfreeos.com, renamed and made the one customers hear from now. with domain: the business’s own website name, added when new, with the addresses to make there (addresses: local is the name before the @, reader is me for one only you read or team, aiReads lets the AI teammate read your own), the one customers hear from (sender, an address the team reads), the name customers see (name), and whether its mail comes to HandsFreeOS (receive). signature is your own email signature (text, html), optional on either path: saved when a box is filled and skipped is false; left out, it stays as it is. Until the name’s DNS records check out, mail goes from the free address; then everything is made on its own. It only adds: an address already set up keeps who reads it, and none is removed.
          * @description Risk level 2. Requires channels.manage. Emits email_domain.added, email_domain.planned, email_address.created, email_address.updated, email_address.ai_reads_changed, email_domain.receiving_requested.
          */
         post: operations["command_email_setup_apply"];
@@ -4977,6 +4997,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/email_signature.save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set your own email signature in this business: a plain text one, an HTML one, or both (the HTML is cleaned of anything email can’t carry safely), and whether it goes on every email you write. Both empty takes it off. It goes on emails you write, never on automatic ones or the AI teammate’s.
+         * @description Risk level 1. Requires inbox.use. Emits email_signature.changed.
+         */
+        post: operations["command_email_signature_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/email_suppression.add": {
         parameters: {
             query?: never;
@@ -5011,6 +5051,26 @@ export interface paths {
          * @description Risk level 2. Requires channels.manage. Emits email_suppression.released.
          */
         post: operations["command_email_suppression_release"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/email_team_signature.save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the signature on a team address (one nobody owns, like office@) or a shared mailbox: a plain text one, an HTML one, or both (the HTML is cleaned of anything email can’t carry safely). It goes on every email anyone writes from it, in place of their own. Both empty takes it off. A person’s own address goes with their own signature instead.
+         * @description Risk level 1. Requires channels.manage. Emits email_team_signature.changed.
+         */
+        post: operations["command_email_team_signature_save"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18447,7 +18507,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Change a task’s title, notes, due date, assignee or related records: only what was edited, each with what the editor saw, and the newest change to each wins.
+         * Change a task’s title, notes, due date, when it reminds, assignee or related records: only what was edited, each with what the editor saw, and the newest change to each wins.
          * @description Risk level 1. Requires records.write. Emits task.updated. Can wait on a phone with no signal.
          */
         post: operations["command_task_update"];
@@ -19431,6 +19491,46 @@ export interface paths {
          * @description Risk level 3. Requires money.manage. Emits wallet.recharge_requested.
          */
         post: operations["command_wallet_top_up"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/web_push.subscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get pop-ups on this computer: signs this browser up for your notifications, or refreshes it. Anyone else who turned them on in this browser stops getting theirs here.
+         * @description Risk level 1. Emits web_push.subscribed.
+         */
+        post: operations["command_web_push_subscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/web_push.unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop pop-ups on this computer: when you turn them off here, or sign out in this browser. Already off, nothing changes.
+         * @description Risk level 1. Emits web_push.unsubscribed.
+         */
+        post: operations["command_web_push_unsubscribe"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21911,6 +22011,26 @@ export interface paths {
          * @description Requires channels.manage.
          */
         post: operations["query_email_setup_get"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/email_signature.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Your own email signature in this business: its plain text and HTML (empty when you have none), and whether it goes on every email you write. Given emailAddressId, the signature an email from that address goes with: a team address’s own (team true), or yours.
+         * @description Requires inbox.use.
+         */
+        post: operations["query_email_signature_get"];
         delete?: never;
         options?: never;
         head?: never;
@@ -27851,6 +27971,46 @@ export interface paths {
          * @description Requires money.read.
          */
         post: operations["query_wallet_get"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/web_push.key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The key a browser signs up for computer pop-ups with. Public: it only lets HandsFreeOS’s own pushes through.
+         * @description Any signed-in user.
+         */
+        post: operations["query_web_push_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/web_push.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The computers you get pop-ups on: each browser where you turned on pop-ups and haven’t turned them off, newest first.
+         * @description Any signed-in user.
+         */
+        post: operations["query_web_push_list"];
         delete?: never;
         options?: never;
         head?: never;
@@ -33942,6 +34102,41 @@ export interface operations {
             };
         };
     };
+    command_call_rings_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cell?: boolean;
+                    computer?: boolean;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: boolean;
+                        rings: {
+                            cell: boolean;
+                            computer: boolean;
+                        };
+                    };
+                };
+            };
+        };
+    };
     command_call_suggestion_decide: {
         parameters: {
             query?: never;
@@ -39593,7 +39788,7 @@ export interface operations {
                          * @default which
                          * @enum {string}
                          */
-                        at?: "which" | "addresses" | "readers" | "sender" | "receive" | "review";
+                        at?: "which" | "addresses" | "readers" | "sender" | "receive" | "signature" | "review";
                         /** @default null */
                         by?: string | null;
                         /** @default  */
@@ -39606,6 +39801,24 @@ export interface operations {
                         receive?: boolean | null;
                         /** @default  */
                         sender?: string;
+                        /** @default null */
+                        signature?: {
+                            /** @default  */
+                            html?: string;
+                            /** @default false */
+                            skipped?: boolean;
+                            /** @default  */
+                            text?: string;
+                        } | null;
+                        /** @default null */
+                        teamSignature?: {
+                            /** @default  */
+                            html?: string;
+                            /** @default false */
+                            skipped?: boolean;
+                            /** @default  */
+                            text?: string;
+                        } | null;
                         /** @default null */
                         with?: ("domain" | "free") | null;
                     };
@@ -39719,6 +39932,53 @@ export interface operations {
             };
         };
     };
+    command_email_signature_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    auto?: boolean;
+                    /** @default  */
+                    html?: string;
+                    text?: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        auto: boolean;
+                        changed: boolean;
+                        html: string;
+                        kept: boolean;
+                        removed: {
+                            action?: number;
+                            form?: number;
+                            frame?: number;
+                            link?: number;
+                            other?: number;
+                            picture?: number;
+                            script?: number;
+                            style?: number;
+                        };
+                        text: string;
+                    };
+                };
+            };
+        };
+    };
     command_email_suppression_add: {
         parameters: {
             query?: never;
@@ -39777,6 +40037,55 @@ export interface operations {
                     "application/json": {
                         /** Format: uuid */
                         suppressionId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_email_team_signature_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    emailAddressId?: string;
+                    /** @default  */
+                    html?: string;
+                    /** Format: uuid */
+                    mailboxConnectionId?: string;
+                    text?: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: boolean;
+                        html: string;
+                        kept: boolean;
+                        removed: {
+                            action?: number;
+                            form?: number;
+                            frame?: number;
+                            link?: number;
+                            other?: number;
+                            picture?: number;
+                            script?: number;
+                            style?: number;
+                        };
+                        text: string;
                     };
                 };
             };
@@ -46051,6 +46360,7 @@ export interface operations {
                     }[];
                     /** @default false */
                     sendAfterQuietHours?: boolean;
+                    signature?: boolean;
                     subject?: string;
                     toEmail?: string;
                     toPhone?: string;
@@ -67682,6 +67992,8 @@ export interface operations {
                         termsPageUrl?: string | null;
                         termsUrl?: string | null;
                         /** @enum {string} */
+                        textingPlan?: "low_volume" | "standard";
+                        /** @enum {string} */
                         useCase: "customer_care" | "mixed" | "marketing";
                         /** Format: uri */
                         website: string;
@@ -67869,6 +68181,8 @@ export interface operations {
                         sensitiveTopics?: ("lending" | "debt" | "lead_selling" | "cannabis" | "gambling" | "alcohol" | "tobacco" | "firearms")[];
                         termsPageUrl?: string | null;
                         termsUrl?: string | null;
+                        /** @enum {string} */
+                        textingPlan?: "low_volume" | "standard";
                         /** @enum {string} */
                         useCase: "customer_care" | "mixed" | "marketing";
                         /** Format: uri */
@@ -73256,6 +73570,7 @@ export interface operations {
                     leadId?: string | null;
                     notes?: string | null;
                     personId?: string | null;
+                    remindBeforeMinutes?: number;
                     title: string;
                     /** Format: uuid */
                     workspaceId: string;
@@ -73364,6 +73679,7 @@ export interface operations {
                         leadId?: string | null;
                         notes?: string | null;
                         personId?: string | null;
+                        remindBeforeMinutes?: number | null;
                         title?: string | null;
                     };
                     companyId?: string | null;
@@ -73372,6 +73688,7 @@ export interface operations {
                     leadId?: string | null;
                     notes?: string | null;
                     personId?: string | null;
+                    remindBeforeMinutes?: number;
                     /** Format: uuid */
                     taskId: string;
                     title?: string;
@@ -75217,6 +75534,75 @@ export interface operations {
                         status: "pending" | "succeeded" | "failed" | "cancelled";
                         /** Format: uuid */
                         workspaceId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_web_push_subscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    deviceName?: string | null;
+                    endpoint: string;
+                    keys: {
+                        auth: string;
+                        p256dh: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        created: boolean;
+                        /** Format: uuid */
+                        subscriptionId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_web_push_unsubscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    endpoint: string;
+                    /**
+                     * @default turned_off
+                     * @enum {string}
+                     */
+                    reason?: "signed_out" | "turned_off";
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: boolean;
+                        subscriptionId: string | null;
                     };
                 };
             };
@@ -84830,6 +85216,9 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                             } | null;
+                            signature?: {
+                                text: string;
+                            } | null;
                             social: {
                                 elsewhere?: boolean;
                                 files?: string[];
@@ -85756,7 +86145,7 @@ export interface operations {
                              * @default which
                              * @enum {string}
                              */
-                            at: "which" | "addresses" | "readers" | "sender" | "receive" | "review";
+                            at: "which" | "addresses" | "readers" | "sender" | "receive" | "signature" | "review";
                             /** @default null */
                             by: string | null;
                             /** @default  */
@@ -85769,6 +86158,24 @@ export interface operations {
                             receive: boolean | null;
                             /** @default  */
                             sender: string;
+                            /** @default null */
+                            signature: {
+                                /** @default  */
+                                html: string;
+                                /** @default false */
+                                skipped: boolean;
+                                /** @default  */
+                                text: string;
+                            } | null;
+                            /** @default null */
+                            teamSignature: {
+                                /** @default  */
+                                html: string;
+                                /** @default false */
+                                skipped: boolean;
+                                /** @default  */
+                                text: string;
+                            } | null;
                             /** @default null */
                             with: ("domain" | "free") | null;
                         };
@@ -85784,6 +86191,10 @@ export interface operations {
                                 localPart: string;
                                 /** @enum {string} */
                                 reader: "me" | "team" | "other";
+                                signature?: {
+                                    html: string;
+                                    text: string;
+                                };
                             }[];
                             /** @default null */
                             aiTeammate: {
@@ -85821,6 +86232,10 @@ export interface operations {
                                     team?: {
                                         displayName: string;
                                         localPart: string;
+                                    };
+                                    teamSignature?: {
+                                        html: string;
+                                        text: string;
                                     };
                                 };
                                 /** @enum {string} */
@@ -85861,9 +86276,16 @@ export interface operations {
                             } | null;
                             mailboxes: {
                                 accountEmail: string | null;
+                                /** Format: uuid */
+                                id?: string;
                                 mine: boolean;
                                 /** @enum {string} */
                                 provider: "microsoft" | "google";
+                                shared?: boolean;
+                                signature?: {
+                                    html: string;
+                                    text: string;
+                                } | null;
                                 /** @enum {string} */
                                 status: "pending" | "active" | "reauth_required" | "error" | "disconnected";
                             }[];
@@ -85872,6 +86294,11 @@ export interface operations {
                             } | null;
                             myEmail: string | null;
                             myFirstName: string | null;
+                            /** @default null */
+                            mySignature: {
+                                html: string;
+                                text: string;
+                            } | null;
                             /** @default null */
                             myUserId: string | null;
                             sender: {
@@ -85884,6 +86311,41 @@ export interface operations {
                             slug: string;
                             websiteDomain: string | null;
                         };
+                    };
+                };
+            };
+        };
+    };
+    query_email_signature_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    emailAddressId?: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        auto: boolean;
+                        html: string;
+                        saved: boolean;
+                        team?: boolean;
+                        text: string;
                     };
                 };
             };
@@ -85978,6 +86440,12 @@ export interface operations {
                             id: string;
                             isDefault: boolean;
                             mine?: boolean;
+                            signature?: {
+                                auto: boolean;
+                                html: string;
+                                team: boolean;
+                                text: string;
+                            } | null;
                             usable: boolean;
                         }[];
                         canEmail: {
@@ -85993,8 +86461,19 @@ export interface operations {
                             id: string;
                             /** @enum {string} */
                             provider: "microsoft" | "google";
+                            signature?: {
+                                auto: boolean;
+                                html: string;
+                                team: boolean;
+                                text: string;
+                            } | null;
                         }[];
                         replySubject: string | null;
+                        signature?: {
+                            auto: boolean;
+                            html: string;
+                            text: string;
+                        } | null;
                         suppressed: {
                             /** @enum {string} */
                             reason: "hard_bounce" | "spam_complaint" | "manual";
@@ -86045,6 +86524,10 @@ export interface operations {
                             ownerName?: string | null;
                             ownerUserId?: string | null;
                             renamable?: boolean;
+                            signature?: {
+                                html: string;
+                                text: string;
+                            } | null;
                             usable: boolean;
                         }[];
                         aiTeammate?: {
@@ -86107,6 +86590,10 @@ export interface operations {
                             /** @enum {string} */
                             provider: "microsoft" | "google";
                             shared: boolean;
+                            signature?: {
+                                html: string;
+                                text: string;
+                            } | null;
                             /** @enum {string} */
                             status: "pending" | "active" | "reauth_required" | "error" | "disconnected";
                             userId: string | null;
@@ -90641,6 +91128,9 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                             } | null;
+                            signature?: {
+                                text: string;
+                            } | null;
                             social: {
                                 elsewhere?: boolean;
                                 files?: string[];
@@ -92537,6 +93027,10 @@ export interface operations {
                                     localPart: string;
                                     /** @enum {string} */
                                     reader: "me" | "team" | "other";
+                                    signature?: {
+                                        html: string;
+                                        text: string;
+                                    };
                                 }[];
                                 /** @default null */
                                 aiTeammate: {
@@ -92574,6 +93068,10 @@ export interface operations {
                                         team?: {
                                             displayName: string;
                                             localPart: string;
+                                        };
+                                        teamSignature?: {
+                                            html: string;
+                                            text: string;
                                         };
                                     };
                                     /** @enum {string} */
@@ -92614,9 +93112,16 @@ export interface operations {
                                 } | null;
                                 mailboxes: {
                                     accountEmail: string | null;
+                                    /** Format: uuid */
+                                    id?: string;
                                     mine: boolean;
                                     /** @enum {string} */
                                     provider: "microsoft" | "google";
+                                    shared?: boolean;
+                                    signature?: {
+                                        html: string;
+                                        text: string;
+                                    } | null;
                                     /** @enum {string} */
                                     status: "pending" | "active" | "reauth_required" | "error" | "disconnected";
                                 }[];
@@ -92625,6 +93130,11 @@ export interface operations {
                                 } | null;
                                 myEmail: string | null;
                                 myFirstName: string | null;
+                                /** @default null */
+                                mySignature: {
+                                    html: string;
+                                    text: string;
+                                } | null;
                                 /** @default null */
                                 myUserId: string | null;
                                 sender: {
@@ -92822,6 +93332,7 @@ export interface operations {
                                 /** @enum {string} */
                                 next: "buy_number" | "provisioning" | "porting" | "releasing" | "submit_registration" | "awaiting_approval" | "rejected" | "ready";
                                 rejectionReason: string | null;
+                                ringsOnlyComputer?: boolean;
                                 since: string | null;
                             };
                             openHours: {
@@ -100797,6 +101308,7 @@ export interface operations {
                                     enabled: boolean;
                                     label: string;
                                 }[];
+                                ringChosen: boolean;
                                 ringSeconds: number;
                                 voicemailEnabled: boolean;
                                 voicemailGreeting: string | null;
@@ -100825,6 +101337,7 @@ export interface operations {
                                     enabled: boolean;
                                     label: string;
                                 }[];
+                                ringChosen: boolean;
                                 ringSeconds: number;
                                 voicemailEnabled: boolean;
                                 voicemailGreeting: string | null;
@@ -100900,6 +101413,14 @@ export interface operations {
                             texting: "on" | "not_now";
                             unansweredReminderMinutes: number;
                         };
+                        team: {
+                            cell: boolean;
+                            computer: boolean;
+                            name: string;
+                            picked: boolean;
+                            /** Format: uuid */
+                            userId: string;
+                        }[];
                         teammate: {
                             /** @enum {string} */
                             answer: "no_answer" | "after_hours" | "always";
@@ -100911,6 +101432,7 @@ export interface operations {
                             on: boolean;
                         } | null;
                         textingFees: {
+                            campaignPlan: ("low_volume" | "standard") | null;
                             card: boolean;
                             due: {
                                 amountCents: number;
@@ -100948,6 +101470,7 @@ export interface operations {
                             } | null;
                             monthlyCents: number | null;
                             paidFor: {
+                                brandLowVolume: boolean;
                                 brandPaid: boolean;
                                 brandSent: boolean;
                                 campaignCovered: boolean;
@@ -111049,6 +111572,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                             } | null;
+                            remindBeforeMinutes: number;
                             title: string;
                             /** Format: date-time */
                             updatedAt: string;
@@ -111936,6 +112460,64 @@ export interface operations {
                             reason: string | null;
                         } | null;
                         topupCents: number;
+                    };
+                };
+            };
+        };
+    };
+    query_web_push_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        publicKey: string | null;
+                    };
+                };
+            };
+        };
+    };
+    query_web_push_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        computers: {
+                            deviceName: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            lastSeenAt: string;
+                        }[];
                     };
                 };
             };

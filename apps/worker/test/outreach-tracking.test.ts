@@ -121,9 +121,11 @@ beforeAll(async () => {
 
 /**
  * A reply the extension saw: the review is armed by it, as by the weekly report (for a business that had the add-on
- * before it).
+ * before it). Its message stays in this week, even in a run during the first ten minutes of a Monday (UTC), so the
+ * reviewed week never counts it.
  */
 async function replied(s: TestServices, ws: string, username: string) {
+  const thisWeek = startOfLocalDay(reviewWeek(Date.now(), 'UTC').end, 'UTC');
   await runAs(
     owner,
     ws,
@@ -134,7 +136,7 @@ async function replied(s: TestServices, ws: string, username: string) {
       name: username,
       threadKey: '3001',
     },
-    new Date(Date.now() - 10 * 60_000),
+    new Date(Math.max(Date.now() - 10 * 60_000, thisWeek)),
   );
   await runAs(owner, ws, 'outreach.replies.note', {
     seen: [{ name: username, threadKey: '3001' }],

@@ -104,6 +104,7 @@ export async function finishRun(
     tx.execute(sql`update app.assistant_runs set status = ${end.status}, ended_at = now(),
       input_tokens = ${end.usage.inputTokens}, output_tokens = ${end.usage.outputTokens},
       cache_read_tokens = ${end.usage.cacheReadTokens}, cache_write_tokens = ${end.usage.cacheWriteTokens},
+      cache_write_hour_tokens = ${end.usage.cacheWriteHourTokens ?? 0},
       tool_rounds = ${end.toolRounds}, error = ${end.error ? end.error.slice(0, 2000) : null}
       where id = ${runId}`),
   );
@@ -123,7 +124,8 @@ export async function addRunUsage(
     tx.execute(sql`update app.assistant_runs set
       input_tokens = input_tokens + ${usage.inputTokens}, output_tokens = output_tokens + ${usage.outputTokens},
       cache_read_tokens = cache_read_tokens + ${usage.cacheReadTokens},
-      cache_write_tokens = cache_write_tokens + ${usage.cacheWriteTokens}
+      cache_write_tokens = cache_write_tokens + ${usage.cacheWriteTokens},
+      cache_write_hour_tokens = cache_write_hour_tokens + ${usage.cacheWriteHourTokens ?? 0}
       where id = ${runId}`),
   );
 }

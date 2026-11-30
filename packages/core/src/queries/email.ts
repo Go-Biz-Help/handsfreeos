@@ -87,6 +87,8 @@ export const emailSetupStatus = defineQuery({
         lastSyncedAt: mailboxConnections.lastSyncedAt,
         lastError: mailboxConnections.lastError,
         connectedAt: mailboxConnections.connectedAt,
+        signatureText: mailboxConnections.signatureText,
+        signatureHtml: mailboxConnections.signatureHtml,
       })
       .from(mailboxConnections)
       .leftJoin(users, eq(users.id, mailboxConnections.userId))
@@ -129,6 +131,7 @@ export const emailSetupStatus = defineQuery({
           mine: !!a.ownerUserId && a.ownerUserId === me,
           renamable: !carried,
           aiReads: !!a.ownerUserId && a.ownerUserId === me && a.aiReads,
+          signature: a.ownerUserId ? null : { text: a.signatureText, html: a.signatureHtml },
         }),
       ),
       aiTeammate: teammate ? { name: teammate.name, on: teammate.status !== 'off' } : null,
@@ -166,6 +169,7 @@ export const emailSetupStatus = defineQuery({
         lastSyncedAt: iso(m.lastSyncedAt),
         lastError: m.lastError,
         connectedAt: iso(m.connectedAt),
+        signature: m.shared ? { text: m.signatureText, html: m.signatureHtml } : null,
       })),
       counts: { suppressions: counts?.suppressions ?? 0, unmatched: counts?.unmatched ?? 0 },
       emailLook: await emailLookOf(ctx.tx, workspaceId),

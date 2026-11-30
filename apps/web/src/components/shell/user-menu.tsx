@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { Me } from '@/lib/api/types';
+import { turnOffPopups } from '@/lib/computer-popups';
 import { supabaseBrowser } from '@/lib/supabase/client';
 
 /**
@@ -26,6 +27,8 @@ export function UserMenu({ user }: { user: Me['user'] }) {
   const signOut = async () => {
     // Recent searches stay with the person who typed them: none are left for whoever signs in next.
     forgetOthersSearches(null);
+    // This computer's pop-ups are theirs too: they stop before the session does (lib/computer-popups.ts).
+    await turnOffPopups('signed_out').catch(() => undefined);
     await supabaseBrowser().auth.signOut();
     router.replace('/sign-in');
     router.refresh();

@@ -1,14 +1,18 @@
 /**
- * Postmark over plain HTTPS: sending with the server token, workspace domains with the account token.
+ * Postmark over plain HTTPS: sending with the server token (the business's own server's, once it has one), workspace
+ * domains and servers with the account token.
  */
+import { scryptSync } from 'node:crypto';
 import { INBOUND_MX_HOST, ownershipHost } from '@hfos/core';
 import { cnameInDns, dkimInDns, mxInDns, systemDns, tokenInDns, type DnsLookup } from './dns';
 import { lookUp, lookUpName, systemNameServers } from './hosts';
 import {
   EmailError,
   mailbox,
+  SERVER_REFUSALS,
   type DomainState,
   type EmailDomains,
+  type EmailServers,
   type EmailTransport,
 } from './transport';
 
@@ -29,7 +33,7 @@ const CALL_MS = 60_000;
 /** 4xx answers about the request (a bad address, a stopped recipient) are permanent; auth, throttling and outages retry. */
 async function call<T>(
   token: Token,
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<T> {
@@ -119,8 +123,19 @@ export function createPostmark(opts: {
    * sends. Null leaves receiving at a business's own domain unavailable.
    */
   inboundHookUrl?: string | null;
-}): { transport: EmailTransport; domains: EmailDomains } {
+  /**
+   * Where each business's own server posts its delivery, bounce and complaint events (Postmark Part O): our events
+   * webhook, with the basic auth Postmark sends. Null leaves businesses on the shared server.
+   */
+  eventsHook?: { url: string; user: string; password: string } | null;
+  /**
+   * How many servers the account's plan allows (Pro: 10), or null for no limit (Platform). Businesses' own servers
+   * leave the last `RECEIVING_ROOM` of them for receiving domains.
+   */
+  serverLimit?: number | null;
+}): { transport: EmailTransport; domains: EmailDomains; servers: EmailServers | null } {
   const server: Token = { header: 'X-Postmark-Server-Token', value: opts.serverToken };
+  const serverToken = (value: string): Token => ({ header: 'X-Postmark-Server-Token', value });
   const account = (): Token => {
     if (!opts.accountToken)
       throw new EmailError('POSTMARK_ACCOUNT_TOKEN is not set', 'no_account_token', false);
@@ -129,6 +144,24 @@ export function createPostmark(opts: {
   const dns = opts.dns ?? systemDns;
   const getDomain = async (id: string) =>
     stateOf(await call<PostmarkDomain>(account(), 'GET', `/domains/${id}`));
+  const hook = opts.eventsHook ?? null;
+  let hookDigest: string | null = null;
+  /** The business's server, found by its id at the end of its name (the business's name may have changed). */
+  const findSending = async (workspaceId: string): Promise<PostmarkServer | null> => {
+    const list = await call<{ Servers: PostmarkServer[] }>(
+      account(),
+      'GET',
+      `/servers?count=100&offset=0&name=${encodeURIComponent(workspaceId)}`,
+    );
+    return list.Servers.find((s) => s.Name.endsWith(` · ${workspaceId}`)) ?? null;
+  };
+  const tokenOf = async (s: PostmarkServer): Promise<string> => {
+    const token =
+      s.ApiTokens?.[0] ??
+      (await call<PostmarkServer>(account(), 'GET', `/servers/${s.ID}`)).ApiTokens?.[0];
+    if (!token) throw new EmailError(`Postmark server ${s.ID} has no API token`, 'no_token', false);
+    return token;
+  };
 
   return {
     transport: {
@@ -136,7 +169,16 @@ export function createPostmark(opts: {
       async send(email) {
         if (email.bulk && !opts.broadcastStream)
           throw new EmailError('POSTMARK_BROADCAST_STREAM is not set', 'broadcast_not_ready', true);
-        const res = await call<{ MessageID: string }>(server, 'POST', '/email', {
+        // The business's own server, except for campaign email while it has no Broadcasts stream of its own.
+        const own =
+          email.server && (!email.bulk || email.server.broadcastStream) ? email.server : null;
+        const stream = email.bulk
+          ? (own?.broadcastStream ?? opts.broadcastStream)
+          : own
+            ? OWN_STREAM
+            : opts.stream;
+        const token = own ? serverToken(own.token) : server;
+        const res = await call<{ MessageID: string }>(token, 'POST', '/email', {
           From: mailbox(email.from.name, email.from.address),
           To: email.to.join(', '),
           ...(email.cc.length > 0 ? { Cc: email.cc.join(', ') } : {}),
@@ -154,7 +196,7 @@ export function createPostmark(opts: {
             ...(email.headers ?? []).map((h) => ({ Name: h.name, Value: h.value })),
           ],
           Metadata: email.metadata,
-          MessageStream: email.bulk ? opts.broadcastStream : opts.stream,
+          MessageStream: stream,
           TrackOpens: false,
           TrackLinks: 'None',
           ...(email.attachments.length > 0
@@ -281,6 +323,130 @@ export function createPostmark(opts: {
         });
       },
     },
+    servers: hook && {
+      // Kept in the database, so the password goes through a slow key derivation, never a plain hash. Worked out
+      // once, the first time it's asked for.
+      get hookDigest() {
+        hookDigest ??= scryptSync(
+          hook.password,
+          `hfos-postmark-events:${hook.url}\n${hook.user}`,
+          16,
+        ).toString('hex');
+        return hookDigest;
+      },
+      async open(workspaceId, businessName) {
+        const found = await findSending(workspaceId);
+        if (found) return { id: String(found.ID), token: await tokenOf(found) };
+        if (opts.serverLimit) {
+          const { TotalCount } = await call<{ TotalCount: number }>(
+            account(),
+            'GET',
+            '/servers?count=1&offset=0',
+          );
+          if (TotalCount >= opts.serverLimit - RECEIVING_ROOM)
+            throw new EmailError(
+              `${TotalCount} of the plan’s ${opts.serverLimit} Postmark servers are in use, and the last ${RECEIVING_ROOM} are kept for receiving domains`,
+              SERVER_REFUSALS.full,
+              true,
+            );
+        }
+        try {
+          const made = await call<PostmarkServer>(account(), 'POST', '/servers', {
+            Name: sendingServerName(businessName, workspaceId),
+            Color: 'Blue',
+            DeliveryType: 'Live',
+            // Only sending, through the API, with nothing tracked: as the shared server sends.
+            SmtpApiActivated: false,
+            RawEmailEnabled: false,
+            TrackOpens: false,
+            TrackLinks: 'None',
+          });
+          return { id: String(made.ID), token: await tokenOf(made) };
+        } catch (e) {
+          // 603: made a moment ago by another try. Find it.
+          if (!(e instanceof EmailError && e.code === '603')) throw e;
+        }
+        const again = await findSending(workspaceId);
+        if (!again)
+          throw new EmailError(`No Postmark server for ${workspaceId}`, 'no_sending_server', false);
+        return { id: String(again.ID), token: await tokenOf(again) };
+      },
+      async openBroadcast(token) {
+        const id = opts.broadcastStream;
+        if (!id) return null;
+        const t = serverToken(token);
+        // Our own unsubscribe link, footer and List-Unsubscribe headers, as on the shared server (Postmark Part L).
+        const subscriptions = { UnsubscribeHandlingType: 'Custom' };
+        const { MessageStreams } = await call<{ MessageStreams: PostmarkStream[] }>(
+          t,
+          'GET',
+          '/message-streams?MessageStreamType=Broadcasts&IncludeArchivedStreams=true',
+        );
+        const found = MessageStreams.find((s) => s.ID === id);
+        if (!found) {
+          await call(t, 'POST', '/message-streams', {
+            ID: id,
+            Name: 'Campaigns',
+            MessageStreamType: 'Broadcasts',
+            SubscriptionManagementConfiguration: subscriptions,
+          });
+          return id;
+        }
+        if (found.ArchivedAt) await call(t, 'POST', `/message-streams/${id}/unarchive`);
+        if (found.SubscriptionManagementConfiguration?.UnsubscribeHandlingType !== 'Custom')
+          await call(t, 'PATCH', `/message-streams/${id}`, {
+            SubscriptionManagementConfiguration: subscriptions,
+          });
+        return id;
+      },
+      async hookEvents(token, broadcastStream) {
+        const t = serverToken(token);
+        const auth = { Username: hook.user, Password: hook.password };
+        for (const stream of [OWN_STREAM, ...(broadcastStream ? [broadcastStream] : [])]) {
+          const { Webhooks } = await call<{ Webhooks: PostmarkWebhook[] }>(
+            t,
+            'GET',
+            `/webhooks?MessageStream=${encodeURIComponent(stream)}`,
+          );
+          const found = Webhooks.find((w) => w.Url === hook.url);
+          if (!found) {
+            await call(t, 'POST', '/webhooks', {
+              Url: hook.url,
+              MessageStream: stream,
+              HttpAuth: auth,
+              Triggers: {
+                Open: { Enabled: false },
+                Click: { Enabled: false },
+                Delivery: { Enabled: true },
+                Bounce: { Enabled: true, IncludeContent: false },
+                SpamComplaint: { Enabled: true, IncludeContent: false },
+                // Someone unsubscribing through a campaign's link at Postmark (Postmark Part L).
+                SubscriptionChange: { Enabled: stream !== OWN_STREAM },
+              },
+            });
+          } else if (
+            found.HttpAuth?.Username !== auth.Username ||
+            found.HttpAuth?.Password !== auth.Password
+          )
+            // Hooked up before the webhook password changed.
+            await call(t, 'PUT', `/webhooks/${found.ID}`, { HttpAuth: auth });
+        }
+      },
+      async close(serverId) {
+        try {
+          await call(account(), 'DELETE', `/servers/${serverId}`);
+        } catch (e) {
+          // Gone already is what we were asking for. 604 and 605: this account may not remove servers through the
+          // API, so it stays, sending nothing, until someone deletes it in Postmark.
+          if (
+            e instanceof EmailError &&
+            (e.httpStatus === 404 || e.code === '604' || e.code === '605')
+          )
+            return;
+          throw e;
+        }
+      },
+    },
   };
 }
 
@@ -288,6 +454,43 @@ interface PostmarkServer {
   ID: number;
   Name: string;
   InboundDomain?: string;
+  ApiTokens?: string[];
+}
+
+interface PostmarkStream {
+  ID: string;
+  ArchivedAt?: string | null;
+  SubscriptionManagementConfiguration?: { UnsubscribeHandlingType?: string };
+}
+
+interface PostmarkWebhook {
+  ID: number;
+  Url: string;
+  HttpAuth?: { Username?: string; Password?: string } | null;
+}
+
+/** Every Postmark server's own one-to-one stream: a business's server sends its one-to-one email there. */
+const OWN_STREAM = 'outbound';
+
+/**
+ * How many of the plan's servers businesses' own sending servers leave free, for receiving domains (Postmark Part
+ * N): a business that can't have its own server still sends, through the shared one, but a domain with no server
+ * can't receive at all.
+ */
+export const RECEIVING_ROOM = 2;
+
+/**
+ * Each business's own sending server: its name, for people looking in Postmark, then its id, by which it is found
+ * again ("Lone Star HVAC · 3f9a…").
+ */
+export function sendingServerName(businessName: string, workspaceId: string): string {
+  const name = businessName
+    .replace(/[^\p{L}\p{N} &'.,-]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 30)
+    .trim();
+  return `${name || 'Business'} · ${workspaceId}`;
 }
 
 /**

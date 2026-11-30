@@ -131,8 +131,11 @@ import {
   routineQuestionJob,
   TASK_DUE_JOB,
   taskDueJob,
+  TASKS_TODAY_JOB,
+  tasksTodayJob,
 } from './reminders/index';
 import { mailboxSync } from './mailbox/sync';
+import { emailServerJobs } from './email/servers';
 import { scheduledTextJobs } from './messaging/scheduled';
 import {
   UNSENT_FIRST_SWEEP_MS,
@@ -621,6 +624,8 @@ export const jobs: JobMap = {
   'email_domains.check': checkEmailDomains,
   [EMAIL_DOMAIN_CHECK_JOB]: checkEmailDomainJob,
   [EMAIL_RECEIVING_CHECK_JOB]: checkEmailReceivingJob,
+  // A business's own Postmark server, made on its first email so its mail is kept apart (email/servers.ts).
+  ...emailServerJobs,
   [SPAM_SWEEP_JOB]: sweepSpam,
   // The Deleted bin: emptied 30 days on, or at once on "Delete now" (bin/index.ts).
   ...binJobs,
@@ -673,8 +678,10 @@ export const jobs: JobMap = {
   [MAKE_LOGO_JOB]: makeLogoJob,
   [MAKE_PICTURE_JOB]: makePictureJob,
   [FIND_LOGO_JOB]: findLogoJob,
-  // A task's ping at its time, and a question someone asked the Assistant to ask on a schedule (reminders/).
+  // A task's ping at its time, the 8 AM push about today's and overdue tasks, and a question someone asked the
+  // Assistant to ask on a schedule (reminders/).
   [TASK_DUE_JOB]: taskDueJob,
+  [TASKS_TODAY_JOB]: tasksTodayJob,
   [ROUTINE_QUESTION_JOB]: routineQuestionJob,
   // Workflows: each run's cursor, schedules, date triggers, releasing held runs, pruning old step logs.
   ...workflowJobs,

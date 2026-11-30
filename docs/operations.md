@@ -9,7 +9,7 @@ Some sections are split into named parts. The rest of this guide refers to them 
 - Fly Part 1 to Fly Part 10: "Hosting: the API and the worker on Fly.io".
 - Sync Part 1 to Sync Part 9: "Sync service: PowerSync on Fly".
 - Twilio Step 1 to Twilio Step 4: "The phone carrier: Twilio".
-- Postmark Part A to Postmark Part N: "Email: Postmark".
+- Postmark Part A to Postmark Part O: "Email: Postmark".
 - Stage 0 to Stage 9 (the go-live checklist) and Check 1 to Check 9 (the end-to-end check): "Going live, and when something goes wrong".
 
 A plain "step 5" means step 5 of the list you are reading, or of the part named next to it.
@@ -1917,6 +1917,7 @@ The defaults are right in production. Setting some of these changes real behavio
 | `POSTMARK_WEBHOOK_USER`                    | `postmark`                                                                 | The user name in Postmark's webhook addresses.                                                                                                                                                                                                                 |
 | `POSTMARK_MESSAGE_STREAM`                  | `outbound`                                                                 | Postmark's default stream for customer email.                                                                                                                                                                                                                  |
 | `POSTMARK_BROADCAST_STREAM`                | unset                                                                      | The Broadcasts stream campaign email goes on (`broadcast`). Unset in production, email campaigns pause instead of sending. Locally, Mailpit takes them either way.                                                                                             |
+| `POSTMARK_SERVER_LIMIT`                    | `10`                                                                       | How many servers the Postmark plan allows. Each business's own sending server counts, and the last 2 stay free for receiving domains (Postmark Part O). Set it to `none` once the account is on the Platform plan.                                             |
 | `MAIL_DOMAIN`                              | `mail.handsfreeos.com`                                                     | Must match the shared mail domain the database uses.                                                                                                                                                                                                           |
 | `SUPPORT_MAIL_DOMAIN`                      | `handsfreeos.com`                                                          | Where HandsFreeOS's own support mail arrives (M13). The bare domain, kept apart from the businesses' subdomain above. Changing it means changing the MX record to match.                                                                                       |
 | `SUPPORT_ADDRESSES`                        | `support,help`                                                             | The local parts that open a ticket. The first one is also the address replies are sent from. Anything else sent to the bare domain goes to HandsFreeOS's own business once it receives mail on `handsfreeos.com` (M19); until then it is accepted and dropped. |
@@ -1952,6 +1953,7 @@ The defaults are right in production. Setting some of these changes real behavio
 | `OPENAI_IMAGE_BACKUP_MODEL`                | `gpt-image-2.6-flare`                                                      | Tried once when `OPENAI_IMAGE_MODEL` is busy, down or gone. `none` for no backup.                                                                                                                                                                              |
 | `OPENAI_IMAGE_COMPLEXITY`                  | `high`                                                                     | How much the 2.6 image models plan a picture before making it: `low`, `medium` or `high`. More takes longer and costs the same. Anything else stops the worker starting.                                                                                       |
 | `ASSISTANT_TOOL_SEARCH`                    | `on`                                                                       | `on`: Ask HandsFreeOS keeps about 20 tools loaded and finds the rest by searching (Anthropic's tool search). `off` sends every tool every time. Models without tool search, such as Claude Sonnet 5, always send every tool.                                   |
+| `ASSISTANT_KEEP_WARM`                      | `on`                                                                       | `on`: Ask HandsFreeOS's instructions and tools are read again through the working day once they've gone 50 minutes unread, so the next question finds them kept. `off` stops it. See "How fast it answers" in "The Assistant: Anthropic".                      |
 | `ASSISTANT_EFFORT`                         | `low`                                                                      | How long Ask HandsFreeOS thinks before it answers: `low`, `medium` or `high`. Less is faster; `low` keeps a look-up's answer to a couple of seconds. See "How fast it answers" in "The Assistant: Anthropic".                                                  |
 | `PUSH_PROVIDER`                            | `expo` when `EXPO_ACCESS_TOKEN` is set, otherwise `none`                   | Production refuses `fake`, the stand-in for local development and tests. `none` turns push off even with a token.                                                                                                                                              |
 
@@ -2997,6 +2999,8 @@ There is a gap between the worker restarting and Postmark saving the new address
 
 7. Right away, save both webhooks in Postmark with the new password in their addresses.
 
+   Each business's own sending server (Postmark Part O) gets the new password by itself, with its next email once an hour has passed since the worker last looked at it. Delivery events from it are turned away until then.
+
 8. Check the inbound stream's activity in Postmark for messages that failed during the switch. "Postmark webhooks are rejected" in "Going live, and when something goes wrong" shows how to retry them.
 
 9. Send a test email to a workspace's address on `mail.handsfreeos.com`.
@@ -3019,6 +3023,7 @@ How it works: the worker seals new values with `WORKER_ENCRYPTION_KEY`. Each sea
 
 - **Twilio credentials are never sealed again.** Each subaccount's auth token and browser-call key stay sealed with the key that was current when that business got its phone number. The old key must stay in `WORKER_ENCRYPTION_KEYS_PREVIOUS` for as long as any of those businesses exist. Removing it breaks their texts, calls and browser calls. Twilio's requests get 500 errors, and the log shows `No key <id> to open this value. Add the old key to WORKER_ENCRYPTION_KEYS_PREVIOUS.`
 - **Mailbox sign-ins re-seal themselves** with the new key each time their access is refreshed. For a mailbox in use, that is about once an hour.
+- **The computer pop-ups key is sealed once,** the first time the worker starts, and never again. Keep the key that sealed it in `WORKER_ENCRYPTION_KEYS_PREVIOUS`. Without it the worker can't send pop-ups, and every computer would need Turn on pressed again after the row is deleted and a new key made.
 - **A rotation does not protect values that are already sealed.** If the old key leaked, anyone holding it can still open everything it sealed. Recovering from that would mean new Twilio credentials for every business, and HandsFreeOS has no tool for that yet. Guard this key closely.
 
 Rotate only when you have a reason. To rotate:
@@ -3094,7 +3099,16 @@ Rotate only when you have a reason. To rotate:
 
    You should see key IDs, each with a count.
 
-7. Remove a key from `WORKER_ENCRYPTION_KEYS_PREVIOUS` only when neither query shows its ID. Phone credentials never change, so in practice keep every old key.
+7. Run this query for the computer pop-ups key:
+
+   ```sql
+   select split_part(private_key_sealed, '.', 2) as popups_key
+   from private.web_push_key;
+   ```
+
+   You should see one key ID.
+
+8. Remove a key from `WORKER_ENCRYPTION_KEYS_PREVIOUS` only when none of these queries shows its ID. Phone credentials never change, so in practice keep every old key.
 
 ### Rough monthly cost
 
@@ -4709,7 +4723,7 @@ The owner asked (2026-11-22) for every setting to be set up the way email is: on
 2. **Do you want to text customers from it?** **No, calls only** skips questions 3 and 7, and nothing asks the business to register with the carriers until it turns texting on.
 3. **Do you have an EIN?** With one, the number is local. Without one it is toll-free, because the carriers only approve a local number for a business with an EIN.
 4. **Pick your number.** Local numbers near the business's address show first. The search under them takes **City**, **State**, **How far out**, **Area code** and **Digits you’d like in it** (for toll-free: **Starts with** and the digits). Picking a number buys nothing.
-5. **When a customer calls, what should ring?** HandsFreeOS always does. Up to 3 cell or desk phones can ring too, and the business picks what those phones show: the customer's number or the business number.
+5. **When a customer calls, what should ring?** Up to 3 cell or desk phones (**Best**), and the business picks what those phones show: the customer's number or the business number. **HandsFreeOS on a computer** always rings too, but only while someone has it open in a web browser: the phone app has no way to ring for a call, and the screens say so.
 6. **What if nobody picks up?** How long to ring (15, 20 or 25 seconds), then the AI teammate answers, a voicemail, or nothing.
 7. **When is it too late to text?** 8 PM to 8 AM, hours of their own, or never.
 
@@ -4717,6 +4731,8 @@ Then **Does this look right?** lists every answer with **Change**, and **Get my 
 
 - **Saved as they go.** Every answer is saved a moment after it's given ("Saved" at the top of the page), with the question they were on. **Finish later** goes back to **Texting & calls**, whose button then reads **Carry on where you left off**. Someone back after more than 10 minutes is greeted with when they left and **Start over**. The answers live in `app.guided_setup_drafts`, one row per business and setup (`guided_setup.save_draft`, `guided_setup.get_draft`, `guided_setup.clear_draft`), readable and writable by whoever may change that setting (`private.guided_setup_permission`). Buying the number clears them. The email setup and the settings that follow keep their answers in the same table under their own name.
 - **A number taken while they were away.** Coming back, the page asks the carrier whether the number they picked is still free. If it isn't, they see "{number} was taken while you were away", pick another, and **Next** takes them back to the question they were on with every other answer kept. The same check runs just before buying. If the purchase itself fails, they are back on the number question with "We couldn’t get {number}" and the reason, and nothing was bought. It shows the same after about a minute if Twilio keeps failing, with a reason such as "The phone carrier refused HandsFreeOS’s account."
+- **Next steps after buying a number some other way** (the owner, 2026-11-29, after a customer's first call went to voicemail). **Add a number** on **Texting & calls**, the Assistant's `manage_phone_number` and the phone app's quick setup buy with `phone_number.buy`, which asks nothing about ringing, so the number rings only HandsFreeOS on a computer. Settings' **Add a number** and the Assistant's card open `/onboarding/<workspace id>/phone?next=<number id>` (`?next=number` is the business's main number): **Right now, calls ring only HandsFreeOS on a computer**, then the two questions **What should ring** (a cell ticked, the person's own when they gave one under My cell phone) and **What if nobody picks up**, then **Save and try it**. **Try it now** watches the call log for a call to the number and says what happened to it: answered and where, still going through, or why nobody picked up (a phone never rings for a call it made itself).
+- **Asking until someone chooses.** `routing.ringChosen` records that someone answered "what should ring" (`phone_setup.save` with `ring`, or `phone_number.set_routing` when the phones change). While it's false, no cell or desk phone rings and the AI teammate doesn't pick up when nobody does (`phoneRingsOnlyComputer` in `packages/core/src/guided-setup/phone.ts`), the number's card shows **Calls ring only on a computer** and **Make sure calls reach you**, with **Choose where calls go** and **Only on a computer is fine** (which saves the same phones and stops asking). Getting started's **Business number & texting** shows the same ask before texting, and the phone app's quick setup and Getting started open its own two questions (`phone-setup?next=1`).
 - **The AI teammate answers.** With a teammate, this turns on its own **Phone** setting, at the time picked (when nobody picks up, when the business is closed, or every call). A business with no teammate yet can still pick it: callers get the voicemail for now, the choice is kept in the business's texting settings (`teammateAnswers`), and the teammate starts answering the moment it's set up.
 - **Calls only.** A business that said no to texting has `texting: 'not_now'` in its texting settings. Its number counts as done on **Getting started**, the page shows no approval steps, and the card's **Approval** row reads "Texting is off. Calls only." with **Turn on texting**.
 - **Sign-up still uses the older number screen** (pick **Toll-free** or **Local**, search, then **Buy** and the number), until sign-up itself is redone. **Add a number** on the card uses it too.
@@ -4734,7 +4750,7 @@ A client moving its own local number here (a carrier port, or a transfer from Tw
 - **Local (10DLC) only.** Toll-free verification is for one toll-free number, and Twilio asks for that number, so it still waits for it (rule `no_number`). The card isn't shown when the number on its way is toll-free; sending a 10DLC registration then is refused with `registration_kind_mismatch`.
 - **Sending it makes the subaccount and messaging service**, the way a first purchase would (below), because the campaign is registered on the messaging service.
 - **The registration names the number on its way** when there is one (its HELP reply and the hosted privacy page give it). With nothing on its way, they leave the number out.
-- **The campaign's $10 a month starts when the carriers approve it**, which can be before the number lands. The business pays it (see "Paying the carriers' fees").
+- **The campaign's month ($1.50 on Low volume, $10 on Standard) starts when the carriers approve it**, which can be before the number lands. The business pays it (see "Paying the carriers' fees").
 - Toll-free verification sent while its number is still being set up now goes the moment the number starts working (`phone_number.purchased`, `phone_number.ported_in` and `phone_number.imported` walk the registration again). It used to wait until someone sent it again.
 
 The first purchase creates these in order: the subaccount `HandsFreeOS <workspace name> <tag>`, the messaging service `HandsFreeOS <tag>`, and an API key and a TwiML app both named `HandsFreeOS calls <tag>`. The `<tag>` is the first 8 characters of the workspace id. Each step is saved as it finishes, so a failure part-way picks up where it stopped. To see them in the Twilio console, open the master account's list of subaccounts and click the subaccount's name. The list is at `https://www.twilio.com/console/project/subaccounts`; in the new console it is under **Settings** → **Account settings** → **Subaccount management**. If neither works, search the console for `Subaccounts`. To return to the master account, use the account menu at the top left.
@@ -4858,14 +4874,26 @@ Twilio answers STOP and START itself, in its standard words, before HandsFreeOS 
 
 A local number's registration costs money at The Campaign Registry and the carriers, and the business pays it, at cost, with nothing added (`packages/core/src/money/texting-fees.ts`). Toll-free verification costs nothing and has no fees.
 
-| Fee                | Amount      | When the business pays it                                                  |
-| ------------------ | ----------- | -------------------------------------------------------------------------- |
-| Brand registration | $4.50       | Once, until the brand has gone to The Campaign Registry                    |
-| Brand vetting      | $41.50      | Once, with the brand, when the business picked 1,000 or more texts a month |
-| Campaign review    | $15         | Each time the campaign goes to the carriers, a resubmission included       |
-| Texting campaign   | $10 a month | From the month the carriers approve the campaign, on that day each month   |
+| Fee                | Amount                                     | When the business pays it                                                |
+| ------------------ | ------------------------------------------ | ------------------------------------------------------------------------ |
+| Brand registration | $4.50                                      | Once, until the brand has gone to The Campaign Registry                  |
+| Brand vetting      | $41.50                                     | Once, with the brand, on the Standard plan only                          |
+| Campaign review    | $15                                        | Each time the campaign goes to the carriers, a resubmission included     |
+| Texting campaign   | $1.50 a month (Low volume), $10 (Standard) | From the month the carriers approve the campaign, on that day each month |
 
-So a first registration is $19.50, or $61 for a business that texts 1,000 or more a month, and a campaign sent again after the carriers turn it down is $15.
+So a first registration is $19.50 on Low volume, or $61 on Standard, and a campaign sent again after the carriers turn it down is $15.
+
+**Low volume or Standard: the business picks** (owner, 30 November 2026: "let's give the option to do low volume and the normal like a side by side boxed option with the differences and costs"). The registration's **What you will text about** step shows two boxes side by side for a local number (`texting-plan-choice.tsx`, words and prices in core's `TEXTING_PLANS`); toll-free numbers keep the "how many texts" question. Low volume is picked to start.
+
+| Plan       | What Twilio registers                                                             | Texts a day                                      | Speed                                | Month |
+| ---------- | --------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------ | ----- |
+| Low volume | Low-Volume Standard brand (no vetting) + Low Volume Mixed campaign (`LOW_VOLUME`) | About 6,000, a hard 2,000 to T-Mobile            | 3.75 a second (1.25 to each carrier) | $1.50 |
+| Standard   | Vetted brand ($41.50) + the use case it texts about                               | 2,000 to 200,000 to T-Mobile, by the Trust Score | 12 to 225 a second, by the score     | $10   |
+
+- **The plan is stored with what was sent** (`textingPlan` on the submission), and each month is charged at that plan's price. Registrations sent before 30 November 2026 have no plan: their campaigns are Standard campaigns ($10), and a brand sent then skipped the vetting when the business picked **Under 1,000** texts a month (core's `registeredCampaignPlan` and `brandWentLowVolume`). A caller that doesn't say (an older client, a direct call) gets the plan its volume points to (`textingPlanFor`).
+- **A brand that already went without the vetting** keeps low-volume limits (about 6,000 a day, 12 a second on a Standard campaign) until Twilio vets it, which only Twilio support can start. The Standard box says so for those businesses.
+- **Switching an approved campaign** isn't possible at Twilio: it means a new campaign ($15 review), and because a messaging service holds one campaign, texting from the business's numbers stops until the carriers approve the new one. Nothing in the app does this yet; ask the owner first.
+- Prices and limits were read on help.twilio.com on 30 November 2026: "Pricing and Fees for A2P 10DLC Service", "Message throughput (MPS) and Trust Scores for A2P 10DLC in the US", "T-Mobile Daily Message Limits" and "Comparison between Sole Proprietor, Low Volume Standard, and Standard registration". support.twilio.com refuses automated reads; open them in a browser.
 
 - **The last step of the registration shows the fees** and its button reads **Pay $19.50 and send**. Sending writes the registration as before and what it costs (`app.texting_fees`, `registration.submit`'s `fee`). **Nothing goes to the carriers until it's paid**: the worker holds the 10DLC steps back while a registration fee waits.
 - **Paying.** The first time, the page shows "Making your payment page…" and then sends the person to a Stripe Checkout page in our own account, with the fees as its lines. It is the same Stripe setup as the founding seats and RCS: `STRIPE_PLATFORM_WEBHOOK_SECRET` and the same four events at `/webhooks/stripe/platform`. The page keeps the card. Later fees (a resubmission's $15, each month) are charged to that card without a page.
@@ -4948,7 +4976,7 @@ From the moment the business has its number, **Texting & calls** shows one card,
 
 - **Calls:** **What rings**, **If nobody picks up** and **Call recording**. These work, and can be changed, before texting is approved.
 - **Texting:** **Approval** (not started, with the carriers, turned down or approved, with **See what we sent**), **Quiet hours for texts**, **When a customer waits** (the email to the team) and **STOP, START and HELP**. A calls-only business sees only **Approval**, with **Turn on texting**.
-- **At the top:** **Calls working**, where texting stands, **Text me a test** once texting is approved, and **Add a number**.
+- **At the top:** **Calls working** (or **Calls ring only on a computer**, with **Make sure calls reach you** under it, until someone says what should ring), where texting stands, **Text me a test** once texting is approved, and **Add a number**.
 - **Under it:** **Run the guided setup again** (the same questions with today's answers filled in), **Phone account and transfers** (Phone & texting on or off, its Twilio Account SID, numbers already in the account, and **Move a number here**) and **Give up {number}**.
 
 ### Webhooks: where Twilio calls the worker
@@ -4999,6 +5027,7 @@ Changing `WORKER_PUBLIC_URL` breaks every client's calls and texts at once. The 
 
 - **Nothing to set up per client.** When a business buys its number, the worker also creates what browser calls need in that business's subaccount: an API key (its secret is sealed with the worker's encryption key) and a TwiML app that places the calls teammates make from the browser. Both are named `HandsFreeOS calls <tag>`. If someone deletes the API key in the Twilio console, the worker makes a new one the next time a browser asks for a calling token, so teammates only need to reload the page. Nothing makes the TwiML app again, so never delete it.
 - **Ringing.** An incoming call rings, at the same time, the browsers of up to 10 teammates (those who have turned on calls) and up to 3 forwarding phones. The first to answer takes it. Only members whose role can use the inbox are rung. With more than 10 teammates who can use the inbox, the same 10 always ring. They are picked by an internal id, not by who has calls on, so the others never ring. One teammate's open browsers all ring together. **Ring for** is 20 seconds by default, and 15 or 25 can be chosen.
+- **Where calls ring for each person (30 Nov 2026).** Each person picks, for each business, whether a customer's call rings HandsFreeOS on a computer for them, their own confirmed cell (My cell phone), or both: **Where calls ring for you** on **Settings** → **Account**, at the top of **Texting & calls**, and on the phone under **More** → **Settings** (`call_rings.set`). It's kept in their own settings (`users.settings.calls[<business id>]`), so nobody picks for someone else. No pick yet: their browser rings and their cell doesn't, as before. The worker leaves out the browser of anyone who turned the computer off, and dials the confirmed cell of anyone who turned it on, behind the same "press 1" screen as the number's **Other phones**, which ring as well. Each number rings once even when it's on both lists, never the caller's own, and up to 10 phones in all. A browser where its person turned calls off says "Calls don’t ring on a computer for you" in the calls control. The number's **What rings** lists the team with each pick, then the other phones: "You: computer and cell. Blake: cell. Front desk is (256) 555-0100. It shows the customer’s number." The phone app doesn't ring for calls yet.
 - **The defaults.** A number nobody has set up rings teammates' browsers for 20 seconds, with no forwarding phones, then goes to voicemail with the default greeting ("You’ve reached {business}. Leave your name, number and what you need, and we’ll call you back today."). The guided setup asks about all three before the number is bought, and the number's card changes them at any time, approved to text or not.
 - **Forwarding phones.** A forwarding phone that answers hears "Call for {business} from {caller}. Press 1 to take it." and has 6 seconds to press a key, so a cell's own voicemail can't take the call.
 - **Voicemail.** If nobody answers, the caller hears the greeting and can leave a message of up to two minutes. With **Voicemail** off, callers hear "Sorry, nobody can take your call right now. Please try again later." A number that isn't active answers "Sorry, this number is not in service."
@@ -5052,13 +5081,13 @@ Twilio's registration-fee help article still says only T-Mobile charges on recei
 
 Local-number registration, per client. These fees are passed through from The Campaign Registry and the carriers, and the business pays the first four by card, at cost (see "Paying the carriers' fees"). On Twilio's bill they all appear under one category, `a2p-registration-fees` ("Messaging A2P Brand Registration Fee" and the like).
 
-| Fee                  | Price                                                                                                     |
-| -------------------- | --------------------------------------------------------------------------------------------------------- |
-| Brand registration   | $4.50 once                                                                                                |
-| Secondary vetting    | $41.50 once, skipped when the client picks **Under 1,000** texts a month                                  |
-| Campaign vetting     | $15 per submission, not refundable, and it can be charged again when a rejected campaign is resubmitted   |
-| Campaign             | $10 a month for the standard use cases HandsFreeOS registers, from approval until the campaign is deleted |
-| Brand vetting appeal | $11 per request                                                                                           |
+| Fee                  | Price                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Brand registration   | $4.50 once                                                                                                   |
+| Secondary vetting    | $41.50 once, skipped on the **Low volume** plan                                                              |
+| Campaign vetting     | $15 per submission, not refundable, and it can be charged again when a rejected campaign is resubmitted      |
+| Campaign             | $1.50 a month on Low volume (Low Volume Mixed), $10 on Standard, from approval until the campaign is deleted |
+| Brand vetting appeal | $11 per request                                                                                              |
 
 Twilio's pages show no fee for toll-free verification.
 
@@ -5674,6 +5703,7 @@ The worker is the only part of HandsFreeOS that holds Postmark secrets. Fly Part
 | `POSTMARK_WEBHOOK_USER`         | Leave it unset. It defaults to `postmark`, the username in both webhooks.                                                                                                                                                                           |
 | `POSTMARK_MESSAGE_STREAM`       | Leave it unset. It defaults to `outbound`.                                                                                                                                                                                                          |
 | `POSTMARK_BROADCAST_STREAM`     | `broadcast`, once "Postmark Part L" is done. Not a secret. Until it's set, an email campaign pauses instead of sending ("Email campaigns aren't set up yet").                                                                                       |
+| `POSTMARK_SERVER_LIMIT`         | Leave it unset while the account is on the Pro plan (10 servers). Set it to `none` on the Platform plan, or to `5` on Basic. Not a secret. See "Postmark Part O".                                                                                   |
 | `MAIL_DOMAIN`                   | Leave it unset. It defaults to `mail.handsfreeos.com`, which the database and the app also have built in, so it can't be changed here.                                                                                                              |
 | `MAIL_FROM`                     | Nothing to do. It is already `HandsFreeOS <alerts@handsfreeos.com>` in `apps/worker/fly.toml`, and it isn't a secret.                                                                                                                               |
 
@@ -5761,7 +5791,7 @@ Take care with this password. If it is wrong, the worker answers `403`, and Post
 
 ### Postmark Part H: Set up delivery events
 
-Delivery, bounce and spam complaint events tell HandsFreeOS what happened to each email. They come from the `outbound` stream, which every business email goes through.
+Delivery, bounce and spam complaint events tell HandsFreeOS what happened to each email. This part sets them up on the shared server's `outbound` stream, which HandsFreeOS's own mail goes through, and every business's email until it has its own server. Each business's own server gets the same webhook by itself (Postmark Part O).
 
 1. Go to **Servers** → **HandsFreeOS Production** → **Default Transactional Stream**.
 2. Open the **Webhooks** tab.
@@ -6029,9 +6059,10 @@ has its server (`inbound_server_id`). A waiting domain with no server yet routes
 
 Before the first business turns it on:
 
-1. **Room for the servers.** Each receiving domain is one Postmark server. The Pro plan stops at 10 servers, and
-   Production, HandsFreeOS Support and the one Postmark made at sign-up already use three. Move the account to
-   the **Platform** plan, which has no limit, before the seventh business turns receiving on.
+1. **Room for the servers.** Each receiving domain is one Postmark server, and so is each business's own sending
+   server (Postmark Part O). The Pro plan stops at 10 servers, and Production, HandsFreeOS Support and the one
+   Postmark made at sign-up already use three. Sending servers always leave the last 2 free for receiving
+   domains. Move the account to the **Platform** plan, which has no limit, as soon as businesses start to fill it.
    - When there's no room, the business sees "HandsFreeOS can't take on another domain's mail right now".
    - The worker logs an error: "Postmark has no room for another receiving domain: move the account to the
      Platform plan". Once you've upgraded, the business clicks **Receive mail here** again.
@@ -6088,9 +6119,66 @@ If it goes wrong:
   3. If it's there with an error, check the webhook address on that server's inbound stream. It should be
      `https://postmark:<webhook password>@hooks.handsfreeos.com/webhooks/postmark/inbound`.
 
+### Postmark Part O: Each business's own sending server
+
+Every business's email goes out through a Postmark server of its own (Chris's decision, 29 Nov 2026), so one
+business's bounces and spam complaints never count against another's. Postmark pauses sending per server, not for
+the whole account, and its own guide for platforms like ours says to give each customer a server.
+
+You set up nothing per business. The worker does it:
+
+- **On a business's first email** it makes the business's server, named `<business name> · <workspace id>`. That
+  first email, and any sent in the minute or so before the server is ready, still go through the shared
+  **HandsFreeOS Production** server. Every email after that goes through the business's own.
+- **Existing businesses** move over the same way, with their next email. A business that never sends email never
+  gets a server.
+- **Each server gets** the events webhook (Postmark Part H) on its `outbound` stream, and a `broadcast` stream for
+  campaign email with HandsFreeOS's own unsubscribe link (Postmark Part L), with the same webhook. The broadcast
+  stream comes only once `POSTMARK_BROADCAST_STREAM` is set on the worker. Until then a business's campaign email
+  would go through the shared server's stream.
+- **Its token** is kept in `app.email_servers`, sealed with the worker's encryption key. Nobody can read it from
+  the app.
+- **HandsFreeOS's own mail stays on the shared server:** invitations, alerts, support replies and Supabase's
+  sign-in email. Practice businesses never get a server.
+- **Replies don't change.** Customers' replies still come back through `mail.handsfreeos.com` (the shared server's
+  inbound stream), or through the business's receiving server (Postmark Part N).
+- **Domains don't change.** Postmark keeps sending domains for the whole account, so a business's own domain works
+  from its own server with nothing to verify again.
+
+**Room for the servers.** Each business's server counts toward the plan's limit, as receiving domains do.
+
+- `POSTMARK_SERVER_LIMIT` on the worker says how many servers the plan allows. Unset, it's 10, as on the Pro plan.
+- Sending servers stop 2 short of it, so receiving domains always have room. A business with no sending server
+  still sends, through the shared server. A domain with no receiving server can't receive at all.
+- A business that finds no room sends through the shared server, and the worker tries again a day later with its
+  next email. The worker logs an error: "Postmark has no room for another business's own server".
+- On the **Platform** plan, which has no limit, set it to `none`:
+
+  ```bash
+  fly secrets set POSTMARK_SERVER_LIMIT=none --app handsfreeos-worker
+  ```
+
+  On the **Basic** plan, set it to `5`.
+
+To check how many servers are in use, open **Servers** in Postmark and count them.
+
+If it goes wrong:
+
+- **A business's email still goes through the shared server.** Look at its row in `app.email_servers`:
+  - `full`: Postmark had no room (see above). `last_error` says how many servers were in use.
+  - `opening` with a `last_error`: Postmark refused a step. The worker tries again an hour later with the
+    business's next email. Look for the error in `fly logs --app handsfreeos-worker`.
+- **Someone deleted a business's server in Postmark, or reset its token.** Nothing to do. Its next email is turned
+  away with the old token, goes through the shared server instead, and the worker finds the server again or makes a
+  new one.
+- **A business is deleted.** Its server is removed too. If Postmark won't let the worker remove servers (see
+  Postmark Part N, "Letting servers go"), it stays, sending nothing, until you delete it in Postmark.
+
 ### Where to look in Postmark
 
-1. Sign in to Postmark, open **Servers**, and pick the production server.
+1. Sign in to Postmark, open **Servers**, and pick the business's own server (`<business name> · <workspace id>`,
+   Postmark Part O). For HandsFreeOS's own mail, or a business that has no server of its own yet, pick the production
+   server.
 2. For mail to customers, open the outbound stream, then **Activity**, and search for the customer's address.
    - **Processed** means Postmark handed it to its mail servers.
    - **Delivered** means the customer's mail server accepted it. It can still land in spam.
@@ -7231,14 +7319,17 @@ You need:
 
 Anthropic charges by the token. A token is a small piece of text, about four characters of English. Ask HandsFreeOS, the team's own helper, uses Claude Opus 5.5 (`claude-opus-5-5`): it has far more tools to choose from than anything else in HandsFreeOS. Calls use Claude Haiku 5.5 (`claude-haiku-5-5`), the fastest, so the pauses on a call stay short. Everything else (the AI teammate, workflow AI steps, the builders and the knowledge base) uses Claude Sonnet 5 (`claude-sonnet-5`). Anthropic's prices in October 2026:
 
-| Kind of token | What it is                                                                                                                | Opus 5.5, per million tokens | Sonnet 5, per million tokens | Haiku 5.5, per million tokens |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------- | ----------------------------- |
-| Input         | What HandsFreeOS sends: the question, the chat so far and background about the workspace                                  | $4                           | $2                           | $0.10                         |
-| Output        | What Claude writes back, its thinking included                                                                            | $20                          | $10                          | $0.50                         |
-| Cache write   | The Assistant's fixed instructions and list of tools, kept at Anthropic for 5 minutes so the next question can reuse them | $5                           | $2.50                        | $0.125                        |
-| Cache read    | Those instructions and tools, reused within the 5 minutes                                                                 | $0.20                        | $0.20                        | $0.01                         |
+| Kind of token             | What it is                                                                                                                | Opus 5.5, per million tokens | Sonnet 5, per million tokens | Haiku 5.5, per million tokens |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------- | ----------------------------- |
+| Input                     | What HandsFreeOS sends: the question, the chat so far and background about the workspace                                  | $4                           | $2                           | $0.10                         |
+| Output                    | What Claude writes back, its thinking included                                                                            | $20                          | $10                          | $0.50                         |
+| Cache write               | The Assistant's fixed instructions and list of tools, kept at Anthropic for 5 minutes so the next question can reuse them | $5                           | $2.50                        | $0.125                        |
+| Cache write, kept an hour | The same, kept for an hour instead (Ask HandsFreeOS's instructions, tools and business, since 30 Nov 2026)                | $8                           | $4                           | $0.20                         |
+| Cache read                | Those instructions and tools, reused while they're kept                                                                   | $0.20                        | $0.20                        | $0.01                         |
 
 Haiku 5.5's prices are for a request of up to 100,000 tokens; a longer one costs five times as much. A call's requests are far shorter than that.
+
+Ask HandsFreeOS keeps its fixed part (its instructions and the tools in view, some 30,000 tokens, the same for everyone whose tools are the same) and each business's details at Anthropic for an hour rather than five minutes, so a question more than five minutes after the last one reads them back instead of paying to write them again. Writing what's kept an hour costs twice the input price, so it has its own lines on the rate card (`ai.cache_write_1h.mtok`, `ai.opus.cache_write_1h.mtok`, at 1.5× like the rest, since `20261027038600`), and `cache_write_hour_tokens` on `app.ai_usage` and `app.assistant_runs` counts those tokens apart. Where things are in HandsFreeOS (what is on each screen and how to do things there) used to be in the instructions too, some 110,000 characters read with every question; now the instructions hold a short list of the places, and the Assistant reads a place's whole entry with its `where_is` tool when a question needs it (`packages/core/src/assistant/where-is.ts`).
 
 Businesses pay for all of their AI, Ask HandsFreeOS included (since `20261027012500`). Ask HandsFreeOS is charged at the rate card's Claude Opus lines (`ai.opus.*`, 1.5× Opus 5.5's prices), once per question, as "Ask HandsFreeOS answering a question", and its reading ahead as "Ask HandsFreeOS getting ready". Everything on Sonnet 5 and Haiku 5.5 is charged at the card's other AI lines, which are set for Sonnet 5. A question that the backup AI (OpenAI) answered is still charged at the Opus lines. A question has cost about 16¢ on the card. Only the businesses on "Paid by the agency" are covered by HandsFreeOS (see "Usage balances: what businesses pay us").
 
@@ -7458,11 +7549,22 @@ The paperclip on Ask HandsFreeOS (web and phone) takes pictures and files: PDF, 
 
 What a person asks the Assistant to do on its own (the owner, 25 Nov 2026). Each goes to that person alone, as a push on their phone (their switches are **Tasks due** and **What you asked the Assistant for**, under Notifications), and each is theirs: nobody else in the business sees it, pauses it or deletes it.
 
-- **"Remind me at 3 PM to call Bob"** is a task with that time (`create_task`). At its time it pings whoever has the task (else whoever made it), with **Done** and **In 1 hour** (`task_due`, job `tasks.due` in `apps/worker/src/reminders/task-due.ts`). The job reads the task again when it runs, so one ticked off, moved or binned since says nothing. A task due on a day with no time never pings; one more than 2 hours late (the worker was down) is skipped.
+- **"Remind me at 3 PM to call Bob"** is a task with that time (`create_task`). At its time it pings whoever has the task (else whoever made it), with **Done** and **In 1 hour** (`task_due`, job `tasks.due` in `apps/worker/src/reminders/task-due.ts`). The job reads the task again when it runs, so one ticked off, moved or binned since says nothing. A task due on a day with no time never pings at a time (the 8 AM push below lists it); one more than 2 hours late (the worker was down) is skipped.
 - **"Every Monday at 8, tell me who owes money"** is a question on a schedule (`schedule_question`): weekly on chosen days, or monthly on a day from 1 to 28 or the last day, at a time in the business's time zone. At each time the worker asks it as the person, with look-ups only (nothing is sent, booked or changed), in a chat of its own, and pushes the start of the answer (`assistant_answer`); Open goes to that chat. With **email** on, the whole answer goes by email too. It counts toward the business's daily AI limit like any question. Job `assistant_routine.ask` in `apps/worker/src/reminders/questions.ts`: one more than 6 hours late is skipped, and an answer may take 4 minutes. Someone who left, lost **Use the Assistant** or took back their OK to send questions to an AI service has theirs paused.
 - **"Tell me when Bob writes back"** is an alert (`set_alert`, `apps/worker/src/reminders/alerts.ts`): a customer writes (`message.received`) or books (`appointment.booked`), a review of so many stars or fewer comes in (read in by `reviews/sync.ts`, only reviews written in the last 3 days), or an invoice of at least an amount is paid in full (`invoice.paid`). The push is `assistant_alert`. A customer writing or booking tells once, then the alert pauses; reviews and payments tell every time, unless the person said otherwise. Before each push the worker looks again as the person, so a conversation, appointment or invoice they can't see tells them nothing, and the person who booked the visit or marked the invoice paid isn't told about their own doing.
 - **Where they're kept:** `app.assistant_routines` (migration `20261027036600`), at most 25 per person in a business, a question at most 500 characters. Making one is the Assistant's Confirm card (`assistant_routine.create`); Pause, Turn on again and Delete are on **Settings** → **Account** under Notifications on the web, and **More** → **Settings** → **Notifications** on the phone (`assistant_routine.update`, `assistant_routine.delete`). The event (`assistant_routine.changed`) says only which kind, never the question.
 - **To check one isn't going out,** look at the job: `select kind, status, run_at, last_error from app.scheduled_jobs where dedupe_key = 'routine:<id>'` (or `'task-due:<task id>'`), then the push job, whose key starts `push:routine:`, `push:alert:` or `push:task-due:`. A push only goes to a phone that's on, with the person's switch for that kind on.
+
+### Tasks reaching whoever has them
+
+The owner, 29 Nov 2026: "do tasks send reminders and alerts to the users? if not they need to". A task is whoever has it, else whoever made it, and only while they still work in the business. Besides the ping at a task's time (above), it reaches them three ways:
+
+- **Someone gives you a task:** the `assigned` push ("Task assigned to you") and, when a person gave it to someone else, an email ("Task for you: …") with what it is, when it's due, who it's about and its notes (`apps/worker/src/reminders/task-assigned-email.ts`, on `task.created` and `task.updated`). Tasks the AI makes from calls and messages push only, since there can be many. The email's switch is on the **Assigned to you** row (`settings.notifications.taskAssignedEmail`, on unless turned off).
+- **8 AM where the business is:** one push to each person with tasks due today or overdue, as the task list groups them: "3 tasks due today · 1 overdue", with the first three by name (`tasks_today`, job `tasks.today` in `apps/worker/src/reminders/tasks-today.ts`, kept waiting by the hourly plan like the morning summary). Under the **Tasks due** switch. Once a day (`workspace.tasks_today_sent` carries the day); a morning missed by more than 4 hours is skipped. Nothing goes to someone with nothing due.
+- **The 7 AM morning summary** lists the person's own tasks due today or overdue under **Your tasks**, whatever their role; an overdue task listed there isn't listed again among the Home items.
+- **Remind me before** (`app.tasks.remind_before_minutes`, migration `20261027038300`): a task with a time can ping 15 minutes, an hour or a day before instead of at the time (the task dialog's **Remind me**, or the Assistant's `remindBeforeMinutes`, any number of minutes up to a week). It pings once, "Due today at 3:00 PM" with **Done** and **Open** (`task_soon`), from the same `tasks.due` job. If that early moment had already gone when the task was set or changed (made 10 minutes ahead with "1 hour before"), it pings at the time instead (`task_due`). The phone doesn't keep the setting, since no phone screen sets a time on a task yet; a task the phone edits keeps its own.
+
+To check the 8 AM push: `select status, run_at, last_error from app.scheduled_jobs where dedupe_key = 'tasks-today:<business id>'`, then `select payload from app.events where event_type = 'workspace.tasks_today_sent' and workspace_id = '<business id>' order by created_at desc limit 3`. For an email someone didn't get: `select created_at from app.events where event_type = 'task.assignee_emailed' and entity_id = '<task id>'`.
 
 ### Spreadsheets and reports the Assistant makes
 
@@ -7588,7 +7690,8 @@ The aim is that people see the Assistant start answering within 2 seconds, howev
 
 - **The same short list in view.** Add-on tools are always found by search, and core's beyond the everyday ones are too, so the tools in front of the model and the instructions the provider caches stay the same size whatever is turned on. Each tool's definition is worked out once when the worker starts, not on every question.
 - **It thinks briefly, and harder only for changes.** `ASSISTANT_EFFORT` is `low` unless set. A question starts there, and Claude still decides for itself how much each answer needs. When the Assistant reads the setup in order to change it (`get_settings` with `toChange`), or a change it drafted is refused by the checks, the rest of that question thinks at `high`, and the panel shows **Taking a little longer to get this right** until the answer is done. The switch is a message in the conversation (Anthropic's per-message effort, beta `mid-conversation-output-config-2026-07-01`), so Claude doesn't read the conversation again from the start. It happens only on models that take it (Claude Opus 5.5 and Opus 5 do) and only when `ASSISTANT_EFFORT` is below `high`. With OpenAI answering, it answers as it always does. Plain look-ups, including "what are my quiet hours?", stay at `low`.
-- **It reads ahead.** When someone opens the panel on the web or the phone, the worker has Claude read the instructions, their tools and the business ahead of their question (`POST /v1/assistant/warm`), so the first answer finds them in Claude's cache instead of reading some 25,000 tokens first. It happens at most once every 4 minutes per person, only after they've said OK to the AI, and only while the business has room in today's limit. Its tokens count toward that limit, kept in `app.ai_usage` as source `assistant`. The backup AI fills its own cache, so with OpenAI answering nothing is sent.
+- **It reads ahead.** When someone opens the panel on the web or the phone, the worker has Claude read the instructions, their tools and the business ahead of their question (`POST /v1/assistant/warm`), so the first answer finds them in Claude's cache instead of reading some 30,000 tokens first. Claude keeps them for an hour, and every question or read starts the hour again, so it happens at most once every 50 minutes per person, only after they've said OK to the AI, and only while the business has room in today's limit. Its tokens count toward that limit, kept in `app.ai_usage` as source `assistant`. The backup AI fills its own cache, so with OpenAI answering nothing is sent.
+- **It stays warm through the working day.** Between 7 AM and 9 PM Central, the worker reads again each fixed part (instructions and tools) that a real question or read-ahead used that day once it has gone 50 minutes unread (`apps/worker/src/assistant/keep-warm.ts`): a cache read of under a cent instead of about 25¢ to write it all again when the next question comes. It never reads one nobody used today, so it never pays for the first write, and it keeps at most four. HandsFreeOS pays for these reads: they're no one business's, so they're only logged, as `assistant kept warm` with the tokens read. `ASSISTANT_KEEP_WARM=off` stops it.
 - **Look-ups go side by side.** When the model asks for several look-ups at once (a customer and the open times), they run at the same time. Anything that changes something still runs one at a time, in order, and the cards show in the order the model asked.
 
 To see how fast it really is, read the worker's logs (see "Reading logs") for `assistant timings`. Each question writes one line:
@@ -12321,6 +12424,18 @@ Each person sets these beside their email switches, on the web (Settings → Acc
 ### Phones that are gone
 
 About 15 minutes after each push, the worker asks Expo what Apple and Google said. A phone the app was removed from (`DeviceNotRegistered`) is turned off, unless the app registered it again since, and gets nothing more until the person opens the app on it again. Signing out, or turning notifications off on a phone, turns it off at once.
+
+### Pop-ups on computers
+
+A business's pushes can also pop up on a computer, in the browser, once the person presses **Turn on pop-ups on this computer** in Settings → Account (or **Turn on** under the bell) and allows it. They follow the same switches as the phones. Pushes about no business, like a new support ticket, stay on phones.
+
+There's nothing to set up. Pop-ups don't use Expo: the worker sends them itself with standard Web Push, through the browser's own push service (Google's for Chrome and Edge, Mozilla's for Firefox, Apple's for Safari). It doesn't need `EXPO_ACCESS_TOKEN` either, so they work with `"push":"none"` in the log too.
+
+- **The key:** the first time the worker starts with the migration `20261027038400_computer_popups.sql`, it makes its own key pair and keeps it in the database (`private.web_push_key`), with the private half sealed by `WORKER_ENCRYPTION_KEY`. Every later start reads the same key. Keep the old encryption key in `WORKER_ENCRYPTION_KEYS_PREVIOUS` after a rotation (see "Rotating the worker encryption key"), or pop-ups stop and the log says `could not read or make the key for computer pop-ups`.
+- **Each browser** is a row in `app.web_push_subscriptions`. One its push service says is gone (it answers 404 or 410) is turned off with `disabled_reason = 'gone'`. Turn off, and signing out, turn that browser's off with `person` or `signed_out`.
+- **A browser is one person's:** when someone else turns pop-ups on in the same browser, it moves to them (the first person's row says `replaced`).
+- **One person gets no pop-ups:** check their switch for that kind, that Settings → Account on that computer says **Pop-ups on this computer**, and that the computer itself allows notifications from the browser (on a Mac: System Settings → Notifications → the browser). On Windows, Focus assist or Do not disturb hides them.
+- **The log says `some computer pop-ups did not go`:** `computers` lists the first few, each with its `subscriptionId` (the row in `app.web_push_subscriptions`), `code` (the push service's answer) and `said`, its own words. Those browsers stay on. A 403 usually means the browser signed up with an older key: the person presses Turn off, then Turn on again, on that computer.
 
 ### When something goes wrong with push
 

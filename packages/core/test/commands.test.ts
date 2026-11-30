@@ -246,6 +246,7 @@ describe('registry', () => {
       'user_phone.start_verification',
       'user_phone.record_call',
       'user_phone.verify',
+      'call_rings.set',
       'user_about.set',
       'email_domain.add',
       'email_domain.verify',
@@ -261,6 +262,9 @@ describe('registry', () => {
       // "Let Ava read this mail": the switch on a person's own address, theirs alone to flip.
       'email_address.set_ai_reads',
       'email_address.update',
+      // Each person's own email signature (29 Nov 2026).
+      'email_signature.save',
+      'email_team_signature.save',
       // The business email step: onboarding's "Your business email", and Home's card.
       'email_setup.save',
       'email_domain.send_steps',
@@ -723,6 +727,8 @@ describe('registry', () => {
       'money.save_settings',
       'push_device.register',
       'push_device.remove',
+      'web_push.subscribe',
+      'web_push.unsubscribe',
       'notification.seen',
       'notification.read',
       'extension_sign_in.answer',
@@ -1066,6 +1072,8 @@ describe('registry', () => {
       'account.me',
       'account.deletion_check',
       'push_device.list',
+      'web_push.key',
+      'web_push.list',
       'notification.list',
       'extension_sign_in.pending',
       'user_phone.get',
@@ -1124,6 +1132,7 @@ describe('registry', () => {
       'email.unmatched_list',
       'email_sender_rule.list',
       'email.compose_options',
+      'email_signature.get',
       'assistant_thread.list',
       'assistant_thread.get',
       'assistant_routine.list',

@@ -146,6 +146,20 @@ export interface AiRequest {
    * provider without one answers from what it knows. Each search is paid for beside the tokens (`AiTurn.webSearches`).
    */
   readonly webSearch?: { readonly maxUses: number };
+  /**
+   * A one-time question: nothing after the instructions will be sent again, so a provider that charges more to save
+   * the messages for next time (Claude's cache write is 1.25x the input price) shouldn't save them. Only for one
+   * question with no conversation before it; a tool loop or a chat reads its earlier turns back from the cache.
+   */
+  readonly askedOnce?: boolean;
+  /**
+   * Keep `system` and `lasting` for an hour rather than five minutes (Claude's cache), for instructions read again
+   * and again with gaps between: Ask HandsFreeOS's questions come minutes apart, and the same fixed part is shared by
+   * everyone whose tools are the same. Saving them costs twice the input price instead of a quarter more, and pays
+   * back the first time a question comes more than five minutes after the last (owner's pick, 30 Nov 2026). The
+   * conversation after them is still kept for five minutes.
+   */
+  readonly cacheHour?: boolean;
 }
 
 /** A page the model's web search found, and what of it the answer quoted. */
@@ -167,6 +181,11 @@ export interface AiUsage {
   readonly outputTokens: number;
   readonly cacheReadTokens: number;
   readonly cacheWriteTokens: number;
+  /**
+   * Of `cacheWriteTokens`, the ones kept for an hour (`AiRequest.cacheHour`), which cost twice the input price rather
+   * than a quarter more. Left out, or 0, when everything was kept for five minutes.
+   */
+  readonly cacheWriteHourTokens?: number;
 }
 
 /** `pause_turn`: the provider paused a long turn of its own tools; sending the turn back lets it carry on. */
@@ -272,6 +291,9 @@ export function addUsage(a: AiUsage, b: AiUsage): AiUsage {
     outputTokens: a.outputTokens + b.outputTokens,
     cacheReadTokens: a.cacheReadTokens + b.cacheReadTokens,
     cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
+    ...(a.cacheWriteHourTokens || b.cacheWriteHourTokens
+      ? { cacheWriteHourTokens: (a.cacheWriteHourTokens ?? 0) + (b.cacheWriteHourTokens ?? 0) }
+      : {}),
   };
 }
 

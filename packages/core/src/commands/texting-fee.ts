@@ -12,12 +12,12 @@
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import { rows, sql } from '@hfos/db/client';
-import { textingFees } from '@hfos/db/schema';
+import { telephonyRegistrations, textingFees } from '@hfos/db/schema';
 import { HfosError } from '../errors';
 import { defineCommand } from '../kernel/define';
 import { money } from '../money/format';
 import { isOurOwnBusiness } from '../messaging/store';
-import { TEXTING_FEES } from '../money/texting-fees';
+import { campaignMonthLine, registeredCampaignPlan } from '../money/texting-fees';
 import {
   TextingFeeChargeMonthInput,
   TextingFeePayInput,
@@ -231,7 +231,12 @@ export const textingFeeChargeMonth = defineCommand({
   emits: ['texting_fee.due'],
   actors: ['system'],
   async handler(ctx, input) {
-    const line = TEXTING_FEES.campaign_month;
+    // The price is the plan the campaign was sent on: Low volume or Standard (Standard before 30 Nov 2026).
+    const [campaign] = await ctx.tx
+      .select({ submission: telephonyRegistrations.submission })
+      .from(telephonyRegistrations)
+      .where(eq(telephonyRegistrations.id, input.registrationId));
+    const line = campaignMonthLine(registeredCampaignPlan(campaign?.submission));
     const [made] = await ctx.tx
       .insert(textingFees)
       .values({

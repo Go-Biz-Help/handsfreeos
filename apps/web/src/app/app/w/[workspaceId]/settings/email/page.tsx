@@ -20,7 +20,7 @@ export default async function EmailSettingsPage({
   const { api, userId } = await apiServer();
   const got = await getWorkspace(workspaceId);
   if (!can(got.workspace.permissions, 'channels.manage')) notFound();
-  const [status, blocked, unmatched, senderRules, members, tags] = await Promise.all([
+  const [status, blocked, unmatched, senderRules, members, tags, signature] = await Promise.all([
     api.POST('/v1/queries/email.setup_status', { body: { workspaceId } }).then(unwrapPage),
     api
       .POST('/v1/queries/email_suppression.list', { body: { workspaceId, limit: 50 } })
@@ -31,6 +31,7 @@ export default async function EmailSettingsPage({
     api.POST('/v1/queries/email_sender_rule.list', { body: { workspaceId } }).then(unwrapPage),
     api.POST('/v1/queries/workspace.members', { body: { workspaceId } }).then(unwrapPage),
     api.POST('/v1/queries/tag.list', { body: { workspaceId } }).then(unwrapPage),
+    api.POST('/v1/queries/email_signature.get', { body: { workspaceId } }).then(unwrapPage),
   ]);
   // Everyone who works the inbox can be given an address of their own (M19).
   const people = members.members
@@ -50,6 +51,7 @@ export default async function EmailSettingsPage({
         mailboxResult={typeof mailbox === 'string' ? mailbox : null}
         look={lookOf(got.workspace.settings)}
         canChangeLook={can(got.workspace.permissions, 'workspace.update')}
+        signature={signature}
       />
     </>
   );

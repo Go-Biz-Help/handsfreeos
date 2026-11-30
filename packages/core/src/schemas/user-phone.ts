@@ -46,3 +46,22 @@ export const UserPhoneVerifyInput = z.object({
   userPhoneId: uuid,
 });
 export const UserPhoneRefOutput = z.object({ userPhoneId: uuid, changed: z.boolean() });
+
+/**
+ * Where calls ring for you (30 Nov 2026): HandsFreeOS on a computer, your own confirmed cell, or both, for one
+ * business. Just yours; each person picks their own. Leave one out to keep it as it is.
+ */
+export const CallRingsSetInput = z
+  .object({
+    workspaceId: uuid,
+    /** HandsFreeOS on a computer, in any browser where you turned calls on. */
+    computer: z.boolean().optional(),
+    /** Your own cell (My cell phone), once it's confirmed. */
+    cell: z.boolean().optional(),
+  })
+  .refine((v) => v.computer !== undefined || v.cell !== undefined, {
+    message: 'Say what should ring for you: HandsFreeOS on a computer, your cell, or both.',
+    path: ['computer'],
+  });
+export const CallRingsOut = z.object({ computer: z.boolean(), cell: z.boolean() });
+export const CallRingsSetOutput = z.object({ rings: CallRingsOut, changed: z.boolean() });

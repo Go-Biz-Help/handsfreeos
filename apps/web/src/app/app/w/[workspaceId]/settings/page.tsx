@@ -1,13 +1,15 @@
-import { managesAnAgency, pushSwitchesOf } from '@hfos/core';
+import { callRingsOf, can, managesAnAgency, pushSwitchesOf } from '@hfos/core';
 import type { Metadata } from 'next';
 import { DeleteAccount } from '@/components/account/delete-account';
 import { AboutYouSection } from '@/components/settings/about-you-section';
 import { AppearanceSection } from '@/components/settings/appearance-section';
+import { CallRingsSection } from '@/components/settings/call-rings-section';
 import { GoogleSection } from '@/components/settings/google-section';
 import { MenuSection } from '@/components/settings/menu-section';
 import { MyCellSection } from '@/components/settings/my-cell-section';
 import { NotificationsSection } from '@/components/settings/notifications-section';
 import { AssistantRoutinesSection } from '@/components/settings/assistant-routines-section';
+import { EmailSignatureCard } from '@/components/settings/email-signature';
 import { PasskeysSection } from '@/components/settings/passkeys-section';
 import { PasswordSection } from '@/components/settings/password-section';
 import { ProfileForm } from '@/components/settings/profile-form';
@@ -48,6 +50,14 @@ export default async function SettingsPage({
   // The business as the shell draws it, not from the person's own list: the founder working in one as its owner
   // (20261013002100) isn't in that list.
   const { current } = await getWorkspaceShell(workspaceId);
+  // Their own email signature, for someone who works the inbox but can't open Settings → Email (which has it too).
+  const signature =
+    can(current.permissions, 'inbox.use') && !can(current.permissions, 'channels.manage')
+      ? await api
+          .POST('/v1/queries/email_signature.get', { body: { workspaceId } })
+          .then(unwrap)
+          .catch(() => null)
+      : null;
   // All on unless turned off. The daily agency digest is for organization owners and admins only.
   const notifications = (
     me.user.settings as {
@@ -60,6 +70,7 @@ export default async function SettingsPage({
         paymentEmail?: boolean;
         agencyDigest?: boolean;
         addonEmail?: boolean;
+        taskAssignedEmail?: boolean;
       };
     }
   ).notifications;
@@ -100,11 +111,17 @@ export default async function SettingsPage({
         <Card className="p-6 max-md:p-5" {...settingAttrs('account.about_you')}>
           <AboutYouSection initial={about.about} workspaceId={workspaceId} />
         </Card>
+        {signature ? (
+          <Card className="p-6 max-md:p-5" id="my-email-signature">
+            <EmailSignatureCard workspaceId={workspaceId} initial={signature} account />
+          </Card>
+        ) : null}
         <Card className="p-6 max-md:p-5" id="notifications">
           <NotificationsSection
             agency={agency}
             staff={Boolean(platform?.staff)}
             phones={devices.devices.length}
+            userId={me.user.id}
             initial={{
               email: {
                 unansweredEmail: notifications?.unansweredEmail !== false,
@@ -115,6 +132,7 @@ export default async function SettingsPage({
                 paymentEmail: notifications?.paymentEmail !== false,
                 agencyDigest: notifications?.agencyDigest !== false,
                 addonEmail: notifications?.addonEmail !== false,
+                taskAssignedEmail: notifications?.taskAssignedEmail !== false,
               },
               push: pushSwitchesOf(me.user.settings),
             }}
@@ -125,6 +143,17 @@ export default async function SettingsPage({
             initial={routines.items}
           />
         </Card>
+        {number && can(current.permissions, 'inbox.use') ? (
+          <Card className="p-6 max-md:p-5" {...settingAttrs('account.call_rings')}>
+            <CallRingsSection
+              workspaceId={workspaceId}
+              businessName={current.name}
+              initial={callRingsOf(me.user.settings, workspaceId)}
+              cell={cell.phone}
+              cellHref="#my-cell"
+            />
+          </Card>
+        ) : null}
         <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
           <Card className="p-6" id="my-cell">
             <MyCellSection

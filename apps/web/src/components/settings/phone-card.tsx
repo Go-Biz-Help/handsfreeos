@@ -13,16 +13,18 @@ import {
   phoneMissedNow,
   phoneMissedSummary,
   phoneQuietSummary,
+  phoneRingsOnlyComputer,
   phoneRingSummary,
   phoneSetupAnswersFromNow,
   phoneSetupPartBody,
   phoneSetupProblems,
   phoneSetupStart,
+  teamOfNumber,
   type PhoneSetupAnswers,
   type PhoneSetupContext,
   type PhoneSetupPart,
 } from '@hfos/core';
-import { Info, MessageCircle, Phone, Plus, Send } from 'lucide-react';
+import { Info, MessageCircle, Phone, Plus, Send, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
@@ -31,7 +33,7 @@ import { Callout } from '@/components/crm/chips';
 import { ChannelIcon } from '@/components/inbox/bits';
 import { MissedEditor, QuietEditor, RingEditor } from '@/components/phone-setup/editors';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, ButtonLink } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { FieldError, Label } from '@/components/ui/field';
@@ -46,6 +48,7 @@ import { SETTING_TARGET, settingAttrs } from './setting-anchor';
 import { TestTextDialog } from './test-text-dialog';
 
 const W = PHONE_SETUP_WORDS.card;
+const NUDGE = PHONE_SETUP_WORDS.nudge;
 const LINES = PHONE_SETUP_WORDS.lines;
 
 type Editing = PhoneSetupPart | 'recording' | 'waits' | null;
@@ -61,11 +64,14 @@ export function PhoneCard({
   onMore,
   feeDue,
   setup = false,
+  me = null,
 }: {
   workspaceId: string;
   businessName: string;
   status: PhoneSetupStatus;
   number: PhoneNumberInfo;
+  /** Who is looking, so their own row in What rings says "(you)" and offers Change yours. */
+  me?: string | null;
   /** The phone the registration gave, which a test text offers first. */
   contactPhone: string;
   onViewSent: () => void;
@@ -83,6 +89,7 @@ export function PhoneCard({
   const [test, setTest] = useState(false);
   const [release, setRelease] = useState(false);
   const [turningOn, setTurningOn] = useState(false);
+  const [keeping, setKeeping] = useState(false);
 
   const local = n.numberType === 'local';
   const step = n.status === 'active' ? status.nextStep : 'porting';
@@ -100,6 +107,9 @@ export function PhoneCard({
       : null,
     textingSettled: step !== 'submit_registration',
     businessE164: n.e164,
+    // Each person's own pick of where calls ring (call_rings.set): only the number's own people, when it has some.
+    team: teamOfNumber(status.team, n.memberUserIds),
+    me,
   };
   const now: PhoneSetupAnswers = {
     ...phoneSetupStart(ctx),
@@ -117,6 +127,7 @@ export function PhoneCard({
       enabled: f.enabled,
     })),
     n.routing.forwardedCallerId,
+    { team: ctx.team ?? [], me },
   );
   const missedNow = phoneMissedNow({
     routing: n.routing,
@@ -128,6 +139,13 @@ export function PhoneCard({
     status.teammate,
   );
   const quiet = phoneQuietSummary(status.settings.quietHours);
+  // Nobody has said what should ring, and only a computer with HandsFreeOS open does (29 Nov 2026).
+  const onlyComputer = phoneRingsOnlyComputer({
+    number: n,
+    settings: status.settings,
+    teammate: status.teammate,
+    team: ctx.team,
+  });
   const approvedAt = status.registrations
     .map((r) => r.approvedAt)
     .filter((d): d is string => !!d)
@@ -152,6 +170,31 @@ export function PhoneCard({
       toast.error(errorMessage(e));
     } finally {
       setTurningOn(false);
+    }
+  }
+
+  /** "Only on a computer is fine": what rings stays as it is, and Settings stops asking. */
+  async function keepComputerOnly() {
+    setKeeping(true);
+    try {
+      unwrap(
+        await apiBrowser().POST('/v1/commands/phone_setup.save', {
+          body: {
+            workspaceId,
+            phoneNumberId: n.id,
+            ring: {
+              forwarding: n.routing.forwarding.map((f) => ({ ...f })),
+              forwardedCallerId: n.routing.forwardedCallerId,
+            },
+          },
+        }),
+      );
+      toast.success(NUDGE.fineDone);
+      router.refresh();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setKeeping(false);
     }
   }
 
@@ -234,6 +277,11 @@ export function PhoneCard({
       <div className="mt-3.5 flex flex-wrap gap-1.5">
         {step === 'porting' ? (
           <Badge variant="pending">{W.onItsWay}</Badge>
+        ) : onlyComputer ? (
+          <Badge variant="pending" data-testid="calls-only-computer">
+            <Phone className="h-3.5 w-3.5" strokeWidth={1.75} />
+            {NUDGE.badge}
+          </Badge>
         ) : (
           <Badge variant="ok">
             <Phone className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -247,6 +295,36 @@ export function PhoneCard({
           </Badge>
         ) : null}
       </div>
+
+      {onlyComputer && status.canManage && !setup ? (
+        <Callout tone="warning" icon={TriangleAlert} className="mt-4" data-testid="calls-reach-you">
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-0.5">
+              <span className="font-semibold">{NUDGE.title}</span>
+              <span>{NUDGE.text(missedNow.then, status.teammate?.name ?? null)}</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <ButtonLink
+                href={`/onboarding/${workspaceId}/phone?next=${n.id}`}
+                size="sm"
+                variant="primary"
+                data-testid="calls-reach-you-go"
+              >
+                {NUDGE.go}
+              </ButtonLink>
+              <Button
+                size="sm"
+                variant="ghost"
+                loading={keeping}
+                onClick={() => void keepComputerOnly()}
+                data-testid="calls-reach-you-fine"
+              >
+                {NUDGE.fine}
+              </Button>
+            </div>
+          </div>
+        </Callout>
+      ) : null}
 
       <Group title={W.calls}>
         <Row

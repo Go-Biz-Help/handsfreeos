@@ -16,6 +16,7 @@ import { RadioCard } from '@/components/ui/radio-card';
 import { Switch } from '@/components/ui/switch';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { EmailAddressInfo, EmailDomainInfo, EmailSetupStatus } from '@/lib/api/types';
+import { TeamSignature } from './email-signature';
 import { settingAttrs } from './setting-anchor';
 
 /** One card on Settings → Email. */
@@ -266,6 +267,18 @@ export function YourAddresses({
                 />
               </div>
             ) : null}
+            {a.ownerUserId ? null : (
+              <div className="border-t border-border px-3.5 py-3">
+                <TeamSignature
+                  workspaceId={workspaceId}
+                  address={a.address}
+                  of={{ emailAddressId: a.id }}
+                  initial={a.signature}
+                  onChanged={onChanged}
+                  testIdPrefix={`team-signature-${a.localPart}`}
+                />
+              </div>
+            )}
           </div>
         ))}
       </div>

@@ -34,7 +34,7 @@ export const ONBOARDING_SETUP_PHONE_WORDS = {
   areaCodeHint: 'Three digits, like 512.',
   search: 'Search',
   getNumber: (display: string) => `Get ${display}`,
-  bought: (display: string) => `${display} is yours. Calls ring now.`,
+  bought: (display: string) => `${display} is yours.`,
   /** The carriers' registration: a long form, easier on a computer. */
   registerOnComputer:
     'Texting needs your business details checked for the phone carriers. That form is easier on a computer.',

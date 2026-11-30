@@ -79,13 +79,31 @@ export function withoutStatus(text: string, fromMe: boolean): string {
   return ENCRYPTED.test(said) ? '' : said;
 }
 
+/**
+ * LinkedIn's line for screen readers at the foot of each row of its list of conversations: ". Press return to go to
+ * conversation details", ". Active conversation. Press return to go to…". A message never says it.
+ */
+const CHAT_LIST_LINE = /\bpress return to go to\b/i;
+
+/**
+ * Whether a "message" is a row of LinkedIn's list of conversations: its name, its last line, then LinkedIn's line for
+ * screen readers ("Ernest Cochran\nSponsored • …\n. Press return to go to conversation details"). An extension before
+ * 0.160.3 read LinkedIn's newer list, which links to no conversation, as the open conversation, so every row in it,
+ * a sponsored one too, was kept as a message in each chat it read (the owner's screenshot, 30 Nov 2026).
+ */
+export const chatListRow = (text: string): boolean => CHAT_LIST_LINE.test(text);
+
 /** A message as two reads of a chat compare it: who wrote it and its words, whatever time each read gave it. */
 const keyOf = (m: Pick<DownloadMessage, 'fromMe' | 'text'>): string =>
   `${m.fromMe ? 'me' : 'them'}:${withoutStatus(m.text, m.fromMe).replace(/\s+/g, ' ').trim()}`;
 
-/** Messages with what Messenger says about them left off (`withoutStatus`), and Facebook's own left out. */
+/**
+ * Messages with what Messenger says about them left off (`withoutStatus`), and Facebook's own left out, and so are
+ * rows of LinkedIn's list of conversations (`chatListRow`), kept before or read now.
+ */
 const saidOnly = (messages: readonly DownloadMessage[]): DownloadMessage[] =>
   messages.flatMap((m) => {
+    if (chatListRow(m.text)) return [];
     const text = withoutStatus(m.text, m.fromMe);
     return !text ? [] : text === m.text ? [m] : [{ ...m, text }];
   });

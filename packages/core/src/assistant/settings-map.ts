@@ -597,8 +597,11 @@ const AREAS: Record<SettingsArea, AreaEntry> = {
     onScreen: [
       'Before there is a number: Get your business number, whose Start opens the guided setup (Carry on where you left off, once some answers are saved)',
       'The guided setup, a page of its own with one question at a time and Finish later, which keeps the answers: Do you already have a business number? (No, I need a new one; Yes, and I want to keep it; Yes, it’s in Twilio or HighLevel), Do you want to text customers from it?, Do you have an EIN? (a local number with one, toll-free without), Pick your number (City, State, How far out, Area code and Digits you’d like in it), When a customer calls, what should ring?, What if nobody picks up? (Your AI teammate answers, Take a voicemail, or Nothing), When is it too late to text?, then Does this look right? with Get my number, which is when the number is bought',
-      'Your business number (the number’s card, once there is one): Calls working and where texting stands, Text me a test, and Add a number; every row has Change',
-      'Calls, on the number’s card: What rings, If nobody picks up, and Call recording',
+      'Your business number (the number’s card, once there is one): Calls working (or Calls ring only on a computer) and where texting stands, Text me a test, and Add a number; every row has Change',
+      'Make sure calls reach you, on the number’s card while only HandsFreeOS on a computer rings and nobody has said that’s what they want: Choose where calls go (the next steps) and Only on a computer is fine (what rings stays, and it stops asking)',
+      'The next steps after a number is bought with Add a number, by the Assistant or in the phone app (a page of its own): the number, Right now, calls ring only HandsFreeOS on a computer, Next steps (What should ring, If nobody picks up, Try it), Do it later and Choose where calls go; then When a customer calls, what should ring? (Other phones, Best while nobody’s own cell rings, then Your team, Always on, each person with where they picked and Change yours) and What if nobody picks up?, with Save and try it; then Try it now, which watches for a call to the number and says what happened to it, with Change on What rings and If nobody picks up, Go to Texting & calls and Done',
+      'Where calls ring for you at the top (Just for you): HandsFreeOS on a computer and Your cell, each a switch, the same card as on Settings → Account',
+      'Calls, on the number’s card: What rings (Your team, each where they picked, with any other phones: "You: computer and cell. Blake: cell. Front desk is (256) 555-0100. It shows the customer’s number." Each person picks their own computer, cell or both; the number’s Other phones ring as well; the phone app doesn’t ring for calls yet), If nobody picks up, and Call recording',
       'Texting, on the number’s card: Approval (with Turn on texting for a calls-only business, Start texting approval, or See what we sent), Quiet hours for texts, When a customer waits, and STOP, START and HELP (handled for you)',
       'Under the number’s card: Run the guided setup again, Phone account and transfers, and Give up (the number)',
       'Phone account and transfers: Phone & texting, On or Off, with its Account SID and Sub-account SID and Numbers already in this account; and Move a number here (with Check for a HighLevel number and Bring it here for a Twilio account)',
@@ -664,14 +667,15 @@ const AREAS: Record<SettingsArea, AreaEntry> = {
   },
   email: {
     label: 'Email',
-    what: 'the addresses you send from, your own sending domain, connected mailboxes and blocked addresses',
+    what: 'the addresses you send from, your own sending domain, connected mailboxes, email signatures (your own, and each team address’s) and blocked addresses',
     where: ['Settings', 'Email'],
     onScreen: [
-      'Your addresses: each address with who reads it and which one customers hear from; Change on a row (rename it while it has carried no mail, Who reads it: Only me or The team, Make this the one customers hear from, Remove address); under your own address, the switch Let Ava read this mail (it names the business’s AI teammate; on, it drafts answers only you see); Add an address; Name customers see (one name, on every address)',
+      'Your addresses: each address with who reads it and which one customers hear from; Change on a row (rename it while it has carried no mail, Who reads it: Only me or The team, Make this the one customers hear from, Remove address); under a team address, its Signature (Add a signature or Change: Plain text signature and HTML signature, used by everyone who writes from it); under your own address, the switch Let Ava read this mail (it names the business’s AI teammate; on, it drafts answers only you see); Add an address; Name customers see (one name, on every address)',
+      'Your email signature: yours alone, at the bottom of the emails you write from your own address or your own mailbox: Plain text signature, HTML signature (paste it from your signature maker; anything email can’t carry safely is taken out), How customers see it (HTML or Plain text), the switch Add it to every email I write (you can still leave it off one email), Save signature and Remove it',
       'Use your own website name: Set it up, which opens the guided setup on a page of its own (which email, which addresses, who reads each one, the one customers hear from, where the mail arrives, Check it over, Set it up, then the records to add)',
       'Your website name, once there is one: Mail coming in (Receive mail here, Check now, Stop receiving here), Records with Show and Check now, Open the steps while something is left, Remove this website name; under it, Run the guided setup again',
       // Connect Gmail is greyed out as Coming soon until Google's review (NEXT_PUBLIC_GMAIL_ENABLED).
-      'Connected mailboxes: Connect Outlook, and Connect Gmail marked Coming soon',
+      'Connected mailboxes: Connect Outlook, and Connect Gmail marked Coming soon; a shared mailbox has its own Signature, like a team address',
       'Where senders’ mail goes: Remove',
       'Blocked addresses: Unblock',
       'Mail from people not in Contacts: Add or link, Dismiss',
@@ -692,6 +696,8 @@ const AREAS: Record<SettingsArea, AreaEntry> = {
       'add or remove your own sending domain, and check it',
       'receive mail at your own domain, or stop',
       'disconnect a connected mailbox',
+      'your own email signature, plain text or HTML, and whether it goes on every email you write (do_email_signature_save)',
+      'a team address’s or shared mailbox’s signature (do_email_team_signature_save)',
       'unblock an address',
       'block an address',
       'file mail from someone not in Contacts under a customer, or dismiss it',
@@ -1146,7 +1152,8 @@ const AREAS: Record<SettingsArea, AreaEntry> = {
       'Side menu: how many places are in it, in groups and hidden, and Edit menu (Move up, Move down, Move to a group, Add a group, Group name, Ungroup, Hide and Show, Use suggested groups, Start over, then Save menu)',
       'Sign-in methods: Password, Google, Passkeys ("Keep at least two so you are never locked out")',
       'About you: one box in your own words (where you’re from, your heritage, family, faith, hobbies, teams, past jobs) for the AI that writes your outreach messages and comments; only you see it, and Save',
-      'Notifications: each kind with its push and email switches, and how many phones the pushes go to; then the ones that only email',
+      'Notifications: each kind with its push and email switches, how many phones the pushes go to, and Turn on pop-ups on this computer (once on: Pop-ups on this computer, with Turn off) for business pushes on the computer they’re using; then the ones that only email',
+      'Where calls ring for you (Just for you, once the business has a number): HandsFreeOS on a computer (Ready in this browser, or Turn on calls in this browser) and Your cell (Add your cell, Confirm your cell or Change number), each a switch; Nothing rings for you when both are off. Also at the top of Settings → Texting & calls, and on the phone under More, then Settings',
       'My cell phone: your number, Verified or Not verified yet, and Verify my cell',
       'Delete my account: type your email address, then Delete my account; a business you are the only owner of is named first',
     ],
@@ -1157,6 +1164,7 @@ const AREAS: Record<SettingsArea, AreaEntry> = {
       'About you, from what you say of yourself (it never guesses)',
       'the web app’s light or dark (the phone app’s is set on that phone, under More, then Settings, then Appearance)',
       'which emails you get, each kind of phone alert, and the daily agency digest (agency owners and admins)',
+      'where customer calls ring for you in this business: HandsFreeOS on a computer, your own confirmed cell, or both (do_call_rings_set); only ever your own',
       'your side menu: hide or show places, move them, put them in a group by name, rename or ungroup a group, use the suggested groups, or start over',
       'add a business the way Create workspace does, under one of your organizations (its owners and admins)',
     ],
@@ -1168,6 +1176,17 @@ const AREAS: Record<SettingsArea, AreaEntry> = {
           'Open Settings → Account (on the phone: More, then Settings, then Profile and sign-in, which opens it on the web).',
           'Use Sign-in methods to change any of them, and keep at least two.',
           'Apple sign-in is on the iPhone app’s sign-in screen (Continue with Apple), not under Sign-in methods.',
+        ],
+      },
+      {
+        what: 'turn pop-ups on or off on a computer',
+        why: 'the browser on that computer asks them to allow it, so only they can, there',
+        steps: [
+          'On the computer they want pop-ups on, open Settings → Account and find Notifications.',
+          'Press Turn on pop-ups on this computer beside the phones badge (or Turn on under the bell), and press Allow when the browser asks.',
+          'To stop them, press Turn off beside Pop-ups on this computer, on that same computer. Signing out turns them off there too.',
+          'If it says Pop-ups are blocked, they allow notifications for HandsFreeOS in the browser’s site settings (the icon left of the web address), then come back.',
+          'If it says This browser can’t show pop-ups, they use Chrome, Edge, Firefox, or Safari 16 or later on a Mac. On an iPhone or iPad, the HandsFreeOS app gets the alerts instead.',
         ],
       },
       {
@@ -1343,17 +1362,18 @@ export const handoverScreen = (
 const trail = (where: readonly string[]) => where.join(' → ');
 
 /**
- * The areas as the fixed part of the prompt says them: the way there and what is on it, so the model names the
- * right screen without anything being looked up per question.
+ * One area as the Assistant reads it: the way there, what is on it, what the person does themselves, how to do
+ * things there and what isn't there. `where_is` answers with it (where-is.ts).
  */
+export function settingsAreaLine(a: SettingsAreaInfo): string {
+  const handovers = a.handovers.map((h) => h.what);
+  const theirs = handovers.length ? ` They do themselves: ${handovers.join('; ')}.` : '';
+  const how = a.howTo?.length ? ` How to: ${a.howTo.join('; ')}.` : '';
+  const not = a.notHere?.length ? ` Not in HandsFreeOS: ${a.notHere.join('; ')}.` : '';
+  return `- ${a.label} (${a.area}) is at ${trail(a.where)}: ${a.what}. On it: ${a.onScreen.join('; ')}.${theirs}${how}${not}`;
+}
+
+/** Every area as `where_is` says it, one line each: what the fixed prompt held whole until 30 Nov 2026. */
 export function settingsMapText(): string {
-  return settingsAreas()
-    .map((a) => {
-      const handovers = a.handovers.map((h) => h.what);
-      const theirs = handovers.length ? ` They do themselves: ${handovers.join('; ')}.` : '';
-      const how = a.howTo?.length ? ` How to: ${a.howTo.join('; ')}.` : '';
-      const not = a.notHere?.length ? ` Not in HandsFreeOS: ${a.notHere.join('; ')}.` : '';
-      return `- ${a.label} (${a.area}) is at ${trail(a.where)}: ${a.what}. On it: ${a.onScreen.join('; ')}.${theirs}${how}${not}`;
-    })
-    .join('\n');
+  return settingsAreas().map(settingsAreaLine).join('\n');
 }

@@ -6237,6 +6237,11 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "remindBeforeMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10080
                   }
                 },
                 "required": [
@@ -6275,7 +6280,7 @@
     "/v1/commands/task.update": {
       "post": {
         "operationId": "command_task_update",
-        "summary": "Change a task’s title, notes, due date, assignee or related records: only what was edited, each with what the editor saw, and the newest change to each wins.",
+        "summary": "Change a task’s title, notes, due date, when it reminds, assignee or related records: only what was edited, each with what the editor saw, and the newest change to each wins.",
         "tags": [
           "commands"
         ],
@@ -6388,6 +6393,11 @@
                       }
                     ]
                   },
+                  "remindBeforeMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10080
+                  },
                   "base": {
                     "type": "object",
                     "properties": {
@@ -6485,6 +6495,12 @@
                           {
                             "type": "null"
                           }
+                        ]
+                      },
+                      "remindBeforeMinutes": {
+                        "type": [
+                          "number",
+                          "null"
                         ]
                       }
                     }
@@ -8887,6 +8903,13 @@
                           "over_100000"
                         ]
                       },
+                      "textingPlan": {
+                        "type": "string",
+                        "enum": [
+                          "low_volume",
+                          "standard"
+                        ]
+                      },
                       "optInPath": {
                         "type": "string",
                         "enum": [
@@ -9345,6 +9368,13 @@
                           "1000_10000",
                           "10000_100000",
                           "over_100000"
+                        ]
+                      },
+                      "textingPlan": {
+                        "type": "string",
+                        "enum": [
+                          "low_volume",
+                          "standard"
                         ]
                       },
                       "optInPath": {
@@ -10738,6 +10768,9 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
+                  "signature": {
+                    "type": "boolean"
+                  },
                   "attachmentFileIds": {
                     "default": [],
                     "maxItems": 10,
@@ -11924,6 +11957,80 @@
         }
       }
     },
+    "/v1/commands/call_rings.set": {
+      "post": {
+        "operationId": "command_call_rings_set",
+        "summary": "Choose where customer calls to this business ring for you: HandsFreeOS on a computer (`computer`), your own confirmed cell (`cell`), or both. Just yours; each person picks their own. Leave one out to keep it. Your cell must be confirmed first (My cell phone).",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires inbox.use. Emits call_rings.changed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "computer": {
+                    "type": "boolean"
+                  },
+                  "cell": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "workspaceId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rings": {
+                      "type": "object",
+                      "properties": {
+                        "computer": {
+                          "type": "boolean"
+                        },
+                        "cell": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "computer",
+                        "cell"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "rings",
+                    "changed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/commands/user_about.set": {
       "post": {
         "operationId": "command_user_about_set",
@@ -12731,6 +12838,261 @@
         }
       }
     },
+    "/v1/commands/email_signature.save": {
+      "post": {
+        "operationId": "command_email_signature_save",
+        "summary": "Set your own email signature in this business: a plain text one, an HTML one, or both (the HTML is cleaned of anything email can’t carry safely), and whether it goes on every email you write. Both empty takes it off. It goes on emails you write, never on automatic ones or the AI teammate’s.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires inbox.use. Emits email_signature.changed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "html": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 50000
+                  },
+                  "auto": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "workspaceId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "html": {
+                      "type": "string"
+                    },
+                    "auto": {
+                      "type": "boolean"
+                    },
+                    "kept": {
+                      "type": "boolean"
+                    },
+                    "removed": {
+                      "type": "object",
+                      "properties": {
+                        "script": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "style": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "form": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "frame": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "action": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "link": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "picture": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "other": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "html",
+                    "auto",
+                    "kept",
+                    "removed",
+                    "changed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/email_team_signature.save": {
+      "post": {
+        "operationId": "command_email_team_signature_save",
+        "summary": "Set the signature on a team address (one nobody owns, like office@) or a shared mailbox: a plain text one, an HTML one, or both (the HTML is cleaned of anything email can’t carry safely). It goes on every email anyone writes from it, in place of their own. Both empty takes it off. A person’s own address goes with their own signature instead.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires channels.manage. Emits email_team_signature.changed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "emailAddressId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "mailboxConnectionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "html": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 50000
+                  }
+                },
+                "required": [
+                  "workspaceId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "html": {
+                      "type": "string"
+                    },
+                    "kept": {
+                      "type": "boolean"
+                    },
+                    "removed": {
+                      "type": "object",
+                      "properties": {
+                        "script": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "style": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "form": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "frame": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "action": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "link": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "picture": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "other": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "html",
+                    "kept",
+                    "removed",
+                    "changed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/commands/email_setup.save": {
       "post": {
         "operationId": "command_email_setup_save",
@@ -13006,7 +13368,7 @@
     "/v1/commands/email_setup.apply": {
       "post": {
         "operationId": "command_email_setup_apply",
-        "summary": "The guided email setup’s “Set it up”: every answer at once. with free: the free address on mail.handsfreeos.com, renamed and made the one customers hear from now. with domain: the business’s own website name, added when new, with the addresses to make there (addresses: local is the name before the @, reader is me for one only you read or team, aiReads lets the AI teammate read your own), the one customers hear from (sender, an address the team reads), the name customers see (name), and whether its mail comes to HandsFreeOS (receive). Until the name’s DNS records check out, mail goes from the free address; then everything is made on its own. It only adds: an address already set up keeps who reads it, and none is removed.",
+        "summary": "The guided email setup’s “Set it up”: every answer at once. with free: the free address on mail.handsfreeos.com, renamed and made the one customers hear from now. with domain: the business’s own website name, added when new, with the addresses to make there (addresses: local is the name before the @, reader is me for one only you read or team, aiReads lets the AI teammate read your own), the one customers hear from (sender, an address the team reads), the name customers see (name), and whether its mail comes to HandsFreeOS (receive). signature is your own email signature (text, html), optional on either path: saved when a box is filled and skipped is false; left out, it stays as it is. Until the name’s DNS records check out, mail goes from the free address; then everything is made on its own. It only adds: an address already set up keeps who reads it, and none is removed.",
         "tags": [
           "commands"
         ],
@@ -13099,6 +13461,60 @@
                           "null"
                         ]
                       },
+                      "signature": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "text": {
+                                "default": "",
+                                "type": "string",
+                                "maxLength": 10000
+                              },
+                              "html": {
+                                "default": "",
+                                "type": "string",
+                                "maxLength": 50000
+                              },
+                              "skipped": {
+                                "default": false,
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "teamSignature": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "text": {
+                                "default": "",
+                                "type": "string",
+                                "maxLength": 10000
+                              },
+                              "html": {
+                                "default": "",
+                                "type": "string",
+                                "maxLength": 50000
+                              },
+                              "skipped": {
+                                "default": false,
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "at": {
                         "default": "which",
                         "type": "string",
@@ -13108,6 +13524,7 @@
                           "readers",
                           "sender",
                           "receive",
+                          "signature",
                           "review"
                         ]
                       },
@@ -56042,6 +56459,164 @@
                   },
                   "required": [
                     "deviceId",
+                    "changed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/web_push.subscribe": {
+      "post": {
+        "operationId": "command_web_push_subscribe",
+        "summary": "Get pop-ups on this computer: signs this browser up for your notifications, or refreshes it. Anyone else who turned them on in this browser stops getting theirs here.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Emits web_push.subscribed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "keys": {
+                    "type": "object",
+                    "properties": {
+                      "p256dh": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{80,100}={0,2}$"
+                      },
+                      "auth": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{16,32}={0,2}$"
+                      }
+                    },
+                    "required": [
+                      "p256dh",
+                      "auth"
+                    ]
+                  },
+                  "deviceName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "endpoint",
+                  "keys"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "subscriptionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "created": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "subscriptionId",
+                    "created"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/web_push.unsubscribe": {
+      "post": {
+        "operationId": "command_web_push_unsubscribe",
+        "summary": "Stop pop-ups on this computer: when you turn them off here, or sign out in this browser. Already off, nothing changes.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Emits web_push.unsubscribed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "reason": {
+                    "default": "turned_off",
+                    "type": "string",
+                    "enum": [
+                      "signed_out",
+                      "turned_off"
+                    ]
+                  }
+                },
+                "required": [
+                  "endpoint"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "subscriptionId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "subscriptionId",
                     "changed"
                   ],
                   "additionalProperties": false
@@ -158782,6 +159357,120 @@
         }
       }
     },
+    "/v1/queries/web_push.key": {
+      "post": {
+        "operationId": "query_web_push_key",
+        "summary": "The key a browser signs up for computer pop-ups with. Public: it only lets HandsFreeOS’s own pushes through.",
+        "tags": [
+          "queries"
+        ],
+        "description": "Any signed-in user.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "publicKey": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "publicKey"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queries/web_push.list": {
+      "post": {
+        "operationId": "query_web_push_list",
+        "summary": "The computers you get pop-ups on: each browser where you turned on pop-ups and haven’t turned them off, newest first.",
+        "tags": [
+          "queries"
+        ],
+        "description": "Any signed-in user.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "computers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "deviceName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "lastSeenAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "deviceName",
+                          "lastSeenAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "computers"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/queries/notification.list": {
       "post": {
         "operationId": "query_notification_list",
@@ -163944,6 +164633,9 @@
                           "allDay": {
                             "type": "boolean"
                           },
+                          "remindBeforeMinutes": {
+                            "type": "number"
+                          },
                           "dueBucket": {
                             "type": "string",
                             "enum": [
@@ -164184,6 +164876,7 @@
                           "notes",
                           "dueAt",
                           "allDay",
+                          "remindBeforeMinutes",
                           "dueBucket",
                           "assignee",
                           "person",
@@ -166093,6 +166786,9 @@
                                 },
                                 "announceRecording": {
                                   "type": "boolean"
+                                },
+                                "ringChosen": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -166101,7 +166797,8 @@
                                 "voicemailEnabled",
                                 "voicemailGreeting",
                                 "forwardedCallerId",
-                                "announceRecording"
+                                "announceRecording",
+                                "ringChosen"
                               ],
                               "additionalProperties": false
                             },
@@ -166244,6 +166941,9 @@
                               },
                               "announceRecording": {
                                 "type": "boolean"
+                              },
+                              "ringChosen": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -166252,7 +166952,8 @@
                               "voicemailEnabled",
                               "voicemailGreeting",
                               "forwardedCallerId",
-                              "announceRecording"
+                              "announceRecording",
+                              "ringChosen"
                             ],
                             "additionalProperties": false
                           },
@@ -166552,6 +167253,39 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "team": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "userId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "computer": {
+                            "type": "boolean"
+                          },
+                          "cell": {
+                            "type": "boolean"
+                          },
+                          "picked": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "userId",
+                          "name",
+                          "computer",
+                          "cell",
+                          "picked"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "rcsSender": {
                       "anyOf": [
@@ -167039,6 +167773,9 @@
                                 },
                                 "ours": {
                                   "type": "boolean"
+                                },
+                                "brandLowVolume": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -167046,9 +167783,24 @@
                                 "brandPaid",
                                 "vettingPaid",
                                 "campaignCovered",
-                                "ours"
+                                "ours",
+                                "brandLowVolume"
                               ],
                               "additionalProperties": false
+                            },
+                            "campaignPlan": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "low_volume",
+                                    "standard"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -167056,7 +167808,8 @@
                             "month",
                             "card",
                             "monthlyCents",
-                            "paidFor"
+                            "paidFor",
+                            "campaignPlan"
                           ],
                           "additionalProperties": false
                         },
@@ -167080,6 +167833,7 @@
                     "quiet",
                     "canManage",
                     "teammate",
+                    "team",
                     "rcsSender",
                     "rcsRequest",
                     "textingFees"
@@ -172108,6 +172862,25 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "signature": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "text"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -172983,6 +173756,25 @@
                               "type": "string",
                               "format": "date-time",
                               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signature": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "text"
+                              ],
+                              "additionalProperties": false
                             },
                             {
                               "type": "null"
@@ -173963,6 +174755,29 @@
                           },
                           "aiReads": {
                             "type": "boolean"
+                          },
+                          "signature": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "html": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "html"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -174268,6 +175083,29 @@
                                 "type": "string",
                                 "format": "date-time",
                                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "signature": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "html": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "html"
+                                ],
+                                "additionalProperties": false
                               },
                               {
                                 "type": "null"
@@ -174672,6 +175510,22 @@
                                   },
                                   "receive": {
                                     "type": "boolean"
+                                  },
+                                  "teamSignature": {
+                                    "type": "object",
+                                    "properties": {
+                                      "text": {
+                                        "type": "string"
+                                      },
+                                      "html": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "text",
+                                      "html"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "additionalProperties": false
@@ -174854,6 +175708,22 @@
                               },
                               "isDefault": {
                                 "type": "boolean"
+                              },
+                              "signature": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "html": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "html"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -174975,11 +175845,40 @@
                             }
                           ]
                         },
+                        "mySignature": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "type": "string"
+                                },
+                                "html": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "text",
+                                "html"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "mailboxes": {
                           "type": "array",
                           "items": {
                             "type": "object",
                             "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
                               "provider": {
                                 "type": "string",
                                 "enum": [
@@ -175005,6 +175904,32 @@
                               },
                               "mine": {
                                 "type": "boolean"
+                              },
+                              "shared": {
+                                "type": "boolean"
+                              },
+                              "signature": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "text": {
+                                        "type": "string"
+                                      },
+                                      "html": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "text",
+                                      "html"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -175036,6 +175961,7 @@
                         "addresses",
                         "aiTeammate",
                         "lookup",
+                        "mySignature",
                         "mailboxes",
                         "canManage"
                       ],
@@ -175191,6 +176117,72 @@
                             "null"
                           ]
                         },
+                        "signature": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "default": "",
+                                  "type": "string",
+                                  "maxLength": 10000
+                                },
+                                "html": {
+                                  "default": "",
+                                  "type": "string",
+                                  "maxLength": 50000
+                                },
+                                "skipped": {
+                                  "default": false,
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "text",
+                                "html",
+                                "skipped"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "teamSignature": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "default": "",
+                                  "type": "string",
+                                  "maxLength": 10000
+                                },
+                                "html": {
+                                  "default": "",
+                                  "type": "string",
+                                  "maxLength": 50000
+                                },
+                                "skipped": {
+                                  "default": false,
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "text",
+                                "html",
+                                "skipped"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "at": {
                           "default": "which",
                           "type": "string",
@@ -175200,6 +176192,7 @@
                             "readers",
                             "sender",
                             "receive",
+                            "signature",
                             "review"
                           ]
                         },
@@ -175224,6 +176217,8 @@
                         "addresses",
                         "sender",
                         "receive",
+                        "signature",
+                        "teamSignature",
                         "at",
                         "by"
                       ],
@@ -175788,6 +176783,37 @@
                           },
                           "mine": {
                             "type": "boolean"
+                          },
+                          "signature": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "html": {
+                                    "type": "string"
+                                  },
+                                  "auto": {
+                                    "type": "boolean"
+                                  },
+                                  "team": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "html",
+                                  "auto",
+                                  "team"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -175840,6 +176866,37 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "signature": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "html": {
+                                    "type": "string"
+                                  },
+                                  "auto": {
+                                    "type": "boolean"
+                                  },
+                                  "team": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "html",
+                                  "auto",
+                                  "team"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -175856,6 +176913,33 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "signature": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string"
+                            },
+                            "html": {
+                              "type": "string"
+                            },
+                            "auto": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "text",
+                            "html",
+                            "auto"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -175867,6 +176951,77 @@
                     "fromAddressId",
                     "mailboxes",
                     "replySubject"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queries/email_signature.get": {
+      "post": {
+        "operationId": "query_email_signature_get",
+        "summary": "Your own email signature in this business: its plain text and HTML (empty when you have none), and whether it goes on every email you write. Given emailAddressId, the signature an email from that address goes with: a team address’s own (team true), or yours.",
+        "tags": [
+          "queries"
+        ],
+        "description": "Requires inbox.use.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "emailAddressId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "workspaceId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "html": {
+                      "type": "string"
+                    },
+                    "auto": {
+                      "type": "boolean"
+                    },
+                    "saved": {
+                      "type": "boolean"
+                    },
+                    "team": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "html",
+                    "auto",
+                    "saved"
                   ],
                   "additionalProperties": false
                 }
@@ -227534,6 +228689,9 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "ringsOnlyComputer": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -228467,6 +229625,22 @@
                                       },
                                       "receive": {
                                         "type": "boolean"
+                                      },
+                                      "teamSignature": {
+                                        "type": "object",
+                                        "properties": {
+                                          "text": {
+                                            "type": "string"
+                                          },
+                                          "html": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "text",
+                                          "html"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "additionalProperties": false
@@ -228649,6 +229823,22 @@
                                   },
                                   "isDefault": {
                                     "type": "boolean"
+                                  },
+                                  "signature": {
+                                    "type": "object",
+                                    "properties": {
+                                      "text": {
+                                        "type": "string"
+                                      },
+                                      "html": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "text",
+                                      "html"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -228770,11 +229960,40 @@
                                 }
                               ]
                             },
+                            "mySignature": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "text": {
+                                      "type": "string"
+                                    },
+                                    "html": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "text",
+                                    "html"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "mailboxes": {
                               "type": "array",
                               "items": {
                                 "type": "object",
                                 "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
                                   "provider": {
                                     "type": "string",
                                     "enum": [
@@ -228800,6 +230019,32 @@
                                   },
                                   "mine": {
                                     "type": "boolean"
+                                  },
+                                  "shared": {
+                                    "type": "boolean"
+                                  },
+                                  "signature": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "text": {
+                                            "type": "string"
+                                          },
+                                          "html": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "text",
+                                          "html"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -228831,6 +230076,7 @@
                             "addresses",
                             "aiTeammate",
                             "lookup",
+                            "mySignature",
                             "mailboxes",
                             "canManage"
                           ],

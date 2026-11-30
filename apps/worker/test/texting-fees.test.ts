@@ -150,11 +150,19 @@ async function businessWithNumber(name: string) {
   return { workspaceId: output.workspaceId, organizationId: output.organizationId };
 }
 
-const submit = async (workspaceId: string, monthlyVolume = 'under_1000') =>
+const submit = async (
+  workspaceId: string,
+  monthlyVolume = 'under_1000',
+  textingPlan?: 'low_volume' | 'standard',
+) =>
   executeCommand(
     api(),
     registrationSubmit,
-    await allGreen({ workspaceId, kind: 'a2p_10dlc', business: { ...business, monthlyVolume } }),
+    await allGreen({
+      workspaceId,
+      kind: 'a2p_10dlc',
+      business: { ...business, monthlyVolume, ...(textingPlan ? { textingPlan } : {}) },
+    }),
     actor(owner),
     meta(),
   );
@@ -285,9 +293,23 @@ describe('HandsFreeOS’s own business', () => {
 });
 
 describe('the campaign’s month', () => {
+  it('charges a Low volume campaign $1.50 a month', async () => {
+    const { workspaceId } = await businessWithNumber('Fees Low Volume Co');
+    await submit(workspaceId, 'under_1000', 'low_volume');
+    await drain(workspaceId);
+    await payPage(workspaceId);
+    await drain(workspaceId, {
+      until: async () => (await campaignOf(workspaceId))?.status === 'approved',
+    });
+    await sweep();
+    await drain(workspaceId);
+    const months = (await feesOf(workspaceId)).filter((f) => f.purpose === 'month');
+    expect(months.map((f) => [f.monthIndex, f.status, f.amountCents])).toEqual([[0, 'paid', 150]]);
+  });
+
   it('charges $10 a month to the kept card, once a month however often the sweep runs', async () => {
     const { workspaceId, organizationId } = await businessWithNumber('Fees Monthly Co');
-    await submit(workspaceId);
+    await submit(workspaceId, 'under_1000', 'standard');
     await drain(workspaceId);
     await payPage(workspaceId);
     await drain(workspaceId, {

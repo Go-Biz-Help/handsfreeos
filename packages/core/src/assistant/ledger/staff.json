@@ -116,7 +116,7 @@
     "apps/web/src/components/practice/practice-checkout.tsx": "ef5be2531a14",
     "apps/web/src/components/practice/try-onboarding.tsx": "245522d9aa62",
     "apps/web/src/components/practice/try-starts.tsx": "3d0f7efe3f7e",
-    "apps/web/src/components/shell/user-menu.tsx": "c9385747fa6f"
+    "apps/web/src/components/shell/user-menu.tsx": "abef147e141b"
   },
   "items": [
     {
@@ -164,14 +164,14 @@
     {
       "path": "Admin area → account menu → Sell HandsFreeOS",
       "kind": "do",
-      "file": "apps/web/src/components/shell/user-menu.tsx:46",
+      "file": "apps/web/src/components/shell/user-menu.tsx:49",
       "covered": "yes",
       "by": "EVERY_PAGE: pressing their own name opens the account menu with Sell HandsFreeOS (places-map.ts)"
     },
     {
       "path": "Admin area → account menu → Sign out",
       "kind": "do",
-      "file": "apps/web/src/components/shell/user-menu.tsx:46",
+      "file": "apps/web/src/components/shell/user-menu.tsx:49",
       "covered": "person",
       "by": "sign-in and sign-out are the person's"
     },

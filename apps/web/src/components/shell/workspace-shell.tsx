@@ -1,5 +1,6 @@
 'use client';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { keepComputerPopups } from '@/lib/computer-popups';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
 
 /**
@@ -68,6 +69,10 @@ export function WorkspaceShellProvider({
   children: ReactNode;
 }) {
   useLiveRefresh(['addon']);
+  // Pop-ups on this computer stay signed up for whoever turned them on here (lib/computer-popups.ts).
+  useEffect(() => {
+    if (userId) void keepComputerPopups(userId);
+  }, [userId]);
   const value = useMemo(
     () => ({ workspaceId, addons, permissions, videoCalls, staffPermissions, timeZone, userId }),
     [workspaceId, addons, permissions, videoCalls, staffPermissions, timeZone, userId],

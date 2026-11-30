@@ -17,6 +17,7 @@
 import { clean, elementsIn, outermost } from '../facebook/dom';
 import { measuredSide, type ChatOptions } from '../facebook/chat';
 import { sameName } from '../facebook/people';
+import { CHAT_LIST_LINE, inChatList } from './chats';
 import { CONTROLS, inTopBar, mainOf, namesOn, shownLines, yourName } from './dom';
 import { bestName, isNameLike } from './people';
 import type { ChatMessage, ChatPage, PageAddress, ProfileRef } from './types';
@@ -32,6 +33,8 @@ const SENT_BY = /^(.+?) sent the following messages? at (.+)$/i;
 /** Lines that are LinkedIn talking, not anyone in the conversation. */
 const NOTICE =
   /^(seen( by .+)?|read|delivered|sending…?|sent|.+ is typing…?|this is the (very )?beginning of your conversation.*|.+ accepted your invitation.*|you['’]re now connected.*|view .+[’']s? profile)$/i;
+/** LinkedIn's own headings beside a conversation, never who it's with. */
+const SECTION = /^(conversation list|messaging|new message)$/i;
 /** Writing that is never a message: headings, buttons, the box you type in, times. */
 const NOT_SAID = `${CONTROLS}, [role="textbox"], [contenteditable="true"], time`;
 
@@ -46,7 +49,8 @@ const rowsOf = (list: Element) => outermost(list, 'li, [role="listitem"]');
 
 /**
  * The box that holds the messages: the one labelled as the conversation, or the log; else the list of messages, the
- * one with the most items that isn't the list of conversations.
+ * one with the most items that isn't the list of conversations, by its links or, in LinkedIn's newer look, which links
+ * to none, by its label (`inChatList`).
  */
 function conversationIn(scope: Element, base: string): Element | null {
   for (const element of scope.querySelectorAll('[aria-label], [role="log"]')) {
@@ -58,7 +62,7 @@ function conversationIn(scope: Element, base: string): Element | null {
   }
   let best: Element | null = null;
   for (const list of outermost(scope, 'ul, ol, [role="list"]')) {
-    if (inTopBar(list) || holdsThreads(list, base)) continue;
+    if (inTopBar(list) || holdsThreads(list, base) || inChatList(list)) continue;
     if (!best || rowsOf(list).length > rowsOf(best).length) best = list;
   }
   return best;
@@ -76,6 +80,7 @@ function whoWith(
   const outside = (element: Element) =>
     !inTopBar(element) &&
     !conversation?.contains(element) &&
+    !inChatList(element) &&
     !element.closest('a[href*="/messaging/thread/"]');
   for (const anchor of scope.querySelectorAll('a[href]')) {
     if (!outside(anchor)) continue;
@@ -86,7 +91,7 @@ function whoWith(
   }
   for (const heading of scope.querySelectorAll('h1, h2, h3, [role="heading"]')) {
     const text = clean(heading.textContent);
-    if (outside(heading) && isNameLike(text) && !holdsThreads(heading, base))
+    if (outside(heading) && isNameLike(text) && !SECTION.test(text) && !holdsThreads(heading, base))
       return { name: text, profile: null };
   }
   const label = CONVERSATION.exec(clean(conversation?.getAttribute('aria-label')));
@@ -133,7 +138,8 @@ export function readChat(
   const you = yourName(doc);
   const sideOf = options.sideOf ?? measuredSide;
   const messages: ChatMessage[] = [];
-  if (!conversation) return { name, thread: address.thread, profile, messages };
+  if (!conversation || inChatList(conversation))
+    return { name, thread: address.thread, profile, messages };
 
   // A chat with one person: its header links to them, or names one person.
   const oneToOne = profile !== null || (name !== null && !/,|\band\b/.test(name));
@@ -151,6 +157,8 @@ export function readChat(
   let previous: Pick<ChatMessage, 'from' | 'sender'> = { from: 'unknown', sender: null };
   for (const row of rowsOf(conversation)) {
     const lines = shownLines(row, { max: 30, exclude: CONTROLS });
+    // A row of the list of conversations, wherever it is: never a message.
+    if (lines.some((line) => CHAT_LIST_LINE.test(line))) continue;
     // The card about them at the start of a conversation says how far they are; a message never does.
     if (lines.some((line) => degreeOnly(line.replace(/^.*?[·•]\s*/, '')) !== null)) continue;
 
