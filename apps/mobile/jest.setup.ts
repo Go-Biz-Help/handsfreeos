@@ -161,6 +161,12 @@ jest.mock('expo-audio', () => {
       canAskAgain: true,
       expires: 'never',
     })),
+    getRecordingPermissionsAsync: jest.fn(async () => ({
+      granted: true,
+      status: 'granted',
+      canAskAgain: true,
+      expires: 'never',
+    })),
     setAudioModeAsync: jest.fn(async () => undefined),
     __recorder: recorder,
     __played: played,

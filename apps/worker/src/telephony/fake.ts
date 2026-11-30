@@ -17,6 +17,7 @@ import {
   type RegistrationRequest,
   type TelephonyProvider,
   type TranscriptionState,
+  type AppPushKind,
 } from './provider';
 import { fallbackOf } from './rcs-content';
 import { twilioSignature } from './signature';
@@ -163,6 +164,10 @@ export interface FakeTelephony extends TelephonyProvider {
   transferIn(e164: string, toAccountSid: string): string;
   /** Somebody deleted this API key in the Twilio console: `hasApiKey` says it is gone from then on. */
   deleteApiKey(keySid: string): void;
+  /** The phone app's push credentials made so far, one per subaccount and kind. */
+  readonly appPushCredentials: ReadonlyMap<string, string>;
+  /** Takes away (or gives back) HandsFreeOS's push key of a kind, as if TWILIO_VOIP_* or TWILIO_FCM_KEY weren't set. */
+  setAppPushKey(kind: AppPushKind, held: boolean): void;
   /**
    * Somebody rotated this subaccount's Auth Token in the Twilio console. From then on sending a text refuses the
    * old token, the subaccount's webhooks are signed with the new one, and `subaccountToken` reads it. Returns
@@ -294,6 +299,8 @@ export function createFakeTelephony(opts: FakeOptions): FakeTelephony {
   const subaccounts = new Set<string>();
   /** API keys deleted "in the console" (deleteApiKey). Every other key is still there. */
   const deletedApiKeys = new Set<string>();
+  const appPushCredentials = new Map<string, string>();
+  const missingPushKeys = new Set<AppPushKind>();
   /** Subaccount tokens rotated "in the console" (rotateSubaccountToken). Every other one is as it was made. */
   const rotatedTokens = new Map<string, string>();
   /** What Twilio signs an account's webhooks with: the rotated token once there is one. */
@@ -600,6 +607,17 @@ export function createFakeTelephony(opts: FakeOptions): FakeTelephony {
     },
     async hasApiKey(_account, keySid) {
       return !deletedApiKeys.has(keySid);
+    },
+    appPushCredentials,
+    async appPushCredential(account, kind) {
+      if (missingPushKeys.has(kind)) return null;
+      const key = `${account.sid}:${kind}`;
+      if (!appPushCredentials.has(key)) appPushCredentials.set(key, fakeSid('CR'));
+      return appPushCredentials.get(key)!;
+    },
+    setAppPushKey(kind, held) {
+      if (held) missingPushKeys.delete(kind);
+      else missingPushKeys.add(kind);
     },
     deleteApiKey(keySid) {
       deletedApiKeys.add(keySid);

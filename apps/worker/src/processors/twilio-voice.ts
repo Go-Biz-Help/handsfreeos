@@ -257,6 +257,7 @@ export const onLegStatus: DeliveryProcessor = async (ctx) => {
   const userId = userIdOfIdentity(p.To);
   if (status === 'in_progress') {
     // A forwarded phone picking up is not an answer until someone presses 1 (its own voicemail may have).
+    // A teammate's browser (client:u…) and their phone app (client:m…) are both 'browser': answered in HandsFreeOS.
     if (!userId) return 'ignored';
     await update(ctx, scope, {
       ...parent,

@@ -1,6 +1,7 @@
 import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
 import * as React from 'react';
 
+import { TurnOnCalls } from '@/components/calls/turn-on-calls';
 import { AskFromNotification } from '@/components/changes/ask-from-notification';
 import { FixOnTheWeb, usePaymentBlock } from '@/components/billing/fix-on-web';
 import { OpenBusiness } from '@/components/copy/copy-gate';
@@ -112,6 +113,8 @@ function Business({ userId }: { userId: string }) {
           </Stack>
           <AskFromNotification />
           <CallSheetHost />
+          {/* Calls can ring this phone now: offered once (app 1.0.1). */}
+          <TurnOnCalls />
           {/* A demo scene playing here (Admin → Demo player): its player, over every screen. */}
           <DemoPlayerBar />
         </>

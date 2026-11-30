@@ -9,6 +9,7 @@
  * (`managesAnAgency`), as the web's Account page and the phone's Notifications decide it.
  */
 import {
+  appVersionRings,
   APPEARANCE_LABELS,
   callRingsOf,
   callRingsShort,
@@ -89,7 +90,7 @@ export async function meRead(v: unknown, db: Db, ctx: ToolContext): Promise<unkn
     whereCallsRing: {
       ...callRingsOf(me.user.settings, ctx.workspaceId),
       says: callRingsShort(callRingsOf(me.user.settings, ctx.workspaceId)),
-      note: 'Just theirs, for this business. do_call_rings_set changes it (computer, cell); their cell must be confirmed under My cell phone first. Everything on rings at the same time; the number’s own Other phones ring as well.',
+      note: 'Just theirs, for this business. do_call_rings_set changes it (computer, app, cell): app rings the HandsFreeOS app on their phones like a normal call (app 1.0.1 and later, once it’s signed in and calls are turned on there); their cell must be confirmed under My cell phone first. Everything on rings at the same time; the number’s own Other phones ring as well.',
     },
     ...(sideMenu ? { sideMenu } : {}),
     // The businesses switcher's list: each one they're in, with their role, and the one asked from.
@@ -133,18 +134,33 @@ export function myCellRead(v: unknown, ctx: ToolContext): unknown {
   };
 }
 
-/** The phones their alerts go to, as Settings → Account counts them: none means phone alerts reach nobody. */
+/**
+ * The phones their alerts go to, as Settings → Account counts them: none means phone alerts reach nobody. Each says
+ * whether it can ring for customers' calls (the app, 1.0.1 and later), as Where calls ring for you names them.
+ */
 export function phonesRead(v: unknown): unknown {
   const devices =
-    (v as { devices?: { platform: string; deviceName: string | null; lastSeenAt: string }[] })
-      ?.devices ?? [];
+    (
+      v as {
+        devices?: {
+          platform: string;
+          deviceName: string | null;
+          appVersion?: string;
+          lastSeenAt: string;
+        }[];
+      }
+    )?.devices ?? [];
   if (!devices.length)
     return {
       phones: [],
       note: 'No phone gets their alerts yet: they sign in on the HandsFreeOS phone app and allow notifications there (More, then Settings, then Notifications: This phone).',
     };
   return {
-    phones: devices.map((d) => ({ phone: d.deviceName ?? d.platform, lastSeenAt: d.lastSeenAt })),
+    phones: devices.map((d) => ({
+      phone: d.deviceName ?? d.platform,
+      lastSeenAt: d.lastSeenAt,
+      canRingForCalls: appVersionRings(d.appVersion ?? '0'),
+    })),
   };
 }
 

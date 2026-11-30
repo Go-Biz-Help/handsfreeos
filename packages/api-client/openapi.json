@@ -11960,7 +11960,7 @@
     "/v1/commands/call_rings.set": {
       "post": {
         "operationId": "command_call_rings_set",
-        "summary": "Choose where customer calls to this business ring for you: HandsFreeOS on a computer (`computer`), your own confirmed cell (`cell`), or both. Just yours; each person picks their own. Leave one out to keep it. Your cell must be confirmed first (My cell phone).",
+        "summary": "Choose where customer calls to this business ring for you: HandsFreeOS on a computer (`computer`), the HandsFreeOS app on your phones (`app`, rings like a normal call on app 1.0.1 and later), your own confirmed cell (`cell`), or any mix. Just yours; each person picks their own. Leave one out to keep it. Your cell must be confirmed first (My cell phone).",
         "tags": [
           "commands"
         ],
@@ -11978,6 +11978,9 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "computer": {
+                    "type": "boolean"
+                  },
+                  "app": {
                     "type": "boolean"
                   },
                   "cell": {
@@ -12005,12 +12008,16 @@
                         "computer": {
                           "type": "boolean"
                         },
+                        "app": {
+                          "type": "boolean"
+                        },
                         "cell": {
                           "type": "boolean"
                         }
                       },
                       "required": [
                         "computer",
+                        "app",
                         "cell"
                       ],
                       "additionalProperties": false
@@ -167270,6 +167277,9 @@
                           "computer": {
                             "type": "boolean"
                           },
+                          "app": {
+                            "type": "boolean"
+                          },
                           "cell": {
                             "type": "boolean"
                           },
@@ -167281,6 +167291,7 @@
                           "userId",
                           "name",
                           "computer",
+                          "app",
                           "cell",
                           "picked"
                         ],

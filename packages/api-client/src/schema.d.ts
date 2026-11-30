@@ -2207,7 +2207,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Choose where customer calls to this business ring for you: HandsFreeOS on a computer (`computer`), your own confirmed cell (`cell`), or both. Just yours; each person picks their own. Leave one out to keep it. Your cell must be confirmed first (My cell phone).
+         * Choose where customer calls to this business ring for you: HandsFreeOS on a computer (`computer`), the HandsFreeOS app on your phones (`app`, rings like a normal call on app 1.0.1 and later), your own confirmed cell (`cell`), or any mix. Just yours; each person picks their own. Leave one out to keep it. Your cell must be confirmed first (My cell phone).
          * @description Risk level 1. Requires inbox.use. Emits call_rings.changed.
          */
         post: operations["command_call_rings_set"];
@@ -34112,6 +34112,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    app?: boolean;
                     cell?: boolean;
                     computer?: boolean;
                     /** Format: uuid */
@@ -34129,6 +34130,7 @@ export interface operations {
                     "application/json": {
                         changed: boolean;
                         rings: {
+                            app: boolean;
                             cell: boolean;
                             computer: boolean;
                         };
@@ -101413,6 +101415,7 @@ export interface operations {
                             unansweredReminderMinutes: number;
                         };
                         team: {
+                            app: boolean;
                             cell: boolean;
                             computer: boolean;
                             name: string;

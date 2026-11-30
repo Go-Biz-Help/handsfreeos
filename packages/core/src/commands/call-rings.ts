@@ -1,7 +1,7 @@
 /**
  * Where calls ring for you (30 Nov 2026, the owner: "it should be able to ring cells and the app. the user chooses
  * which they want."): each person picks, for each business they're in, whether a customer's call rings HandsFreeOS
- * on a computer, their own confirmed cell, or both. Kept in their own settings (`settings.calls`, inbox/call-rings.ts);
+ * on a computer, the HandsFreeOS app on their phones, their own confirmed cell, or any mix. Kept in their own settings (`settings.calls`, inbox/call-rings.ts);
  * the worker reads it when a call comes in. Nobody picks for someone else, so there's no way to name another person.
  */
 import { eq } from 'drizzle-orm';
@@ -15,7 +15,7 @@ import { CallRingsSetInput, CallRingsSetOutput } from '../schemas/user-phone';
 export const callRingsSet = defineCommand({
   name: 'call_rings.set',
   description:
-    'Choose where customer calls to this business ring for you: HandsFreeOS on a computer (`computer`), your own confirmed cell (`cell`), or both. Just yours; each person picks their own. Leave one out to keep it. Your cell must be confirmed first (My cell phone).',
+    'Choose where customer calls to this business ring for you: HandsFreeOS on a computer (`computer`), the HandsFreeOS app on your phones (`app`, rings like a normal call on app 1.0.1 and later), your own confirmed cell (`cell`), or any mix. Just yours; each person picks their own. Leave one out to keep it. Your cell must be confirmed first (My cell phone).',
   risk: 1,
   input: CallRingsSetInput,
   output: CallRingsSetOutput,
@@ -34,6 +34,7 @@ export const callRingsSet = defineCommand({
     const before = callRingsOf(current.settings, workspaceId);
     const next = {
       computer: input.computer ?? before.computer,
+      app: input.app ?? before.app,
       cell: input.cell ?? before.cell,
     };
     if (input.cell === true) {
@@ -50,6 +51,7 @@ export const callRingsSet = defineCommand({
     }
     const unchanged =
       next.computer === before.computer &&
+      next.app === before.app &&
       next.cell === before.cell &&
       // A pick that was only the defaults is kept, so the team list can say they chose.
       (current.settings as { calls?: Record<string, unknown> }).calls?.[workspaceId] !== undefined;
@@ -67,9 +69,9 @@ export const callRingsSet = defineCommand({
       type: 'call_rings.changed',
       entityType: 'user',
       entityId: me,
-      payload: { computer: next.computer, cell: next.cell },
-      before: { computer: before.computer, cell: before.cell },
-      after: { computer: next.computer, cell: next.cell },
+      payload: { computer: next.computer, app: next.app, cell: next.cell },
+      before: { computer: before.computer, app: before.app, cell: before.cell },
+      after: { computer: next.computer, app: next.app, cell: next.cell },
     });
     return { rings: next, changed: true };
   },

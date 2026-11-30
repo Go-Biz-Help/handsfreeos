@@ -1,10 +1,12 @@
 /**
  * Where calls ring for each person (30 Nov 2026, the owner: "it should be able to ring cells and the app. the user
  * chooses which they want."). When a customer calls the business, each person picks what rings for them:
- * HandsFreeOS on a computer, their own confirmed cell (My cell phone), or both. It's kept in their own settings,
- * `settings.calls[<business id>]`, so it follows them to every device, can differ from business to business, and
- * nobody picks for someone else. No pick yet: a computer rings and the cell doesn't, as before. The number's own
- * "Other phones" (a desk phone, anyone's cell) ring as well. The same words on the web and the phone. Browser-safe.
+ * HandsFreeOS on a computer, the HandsFreeOS phone app (like a normal call, app 1.0.1 and later), their own confirmed
+ * cell (My cell phone), or any mix. It's kept in their own settings, `settings.calls[<business id>]`, so it follows
+ * them to every device, can differ from business to business, and nobody picks for someone else. No pick yet: a
+ * computer rings and nothing else does, as before; the app rings once they turn it on (on the phone, or here). The
+ * number's own "Other phones" (a desk phone, anyone's cell) ring as well. The same words on the web and the phone.
+ * Browser-safe.
  */
 import { formatPhone } from '../crm/phone';
 import { firstNameOf } from './teammate';
@@ -13,12 +15,54 @@ import { firstNameOf } from './teammate';
 export interface CallRings {
   /** HandsFreeOS on a computer, in any browser where they turned calls on. */
   readonly computer: boolean;
+  /** The HandsFreeOS app on every phone they're signed in on that can ring (1.0.1 and later). */
+  readonly app: boolean;
   /** Their own confirmed cell (app.user_phones), behind the "press 1" screen. */
   readonly cell: boolean;
 }
 
+/**
+ * The name the HandsFreeOS app rings under for someone (30 Nov 2026): `m` and their id's digits, apart from their
+ * browsers' `u…`, so a call can ring the app without the computer and the other way round. Every phone they're signed
+ * in on that turned calls on rings under it. The worker dials it; the phone checks a call is for whoever is signed in.
+ */
+export const appCallIdentity = (userId: string): string => `m${userId.replace(/-/g, '')}`;
+
+/** The first version of the HandsFreeOS app that rings like a call. */
+export const APP_CALLS_SINCE = '1.0.1';
+
+/** Whether an install of the app (its version, "1.0.1") can ring for calls. */
+export function appVersionRings(version: string): boolean {
+  const parts = (v: string) => v.split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const [a, b] = [parts(version), parts(APP_CALLS_SINCE)];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d !== 0) return d > 0;
+  }
+  return true;
+}
+
+/**
+ * The phones someone is signed in on that can ring for calls (push_device.list: the app, 1.0.1 and later), by name,
+ * for the web's app row ("On Dana’s iPhone").
+ */
+export function ringingPhoneNames(
+  devices:
+    | readonly {
+        readonly deviceName: string | null;
+        readonly platform: string;
+        readonly appVersion: string;
+      }[]
+    | null
+    | undefined,
+): string[] {
+  return (devices ?? [])
+    .filter((d) => appVersionRings(d.appVersion))
+    .map((d) => d.deviceName?.trim() || (d.platform === 'ios' ? 'an iPhone' : 'an Android phone'));
+}
+
 /** No pick yet: what rang before anyone could pick. */
-export const DEFAULT_CALL_RINGS: CallRings = { computer: true, cell: false };
+export const DEFAULT_CALL_RINGS: CallRings = { computer: true, app: false, cell: false };
 
 /** Someone's pick for a business, from their settings (`settings.calls[workspaceId]`), with the defaults filled in. */
 export function callRingsOf(settings: unknown, workspaceId: string): CallRings {
@@ -30,6 +74,7 @@ export function callRingsOf(settings: unknown, workspaceId: string): CallRings {
   const r = (mine && typeof mine === 'object' ? mine : {}) as Record<string, unknown>;
   return {
     computer: typeof r['computer'] === 'boolean' ? r['computer'] : DEFAULT_CALL_RINGS.computer,
+    app: typeof r['app'] === 'boolean' ? r['app'] : DEFAULT_CALL_RINGS.app,
     cell: typeof r['cell'] === 'boolean' ? r['cell'] : DEFAULT_CALL_RINGS.cell,
   };
 }
@@ -46,7 +91,7 @@ export function withCallRings(
     for (const [id, value] of Object.entries(calls as Record<string, unknown>))
       if (id !== workspaceId && value && typeof value === 'object')
         kept[id] = callRingsOf({ calls: { [id]: value } }, id);
-  return { ...kept, [workspaceId]: { computer: rings.computer, cell: rings.cell } };
+  return { ...kept, [workspaceId]: { computer: rings.computer, app: rings.app, cell: rings.cell } };
 }
 
 /** One teammate's pick, as the number's "What rings" shows it. */
@@ -57,23 +102,26 @@ export interface TeamRings extends CallRings {
   readonly picked: boolean;
 }
 
-/** What rings for someone, one word each: ["Computer", "Cell"], or none. */
+/** What rings for someone, one word each: ["Computer", "App", "Cell"], or none. */
 export function callRingsParts(r: CallRings): string[] {
   const parts: string[] = [];
   if (r.computer) parts.push('Computer');
+  if (r.app) parts.push('App');
   if (r.cell) parts.push('Cell');
   return parts;
 }
 
-/** "Computer and cell", "Computer", "Cell", "Nothing". */
+/** "Computer, app and cell", "Computer and cell", "App", "Nothing". */
 export function callRingsShort(r: CallRings): string {
   const parts = callRingsParts(r);
   if (parts.length === 0) return 'Nothing';
-  if (parts.length === 1) return parts[0]!;
-  return `${parts[0]} and ${parts[1]!.toLowerCase()}`;
+  const [first, ...rest] = parts;
+  if (!rest.length) return first!;
+  const tail = rest.map((p) => p.toLowerCase());
+  return `${[first!, ...tail.slice(0, -1)].join(', ')} and ${tail[tail.length - 1]}`;
 }
 
-/** "Dana: computer and cell. Blake: cell. Sam: computer." for the Settings card's What rings row. */
+/** "Dana: computer and app. Blake: app and cell. Sam: computer." for the Settings card's What rings row. */
 export function teamRingsLine(team: readonly TeamRings[], myUserId: string | null): string {
   return team
     .map(
@@ -104,6 +152,77 @@ export const CALL_RINGS_WORDS = {
   /** "When a customer calls Bella’s Salon, these ring for you. Everyone on your team picks their own." */
   intro: (businessName: string) =>
     `When a customer calls ${businessName}, these ring for you. Everyone on your team picks their own.`,
+  app: {
+    title: 'The HandsFreeOS app',
+    /** On the phone itself, which is the app. */
+    titleHere: 'This phone',
+    hint: 'Rings like a normal call, even when the app is closed or the phone is locked.',
+    hintHere: 'Rings like a normal call, even when the app is closed.',
+    switchLabel: 'Ring the HandsFreeOS app',
+    switchLabelHere: 'Ring this phone',
+    /** "On Dana’s iPhone", "On Dana’s iPhone and 1 more" (the phones signed in that can ring). */
+    onPhones: (names: readonly string[]) =>
+      names.length === 0
+        ? ''
+        : names.length === 1
+          ? `On ${names[0]}`
+          : `On ${names[0]} and ${names.length - 1} more`,
+    /** Turned on with no phone that can ring yet. */
+    noPhone:
+      'No phone can ring yet. Install the HandsFreeOS app (or update it), sign in, and turn on calls there.',
+    /** The phone's own status under the switch. */
+    ready: 'Ready',
+    /** The phone says the microphone is off for HandsFreeOS. */
+    noMic:
+      'The microphone is off for HandsFreeOS, so you can’t talk on calls here. Turn it on in your phone’s Settings → HandsFreeOS.',
+    /** Couldn't sign this phone up for calls (no signal, or the carrier didn't answer). */
+    notReady: 'This phone isn’t ready to ring yet. It tries again when the app opens.',
+    /** Signing this phone up for calls now. */
+    signingUp: 'Getting this phone ready to ring…',
+    /** Android: notifications are off for HandsFreeOS, so a call has nowhere to show. */
+    noNotifications:
+      'Notifications are off for HandsFreeOS, so calls can’t ring this phone. Turn them on in Settings → Notifications.',
+    /** Settings → Calls on the phone: call the number to see what rings. */
+    tryIt: {
+      title: 'Try it',
+      body: 'Call your business number from another phone and see what rings.',
+    },
+    /** The phone's call screen, once a call is answered here. */
+    call: {
+      /** "Bella’s Salon line". */
+      line: (businessName: string) => `${businessName} line`,
+      recording: 'Recording',
+      connecting: 'Connecting…',
+      reconnecting: 'Reconnecting…',
+      ended: 'Call ended',
+      /** No name and no number came with the call. */
+      unknown: 'A customer',
+      mute: 'Mute',
+      unmute: 'Unmute',
+      keypad: 'Keypad',
+      hideKeypad: 'Hide keypad',
+      speaker: 'Speaker',
+      hangUp: 'Hang up',
+      /** "Open Jane’s page". */
+      openPage: (firstName: string) => `Open ${firstName}’s page`,
+      /** The bar over other screens while the call goes on. */
+      back: 'Back to the call',
+    },
+    /** The turn-on screen, shown once a business has a number. */
+    turnOn: {
+      title: 'Calls can ring this phone now',
+      body: (businessName: string) =>
+        `When a customer calls ${businessName}, this phone rings like a normal call, even when the app is closed.`,
+      micTitle: 'It asks for the microphone',
+      micBody: 'So you can talk on calls. Nothing is heard unless you’re on one.',
+      savedTitle: 'Every call is still saved',
+      savedBody: 'Recorded, written out and added to the customer’s timeline, like today.',
+      cellTitle: 'Your cell keeps ringing too',
+      cellBody: 'You picked it before. Change what rings any time in Settings → Calls.',
+      go: 'Turn on calls',
+      later: 'Not now',
+    },
+  },
   computer: {
     title: 'HandsFreeOS on a computer',
     hint: 'Rings while HandsFreeOS is open in a browser where you turned calls on.',
@@ -129,12 +248,15 @@ export const CALL_RINGS_WORDS = {
   },
   footer:
     'Everything you turn on rings at the same time. The first to answer takes the call. Every call is recorded and saved either way.',
-  /** Both off. */
+  /** Everything off. */
   nothing:
     'Nothing rings for you. Calls still ring for the rest of your team, then go to voicemail or your AI teammate.',
   saved: {
     computerOn: 'HandsFreeOS on a computer rings for calls again',
     computerOff: 'Calls won’t ring HandsFreeOS on a computer for you',
+    appOn: 'The HandsFreeOS app rings for calls now',
+    appOnHere: 'This phone rings for calls now',
+    appOff: 'Calls won’t ring the HandsFreeOS app for you',
     cellOn: (e164: string) => `${formatPhone(e164)} rings for calls now`,
     cellOff: 'Your cell won’t ring for calls',
   },
@@ -144,7 +266,7 @@ export const CALL_RINGS_WORDS = {
   team: {
     title: 'Your team',
     always: 'Always on',
-    hint: 'Each person picks where calls ring for them: HandsFreeOS on a computer, their own cell, or both. They pick under Where calls ring for you.',
+    hint: 'Each person picks where calls ring for them: HandsFreeOS on a computer, the HandsFreeOS app, their own cell, or any mix. They pick under Where calls ring for you.',
     you: '(you)',
     notPicked: 'Hasn’t picked yet',
     changeYours: 'Change yours',

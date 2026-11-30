@@ -77,6 +77,7 @@ export { default as Gauge } from 'lucide-react-native/icons/gauge';
 export { default as GitMerge } from 'lucide-react-native/icons/git-merge';
 export { default as Globe } from 'lucide-react-native/icons/globe';
 export { default as GraduationCap } from 'lucide-react-native/icons/graduation-cap';
+export { default as Grip } from 'lucide-react-native/icons/grip';
 export { default as Hand } from 'lucide-react-native/icons/hand';
 export { default as HandCoins } from 'lucide-react-native/icons/hand-coins';
 export { default as Handshake } from 'lucide-react-native/icons/handshake';

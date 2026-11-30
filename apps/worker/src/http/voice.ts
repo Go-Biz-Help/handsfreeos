@@ -5,6 +5,7 @@ import {
   callUpdateStatus,
   executeCommand,
   firstNameOf,
+  formatPhone,
   HfosError,
   loadTeammate,
   openHoursOf,
@@ -19,7 +20,7 @@ import { runtimeConfigOf } from '../ai-team/config';
 import { withinHours } from '../ai-team/gates';
 import { systemActor, workerMeta, type TenantScope } from '../services';
 import { liveCallingKey, openAccount } from '../telephony/accounts';
-import type { ProviderAccount } from '../telephony/provider';
+import type { AppPushKind, ProviderAccount } from '../telephony/provider';
 import {
   openTestTicket,
   sealTestTicket,
@@ -35,6 +36,7 @@ import {
   CANNOT_PLACE_TWIML,
   defaultGreeting,
   HANGUP_TWIML,
+  appIdentityOf,
   identityOf,
   isPhone,
   NOT_IN_SERVICE_TWIML,
@@ -85,7 +87,16 @@ interface Route extends Record<string, unknown> {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const VoiceTokenInput = z.object({ workspaceId: z.uuid() });
+const VoiceTokenInput = z.object({
+  workspaceId: z.uuid(),
+  /**
+   * The phone app asking (30 Nov 2026), to sign this phone up for calls: which kind of phone, and whether it's a
+   * development build (Apple's sandbox). A browser leaves it out.
+   */
+  app: z
+    .object({ platform: z.enum(['ios', 'android']), sandbox: z.boolean().default(false) })
+    .optional(),
+});
 const TOKEN_TTL_SECONDS = 3600;
 
 async function routeFor(deps: HttpDeps, to: string | undefined): Promise<Route | null> {
@@ -267,8 +278,9 @@ function toTeammate(
 
 /**
  * Where calls ring for each person the number rings (call_rings.set, 30 Nov 2026): their browser while they keep
- * HandsFreeOS on a computer (everyone, until they pick), and their own confirmed cell when they picked it, behind the
- * same "press 1" screen as the number's other phones. Someone whose account can't be read rings as before.
+ * HandsFreeOS on a computer (everyone, until they pick), the phone app on every phone where they turned calls on
+ * once they pick the app (its own identity, appIdentityOf), and their own confirmed cell when they picked it, behind
+ * the same "press 1" screen as the number's other phones. Someone whose account can't be read rings as before.
  */
 async function ringPeople(
   deps: HttpDeps,
@@ -293,6 +305,12 @@ async function ringPeople(
     const person = byId.get(userIdOfIdentity(identity) ?? '');
     return !person || callRingsOf(person.settings, scope.workspaceId).computer;
   });
+  const apps = ids
+    .filter((id) => {
+      const person = byId.get(id);
+      return !!person && callRingsOf(person.settings, scope.workspaceId).app;
+    })
+    .map(appIdentityOf);
   const cells = ids.flatMap((id) => {
     const person = byId.get(id);
     if (!person?.cell || !callRingsOf(person.settings, scope.workspaceId).cell) return [];
@@ -301,7 +319,7 @@ async function ringPeople(
       { e164: person.cell, label: name ? `${firstNameOf(name)}’s cell` : 'a teammate’s cell' },
     ];
   });
-  return { identities: browsers, cells };
+  return { identities: [...browsers, ...apps], cells };
 }
 
 /** The number's own phones first, then people's cells, each number once. */
@@ -373,7 +391,13 @@ async function teamTwiml(
           leadTitle: caller?.leadTitle ?? '',
           lineName: route.workspace_name,
           alsoRinging: joinNames(forwarding.map((f) => f.label)),
-          teammates: String(identities.length),
+          // People, not their browsers and phones: someone ringing in both counts once.
+          teammates: String(new Set(identities.map(userIdOfIdentity)).size),
+          // What the phone app's incoming call screen shows (its handle template is ${displayName}).
+          displayName: (caller?.name || (isPhone(from) ? formatPhone(from) : 'A customer')).slice(
+            0,
+            60,
+          ),
         },
       },
       opts.dialResult ? { ...urls, dialResult: opts.dialResult } : urls,
@@ -683,10 +707,11 @@ export function registerVoiceRoutes(app: FastifyInstance, deps: HttpDeps): void 
     return reply.code(204).send();
   });
 
-  // A browser asks to ring and call: a one-hour token for this teammate in this workspace.
+  // A browser asks to ring and call: a one-hour token for this teammate in this workspace. The phone app asks with
+  // `app`, for its own identity and the push key that wakes the phone when a call comes.
   app.post('/v1/telephony/voice-token', async (req) => {
     const actor = await authenticate(deps, req);
-    const { workspaceId } = parseBody(VoiceTokenInput, req.body);
+    const { workspaceId, app: phone } = parseBody(VoiceTokenInput, req.body);
     await requirePermission(deps, actor.userId, workspaceId, 'inbox.use');
     const [account, number] = await asWorker(deps.httpDb, { workspaceId }, async (tx) => [
       (
@@ -754,20 +779,47 @@ export function registerVoiceRoutes(app: FastifyInstance, deps: HttpDeps): void 
         'Calls can’t start right now, because the phone carrier didn’t answer. Try again in a minute.',
       );
     }
-    const identity = identityOf(actor.userId);
+    let pushCredentialSid: string | null = null;
+    if (phone) {
+      const kind: AppPushKind =
+        phone.platform === 'android' ? 'fcm' : phone.sandbox ? 'apn_sandbox' : 'apn';
+      try {
+        pushCredentialSid = await deps.telephony.appPushCredential(opened, kind);
+      } catch (e) {
+        deps.log.error(
+          { workspaceId, kind, err: e instanceof Error ? e.message : String(e) },
+          'the phone app’s push key could not be put in the business’s phone account',
+        );
+        throw HfosError.rule(
+          'calls_unavailable',
+          503,
+          'Calls can’t ring this phone right now, because the phone carrier didn’t answer. The app tries again the next time it opens.',
+        );
+      }
+      if (!pushCredentialSid)
+        throw HfosError.rule(
+          'app_calls_not_set_up',
+          409,
+          `Calls can’t ring ${phone.platform === 'android' ? 'Android phones' : 'iPhones'} yet, because HandsFreeOS hasn’t finished setting that up. Calls still ring everything else you picked. Ask HandsFreeOS support to turn it on.`,
+        );
+    }
+    const identity = phone ? appIdentityOf(actor.userId) : identityOf(actor.userId);
     const { token, expiresAt } = voiceAccessToken({
       accountSid: account.accountSid,
       apiKeySid: key.sid,
       apiKeySecret: key.secret,
       twimlAppSid: account.twimlAppSid,
       identity,
+      pushCredentialSid,
       ttlSeconds: TOKEN_TTL_SECONDS,
     });
-    // Whether customers' calls ring here for this person (call_rings.set): they may keep calls off a computer.
+    // Whether customers' calls ring here for this person (call_rings.set): they may keep calls off a computer, and
+    // the app rings only once they turn it on.
     const [me] = await asWorker(deps.httpDb, { workspaceId }, (tx) =>
       tx.select({ settings: users.settings }).from(users).where(eq(users.id, actor.userId)),
     );
-    const rings = me ? callRingsOf(me.settings, workspaceId).computer : true;
+    const picked = callRingsOf(me?.settings ?? null, workspaceId);
+    const rings = phone ? picked.app : me ? picked.computer : true;
     // The caller ID customers see, and whether the carrier is the fake one (the browser then uses a stand-in device).
     return {
       token,

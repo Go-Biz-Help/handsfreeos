@@ -1,4 +1,4 @@
-import { businessAddressOf, callRingsOf, can } from '@hfos/core';
+import { businessAddressOf, callRingsOf, can, ringingPhoneNames } from '@hfos/core';
 import type { ApiClient } from '@hfos/api-client';
 import type { ComponentProps } from 'react';
 import type { TextingPage } from '@/components/settings/texting-page';
@@ -30,6 +30,7 @@ export async function loadTexting(
     brandedOrigin,
     origin,
     myCell,
+    myPhones,
   ] = await Promise.all([
     getWorkspace(workspaceId),
     api.POST('/v1/queries/phone.setup_status', { body: { workspaceId } }).then(unwrapPage),
@@ -65,6 +66,11 @@ export async function loadTexting(
     requestOrigin(),
     // Their own cell, for Where calls ring for you at the top. Only for that card, so a failed read leaves it out.
     api.POST('/v1/queries/user_phone.get', { body: {} }).then(
+      (r) => r.data ?? null,
+      () => null,
+    ),
+    // The phones they're signed in on, for that card's app row: which can ring. A failed read leaves it out too.
+    api.POST('/v1/queries/push_device.list', { body: {} }).then(
       (r) => r.data ?? null,
       () => null,
     ),
@@ -105,6 +111,7 @@ export async function loadTexting(
       userId: me.user.id,
       initial: callRingsOf(me.user.settings, workspaceId),
       cell: myCell?.phone ?? null,
+      phones: myPhones ? ringingPhoneNames(myPhones.devices) : null,
     },
     people,
     ports: ports.ports,

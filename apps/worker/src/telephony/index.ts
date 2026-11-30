@@ -11,6 +11,7 @@ export function createTelephony(env: WorkerEnv, log: Logger): TelephonyProvider 
       accountSid: env.twilioAccountSid!,
       authToken: env.twilioAuthToken!,
       primaryProfileSid: env.twilioPrimaryProfileSid,
+      appPush: env.appCallKeys,
     });
   // A number being brought over from Twilio or HighLevel "arrives" a few approvals later, so the whole
   // wait can be walked through locally without anybody sending a transfer request.

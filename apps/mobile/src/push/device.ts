@@ -5,6 +5,7 @@ import * as Notifications from 'expo-notifications';
 import { AppState, Platform } from 'react-native';
 
 import { cachedStaff } from '@/admin/staff';
+import { phoneCallsBeforeSignOut } from '@/calls';
 import { changes } from '@/changes';
 import { startCall } from '@/inbox/calls';
 import { appVersion } from '@/lib/app-version';
@@ -280,7 +281,8 @@ export async function pushBeforeSignOut(): Promise<void> {
   bellMarks.clear();
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
-    pushRegistration.beforeSignOut(),
+    // And off every business's calls (calls ring the app, 1.0.1).
+    Promise.all([pushRegistration.beforeSignOut(), phoneCallsBeforeSignOut()]),
     new Promise((resolve) => {
       timer = setTimeout(resolve, 6_000);
     }),

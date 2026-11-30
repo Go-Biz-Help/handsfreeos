@@ -2,6 +2,7 @@
  * Twilio over plain HTTPS (no SDK): the master account creates one subaccount per workspace, and each
  * workspace's numbers, messages and registrations live in its subaccount.
  */
+import { createHash } from 'node:crypto';
 import {
   findIndustry,
   formatPhone,
@@ -20,6 +21,7 @@ import {
 } from '@hfos/core';
 import {
   ProviderError,
+  type AppPushKeys,
   type AvailableNumber,
   type Capabilities,
   type ProviderAccount,
@@ -36,6 +38,8 @@ import {
 } from './provider';
 
 const API = 'https://api.twilio.com/2010-04-01';
+/** Push credentials (CR…): Twilio's own quickstarts make Voice's here (`twilio api:chat:v2:credentials:create`). */
+const CREDENTIALS = 'https://chat.twilio.com/v2/Credentials';
 const MESSAGING = 'https://messaging.twilio.com/v1';
 const TRUST_HUB = 'https://trusthub.twilio.com/v1';
 const INTELLIGENCE = 'https://intelligence.twilio.com/v2';
@@ -914,8 +918,12 @@ export function createTwilioTelephony(master: {
   authToken: string;
   /** HandsFreeOS's own approved ISV customer profile (BU...); client 10DLC profiles are linked under it. */
   primaryProfileSid?: string | null;
+  /** The phone app's push keys (WorkerEnv.appCallKeys); without them calls don't ring the app. */
+  appPush?: AppPushKeys | null;
 }): TelephonyProvider {
   const masterCreds: Creds = { sid: master.accountSid, token: master.authToken };
+  /** Each subaccount's push credential for the key it was made from: asked of Twilio once per worker start. */
+  const pushCredentials = new Map<string, string>();
   return {
     name: 'twilio',
     masterAccountSid: master.accountSid,
@@ -977,6 +985,57 @@ export function createTwilioTelephony(master: {
     async hasApiKey(account, keySid) {
       const url = `${API}/Accounts/${account.sid}/Keys/${keySid}.json`;
       return (await getIfThere(credsOf(account), url)) !== null;
+    },
+
+    async appPushCredential(account, kind) {
+      const keys = master.appPush;
+      const fields: Params | null =
+        kind === 'fcm'
+          ? keys?.fcm
+            ? { Secret: keys.fcm }
+            : null
+          : keys?.voipCert && keys.voipKey
+            ? {
+                Certificate: keys.voipCert,
+                PrivateKey: keys.voipKey,
+                Sandbox: String(kind === 'apn_sandbox'),
+              }
+            : null;
+      if (!fields) return null;
+      // The key's fingerprint is in the name, so a renewed certificate (Apple's last a year) updates the credential
+      // in place: phones signed up with it keep ringing, which deleting and making a new one would stop.
+      const fingerprint = createHash('sha256')
+        .update(Object.values(fields).join('\n'))
+        .digest('hex')
+        .slice(0, 12);
+      const name = `HandsFreeOS app calls (${kind})`;
+      const named = `${name} ${fingerprint}`;
+      const cacheKey = `${account.sid}:${named}`;
+      const known = pushCredentials.get(cacheKey);
+      if (known) return known;
+      const creds = credsOf(account);
+      const listed = await call<{ credentials?: { sid: string; friendly_name: string | null }[] }>(
+        creds,
+        'GET',
+        CREDENTIALS,
+        { PageSize: '100' },
+      );
+      const ours = (listed.credentials ?? []).find((c) => c.friendly_name?.startsWith(name));
+      let sid: string;
+      if (ours?.friendly_name === named) sid = ours.sid;
+      else if (ours) {
+        await call(creds, 'POST', `${CREDENTIALS}/${ours.sid}`, { FriendlyName: named, ...fields });
+        sid = ours.sid;
+      } else
+        sid = (
+          await call<{ sid: string }>(creds, 'POST', CREDENTIALS, {
+            Type: kind === 'fcm' ? 'fcm' : 'apn',
+            FriendlyName: named,
+            ...fields,
+          })
+        ).sid;
+      pushCredentials.set(cacheKey, sid);
+      return sid;
     },
 
     async createTwimlApp(account, opts) {

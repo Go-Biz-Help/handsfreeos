@@ -3,9 +3,12 @@ import { useQuery } from '@powersync/react-native';
 import { router } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 
-import { Laptop, PhoneOff, Smartphone } from '@/components/icons';
+import { phoneCalls } from '@/calls';
+import { askForMic, useMicPermission, usePhoneCalls } from '@/calls/hooks';
+import { phoneStatus, type PhoneStatus } from '@/calls/status';
+import { Laptop, PhoneCall, PhoneOff, Smartphone } from '@/components/icons';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
 import { Screen } from '@/components/shell/screen';
 import { Badge } from '@/components/ui/badge';
@@ -16,14 +19,16 @@ import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { change } from '@/changes';
 import { useMyCell } from '@/inbox/cell';
+import { usePushRegistration } from '@/push/hooks';
 import { settingsOf } from '@/push/switches';
 
 /**
  * Where calls ring for you (30 Nov 2026, the owner: "it should be able to ring cells and the app. the user chooses
- * which they want."): whether a customer's call to this business rings HandsFreeOS on a computer for you, your own
- * confirmed cell, or both. Just yours, as the web's Settings → Account has it; it saves the moment it's flipped
- * (call_rings.set), so it needs signal, and a change made on the web shows here as your profile syncs. Your cell is
- * the one under My cell phone, where it's added and confirmed with one call.
+ * which they want."): whether a customer's call to this business rings this phone (the app, like a normal call, from
+ * 1.0.1), HandsFreeOS on a computer, your own confirmed cell, or any mix. Just yours, as the web's Settings → Account
+ * has it; it saves the moment it's flipped (call_rings.set), so it needs signal, and a change made on the web shows
+ * here as your profile syncs. This phone asks for the microphone when it's turned on, and says whether it's ready to
+ * ring. Your cell is the one under My cell phone, where it's added and confirmed with one call.
  */
 export default function CallSettings() {
   const { business, userId } = useBusiness();
@@ -32,7 +37,14 @@ export default function CallSettings() {
     'SELECT settings FROM my_profile WHERE id = ?',
     [userId],
   );
+  const { data: numbers } = useQuery<{ e164: string }>(
+    "SELECT e164 FROM phone_numbers WHERE workspace_id = ? AND status = 'active' LIMIT 1",
+    [business.id],
+  );
   const settings = profile[0]?.settings ?? null;
+  const calls = usePhoneCalls();
+  const mic = useMicPermission();
+  const push = usePushRegistration();
   const synced = React.useMemo(
     () => callRingsOf(settingsOf(settings), business.id),
     [settings, business.id],
@@ -41,7 +53,13 @@ export default function CallSettings() {
   const [shown, setShown] = React.useState<CallRings | null>(null);
   const [busy, setBusy] = React.useState<keyof CallRings | null>(null);
   React.useEffect(() => {
-    if (shown && shown.computer === synced.computer && shown.cell === synced.cell) setShown(null);
+    if (
+      shown &&
+      shown.computer === synced.computer &&
+      shown.app === synced.app &&
+      shown.cell === synced.cell
+    )
+      setShown(null);
   }, [shown, synced]);
   const rings = shown ?? synced;
   const confirmed = cell?.verifiedAt ? cell : null;
@@ -51,6 +69,8 @@ export default function CallSettings() {
     setShown({ ...rings, [part]: on });
     setBusy(part);
     try {
+      // Calls here need the microphone: asked as it's turned on (said no, it still rings, and the row says so).
+      if (part === 'app' && on) await askForMic();
       const out = await change('call_rings.set', { workspaceId: business.id, [part]: on });
       setShown(out.output.rings);
       toast.show(
@@ -58,10 +78,15 @@ export default function CallSettings() {
           ? on
             ? W.saved.computerOn
             : W.saved.computerOff
-          : on && confirmed
-            ? W.saved.cellOn(confirmed.e164)
-            : W.saved.cellOff,
+          : part === 'app'
+            ? on
+              ? W.saved.appOnHere
+              : W.saved.appOff
+            : on && confirmed
+              ? W.saved.cellOn(confirmed.e164)
+              : W.saved.cellOff,
       );
+      if (part === 'app') void phoneCalls.syncNow(business.id);
     } catch (error) {
       setShown(null);
       toast.error(error instanceof Error ? error.message : 'Something went wrong. Try again.');
@@ -84,6 +109,30 @@ export default function CallSettings() {
       </View>
 
       <Card>
+        {calls.available ? (
+          <Row
+            icon={PhoneCall}
+            title={W.app.titleHere}
+            hint={W.app.hintHere}
+            status={
+              rings.app
+                ? phoneStatus(calls.businesses[business.id], {
+                    mic,
+                    notifications: Platform.OS === 'android' ? push.permission : 'granted',
+                  })
+                : null
+            }
+            control={
+              <Switch
+                label={W.app.switchLabelHere}
+                checked={rings.app}
+                disabled={busy !== null}
+                onCheckedChange={(on) => void flip('app', on)}
+                testID="call-rings-app"
+              />
+            }
+          />
+        ) : null}
         <Row
           icon={Laptop}
           title={W.computer.title}
@@ -120,7 +169,7 @@ export default function CallSettings() {
         />
       </Card>
 
-      {!rings.computer && !rings.cell ? (
+      {!rings.computer && !rings.app && !rings.cell ? (
         <View
           className="flex-row items-start gap-2.5 rounded-card bg-warning-soft px-3.5 py-3"
           testID="call-rings-nothing"
@@ -132,6 +181,17 @@ export default function CallSettings() {
         </View>
       ) : null}
       <Text className="px-1 text-[13px] leading-[18px] text-text-2">{W.footer}</Text>
+
+      {numbers[0] ? (
+        <View
+          className="gap-1 rounded-card border border-border bg-card px-4 py-3.5"
+          testID="call-rings-try"
+        >
+          <Text className="text-[15px] font-semibold">{W.app.tryIt.title}</Text>
+          <Text className="text-[13px] leading-[18px] text-text-2">{W.app.tryIt.body}</Text>
+          <Text className="font-mono text-[14px]">{formatPhone(numbers[0].e164)}</Text>
+        </View>
+      ) : null}
     </Screen>
   );
 }
@@ -141,6 +201,7 @@ function Row({
   title,
   number = null,
   hint,
+  status = null,
   link,
   control,
   last = false,
@@ -149,6 +210,7 @@ function Row({
   title: string;
   number?: string | null;
   hint: string;
+  status?: PhoneStatus | null;
   link?: { readonly label: string; readonly onPress: () => void };
   control: React.ReactNode;
   last?: boolean;
@@ -172,6 +234,30 @@ function Row({
           ) : null}
         </Text>
         <Text className="text-[13px] leading-[18px] text-text-2">{hint}</Text>
+        {status ? (
+          <View className="mt-1 flex-row items-start gap-1.5" testID="call-rings-app-status">
+            <View
+              className={
+                status.tone === 'ready'
+                  ? 'mt-[5px] size-2 rounded-full bg-success'
+                  : status.tone === 'problem'
+                    ? 'mt-[5px] size-2 rounded-full bg-warning'
+                    : 'mt-[5px] size-2 rounded-full bg-border-strong'
+              }
+            />
+            <Text
+              className={
+                status.tone === 'ready'
+                  ? 'min-w-0 flex-1 text-[13px] font-medium text-success-text'
+                  : status.tone === 'problem'
+                    ? 'min-w-0 flex-1 text-[13px] leading-[18px] text-warning-text'
+                    : 'min-w-0 flex-1 text-[13px] leading-[18px] text-text-2'
+              }
+            >
+              {status.text}
+            </Text>
+          </View>
+        ) : null}
         {link ? (
           <Pressable
             onPress={link.onPress}

@@ -56,12 +56,19 @@ export const CallRingsSetInput = z
     workspaceId: uuid,
     /** HandsFreeOS on a computer, in any browser where you turned calls on. */
     computer: z.boolean().optional(),
+    /** The HandsFreeOS app on your phones (1.0.1 and later), like a normal call. */
+    app: z.boolean().optional(),
     /** Your own cell (My cell phone), once it's confirmed. */
     cell: z.boolean().optional(),
   })
-  .refine((v) => v.computer !== undefined || v.cell !== undefined, {
-    message: 'Say what should ring for you: HandsFreeOS on a computer, your cell, or both.',
+  .refine((v) => v.computer !== undefined || v.app !== undefined || v.cell !== undefined, {
+    message:
+      'Say what should ring for you: HandsFreeOS on a computer, the HandsFreeOS app, your cell, or any mix.',
     path: ['computer'],
   });
-export const CallRingsOut = z.object({ computer: z.boolean(), cell: z.boolean() });
+export const CallRingsOut = z.object({
+  computer: z.boolean(),
+  app: z.boolean(),
+  cell: z.boolean(),
+});
 export const CallRingsSetOutput = z.object({ rings: CallRingsOut, changed: z.boolean() });

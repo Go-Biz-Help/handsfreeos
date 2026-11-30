@@ -135,7 +135,13 @@ export function TextingPage({
    * Where calls ring for this person (call_rings.set, 30 Nov 2026), shown first once the number works; and who they are
    * in the number's team list. Left out (the setup wizard's number step), neither shows.
    */
-  rings?: { userId: string; initial: CallRings; cell: CellPhone | null } | null;
+  rings?: {
+    userId: string;
+    initial: CallRings;
+    cell: CellPhone | null;
+    /** The phones they're signed in on that can ring, or null when they couldn't be read. */
+    phones?: readonly string[] | null;
+  } | null;
   /** Everyone who works the inbox, for choosing who a number rings (M17). */
   people: Ringable[];
   /** Numbers being brought from another carrier, newest first (M17). */
@@ -450,6 +456,7 @@ export function TextingPage({
               initial={rings.initial}
               cell={rings.cell}
               cellHref={`/app/w/${workspaceId}/settings#my-cell`}
+              phones={rings.phones ?? null}
             />
           </Card>
         ) : null}

@@ -134,7 +134,7 @@ test('calls: ring, answer, move around, hang up, voicemail, and call a customer'
   await seeOnTimeline(
     page,
     'timeline-call-answered',
-    'Mike Johnson called · 0:14 · you answered in the browser',
+    'Mike Johnson called · 0:14 · you answered in HandsFreeOS',
   );
 
   // Nobody answers the next one: the greeting, a voicemail, and its words.

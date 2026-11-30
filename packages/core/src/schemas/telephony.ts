@@ -781,6 +781,8 @@ export const PhoneSetupStatusOutput = z.object({
       userId: uuid,
       name: z.string(),
       computer: z.boolean(),
+      /** The HandsFreeOS app on their phones (1.0.1 and later). */
+      app: z.boolean(),
       cell: z.boolean(),
       /** Whether they picked at all; someone who hasn't rings on a computer only. */
       picked: z.boolean(),

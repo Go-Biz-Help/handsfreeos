@@ -4,6 +4,7 @@
  */
 import { createHmac } from 'node:crypto';
 import {
+  appCallIdentity,
   BRIDGE_CUSTOMER_RING_SECONDS,
   BRIDGE_GATE_SECONDS,
   type ForwardedCallerId,
@@ -17,9 +18,12 @@ export const isPhone = (v: string | undefined | null): v is string => !!v && E16
 /** A teammate's browser identity: letters and digits only (Twilio allows at most 121). Mirrors private.phone_route. */
 export const identityOf = (userId: string): string => `u${userId.replace(/-/g, '')}`;
 
-/** The user behind `client:u…` (or a bare identity); null for phones and anything else. */
+/** A teammate's phone app identity (30 Nov 2026), core's, which the phone checks a call against. */
+export const appIdentityOf = appCallIdentity;
+
+/** The user behind `client:u…` or `client:m…` (or a bare identity); null for phones and anything else. */
 export function userIdOfIdentity(value: string | undefined | null): string | null {
-  const m = /^(?:client:)?u([0-9a-f]{32})$/.exec(value ?? '');
+  const m = /^(?:client:)?[um]([0-9a-f]{32})$/.exec(value ?? '');
   if (!m) return null;
   const h = m[1]!;
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
@@ -35,6 +39,8 @@ export function voiceAccessToken(o: {
   apiKeySecret: string;
   twimlAppSid: string;
   identity: string;
+  /** The phone app's push credential in the subaccount (CR…): with it, the app's phone is woken when a call comes. */
+  pushCredentialSid?: string | null;
   ttlSeconds?: number;
   now?: number;
 }): { token: string; expiresAt: string } {
@@ -49,7 +55,11 @@ export function voiceAccessToken(o: {
     exp,
     grants: {
       identity: o.identity,
-      voice: { incoming: { allow: true }, outgoing: { application_sid: o.twimlAppSid } },
+      voice: {
+        incoming: { allow: true },
+        outgoing: { application_sid: o.twimlAppSid },
+        ...(o.pushCredentialSid ? { push_credential_sid: o.pushCredentialSid } : {}),
+      },
     },
   };
   const encode = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');

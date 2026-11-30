@@ -793,6 +793,7 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
   'account.menu': [{ tool: 'arrange_my_menu', field: 'places' }],
   'account.call_rings': [
     { tool: 'do_call_rings_set', field: 'computer' },
+    { tool: 'do_call_rings_set', field: 'app' },
     { tool: 'do_call_rings_set', field: 'cell' },
   ],
   'account.notifications': [

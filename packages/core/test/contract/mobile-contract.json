@@ -2104,6 +2104,9 @@
           "computer": {
             "type": "boolean"
           },
+          "app": {
+            "type": "boolean"
+          },
           "cell": {
             "type": "boolean"
           }

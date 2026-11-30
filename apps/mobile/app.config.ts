@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { ConfigContext, ExpoConfig } from 'expo/config';
@@ -145,9 +145,47 @@ const withNoScreenShareService: ConfigPlugin = (config) =>
     return mod;
   });
 
+/**
+ * Customer calls (30 Nov 2026). Twilio's calling kit and expo-notifications each bring a Firebase receiver, and Android
+ * hands every push to just one: the kit's would swallow the app's notifications, and Expo's would drop calls. Both are
+ * taken out here; the app's own receiver (modules/hfos-phone, HfosMessagingService) gives each push to the right one.
+ */
+const FIREBASE_RECEIVERS = [
+  'expo.modules.notifications.service.ExpoFirebaseMessagingService',
+  'com.twiliovoicereactnative.VoiceFirebaseMessagingService',
+];
+const withOneFirebaseReceiver: ConfigPlugin = (config) =>
+  withAndroidManifest(config, (mod) => {
+    const manifest = mod.modResults.manifest;
+    manifest.$['xmlns:tools'] = 'http://schemas.android.com/tools';
+    const application = manifest.application?.[0];
+    if (application) {
+      const services = (application.service ?? []).filter(
+        (s) => !FIREBASE_RECEIVERS.includes(s.$['android:name']),
+      );
+      application.service = [
+        ...services,
+        ...FIREBASE_RECEIVERS.map((name) => ({
+          $: { 'android:name': name, 'tools:node': 'remove' },
+        })),
+      ] as typeof application.service;
+    }
+    return mod;
+  });
+
+/**
+ * Firebase's settings for the Android app (google-services.json, which isn't secret): Android phones get pushes, and
+ * calls, only from a build that has them. Until the file is added (docs/operations.md, "Firebase for Android") a build
+ * still works, without either.
+ */
+const GOOGLE_SERVICES = './google-services.json';
+
 export default ({ config }: ConfigContext): ExpoConfig => {
-  const base = withNoScreenShareService(
-    withOnlyThePermissionsWeUse(withNoBackups(config as ExpoConfig)),
+  const expo = config as ExpoConfig;
+  if (existsSync(join(__dirname, GOOGLE_SERVICES)))
+    expo.android = { ...expo.android, googleServicesFile: GOOGLE_SERVICES };
+  const base = withOneFirebaseReceiver(
+    withNoScreenShareService(withOnlyThePermissionsWeUse(withNoBackups(expo))),
   );
   return process.env.EXPO_PUBLIC_E2E === '1' ? withPlainHttpForTests(base) : base;
 };

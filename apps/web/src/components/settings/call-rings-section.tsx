@@ -1,6 +1,6 @@
 'use client';
 import { CALL_RINGS_WORDS, formatPhone, type CallRings } from '@hfos/core';
-import { Monitor, PhoneOff, Smartphone } from 'lucide-react';
+import { Monitor, PhoneCall, PhoneOff, Smartphone } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type ComponentType, type ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -16,9 +16,11 @@ const W = CALL_RINGS_WORDS;
 
 /**
  * Where calls ring for you (30 Nov 2026): when a customer calls the business, whether HandsFreeOS on a computer rings
- * for this person, their own confirmed cell, or both. Just theirs, for this business; it saves as it's flipped
- * (call_rings.set). The cell comes from My cell phone (`cellHref`), where it's added and confirmed with one call.
- * On Account for everyone, and at the top of Settings → Texting & calls for whoever manages the number.
+ * for this person, the HandsFreeOS app (like a normal call, app 1.0.1 and later), their own confirmed cell, or any
+ * mix. Just theirs, for this business; it saves as it's flipped (call_rings.set). The app row names the phones that
+ * can ring (`phones`), or says how to get one ready. The cell comes from My cell phone (`cellHref`), where it's added
+ * and confirmed with one call. On Account for everyone, and at the top of Settings → Texting & calls for whoever
+ * manages the number.
  */
 export function CallRingsSection({
   workspaceId,
@@ -26,6 +28,7 @@ export function CallRingsSection({
   initial,
   cell,
   cellHref,
+  phones = null,
 }: {
   workspaceId: string;
   businessName: string;
@@ -34,6 +37,8 @@ export function CallRingsSection({
   cell: CellPhone | null;
   /** Where My cell phone is, to add, confirm or change the cell. */
   cellHref: string;
+  /** The phones they're signed in on that can ring (core's ringingPhoneNames), or null when they couldn't be read. */
+  phones?: readonly string[] | null;
 }) {
   const router = useRouter();
   const calls = useCalls();
@@ -56,9 +61,13 @@ export function CallRingsSection({
           ? on
             ? W.saved.computerOn
             : W.saved.computerOff
-          : on && confirmed
-            ? W.saved.cellOn(confirmed.e164)
-            : W.saved.cellOff,
+          : part === 'app'
+            ? on
+              ? W.saved.appOn
+              : W.saved.appOff
+            : on && confirmed
+              ? W.saved.cellOn(confirmed.e164)
+              : W.saved.cellOff,
       );
       router.refresh();
     } catch (e) {
@@ -111,6 +120,38 @@ export function CallRingsSection({
           }
         />
         <Row
+          icon={PhoneCall}
+          title={W.app.title}
+          hint={W.app.hint}
+          extra={
+            rings.app && phones ? (
+              phones.length ? (
+                <Badge
+                  variant="ok"
+                  className="h-6 px-2.5 text-[12.5px] font-semibold"
+                  data-testid="call-rings-app-phones"
+                >
+                  <span aria-hidden className="h-2 w-2 rounded-full bg-success" />
+                  {W.app.onPhones(phones)}
+                </Badge>
+              ) : (
+                <span className="text-[13px] text-warning-text" data-testid="call-rings-app-phones">
+                  {W.app.noPhone}
+                </span>
+              )
+            ) : null
+          }
+          control={
+            <Switch
+              checked={rings.app}
+              onChange={(on) => void flip('app', on)}
+              label={W.app.switchLabel}
+              busy={busy === 'app'}
+              testId="call-rings-app"
+            />
+          }
+        />
+        <Row
           icon={Smartphone}
           title={
             <>
@@ -141,7 +182,7 @@ export function CallRingsSection({
         />
       </div>
 
-      {!rings.computer && !rings.cell ? (
+      {!rings.computer && !rings.app && !rings.cell ? (
         <Callout tone="warning" icon={PhoneOff} className="mt-3" data-testid="call-rings-nothing">
           {W.nothing}
         </Callout>
