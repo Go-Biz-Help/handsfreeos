@@ -7,8 +7,9 @@
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/more.tsx": "cc0007aa5c1d",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/about-you.tsx": "17139d859bdb",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/businesses.tsx": "7ec6af7d1307",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/calls.tsx": "e48134631ad9",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/delete-account.tsx": "54f26bd0b071",
-    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "4f114178dc72",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "63a4fdb4c276",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/my-cell.tsx": "717ec190b6de",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/notifications.tsx": "66db533f3d67",
     "apps/mobile/src/components/assistant/routine-list.tsx": "cfd1c032adfa",
@@ -32,10 +33,10 @@
     "apps/mobile/src/push/switches.ts": "ea9e15151a50",
     "apps/mobile/src/settings/about-you-interview.tsx": "2ad28a6ec941",
     "apps/web/src/app/(auth)/delete-account/page.tsx": "7e6cbf1364af",
-    "apps/web/src/app/app/w/[workspaceId]/settings/page.tsx": "2eb62512ca95",
+    "apps/web/src/app/app/w/[workspaceId]/settings/page.tsx": "ecf716dd87b0",
     "apps/web/src/components/account/delete-account.tsx": "cf83035f8e5d",
     "apps/web/src/components/account/extension-sign-in-prompt.tsx": "ce696d72bb25",
-    "apps/web/src/components/calls/calls-pill.tsx": "8819d72926f6",
+    "apps/web/src/components/calls/calls-pill.tsx": "99ccb0de042c",
     "apps/web/src/components/clock-check.tsx": "b26e26b8e9ae",
     "apps/web/src/components/look/business-mark.tsx": "e884715ba172",
     "apps/web/src/components/look/look-editor.tsx": "dea820065614",
@@ -43,6 +44,7 @@
     "apps/web/src/components/settings/about-you-section.tsx": "889a667beaa6",
     "apps/web/src/components/settings/appearance-section.tsx": "383c3fcbfc5b",
     "apps/web/src/components/settings/assistant-routines-section.tsx": "5108ab64da24",
+    "apps/web/src/components/settings/call-rings-section.tsx": "230d6785de93",
     "apps/web/src/components/settings/computer-popups.tsx": "236b24ff4b14",
     "apps/web/src/components/settings/google-section.tsx": "8e40854795d2",
     "apps/web/src/components/settings/menu-section.tsx": "2e927c40840b",
@@ -1373,6 +1375,83 @@
       "file": "apps/mobile/src/components/shell/this-phone.tsx:44",
       "covered": "person",
       "by": "the phone's own state; device-only"
+    },
+    {
+      "path": "Where calls ring for you (web Account, and the phone’s Settings) → Just for you, title and intro",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/call-rings-section.tsx:92",
+      "covered": "yes",
+      "by": "get_settings my_account whereCallsRing"
+    },
+    {
+      "path": "Where calls ring for you → HandsFreeOS on a computer switch",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/call-rings-section.tsx:109",
+      "covered": "yes",
+      "by": "do_call_rings_set computer"
+    },
+    {
+      "path": "Where calls ring for you → Ready in this browser / Turn on calls in this browser",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/call-rings-section.tsx:85",
+      "covered": "person",
+      "by": "browser-only: this browser’s microphone and calls, which only the person can allow"
+    },
+    {
+      "path": "Where calls ring for you → Your cell switch, with the number",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/call-rings-section.tsx:138",
+      "covered": "yes",
+      "by": "do_call_rings_set cell (their cell must be confirmed first)"
+    },
+    {
+      "path": "Where calls ring for you → Add your cell / Confirm your cell / Change number",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/call-rings-section.tsx:128",
+      "covered": "person",
+      "by": "confirming their own cell, under My cell phone"
+    },
+    {
+      "path": "Where calls ring for you → Nothing rings for you (both off)",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/call-rings-section.tsx:146",
+      "covered": "yes",
+      "by": "get_settings my_account whereCallsRing"
+    },
+    {
+      "path": "Where calls ring for you → Everything you turn on rings at the same time",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/call-rings-section.tsx:149",
+      "covered": "yes",
+      "by": "settings_help my_account"
+    },
+    {
+      "path": "Phone → Settings → Where calls ring for you row (Computer and cell)",
+      "kind": "see",
+      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx:190",
+      "covered": "yes",
+      "by": "get_settings my_account whereCallsRing"
+    },
+    {
+      "path": "Phone → Settings → Where calls ring for you → computer and cell switches",
+      "kind": "do",
+      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/calls.tsx:97",
+      "covered": "yes",
+      "by": "do_call_rings_set computer, cell"
+    },
+    {
+      "path": "Phone → Settings → Where calls ring for you → Add your cell / Confirm your cell / Change number",
+      "kind": "do",
+      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/calls.tsx:181",
+      "covered": "person",
+      "by": "confirming their own cell, under My cell phone"
+    },
+    {
+      "path": "Calls control in the side menu → Calls don’t ring on a computer for you (opens Where calls ring for you)",
+      "kind": "see",
+      "file": "apps/web/src/components/calls/calls-pill.tsx:23",
+      "covered": "yes",
+      "by": "get_settings my_account whereCallsRing"
     },
     {
       "path": "My cell (web and phone) → title and intro",

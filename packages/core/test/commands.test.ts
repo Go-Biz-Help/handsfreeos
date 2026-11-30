@@ -246,6 +246,7 @@ describe('registry', () => {
       'user_phone.start_verification',
       'user_phone.record_call',
       'user_phone.verify',
+      'call_rings.set',
       'user_about.set',
       'email_domain.add',
       'email_domain.verify',

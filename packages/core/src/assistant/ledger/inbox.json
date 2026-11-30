@@ -1,7 +1,7 @@
 {
   "area": "inbox",
   "title": "Inbox, a conversation, phone calls and video calls",
-  "checkedOn": "2026-11-29",
+  "checkedOn": "2026-11-30",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/inbox.tsx": "cac42d727c12",
     "apps/mobile/src/app/app/w/[workspaceId]/call/[callId].tsx": "1113c4963af3",
@@ -44,7 +44,7 @@
     "apps/web/src/components/calls/call-card.tsx": "43066603d3b5",
     "apps/web/src/components/calls/call-notes.tsx": "a707b593aa5c",
     "apps/web/src/components/calls/call-overlays.tsx": "ed7854570ad7",
-    "apps/web/src/components/calls/calls-pill.tsx": "8819d72926f6",
+    "apps/web/src/components/calls/calls-pill.tsx": "99ccb0de042c",
     "apps/web/src/components/calls/dialer-dialog.tsx": "8aab2edb63cb",
     "apps/web/src/components/calls/incoming-call-card.tsx": "f0fdd5fb55af",
     "apps/web/src/components/calls/voicemail-player.tsx": "c3c5c9735f2a",

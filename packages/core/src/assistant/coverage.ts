@@ -317,6 +317,10 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
       'This closes the business’s phone account for good. Turning it on again makes a new one.',
   },
   'phone_number.set_recording_notice': {},
+  'call_rings.set': {
+    about:
+      'Only ever for the person asking, never someone else: each person picks where calls ring for them. Their cell must be confirmed first (My cell phone); if it isn’t, say so rather than trying.',
+  },
   // The guided phone setup's last screen, and each Change on the number's card (22 Nov 2026).
   'phone_setup.save': {
     about:
@@ -787,6 +791,10 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
   'account.about_you': [{ tool: 'update_my_account', field: 'aboutYou' }],
   'account.appearance': [{ tool: 'update_my_account', field: 'appearance' }],
   'account.menu': [{ tool: 'arrange_my_menu', field: 'places' }],
+  'account.call_rings': [
+    { tool: 'do_call_rings_set', field: 'computer' },
+    { tool: 'do_call_rings_set', field: 'cell' },
+  ],
   'account.notifications': [
     { tool: 'update_my_alerts', field: 'turnOn' },
     { tool: 'update_my_alerts', field: 'turnOff' },

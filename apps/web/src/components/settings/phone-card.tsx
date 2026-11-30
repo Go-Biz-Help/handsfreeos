@@ -19,6 +19,7 @@ import {
   phoneSetupPartBody,
   phoneSetupProblems,
   phoneSetupStart,
+  teamOfNumber,
   type PhoneSetupAnswers,
   type PhoneSetupContext,
   type PhoneSetupPart,
@@ -63,11 +64,14 @@ export function PhoneCard({
   onMore,
   feeDue,
   setup = false,
+  me = null,
 }: {
   workspaceId: string;
   businessName: string;
   status: PhoneSetupStatus;
   number: PhoneNumberInfo;
+  /** Who is looking, so their own row in What rings says "(you)" and offers Change yours. */
+  me?: string | null;
   /** The phone the registration gave, which a test text offers first. */
   contactPhone: string;
   onViewSent: () => void;
@@ -103,6 +107,9 @@ export function PhoneCard({
       : null,
     textingSettled: step !== 'submit_registration',
     businessE164: n.e164,
+    // Each person's own pick of where calls ring (call_rings.set): only the number's own people, when it has some.
+    team: teamOfNumber(status.team, n.memberUserIds),
+    me,
   };
   const now: PhoneSetupAnswers = {
     ...phoneSetupStart(ctx),
@@ -120,6 +127,7 @@ export function PhoneCard({
       enabled: f.enabled,
     })),
     n.routing.forwardedCallerId,
+    { team: ctx.team ?? [], me },
   );
   const missedNow = phoneMissedNow({
     routing: n.routing,
@@ -136,6 +144,7 @@ export function PhoneCard({
     number: n,
     settings: status.settings,
     teammate: status.teammate,
+    team: ctx.team,
   });
   const approvedAt = status.registrations
     .map((r) => r.approvedAt)

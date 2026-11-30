@@ -12,6 +12,7 @@ import { users, workspaces } from '@hfos/db/schema';
 import { loadTeammate, teammateConfigOf } from '../ai-team/load';
 import { formatPhone } from '../crm/phone';
 import { phoneRingsOnlyComputer } from '../guided-setup/phone';
+import { callTeamOf } from '../messaging/call-team';
 import { HfosError } from '../errors';
 import { requireHuman } from '../kernel/actor';
 import { scopeCan } from '../kernel/execute';
@@ -84,6 +85,7 @@ async function numberFacts(
         mate && phone
           ? { on: mate.status !== 'off', answersCalls: phone.enabled, answer: phone.answer }
           : null,
+      team: await callTeamOf(tx, workspaceId, null),
     });
   }
   const nextStep = callsOnly ? 'ready' : ready.nextStep;

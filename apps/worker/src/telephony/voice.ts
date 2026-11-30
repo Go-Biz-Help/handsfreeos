@@ -231,8 +231,9 @@ export function ringTwiml(
     .map((id) => `<Client${attrs(leg)}><Identity>${escapeXml(id)}</Identity>${parameters}</Client>`)
     .join('');
   const caller = plan.callerId ? plan.params['from'] || null : null;
+  // The number's own phones (up to 3) and the cells people picked for themselves.
   const numbers = plan.forwarding
-    .slice(0, 3)
+    .slice(0, 10)
     .map(
       (f) =>
         `<Number${attrs({ url: urls.screen(plan.line, caller), method: 'POST', ...leg })}>${escapeXml(f.e164)}</Number>`,

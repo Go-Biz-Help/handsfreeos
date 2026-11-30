@@ -196,6 +196,8 @@ import {
   UserAboutSetOutput,
   UserPhoneStartVerificationInput,
   UserPhoneStartVerificationOutput,
+  CallRingsSetInput,
+  CallRingsSetOutput,
   UserUpdateProfileInput,
   UserUpdateProfileOutput,
   WorkflowDecideApprovalInput,
@@ -1101,6 +1103,8 @@ export const PHONE_COMMANDS = {
     TeammateLessonDismissInput,
     TeammateLessonDismissOutput,
   ),
+  // Where calls ring for you (30 Nov 2026): each person's own, saved from Settings → Calls with a signal.
+  'call_rings.set': command(ONLINE, CallRingsSetInput, CallRingsSetOutput),
   'user_phone.start_verification': command(
     ONLINE,
     UserPhoneStartVerificationInput,

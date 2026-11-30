@@ -184,6 +184,21 @@ const ROWS = {
     anchor: 'notifications',
     phone: 'settings/notifications',
   },
+  'account.call_rings': {
+    page: 'account',
+    section: null,
+    label: 'Where calls ring for you',
+    words: [
+      'ring my cell',
+      'calls ring',
+      'ring on computer',
+      'forward calls to my cell',
+      'what rings',
+    ],
+    anchor: 'call-rings',
+    needs: 'inbox.use',
+    phone: 'settings/calls',
+  },
   'account.my_cell': {
     page: 'account',
     section: null,

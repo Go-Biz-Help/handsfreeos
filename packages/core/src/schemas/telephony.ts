@@ -771,6 +771,21 @@ export const PhoneSetupStatusOutput = z.object({
       canManage: z.boolean(),
     })
     .nullable(),
+  /**
+   * Everyone the business's calls can ring (they use the inbox), each with where calls ring for them
+   * (call_rings.set, 30 Nov 2026), for the number's What rings: you first, then by name. A number with people of its
+   * own (`memberUserIds`) rings only those.
+   */
+  team: z.array(
+    z.object({
+      userId: uuid,
+      name: z.string(),
+      computer: z.boolean(),
+      cell: z.boolean(),
+      /** Whether they picked at all; someone who hasn't rings on a computer only. */
+      picked: z.boolean(),
+    }),
+  ),
   /** The business's RCS sender (0103), or null when it has none connected. */
   rcsSender: RcsSenderOut.nullable(),
   /**

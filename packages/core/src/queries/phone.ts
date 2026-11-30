@@ -18,6 +18,7 @@ import {
   unsettledTextingFee,
   workspaceMessaging,
 } from '../messaging/store';
+import { callTeamOf } from '../messaging/call-team';
 import { campaignMonthLine, registeredCampaignPlan } from '../money/texting-fees';
 import { PhoneSetupStatusInput, PhoneSetupStatusOutput } from '../schemas/telephony';
 import { scopeCan } from '../kernel/execute';
@@ -113,6 +114,11 @@ export const phoneSetupStatus = defineQuery({
     const mate = await loadTeammate(ctx.tx, input.workspaceId);
     const matePhone = mate ? teammateConfigOf(mate).phone : null;
     const fees = manages ? await textingFeesOf(ctx.tx, input.workspaceId, regs) : null;
+    const team = await callTeamOf(
+      ctx.tx,
+      input.workspaceId,
+      ctx.actor.type === 'human' ? ctx.actor.userId : null,
+    );
     const out = (n: NonNullable<typeof number>) => ({
       id: n.id,
       e164: n.e164,
@@ -168,6 +174,7 @@ export const phoneSetupStatus = defineQuery({
               canManage: scopeCan(ctx.scope, 'ai_team.manage'),
             }
           : null,
+      team,
       rcsSender: rcs
         ? {
             id: rcs.id,

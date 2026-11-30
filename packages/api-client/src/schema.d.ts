@@ -2197,6 +2197,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/call_rings.set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose where customer calls to this business ring for you: HandsFreeOS on a computer (`computer`), your own confirmed cell (`cell`), or both. Just yours; each person picks their own. Leave one out to keep it. Your cell must be confirmed first (My cell phone).
+         * @description Risk level 1. Requires inbox.use. Emits call_rings.changed.
+         */
+        post: operations["command_call_rings_set"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/call_suggestion.decide": {
         parameters: {
             query?: never;
@@ -34077,6 +34097,41 @@ export interface operations {
                 content: {
                     "application/json": {
                         calendarIds: string[];
+                    };
+                };
+            };
+        };
+    };
+    command_call_rings_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cell?: boolean;
+                    computer?: boolean;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: boolean;
+                        rings: {
+                            cell: boolean;
+                            computer: boolean;
+                        };
                     };
                 };
             };
@@ -101357,6 +101412,14 @@ export interface operations {
                             texting: "on" | "not_now";
                             unansweredReminderMinutes: number;
                         };
+                        team: {
+                            cell: boolean;
+                            computer: boolean;
+                            name: string;
+                            picked: boolean;
+                            /** Format: uuid */
+                            userId: string;
+                        }[];
                         teammate: {
                             /** @enum {string} */
                             answer: "no_answer" | "after_hours" | "always";

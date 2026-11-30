@@ -11957,6 +11957,80 @@
         }
       }
     },
+    "/v1/commands/call_rings.set": {
+      "post": {
+        "operationId": "command_call_rings_set",
+        "summary": "Choose where customer calls to this business ring for you: HandsFreeOS on a computer (`computer`), your own confirmed cell (`cell`), or both. Just yours; each person picks their own. Leave one out to keep it. Your cell must be confirmed first (My cell phone).",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires inbox.use. Emits call_rings.changed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "computer": {
+                    "type": "boolean"
+                  },
+                  "cell": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "workspaceId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rings": {
+                      "type": "object",
+                      "properties": {
+                        "computer": {
+                          "type": "boolean"
+                        },
+                        "cell": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "computer",
+                        "cell"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "rings",
+                    "changed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/commands/user_about.set": {
       "post": {
         "operationId": "command_user_about_set",
@@ -167180,6 +167254,39 @@
                         }
                       ]
                     },
+                    "team": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "userId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "computer": {
+                            "type": "boolean"
+                          },
+                          "cell": {
+                            "type": "boolean"
+                          },
+                          "picked": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "userId",
+                          "name",
+                          "computer",
+                          "cell",
+                          "picked"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "rcsSender": {
                       "anyOf": [
                         {
@@ -167726,6 +167833,7 @@
                     "quiet",
                     "canManage",
                     "teammate",
+                    "team",
                     "rcsSender",
                     "rcsRequest",
                     "textingFees"

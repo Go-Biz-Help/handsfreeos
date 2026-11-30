@@ -25,6 +25,7 @@ import {
   phoneSetupAnswersOf,
   phoneSetupFirstProblem,
   phoneRingsOnlyComputer,
+  teamOfNumber,
   phoneSetupLines,
   phoneSetupNextStart,
   phoneSetupNumberType,
@@ -92,6 +93,7 @@ export function PhoneSetupFlow({
   done,
   nextFor = null,
   myCell = null,
+  me = null,
 }: {
   workspaceId: string;
   businessName: string;
@@ -109,6 +111,8 @@ export function PhoneSetupFlow({
   nextFor?: string | null;
   /** The person's own cell, offered first in the next steps. */
   myCell?: string | null;
+  /** Who's signed in, so their own row in What rings says "(you)" and offers Change yours. */
+  me?: string | null;
 }) {
   useLiveRefresh(['phone_number', 'registration', 'workspace', 'ai_teammate']);
   const router = useRouter();
@@ -139,8 +143,20 @@ export function PhoneSetupFlow({
         (usable.status === 'active' ? status.nextStep : status.localRegistrationStep) !==
           'submit_registration',
       businessE164: usable?.e164 ?? null,
+      // Each person's own pick of where calls ring (call_rings.set): the number's own people, when it has some.
+      team: teamOfNumber(status.team, usable?.memberUserIds ?? []),
+      me,
     }),
-    [mode, businessName, status.teammate, status.nextStep, status.localRegistrationStep, usable],
+    [
+      mode,
+      businessName,
+      status.teammate,
+      status.nextStep,
+      status.localRegistrationStep,
+      status.team,
+      usable,
+      me,
+    ],
   );
 
   // What these answers start from, and the saved ones over them when they are for the same path.
@@ -941,6 +957,7 @@ function DoneScreen({
       enabled: f.enabled,
     })),
     number.routing.forwardedCallerId,
+    { team: teamOfNumber(status.team, number.memberUserIds), me: null },
   );
   const missedNow = phoneMissedNow({
     routing: number.routing,
@@ -1051,7 +1068,12 @@ function NextIntro({
   onLater: () => void;
   onStart: () => void;
 }) {
-  const now = { number, settings: status.settings, teammate: status.teammate };
+  const now = {
+    number,
+    settings: status.settings,
+    teammate: status.teammate,
+    team: teamOfNumber(status.team, number.memberUserIds),
+  };
   const only = phoneRingsOnlyComputer(now);
   const then = phoneMissedNow({ ...now, routing: number.routing }).then;
   const steps: readonly (readonly [string, string])[] = [
