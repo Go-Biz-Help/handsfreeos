@@ -85,7 +85,8 @@ describe('the rate card mirrors core', () => {
         dbs.admin.db,
         sql`select key, unit::text as unit from platform.usage_rates_live order by key`,
       );
-      expect(seeded.map((r) => r.key)).toEqual([...USAGE_KEYS].sort());
+      // Sorted here, not by the database: its locale puts ai.cache_write_1h before ai.cache_write.
+      expect(seeded.map((r) => r.key).sort()).toEqual([...USAGE_KEYS].sort());
       for (const row of seeded) expect(row.unit, row.key).toBe(USAGE_KEY_UNITS[row.key]);
     },
   );
