@@ -203,8 +203,9 @@ describe('a confirmation request', () => {
     }
   });
 
-  it('goes by email when the customer has texted STOP', async () => {
-    const { c, item } = await bookTomorrow('Gita', '13:00');
+  it('goes by email when the customer has texted STOP, on their own clock', async () => {
+    // Booked from Denver: 1:00 PM in Chicago is noon on the page she booked on, so the ask says noon too.
+    const { c, item } = await bookTomorrow('Gita', '13:00', { timezone: 'America/Denver' });
     await rows(
       admin(),
       sql`insert into app.opt_outs (workspace_id, counterpart_e164, opted_out, source, opted_out_at)
@@ -213,9 +214,10 @@ describe('a confirmation request', () => {
     const before = textsTo(w, c.phone).length;
     await sendNow(item.id);
     expect(textsTo(w, c.phone)).toHaveLength(before);
-    expect(await emailsTo(w, c.email)).toContainEqual(
-      expect.stringContaining('Please confirm: AC tune-up'),
+    const ask = (await emailsTo(w, c.email)).find((s) =>
+      s.startsWith('Please confirm: AC tune-up'),
     );
+    expect(ask).toMatch(/ at 12:00 PM$/);
     expect((await reread(item, 'unconfirmed_appointment')).autoState).toBe('sent');
   });
 

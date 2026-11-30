@@ -13,6 +13,7 @@ import { rows, sql, type Tx } from '@hfos/db/client';
 import { loadTeammate, teammateConfigOf } from '../ai-team/load';
 import { addDays, localDateOf, localInstant } from '../calendar/engine/zoned';
 import { userNames } from '../calendar/load';
+import { customerTimeZone } from '../calendar/zone-pick';
 import { formatPhone } from '../crm/phone';
 import { activeSuppression, workspaceAddresses } from '../messaging/email';
 import { quietHoursState, type QuietHoursWindow } from '../messaging/quiet-hours';
@@ -263,8 +264,15 @@ interface Target {
   readonly personId: string | null;
   readonly firstName: string | null;
   readonly contact: ReachContact;
-  /** The appointment it confirms. */
-  readonly appointment: { readonly title: string; readonly startsAt: number } | null;
+  /**
+   * The appointment it confirms, with the zone the customer is told its time in (core `customerTimeZone`): the one
+   * they booked in, else their address's, else the calendar's. The owner's answer of 2026-11-03.
+   */
+  readonly appointment: {
+    readonly title: string;
+    readonly startsAt: number;
+    readonly timeZone: string;
+  } | null;
   /** The lead a nudge follows up. */
   readonly lead: { readonly title: string; readonly assigneeUserId: string | null } | null;
 }
@@ -285,13 +293,20 @@ async function targetOf(
       consent: 'unknown' | 'opted_in' | 'opted_out';
       title: string;
       starts_at: Date;
+      zone: string | null;
+      state: string | null;
+      postal_code: string | null;
+      country: string | null;
+      calendar_zone: string | null;
     }>(
       tx,
       sql`select t.person_id, p.first_name, t.contact_phone_e164 as phone, t.contact_email as email, t.sms_ok,
-            p.sms_consent::text as consent, a.title, a.starts_at
+            p.sms_consent::text as consent, a.title, a.starts_at, t.timezone as zone, p.state, p.postal_code,
+            p.country, c.timezone as calendar_zone
           from app.appointment_attendees t
           join app.appointments a on a.id = t.appointment_id
           join app.people p on p.id = t.person_id
+          left join app.calendars c on c.id = a.calendar_id
           where t.workspace_id = ${ctx.workspaceId} and t.id = ${item.subjectId}`,
     );
     if (!a) return null;
@@ -299,7 +314,14 @@ async function targetOf(
       personId: a.person_id,
       firstName: a.first_name?.trim() || null,
       contact: { phone: a.phone, email: a.email, smsOk: a.sms_ok, personConsent: a.consent },
-      appointment: { title: a.title, startsAt: new Date(a.starts_at).getTime() },
+      appointment: {
+        title: a.title,
+        startsAt: new Date(a.starts_at).getTime(),
+        timeZone: customerTimeZone(
+          { zone: a.zone, state: a.state, postalCode: a.postal_code, country: a.country },
+          a.calendar_zone || ctx.timeZone,
+        ),
+      },
       lead: null,
     };
   }
@@ -493,7 +515,8 @@ export async function planAutoAction(
       businessName: ctx.name,
       title: appt.title,
       startsAt: appt.startsAt,
-      timeZone: tz,
+      // Their own clock, as every other booking message tells it: a guest in Denver booked at noon reads noon.
+      timeZone: appt.timeZone,
       now: sendAt,
       replyToConfirm: ctx.settings.replyToConfirm,
       manageUrl: null,
