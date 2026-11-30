@@ -6,6 +6,7 @@ import {
   ownSiteBoxText,
   PHONE_SETUP_WORDS,
   sendsOffers,
+  taxIdRejection,
   TEXTING_PLANS,
   type BusinessAddress,
   type TextingPlan,
@@ -29,6 +30,7 @@ import { CallRingsSection, type CallRingsBox } from '@/components/settings/call-
 import { InboxVisibilityCard } from '@/components/settings/inbox-visibility-card';
 import { NumbersCard, type Ringable } from '@/components/settings/numbers-card';
 import { A2pWizard, CopyButton, type HostedSurfaces } from '@/components/settings/a2p-wizard';
+import { TaxIdFix } from '@/components/settings/brand-appeal';
 import { HideChatSwitch, WebPersonButton } from '@/components/settings/web-person';
 import type { LetterProfile } from '@/components/settings/port-letter';
 import {
@@ -1769,6 +1771,30 @@ function Rejected({
       </div>
     </Callout>
   );
+  // A brand turned down over its legal name or EIN: a typo to fix for free, or a new EIN for Twilio to check by hand.
+  const brand = status.registrations.find((r) => r.kind === 'a2p_brand' && r.status === 'rejected');
+  if (local && brand && taxIdRejection(brand.rejectionReason)) {
+    const sent = latestSubmission(status.registrations);
+    return (
+      <div data-testid="rejected-step">
+        <Callout tone="danger" icon={CircleAlert} className="mb-[18px]">
+          <div className="flex flex-col gap-1">
+            <strong>The carriers turned down the texting registration.</strong>
+            <span>Their reason: “{brand.rejectionReason}”</span>
+          </div>
+        </Callout>
+        <TaxIdFix
+          workspaceId={workspaceId}
+          submission={sent}
+          legalName={text(sent?.['legalName'])}
+          ein={text(sent?.['ein']) || null}
+          ahead={ahead}
+          onFix={onFix}
+          onViewSent={onViewSent}
+        />
+      </div>
+    );
+  }
   // A local number's business profile or brand turned down by the carriers: support corrects it with them.
   if (local && bad?.status === 'rejected' && PROFILE_STEPS.has(bad.kind))
     return (

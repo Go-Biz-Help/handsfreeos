@@ -30,7 +30,8 @@
     "apps/web/src/components/phone-setup/editors.tsx": "62fa21c77925",
     "apps/web/src/components/phone-setup/number-picker.tsx": "0c548fbb78a8",
     "apps/web/src/components/phone-setup/phone-setup-flow.tsx": "a9b316019acb",
-    "apps/web/src/components/settings/a2p-wizard.tsx": "45ac1acabcce",
+    "apps/web/src/components/settings/a2p-wizard.tsx": "4de1c674575d",
+    "apps/web/src/components/settings/brand-appeal.tsx": "ad21ed27e6f0",
     "apps/web/src/components/settings/chat-design.tsx": "160cb091cb88",
     "apps/web/src/components/settings/chat-install.tsx": "000b8ddf3f39",
     "apps/web/src/components/settings/chat-look-parts.tsx": "f7a53fa395ae",
@@ -41,6 +42,7 @@
     "apps/web/src/components/settings/facebook-instagram-overview.tsx": "762c9b38ab69",
     "apps/web/src/components/settings/facebook-instagram-page.tsx": "15ae43871871",
     "apps/web/src/components/settings/inbox-visibility-card.tsx": "e7ce1e333cd7",
+    "apps/web/src/components/settings/irs-letter-box.tsx": "a55bf74f84fc",
     "apps/web/src/components/settings/lead-intake-page.tsx": "f7affad2e1dd",
     "apps/web/src/components/settings/number-import.tsx": "c09a55fe0fe4",
     "apps/web/src/components/settings/numbers-card.tsx": "740b4e41ee09",
@@ -53,7 +55,7 @@
     "apps/web/src/components/settings/site-check-help.tsx": "5a3069cc8238",
     "apps/web/src/components/settings/templates-editor.tsx": "331baf537fed",
     "apps/web/src/components/settings/test-text-dialog.tsx": "7bce9b29ee3c",
-    "apps/web/src/components/settings/texting-page.tsx": "03aceb1b47ce",
+    "apps/web/src/components/settings/texting-page.tsx": "b22b490b01f4",
     "apps/web/src/components/settings/web-person.tsx": "3e1b03dad5dc",
     "apps/web/src/components/settings/website-chat-overview.tsx": "5fb5d1cfdc6a",
     "apps/web/src/components/settings/website-chat-page.tsx": "bbf3a4ed8fa2",
@@ -875,6 +877,76 @@
       "by": "fill_in_carrier_registration description: already registered in another business here"
     },
     {
+      "path": "Texting → Registration → Business → The date on your IRS letter",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/a2p-wizard.tsx:2564",
+      "covered": "yes",
+      "by": "fill_in_carrier_registration einIssuedOn"
+    },
+    {
+      "path": "Texting → Registration → Business → Why do they need the date?",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/a2p-wizard.tsx:2574",
+      "covered": "yes",
+      "by": "fill_in_carrier_registration einIssuedOn description: a new EIN isn’t in the carriers’ records for 90 days"
+    },
+    {
+      "path": "Texting → Registration → Business → Your IRS letter → Add your IRS letter (the AI reads it)",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/irs-letter-box.tsx:161",
+      "covered": "person",
+      "by": "adding the letter itself is the person’s, on the screen; the Assistant asks for the date instead (fill_in_carrier_registration einIssuedOn)"
+    },
+    {
+      "path": "Texting → Registration → Business → Your IRS letter → what the AI read: letter, name, EIN",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/irs-letter-box.tsx:128",
+      "covered": "yes",
+      "by": "read_registration_letter_get"
+    },
+    {
+      "path": "Texting → Registration → Business → Your IRS letter → Open it, Use a different letter",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/irs-letter-box.tsx:132",
+      "covered": "person",
+      "by": "opening or replacing the file is on the screen"
+    },
+    {
+      "path": "Texting → Registration → Business → Use the letter you added on <date>",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/a2p-wizard.tsx:2597",
+      "covered": "partly",
+      "by": "read_registration_letter_get shows the letter; using it is picked on the screen"
+    },
+    {
+      "path": "Texting → Registration → Business → name or EIN doesn’t match the letter, Use “…”",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/a2p-wizard.tsx:2522",
+      "covered": "yes",
+      "by": "fill_in_carrier_registration legalName / ein with the letter’s, from read_registration_letter_get"
+    },
+    {
+      "path": "Texting → Registration → Business → Your EIN is new: Send now with your IRS letter, or Wait for free until <date>",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/a2p-wizard.tsx:612",
+      "covered": "yes",
+      "by": "fill_in_carrier_registration einIssuedOn description; read_registration_letter_get"
+    },
+    {
+      "path": "Texting → Registration → Business → Wait: Add the task and finish later",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/a2p-wizard.tsx:687",
+      "covered": "yes",
+      "by": "do_task_create for the day the EIN is 90 days old"
+    },
+    {
+      "path": "Texting → Registration → Before it goes → IRS letter row",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/a2p-wizard.tsx:4173",
+      "covered": "yes",
+      "by": "read_registration_get_draft form.einIssuedOn; read_registration_letter_get"
+    },
+    {
       "path": "Texting → Registration → Where → Website",
       "kind": "do",
       "file": "apps/web/src/components/settings/a2p-wizard.tsx:1844",
@@ -1370,6 +1442,48 @@
       "file": "apps/web/src/components/settings/texting-page.tsx:1791",
       "covered": "yes",
       "by": "get_settings texting registrations[].submission"
+    },
+    {
+      "path": "Texting → Turned down over the name or EIN → What to do (a typo or a new EIN)",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/texting-page.tsx:1786",
+      "covered": "yes",
+      "by": "get_settings texting registrations (the brand’s reason); read_registration_letter_get"
+    },
+    {
+      "path": "Texting → Turned down over the name or EIN → Your IRS letter box",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/brand-appeal.tsx:182",
+      "covered": "person",
+      "by": "adding the letter itself is the person’s, on the screen"
+    },
+    {
+      "path": "Texting → Turned down over the name or EIN → It’s a typo: Fix and send again",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/brand-appeal.tsx:199",
+      "covered": "partly",
+      "by": "fill_in_carrier_registration with the letter’s name and EIN, then Before it goes"
+    },
+    {
+      "path": "Texting → Turned down over the name or EIN → Ask Twilio to check it by hand ($10)",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/brand-appeal.tsx:247",
+      "covered": "yes",
+      "by": "do_registration_appeal_request"
+    },
+    {
+      "path": "Texting → Turned down over the name or EIN → Wait for free until <date>, Send it again now",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/brand-appeal.tsx:267",
+      "covered": "partly",
+      "by": "the date from read_registration_letter_get; sending again is on Before it goes"
+    },
+    {
+      "path": "Texting → Turned down over the name or EIN → where the hand check stands (waiting, with Twilio, said no)",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/brand-appeal.tsx:50",
+      "covered": "yes",
+      "by": "read_registration_appeal_get"
     },
     {
       "path": "Texting → What happens next (support fix) → text",

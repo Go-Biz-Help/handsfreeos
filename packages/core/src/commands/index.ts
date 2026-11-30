@@ -148,6 +148,12 @@ import {
   registrationSubmit,
   registrationUpdateStatus,
 } from './registration';
+import {
+  registrationAppealMarkSent,
+  registrationAppealRequest,
+  registrationAppealTurnDown,
+  registrationRecordLetter,
+} from './registration-appeal';
 import { brandedDomainCommands } from './branded-domain';
 import { customFieldCommands } from './custom-field';
 import { customRecordCommands } from './custom-record';
@@ -662,6 +668,10 @@ export {
   registrationReviewSendBack,
   registrationSendReviewed,
   registrationEmailWebPerson,
+  registrationRecordLetter,
+  registrationAppealRequest,
+  registrationAppealMarkSent,
+  registrationAppealTurnDown,
   callAttachRecording,
   callAttachTranscript,
   callCancelConnect,
@@ -941,6 +951,11 @@ export const commands: readonly CommandDef[] = [
   registrationSendReviewed,
   registrationEmailWebPerson,
   registrationEnsureContactForm,
+  // 2026-11-30: the IRS letter, and appealing a brand turned down over a new EIN.
+  registrationRecordLetter,
+  registrationAppealRequest,
+  registrationAppealMarkSent,
+  registrationAppealTurnDown,
   conversationOpen,
   conversationMarkRead,
   conversationMarkUnread,

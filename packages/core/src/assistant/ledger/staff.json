@@ -1,7 +1,7 @@
 {
   "area": "staff",
   "title": "HandsFreeOS staff only: the Admin area and the affiliate page (tools here must be offered to staff only)",
-  "checkedOn": "2026-11-29",
+  "checkedOn": "2026-11-30",
   "files": {
     "apps/mobile/src/app/app/admin/_layout.tsx": "970799f7fc45",
     "apps/mobile/src/app/app/admin/add-ons.tsx": "a6c29ff249f8",
@@ -55,7 +55,7 @@
     "apps/web/src/app/admin/rates/page.tsx": "70c26cb5d1f9",
     "apps/web/src/app/admin/replies/page.tsx": "b16fab3b24e4",
     "apps/web/src/app/admin/staff/page.tsx": "df96c8a73bce",
-    "apps/web/src/app/admin/tickets/[ticketId]/page.tsx": "337498edb6d5",
+    "apps/web/src/app/admin/tickets/[ticketId]/page.tsx": "7f85cccc233c",
     "apps/web/src/app/admin/tickets/page.tsx": "8382a3374603",
     "apps/web/src/app/admin/try/page.tsx": "d14710d006ff",
     "apps/web/src/app/affiliate/page.tsx": "7ba54efd908d",
@@ -91,6 +91,7 @@
     "apps/web/src/components/admin/plan-billing-block.tsx": "4a3644a58a86",
     "apps/web/src/components/admin/problem-reports.tsx": "8b5e82405ba2",
     "apps/web/src/components/admin/rates-table.tsx": "f0fe4af5db43",
+    "apps/web/src/components/admin/registration-appeal-panel.tsx": "859130c0cd08",
     "apps/web/src/components/admin/registration-review-panel.tsx": "ccd4cc349c00",
     "apps/web/src/components/admin/saved-replies.tsx": "982fbbfd6749",
     "apps/web/src/components/admin/staff-page.tsx": "135ba8336d76",
@@ -98,7 +99,7 @@
     "apps/web/src/components/admin/support-access-ask.tsx": "0a512b1d8a74",
     "apps/web/src/components/admin/ticket-bits.tsx": "929ed797092b",
     "apps/web/src/components/admin/ticket-queue.tsx": "52eb7266620e",
-    "apps/web/src/components/admin/ticket-view.tsx": "dfee9a69c7bb",
+    "apps/web/src/components/admin/ticket-view.tsx": "af3fc9f8c4d1",
     "apps/web/src/components/admin/video-calls-block.tsx": "37a9163cc1cb",
     "apps/web/src/components/admin/view-as-banner.tsx": "36bf86a4a37f",
     "apps/web/src/components/admin/view-as.tsx": "94fe870ee7cf",
@@ -3275,6 +3276,62 @@
       "file": "apps/web/src/components/admin/registration-review-panel.tsx:155",
       "covered": "never",
       "by": "platform.view_as.start is NEVER; inside the business the Assistant has do_registration_email_web_person"
+    },
+    {
+      "path": "Ticket → IRS letter hand check → title, status",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:142",
+      "covered": "yes",
+      "by": "read_registration_appeal_for_staff"
+    },
+    {
+      "path": "Ticket → IRS letter hand check → how to file it with Twilio",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:147",
+      "covered": "yes",
+      "by": "read_registration_appeal_for_staff forTwilio, accountSid"
+    },
+    {
+      "path": "Ticket → IRS letter hand check → the letter as read, name and EIN sent, brand, subaccount, reason, the $10",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:158",
+      "covered": "yes",
+      "by": "read_registration_appeal_for_staff"
+    },
+    {
+      "path": "Ticket → IRS letter hand check → Open the letter",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:186",
+      "covered": "person",
+      "by": "the letter opens from a short link on the screen"
+    },
+    {
+      "path": "Ticket → IRS letter hand check → For the Twilio ticket, Copy",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:190",
+      "covered": "yes",
+      "by": "read_registration_appeal_for_staff forTwilio"
+    },
+    {
+      "path": "Ticket → IRS letter hand check → note (case number or Twilio’s answer)",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:202",
+      "covered": "yes",
+      "by": "note on mark_sent / turn_down"
+    },
+    {
+      "path": "Ticket → IRS letter hand check → Sent to Twilio",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:222",
+      "covered": "yes",
+      "by": "do_registration_appeal_mark_sent"
+    },
+    {
+      "path": "Ticket → IRS letter hand check → Twilio said no",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:232",
+      "covered": "yes",
+      "by": "do_registration_appeal_turn_down"
     },
     {
       "path": "Admin area → menu → Try onboarding (founder and staff admins)",

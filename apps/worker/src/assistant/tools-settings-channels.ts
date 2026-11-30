@@ -13,6 +13,7 @@ import {
   chatChannelsOf,
   chatSnippet,
   chatSnippetSrc,
+  dayWords,
   emailDomainRecords,
   HfosError,
   money,
@@ -776,6 +777,7 @@ const REGISTRATION_ANSWERS: Readonly<Record<string, string>> = {
   legalName: 'Legal name',
   businessType: 'Kind of business',
   ein: 'EIN',
+  einIssuedOn: 'Date on the IRS letter',
   website: 'Website',
   line1: 'Street',
   city: 'City',
@@ -813,6 +815,7 @@ function answerLine(key: string, value: unknown): string {
   }
   if (key === 'optInPath') return OPT_IN_WORDS[String(value)] ?? String(value);
   if (key === 'businessType') return String(value).replace('_', ' ');
+  if (key === 'einIssuedOn') return dayWords(String(value));
   if ((key === 'ownPolicyUrl' || key === 'ownTermsUrl') && value === '')
     return 'The one HandsFreeOS hosts';
   if (key === 'sensitive')
@@ -872,7 +875,10 @@ async function fillInCarrierRegistration(
   const needed = [
     'legalName',
     'businessType',
-    ...(form['businessType'] === 'sole_proprietor' ? [] : ['ein']),
+    // The date on the IRS letter, or the letter itself (added on the screen): a new EIN needs the letter to go now.
+    ...(form['businessType'] === 'sole_proprietor'
+      ? []
+      : ['ein', ...(form['irsLetterId'] ? [] : ['einIssuedOn'])]),
     'website',
     'line1',
     'city',

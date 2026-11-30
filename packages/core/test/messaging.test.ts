@@ -110,6 +110,7 @@ const business = {
   legalName: 'Messaging Test LLC',
   businessType: 'llc',
   ein: '12-3456789',
+  einIssuedOn: '2019-04-02',
   website: 'https://example.com',
   address: { line1: '4410 Westpark Dr', city: 'Houston', state: 'tx', postalCode: '77027' },
   contact: {

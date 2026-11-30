@@ -23,6 +23,13 @@
 import {
   checkDraft,
   confirmationsFor,
+  dayWords,
+  einIsNew,
+  einIssuedOnOf,
+  einReadyOn,
+  IRS_LETTER_KIND_WORDS,
+  newEinChoices,
+  NEW_EIN_DAYS,
   formEmbedSnippet,
   formatPhone,
   hasBlockers,
@@ -66,6 +73,7 @@ import {
   type ChatAskFor,
   type Confirmation,
   type ConfirmationId,
+  type IrsLetterReading,
   type OptInPath,
   type PolicyKind,
   type PolicyPages,
@@ -117,8 +125,10 @@ import {
   policyUpdate,
   registrationPreflight,
   siteFormsOn,
+  type IrsLetter,
   type SiteFormsFound,
 } from '@/lib/api/worker';
+import { supabaseBrowser } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import {
   hostOf,
@@ -128,6 +138,7 @@ import {
   snippetOf,
   snippetSrc,
 } from './chat-install';
+import { IrsLetterBox } from './irs-letter-box';
 import { SiteCheckHelp } from './site-check-help';
 import { TextingPlanChoice } from './texting-plan-choice';
 import {
@@ -144,6 +155,10 @@ export interface WizardForm {
   legalName: string;
   businessType: string;
   ein: string;
+  /** The date on the IRS letter that gave the EIN, `YYYY-MM-DD`, or '' (the letter itself can say it instead). */
+  einIssuedOn: string;
+  /** The IRS letter added for this registration (`registration_letters`), or '' for none. */
+  irsLetterId: string;
   website: string;
   line1: string;
   city: string;
@@ -257,6 +272,8 @@ export function wizardFormFrom(
     legalName?: string;
     businessType?: string;
     ein?: string | null;
+    einIssuedOn?: string | null;
+    irsLetterId?: string | null;
     website?: string;
     address?: { line1?: string; city?: string; state?: string; postalCode?: string };
     contact?: { firstName?: string; lastName?: string; email?: string; phone?: string };
@@ -279,6 +296,8 @@ export function wizardFormFrom(
     legalName: b.legalName ?? businessName,
     businessType: b.businessType ?? 'llc',
     ein: b.ein ?? '',
+    einIssuedOn: b.einIssuedOn ?? '',
+    irsLetterId: b.irsLetterId ?? '',
     website: b.website ?? businessWebsite ?? '',
     line1:
       b.address?.line1 ??
@@ -377,11 +396,13 @@ function legalPagesOf(f: WizardForm, s: HostedSurfaces, origin: string) {
 const otherWaysOf = (f: WizardForm) =>
   f.otherWays.filter((w) => w.url.trim()).map((w) => ({ path: w.path, url: withScheme(w.url) }));
 
-/** The form as the checks read it. */
-const draftOf = (f: WizardForm): A2pDraft => ({
+/** The form as the checks read it, with the IRS letter in use as the AI read it. */
+const draftOf = (f: WizardForm, letter: IrsLetterReading | null = null): A2pDraft => ({
   legalName: f.legalName,
   businessType: f.businessType,
   ein: f.ein,
+  einIssuedOn: f.einIssuedOn || null,
+  irsLetter: letter,
   website: f.website,
   useCase: f.useCase,
   messageSamples: f.samples,
@@ -450,7 +471,7 @@ const STEPS: readonly Step[] = [
     key: 'business',
     title: 'Who the carriers will look up',
     blurb: 'They check this against IRS records before they let you text anyone.',
-    fields: ['legalName', 'businessType', 'ein'],
+    fields: ['legalName', 'businessType', 'ein', 'irsLetter'],
     part: 0,
     label: 'Who the carriers look up',
   },
@@ -542,7 +563,14 @@ function Why({
 }
 
 /** The issues on one field, blockers first, each with the reason under it. */
-function Issues({ issues }: { issues: readonly A2pIssue[] }) {
+function Issues({
+  issues,
+  onFix,
+}: {
+  issues: readonly A2pIssue[];
+  /** Puts in the value an issue offers (the IRS letter's own name or EIN), with one tap. */
+  onFix?: (field: 'legalName' | 'ein', value: string) => void;
+}) {
   if (!issues.length) return null;
   const ordered = [...issues].sort(
     (a, b) => Number(b.severity === 'blocker') - Number(a.severity === 'blocker'),
@@ -559,9 +587,109 @@ function Issues({ issues }: { issues: readonly A2pIssue[] }) {
         >
           <span className="font-medium">{issue.message}</span>
           <span className="block text-text-2">{issue.why}</span>
+          {issue.fix && onFix ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="mt-1.5"
+              onClick={() => onFix(issue.fix!.field, issue.fix!.value)}
+              data-testid={`a2p-fix-${issue.fix.field}`}
+            >
+              {issue.fix.label}
+            </Button>
+          ) : null}
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * An EIN under 90 days old: both ways on, side by side, so the business picks knowing what each costs (the owner,
+ * 30 Nov 2026: "offer both so they are fully aware of their options"). Sending now needs the IRS letter here, which
+ * the step's own check holds; waiting keeps the answers and adds a task for the day the EIN is 90 days old.
+ */
+function NewEinChoice({
+  workspaceId,
+  issuedOn,
+  hasLetter,
+  onWaiting,
+}: {
+  workspaceId: string;
+  issuedOn: string | null;
+  hasLetter: boolean;
+  /** Leaves the registration once the task is added, its answers kept. */
+  onWaiting?: () => void;
+}) {
+  const readyOn = issuedOn ? einReadyOn(issuedOn) : null;
+  const words = newEinChoices(readyOn);
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState(false);
+  const wait = async () => {
+    if (!readyOn) return;
+    setAdding(true);
+    try {
+      const me = (await supabaseBrowser().auth.getSession()).data.session?.user.id ?? null;
+      unwrap(
+        await apiBrowser().POST('/v1/commands/task.create', {
+          body: {
+            workspaceId,
+            title: 'Send your texting registration',
+            notes: `Your EIN is ${NEW_EIN_DAYS} days old today, so the carriers can find it. Open Settings → Texting & calls → Get approved to text: your answers are saved, so check them and send it.`,
+            dueAt: new Date(`${readyOn}T15:00:00Z`).toISOString(),
+            allDay: true,
+            assigneeUserId: me,
+          },
+        }),
+      );
+      setAdded(true);
+      toast.success(`Task added for ${dayWords(readyOn)}. Your answers are saved.`);
+      onWaiting?.();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setAdding(false);
+    }
+  };
+  return (
+    <div className="rounded-card border border-border bg-card p-4" data-testid="new-ein-choice">
+      <p className="text-sm font-semibold">{words.title}</p>
+      <p className="mt-1 text-[13px] text-text-2">{words.why}</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-control border border-border p-3">
+          <p className="text-[13px] font-medium">{words.now.title}</p>
+          <p className="mt-1 text-[13px] text-text-2">{words.now.detail}</p>
+          <p
+            className={cn(
+              'mt-2 flex items-center gap-1.5 text-[13px]',
+              hasLetter ? 'text-success-text' : 'text-text-3',
+            )}
+          >
+            {hasLetter ? <Check className="size-3.5" /> : null}
+            {hasLetter
+              ? 'Your letter is here. Go on to the next question.'
+              : 'Add your IRS letter above to send it now.'}
+          </p>
+        </div>
+        <div className="rounded-control border border-border p-3">
+          <p className="text-[13px] font-medium">{words.wait.title}</p>
+          <p className="mt-1 text-[13px] text-text-2">{words.wait.detail}</p>
+          {readyOn ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="mt-2"
+              onClick={wait}
+              loading={adding}
+              disabled={added}
+              data-testid="new-ein-wait"
+            >
+              {added ? 'Task added' : 'Add the task and finish later'}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -1945,6 +2073,20 @@ export function A2pWizard({
   useEffect(() => {
     void loadReview();
   }, [loadReview]);
+  // The latest IRS letter the business added, as the AI read it. It's the one in use when the answers name it.
+  const [letter, setLetter] = useState<IrsLetter | null>(null);
+  useEffect(() => {
+    let live = true;
+    apiBrowser()
+      .POST('/v1/queries/registration.letter.get', { body: { workspaceId } })
+      .then((res) => {
+        if (live) setLetter(unwrap(res).letter);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [workspaceId]);
 
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
 
@@ -2123,12 +2265,16 @@ export function A2pWizard({
   const { policyUrl, termsUrl } = legalPagesOf(form, surfaces, origin);
   const otherWays = otherWaysOf(form);
 
+  const letterInUse =
+    letter && form.irsLetterId === letter.letterId && form.businessType !== 'sole_proprietor'
+      ? letter
+      : null;
   // What the checks read: the answers, and the addresses the reviewer is given, which the description has to name.
   const issues = useMemo(
     () =>
       checkDraft(
         {
-          ...draftOf(form),
+          ...draftOf(form, letterInUse?.reading ?? null),
           privacyPageUrl: policyUrl,
           termsPageUrl: termsUrl,
           optInPageUrl: form.optInPath === 'in_person' ? proofUrl : optInUrl,
@@ -2137,7 +2283,7 @@ export function A2pWizard({
         },
         businessName,
       ),
-    [form, businessName, policyUrl, termsUrl, optInUrl, proofUrl],
+    [form, businessName, policyUrl, termsUrl, optInUrl, proofUrl, letterInUse],
   );
   const step = STEPS[at]!;
 
@@ -2161,6 +2307,12 @@ export function A2pWizard({
     legalName: form.legalName,
     businessType: form.businessType as 'llc',
     ein: form.businessType === 'sole_proprietor' ? null : form.ein || null,
+    ...(form.businessType === 'sole_proprietor'
+      ? {}
+      : {
+          einIssuedOn: form.einIssuedOn || null,
+          irsLetterId: letterInUse?.letterId ?? null,
+        }),
     website: withScheme(form.website),
     address: {
       line1: form.line1,
@@ -2367,7 +2519,7 @@ export function A2pWizard({
             IRS records. &ldquo;Lone Star Heating&rdquo; fails where &ldquo;Lone Star Heating
             LLC&rdquo; passes, so copy it exactly, including LLC or Inc.
           </Why>
-          <Issues issues={issuesFor(issues, 'legalName')} />
+          <Issues issues={issuesFor(issues, 'legalName')} onFix={set} />
           {dba ? (
             <DbaCallout legalName={form.legalName.trim()} dba={dba} />
           ) : (
@@ -2408,7 +2560,55 @@ export function A2pWizard({
                 This is the nine-digit number on the letter the IRS sent when your business was set
                 up (form CP 575 or 147C). It is how the carrier proves you are a real business.
               </Why>
-              <Issues issues={issuesFor(issues, 'ein')} />
+              <Issues issues={issuesFor(issues, 'ein')} onFix={set} />
+              <Field label="The date on your IRS letter" htmlFor="a2p-einIssuedOn">
+                <Input
+                  id="a2p-einIssuedOn"
+                  type="date"
+                  max={new Date().toISOString().slice(0, 10)}
+                  value={form.einIssuedOn}
+                  onChange={(e) => set('einIssuedOn', e.target.value)}
+                  className="max-w-[220px]"
+                />
+              </Field>
+              <Why label="Why do they need the date?">
+                <p>
+                  It&rsquo;s printed at the top of the letter the IRS sent with your EIN. The
+                  carriers&rsquo; records can take up to {NEW_EIN_DAYS} days to list a new EIN, so
+                  this tells us whether they can find yours yet.
+                </p>
+                <p>Or add the letter itself below: we read the date, name and EIN off it.</p>
+              </Why>
+              <IrsLetterBox
+                workspaceId={workspaceId}
+                letter={letterInUse}
+                onRead={(read) => {
+                  setLetter(read);
+                  set('irsLetterId', read.letterId);
+                }}
+              />
+              {letter && !letterInUse ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => set('irsLetterId', letter.letterId)}
+                  data-testid="a2p-use-letter"
+                >
+                  Use the letter you added on {dayWords(letter.uploadedAt.slice(0, 10))}
+                </Button>
+              ) : null}
+              <Issues issues={issuesFor(issues, 'irsLetter')} />
+              {einIsNew({ einIssuedOn: form.einIssuedOn, irsLetter: letterInUse?.reading }) ? (
+                <NewEinChoice
+                  workspaceId={workspaceId}
+                  issuedOn={einIssuedOnOf({
+                    einIssuedOn: form.einIssuedOn,
+                    irsLetter: letterInUse?.reading,
+                  })}
+                  hasLetter={!!letterInUse}
+                  onWaiting={guided ? guided.onLater : onBack}
+                />
+              ) : null}
             </>
           )}
         </div>
@@ -2597,6 +2797,7 @@ export function A2pWizard({
       {step.key === 'review' ? (
         <ReviewStep
           form={form}
+          letter={letterInUse}
           plan={local ? form.plan : null}
           businessName={businessName}
           issues={issues}
@@ -3713,6 +3914,7 @@ function ReviewBanner({ review }: { review: ReviewInfo | null }) {
 
 function ReviewStep({
   form,
+  letter,
   plan,
   businessName,
   issues,
@@ -3733,6 +3935,8 @@ function ReviewStep({
   surfaces,
 }: {
   form: WizardForm;
+  /** The IRS letter going with it, as the AI read it. */
+  letter: IrsLetter | null;
   /** A local number's plan, shown so it's checked over with the rest; null for toll-free. */
   plan: TextingPlan | null;
   /** The name customers know: with a DBA, the carriers are told it beside the legal name. */
@@ -3964,6 +4168,19 @@ function ReviewStep({
           value={form.businessType === 'sole_proprietor' ? 'Sole proprietor' : form.ein}
           onJump={() => onJump('business')}
         />
+        {form.businessType === 'sole_proprietor' ? null : (
+          <Row
+            label="IRS letter"
+            value={
+              letter
+                ? `${IRS_LETTER_KIND_WORDS[letter.reading.kind]} added${letter.reading.issuedOn ? `, dated ${dayWords(letter.reading.issuedOn)}` : ''}`
+                : form.einIssuedOn
+                  ? `Dated ${dayWords(form.einIssuedOn)}`
+                  : ''
+            }
+            onJump={() => onJump('business')}
+          />
+        )}
         <Row label="Website" value={form.website} onJump={() => onJump('where')} />
         <Row
           label="Contact"

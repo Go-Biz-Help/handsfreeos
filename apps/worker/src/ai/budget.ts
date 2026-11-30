@@ -40,7 +40,9 @@ export type AiUsageSource =
   // Writing down a screenshot of a page a texting registration's check couldn't open.
   | 'site_screenshot'
   // Writing About you from the person's answers to its interview.
-  | 'about_you';
+  | 'about_you'
+  // Reading the IRS letter a business added for its texting registration.
+  | 'irs_letter';
 
 /** What an AI call was for, for app.ai_usage. */
 export interface AiUsageRef {
@@ -104,6 +106,7 @@ const AI_SUBJECTS: Readonly<Record<AiUsageSource, string>> = {
   business_card: 'AI reading a business card',
   site_screenshot: 'AI reading a screenshot of your website',
   about_you: 'AI writing your About you',
+  irs_letter: 'AI reading your IRS letter',
 };
 
 /**

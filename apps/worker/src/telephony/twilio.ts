@@ -703,6 +703,69 @@ function tollFreeDetails(request: RegistrationRequest, b: Business): Params {
   };
 }
 
+/** The profile's business information, as the carriers check it against the EIN. */
+function businessInformation(b: Business, ein: string): Record<string, string> {
+  return {
+    business_name: b.legalName,
+    // The client registers as itself, under HandsFreeOS's ISV profile; Twilio refuses the profile without it.
+    business_identity: 'direct_customer',
+    business_type: A2P_BUSINESS_TYPE[b.businessType] ?? 'Limited Liability Corporation',
+    // Home-services businesses (HVAC, plumbing, roofing, electrical).
+    business_industry: carrierIndustry(b.industry),
+    business_registration_identifier: 'EIN',
+    business_registration_number: ein.replace('-', ''),
+    business_regions_of_operation: 'USA_AND_CANADA',
+    website_url: b.website,
+  };
+}
+
+/** The business-information end user on a customer profile, by looking through what is assigned to it. */
+async function businessInformationOf(creds: Creds, profileSid: string): Promise<string | null> {
+  const list = await call<{ results?: readonly { object_sid?: string }[] }>(
+    creds,
+    'GET',
+    `${TRUST_HUB}/CustomerProfiles/${profileSid}/EntityAssignments`,
+    { PageSize: '50' },
+  );
+  for (const a of list.results ?? []) {
+    if (!a.object_sid?.startsWith('IT')) continue;
+    const user = await getIfThere<{ sid: string; type?: string }>(
+      creds,
+      `${TRUST_HUB}/EndUsers/${a.object_sid}`,
+    );
+    if (user?.type === 'customer_profile_business_information') return user.sid;
+  }
+  return null;
+}
+
+/**
+ * A turned-down profile sent again: its business information takes the details as sent now, and it goes back for
+ * review. That is how a typo in the legal name or EIN is fixed for free (the brand behind it is then checked again).
+ * A profile still under review or approved is only looked at, and so is one with nothing of ours to change: support
+ * corrects anything else in the Twilio console.
+ */
+async function resendCustomerProfile(
+  creds: Creds,
+  profileSid: string,
+  b: Business,
+): Promise<RegistrationState> {
+  const now = await fetchBundle(creds, 'CustomerProfiles', profileSid);
+  if (now.status !== 'rejected' || !b.ein || b.businessType === 'sole_proprietor') return now;
+  const info = await businessInformationOf(creds, profileSid);
+  if (!info) return now;
+  await call(creds, 'POST', `${TRUST_HUB}/EndUsers/${info}`, {
+    Attributes: JSON.stringify(businessInformation(b, b.ein)),
+  });
+  return evaluateAndSubmit(creds, 'CustomerProfiles', profileSid, SECONDARY_PROFILE_POLICY);
+}
+
+/** A turned-down trust product sent again, after its profile: it goes back for review as it is. */
+async function resendTrustProduct(creds: Creds, productSid: string): Promise<RegistrationState> {
+  const now = await fetchBundle(creds, 'TrustProducts', productSid);
+  if (now.status !== 'rejected') return now;
+  return evaluateAndSubmit(creds, 'TrustProducts', productSid, A2P_TRUST_POLICY);
+}
+
 /**
  * The client's secondary customer profile, built in its own subaccount and linked under HandsFreeOS's
  * primary ISV profile: business information, an authorized representative and the business address.
@@ -713,8 +776,8 @@ async function submitCustomerProfile(
   b: Business,
   primaryProfileSid: string | null,
 ): Promise<RegistrationState> {
-  // Sent again: support corrects a turned-down profile in the Twilio console, so here it is only looked at.
-  if (request.replaces) return fetchBundle(credsOf(account), 'CustomerProfiles', request.replaces);
+  // Sent again: the name, EIN and website as sent now; anything else support corrects in the Twilio console.
+  if (request.replaces) return resendCustomerProfile(credsOf(account), request.replaces, b);
   if (!primaryProfileSid)
     throw new ProviderError(
       'Local numbers cannot be registered yet: HandsFreeOS is finishing its own carrier profile. Use a toll-free number for now.',
@@ -738,18 +801,7 @@ async function submitCustomerProfile(
   const info = await call<{ sid: string }>(creds, 'POST', `${TRUST_HUB}/EndUsers`, {
     FriendlyName: name('business information'),
     Type: 'customer_profile_business_information',
-    Attributes: JSON.stringify({
-      business_name: b.legalName,
-      // The client registers as itself, under HandsFreeOS's ISV profile; Twilio refuses the profile without it.
-      business_identity: 'direct_customer',
-      business_type: A2P_BUSINESS_TYPE[b.businessType] ?? 'Limited Liability Corporation',
-      // Home-services businesses (HVAC, plumbing, roofing, electrical).
-      business_industry: carrierIndustry(b.industry),
-      business_registration_identifier: 'EIN',
-      business_registration_number: b.ein.replace('-', ''),
-      business_regions_of_operation: 'USA_AND_CANADA',
-      website_url: b.website,
-    }),
+    Attributes: JSON.stringify(businessInformation(b, b.ein)),
   });
   await assign(creds, 'CustomerProfiles', profile.sid, info.sid);
   const rep = await call<{ sid: string }>(creds, 'POST', `${TRUST_HUB}/EndUsers`, {
@@ -793,8 +845,8 @@ async function submitTrustProduct(
   request: RegistrationRequest,
   b: Business,
 ): Promise<RegistrationState> {
-  // Sent again: support corrects a turned-down trust product in the Twilio console; here it is only looked at.
-  if (request.replaces) return fetchBundle(credsOf(account), 'TrustProducts', request.replaces);
+  // Sent again: back for review as it is, once its profile has gone back too.
+  if (request.replaces) return resendTrustProduct(credsOf(account), request.replaces);
   const profileSid = request.previous.a2p_customer_profile;
   if (!profileSid) throw new ProviderError('The customer profile goes first.', 'a2p_order', false);
   const creds = credsOf(account);

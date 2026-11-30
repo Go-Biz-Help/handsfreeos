@@ -342,6 +342,13 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
     warning:
       'This opens a ticket asking HandsFreeOS to check the texting registration by hand, with what isn’t green. Nothing goes to the carriers until HandsFreeOS approves it.',
   },
+  // A brand turned down over a new EIN (30 Nov 2026): Twilio's hand check of the IRS letter.
+  'registration.appeal.request': {
+    about:
+      'Only when the carriers turned the texting brand down over its legal name or EIN, and the name and EIN sent match the IRS letter (read_registration_letter_get): then the EIN is too new for their records. When they don’t match, it’s a typo: fill_in_carrier_registration with the letter’s name and EIN and send it again from Before it goes, for free. letterId is the letter to send; left out, the latest added. Or the business can wait until its EIN is 90 days old and send it again for free.',
+    warning:
+      'This asks Twilio to check the IRS letter by hand. It’s a $10 texting fee, paid before HandsFreeOS sends it, and Twilio keeps it even if it says no. It takes 5 to 7 business days.',
+  },
   // "Email your web person" (2026-11-12): the website's changes for texting approval, each in its own text file.
   'registration.email_web_person': {
     about:
@@ -567,6 +574,15 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   'registration.review.send_back': {
     warning:
       'The business gets this note on the ticket by email, and nothing goes to the carriers.',
+  },
+  'registration.appeal.mark_sent': {
+    about:
+      'After filing the identity appeal with Twilio Support on the business’s subaccount, with the letter and the words from read_registration_appeal_for_staff (forTwilio). note is Twilio’s case number, for staff. Refused until its $10 is paid.',
+    warning: 'This marks the hand check sent to Twilio and tells the business on the ticket.',
+  },
+  'registration.appeal.turn_down': {
+    warning:
+      'The business gets Twilio’s answer on the ticket by email, with the day its EIN is 90 days old.',
   },
   'support.canned_reply.save': {},
   'support.canned_reply.delete': {},

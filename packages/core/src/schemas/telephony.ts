@@ -7,6 +7,11 @@ import {
   POLICY_MAX_CHARS,
 } from '../messaging/policy-update';
 import { CONFIRMATION_IDS } from '../messaging/preflight';
+import {
+  IRS_LETTER_MAX_BYTES,
+  IRS_LETTER_TYPES,
+  IrsLetterReadingSchema,
+} from '../messaging/irs-letter';
 import { WEBSITE_FIX_IDS } from '../messaging/website-fixes';
 import { isoDateTime, uuid } from './common';
 import { RcsSenderOut } from './rcs-sender';
@@ -401,6 +406,21 @@ export const BusinessProfile = z
       .optional(),
     /** What the business said is true that no machine can test (core's confirmationsFor), kept with what was sent. */
     confirmed: z.array(z.enum(CONFIRMATION_IDS)).max(10).optional(),
+    /**
+     * The date on the business's IRS letter, as typed (`YYYY-MM-DD`). This or `irsLetterId` is needed before it sends
+     * (the owner, 30 Nov 2026): a new EIN gets two choices, and the checks say so (core's irs-letter.ts). Optional here
+     * because registrations sent before then have neither.
+     */
+    einIssuedOn: z
+      .string()
+      .regex(
+        /^\d{4}-\d{2}-\d{2}$/,
+        'Put the date on your IRS letter as a full date, like 2026-09-14.',
+      )
+      .nullable()
+      .optional(),
+    /** The IRS letter the AI read (`registration.letter.get`), when the business added one. */
+    irsLetterId: uuid.nullable().optional(),
   })
   .refine((b) => b.businessType === 'sole_proprietor' || !!b.ein, {
     path: ['ein'],
@@ -561,6 +581,104 @@ export const RegistrationReviewDecideOutput = z.object({
   reviewId: uuid,
   status: registrationReviewStatus,
 });
+
+// ---------- the IRS letter, and a brand's appeal (30 Nov 2026) ----------
+
+export const IrsLetterOut = z.object({
+  letterId: uuid,
+  name: z.string(),
+  uploadedAt: isoDateTime,
+  reading: IrsLetterReadingSchema,
+});
+
+export const RegistrationRecordLetterInput = z.object({
+  workspaceId: uuid,
+  letterId: uuid,
+  objectPath: z.string().min(1).max(1000),
+  name: z.string().trim().min(1).max(255),
+  mimeType: z.enum(IRS_LETTER_TYPES),
+  sizeBytes: z.int().min(1).max(IRS_LETTER_MAX_BYTES),
+  reading: IrsLetterReadingSchema,
+  /** Who added it: the person the worker read it for. */
+  uploadedBy: uuid,
+});
+export const RegistrationRecordLetterOutput = IrsLetterOut;
+
+export const RegistrationLetterGetInput = z.object({ workspaceId: uuid });
+export const RegistrationLetterGetOutput = z.object({
+  /** The latest IRS letter the business added, or null when it has added none. */
+  letter: IrsLetterOut.nullable(),
+});
+
+const appealStatus = z.enum(['waiting', 'sent', 'approved', 'turned_down', 'withdrawn']);
+
+/** A business's latest appeal of its brand, as its Texting page and the Assistant show it. */
+export const RegistrationAppealOut = z.object({
+  appealId: uuid,
+  status: appealStatus,
+  /** Opened on its own, because the IRS letter was already there when the brand was turned down. */
+  automatic: z.boolean(),
+  requestedAt: isoDateTime,
+  /** When HandsFreeOS sent it to Twilio. */
+  sentAt: isoDateTime.nullable(),
+  decidedAt: isoDateTime.nullable(),
+  /** What HandsFreeOS wrote when Twilio said no. */
+  note: z.string().nullable(),
+  ticketNumber: z.int().nullable(),
+  /** Its $10, while it waits to be paid: Settings → Texting & calls shows where to pay. */
+  feeDue: z.boolean(),
+});
+export const RegistrationAppealGetInput = z.object({ workspaceId: uuid });
+export const RegistrationAppealGetOutput = z.object({ appeal: RegistrationAppealOut.nullable() });
+
+export const RegistrationAppealRequestInput = z.object({
+  workspaceId: uuid,
+  /** The IRS letter to send Twilio; left out, the latest the business added. */
+  letterId: uuid.optional(),
+});
+export const RegistrationAppealRequestOutput = z.object({
+  appealId: uuid,
+  ticketNumber: z.int(),
+  /** Its $10 to pay, when it has one. */
+  fee: z.object({ id: uuid, amountCents: z.int() }).nullable(),
+});
+
+export const RegistrationAppealForStaffInput = z
+  .object({ appealId: uuid.optional(), ticketId: uuid.optional() })
+  .refine((v) => !!v.appealId !== !!v.ticketId, {
+    path: ['appealId'],
+    error: 'Give the appeal or its ticket, not both.',
+  });
+export const RegistrationAppealForStaffOutput = z.object({
+  appeal: RegistrationAppealOut.omit({ feeDue: true })
+    .extend({
+      workspaceId: uuid,
+      businessName: z.string(),
+      legalName: z.string(),
+      ein: z.string().nullable(),
+      brandSid: z.string().nullable(),
+      accountSid: z.string().nullable(),
+      rejectionReason: z.string().nullable(),
+      letterId: uuid,
+      letterName: z.string(),
+      reading: IrsLetterReadingSchema,
+      /** The $10: pending, paid, waived, failed or cancelled; null when there is none. */
+      feeStatus: z.string().nullable(),
+      /** What to paste into the Twilio support ticket. */
+      forTwilio: z.string(),
+    })
+    .nullable(),
+});
+
+export const RegistrationAppealDecideInput = z.object({
+  appealId: uuid,
+  /** Sent: Twilio's case number, for staff. Turned down: Twilio's answer, said to the business. */
+  note: z.string().trim().max(4000).optional(),
+});
+export const RegistrationAppealTurnDownInput = RegistrationAppealDecideInput.extend({
+  note: z.string().trim().min(1, 'Say what Twilio answered: it goes to the business.').max(4000),
+});
+export const RegistrationAppealDecideOutput = z.object({ appealId: uuid, status: appealStatus });
 
 // ---------- the website's fixes, emailed to whoever looks after it (2026-11-12) ----------
 

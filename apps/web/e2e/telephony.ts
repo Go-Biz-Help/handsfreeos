@@ -228,6 +228,7 @@ export async function setUpTexting(
 
   // 1. Who the carriers look up.
   await page.getByLabel('Your EIN').fill('12-3456789');
+  await page.getByLabel('The date on your IRS letter').fill('2019-04-02');
   const legalName = await page.getByLabel('The name on your IRS letter').inputValue();
   await next.click();
 

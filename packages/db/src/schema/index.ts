@@ -1273,6 +1273,65 @@ export const registrationReviews = app.table('registration_reviews', {
 });
 
 /**
+ * The IRS letters a business added for its texting registration (20261027039100): where the worker stored each (the
+ * attachments bucket, under the business's folder) and what the AI read off it. Only the worker writes them.
+ */
+export const registrationLetters = app.table('registration_letters', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  objectPath: text('object_path').notNull(),
+  name: text('name').notNull(),
+  mimeType: text('mime_type').notNull(),
+  sizeBytes: integer('size_bytes').notNull(),
+  /** Core's IrsLetterReading: kind, legal name, EIN and date. */
+  reading: jsonb('reading').$type<Json>().notNull(),
+  uploadedBy: userRef('uploaded_by'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const registrationAppealStatus = app.enum('registration_appeal_status', [
+  'waiting',
+  'sent',
+  'approved',
+  'turned_down',
+  'withdrawn',
+]);
+export type RegistrationAppealStatus = (typeof registrationAppealStatus.enumValues)[number];
+
+/**
+ * Each "ask Twilio to check it by hand" for a brand turned down over its EIN (20261027039100): opened through
+ * private.open_registration_appeal (with its support ticket), marked sent or turned down by staff, approved by the
+ * worker when the brand is.
+ */
+export const registrationAppeals = app.table('registration_appeals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  registrationId: uuid('registration_id')
+    .notNull()
+    .references(() => telephonyRegistrations.id, { onDelete: 'cascade' }),
+  letterId: uuid('letter_id')
+    .notNull()
+    .references(() => registrationLetters.id, { onDelete: 'cascade' }),
+  status: registrationAppealStatus('status').notNull().default('waiting'),
+  brandSid: text('brand_sid'),
+  automatic: boolean('automatic').notNull().default(false),
+  feeId: uuid('fee_id').references(() => textingFees.id, { onDelete: 'set null' }),
+  ticketId: uuid('ticket_id'),
+  ticketNumber: bigint('ticket_number', { mode: 'number' }),
+  requestedBy: userRef('requested_by'),
+  requestedAt: ts('requested_at').notNull().defaultNow(),
+  sentBy: userRef('sent_by'),
+  sentAt: ts('sent_at'),
+  decidedAt: ts('decided_at'),
+  note: text('note'),
+  ...timestamps(),
+});
+
+/**
  * "Finish the check on my site" (20261027030500): a one-time code that opens the business's site in the person's
  * browser, where our own chat or form code reads the site's pages for the texting registration's checks. Only the
  * code's sha-256 is kept; it works for half an hour, for `site` only.
@@ -3351,6 +3410,8 @@ export const aiUsageSource = app.enum('ai_usage_source', [
   'site_screenshot',
   // The AI writing About you from the person's answers to its interview (20261027031600).
   'about_you',
+  // The AI reading the IRS letter a business added for its texting registration (20261027039100).
+  'irs_letter',
 ]);
 export const knowledgeItemKind = app.enum('knowledge_item_kind', [
   'faq',

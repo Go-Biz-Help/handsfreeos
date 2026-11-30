@@ -21,6 +21,7 @@ import {
   formatPhone,
   framedAddresses,
   HfosError,
+  IrsLetterReadingSchema,
   policyAsText,
   privacyPolicy,
   readConsentBox,
@@ -108,6 +109,7 @@ import { registerDocumentRoutes } from '../documents/routes';
 import { registerDocumentPagesRoutes } from '../documents/pages';
 import { registerPlaceFieldsRoutes } from '../documents/place';
 import { registerReadCardRoutes } from '../contacts/read-card';
+import { registerIrsLetterRoutes } from '../telephony/irs-letter';
 
 export type { HttpDeps } from './common';
 
@@ -518,6 +520,7 @@ export async function buildHttpServer(deps: HttpDeps): Promise<FastifyInstance> 
   await registerDocumentPagesRoutes(app, deps);
   // A business card scanned on the phone: read by the AI, and straightened (Contacts → + → Scan a business card).
   await registerReadCardRoutes(app, deps);
+  await registerIrsLetterRoutes(app, deps);
   // Add-ons' public pages: a listing's page, an open house's sign-in.
   await registerAddonPublicRoutes(app, deps);
   // Signing in to the browser extension with a prompt on the phone or the web (20261027002910).
@@ -784,7 +787,21 @@ export async function buildHttpServer(deps: HttpDeps): Promise<FastifyInstance> 
       ),
     );
     if (!ws) throw HfosError.notFound('That business isn’t there anymore.');
-    const issues = checkDraft(draftFromProfile(sent), sent.displayName ?? names[0] ?? ws.name);
+    // The IRS letter the registration names, as the AI read it: the name and EIN are checked against it.
+    const [letter] = sent.irsLetterId
+      ? await asWorker(deps.httpDb, { workspaceId: input.workspaceId }, (tx) =>
+          rows<{ reading: unknown }>(
+            tx,
+            sql`select reading from app.registration_letters
+                where id = ${sent.irsLetterId} and workspace_id = ${input.workspaceId}`,
+          ),
+        )
+      : [];
+    const reading = letter ? IrsLetterReadingSchema.safeParse(letter.reading) : null;
+    const issues = checkDraft(
+      draftFromProfile(sent, reading?.success ? reading.data : null),
+      sent.displayName ?? names[0] ?? ws.name,
+    );
     const left = notGreen({ issues, checks, confirmations: [], confirmed: [] });
     await executeCommand(
       deps.httpDb,

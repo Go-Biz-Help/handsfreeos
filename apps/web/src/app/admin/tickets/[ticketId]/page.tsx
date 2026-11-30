@@ -8,7 +8,7 @@ export default async function TicketPage({ params }: { params: Promise<{ ticketI
   const ticket = unwrapPage(
     await api.POST('/v1/queries/support.ticket.get', { body: { ticketId } }),
   );
-  const [me, staff, replies, check] = await Promise.all([
+  const [me, staff, replies, check, appeal] = await Promise.all([
     api.POST('/v1/queries/platform.me', { body: {} }).then(unwrapPage),
     api.POST('/v1/queries/support.staff.list', { body: {} }).then(unwrapPage),
     api.POST('/v1/queries/support.canned_reply.list', { body: {} }).then(unwrapPage),
@@ -17,6 +17,12 @@ export default async function TicketPage({ params }: { params: Promise<{ ticketI
       .POST('/v1/queries/registration.review.for_staff', { body: { ticketId } })
       .then(unwrapPage)
       .then((r) => r.review)
+      .catch(() => null),
+    // A business's ask for Twilio to check its IRS letter by hand: shown with the letter, the words and the answers.
+    api
+      .POST('/v1/queries/registration.appeal.for_staff', { body: { ticketId } })
+      .then(unwrapPage)
+      .then((r) => r.appeal)
       .catch(() => null),
   ]);
   const permissions = me.staff?.permissions ?? [];
@@ -43,6 +49,7 @@ export default async function TicketPage({ params }: { params: Promise<{ ticketI
       }}
       meUserId={userId}
       registrationReview={check}
+      registrationAppeal={appeal}
     />
   );
 }

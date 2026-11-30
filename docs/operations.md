@@ -4968,6 +4968,24 @@ When a local business profile, trust product or brand is turned down:
 3. Wait until Twilio approves the profile and the trust product.
 4. Ask the client to click **Send again** on **Texting & calls**. HandsFreeOS asks Twilio about the profile and trust product again and, once both are approved, sends the brand back for review. Twilio checks it against the corrected profile. The first three brand resubmissions are free. After that Twilio refuses them (error 21724) until Twilio support helps.
 
+#### A new EIN, the IRS letter, and asking Twilio by hand
+
+The carriers check the legal name and EIN against tax databases that take 30 to 90 days to list a new EIN. Until then a brand is almost always turned down with Twilio 30795 ("Tax ID data mismatch") or "legal company name does not match with US EIN", even when every letter matches. Owner's ask, 2026-11-30, after Burroughs Digital LLC's brand came back that way.
+
+- **The date on the IRS letter, or the letter itself, is required** for anything but a sole proprietor (the business step of the registration). The letter is the CP 575 the IRS sends when it gives an EIN, or a 147C. The business can upload a PDF or a photo; the worker reads it with the AI (`POST /v1/telephony/irs-letter`, usage source `irs_letter`) and keeps it in the `attachments` bucket under `{workspace}/registration-letters/`, with no `app.files` row, so it opens only from a 10-minute link the worker signs (`/v1/telephony/irs-letter/link`).
+- **Before it goes**, the legal name and EIN typed are checked against the letter (core `letterIssues`): a different EIN or name stops it, with a button to use the letter's; only punctuation different is a warning. State paperwork is turned away.
+- **A new EIN** (the letter's date within the last 90 days, worked out from today) gets two choices: **Send now with your IRS letter**, or **Wait for free** until the letter's date plus 90 days, which adds a task for that day.
+- **When the brand is turned down over its EIN**, **Texting & calls** compares what was sent with the letter. A typo gets **Fix and send again**: the worker updates the turned-down Trust Hub profile's business details at Twilio, sends it and the trust product back for review, then the brand (a free brand resubmit). A match gets **Ask Twilio ($10)** (an identity status appeal) or **Wait for free**. A business that sent its letter with a new EIN gets the appeal opened on its own.
+
+**Filing an appeal (staff).** An appeal is a ticket on **Admin** → **Support desk**, "Ask Twilio to check an IRS letter by hand". Twilio has no API for it, so:
+
+1. Wait until **The $10** says Paid (or Waived). It's charged to the business when the appeal opens, as a `registration` texting fee.
+2. Open the ticket and press **Open** on the letter. Check its name and EIN match what was sent.
+3. In the Twilio console, switch into the business's subaccount (shown on the ticket) and open a support ticket at help.twilio.com: an identity status appeal for the brand.
+4. Press **Copy** on **For the Twilio ticket**, paste it in, and attach the letter.
+5. Press **Sent to Twilio**, with Twilio's case number in the note. Twilio takes 5 to 7 business days.
+6. If Twilio approves, nothing more to do: the worker checks the brand every three hours and goes on by itself. If Twilio says no, write its answer in the note and press **Twilio said no**; the business sees it.
+
 To look at a client's registration yourself, switch into the client's subaccount in the Twilio console. New console: **Products & Services** → **Trust Hub** → **Registrations** → **Toll-free** or **A2P 10DLC**. Legacy console: **Phone Numbers** → **Manage** → **Active Numbers** for toll-free, or **Messaging** → **Regulatory Compliance** → **A2P 10DLC**.
 
 #### The number's card

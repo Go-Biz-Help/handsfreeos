@@ -25,6 +25,7 @@ import { normalizePhone } from '../crm/phone';
 import { findIndustry, type IndustryGroupName } from '../industries';
 import { STOP_KEYWORDS } from './sms';
 import type { OptInPath } from './consent';
+import { letterIssues, type IrsLetterReading } from './irs-letter';
 import {
   FREQUENCY_RE,
   namesBusiness,
@@ -52,7 +53,8 @@ export type A2pField =
   | 'sensitiveTopics'
   | 'monthlyVolume'
   | 'policyContact'
-  | 'otherWays';
+  | 'otherWays'
+  | 'irsLetter';
 
 export interface A2pIssue {
   readonly field: A2pField;
@@ -66,6 +68,15 @@ export interface A2pIssue {
    * as a tick (core's `confirmationsFor`), and once ticked it no longer stands between the registration and all green.
    */
   readonly confirm?: ConfirmationId;
+  /**
+   * The right answer, when we know it (the IRS letter's name or EIN): the wizard offers it on a button, so a mismatch is
+   * fixed with one tap rather than retyped.
+   */
+  readonly fix?: {
+    readonly field: 'legalName' | 'ein';
+    readonly value: string;
+    readonly label: string;
+  };
 }
 
 /** The shape the checks read. A loose mirror of `BusinessProfile`, so a half-typed form can be checked. */
@@ -102,6 +113,10 @@ export interface A2pDraft {
   readonly otherWays?: readonly { readonly path: OptInPath; readonly url: string }[];
   /** The legal name, also accepted where the description names the business. */
   readonly displayName?: string;
+  /** The date on the IRS letter, as typed (`YYYY-MM-DD`): this or the letter is required (irs-letter.ts). */
+  readonly einIssuedOn?: string | null;
+  /** What the AI read off the IRS letter the registration names, when it names one. */
+  readonly irsLetter?: IrsLetterReading | null;
 }
 
 // ---------- what the business does ----------
@@ -598,6 +613,32 @@ export function senderForCarriers(legalName: string, displayName?: string | null
 }
 
 const EIN_RE = /^[0-9]{2}-?[0-9]{7}$/;
+/** 123-45-6789: how a Social Security number is written, and never an EIN. */
+const SSN_RE = /^[0-9]{3}-[0-9]{2}-[0-9]{4}$/;
+
+/** The kind of company picked, said by the suffix its legal name ends with. */
+const SUFFIX_KIND: readonly (readonly [RegExp, string, string])[] = [
+  [/\b(llc|l\.l\.c\.?|pllc)\s*$/i, 'llc', 'limited liability company (LLC)'],
+  [/\b(inc|incorporated|corp|corporation)\.?\s*$/i, 'corporation', 'corporation'],
+];
+
+/**
+ * A legal name whose suffix says one kind of company while another was picked ("Lone Star HVAC Inc", picked as an LLC):
+ * the carriers are told the kind picked, and the IRS has the one in the name.
+ */
+function suffixMismatch(draft: A2pDraft): A2pIssue | null {
+  const name = (draft.legalName ?? '').trim();
+  const picked = draft.businessType ?? '';
+  if (!name || !['llc', 'corporation'].includes(picked)) return null;
+  const said = SUFFIX_KIND.find(([re]) => re.test(name));
+  if (!said || said[1] === picked) return null;
+  return {
+    field: 'businessType',
+    severity: 'warning',
+    message: `“${name}” sounds like a ${said[2]}, but you picked ${picked === 'llc' ? 'an LLC' : 'a corporation'}.`,
+    why: 'The carriers are told the kind of company you pick, and compare it with what the IRS has. Pick the one on your IRS letter.',
+  };
+}
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /**
@@ -644,27 +685,31 @@ function policyContactIssues(draft: A2pDraft): A2pIssue[] {
  * The server runs `checkDraft` on what it's asked to send, not on what a screen said it found, so the wizard, the
  * Assistant and a direct call are all held to the same list.
  */
-export function draftFromProfile(b: {
-  readonly legalName: string;
-  readonly businessType: string;
-  readonly ein?: string | null;
-  readonly website: string;
-  readonly useCase: string;
-  readonly messageSamples: readonly string[];
-  readonly optInDescription: string;
-  readonly monthlyVolume: string;
-  readonly optInPath?: OptInPath;
-  readonly optInUrl?: string | null;
-  readonly optInProofUrl?: string | null;
-  readonly policyUrl?: string | null;
-  readonly termsUrl?: string | null;
-  readonly policyContact?: { readonly email?: string; readonly phone?: string };
-  readonly privacyPageUrl?: string | null;
-  readonly termsPageUrl?: string | null;
-  readonly displayName?: string;
-  readonly sensitiveTopics?: readonly string[];
-  readonly otherWays?: readonly { readonly path: OptInPath; readonly url: string }[];
-}): A2pDraft {
+export function draftFromProfile(
+  b: {
+    readonly legalName: string;
+    readonly businessType: string;
+    readonly ein?: string | null;
+    readonly website: string;
+    readonly useCase: string;
+    readonly messageSamples: readonly string[];
+    readonly optInDescription: string;
+    readonly monthlyVolume: string;
+    readonly optInPath?: OptInPath;
+    readonly optInUrl?: string | null;
+    readonly optInProofUrl?: string | null;
+    readonly policyUrl?: string | null;
+    readonly termsUrl?: string | null;
+    readonly policyContact?: { readonly email?: string; readonly phone?: string };
+    readonly privacyPageUrl?: string | null;
+    readonly termsPageUrl?: string | null;
+    readonly displayName?: string;
+    readonly sensitiveTopics?: readonly string[];
+    readonly otherWays?: readonly { readonly path: OptInPath; readonly url: string }[];
+    readonly einIssuedOn?: string | null;
+  },
+  irsLetter: IrsLetterReading | null = null,
+): A2pDraft {
   return {
     legalName: b.legalName,
     businessType: b.businessType,
@@ -686,6 +731,8 @@ export function draftFromProfile(b: {
     optInPageUrl: b.optInPath === 'in_person' ? (b.optInProofUrl ?? null) : (b.optInUrl ?? null),
     otherWays: b.otherWays ?? [],
     ...(b.displayName ? { displayName: b.displayName } : {}),
+    einIssuedOn: b.einIssuedOn ?? null,
+    irsLetter,
   };
 }
 
@@ -704,6 +751,14 @@ export function checkDraft(draft: A2pDraft, business: string): A2pIssue[] {
       message: 'Enter your 9-digit EIN.',
       why: 'The carrier looks your business up by EIN. Without it there is nothing to check your name and address against, and the brand is turned down.',
     });
+  else if (ein && SSN_RE.test(ein))
+    issues.push({
+      field: 'ein',
+      severity: 'blocker',
+      message:
+        'That looks like a Social Security number. Use the business’s EIN from its IRS letter, like 12-3456789.',
+      why: 'The carriers turn a brand down when a Social Security number is given instead of an EIN. A business with no EIN registers as a sole proprietor.',
+    });
   else if (ein && !EIN_RE.test(ein))
     issues.push({
       field: 'ein',
@@ -711,6 +766,10 @@ export function checkDraft(draft: A2pDraft, business: string): A2pIssue[] {
       message: 'Use the 9-digit EIN from your IRS letter, like 12-3456789.',
       why: 'A mistyped EIN does not match any business, and the carrier reads that as a brand that cannot be verified.',
     });
+  const suffix = suffixMismatch(draft);
+  if (suffix) issues.push(suffix);
+  // The name and EIN against the IRS letter, and a new EIN's letter (the owner, 30 Nov 2026).
+  issues.push(...letterIssues(draft));
 
   const website = (draft.website ?? '').trim();
   if (!website)

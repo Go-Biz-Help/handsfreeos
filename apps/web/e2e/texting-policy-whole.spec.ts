@@ -28,6 +28,7 @@ test('texting approval finds a site’s own privacy policy, hands it back whole,
   // Questions 1 to 6, as a business answers them. Its website is the stand-in site's page for it that links its
   // privacy policy in the footer, the way a real site does.
   await page.getByLabel('Your EIN').fill('12-3456789');
+  await page.getByLabel('The date on your IRS letter').fill('2019-04-02');
   const legalName = await page.getByLabel('The name on your IRS letter').inputValue();
   await next.click();
   await page

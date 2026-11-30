@@ -69,6 +69,7 @@ const business = {
   legalName: 'Green Check HVAC LLC',
   businessType: 'llc',
   ein: '12-3456789',
+  einIssuedOn: '2019-04-02',
   website: 'https://greencheck.example.com',
   address: { line1: '4410 Westpark Dr', city: 'Houston', state: 'TX', postalCode: '77027' },
   contact: {

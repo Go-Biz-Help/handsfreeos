@@ -57,6 +57,7 @@ export * from './relationships/index';
 export * from './hosting/branded-paths';
 export * from './messaging/consent';
 export * from './messaging/a2p';
+export * from './messaging/irs-letter';
 export * from './messaging/policies';
 // A business's own policy or terms, given back with the texting section in place.
 export * from './messaging/policy-update';

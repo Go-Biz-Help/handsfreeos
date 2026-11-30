@@ -1,5 +1,6 @@
 'use client';
 import type {
+  IrsLetterReading,
   PolicyPages,
   PolicyUpdateInput,
   PolicyUpdateOutput,
@@ -573,4 +574,34 @@ export function aboutYouWrite(input: {
   about: string;
 }): Promise<{ about: string }> {
   return workerPost('/v1/about-you/write', input);
+}
+
+/** An IRS letter the business added, with what the AI read off it. */
+export interface IrsLetter {
+  readonly letterId: string;
+  readonly name: string;
+  readonly uploadedAt: string;
+  readonly reading: IrsLetterReading;
+}
+
+/**
+ * The IRS letter (CP 575 or 147C) for the texting registration, read by the AI and kept: the registration checks the
+ * legal name and EIN against it, and an appeal of a turned-down brand sends it to Twilio. Needs channels.manage.
+ */
+export function readIrsLetter(input: {
+  workspaceId: string;
+  name: string;
+  mimeType: string;
+  data: string;
+}): Promise<IrsLetter> {
+  return workerPost('/v1/telephony/irs-letter', input);
+}
+
+/** A ten-minute link to open a letter: the business's own, or staff's for the appeal it goes with. */
+export function irsLetterLink(input: {
+  workspaceId: string;
+  letterId: string;
+  appealId?: string;
+}): Promise<{ url: string }> {
+  return workerPost('/v1/telephony/irs-letter/link', input);
 }
