@@ -640,10 +640,11 @@ describe('the move as it’s sent to a runner (decision 195, step 2)', () => {
   /** HandsFreeOS's clock is 10 minutes ahead of the runner's. */
   const SKEW = 10 * MIN;
 
-  it('is switched on for no network yet, and answers only a build that asks', () => {
-    // Threads' and X's runners ask from 0.156.0, Alignable's from 0.157.0, and Instagram's from 0.158.0. Each goes in
-    // here by itself, once a day's plan is checked against a real day.
-    expect(PLAN_DECIDES).toEqual([]);
+  it('decides for Threads and X, the first two, and answers only a build that asks', () => {
+    // Every network's runner asks now. Threads and X went in first, once a day's plan matched a real day (29 Nov
+    // 2026). Alignable, Instagram, LinkedIn and Facebook each go in by themselves, after a day with these has gone
+    // well.
+    expect(PLAN_DECIDES).toEqual(['threads', 'x']);
     expect(NEXT_SINCE).toBe('0.156.0');
   });
 
