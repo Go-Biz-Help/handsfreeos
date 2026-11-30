@@ -12,9 +12,11 @@
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "63a4fdb4c276",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/my-cell.tsx": "717ec190b6de",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/notifications.tsx": "66db533f3d67",
+    "apps/mobile/src/app/app/w/[workspaceId]/dial.tsx": "42fbb9843159",
     "apps/mobile/src/components/assistant/routine-list.tsx": "cfd1c032adfa",
     "apps/mobile/src/components/calls/call-picks-watcher.tsx": "892e064ebb43",
-    "apps/mobile/src/components/calls/phone-call-host.tsx": "f17dabc4e729",
+    "apps/mobile/src/components/calls/dial-pad.tsx": "708ba3e6481c",
+    "apps/mobile/src/components/calls/phone-call-host.tsx": "62e50bd51383",
     "apps/mobile/src/components/calls/turn-on-calls.tsx": "f0bef68f5f2d",
     "apps/mobile/src/components/inbox/my-cell-card.tsx": "292ae0ecad2a",
     "apps/mobile/src/components/links/link-gate.tsx": "bdad099a27a6",
@@ -1504,6 +1506,27 @@
       "file": "apps/mobile/src/components/calls/phone-call-host.tsx:237",
       "covered": "yes",
       "by": "get_customer href"
+    },
+    {
+      "path": "Phone → Keypad: Calls from <the business number>, the number as typed, and whose it is",
+      "kind": "see",
+      "file": "apps/mobile/src/components/calls/dial-pad.tsx:115",
+      "covered": "person",
+      "by": "what the person is typing on this phone; device-only"
+    },
+    {
+      "path": "Phone → Keypad → the keys (hold 0 for +), Delete (hold to clear) and Call",
+      "kind": "do",
+      "file": "apps/mobile/src/components/calls/dial-pad.tsx:179",
+      "covered": "person",
+      "by": "a call the person talks on themselves, placed from this phone's microphone; device-only"
+    },
+    {
+      "path": "Phone → Keypad → why it can't call: no number, not a whole number, no signal, the microphone (Open Settings), or HandsFreeOS's refusal",
+      "kind": "see",
+      "file": "apps/mobile/src/components/calls/dial-pad.tsx:152",
+      "covered": "person",
+      "by": "the person's own call attempt on this phone; device-only"
     },
     {
       "path": "Phone → Settings → Where calls ring for you → Add your cell / Confirm your cell / Change number",

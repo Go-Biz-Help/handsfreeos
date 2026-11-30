@@ -195,6 +195,8 @@ export const CALL_RINGS_WORDS = {
       connecting: 'Connecting…',
       reconnecting: 'Reconnecting…',
       ended: 'Call ended',
+      /** A call this phone placed, until the customer picks up. */
+      calling: 'Calling…',
       /** No name and no number came with the call. */
       unknown: 'A customer',
       mute: 'Mute',
@@ -207,6 +209,30 @@ export const CALL_RINGS_WORDS = {
       openPage: (firstName: string) => `Open ${firstName}’s page`,
       /** The bar over other screens while the call goes on. */
       back: 'Back to the call',
+    },
+    /**
+     * The keypad (the owner, 30 Nov 2026: "need a dialer in the phone app"): calls any number from the business number,
+     * over the internet like a call that rings the app, so the customer sees the business and it's recorded and saved.
+     */
+    dial: {
+      /** The Inbox's top-bar button, and the screen's name. */
+      title: 'Keypad',
+      close: 'Close',
+      /** "Calls from (719) 623-2211". */
+      from: (e164: string) => `Calls from ${formatPhone(e164)}`,
+      call: 'Call',
+      erase: 'Delete',
+      noNumber:
+        'This business doesn’t have a phone number yet, so calls can’t go out. Get one on the web under Settings → Texting & calls.',
+      notReady:
+        'The business number is still being set up, so calls can’t go out yet. Try again in a few minutes.',
+      notANumber: 'That isn’t a whole phone number yet. Check it and try again.',
+      offline: 'Calls need a connection. Try again when this phone is back online.',
+      micDenied:
+        'HandsFreeOS can’t use the microphone, so you couldn’t talk on the call. Turn it on in your phone’s Settings, under HandsFreeOS.',
+      openSettings: 'Open Settings',
+      /** The calling kit refused to start the call. */
+      failed: 'The call couldn’t start. Try again in a moment.',
     },
     /** The turn-on screen, shown once a business has a number. */
     turnOn: {

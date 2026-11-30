@@ -59,6 +59,7 @@ export { default as Copy } from 'lucide-react-native/icons/copy';
 export { default as CreditCard } from 'lucide-react-native/icons/credit-card';
 export { default as Crop } from 'lucide-react-native/icons/crop';
 export { default as Database } from 'lucide-react-native/icons/database';
+export { default as Delete } from 'lucide-react-native/icons/delete';
 export { default as DoorOpen } from 'lucide-react-native/icons/door-open';
 export { default as Download } from 'lucide-react-native/icons/download';
 export { default as Ear } from 'lucide-react-native/icons/ear';

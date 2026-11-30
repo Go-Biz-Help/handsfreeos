@@ -1,7 +1,8 @@
-import { appCallIdentity } from '@hfos/core';
+import { appCallIdentity, CALL_RINGS_WORDS, formatPhone } from '@hfos/core';
 import type { AudioDevice, Call, CallInvite } from '@twilio/voice-react-native-sdk';
 import { AppState, Platform } from 'react-native';
 
+import { api, unwrap } from '@/lib/api';
 import { session } from '@/lib/auth';
 import { cachedMe } from '@/lib/businesses';
 import { deviceStore } from '@/lib/device-store';
@@ -52,6 +53,14 @@ const audio: CallAudio = {
 /** The customer call this phone is on, for the call screen. */
 export const activeCalls = new ActiveCalls(audio, log);
 
+/** The worker's calling token for this phone in a business: to ring here, and to place calls from the keypad. */
+const appVoiceToken = (workspaceId: string) =>
+  workerPost<AppVoiceToken>('/v1/telephony/voice-token', {
+    workspaceId,
+    // Every build of the app (the development one too) is signed for the App Store's push service.
+    app: { platform: Platform.OS === 'ios' ? 'ios' : 'android', sandbox: false },
+  });
+
 /** This phone's sign-up for each business's calls, for Settings → Calls. */
 export const phoneCalls = new PhoneCalls({
   voice: hasCallingKit()
@@ -67,12 +76,7 @@ export const phoneCalls = new PhoneCalls({
         },
       }
     : null,
-  voiceToken: (workspaceId) =>
-    workerPost<AppVoiceToken>('/v1/telephony/voice-token', {
-      workspaceId,
-      // Every build of the app (the development one too) is signed for the App Store's push service.
-      app: { platform: Platform.OS === 'ios' ? 'ios' : 'android', sandbox: false },
-    }),
+  voiceToken: appVoiceToken,
   businesses: (userId) =>
     (cachedMe(userId)?.businesses ?? [])
       .filter((b) => b.permissions?.includes('inbox.use'))
@@ -91,6 +95,51 @@ export const phoneCalls = new PhoneCalls({
   store: deviceStore,
   log,
 });
+
+/** Who the keypad is calling, as far as the phone's copy knows them. */
+export interface DialTarget {
+  readonly workspaceId: string;
+  /** E.164. */
+  readonly toPhone: string;
+  /** "Bella’s Salon line", for the call screen. */
+  readonly lineName: string | null;
+  /** The customer with that number, when there is one. */
+  readonly callerName: string | null;
+  readonly personId: string | null;
+}
+
+/**
+ * Places a call from the keypad (the owner, 30 Nov 2026: "need a dialer in the phone app"), over the internet from
+ * this phone like a call that rings it: HandsFreeOS records it first (`call.start`, which checks the business number
+ * and the usage balance), then the calling kit dials through the business's own calls app, so the customer sees the
+ * business number and the worker records it (apps/worker/src/http/voice.ts, /voice/outbound). Ringing here isn't
+ * needed: placing a call only takes the token. Throws an ApiError with the words to show, or an Error.
+ */
+export async function placeCall(target: DialTarget): Promise<void> {
+  const kit = await callingKit();
+  if (!kit) throw new Error(CALL_RINGS_WORDS.app.dial.failed);
+  const started = unwrap(
+    await api.POST('/v1/commands/call.start', {
+      body: { workspaceId: target.workspaceId, toPhone: target.toPhone },
+    }),
+  );
+  const ticket = await appVoiceToken(target.workspaceId);
+  const call = await kit.voice.connect(ticket.token, {
+    params: started.params,
+    contactHandle: target.callerName ?? formatPhone(started.to),
+  });
+  activeCalls.follow(
+    call as unknown as KitCall,
+    {
+      workspaceId: target.workspaceId,
+      from: started.to,
+      ...(target.lineName ? { lineName: target.lineName } : {}),
+      ...(target.callerName ? { callerName: target.callerName } : {}),
+      ...(target.personId ? { personId: target.personId } : {}),
+    },
+    { outgoing: true },
+  );
+}
 
 /** Whether a call is for whoever is signed in here: a phone still signed up under someone else declines theirs. */
 export function isForMe(to: string | undefined): boolean {

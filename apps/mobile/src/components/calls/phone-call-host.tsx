@@ -14,7 +14,8 @@ import { cn, initials } from '@/lib/utils';
 
 const W = CALL_RINGS_WORDS.app.call;
 
-const KEYS: readonly (readonly [string, string])[] = [
+/** A phone's keypad: each key and its letters (the call screen's Keypad, and the keypad screen). */
+export const KEYPAD_KEYS: readonly (readonly [string, string])[] = [
   ['1', ''],
   ['2', 'ABC'],
   ['3', 'DEF'],
@@ -109,7 +110,9 @@ function CallScreen({
       : call.stage === 'reconnecting'
         ? W.reconnecting
         : call.stage === 'connecting' || !clock
-          ? W.connecting
+          ? call.outgoing
+            ? W.calling
+            : W.connecting
           : clock;
 
   return (
@@ -137,7 +140,7 @@ function CallScreen({
             {typed}
           </Text>
           <View className="w-[264px] flex-row flex-wrap justify-between gap-y-4">
-            {KEYS.map(([digit, letters]) => (
+            {KEYPAD_KEYS.map(([digit, letters]) => (
               <Pressable
                 key={digit}
                 accessibilityRole="button"

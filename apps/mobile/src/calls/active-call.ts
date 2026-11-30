@@ -54,6 +54,8 @@ export type CallStage = 'connecting' | 'connected' | 'reconnecting' | 'ended';
 
 export interface ActiveCallView extends CallDetails {
   readonly sid: string | null;
+  /** A call this phone placed (the keypad), rather than one it answered. */
+  readonly outgoing: boolean;
   readonly stage: CallStage;
   /** When it connected (ms), for the timer. */
   readonly connectedAt: number | null;
@@ -89,10 +91,15 @@ export class ActiveCalls {
   }
 
   /**
-   * Follows a call from now on: one just answered, or one already under way when the app opened. `extra` is what
-   * came with the call's invite, for a call that carries none itself.
+   * Follows a call from now on: one just answered, one just placed from the keypad (`outgoing`), or one already under
+   * way when the app opened. `extra` is what came with the call's invite, or what the keypad knows of who it called,
+   * for a call that carries none itself.
    */
-  follow(call: KitCall, extra: Readonly<Record<string, string>> = {}): void {
+  follow(
+    call: KitCall,
+    extra: Readonly<Record<string, string>> = {},
+    opts: { readonly outgoing?: boolean } = {},
+  ): void {
     const sid = call.getSid() ?? null;
     if (this.call === call || (sid && this.view?.sid === sid && this.view.stage !== 'ended'))
       return;
@@ -105,6 +112,7 @@ export class ActiveCalls {
     this.view = {
       ...callDetailsOf({ ...extra, ...call.getCustomParameters() }),
       sid,
+      outgoing: opts.outgoing ?? false,
       stage:
         state === 'connected'
           ? 'connected'
@@ -116,8 +124,13 @@ export class ActiveCalls {
       speaker: false,
     };
     for (const listener of this.listeners) listener();
+    // A call this phone placed learns its sid once Twilio has it.
     call.on('connected', () =>
-      this.update({ stage: 'connected', connectedAt: this.view?.connectedAt ?? this.now() }),
+      this.update({
+        stage: 'connected',
+        sid: call.getSid() ?? this.view?.sid ?? null,
+        connectedAt: this.view?.connectedAt ?? this.now(),
+      }),
     );
     call.on('reconnecting', () => this.update({ stage: 'reconnecting' }));
     call.on('reconnected', () => this.update({ stage: 'connected' }));

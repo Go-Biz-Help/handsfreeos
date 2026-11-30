@@ -130,6 +130,11 @@ a call's sound going with the screen off) and the microphone words above. The mi
 is on a call. For App Review: "HandsFreeOS rings for calls to the business's own phone number, for people who turned
 on calls in Settings → Calls. VoIP pushes are used only for those incoming calls, each reported to CallKit at once."
 
+The **Keypad** (Inbox's top bar, the owner, 30 Nov 2026: "need a dialer in the phone app") places calls the same way,
+out from the business number: it asks for the microphone when Call is pressed, if it hasn't been allowed yet, and the
+call shows on CallKit (or Android's call notification) like any outgoing call. It doesn't need calls turned on to ring
+the phone. For App Review, add: "Inbox → Keypad calls customers from the business's own number."
+
 ## Android: the merged manifest, permission by permission
 
 ### Kept, and why

@@ -1,5 +1,6 @@
 import {
   boxLabel,
+  CALL_RINGS_WORDS,
   COMPOSE_WORDS,
   holds,
   INBOX_SHOW_NOTES,
@@ -16,8 +17,17 @@ import { router, type Href } from 'expo-router';
 import * as React from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 
+import { hasCallingKit } from '@/calls/kit';
 import { useAiColors } from '@/components/drafts';
-import { Inbox as InboxIcon, Search, Sparkles, SquarePen, UserRound, X } from '@/components/icons';
+import {
+  Grip,
+  Inbox as InboxIcon,
+  Search,
+  Sparkles,
+  SquarePen,
+  UserRound,
+  X,
+} from '@/components/icons';
 import { ConversationRow } from '@/components/inbox/conversation-row';
 import { NewMessageSheet } from '@/components/inbox/new-message-sheet';
 import { ShowPicker } from '@/components/inbox/show-picker';
@@ -50,7 +60,8 @@ export { ScreenError as ErrorBoundary } from '@/components/shell/screen-error';
  * Other mail and Spam). It has no page of its own (Chris, 2026-11-11), as on the web.
  *
  * New message, in the top bar, texts or emails anyone, whether or not they've written before (2026-11-22), as the
- * web's does. Not while viewing as a teammate, when nothing is changed.
+ * web's does. Keypad beside it calls any number from the business number (app 1.0.1 and later, 30 Nov 2026). Neither
+ * while viewing as a teammate, when nothing is changed.
  */
 export default function Inbox() {
   const { business, me, viewing } = useBusiness();
@@ -116,15 +127,28 @@ export default function Inbox() {
       scroll={false}
       trailing={
         mayCompose ? (
-          <Pressable
-            role="button"
-            accessibilityLabel={COMPOSE_WORDS.button}
-            onPress={() => setComposing(true)}
-            testID="inbox-new"
-            className="size-11 items-center justify-center rounded-full active:bg-card-2"
-          >
-            <Icon as={SquarePen} className="size-[22px] text-accent" />
-          </Pressable>
+          <View className="flex-row items-center">
+            {hasCallingKit() ? (
+              <Pressable
+                role="button"
+                accessibilityLabel={CALL_RINGS_WORDS.app.dial.title}
+                onPress={() => router.push(businessHref(business.id, 'dial') as Href)}
+                testID="inbox-dial"
+                className="size-11 items-center justify-center rounded-full active:bg-card-2"
+              >
+                <Icon as={Grip} className="size-[22px] text-accent" />
+              </Pressable>
+            ) : null}
+            <Pressable
+              role="button"
+              accessibilityLabel={COMPOSE_WORDS.button}
+              onPress={() => setComposing(true)}
+              testID="inbox-new"
+              className="size-11 items-center justify-center rounded-full active:bg-card-2"
+            >
+              <Icon as={SquarePen} className="size-[22px] text-accent" />
+            </Pressable>
+          </View>
         ) : undefined
       }
     >
