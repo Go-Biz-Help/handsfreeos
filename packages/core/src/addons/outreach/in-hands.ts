@@ -20,7 +20,7 @@ import { z } from 'zod';
 import { HANDS_HOW_KEYS } from '../../schemas/hands';
 import { HANDS_WORDS, handsLine } from '../../crm/hands-words';
 import { nextInHours, workWindow, type WorkingHours } from './automation';
-import { WORDLESS } from './chat-collect';
+import { chatListRow, WORDLESS } from './chat-collect';
 import { PLATFORM_KEYS, PLATFORMS, type Platform } from './networks';
 
 /** How far back a message by hand counts: the owner's 30 days. */
@@ -282,7 +282,7 @@ export function notSaidByHand(text: string, name: string): boolean {
 
 /** A row of a list of chats: a name, then "You: …" or "<their first name>: …" under it, or LinkedIn's "Press return". */
 function aChatListRow(text: string): boolean {
-  if (/press return to go to/i.test(text)) return true;
+  if (chatListRow(text)) return true;
   const row = /^([^\n]{1,80})\n([^\n:]{1,40}): /.exec(text);
   if (!row) return false;
   const first = row[1]!.trim().split(/\s+/)[0] ?? '';

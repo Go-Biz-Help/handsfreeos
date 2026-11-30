@@ -242,6 +242,7 @@ import {
 } from './call';
 import { userAboutSet } from './user-about';
 import { userPhoneRecordCall, userPhoneStartVerification, userPhoneVerify } from './user-phone';
+import { callRingsSet } from './call-rings';
 import { accountDelete, accountNoteDeleted, assistantConsent } from './account';
 import { companyCreate } from './company.create';
 import { companyRestore } from './company.restore';
@@ -671,6 +672,7 @@ export {
   userPhoneRecordCall,
   userPhoneStartVerification,
   userPhoneVerify,
+  callRingsSet,
   userAboutSet,
   accountDelete,
   accountNoteDeleted,
@@ -975,6 +977,7 @@ export const commands: readonly CommandDef[] = [
   userPhoneStartVerification,
   userPhoneRecordCall,
   userPhoneVerify,
+  callRingsSet,
   userAboutSet,
   emailDomainAdd,
   emailDomainVerify,

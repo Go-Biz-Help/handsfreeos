@@ -27,7 +27,7 @@ import { useColors } from '@/theme';
  * owner, 29 Nov 2026). Getting started and the quick setup open it while the number rings only on a computer.
  */
 export default function PhoneSetup() {
-  const { business, me } = useBusiness();
+  const { business, me, userId } = useBusiness();
   const { online } = useNetwork();
   const params = useLocalSearchParams<{ next?: string }>();
   const allowed = holds(useGrants(), 'channels.manage');
@@ -78,6 +78,7 @@ export default function PhoneSetup() {
         draft={got.draft}
         calls={calls}
         nextSteps={params.next === '1'}
+        me={userId}
       />
     );
 

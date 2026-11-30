@@ -186,6 +186,7 @@ import {
 } from './affiliates/payouts';
 import { opinlyJobs } from './opinly';
 import { planJobs } from './money/subscriptions';
+import { oldBillJobs } from './migrations/stop-old-bill';
 import { pushJobs } from './push/send';
 import { SUPPORT_JOBS } from './support/draft';
 import { errorMessage } from './outbox';
@@ -751,6 +752,9 @@ export const jobs: JobMap = {
   // Money: a plan made to match at the provider — created, paused, resumed or cancelled there
   // (money/subscriptions.ts).
   ...planJobs,
+  // …and a repeat bill a move brought in, once switched over: its old system's schedule is stopped there
+  // (migrations/stop-old-bill.ts).
+  ...oldBillJobs,
   // Push notifications: a moment's push to each phone, and what Apple and Google said 15 minutes on (push/send.ts).
   ...pushJobs,
   // Calls through someone's own cell: a recorded call's words, once ready (telephony/cell.ts).

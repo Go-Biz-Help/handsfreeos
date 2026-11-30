@@ -464,10 +464,12 @@ export const CanonicalEstimate = z.object({
 export type CanonicalEstimate = z.infer<typeof CanonicalEstimate>;
 
 /**
- * A customer on a recurring plan.
+ * A customer on a repeat bill: a plan the old system charged their card for, or an invoice it sent them on a
+ * schedule.
  *
- * Brought across as a record of what they are on, never as something HandsFreeOS bills: the card and the
- * mandate live at the old system's processor, and only the business moving them deliberately can change that.
+ * Brought across not started, never as something HandsFreeOS bills: the card and the mandate live at the old
+ * system's processor, its schedule keeps running there, and only the business moving them deliberately can change
+ * that.
  */
 export const CanonicalSubscription = z.object({
   /**
@@ -486,8 +488,21 @@ export const CanonicalSubscription = z.object({
   currentPeriodEnd: z.string().max(10).nullish(),
   nextBillingOn: z.string().max(10).nullish(),
   cancelledAt: z.iso.datetime({ offset: true }).nullish(),
-  /** The processor's own id, kept so the two can be matched up when the business moves the billing. */
+  /**
+   * The processor's own id, kept so the two can be matched up when the business moves the billing. Only a real
+   * processor's id: a schedule the old system runs itself has none.
+   */
   externalId: z.string().max(200).nullish(),
+  /** How they paid there: their card, charged each time, or an invoice sent each time with its pay link. */
+  collection: z.enum(['card', 'invoice']).default('card'),
+  /**
+   * The day its bills count from, when the source says one: each falls on it plus whole cycles, so a schedule on
+   * the 31st keeps the 31st once it is switched over here (a short month bills on its last day).
+   */
+  cycleAnchorOn: z.string().max(10).nullish(),
+  /** Whether sales tax was added on top over there, and at what rate (825 is 8.25%). */
+  taxable: z.boolean().nullish(),
+  taxRateBp: z.number().int().min(0).max(10_000).nullish(),
 });
 export type CanonicalSubscription = z.infer<typeof CanonicalSubscription>;
 

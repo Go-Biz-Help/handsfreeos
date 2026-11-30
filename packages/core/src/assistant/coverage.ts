@@ -158,6 +158,16 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
     about:
       'As Switch how they pay on a plan’s page (subscriptionId from list_plans). collection invoice: the card stops being charged and an invoice goes out on each bill date from its next one, or firstBillOn. collection card: it waits for them to put a card on it (ask_for_card on manage_customer_plan sends the link). Not while it is paused. On an invoiced plan, firstBillOn alone moves its next invoice.',
   },
+  // Repeat bills a move brought in (the owner, 29 Nov 2026; recurring billing plan, part 3): Switch over on the
+  // move's results, and the plan's page.
+  'subscription.switch_over': {
+    about:
+      'As Switch over on a move’s Repeat bills list, for a plan a move brought in that isn’t started here (list_plans says "brought from"). collection card: it waits for their card, and ask_for_card on manage_customer_plan sends the link. collection invoice: an invoice goes out on each bill date from its next date there, or firstBillOn. Its schedule in the old system is then stopped from here where the sign-in allows; otherwise list_plans says where to stop it by hand.',
+  },
+  'subscription.mark_old_bill_stopped': {
+    about:
+      'As Done, it’s stopped there on a switched-over plan: only once the person says they stopped it in the old system themselves.',
+  },
   // Orders (product sellers, 20261027034500): Money → Orders and an order's page.
   'order.create': {
     about:
@@ -317,6 +327,10 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
       'This closes the business’s phone account for good. Turning it on again makes a new one.',
   },
   'phone_number.set_recording_notice': {},
+  'call_rings.set': {
+    about:
+      'Only ever for the person asking, never someone else: each person picks where calls ring for them. Their cell must be confirmed first (My cell phone); if it isn’t, say so rather than trying.',
+  },
   // The guided phone setup's last screen, and each Change on the number's card (22 Nov 2026).
   'phone_setup.save': {
     about:
@@ -787,6 +801,10 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
   'account.about_you': [{ tool: 'update_my_account', field: 'aboutYou' }],
   'account.appearance': [{ tool: 'update_my_account', field: 'appearance' }],
   'account.menu': [{ tool: 'arrange_my_menu', field: 'places' }],
+  'account.call_rings': [
+    { tool: 'do_call_rings_set', field: 'computer' },
+    { tool: 'do_call_rings_set', field: 'cell' },
+  ],
   'account.notifications': [
     { tool: 'update_my_alerts', field: 'turnOn' },
     { tool: 'update_my_alerts', field: 'turnOff' },

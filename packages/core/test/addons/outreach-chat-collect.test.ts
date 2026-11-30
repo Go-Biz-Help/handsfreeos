@@ -7,7 +7,12 @@
 import { rows, sql } from '@hfos/db/client';
 import { closeTestDbs, createTestUser, testDbs, type TestUser } from '@hfos/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mergeRecent, WORDLESS, withoutStatus } from '../../src/addons/outreach/chat-collect';
+import {
+  chatListRow,
+  mergeRecent,
+  WORDLESS,
+  withoutStatus,
+} from '../../src/addons/outreach/chat-collect';
 import { outreachBusiness, refused, runAs } from './outreach-fixture';
 
 const admin = () => testDbs().admin.db;
@@ -332,6 +337,66 @@ describe('chats read in Messenger', () => {
     const m = await chatOf('Morgan Price');
     expect(m!.recent.map((x) => x.text)).toEqual(['Sounds good', 'Talk soon']);
     expect(m).toMatchObject({ messages: 2, last_from_me: true });
+  });
+
+  // An extension before 0.160.3 read LinkedIn's newer list of conversations as the open one: each row, a sponsored
+  // one too, came in as a message in every chat it read (the owner's screenshot, 30 Nov 2026).
+  describe('rows of LinkedIn’s list of conversations', () => {
+    const ad = (at: string) =>
+      them(
+        'Ernest Cochran\nSponsored • We honor your service by making education more accessible\n. Press return to go to conversation details',
+        at,
+      );
+    const row = (at: string) =>
+      me(
+        'Dana Reyes\nYou: Hey Dana, how is it going?\n. Active conversation. Press return to go to conversation details',
+        at,
+      );
+    const casey = (messages: ReturnType<typeof them>[]) => ({
+      name: 'Casey Ford',
+      thread: { id: '2-MadeUpThreadCasey==', encrypted: false },
+      profile: null,
+      messages,
+    });
+
+    it('knows a row by LinkedIn’s line for screen readers', () => {
+      expect(chatListRow(ad(daysAgo(1)).text)).toBe(true);
+      expect(chatListRow(row(daysAgo(1)).text)).toBe(true);
+      expect(chatListRow('Press Return to go to the conversation')).toBe(true);
+      expect(chatListRow('Sponsored a 5k this weekend, want to come?')).toBe(false);
+      expect(chatListRow('Press the return button on the form')).toBe(false);
+    });
+
+    it('keeps none of them, and a chat that was only them is nothing read', async () => {
+      expect(mergeRecent([], [row(daysAgo(3)), ad(daysAgo(2))])).toEqual([]);
+      expect(await collect([casey([row(daysAgo(3)), ad(daysAgo(2))])])).toEqual({
+        saved: 0,
+        waiting: 0,
+        replied: [],
+      });
+      expect(await chatOf('Casey Ford')).toBeUndefined();
+    });
+
+    it('drops the rows kept before, and the chat goes by what’s read now', async () => {
+      const real = [me('Hi Casey, thanks for connecting', daysAgo(6)), me('Any news?', daysAgo(5))];
+      // As an older extension kept it: the list's rows, the latest an ad "from them".
+      await collect([casey(real)]);
+      await rows(
+        admin(),
+        sql`update addon_outreach.file_chats
+               set recent = ${JSON.stringify([row(daysAgo(4)), ad(daysAgo(1))])}::jsonb,
+                   last_at = ${daysAgo(1)}, last_from_me = false, read_state = 'read'
+             where workspace_id = ${ws} and name = 'Casey Ford'`,
+      );
+      expect((await collect([casey(real)])).saved).toBe(1);
+      const c = await chatOf('Casey Ford');
+      expect(c!.recent.map((m) => m.text)).toEqual([
+        'Hi Casey, thanks for connecting',
+        'Any news?',
+      ]);
+      // The person wrote last, and the AI's read starts over: what it read before was the list.
+      expect(c).toMatchObject({ messages: 2, last_from_me: true, read_state: 'skipped' });
+    });
   });
 
   it('refuses messages from after today', async () => {

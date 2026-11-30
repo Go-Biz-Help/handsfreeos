@@ -10,6 +10,7 @@
  */
 import type { z } from 'zod';
 import { formatPhone, normalizePhone } from '../crm/phone';
+import { CALL_RINGS_WORDS, teamRingsLine, type TeamRings } from '../inbox/call-rings';
 import type { PhoneSetupSaveInput } from '../schemas/telephony';
 
 export const PHONE_SETUP_QUESTIONS = [
@@ -106,6 +107,13 @@ export interface PhoneSetupContext {
   readonly textingSettled: boolean;
   /** In `again`: the business number, which a forwarding phone can't be. */
   readonly businessE164: string | null;
+  /**
+   * Who the number rings, each with where calls ring for them (call_rings.set, 30 Nov 2026), you first. Left out where
+   * it isn't known; What rings then shows HandsFreeOS on a computer for everyone, as before.
+   */
+  readonly team?: readonly TeamRings[];
+  /** The person setting it up, so their own row says "(you)" and offers Change yours. */
+  readonly me?: string | null;
 }
 
 const CLOCK = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
@@ -283,15 +291,16 @@ export function phoneSetupAnswersFromNow(now: {
 /**
  * Where the next steps after buying a number start (mode `next`): what the number does now, with the picks marked
  * Best where nobody has chosen yet. A cell rings too, the person's own when they've given one, and the AI teammate
- * answers when nobody picks up, as a new setup starts.
+ * answers when nobody picks up, as a new setup starts. Not when someone's own cell already rings for calls
+ * (call_rings.set): then a phone always rings.
  */
 export function phoneSetupNextStart(
   now: PhoneSetupAnswers,
-  ctx: Pick<PhoneSetupContext, 'teammate'>,
+  ctx: Pick<PhoneSetupContext, 'teammate' | 'team'>,
   me: { readonly firstName: string | null; readonly cell: string | null },
 ): PhoneSetupAnswers {
   const best = phoneSetupStart(ctx);
-  const nobodyRings = now.phones.length === 0;
+  const nobodyRings = now.phones.length === 0 && !ctx.team?.some((t) => t.cell);
   return {
     ...now,
     ...(nobodyRings
@@ -388,7 +397,7 @@ export function phoneSetupForwarding(
   if (a.phones.length === 0)
     problems.push({
       path: 'phones',
-      message: 'Add the phone that should ring, or untick “A cell phone or desk phone”.',
+      message: 'Add the phone that should ring, or untick “Other phones”.',
     });
   const seen = new Set<string>();
   a.phones.forEach((p, i) => {
@@ -508,16 +517,37 @@ const listOf = (names: readonly string[]): string =>
 const phoneNames = (phones: readonly { readonly label: string; readonly enabled: boolean }[]) =>
   phones.filter((p) => p.enabled).map((p) => p.label.trim() || 'a phone');
 
-/** What rings, in one line and the line under it: "Bella’s cell and HandsFreeOS on a computer". */
+/**
+ * What rings, in one line and the line under it: "Bella’s cell and HandsFreeOS on a computer". Given the team, each
+ * with their own pick (call_rings.set): "Your team, each where they picked · 1 other phone", then "You: computer and
+ * cell. Blake: cell. Front desk is (256) 555-0100. It shows the customer’s number."
+ */
 export function phoneRingSummary(
   phones: readonly { readonly label: string; readonly number: string; readonly enabled: boolean }[],
   callerId: 'customer' | 'business',
+  people?: { readonly team: readonly TeamRings[]; readonly me: string | null },
 ): { readonly value: string; readonly sub: string } {
   const ringing = phones.filter((p) => p.enabled);
   const names = phoneNames(phones);
   const shows = callerId === 'business' ? 'your business number' : 'the customer’s number';
   const first = ringing[0];
   const off = phones.length - ringing.length;
+  if (people?.team.length) {
+    const T = CALL_RINGS_WORDS.team;
+    // The team's picks, then the number's other phones as before: which ring, and what they show.
+    const others =
+      ringing.length === 0
+        ? off > 0
+          ? `${off === 1 ? 'Your other phone is' : `Your ${off} other phones are`} switched off.`
+          : ''
+        : ringing.length === 1 && first
+          ? `${first.label.trim() || 'That phone'} is ${first.number.trim()}. It shows ${shows}.`
+          : `${listOf(names)} ring too. Those phones show ${shows}.`;
+    return {
+      value: ringing.length ? `${T.summary} · ${T.otherPhones(ringing.length)}` : T.summary,
+      sub: [teamRingsLine(people.team, people.me), others].filter(Boolean).join(' '),
+    };
+  }
   return {
     value:
       ringing.length === 0
@@ -542,7 +572,7 @@ const listOr = (names: readonly string[]): string =>
 
 /**
  * Whether a number still rings only HandsFreeOS on a computer, with nobody having said that's what they want: no cell
- * or desk phone rings, and the AI teammate doesn't pick up when nobody else does. Settings → Texting & calls and Home
+ * or desk phone rings (the number's own, or a person's own cell they picked), and the AI teammate doesn't pick up when nobody else does. Settings → Texting & calls and Home
  * ask until someone chooses (29 Nov 2026: Blake's first call went to voicemail because no browser was open). The AI
  * teammate answering only when the business is closed still leaves open hours ringing a computer alone.
  */
@@ -561,10 +591,13 @@ export function phoneRingsOnlyComputer(now: {
     readonly answersCalls: boolean;
     readonly answer: PhoneSetupTeammateMode;
   } | null;
+  /** Where calls ring for each person (call_rings.set): someone's own cell ringing is a phone that rings. */
+  readonly team?: readonly { readonly cell: boolean }[];
 }): boolean {
   const n = now.number;
   if (n.status !== 'active' || n.routing.ringChosen) return false;
   if (n.routing.forwarding.some((f) => f.enabled)) return false;
+  if (now.team?.some((t) => t.cell)) return false;
   const missed = phoneMissedNow({
     routing: n.routing,
     settings: now.settings,
@@ -1011,15 +1044,16 @@ export const PHONE_SETUP_WORDS = {
   ring: {
     title: 'When a customer calls, what should ring?',
     hint: 'Everything you pick rings at the same time. The first to answer takes the call.',
-    // Only the web app rings for a call: the phone app has no way to ring (29 Nov 2026, Blake's missed call).
+    // Only the web app rings for a call: the phone app has no way to ring yet (29 Nov 2026, Blake's missed call).
+    // Each person picks a computer, their own cell or both (call_rings.set); the number's own phones ring as well.
     app: 'HandsFreeOS on a computer',
     onlyApp: 'Only HandsFreeOS on a computer',
     appAlways: 'Always on',
     appHint: 'Rings while HandsFreeOS is open in a web browser, for anyone on your team.',
     noPhoneApp: 'The phone app doesn’t ring for calls.',
-    more: 'A cell phone or desk phone',
+    more: 'Other phones',
     moreHint:
-      'It rings like any other call, even when HandsFreeOS is closed. Yours, a teammate’s, or both. Up to 3 phones.',
+      'A desk phone, or any cell that should always ring for this number. It rings like any other call, even when HandsFreeOS is closed. Up to 3 phones.',
     whose: 'Whose phone',
     whosePlaceholder: 'Dale’s cell',
     its: 'Its number',

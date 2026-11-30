@@ -44,6 +44,7 @@ import {
   SubscriptionBillCycleOutput,
   SubscriptionCancelInput,
   SubscriptionRecordCycleInput,
+  SubscriptionRecordOldBillInput,
   SubscriptionCardOutput,
   SubscriptionRecordCardInput,
   SubscriptionRefInput,
@@ -52,10 +53,12 @@ import {
   SubscriptionSetConnectionInput,
   SubscriptionStartInput,
   SubscriptionStateOutput,
+  SubscriptionSwitchOverInput,
   type PlanCollection,
   type PlanInterval,
   type SubscriptionStatus,
 } from '../schemas/money';
+import { SOURCE_LABELS, type MigrationSourceSystem } from '../schemas/migration';
 
 const inWorkspace = (i: { workspaceId: string }) => ({
   kind: 'workspace' as const,
@@ -81,6 +84,11 @@ type SubscriptionLite = {
   cycle_anchor_on: string | null;
   started_on: string | null;
   taxable: boolean;
+  /** The system a move brought it from, not started here; null for a plan made here. */
+  moved_from: MigrationSourceSystem | null;
+  /** A plan a move brought in that was started here; its old system's schedule then has to stop. */
+  switched_over: boolean;
+  old_bill_stopped: boolean;
 };
 
 async function requireSubscription(
@@ -94,7 +102,9 @@ async function requireSubscription(
           s.person_id, s.lead_id, s.connection_id, s.external_subscription_id,
           s.next_billing_on::text as next_billing_on, s.interval::text as interval, s.interval_count,
           s.collection::text as collection, s.cycle_anchor_on::text as cycle_anchor_on,
-          s.started_on::text as started_on, s.taxable
+          s.started_on::text as started_on, s.taxable, s.moved_from::text as moved_from,
+          (s.switched_over_at is not null) as switched_over,
+          (s.old_bill_stopped_at is not null) as old_bill_stopped
         from app.subscriptions s
         where s.workspace_id = ${ctx.scope.workspaceId!} and s.id = ${subscriptionId}::uuid
         for no key update of s`,
@@ -140,8 +150,20 @@ function refusePastDay(day: string | null | undefined, today: string, path: stri
     ]);
 }
 
+/**
+ * Why a plan a move brought in can't do something yet: it isn't started here, and the old system still bills it.
+ * Null for any other plan.
+ */
+function notStartedHere(row: SubscriptionLite, what: string): string | null {
+  if (row.status !== 'unmanaged' || !row.moved_from) return null;
+  const from = SOURCE_LABELS[row.moved_from] ?? row.moved_from;
+  return `${row.plan_name} came in with the move from ${from} and isn’t started here, so there’s nothing to ${what} yet. ${from} still bills it until it’s stopped there.`;
+}
+
 /** A plan whose account was disconnected is nobody's to drive: it is left alone until it is reconnected. */
 function assertManaged(row: SubscriptionLite, what: string): void {
+  const moved = notStartedHere(row, what);
+  if (moved) throw HfosError.rule('subscription_unmanaged', 409, moved);
   if (row.status === 'unmanaged')
     throw HfosError.rule(
       'subscription_unmanaged',
@@ -568,9 +590,10 @@ export const subscriptionSetConnection = defineCommand({
       }
     }
     // A plan whose account went away is still billing at the provider: pointing it at the account it is billing
-    // through hands it back to us, and the next cycle read corrects the rest.
+    // through hands it back to us, and the next cycle read corrects the rest. An invoiced plan a move brought in
+    // has nothing billing anywhere here, so naming an account never starts it: it stays not started.
     const status = (
-      before.status === 'unmanaged' && input.connectionId ? 'active' : before.status
+      before.status === 'unmanaged' && input.connectionId && !byInvoice ? 'active' : before.status
     ) as SubscriptionStatus;
     await ctx.tx
       .update(subscriptions)
@@ -837,7 +860,8 @@ export const subscriptionSetCollection = defineCommand({
       throw HfosError.rule(
         'subscription_unmanaged',
         409,
-        'This plan is still charging their card at the provider, through an account that’s disconnected, so HandsFreeOS can’t stop it to switch it. Reconnect that account in Settings → Payments first, or cancel the plan at the provider and start a new one billed by invoice.',
+        notStartedHere(before, 'switch') ??
+          'This plan is still charging their card at the provider, through an account that’s disconnected, so HandsFreeOS can’t stop it to switch it. Reconnect that account in Settings → Payments first, or cancel the plan at the provider and start a new one billed by invoice.',
       );
     if (before.status === 'paused')
       throw HfosError.rule(
@@ -1037,6 +1061,202 @@ export const subscriptionBillCycle = defineCommand({
   },
 });
 
+/**
+ * A repeat bill a move brought in, started here (the owner, 29 Nov 2026; recurring billing plan, part 3).
+ *
+ * It lands not started (`unmanaged`, `moved_from` set): the old system still bills it. Switching it over makes it a
+ * plan here, paid the way the person picks, from its next date there. A date that is today or gone may already have
+ * been billed there, so the first bill here is then the next one in its rhythm. A card plan waits on their card, as a
+ * new plan does, and nothing is sent until someone asks them for it. The old system's processor id is let go of,
+ * because nothing here can charge through it.
+ *
+ * The worker then stops the old schedule through that system's API where its sign-in allows it, and otherwise the
+ * plan keeps the steps to stop it there by hand (`record_old_bill`), until a person says they did
+ * (`mark_old_bill_stopped`).
+ */
+export const subscriptionSwitchOver = defineCommand({
+  name: 'subscription.switch_over',
+  description:
+    'Start a repeat bill a move brought in, here: charged to the card they save, or an invoice sent each time, from its next date (or firstBillOn). Its schedule in the old system is then stopped through that system’s API where its sign-in allows; otherwise the plan says where to stop it by hand. A card plan waits for their card, as a new plan does; nothing is sent until someone asks them for it.',
+  risk: 3,
+  input: SubscriptionSwitchOverInput,
+  output: SubscriptionStateOutput,
+  permission: 'money.bill',
+  scope: inWorkspace,
+  emits: ['subscription.switched_over'],
+  async handler(ctx, input) {
+    const userId = requireHuman(ctx).userId;
+    const before = await requireSubscription(ctx, input.subscriptionId);
+    const today = await todayFor(ctx);
+    refusePastDay(input.firstBillOn, today, 'firstBillOn');
+    if (!before.moved_from)
+      throw HfosError.rule(
+        'subscription_not_moved_in',
+        409,
+        `${before.plan_name} was started here, so there’s nothing to switch over. To change how they pay, use Switch how they pay on its page.`,
+      );
+    const from = SOURCE_LABELS[before.moved_from] ?? before.moved_from;
+    if (before.switched_over) return stateOut(before, false);
+    if (before.status === 'cancelled')
+      throw HfosError.rule(
+        'subscription_cancelled',
+        409,
+        `${before.plan_name} had already ended in ${from}, so there’s nothing to switch over. Start a new plan for them instead.`,
+      );
+    if (before.status !== 'unmanaged')
+      throw HfosError.rule(
+        'subscription_already_here',
+        409,
+        `${before.plan_name} is already billing through HandsFreeOS. If ${from} still bills it too, stop it there.`,
+      );
+    const byCard = input.collection === 'card';
+    const every = { interval: before.interval, intervalCount: Number(before.interval_count) };
+    const rhythm = before.cycle_anchor_on ?? before.next_billing_on ?? before.started_on ?? today;
+    const first =
+      input.firstBillOn ??
+      (before.next_billing_on && before.next_billing_on > today
+        ? before.next_billing_on
+        : nextPlanBillOn(rhythm, every, today));
+    // An invoice is paid on its own page, so any account that takes a payment will do; a card plan has to live at a
+    // provider that bills again and again, as when one is started.
+    let connectionId = before.connection_id;
+    if (!connectionId) connectionId = await accountForPerson(ctx, userId, { plans: byCard });
+    if (connectionId && byCard) await refuseAccountForPlan(ctx, connectionId, every);
+    await ctx.tx
+      .update(subscriptions)
+      .set({
+        collection: input.collection,
+        status: byCard ? 'draft' : 'active',
+        connectionId,
+        // The old system's processor and its id for the plan: nothing here can charge through either.
+        externalSubscriptionId: null,
+        provider: null,
+        nextBillingOn: first,
+        cycleAnchorOn: byCard
+          ? null
+          : input.firstBillOn
+            ? first
+            : (before.cycle_anchor_on ?? first),
+        cardRequestedAt: byCard && !before.has_card ? new Date() : null,
+        failedCycles: 0,
+        lastError: null,
+        switchedOverAt: new Date(),
+        oldBillStoppedAt: null,
+        oldBillSteps: null,
+      })
+      .where(eq(subscriptions.id, before.id));
+    const fresh = await requireSubscription(ctx, before.id);
+    await ctx.emit({
+      type: 'subscription.switched_over',
+      entityType: 'subscription',
+      entityId: fresh.id,
+      payload: {
+        ...subjectOf(fresh),
+        movedFrom: before.moved_from,
+        firstBillOn: fresh.next_billing_on,
+        awaitingCard: byCard && !fresh.has_card,
+      },
+      before: { status: 'not started here', billedBy: from },
+      after: {
+        plan: fresh.plan_name,
+        paidBy: collectionWords(fresh.collection),
+        status: byCard ? 'waiting on a card' : `first invoice ${fresh.next_billing_on}`,
+        stopping: `its schedule in ${from}`,
+      },
+    });
+    return stateOut(fresh, true);
+  },
+});
+
+/** Where to stop it by hand when nothing better is known: the plan's name and the system it came from. */
+const stopThereWords = (row: SubscriptionLite, from: string) =>
+  `Stop ${row.plan_name} in ${from}, so it isn’t billed there as well as here.`;
+
+/**
+ * What came of stopping a switched-over plan's schedule in the old system: stopped through its API, or not, with
+ * where a person stops it by hand. A plan whose old schedule is already known stopped is left as it is.
+ */
+export const subscriptionRecordOldBill = defineCommand({
+  name: 'subscription.record_old_bill',
+  description:
+    'Worker: what came of stopping a switched-over plan’s schedule in the system a move brought it from. Stopped through its API, or not, with where a person stops it by hand.',
+  risk: 1,
+  input: SubscriptionRecordOldBillInput,
+  output: SubscriptionStateOutput,
+  permission: null,
+  scope: inWorkspace,
+  emits: ['subscription.old_bill_stopped', 'subscription.old_bill_needs_stopping'],
+  actors: ['system'],
+  async handler(ctx, input) {
+    const before = await requireSubscription(ctx, input.subscriptionId);
+    if (!before.moved_from || !before.switched_over || before.old_bill_stopped)
+      return stateOut(before, false);
+    const from = SOURCE_LABELS[before.moved_from] ?? before.moved_from;
+    const steps = input.stopped ? null : input.steps || stopThereWords(before, from);
+    await ctx.tx
+      .update(subscriptions)
+      .set(
+        input.stopped
+          ? { oldBillStoppedAt: new Date(), oldBillSteps: null }
+          : { oldBillSteps: steps },
+      )
+      .where(eq(subscriptions.id, before.id));
+    const fresh = await requireSubscription(ctx, before.id);
+    await ctx.emit({
+      type: input.stopped
+        ? 'subscription.old_bill_stopped'
+        : 'subscription.old_bill_needs_stopping',
+      entityType: 'subscription',
+      entityId: fresh.id,
+      payload: { ...subjectOf(fresh), movedFrom: before.moved_from, by: 'system', steps },
+      after: input.stopped
+        ? { plan: fresh.plan_name, stopped: `in ${from}` }
+        : { plan: fresh.plan_name, stopIt: steps },
+    });
+    return stateOut(fresh, true);
+  },
+});
+
+/** A person stopped the old schedule by hand, where the worker couldn't, and says so: the list stops asking. */
+export const subscriptionMarkOldBillStopped = defineCommand({
+  name: 'subscription.mark_old_bill_stopped',
+  description:
+    'Say a switched-over plan’s schedule has been stopped in the system a move brought it from, by hand, so it’s billed from HandsFreeOS alone and nothing asks about it again.',
+  risk: 1,
+  input: SubscriptionRefInput,
+  output: SubscriptionStateOutput,
+  permission: 'money.bill',
+  scope: inWorkspace,
+  emits: ['subscription.old_bill_stopped'],
+  async handler(ctx, input) {
+    requireHuman(ctx);
+    const before = await requireSubscription(ctx, input.subscriptionId);
+    if (!before.moved_from || !before.switched_over)
+      throw HfosError.rule(
+        'subscription_not_switched_over',
+        409,
+        before.moved_from
+          ? `${before.plan_name} isn’t switched over yet, so ${SOURCE_LABELS[before.moved_from] ?? before.moved_from} is still meant to bill it. Switch it over first, then stop it there.`
+          : `${before.plan_name} was started here, so there’s no other system to stop it in.`,
+      );
+    if (before.old_bill_stopped) return stateOut(before, false);
+    const from = SOURCE_LABELS[before.moved_from] ?? before.moved_from;
+    await ctx.tx
+      .update(subscriptions)
+      .set({ oldBillStoppedAt: new Date(), oldBillSteps: null })
+      .where(eq(subscriptions.id, before.id));
+    const fresh = await requireSubscription(ctx, before.id);
+    await ctx.emit({
+      type: 'subscription.old_bill_stopped',
+      entityType: 'subscription',
+      entityId: fresh.id,
+      payload: { ...subjectOf(fresh), movedFrom: before.moved_from, by: 'person' },
+      after: { plan: fresh.plan_name, stopped: `in ${from}, by hand` },
+    });
+    return stateOut(fresh, true);
+  },
+});
+
 export const subscriptionCommands = [
   subscriptionStart,
   subscriptionPause,
@@ -1048,4 +1268,7 @@ export const subscriptionCommands = [
   subscriptionCancel,
   subscriptionRecordCycle,
   subscriptionBillCycle,
+  subscriptionSwitchOver,
+  subscriptionRecordOldBill,
+  subscriptionMarkOldBillStopped,
 ] as const;

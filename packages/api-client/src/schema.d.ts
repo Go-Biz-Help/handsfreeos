@@ -2197,6 +2197,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/call_rings.set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose where customer calls to this business ring for you: HandsFreeOS on a computer (`computer`), your own confirmed cell (`cell`), or both. Just yours; each person picks their own. Leave one out to keep it. Your cell must be confirmed first (My cell phone).
+         * @description Risk level 1. Requires inbox.use. Emits call_rings.changed.
+         */
+        post: operations["command_call_rings_set"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/call_suggestion.decide": {
         parameters: {
             query?: never;
@@ -8207,7 +8227,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Choose what to bring across. Anything a choice needs is added automatically, with a line saying which choice asked for it. Customers and products added that way bring only the ones that choice uses; choose them to bring all of them.
+         * Choose what to bring across. Anything a choice needs is added automatically, with a line saying which choice asked for it. Customers and products added that way bring only the ones that choice uses; choose them to bring all of them. Ticking invoices on the screen ticks payment plans and recurring invoices too, so choose those with invoices unless the person says not to; they come in as plans not started, and nothing bills or sends until the person starts them.
          * @description Risk level 1. Emits migration.selection_changed.
          */
         post: operations["command_migration_select"];
@@ -17757,6 +17777,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/subscription.mark_old_bill_stopped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say a switched-over plan’s schedule has been stopped in the system a move brought it from, by hand, so it’s billed from HandsFreeOS alone and nothing asks about it again.
+         * @description Risk level 1. Requires money.bill. Emits subscription.old_bill_stopped.
+         */
+        post: operations["command_subscription_mark_old_bill_stopped"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/subscription.pause": {
         parameters: {
             query?: never;
@@ -17871,6 +17911,26 @@ export interface paths {
          * @description Risk level 3. Requires money.bill. Emits subscription.started.
          */
         post: operations["command_subscription_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/subscription.switch_over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a repeat bill a move brought in, here: charged to the card they save, or an invoice sent each time, from its next date (or firstBillOn). Its schedule in the old system is then stopped through that system’s API where its sign-in allows; otherwise the plan says where to stop it by hand. A card plan waits for their card, as a new plan does; nothing is sent until someone asks them for it.
+         * @description Risk level 3. Requires money.bill. Emits subscription.switched_over.
+         */
+        post: operations["command_subscription_switch_over"];
         delete?: never;
         options?: never;
         head?: never;
@@ -34077,6 +34137,41 @@ export interface operations {
                 content: {
                     "application/json": {
                         calendarIds: string[];
+                    };
+                };
+            };
+        };
+    };
+    command_call_rings_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cell?: boolean;
+                    computer?: boolean;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: boolean;
+                        rings: {
+                            cell: boolean;
+                            computer: boolean;
+                        };
                     };
                 };
             };
@@ -72383,6 +72478,42 @@ export interface operations {
             };
         };
     };
+    command_subscription_mark_old_bill_stopped: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    subscriptionId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: boolean;
+                        nextBillingOn: string | null;
+                        /** @enum {string} */
+                        status: "draft" | "active" | "past_due" | "paused" | "cancelled" | "unmanaged";
+                        /** Format: uuid */
+                        subscriptionId: string;
+                    };
+                };
+            };
+        };
+    };
     command_subscription_pause: {
         parameters: {
             query?: never;
@@ -72597,6 +72728,45 @@ export interface operations {
                     priceCents?: number;
                     startedOn?: string | null;
                     taxable?: boolean;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: boolean;
+                        nextBillingOn: string | null;
+                        /** @enum {string} */
+                        status: "draft" | "active" | "past_due" | "paused" | "cancelled" | "unmanaged";
+                        /** Format: uuid */
+                        subscriptionId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_subscription_switch_over: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    collection: "card" | "invoice";
+                    firstBillOn?: string | null;
+                    /** Format: uuid */
+                    subscriptionId: string;
                     /** Format: uuid */
                     workspaceId: string;
                 };
@@ -91771,7 +91941,10 @@ export interface operations {
                             intervalCount: number;
                             lastError: string | null;
                             leadId: string | null;
+                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss") | null;
                             nextBillingOn: string | null;
+                            oldBillSteps: string | null;
+                            oldBillStoppedAt: string | null;
                             pausedAt: string | null;
                             person: {
                                 email: string | null;
@@ -91788,6 +91961,7 @@ export interface operations {
                             startedOn: string | null;
                             /** @enum {string} */
                             status: "draft" | "active" | "past_due" | "paused" | "cancelled" | "unmanaged";
+                            switchedOverAt: string | null;
                             taxable: boolean;
                             taxCents: number;
                             taxRateBp: number;
@@ -101357,6 +101531,14 @@ export interface operations {
                             texting: "on" | "not_now";
                             unansweredReminderMinutes: number;
                         };
+                        team: {
+                            cell: boolean;
+                            computer: boolean;
+                            name: string;
+                            picked: boolean;
+                            /** Format: uuid */
+                            userId: string;
+                        }[];
                         teammate: {
                             /** @enum {string} */
                             answer: "no_answer" | "after_hours" | "always";
@@ -110890,7 +111072,10 @@ export interface operations {
                             intervalCount: number;
                             lastError: string | null;
                             leadId: string | null;
+                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss") | null;
                             nextBillingOn: string | null;
+                            oldBillSteps: string | null;
+                            oldBillStoppedAt: string | null;
                             pausedAt: string | null;
                             person: {
                                 email: string | null;
@@ -110907,6 +111092,7 @@ export interface operations {
                             startedOn: string | null;
                             /** @enum {string} */
                             status: "draft" | "active" | "past_due" | "paused" | "cancelled" | "unmanaged";
+                            switchedOverAt: string | null;
                             taxable: boolean;
                             taxCents: number;
                             taxRateBp: number;
@@ -110931,6 +111117,7 @@ export interface operations {
                     cursor?: string;
                     /** @default 25 */
                     limit?: number;
+                    movedIn?: boolean;
                     /** Format: uuid */
                     personId?: string;
                     /** Format: uuid */
@@ -110977,7 +111164,10 @@ export interface operations {
                             intervalCount: number;
                             lastError: string | null;
                             leadId: string | null;
+                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss") | null;
                             nextBillingOn: string | null;
+                            oldBillSteps: string | null;
+                            oldBillStoppedAt: string | null;
                             pausedAt: string | null;
                             person: {
                                 email: string | null;
@@ -110994,6 +111184,7 @@ export interface operations {
                             startedOn: string | null;
                             /** @enum {string} */
                             status: "draft" | "active" | "past_due" | "paused" | "cancelled" | "unmanaged";
+                            switchedOverAt: string | null;
                             taxable: boolean;
                             taxCents: number;
                             taxRateBp: number;

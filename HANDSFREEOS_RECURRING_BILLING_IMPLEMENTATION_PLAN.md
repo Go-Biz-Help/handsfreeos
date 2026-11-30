@@ -51,14 +51,60 @@ own.** Live billing starts only when a person switches it over.
 
 ## Part 2: moves bring the repeat bills in, not started
 
-- A new category on HighLevel moves: recurring invoices (`/invoices/schedule`, the token needs
-  `invoices/schedule.readonly`), and payment plans ticked along with Invoices.
-- Each arrives as a plan **not started**, with its price, how often, its next date and how they paid there (card or
-  invoice). Nothing bills, nothing is sent.
+- **A new category, Recurring invoices**, read from HighLevel's `/invoices/schedule` (the token needs
+  `invoices/schedule.readonly`). A draft schedule never sent anything and a test-mode one never billed anybody, so
+  neither is counted or brought.
+- **Ticked along with Invoices.** Ticking Invoices on the move's What to bring ticks Payment plans and Recurring
+  invoices too (catalog `comesWith`, core `pickCategory`), each free to untick. Not a requirement: invoices are
+  whole without them.
+- **Each arrives as a plan not started**: `unmanaged`, so nothing bills it and nothing is sent, with its price, how
+  often, its next date and how they paid there in `collection`. `subscriptions.moved_from` names the system it came
+  from (migration `20261027038700`, which also fills it in for plans moved in before), and the plan's page says
+  "Brought from GoHighLevel, not started here" instead of the disconnected-account story.
+- **How a recurring invoice maps.** Its lines are summed into one price, less its discount; tax rides on top at the
+  highest rate on its lines, as it did there. The next date is HighLevel's own next run when it names one, otherwise
+  the next day of its rhythm from its start date (its day of the month, -1 for the last). A schedule run to its end
+  date or its number of invoices, or called completed or cancelled, comes in as an ended plan. Weekly and daily ones
+  show monthly and say so. It has no processor's id, so `external_subscription_id` stays empty.
+- **How they paid there.** HighLevel's published list answer doesn't say whether a schedule charged a card, so
+  `autoPayment.enable` is read where its own endpoint names it, and a schedule that doesn't say counts as sent
+  invoices. Unverified against a live account, like the rest of the adapter.
+- **Its history.** The invoices a schedule already made carry its `scheduleId`. Each sits on the plan
+  (`subscription_id`) whichever of the two arrives first: the invoice looks the plan up through the move's own record
+  of what it brought.
+- **Nothing starts one by accident.** Pointing an invoiced plan a move brought in at an account leaves it not started
+  (a card plan pointed back at the account it bills through is still adopted, as before), and Pause, Start it again
+  and Switch how they pay say it isn't started here yet.
 
 ## Part 3: Switch over on the move's results
 
-- A list of the repeat bills the move brought, each with how it will be paid here (card or invoice, changeable) and
-  its next date. Switch over one, or all.
-- A switched-over bill starts on its next date. HighLevel's own schedule is stopped through its API where the token
-  allows it; otherwise the list says exactly where to stop it there, so nobody is billed twice.
+- **The list.** The move's finished card shows **Repeat bills from GoHighLevel**: every plan a move brought into that
+  business (`subscription.list` with `movedIn`), with its customer, price, how they paid and its next date. One not
+  started has **Switch over**; more than one, **Switch over all N**, each the way it was paid there. On the agency's
+  page it shows one list for each business the move landed in. The plan's own page has **Switch it over** too.
+- **Switching over** (`subscription.switch_over`, risk 3, as starting a plan is):
+  - Paid by invoice: live at once. The first invoice goes out on its next date there while that is still to come;
+    one that is today or gone may already have gone out from there, so the first bill here is the next one in its
+    rhythm. `firstBillOn` picks another day. Its bills count from the schedule's own day of the month
+    (`cycle_anchor_on`, which the import now keeps, so a schedule on the 31st stays on the last day of each month).
+  - Paid by card: a draft waiting on their card, as a new plan is; nothing is sent until someone asks them for it,
+    and the card is first charged on that same first date.
+  - Either way the old system's processor id is let go of, since nothing here can charge through it, and
+    `switched_over_at` is set. A plan made here, one that ended there, and one already billing here are refused
+    with their reasons. Pressing it twice changes nothing the second time.
+- **Stopping it there** (worker job `subscription.stop_old_bill`, from the `subscription.switched_over` event): the
+  adapter's new `stopRepeatBill` is asked on the sign-in the move was made with, or the one that replaced it.
+  - GoHighLevel: a recurring invoice is cancelled with `POST /invoices/schedule/{id}/cancel`, which needs
+    `invoices/schedule.write`. It is the only write the adapter makes. A token that may only read (the usual kind)
+    is refused, and HighLevel's API has no way to cancel a payment plan at all.
+  - What came of it is written by `subscription.record_old_bill`: `old_bill_stopped_at`, or `old_bill_steps`, where
+    to stop it by hand ("In GoHighLevel, open Payments, find the recurring invoice … and cancel it"; a payment plan
+    is Payments → Subscriptions). A source that is no longer connected, or never answers after four tries, ends in
+    the steps too. The steps' menu names are unverified against a live account.
+  - The steps stay on the list and the plan's page, with **Done, it’s stopped in GoHighLevel**
+    (`subscription.mark_old_bill_stopped`), until the person says they did. The list looks again every few
+    seconds while one is still being stopped.
+- **Taking the move back** keeps a plan that was switched over: it bills from here now and is the business's own.
+- **The Assistant**: `do_subscription_switch_over` and `do_subscription_mark_old_bill_stopped`; `list_plans` gives
+  `stopItInOldSystem` while the old schedule still has to stop.
+- Migration `20261027038800_plans_switched_over.sql` adds the three columns.

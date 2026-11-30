@@ -1,8 +1,9 @@
-import { can, managesAnAgency, pushSwitchesOf } from '@hfos/core';
+import { callRingsOf, can, managesAnAgency, pushSwitchesOf } from '@hfos/core';
 import type { Metadata } from 'next';
 import { DeleteAccount } from '@/components/account/delete-account';
 import { AboutYouSection } from '@/components/settings/about-you-section';
 import { AppearanceSection } from '@/components/settings/appearance-section';
+import { CallRingsSection } from '@/components/settings/call-rings-section';
 import { GoogleSection } from '@/components/settings/google-section';
 import { MenuSection } from '@/components/settings/menu-section';
 import { MyCellSection } from '@/components/settings/my-cell-section';
@@ -142,6 +143,17 @@ export default async function SettingsPage({
             initial={routines.items}
           />
         </Card>
+        {number && can(current.permissions, 'inbox.use') ? (
+          <Card className="p-6 max-md:p-5" {...settingAttrs('account.call_rings')}>
+            <CallRingsSection
+              workspaceId={workspaceId}
+              businessName={current.name}
+              initial={callRingsOf(me.user.settings, workspaceId)}
+              cell={cell.phone}
+              cellHref="#my-cell"
+            />
+          </Card>
+        ) : null}
         <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
           <Card className="p-6" id="my-cell">
             <MyCellSection

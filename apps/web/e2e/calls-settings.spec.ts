@@ -21,7 +21,9 @@ test('calls settings: what rings, what callers get and call recording change fro
   const missed = card.getByTestId('row-missed');
   const save = page.getByTestId('change-save');
   await expect(card.getByText('Calls working')).toBeVisible();
-  await expect(ring).toContainText('HandsFreeOS');
+  // Each person rings where they picked; nobody has, so a computer rings for each.
+  await expect(ring).toContainText('Your team, each where they picked');
+  await expect(ring).toContainText('You: computer.');
   await expect(missed).toContainText('Voicemail after 20 seconds');
 
   // What rings: both boxes are needed, and the number has to be a real one.
@@ -48,7 +50,7 @@ test('calls settings: what rings, what callers get and call recording change fro
   await page.getByTestId('caller-id-business').click();
   await save.click();
   await expect(page.getByTestId('ring-editor')).toHaveCount(0);
-  await expect(ring).toContainText('Dale’s cell and HandsFreeOS on a computer');
+  await expect(ring).toContainText('Your team, each where they picked · 1 other phone');
   await expect(ring).toContainText('Dale’s cell is (713) 555-0161. It shows your business number.');
 
   // Cancel changes nothing.
@@ -83,7 +85,7 @@ test('calls settings: what rings, what callers get and call recording change fro
   await expect(recording).toContainText('Callers aren’t told calls are recorded');
 
   await page.reload();
-  await expect(ring).toContainText('Dale’s cell and HandsFreeOS on a computer');
+  await expect(ring).toContainText('Your team, each where they picked · 1 other phone');
   await expect(missed).toContainText('Voicemail after 25 seconds');
   await expect(recording).toContainText('Callers aren’t told calls are recorded');
 

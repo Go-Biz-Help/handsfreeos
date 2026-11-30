@@ -7,6 +7,7 @@ import {
   phoneMissedNow,
   phoneMissedSummary,
   phoneRingSummary,
+  teamOfNumber,
   phoneSetupAnswersFromNow,
   phoneSetupAnswersOf,
   phoneSetupFirstProblem,
@@ -97,6 +98,7 @@ export function PhoneGuidedFlow({
   draft,
   calls,
   nextSteps = false,
+  me = null,
 }: {
   workspaceId: string;
   businessName: string;
@@ -109,6 +111,8 @@ export function PhoneGuidedFlow({
   calls: PhoneSetupCalls;
   /** The steps after a number was bought without these questions: only what rings and what callers get. */
   nextSteps?: boolean;
+  /** Who's signed in, so their own row in What rings says "(you)" and offers Change yours. */
+  me?: string | null;
 }) {
   const { online } = useNetwork();
   const colors = useColors();
@@ -140,8 +144,20 @@ export function PhoneGuidedFlow({
           (usable.status === 'active' ? status.nextStep : status.localRegistrationStep) !==
             'submit_registration'),
       businessE164: mode !== 'new' ? (usable?.e164 ?? null) : null,
+      // Each person's own pick of where calls ring (call_rings.set): the number's own people, when it has some.
+      team: teamOfNumber(status.team, usable?.memberUserIds ?? []),
+      me,
     }),
-    [mode, businessName, status.teammate, status.nextStep, status.localRegistrationStep, usable],
+    [
+      mode,
+      businessName,
+      status.teammate,
+      status.nextStep,
+      status.localRegistrationStep,
+      status.team,
+      usable,
+      me,
+    ],
   );
 
   // What these answers start from, and the saved ones over them when they are for the same path.
@@ -796,6 +812,7 @@ function PhoneGuidedDone({
       enabled: f.enabled,
     })),
     number.routing.forwardedCallerId,
+    { team: teamOfNumber(status.team, number.memberUserIds), me: null },
   );
   const missedNow = phoneMissedNow({
     routing: number.routing,

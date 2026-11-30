@@ -137,6 +137,11 @@ export interface VoiceToken {
   readonly callerId: string;
   /** "fake" when the worker runs the fake carrier: the browser uses a stand-in device. */
   readonly provider: 'twilio' | 'fake';
+  /**
+   * Whether customers' calls ring on a computer for this person (Where calls ring for you, call_rings.set). False:
+   * the browser still places calls, but says calls don't ring here. Missing from an older worker: true.
+   */
+  readonly rings?: boolean;
 }
 
 /** A one-hour token for this browser to ring and place calls (anyone who uses the inbox). */

@@ -65,6 +65,12 @@ export interface MigrationCategory {
    * (migrations/engine/run.ts). Ticking it brings them all.
    */
   readonly onlyWhatsUsed?: boolean;
+  /**
+   * Ticked along with this one on the screen, and free to untick again. Not a requirement: invoices are whole
+   * without the repeat bills that made them, but a business ticking only invoices nearly always wants those to
+   * carry on too, and lost them when it had to know to tick a second box (Burroughs Digital, 2026-11-23).
+   */
+  readonly comesWith?: readonly string[];
   /** What it becomes here, for the report and for the source mapping. Empty when nothing is written. */
   readonly targetType: string | null;
   /** Whether a person can pick through the pieces inside (one calendar, one pipeline) or only take the lot. */
@@ -255,6 +261,7 @@ export const MIGRATION_CATEGORIES: readonly MigrationCategory[] = [
     blurb: 'What was billed, what was paid, and what was given back.',
     pass: MIGRATION_PASSES.records,
     dependsOn: ['contacts', 'products'],
+    comesWith: ['subscriptions', 'recurring_invoices'],
     targetType: 'invoice',
     selection: 'category',
     release: 'ready',
@@ -272,7 +279,19 @@ export const MIGRATION_CATEGORIES: readonly MigrationCategory[] = [
   c({
     id: 'subscriptions',
     label: 'Payment plans',
-    blurb: 'Recurring charges as history. Nothing bills again until you say so.',
+    blurb:
+      'Cards charged on repeat. Each comes in as a plan, not started: nothing is charged here until you say so.',
+    pass: MIGRATION_PASSES.records,
+    dependsOn: ['contacts', 'products'],
+    targetType: 'subscription',
+    selection: 'category',
+    release: 'ready',
+  }),
+  c({
+    id: 'recurring_invoices',
+    label: 'Recurring invoices',
+    blurb:
+      'Invoices sent on a schedule. Each comes in as a plan, not started: nothing is sent here until you say so.',
     pass: MIGRATION_PASSES.records,
     dependsOn: ['contacts', 'products'],
     targetType: 'subscription',

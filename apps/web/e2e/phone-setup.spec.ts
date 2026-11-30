@@ -126,8 +126,12 @@ test('guided phone setup: answers are kept, and a number taken while away is pic
   await page.goto(`/app/w/${workspaceId}/settings/texting`);
   const phone = page.getByTestId('phone-card');
   await expect(phone.getByTestId('business-number')).toContainText(second);
+  // Each person rings where they picked (nobody has yet: a computer), and Dale's cell rings too.
   await expect(phone.getByTestId('row-ring')).toContainText(
-    'Dale’s cell and HandsFreeOS on a computer',
+    'Your team, each where they picked · 1 other phone',
+  );
+  await expect(phone.getByTestId('row-ring')).toContainText(
+    'You: computer. Dale’s cell is (713) 555-0161.',
   );
   await expect(phone.getByTestId('row-missed')).toContainText('Voicemail after 25 seconds');
   await expect(page.getByTestId('phone-start')).toHaveCount(0);

@@ -20,8 +20,12 @@
  * A plan can be billed **by invoice** instead (the owner, 29 Nov 2026): nothing is held at a provider, and each bill
  * date raises an invoice and sends it with its pay link. "Switch how they pay" moves a plan either way from its next
  * bill.
+ *
+ * A plan a **move brought in** (`movedFrom`) is unmanaged too, but nothing was disconnected: it arrived not started,
+ * with how they paid over there, and the old system still bills it until it is stopped there. The page says that,
+ * not the disconnected-account story.
  */
-import { dayLabel, localInstant, money, whenLabel } from '@hfos/core';
+import { dayLabel, localInstant, money, SOURCE_LABELS, whenLabel } from '@hfos/core';
 import {
   AlertTriangle,
   Ban,
@@ -61,6 +65,7 @@ import {
 import { planPriceLabel } from './plans-list';
 import { StatusBadge } from './status-badge';
 import { MoneyCrumbs } from './subnav';
+import { OldBillLine, stillBilledThere, SwitchOverDialog } from './switch-over';
 
 export interface PlanCycle {
   id: string;
@@ -76,6 +81,10 @@ export interface PlanCycle {
 
 const PROVIDER_NAME: Readonly<Record<string, string>> = { stripe: 'Stripe', square: 'Square' };
 const providerName = (p: string | null) => (p ? (PROVIDER_NAME[p] ?? p) : 'the provider');
+
+/** The system a move brought a plan from, by name: "GoHighLevel". */
+const movedFromName = (sub: SubscriptionRow): string | null =>
+  sub.movedFrom ? (SOURCE_LABELS[sub.movedFrom] ?? sub.movedFrom) : null;
 /** What the provider's own billing engine is called, as the canvas names it. */
 const engineName = (p: string | null) =>
   p === 'square' ? 'Square Subscriptions' : p === 'stripe' ? 'Stripe Billing' : 'the provider';
@@ -93,6 +102,11 @@ function billsOnWording(sub: SubscriptionRow): string {
       ? `every ${sub.intervalCount === 1 ? 'quarter' : `${sub.intervalCount} quarters`}`
       : `every ${sub.intervalCount === 1 ? 'month' : `${sub.intervalCount} months`}`;
   return `${nth}, ${every}`;
+}
+/** "month", "3 months", "year": how often it bills, after the word "every". */
+function billsEvery(sub: SubscriptionRow): string {
+  const unit = sub.interval === 'year' ? 'year' : sub.interval === 'quarter' ? 'quarter' : 'month';
+  return sub.intervalCount === 1 ? unit : `${sub.intervalCount} ${unit}s`;
 }
 const ordinal = (n: number) =>
   n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
@@ -143,8 +157,12 @@ function standingOf(sub: SubscriptionRow, timeZone: string): string {
     }
     case 'cancelled':
       return `Ended${sub.endedOn ? ` ${onDay(sub.endedOn, timeZone)}` : ''}${sub.cancelReason ? ` — ${sub.cancelReason}` : ''}`;
-    case 'unmanaged':
+    case 'unmanaged': {
+      const from = movedFromName(sub);
+      if (from)
+        return `Brought from ${from}, not started here. Nothing here ${sub.collection === 'invoice' ? 'sends them an invoice' : 'charges them'}.`;
       return 'Still billing at the provider, and no longer managed here.';
+    }
     default:
       return '';
   }
@@ -199,6 +217,7 @@ export function PlanPage({
   const [cancelling, setCancelling] = useState(false);
   const [moving, setMoving] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [switchingOver, setSwitchingOver] = useState(false);
   /** Billed by invoice: nothing is held at a provider, and there is no card. */
   const byInvoice = sub.collection === 'invoice';
   const square = !byInvoice && (sub.provider ?? account?.provider) === 'square';
@@ -209,8 +228,11 @@ export function PlanPage({
   const usable = connections.filter(
     (c) => c.status === 'active' && (c.usableByMe || c.id === sub.connectionId),
   );
+  /** Brought in by a move, not started: the old system still bills it, and nothing here does. */
+  const movedIn = sub.status === 'unmanaged' ? movedFromName(sub) : null;
+  // An invoiced plan a move brought in names no account until it is started here, so there is nothing to move.
   const canMove = byInvoice
-    ? sub.status !== 'cancelled' && !sub.externalSubscriptionId
+    ? sub.status !== 'cancelled' && sub.status !== 'unmanaged' && !sub.externalSubscriptionId
     : sub.status === 'draft' || sub.status === 'unmanaged';
   /** Switching how they pay: not once it has ended, not while it is paused, not while a lost account still bills it. */
   const canSwitch = sub.status === 'draft' || sub.status === 'active' || sub.status === 'past_due';
@@ -447,7 +469,47 @@ export function PlanPage({
         </Card>
       ) : null}
 
-      {sub.status === 'unmanaged' ? (
+      {movedIn ? (
+        <Card className="mb-4 border-warning-border px-5 py-4" data-testid="plan-moved-in">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
+            <Unplug className="h-4 w-4 text-warning-text" strokeWidth={1.5} />
+            Brought from {movedIn}, not started here
+          </h2>
+          <p className="mt-1.5 text-[13px] leading-[1.5] text-text-2">
+            {byInvoice
+              ? `${movedIn} sent ${sub.person.fullName.split(' ')[0]} an invoice for this every ${billsEvery(sub)}.`
+              : `${movedIn} charged ${sub.person.fullName.split(' ')[0]}’s card for this every ${billsEvery(sub)}.`}{' '}
+            HandsFreeOS doesn’t {byInvoice ? 'send them anything' : 'charge them'} for it, so nobody
+            is billed twice. {movedIn} keeps billing them until it’s stopped there.
+          </p>
+          <p className="mt-1.5 text-[13px] leading-[1.5] text-text-2">
+            Switch it over to bill it here instead. It starts on its next date, and HandsFreeOS
+            stops it in {movedIn} where it can, or tells you where to stop it there.
+          </p>
+          {canBill ? (
+            <div className="mt-3">
+              <Button
+                size="sm"
+                onClick={() => setSwitchingOver(true)}
+                data-testid="plan-switch-over"
+              >
+                <Repeat className="h-4 w-4" strokeWidth={1.75} />
+                Switch it over
+              </Button>
+            </div>
+          ) : null}
+        </Card>
+      ) : stillBilledThere(sub) ? (
+        <Card className="mb-4 border-warning-border px-5 py-4" data-testid="plan-old-bill">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
+            <AlertTriangle className="h-4 w-4 text-warning-text" strokeWidth={1.5} />
+            Switched over from {movedFromName(sub)}
+          </h2>
+          <div className="mt-1.5">
+            <OldBillLine workspaceId={workspaceId} subscription={sub} />
+          </div>
+        </Card>
+      ) : sub.status === 'unmanaged' ? (
         <Card className="mb-4 border-warning-border px-5 py-4" data-testid="plan-unmanaged">
           <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
             <Unplug className="h-4 w-4 text-warning-text" strokeWidth={1.5} />
@@ -495,7 +557,13 @@ export function PlanPage({
           <h2 className="mb-1 text-base font-semibold tracking-tight">The schedule</h2>
           <Row label="How they pay">
             <span className="flex flex-col items-end" data-testid="plan-how-they-pay">
-              {byInvoice ? 'An invoice each time' : 'Their card, charged each time'}
+              {movedIn
+                ? byInvoice
+                  ? `An invoice each time, in ${movedIn}`
+                  : `Their card, charged each time, in ${movedIn}`
+                : byInvoice
+                  ? 'An invoice each time'
+                  : 'Their card, charged each time'}
               {canBill && canSwitch ? (
                 <button
                   type="button"
@@ -509,13 +577,15 @@ export function PlanPage({
             </span>
           </Row>
           <Row label="Bills on">{billsOnWording(sub)}</Row>
-          <Row label={byInvoice ? 'Next invoice' : 'Next charge'}>
+          <Row
+            label={movedIn ? `Next bill in ${movedIn}` : byInvoice ? 'Next invoice' : 'Next charge'}
+          >
             {sub.status === 'paused'
               ? 'Nothing while it is paused'
               : sub.status === 'cancelled'
                 ? 'Nothing — it has ended'
                 : (onDay(sub.nextBillingOn, timeZone) ??
-                  (byInvoice ? 'Not set' : 'When the provider sets it'))}
+                  (movedIn ? 'Not known' : byInvoice ? 'Not set' : 'When the provider sets it'))}
           </Row>
           <Row label="Paid into">
             {account ? (
@@ -702,9 +772,11 @@ export function PlanPage({
         >
           <div className="mt-4 text-[13px] text-text-2" data-testid="plan-cancel-dialog">
             <p>
-              {sub.status === 'unmanaged'
-                ? `This plan is billing at ${providerName(sub.provider)} with an account that is disconnected, so cancelling here only closes the record. Cancel it at ${providerName(sub.provider)} as well, or nobody stops the charges.`
-                : `${sub.person.fullName} keeps the visits they have already paid for.`}
+              {movedIn
+                ? `Nothing here bills this plan, so cancelling only closes the record. ${movedIn} keeps billing ${sub.person.fullName.split(' ')[0]} until it’s stopped there.`
+                : sub.status === 'unmanaged'
+                  ? `This plan is billing at ${providerName(sub.provider)} with an account that is disconnected, so cancelling here only closes the record. Cancel it at ${providerName(sub.provider)} as well, or nobody stops the charges.`
+                  : `${sub.person.fullName} keeps the visits they have already paid for.`}
             </p>
           </div>
           <div className="mt-5 flex justify-end gap-2">
@@ -723,6 +795,16 @@ export function PlanPage({
           </div>
         </DialogContent>
       </Dialog>
+
+      {movedIn ? (
+        <SwitchOverDialog
+          open={switchingOver}
+          onOpenChange={setSwitchingOver}
+          workspaceId={workspaceId}
+          subscription={sub}
+          timeZone={timeZone}
+        />
+      ) : null}
 
       <SwitchHowTheyPayDialog
         open={switching}
