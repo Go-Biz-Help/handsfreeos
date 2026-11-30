@@ -131,7 +131,7 @@ It's native code, so it ships in a store build, never an over-the-air update. Wi
    `npx --yes eas-cli@latest credentials --platform ios`. Pick the production profile, and let it set up each target.
 2. **Prebuild adds the target.** `@bacons/apple-targets` writes it into the Xcode project and adds it to
    `extra.eas.build.experimental.ios.appExtensions`, so EAS signs it too. `ios.appleTeamId` in `app.json` must stay.
-3. **Raise `version` to 1.0.1** in `app.json` in the same release.
+3. **Raise `version` to 1.0.1** in `app.json` in the same release (done in the PR that brought the keyboard, #805).
 4. **Before App Review,** install the TestFlight build and check, on a real iPhone: the keyboard appears in Settings,
    Full Access turns on, the templates and links show, a first name is asked for, and the globe and delete work.
    On Android, check the same from an internal testing build.
