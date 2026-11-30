@@ -261,6 +261,9 @@ describe('registry', () => {
       // "Let Ava read this mail": the switch on a person's own address, theirs alone to flip.
       'email_address.set_ai_reads',
       'email_address.update',
+      // Each person's own email signature (29 Nov 2026).
+      'email_signature.save',
+      'email_team_signature.save',
       // The business email step: onboarding's "Your business email", and Home's card.
       'email_setup.save',
       'email_domain.send_steps',
@@ -1124,6 +1127,7 @@ describe('registry', () => {
       'email.unmatched_list',
       'email_sender_rule.list',
       'email.compose_options',
+      'email_signature.get',
       'assistant_thread.list',
       'assistant_thread.get',
       'assistant_routine.list',

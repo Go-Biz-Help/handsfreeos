@@ -1,7 +1,7 @@
 import { and, desc, eq, isNotNull, ne } from 'drizzle-orm';
 import { mailboxConnections, messages } from '@hfos/db/schema';
 import { campaignBlocksFor } from '../email/campaign-blocks';
-import { renderEmailHtml } from '../email/render';
+import { emailParts } from '../email/render';
 import { emailBrandFor } from '../look/public';
 import type { EmailAttachment } from '../email/transport';
 import type { HandlerContext } from '../handlers/types';
@@ -60,18 +60,20 @@ export async function sendThroughMailbox(
       content: await ctx.store.download(media.bucket, media.objectPath),
     });
   try {
+    // Its words with the business's look, and the signature its person kept on it.
+    const parts = emailParts(
+      m,
+      await emailBrandFor(ctx.tx, ctx.storageUrl, m),
+      await campaignBlocksFor(ctx.tx, ctx.storageUrl, m),
+    );
     const tokens = await freshTokens(ctx, scope, box, provider);
     const sent = await provider.send(tokens.accessToken, {
       from: { address: box.accountEmail, name: box.displayName },
       to: m.toAddresses,
       cc: m.ccAddresses,
       subject: m.subject ?? '',
-      text: m.bodyText ?? '',
-      html: renderEmailHtml(
-        m.bodyText ?? '',
-        await emailBrandFor(ctx.tx, ctx.storageUrl, m),
-        await campaignBlocksFor(ctx.tx, ctx.storageUrl, m),
-      ),
+      text: parts.text,
+      html: parts.html,
       messageIdHeader: m.messageIdHeader ?? `<${m.id}@${ctx.email.mailDomain}>`,
       inReplyTo: m.inReplyToHeader,
       references: m.referencesHeaders,

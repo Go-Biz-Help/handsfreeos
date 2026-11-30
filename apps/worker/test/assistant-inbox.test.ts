@@ -11,6 +11,7 @@ import {
   aiTeammateCreate,
   aiTeammateSetStatus,
   assistantToolByName,
+  emailTeamSignatureSave,
   executeCommand,
   formatClock,
   localMinutes,
@@ -558,6 +559,31 @@ describe('texting and emailing', () => {
     await expect(prepare('send_email', { ...args, from: 'nobody@else.test' })).rejects.toThrow(
       'This email can’t go from nobody@else.test.',
     );
+  });
+
+  it('says on the card a team address’s signature goes on, and keeps it with the email', async () => {
+    const { id: office } = await one<{ id: string }>(
+      sql`select id from app.email_addresses where workspace_id = ${workspaceId} and is_default`,
+    );
+    await run(
+      emailTeamSignatureSave,
+      { workspaceId, emailAddressId: office, text: 'Park Plumbing', html: '' },
+      dale,
+    );
+    const args = { personId: dana, subject: 'Your visit', body: 'See you Tuesday.' };
+    expect(field((await prepare('send_email', args)).card, 'Signature')).toBe(
+      'The team’s, at the bottom',
+    );
+    expect(
+      field((await prepare('send_email', { ...args, signature: false })).card, 'Signature'),
+    ).toBe('Left off this one');
+    await commit('send_email', args);
+    const sent = await one<{ signature: unknown }>(
+      sql`select m.signature from app.messages m join app.conversations c on c.id = m.conversation_id
+          where c.person_id = ${dana} and m.channel = 'email' and m.direction = 'outbound'
+          order by m.created_at desc limit 1`,
+    );
+    expect(sent.signature).toEqual({ text: 'Park Plumbing', html: null });
   });
 
   it('says on the card where a link button goes and which number a call button rings', async () => {

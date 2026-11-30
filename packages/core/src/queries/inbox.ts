@@ -1030,6 +1030,8 @@ type ThreadRow = {
   social: ThreadItem['social'];
   edited_at: Date | null;
   unsent_at: Date | null;
+  /** Email a person wrote (20261027038000): the signature it went with. */
+  signature: { text?: string; html?: string | null } | null;
   sort_key: string;
 };
 
@@ -1047,6 +1049,7 @@ const messageBranch = (workspaceId: string) => sql`
     case when m.status = 'queued' and m.error_code = ${SCHEDULED_TEXT} then m.occurred_at end as scheduled_for,
     m.transport::text as transport, m.read_at, m.rich, m.button_reply,
     case when m.channel in ('messenger', 'instagram') then m.social end as social, m.edited_at, m.unsent_at,
+    m.signature,
     ${SORT_KEY(sql`m.occurred_at`)} as sort_key
   from app.messages m left join app.users su on su.id = m.sent_by
   left join app.mailbox_connections mc on mc.id = m.mailbox_connection_id
@@ -1104,6 +1107,7 @@ function threadItem(r: ThreadRow, lines?: ReadonlyMap<string, string>): ThreadIt
     social: r.social ?? null,
     editedAt: iso(r.edited_at),
     unsentAt: iso(r.unsent_at),
+    signature: r.signature?.text?.trim() ? { text: r.signature.text.trim() } : null,
   };
 }
 
@@ -1197,6 +1201,7 @@ export const conversationThread = defineQuery({
               null::uuid, null::text, null::uuid, null::text, null::uuid, false, null::timestamptz,
               null::text, null::timestamptz, null::jsonb, null::jsonb,
               null::jsonb, null::timestamptz, null::timestamptz,
+              null::jsonb,
               ${SORT_KEY(sql`c.started_at`)}
             from app.calls c
             left join app.users pu on pu.id = c.placed_by
