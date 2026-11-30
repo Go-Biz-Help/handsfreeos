@@ -5643,7 +5643,7 @@
       "gap": "Eleven items were only partly covered for one reason: the Assistant got each file’s id (a listing photo, a walkthrough or inspection photo, a field note’s recording, a document, a contract’s PDF, an export) but had no way to open it, so “send me the inspection report” or “show me the cover photo” ended in “open it on the deal”.",
       "fix": "open_file (core, tools-files-out.ts): one of the business’s files by id, read as the person (a file on a deal they aren’t on, one in the Deleted bin or another business’s never answers), with the screens’ own five-minute link, shown for a picture, recording or PDF and saved under its name otherwise.",
       "status": "fixed",
-      "pr": null
+      "pr": 826
     },
     {
       "id": "re-18",
@@ -5653,7 +5653,7 @@
       "gap": "Both are pages the browser prints. The sign-in sheet is a QR code with the street and when under it, which make_qr_code could only half draw (it had no lines of its own); the offer summary is term lines with a heading, which make_file can write as a PDF but no item said so.",
       "fix": "make_qr_code takes up to 3 lines under the code (the street, the day and time); the Offer summary’s Print is make_file as a PDF.",
       "status": "fixed",
-      "pr": null
+      "pr": 826
     }
   ]
 }
