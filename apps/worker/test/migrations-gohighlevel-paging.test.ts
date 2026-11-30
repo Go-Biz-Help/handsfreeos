@@ -913,6 +913,86 @@ describe('what a GoHighLevel thread is made of', () => {
     expect(bill!.data).toMatchObject({ planRef: 'sch_1' });
   });
 
+  it('keeps a schedule on the last day of the month counting from the 31st', () => {
+    const [plan] = adapter.normalize(
+      {
+        objectType: 'invoice_schedule',
+        objectId: 'sch_2',
+        payload: {
+          _id: 'sch_2',
+          name: 'Month-end retainer',
+          status: 'active',
+          liveMode: true,
+          schedule: {
+            rrule: {
+              intervalType: 'monthly',
+              interval: 1,
+              startDate: '2026-02-10',
+              dayOfMonth: -1,
+            },
+          },
+          total: 500,
+        },
+      },
+      context,
+    );
+    // February has no 31st, so it counts from the January one: still the last day, every month.
+    expect(plan!.data).toMatchObject({ cycleAnchorOn: '2026-01-31' });
+  });
+
+  it('stops a switched-over recurring invoice there only when the sign-in may, and never a card plan', async () => {
+    const asked: { url: URL; method: string; body: unknown }[] = [];
+    let answer = 200;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL, init?: RequestInit) => {
+        asked.push({
+          url: new URL(String(input)),
+          method: init?.method ?? 'GET',
+          body: init?.body ? JSON.parse(String(init.body)) : null,
+        });
+        return new Response('{}', { status: answer });
+      }),
+    );
+    const bill = {
+      objectType: 'invoice_schedule',
+      objectId: 'sch_1',
+      planName: 'Diamond SEO',
+      customerName: 'Crystle',
+    };
+    expect(await adapter.stopRepeatBill!(connection, scope, bill)).toEqual({ stopped: true });
+    expect(asked[0]).toMatchObject({
+      method: 'POST',
+      body: { altId: 'loc_1', altType: 'location' },
+    });
+    expect(asked[0]!.url.pathname).toBe('/invoices/schedule/sch_1/cancel');
+    // A token not allowed to write them is refused there, and that is the answer.
+    answer = 401;
+    expect(await adapter.stopRepeatBill!(connection, scope, bill)).toEqual({
+      stopped: false,
+      reason: 'not_allowed',
+    });
+    // A sign-in that says what it was granted, without the write, isn't even asked.
+    const reader = {
+      ...connection,
+      authKind: 'oauth' as const,
+      scopes: ['invoices/schedule.readonly'],
+    };
+    expect(await adapter.stopRepeatBill!(reader, scope, bill)).toEqual({
+      stopped: false,
+      reason: 'not_allowed',
+    });
+    // HighLevel's API can't cancel a payment plan.
+    const card = { ...bill, objectType: 'subscription', objectId: 'sub_1' };
+    expect(await adapter.stopRepeatBill!(connection, scope, card)).toEqual({
+      stopped: false,
+      reason: 'cannot',
+    });
+    expect(asked).toHaveLength(2);
+    expect(adapter.repeatBillStopSteps!(card)).toContain('Payments → Subscriptions');
+    expect(adapter.repeatBillStopSteps!(bill)).toContain('“Diamond SEO” for Crystle');
+  });
+
   it('keeps a note as it was typed, a missed call as no time at all, and a product as its words', () => {
     const [note] = adapter.normalize(
       {

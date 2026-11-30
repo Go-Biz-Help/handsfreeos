@@ -658,6 +658,9 @@ describe('registry', () => {
       'subscription.cancel',
       'subscription.record_cycle',
       'subscription.bill_cycle',
+      'subscription.switch_over',
+      'subscription.record_old_bill',
+      'subscription.mark_old_bill_stopped',
       // M16: what a business pays HandsFreeOS, and how far along the rollout it is.
       'wallet.set_auto_topup',
       'wallet.set_ai_limit',

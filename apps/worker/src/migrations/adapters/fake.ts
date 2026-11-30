@@ -42,6 +42,10 @@ export interface FakeSource {
   readonly calls: { category: string; scope: string; cursor: unknown }[];
   /** Take a category away from the sign-in, to prove a permission gap never shows as an empty account. */
   denyScope(scope: string): void;
+  /** Every repeat bill it was asked to stop, and whether it was let (repeat bills, part 3). */
+  readonly stops: { objectType: string; objectId: string; scope: string; stopped: boolean }[];
+  /** Let the sign-in stop repeat bills, as one with `invoices/schedule.write` can. Off at the start. */
+  allowStops(on: boolean): void;
   reset(): void;
 }
 
@@ -1105,6 +1109,8 @@ const SCOPE_NAMES: Record<string, readonly string[]> = {
 
 export function createFakeSourceAdapter(): FakeSource {
   const calls: { category: string; scope: string; cursor: unknown }[] = [];
+  const stops: FakeSource['stops'] = [];
+  let stopsAllowed = false;
   // Companies are out of reach from the start, on purpose: every run of the stand-in then has one category
   // the sign-in was not allowed to read, so "we were not allowed to look" is exercised rather than assumed.
   // Custom fields are the other half of the pair — readable, and with nowhere here to put them.
@@ -1334,6 +1340,25 @@ export function createFakeSourceAdapter(): FakeSource {
           }
         : null;
     },
+
+    /** Like HighLevel's: a recurring invoice can be stopped when the sign-in may write them; a card plan never. */
+    async stopRepeatBill(_connection, scope, bill) {
+      const stopped = bill.objectType === 'invoice_schedule' && stopsAllowed;
+      stops.push({
+        objectType: bill.objectType,
+        objectId: bill.objectId,
+        scope: scope.externalScopeId,
+        stopped,
+      });
+      if (stopped) return { stopped: true };
+      return {
+        stopped: false,
+        reason: bill.objectType === 'invoice_schedule' ? 'not_allowed' : 'cannot',
+      };
+    },
+
+    repeatBillStopSteps: (bill) =>
+      `In the stand-in agency, open Payments, find “${bill.planName}” and cancel it.`,
 
     normalize(record, context: MappingContext): readonly CanonicalEnvelope[] {
       const p = record.payload;
@@ -2118,8 +2143,14 @@ export function createFakeSourceAdapter(): FakeSource {
     adapter,
     calls,
     denyScope: (s) => denied.add(s),
+    stops,
+    allowStops: (on) => {
+      stopsAllowed = on;
+    },
     reset: () => {
       calls.length = 0;
+      stops.length = 0;
+      stopsAllowed = false;
       denied.clear();
       denied.add('companies.readonly');
     },

@@ -26,6 +26,7 @@ import type { SiteHost } from './hosting';
 import type { Opinly } from './opinly';
 import type { PracticeKit } from './practice/kit';
 import type { PictureMaker } from './pictures';
+import type { MigrationAdapters } from './migrations/adapters/registry';
 import type { TelephonyProvider } from './telephony/provider';
 import type { DriveTimer } from './geo/driving';
 import type { PlaceFinder } from './geo/places';
@@ -99,6 +100,12 @@ export interface WorkerServices {
    */
   readonly pictures?: PictureMaker | null;
   readonly sealer: Sealer;
+  /**
+   * The CRMs businesses moved here from (M11), for the one job that asks one of them to change something: stopping a
+   * repeat bill once it is switched over here (migrations/stop-old-bill.ts). Absent, that job gives the person the
+   * steps to stop it by hand.
+   */
+  readonly migrationAdapters?: MigrationAdapters | null;
   /** Tests and local demos shorten the reply reminder; production uses each workspace's setting. */
   readonly reminderOverrideMs: number | null;
   /** How often to ask the carrier about a registration under review. */

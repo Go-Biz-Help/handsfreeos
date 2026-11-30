@@ -495,6 +495,11 @@ export const CanonicalSubscription = z.object({
   externalId: z.string().max(200).nullish(),
   /** How they paid there: their card, charged each time, or an invoice sent each time with its pay link. */
   collection: z.enum(['card', 'invoice']).default('card'),
+  /**
+   * The day its bills count from, when the source says one: each falls on it plus whole cycles, so a schedule on
+   * the 31st keeps the 31st once it is switched over here (a short month bills on its last day).
+   */
+  cycleAnchorOn: z.string().max(10).nullish(),
   /** Whether sales tax was added on top over there, and at what rate (825 is 8.25%). */
   taxable: z.boolean().nullish(),
   taxRateBp: z.number().int().min(0).max(10_000).nullish(),

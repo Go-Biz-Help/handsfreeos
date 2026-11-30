@@ -130,6 +130,21 @@ test('migrations: connect, look, map two sub-accounts into one business, choose,
   expect(new Date(austinDave!.createdAt).getUTCFullYear()).toBeLessThan(2024);
 
   /**
+   * The repeat bills it brought, not started (recurring billing plan, part 3): Austin's recurring invoice is on the
+   * finished card to switch over. Switched, it bills here, and the stand-in sign-in may only read, so the steps to
+   * stop it there come up until somebody says it's done.
+   */
+  const bills = page.getByTestId('repeat-bills');
+  await expect(bills).toContainText('Repeat bills from GoHighLevel');
+  const tuneUp = bills.getByTestId('repeat-bill').filter({ hasText: 'Monthly tune-up' });
+  await tuneUp.getByTestId('repeat-bill-switch').click();
+  await expect(page.getByTestId('switch-over-invoice')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('switch-over-confirm').click();
+  await expect(tuneUp).toContainText('Billing here');
+  await tuneUp.getByTestId('old-bill-done').click({ timeout: 60_000 });
+  await expect(tuneUp.getByTestId('old-bill-stopped')).toBeVisible();
+
+  /**
    * The one the import would not guess about. Chris Doyle's email is Maria's and his phone is Dave's, so he
    * is two different people at once and no rule may pick. He is not here yet, and the screen says so with
    * somewhere to answer: until 0091 the count was a sentence with no buttons under it, so the question was
