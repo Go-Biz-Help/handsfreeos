@@ -15,6 +15,8 @@ import { executeCommand, executeQuery } from '../src/kernel/execute';
 import type { HumanActor, RequestMeta } from '../src/kernel/types';
 import {
   calendarCreate,
+  callRingsGet,
+  callRingsSet,
   estimateCreate,
   estimateMarkAccepted,
   estimateSend,
@@ -28,6 +30,7 @@ import {
   organizationCreate,
   personCreate,
   personList,
+  phoneSetupStatus,
   platformViewAsCurrent,
   platformViewAsEnd,
   platformViewAsStart,
@@ -398,6 +401,62 @@ describe('the founder', () => {
           from app.calendars c where c.id = ${theirs.output.calendarId}`,
     );
     expect(own).toEqual({ owner_user_id: owner.id, first: owner.id });
+  });
+
+  it('sees where calls ring for the business’s owner, and changes it for them', async () => {
+    // The founder's own confirmed cell rings nothing in a business they're not in, so it isn't what they see.
+    await admin().execute(
+      sql`insert into app.user_phones (user_id, e164) values (${founder.id}, '+12565550177')`,
+    );
+    await admin().execute(
+      sql`update app.user_phones set verified_at = now() where user_id = ${founder.id}`,
+    );
+    const box = await executeQuery(api(), callRingsGet, { workspaceId }, human(founder), meta());
+    expect(box).toMatchObject({
+      person: { userId: owner.id, yours: false },
+      rings: { computer: true, cell: false },
+      picked: false,
+      cell: null,
+    });
+    // The owner's cell is theirs to add and confirm.
+    await expect(
+      executeCommand(api(), callRingsSet, { workspaceId, cell: true }, human(founder), meta()),
+    ).rejects.toMatchObject({ rule: 'cell_not_confirmed' });
+    const { output } = await executeCommand(
+      api(),
+      callRingsSet,
+      { workspaceId, computer: false },
+      human(founder),
+      meta(),
+    );
+    expect(output).toEqual({ rings: { computer: false, cell: false }, changed: true });
+    const [saved] = await admin().execute<{ theirs: unknown; mine: unknown }>(
+      sql`select (select settings -> 'calls' -> ${workspaceId}::text from app.users where id = ${owner.id}) as theirs,
+                 (select settings -> 'calls' from app.users where id = ${founder.id}) as mine`,
+    );
+    expect(saved).toEqual({ theirs: { computer: false, cell: false }, mine: null });
+    // The owner sees it as their own pick.
+    const theirs = await executeQuery(api(), callRingsGet, { workspaceId }, human(owner), meta());
+    expect(theirs).toMatchObject({
+      person: { userId: owner.id, yours: true },
+      rings: { computer: false, cell: false },
+      picked: true,
+    });
+    // The number's What rings: the owner is "you" there, and the founder isn't listed.
+    const status = await executeQuery(
+      api(),
+      phoneSetupStatus,
+      { workspaceId },
+      human(founder),
+      meta(),
+    );
+    expect(status.team.map((t) => t.userId)).toEqual([owner.id]);
+    // Recorded under the founder's name, about the owner.
+    const [changed] = await admin().execute<{ n: number }>(
+      sql`select count(*)::int as n from app.events
+          where event_type = 'call_rings.changed' and entity_id = ${owner.id} and actor_id = ${founder.id}`,
+    );
+    expect(changed?.n).toBe(1);
   });
 
   it('is not on its team, and holds nothing in it', async () => {

@@ -29,7 +29,7 @@ export async function loadTexting(
     guided,
     brandedOrigin,
     origin,
-    myCell,
+    callRings,
   ] = await Promise.all([
     getWorkspace(workspaceId),
     api.POST('/v1/queries/phone.setup_status', { body: { workspaceId } }).then(unwrapPage),
@@ -63,8 +63,9 @@ export async function loadTexting(
     // Where the business's simple page is, for a business without a website of its own.
     brandedOriginFor(api, workspaceId),
     requestOrigin(),
-    // Their own cell, for Where calls ring for you at the top. Only for that card, so a failed read leaves it out.
-    api.POST('/v1/queries/user_phone.get', { body: {} }).then(
+    // Where calls ring for them, at the top (for the founder in a customer's business, its owner's), and who is
+    // "you" in the number's team list. Only for that card, so a failed read leaves it out.
+    api.POST('/v1/queries/call_rings.get', { body: { workspaceId } }).then(
       (r) => r.data ?? null,
       () => null,
     ),
@@ -101,10 +102,10 @@ export async function loadTexting(
     status,
     me: { fullName: me.user.fullName, email: me.user.email },
     // Where calls ring for them (call_rings.set), and who they are in the number's team list.
-    rings: {
-      userId: me.user.id,
-      initial: callRingsOf(me.user.settings, workspaceId),
-      cell: myCell?.phone ?? null,
+    rings: callRings ?? {
+      person: { userId: me.user.id, name: me.user.fullName, yours: true },
+      rings: callRingsOf(me.user.settings, workspaceId),
+      cell: null,
     },
     people,
     ports: ports.ports,

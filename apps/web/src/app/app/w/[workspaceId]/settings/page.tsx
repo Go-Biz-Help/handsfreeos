@@ -1,4 +1,4 @@
-import { callRingsOf, can, managesAnAgency, pushSwitchesOf } from '@hfos/core';
+import { can, managesAnAgency, pushSwitchesOf } from '@hfos/core';
 import type { Metadata } from 'next';
 import { DeleteAccount } from '@/components/account/delete-account';
 import { AboutYouSection } from '@/components/settings/about-you-section';
@@ -27,26 +27,32 @@ export default async function SettingsPage({
 }) {
   const { workspaceId } = await params;
   const { api } = await apiServer();
-  const [me, devices, cell, about, deletion, phone, platform, routines] = await Promise.all([
-    getMe(),
-    api.POST('/v1/queries/push_device.list', { body: {} }).then(unwrap),
-    api.POST('/v1/queries/user_phone.get', { body: {} }).then(unwrap),
-    // What they said of themselves for the AI that writes as them: theirs alone.
-    api.POST('/v1/queries/user_about.get', { body: {} }).then(unwrap),
-    api.POST('/v1/queries/account.deletion_check', { body: {} }).then(unwrap),
-    // The business number the cell's calls come from; someone without the inbox has none to show.
-    api
-      .POST('/v1/queries/phone.setup_status', { body: { workspaceId } })
-      .then(unwrap)
-      .catch(() => null),
-    // Whether they answer HandsFreeOS support: only then is New support tickets a row of theirs.
-    getPlatformMe(),
-    // What they asked the Assistant to do on its own here, under Notifications: theirs alone.
-    api
-      .POST('/v1/queries/assistant_routine.list', { body: { workspaceId } })
-      .then(unwrap)
-      .catch(() => ({ items: [] })),
-  ]);
+  const [me, devices, cell, about, deletion, phone, platform, routines, callRings] =
+    await Promise.all([
+      getMe(),
+      api.POST('/v1/queries/push_device.list', { body: {} }).then(unwrap),
+      api.POST('/v1/queries/user_phone.get', { body: {} }).then(unwrap),
+      // What they said of themselves for the AI that writes as them: theirs alone.
+      api.POST('/v1/queries/user_about.get', { body: {} }).then(unwrap),
+      api.POST('/v1/queries/account.deletion_check', { body: {} }).then(unwrap),
+      // The business number the cell's calls come from; someone without the inbox has none to show.
+      api
+        .POST('/v1/queries/phone.setup_status', { body: { workspaceId } })
+        .then(unwrap)
+        .catch(() => null),
+      // Whether they answer HandsFreeOS support: only then is New support tickets a row of theirs.
+      getPlatformMe(),
+      // What they asked the Assistant to do on its own here, under Notifications: theirs alone.
+      api
+        .POST('/v1/queries/assistant_routine.list', { body: { workspaceId } })
+        .then(unwrap)
+        .catch(() => ({ items: [] })),
+      // Where calls ring for them; for the founder in a customer's business, its owner's. None without the inbox.
+      api
+        .POST('/v1/queries/call_rings.get', { body: { workspaceId } })
+        .then(unwrap)
+        .catch(() => null),
+    ]);
   // The business as the shell draws it, not from the person's own list: the founder working in one as its owner
   // (20261013002100) isn't in that list.
   const { current } = await getWorkspaceShell(workspaceId);
@@ -143,13 +149,12 @@ export default async function SettingsPage({
             initial={routines.items}
           />
         </Card>
-        {number && can(current.permissions, 'inbox.use') ? (
+        {number && callRings && can(current.permissions, 'inbox.use') ? (
           <Card className="p-6 max-md:p-5" {...settingAttrs('account.call_rings')}>
             <CallRingsSection
               workspaceId={workspaceId}
               businessName={current.name}
-              initial={callRingsOf(me.user.settings, workspaceId)}
-              cell={cell.phone}
+              box={callRings}
               cellHref="#my-cell"
             />
           </Card>
