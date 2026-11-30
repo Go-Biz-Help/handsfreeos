@@ -297,14 +297,18 @@ export class AnthropicProvider implements AiProvider {
 
 /**
  * Tools, then the fixed instructions, form a prefix the API caches (the same for every conversation with the same
- * tools); a conversation's lasting part is cached after it; the per-question context comes last, uncached.
+ * tools); a conversation's lasting part is cached after it; the per-question context comes last, uncached. With
+ * `cacheHour` both are kept for an hour; the conversation's own marks after them stay at five minutes, which the API
+ * allows only in that order (an hour's entries before five minutes').
  */
 function systemOf(request: AiRequest): Anthropic.TextBlockParam[] {
+  const mark: Anthropic.CacheControlEphemeral = request.cacheHour
+    ? { type: 'ephemeral', ttl: '1h' }
+    : { type: 'ephemeral' };
   const system: Anthropic.TextBlockParam[] = [
-    { type: 'text', text: request.system, cache_control: { type: 'ephemeral' } },
+    { type: 'text', text: request.system, cache_control: mark },
   ];
-  if (request.lasting)
-    system.push({ type: 'text', text: request.lasting, cache_control: { type: 'ephemeral' } });
+  if (request.lasting) system.push({ type: 'text', text: request.lasting, cache_control: mark });
   if (request.context) system.push({ type: 'text', text: request.context });
   return system;
 }
@@ -337,11 +341,14 @@ function firstBlockOf(type: string): AiFirstBlock {
 }
 
 function usageOf(u: Anthropic.Usage): AiUsage {
+  // The hour-long writes are priced apart (twice input, not a quarter more), so they're counted apart too.
+  const hour = u.cache_creation?.ephemeral_1h_input_tokens ?? 0;
   return {
     inputTokens: u.input_tokens,
     outputTokens: u.output_tokens,
     cacheReadTokens: u.cache_read_input_tokens ?? 0,
     cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
+    ...(hour > 0 ? { cacheWriteHourTokens: hour } : {}),
   };
 }
 

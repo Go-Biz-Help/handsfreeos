@@ -513,6 +513,28 @@ export const assistantTools = [
     permission: 'workspace.read',
   }),
 
+  define({
+    name: 'where_is',
+    description:
+      'Where something is in HandsFreeOS and how to do it there, word for word as the screens say it: the whole way from the side menu, what is on the screen top to bottom, its "How to" steps, what you can change there, what the person does themselves, and what HandsFreeOS doesn’t do there. Call it before you name a tab, section or button, give steps, or say HandsFreeOS doesn’t do something. Name the places that could hold it as your instructions list them (several at once), or give their words when you don’t know which place.',
+    input: z.object({
+      places: z
+        .array(text(80))
+        .max(6)
+        .optional()
+        .describe(
+          'Places by name as your instructions list them, like "Calendars", "A customer’s page", "The phone app" or "What customers see"; a setup area’s key in brackets works too, like "territories"',
+        ),
+      words: text(200)
+        .optional()
+        .describe(
+          'What they want to find or do, in their words, when you don’t know which place holds it',
+        ),
+    }),
+    autonomy: 'auto',
+    permission: 'workspace.read',
+  }),
+
   // ---------- setting the business up (confirm) ----------
   define({
     name: 'manage_calendar',

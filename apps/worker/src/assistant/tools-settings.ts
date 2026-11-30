@@ -59,6 +59,7 @@ import {
   screenPlace,
   settingsArea,
   settingsWhere,
+  whereIs,
   whoAnswersChat,
   type AssistantCard,
   type BinItemLike,
@@ -1088,6 +1089,35 @@ export const settingsReadTools: Record<
           : {}),
       },
       ...(card ? { card } : {}),
+    };
+  },
+
+  /**
+   * Where things are, looked up (30 Nov 2026): each place's whole line, word for word what the fixed instructions
+   * used to hold for every question. The same for everyone, so nothing here reads the business.
+   */
+  async where_is(_db, _ctx, args) {
+    const places = Array.isArray(args['places'])
+      ? args['places'].filter((p): p is string => typeof p === 'string')
+      : [];
+    const words = typeof args['words'] === 'string' ? args['words'] : undefined;
+    const found = whereIs({ places, ...(words ? { words } : {}) });
+    if (!found.places.length)
+      return {
+        result: {
+          places: [],
+          note: 'Nothing matched. Name places as your instructions list them, or try other words; if it still isn’t found, say you aren’t sure where it is rather than guessing.',
+        },
+      };
+    return {
+      result: {
+        places: found.places,
+        ...(found.notAPlace.length
+          ? {
+              note: `Not a place by that name: ${found.notAPlace.join(', ')}. The closest place by its words is included; check it is what they meant.`,
+            }
+          : {}),
+      },
     };
   },
 };
