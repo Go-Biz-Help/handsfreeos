@@ -27,6 +27,24 @@ let site: string;
 let domainId: string;
 const domain = `book.bayou-${uniq()}.example`;
 
+/** What the browser is told about reading a customer's page call made from `origin`. */
+const allowed = async (origin: string, method: 'GET' | 'OPTIONS' = 'GET') =>
+  (
+    await app.inject({
+      method,
+      url: '/public/manage/no-such-link',
+      headers: {
+        origin,
+        ...(method === 'OPTIONS'
+          ? {
+              'access-control-request-method': 'POST',
+              'access-control-request-headers': 'content-type',
+            }
+          : {}),
+      },
+    })
+  ).headers['access-control-allow-origin'];
+
 const whose = async (host: string) =>
   (await app.inject({ method: 'GET', url: `/public/site-for-host/${host}` })).json() as {
     site: string | null;
@@ -67,6 +85,8 @@ afterAll(async () => {
 describe('a business’s own domain', () => {
   it('is nobody’s while it waits on DNS', async () => {
     expect(await whose(domain)).toEqual({ site: null });
+    // Its pages can't be served yet, so nothing on it may read ours either.
+    expect(await allowed(`https://${domain}`)).toBeUndefined();
   });
 
   it('names the business once it is proved, verified and has its certificate', async () => {
@@ -84,8 +104,28 @@ describe('a business’s own domain', () => {
     expect(await whose(`${domain}:443`)).toEqual({ site });
   });
 
+  it('lets its customer pages call us from the browser once it works', async () => {
+    // The change-or-cancel page on their name confirms, moves and cancels from the browser: the browser has to
+    // be told it may read the answer, or the page says it couldn't reach the booking service.
+    expect(await allowed(`https://${domain}`)).toBe(`https://${domain}`);
+    expect(await allowed(`https://${domain}`, 'OPTIONS')).toBe(`https://${domain}`);
+    // Our own address is as it was.
+    expect(await allowed('http://localhost:3000')).toBe('http://localhost:3000');
+    // Not over plain http, not on another port, and not the app's own screens.
+    expect(await allowed(`http://${domain}`)).toBeUndefined();
+    expect(await allowed(`https://${domain}:8443`)).toBeUndefined();
+    const app_ = await app.inject({
+      method: 'OPTIONS',
+      url: '/v1/telephony/voice-token',
+      headers: { origin: `https://${domain}`, 'access-control-request-method': 'POST' },
+    });
+    expect(app_.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
   it('is nobody’s for a name we don’t know, or one that isn’t a name', async () => {
     expect(await whose(`nobody-${uniq()}.example`)).toEqual({ site: null });
     expect(await whose('not%20a%20host')).toEqual({ site: null });
+    expect(await allowed(`https://nobody-${uniq()}.example`)).toBeUndefined();
+    expect(await allowed('null')).toBeUndefined();
   });
 });

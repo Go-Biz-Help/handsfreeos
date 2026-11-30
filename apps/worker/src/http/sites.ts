@@ -16,6 +16,44 @@ import type { HttpDeps } from './common';
 
 const HOST = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
+/** A minute in production, like the web proxy's copy; nothing in tests, so a domain going live shows at once. */
+const ORIGIN_TTL_MS = process.env.NODE_ENV === 'production' ? 60_000 : 0;
+/** Origins are whatever a browser sends, so the memory of them is bounded: past this, start again. */
+const ORIGIN_CACHE_MAX = 2_000;
+const originCache = new Map<string, { readonly ok: boolean; readonly at: number }>();
+
+/**
+ * Whether `origin` is a business's own domain that is working (M17), for the CORS rule in http/server.ts.
+ *
+ * Every page a customer opens on `go.lonestarhvac.com` (change-or-cancel, the booking page, a form, an
+ * invoice, the chat window) reads and writes through `/public/…` here from the browser. Without this, the
+ * browser refuses the answer and the page says it couldn't reach us, the moment the domain starts working.
+ * Only `https://` and only a domain `private.site_for_domain` answers for: verified, certificate issued.
+ */
+export async function isBrandedOrigin(
+  deps: Pick<HttpDeps, 'httpDb'>,
+  origin: string,
+): Promise<boolean> {
+  const hit = originCache.get(origin);
+  if (hit && Date.now() - hit.at < ORIGIN_TTL_MS) return hit.ok;
+  let host: string;
+  try {
+    const url = new URL(origin);
+    if (url.protocol !== 'https:' || url.port || `${url.protocol}//${url.host}` !== origin)
+      return false;
+    host = url.hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (!HOST.test(host) || host.length > 253) return false;
+  const [found] = await asWorker(deps.httpDb, {}, (tx) =>
+    rows<{ site_slug: string }>(tx, sql`select site_slug from private.site_for_domain(${host})`),
+  );
+  if (originCache.size >= ORIGIN_CACHE_MAX) originCache.clear();
+  originCache.set(origin, { ok: Boolean(found), at: Date.now() });
+  return Boolean(found);
+}
+
 export async function registerSiteRoutes(app: FastifyInstance, deps: HttpDeps): Promise<void> {
   await app.register(async (pub) => {
     await pub.register(rateLimit, { global: false });
