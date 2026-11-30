@@ -55,7 +55,7 @@
     "apps/web/src/components/money/payments-list.tsx": "842d1f153a67",
     "apps/web/src/components/money/person-picker.tsx": "0e44e715d4c1",
     "apps/web/src/components/money/plan-editor.tsx": "aa7bbeebe0db",
-    "apps/web/src/components/money/plan-page.tsx": "7b9351c18b31",
+    "apps/web/src/components/money/plan-page.tsx": "e5ac266a94b6",
     "apps/web/src/components/money/plan-start.tsx": "e3603bcee2b6",
     "apps/web/src/components/money/plan-visits.tsx": "cca43a62ad16",
     "apps/web/src/components/money/plans-list.tsx": "69bbce72216d",
@@ -757,6 +757,13 @@
       "file": "apps/web/src/components/money/plan-page.tsx:432",
       "covered": "yes",
       "by": "get_customer_link kind plan"
+    },
+    {
+      "path": "Money → a plan → Brought from {system}, not started here: how they paid there and how often, nothing billed here, start a new plan and stop it there",
+      "kind": "see",
+      "file": "apps/web/src/components/money/plan-page.tsx:472",
+      "covered": "yes",
+      "by": "list_plans status ‘Brought from {system}, not started here’, howTheyPay, chargedBy ‘{system}, not HandsFreeOS’, nextBilling"
     },
     {
       "path": "Money → a plan → still billing at the provider: account disconnected, its error, the two ways out",

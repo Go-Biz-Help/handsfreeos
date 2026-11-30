@@ -115,6 +115,26 @@ export function dependencyReason(category: string, requiredBy: readonly string[]
   return `${list} need their ${self}, so ${self} were added to this migration.`;
 }
 
+/**
+ * The ticks after one box changes. Ticking a category ticks what comes with it as well (catalog.ts `comesWith`),
+ * where the source has any to bring: ticking Invoices ticks Payment plans and Recurring invoices, so a business
+ * that wants its invoices also keeps the repeat bills that made them. Each stays free to untick, and unticking a
+ * category unticks only itself.
+ */
+export function pickCategory(
+  picked: Readonly<Record<string, boolean>>,
+  category: string,
+  value: boolean,
+  /** Whether the source has this one to bring: shown, importable and readable. */
+  bringable: (category: string) => boolean,
+): Record<string, boolean> {
+  const next: Record<string, boolean> = { ...picked, [category]: value };
+  if (value)
+    for (const along of migrationCategory(category)?.comesWith ?? [])
+      if (bringable(along)) next[along] = true;
+  return next;
+}
+
 /** Whether a category can run yet: everything it must have is finished. */
 export function readyToRun(category: string, finished: ReadonlySet<string>): boolean {
   const cat = migrationCategory(category);
