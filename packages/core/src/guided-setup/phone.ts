@@ -520,7 +520,7 @@ const phoneNames = (phones: readonly { readonly label: string; readonly enabled:
 /**
  * What rings, in one line and the line under it: "Bella’s cell and HandsFreeOS on a computer". Given the team, each
  * with their own pick (call_rings.set): "Your team, each where they picked · 1 other phone", then "You: computer and
- * cell. Blake: cell. Front desk."
+ * cell. Blake: cell. Front desk is (256) 555-0100. It shows the customer’s number."
  */
 export function phoneRingSummary(
   phones: readonly { readonly label: string; readonly number: string; readonly enabled: boolean }[],
@@ -529,19 +529,25 @@ export function phoneRingSummary(
 ): { readonly value: string; readonly sub: string } {
   const ringing = phones.filter((p) => p.enabled);
   const names = phoneNames(phones);
-  if (people?.team.length) {
-    const T = CALL_RINGS_WORDS.team;
-    return {
-      value: ringing.length ? `${T.summary} · ${T.otherPhones(ringing.length)}` : T.summary,
-      sub: [
-        teamRingsLine(people.team, people.me),
-        ...names.map((n) => `${n.charAt(0).toUpperCase()}${n.slice(1)}.`),
-      ].join(' '),
-    };
-  }
   const shows = callerId === 'business' ? 'your business number' : 'the customer’s number';
   const first = ringing[0];
   const off = phones.length - ringing.length;
+  if (people?.team.length) {
+    const T = CALL_RINGS_WORDS.team;
+    // The team's picks, then the number's other phones as before: which ring, and what they show.
+    const others =
+      ringing.length === 0
+        ? off > 0
+          ? `${off === 1 ? 'Your other phone is' : `Your ${off} other phones are`} switched off.`
+          : ''
+        : ringing.length === 1 && first
+          ? `${first.label.trim() || 'That phone'} is ${first.number.trim()}. It shows ${shows}.`
+          : `${listOf(names)} ring too. Those phones show ${shows}.`;
+    return {
+      value: ringing.length ? `${T.summary} · ${T.otherPhones(ringing.length)}` : T.summary,
+      sub: [teamRingsLine(people.team, people.me), others].filter(Boolean).join(' '),
+    };
+  }
   return {
     value:
       ringing.length === 0

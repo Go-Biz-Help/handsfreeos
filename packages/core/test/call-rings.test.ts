@@ -114,7 +114,17 @@ describe('the pick', () => {
       ),
     ).toEqual({
       value: 'Your team, each where they picked · 1 other phone',
-      sub: 'You: computer. Blake: cell. Front desk.',
+      sub: 'You: computer. Blake: cell. Front desk is (256) 555-0100. It shows the customer’s number.',
+    });
+    expect(
+      phoneRingSummary(
+        [{ label: 'Front desk', number: '(256) 555-0100', enabled: false }],
+        'business',
+        { team: people, me: 'u1' },
+      ),
+    ).toEqual({
+      value: 'Your team, each where they picked',
+      sub: 'You: computer. Blake: cell. Your other phone is switched off.',
     });
     expect(phoneRingSummary([], 'customer', { team: people, me: null }).value).toBe(
       'Your team, each where they picked',
