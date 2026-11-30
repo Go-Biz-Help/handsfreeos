@@ -1703,13 +1703,12 @@ export const assistantTools = [
       answersQuestions: z.boolean().optional(),
       booksVisits: z.boolean().optional(),
       bookableCalendarIds: z.array(uuid).max(20).optional(),
-      followsUp: z.boolean().optional(),
-      followUpMonths: z
-        .int()
-        .min(0)
-        .max(12)
+      followsUp: z
+        .boolean()
         .optional()
-        .describe('After its follow-ups over the first month, one a month for this many months'),
+        .describe(
+          'Its Follow up switch. When each follow-up goes, and the repeats after them, is update_automations',
+        ),
       hoursMode: z
         .enum(['always', 'after_hours', 'custom'])
         .optional()

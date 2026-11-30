@@ -4,10 +4,23 @@
  * renewals refused one, and the library then dropped the sign-in part way through setting up ("Sign in to continue.",
  * 10 Nov 2026). A renewed sign-in was issued a moment ago, so its issue time tells how far the clock is off, and the
  * apps judge the sign-in's time left by the server's clock instead.
+ *
+ * The library's own renewal timer judged by the computer's clock too: on a Windows computer an hour fast it renewed
+ * twice every 30 seconds, and the live connection's token check every 25 seconds renewed once more, about 6 a minute
+ * all day (30 Nov 2026). In the web app that timer is off and the live connection asks for its token here as well.
  */
 
 /** How long before a sign-in runs out (by the server's clock) the apps renew it. */
 export const SIGN_IN_RENEW_BEFORE_MS = 60_000;
+
+/**
+ * How long before a sign-in runs out (by the server's clock) an open page renews it on its own, without waiting for a
+ * request. Checked every 30 seconds, so it's renewed before a request would have to.
+ */
+export const SIGN_IN_RENEW_AHEAD_MS = 2 * 60_000;
+
+/** How often an open page checks its sign-in's time left. */
+export const SIGN_IN_CHECK_EVERY_MS = 30_000;
 
 /** A clock off by less than this isn't worth a word: a renewal's own trip takes a second or two. */
 export const CLOCK_OFF_SAY_FROM_MS = 2 * 60_000;

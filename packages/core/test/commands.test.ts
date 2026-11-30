@@ -1080,6 +1080,7 @@ describe('registry', () => {
       'notification.list',
       'extension_sign_in.pending',
       'user_phone.get',
+      'call_rings.get',
       'user_about.get',
       'workspace.get',
       'workspace.members',

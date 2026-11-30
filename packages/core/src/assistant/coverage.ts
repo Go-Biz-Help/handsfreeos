@@ -329,7 +329,7 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   'phone_number.set_recording_notice': {},
   'call_rings.set': {
     about:
-      'Only ever for the person asking, never someone else: each person picks where calls ring for them. Their cell must be confirmed first (My cell phone); if it isn’t, say so rather than trying.',
+      'Only ever for the person asking, never someone else: each person picks where calls ring for them. The one exception is the founder working in a customer’s business as its owner: it changes that business owner’s picks, as their Where calls ring for you box does (get_settings my_account says whose). The cell must be confirmed first (My cell phone); if it isn’t, say so rather than trying.',
   },
   // The guided phone setup's last screen, and each Change on the number's card (22 Nov 2026).
   'phone_setup.save': {

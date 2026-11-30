@@ -103,7 +103,8 @@ const NOT_SEARCHABLE: Readonly<Record<string, string>> = {
   'automations/panels.tsx: What it looks for':
     'The two kinds Unanswered-message alert covers; its row is found by name',
   'automations/panels.tsx: When they go': 'Follow-ups after silence’s steps; its row is found',
-  'automations/panels.tsx: Then once a month for': 'A step of Follow-ups after silence',
+  'automations/panels.tsx: Then repeat':
+    'The repeats of Follow-ups after silence; its row is found',
   'automations/panels.tsx: Ask them to reply C':
     'The switch inside Reply C to confirm, which is found',
   'automations/panels.tsx: When it shows': 'A heading several Adjust sheets share',

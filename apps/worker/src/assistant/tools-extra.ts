@@ -35,6 +35,8 @@ import {
   effectiveMapping,
   entryKeys,
   followUpLadderWords,
+  followUpRepeatWords,
+  followUpScheduleMinutes,
   formatClock,
   GET_HELP_WORDS,
   guessStageRole,
@@ -64,6 +66,7 @@ import {
   reengageOn,
   renameGroup,
   sameMenu,
+  sortFollowUpLadder,
   storedMenu,
   STAGE_ROLE_LABELS,
   SUGGESTED_MENU,
@@ -77,6 +80,7 @@ import {
   type AutomationId,
   type AutomationPatch,
   type AutomationSettings,
+  type FollowUpRepeat,
   type FollowUpStep,
   type IdeaStatus,
   type LineCheckCents,
@@ -834,7 +838,9 @@ async function listAutomations(db: Db, ctx: ToolContext, args: Args): Promise<To
         ? {
             times: followUpLadderWords(state.teammate.config.followUp.ladder),
             ladder: state.teammate.config.followUp.ladder,
-            thenMonthlyForMonths: state.teammate.config.followUp.monthlyForMonths,
+            thenRepeats: repeatsWords(state.teammate.config.followUp.repeats),
+            repeats: state.teammate.config.followUp.repeats,
+            inAll: followUpScheduleMinutes(state.teammate.config.followUp).length,
           }
         : null,
       intakeForm: a.intake.formId
@@ -902,7 +908,8 @@ interface AutomationPlan {
   readonly followUpNote: string | null;
 }
 
-const monthsWords = (n: number) => (n === 0 ? 'none' : `${n} month${n === 1 ? '' : 's'}`);
+const repeatsWords = (list: readonly FollowUpRepeat[]) =>
+  list.length ? list.map(followUpRepeatWords).join(', then ') : 'none';
 
 const VOICEMAIL_WORDS: Record<string, string> = {
   text: 'Hang up and send a text instead',
@@ -1031,25 +1038,34 @@ function planAutomations(state: AutomationState, args: Args): AutomationPlan {
 
   // When each follow-up after silence goes: the AI teammate's, saved with its settings as the Adjust panel does.
   let followUpNote: string | null = null;
-  const ladder = list<FollowUpStep>(args['followUpTimes']);
-  const monthly = num(args['followUpMonthlyForMonths']);
+  // Kept soonest first, as the screen sorts them, whatever order they came in.
+  const typed = list<FollowUpStep>(args['followUpTimes']);
+  const ladder = typed ? sortFollowUpLadder(typed) : undefined;
+  const repeats = list<FollowUpRepeat>(args['followUpRepeats']);
   const followUps = automationDef('follow_ups_after_silence');
-  if ((ladder || monthly !== undefined) && !at.teammate)
+  if ((ladder || repeats) && !at.teammate)
     blocked.push(
       `When ${followUps.label.toLowerCase()} go is the AI teammate’s, and there isn’t one yet. Set one up under AI teammate first.`,
     );
-  else if ((ladder || monthly !== undefined) && !state.canManageTeammate)
+  else if ((ladder || repeats) && !state.canManageTeammate)
     blocked.push(
       `When ${followUps.label.toLowerCase()} go is the AI teammate’s: only people who can run the AI teammate can change it. Ask an owner or admin.`,
     );
-  else if (at.teammate && (ladder || monthly !== undefined)) {
+  else if (at.teammate && (ladder || repeats)) {
     const was = at.teammate.config as unknown as TeammateConfig;
     let next: TeammateConfig;
     try {
       next = applyTeammatePatch(was, {
         followUp: {
           ...(ladder ? { ladder: ladder.map((x) => ({ after: x.after, unit: x.unit })) } : {}),
-          ...(monthly === undefined ? {} : { monthlyForMonths: monthly }),
+          ...(repeats
+            ? {
+                repeats: repeats.map((r) => ({
+                  every: { n: r.every.n, unit: r.every.unit },
+                  for: { n: r.for.n, unit: r.for.unit },
+                })),
+              }
+            : {}),
         },
       });
     } catch (e) {
@@ -1062,16 +1078,18 @@ function planAutomations(state: AutomationState, args: Args): AutomationPlan {
         label: 'Follow-up times',
         value: `${followUpLadderWords(a.ladder)} → ${followUpLadderWords(b.ladder)}`,
       });
-    if (a.monthlyForMonths !== b.monthlyForMonths)
+    if (JSON.stringify(a.repeats) !== JSON.stringify(b.repeats))
       fields.push({
-        label: 'Then monthly for',
-        value: `${monthsWords(a.monthlyForMonths)} → ${monthsWords(b.monthlyForMonths)}`,
+        label: 'Then repeats',
+        value: `${repeatsWords(a.repeats)} → ${repeatsWords(b.repeats)}`,
       });
     if (JSON.stringify(a) !== JSON.stringify(b)) {
       at = withPatch(at, { store: 'teammate', config: next as unknown as Record<string, unknown> });
       stores.add('teammate');
-      if (b.ladder.length < a.ladder.length)
-        followUpNote = `That’s ${b.ladder.length} follow-up${b.ladder.length === 1 ? '' : 's'} instead of ${a.ladder.length}.`;
+      const before = followUpScheduleMinutes(a).length;
+      const after = followUpScheduleMinutes(b).length;
+      if (after < before)
+        followUpNote = `That’s ${after} follow-up${after === 1 ? '' : 's'} in all instead of ${before}.`;
       if (!b.enabled)
         followUpNote = `${followUpNote ? `${followUpNote} ` : ''}${followUps.label} is off, so nothing goes until it’s on.`;
     }

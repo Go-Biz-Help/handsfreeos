@@ -312,8 +312,9 @@ test('Automations: the AI teammate’s rows and the follow-up schedule', async (
         teammate: {
           config: {
             followUp: {
+              enabled: boolean;
               ladder: { after: number; unit: string }[];
-              monthlyForMonths: number;
+              repeats: { every: { n: number; unit: string }; for: { n: number; unit: string } }[];
               chaseTimes: boolean;
             };
           };
@@ -335,35 +336,109 @@ test('Automations: the AI teammate’s rows and the follow-up schedule', async (
   await chase.click();
   await expect.poll(async () => (await teammate()).chaseTimes).toBe(false);
 
-  // The ladder: in plain words, each step editable in its own unit, and it only goes forward.
+  // The ladder: in plain words, each step editable in its own unit, kept in time order.
+  const words = page.getByTestId('followup-ladder-words');
   await adjust(page, 'follow_ups_after_silence');
-  await expect(page.getByTestId('followup-ladder-words')).toHaveText(
-    '4 hours, then days 1, 2, 4, 7, 10, 14, 21 and 30, then once a month for 6 months.',
+  await expect(words).toHaveText(
+    '4 hours, then days 1, 2, 4, 7, 10, 14, 21 and 30, then once a month for 6 months. 15 follow-ups in all.',
   );
   await enter(page, 'followup-step-0', '6');
   await expect.poll(async () => (await teammate()).ladder[0]).toEqual({ after: 6, unit: 'hours' });
-  await expect(page.getByTestId('followup-ladder-words')).toContainText('6 hours, then days 1');
-  // 30 minutes takes two moves. Halfway, 30 hours would come after day 1: it says so, and saves nothing yet.
+  await expect(words).toContainText('6 hours, then days 1');
+  // 30 minutes takes two moves. Halfway, 30 hours goes after day 1: the row moves there and says so.
   await enter(page, 'followup-step-0', '30');
-  await expect(page.getByTestId('followup-problem-1')).toHaveText(
-    'Has to come after follow-up 1 (30 hours).',
-  );
-  await expect(page.getByTestId('followup-unsaved')).toBeVisible();
-  await page.getByTestId('followup-unit-0').selectOption('minutes');
-  await expect(page.getByTestId('followup-problem-1')).toHaveCount(0);
+  await expect(page.getByTestId('followup-row-1')).toContainText('Moved here');
+  await expect
+    .poll(async () => (await teammate()).ladder.slice(0, 2))
+    .toEqual([
+      { after: 1, unit: 'days' },
+      { after: 30, unit: 'hours' },
+    ]);
+  await page.getByTestId('followup-unit-1').selectOption('minutes');
   await expect
     .poll(async () => (await teammate()).ladder[0])
     .toEqual({ after: 30, unit: 'minutes' });
-  await expect(page.getByTestId('followup-ladder-words')).toContainText('30 minutes, then days 1');
-  // Remove the last, then add one: it comes after the last that's left, and can be in weeks.
-  await page.getByTestId('followup-remove-8').click();
-  await expect.poll(async () => (await teammate()).ladder.length).toBe(8);
+  await expect(words).toContainText('30 minutes, then days 1');
+  // The owner's case: a new one at 4 hours drops in right after 30 minutes, not at the bottom.
   await page.getByTestId('followup-add').click();
-  await expect.poll(async () => (await teammate()).ladder[8]).toEqual({ after: 42, unit: 'days' });
-  await enter(page, 'followup-step-8', '8');
-  await page.getByTestId('followup-unit-8').selectOption('weeks');
-  await expect.poll(async () => (await teammate()).ladder[8]).toEqual({ after: 8, unit: 'weeks' });
-  await expect(page.getByTestId('followup-ladder-words')).toContainText('21, then week 8');
+  await page.getByTestId('followup-add-after').fill('4');
+  await page.getByTestId('followup-add-unit').selectOption('hours');
+  await page.getByTestId('followup-add-after').press('Enter');
+  await expect(page.getByTestId('followup-row-1')).toContainText('Added');
+  await expect
+    .poll(async () => (await teammate()).ladder.slice(0, 3))
+    .toEqual([
+      { after: 30, unit: 'minutes' },
+      { after: 4, unit: 'hours' },
+      { after: 1, unit: 'days' },
+    ]);
+  await expect(words).toContainText('30 minutes, 4 hours, then days 1');
+  // The same time twice isn't added, and says which one has it.
+  await page.getByTestId('followup-add').click();
+  await page.getByTestId('followup-add-after').fill('4');
+  await page.getByTestId('followup-add-unit').selectOption('hours');
+  await expect(page.getByTestId('followup-add-problem')).toHaveText(
+    'Follow-up 2 already goes after 4 hours. Pick another time.',
+  );
+  await expect(page.getByTestId('followup-add-save')).toBeDisabled();
+  await page.getByTestId('followup-add-cancel').click();
+  // Two rows at the same time say so, and nothing saves until one changes.
+  await page.getByTestId('followup-unit-1').selectOption('days');
+  await expect(page.getByTestId('followup-problem-1')).toHaveText(
+    'Same time as follow-up 5. Change one of them.',
+  );
+  await expect(page.getByTestId('followup-unsaved')).toBeVisible();
+  await page.getByTestId('followup-unit-1').selectOption('hours');
+  await expect(page.getByTestId('followup-problem-1')).toHaveCount(0);
+  await page.getByTestId('followup-remove-9').click();
+  await expect.poll(async () => (await teammate()).ladder.length).toBe(9);
+  // Dragged (here by keyboard) between 30 minutes and 4 hours, 21 days takes a time between them.
+  // The keyboard sensor measures the rows between keys, so each key waits a moment.
+  await page.getByTestId('followup-drag-8').focus();
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(250);
+  for (let i = 0; i < 7; i++) {
+    await page.keyboard.press('ArrowUp');
+    await page.waitForTimeout(150);
+  }
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('followup-row-1')).toContainText('Moved here');
+  await expect
+    .poll(async () => (await teammate()).ladder.slice(0, 3))
+    .toEqual([
+      { after: 30, unit: 'minutes' },
+      { after: 2, unit: 'hours' },
+      { after: 4, unit: 'hours' },
+    ]);
+
+  // Repeats stack, each from where the one above ends.
+  await expect(page.getByTestId('followup-repeat-count-0')).toHaveText('6 follow-ups');
+  await page.getByTestId('followup-repeat-add').click();
+  await expect
+    .poll(async () => (await teammate()).repeats[1])
+    .toEqual({ every: { n: 3, unit: 'months' }, for: { n: 1, unit: 'years' } });
+  await enter(page, 'followup-repeat-every-1', '6');
+  await enter(page, 'followup-repeat-for-1', '10');
+  await expect
+    .poll(async () => (await teammate()).repeats[1])
+    .toEqual({ every: { n: 6, unit: 'months' }, for: { n: 10, unit: 'years' } });
+  await expect(page.getByTestId('followup-repeat-count-1')).toHaveText('20 follow-ups');
+  await expect(words).toContainText(
+    'then once a month for 6 months, then every 6 months for 10 years. 35 follow-ups in all.',
+  );
+  // One that sends nothing says how to fix it, and saves nothing.
+  await enter(page, 'followup-repeat-every-0', '7');
+  await expect(page.getByTestId('followup-repeat-problem-0')).toHaveText(
+    'Every 7 months for 6 months sends nothing. Make “for” 7 months or longer.',
+  );
+  await expect(page.getByTestId('followup-unsaved')).toBeVisible();
+  await enter(page, 'followup-repeat-every-0', '1');
+  await expect(page.getByTestId('followup-repeat-problem-0')).toHaveCount(0);
+  // With none left, follow-ups stop after the last one.
+  await page.getByTestId('followup-repeat-remove-0').click();
+  await page.getByTestId('followup-repeat-remove-0').click();
+  await expect(page.getByTestId('followup-repeats-none')).toBeVisible();
+  await expect.poll(async () => (await teammate()).repeats).toEqual([]);
   // Quiet hours: what waits, and where to change them.
   await expect(page.getByTestId('followup-quiet-note')).toContainText(
     'Anything over 20 minutes won’t send in quiet hours.',
@@ -372,22 +447,26 @@ test('Automations: the AI teammate’s rows and the follow-up schedule', async (
     'href',
     `/app/w/${owner.workspaceId}/settings/texting#quiet-hours`,
   );
-  await enter(page, 'followup-monthly', '2');
-  await expect.poll(async () => (await teammate()).monthlyForMonths).toBe(2);
   await page.getByTestId('followup-reset').click();
   await expect
     .poll(async () => {
       const f = await teammate();
-      return [f.ladder.map((x) => `${x.after} ${x.unit}`).join(), f.monthlyForMonths];
+      return [f.ladder.map((x) => `${x.after} ${x.unit}`).join(), f.repeats];
     })
-    .toEqual(['4 hours,1 days,2 days,4 days,7 days,10 days,14 days,21 days,30 days', 6]);
+    .toEqual([
+      '4 hours,1 days,2 days,4 days,7 days,10 days,14 days,21 days,30 days',
+      [{ every: { n: 1, unit: 'months' }, for: { n: 6, unit: 'months' } }],
+    ]);
   await close(page);
 
-  // The AI teammate's Follow up links straight to this sheet. A change made there a moment before saves
-  // first, so the sheet shows it; closing the sheet drops ?adjust=, so a reload doesn't open it again.
+  // The AI teammate's Follow up shows the schedule and links straight to this sheet. A change made there a
+  // moment before saves first; closing the sheet drops ?adjust=, so a reload doesn't open it again.
   await page.goto(`/app/w/${owner.workspaceId}/ai-team`);
   await page.getByTestId('module-followUp').click();
-  await page.getByRole('button', { name: 'More (Then once a month for this many months)' }).click();
+  await expect(page.getByTestId('followup-schedule')).toContainText(
+    'then once a month for 6 months. 15 follow-ups in all.',
+  );
+  await page.getByTestId('skill-followUp').click();
   await page.getByTestId('followup-schedule-link').click();
   await expect(page).toHaveURL(
     new RegExp(
@@ -395,8 +474,7 @@ test('Automations: the AI teammate’s rows and the follow-up schedule', async (
     ),
   );
   await expect(page.getByTestId('adjust-follow_ups')).toBeVisible();
-  await expect(page.getByTestId('followup-monthly')).toHaveValue('7');
-  expect((await teammate()).monthlyForMonths).toBe(7);
+  expect((await teammate()).enabled).toBe(false);
   await close(page);
   await expect(page).toHaveURL(new RegExp(`/app/w/${owner.workspaceId}/settings/automations$`));
 });

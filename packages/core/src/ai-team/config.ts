@@ -14,7 +14,7 @@ import { QUIET_FIRST_MESSAGE_WINDOW_MS } from '../messaging/quiet-hours';
 import { NotifyWho } from '../workflows/actions';
 import { PHONE_VOICES } from './voices';
 
-export const TEAMMATE_CONFIG_VERSION = 4;
+export const TEAMMATE_CONFIG_VERSION = 5;
 
 const id = z.uuid();
 const uniqueList = (list: readonly string[]) => new Set(list).size === list.length;
@@ -330,7 +330,6 @@ export const FOLLOW_UP_UNIT_MINUTES: Readonly<Record<FollowUpUnit, number>> = {
 export const FOLLOW_UP_MIN_MINUTES = 5;
 export const FOLLOW_UP_MAX_MINUTES = 5 * FOLLOW_UP_UNIT_MINUTES.years;
 export const FOLLOW_UP_MAX_STEPS = 20;
-export const FOLLOW_UP_MONTH_MINUTES = FOLLOW_UP_UNIT_MINUTES.months;
 
 /** One follow-up: this long after the message they didn't answer, in the unit the owner picked. */
 export const FollowUpStep = z.object({
@@ -342,15 +341,108 @@ export type FollowUpStep = z.infer<typeof FollowUpStep>;
 export const followUpStepMinutes = (s: FollowUpStep): number =>
   s.after * FOLLOW_UP_UNIT_MINUTES[s.unit];
 
+const BETWEEN_UNITS: readonly FollowUpUnit[] = ['years', 'months', 'days', 'hours', 'minutes'];
+
+/**
+ * A time for a follow-up dragged in between two others: a round number in the coarsest unit that fits strictly
+ * between them, a little nearer the later one (15 minutes and 1 day give 4 hours). With nothing after, up to four
+ * times the one before; with nothing before, from the soonest a follow-up may go. Null when no whole minute fits.
+ */
+export function followUpStepBetween(
+  before: FollowUpStep | undefined,
+  after: FollowUpStep | undefined,
+): FollowUpStep | null {
+  const lo = before ? followUpStepMinutes(before) : FOLLOW_UP_MIN_MINUTES - 1;
+  const hi = after
+    ? followUpStepMinutes(after)
+    : Math.min(FOLLOW_UP_MAX_MINUTES + 1, Math.max(lo, 1) * 4);
+  if (hi - lo < 2) return null;
+  const target = Math.max(lo, 1) ** 0.4 * hi ** 0.6;
+  for (const unit of BETWEEN_UNITS) {
+    const n = Math.round(target / FOLLOW_UP_UNIT_MINUTES[unit]);
+    const m = n * FOLLOW_UP_UNIT_MINUTES[unit];
+    if (n >= 1 && m > lo && m < hi && m >= FOLLOW_UP_MIN_MINUTES && m <= FOLLOW_UP_MAX_MINUTES)
+      return { after: n, unit };
+  }
+  const n = Math.floor((lo + hi) / 2);
+  return n > lo && n < hi && n >= FOLLOW_UP_MIN_MINUTES ? { after: n, unit: 'minutes' } : null;
+}
+
+/** The ladder in time order, soonest first: the order a schedule is kept and shown in, whatever order it was typed in. */
+export const sortFollowUpLadder = (ladder: readonly FollowUpStep[]): FollowUpStep[] =>
+  [...ladder].sort((a, b) => followUpStepMinutes(a) - followUpStepMinutes(b));
+
 /**
  * When follow-ups go after the message they didn't answer: 4 hours, then days 1, 2, 4, 7, 10, 14, 21 and 30
- * (Chris's ladder). Then once a month for `monthlyForMonths` more.
+ * (Chris's ladder). Then the repeats below.
  */
 export const DEFAULT_FOLLOW_UP_LADDER: readonly FollowUpStep[] = [
   { after: 4, unit: 'hours' },
   ...[1, 2, 4, 7, 10, 14, 21, 30].map((after) => ({ after, unit: 'days' as const })),
 ];
-export const DEFAULT_FOLLOW_UP_MONTHLY = 6;
+
+/**
+ * Repeats: after the ladder's last step, one every `every` for `for`, then the next repeat from there. "Once a
+ * month for 6 months, then every 6 months for 10 years." How many a repeat sends counts a month as a twelfth of a
+ * year, so every week for 6 months is 26 and every month for a year 12; each goes `every` after the one before,
+ * in the units above (a month is 30 days).
+ */
+export const FOLLOW_UP_REPEAT_UNITS = ['weeks', 'months', 'years'] as const;
+export type FollowUpRepeatUnit = (typeof FOLLOW_UP_REPEAT_UNITS)[number];
+/** The most repeats one schedule stacks, and the most follow-ups they send between them. */
+export const FOLLOW_UP_MAX_REPEATS = 5;
+export const FOLLOW_UP_MAX_REPEAT_SENDS = 150;
+/** The longest a repeat's `every` may be, and its `for`. */
+export const FOLLOW_UP_REPEAT_MAX_EVERY_MINUTES = 5 * FOLLOW_UP_UNIT_MINUTES.years;
+export const FOLLOW_UP_REPEAT_MAX_FOR_MINUTES = 20 * FOLLOW_UP_UNIT_MINUTES.years;
+
+/** A stretch of time in a repeat: "6 months". */
+export const FollowUpSpan = z.object({
+  n: z.int().min(1, 'At least 1.'),
+  unit: z.enum(FOLLOW_UP_REPEAT_UNITS),
+});
+export type FollowUpSpan = z.infer<typeof FollowUpSpan>;
+
+/** One repeat: a follow-up every `every`, for `for`. */
+export const FollowUpRepeat = z.object({ every: FollowUpSpan, for: FollowUpSpan });
+export type FollowUpRepeat = z.infer<typeof FollowUpRepeat>;
+
+export const followUpSpanMinutes = (s: FollowUpSpan): number =>
+  s.n * FOLLOW_UP_UNIT_MINUTES[s.unit];
+
+const SPAN_DAYS: Readonly<Record<FollowUpRepeatUnit, number>> = {
+  weeks: 7,
+  months: 365 / 12,
+  years: 365,
+};
+const spanDays = (s: FollowUpSpan) => s.n * SPAN_DAYS[s.unit];
+
+/** How many follow-ups a repeat sends: as many `every`s as fit in `for`. */
+export const followUpRepeatCount = (r: FollowUpRepeat): number =>
+  Math.floor(spanDays(r.for) / spanDays(r.every) + 1e-9);
+
+/** What's wrong with repeat `i` of a list being edited, or null. The schema refuses the same things. */
+export function followUpRepeatProblem(
+  repeats: readonly FollowUpRepeat[],
+  i: number,
+): string | null {
+  const r = repeats[i]!;
+  if (!Number.isInteger(r.every.n) || r.every.n < 1 || !Number.isInteger(r.for.n) || r.for.n < 1)
+    return 'Use whole numbers, 1 or more.';
+  if (followUpSpanMinutes(r.every) > FOLLOW_UP_REPEAT_MAX_EVERY_MINUTES)
+    return 'Every 5 years at most.';
+  if (followUpSpanMinutes(r.for) > FOLLOW_UP_REPEAT_MAX_FOR_MINUTES) return 'For 20 years at most.';
+  if (followUpRepeatCount(r) < 1)
+    return `Every ${followUpSpanWords(r.every)} for ${followUpSpanWords(r.for)} sends nothing. Make “for” ${followUpSpanWords(r.every)} or longer.`;
+  const sends = repeats.reduce((n, x) => n + followUpRepeatCount(x), 0);
+  if (sends > FOLLOW_UP_MAX_REPEAT_SENDS && i === repeats.length - 1)
+    return `That’s ${sends} follow-ups in these repeats. Keep it to ${FOLLOW_UP_MAX_REPEAT_SENDS} or fewer: go less often or for less time.`;
+  return null;
+}
+
+export const DEFAULT_FOLLOW_UP_REPEATS: readonly FollowUpRepeat[] = [
+  { every: { n: 1, unit: 'months' }, for: { n: 6, unit: 'months' } },
+];
 
 const FollowUp = z.object({
   /** Nudges a customer who stops replying, on the ladder below. */
@@ -359,7 +451,7 @@ const FollowUp = z.object({
   neverReplied: z.boolean().default(true),
   /** When it offered times and heard nothing, the first follow-up comes sooner and says which are still open. */
   chaseTimes: z.boolean().default(true),
-  /** One per follow-up, each later than the last. */
+  /** One per follow-up, each later than the last (the screen and the Assistant sort them first). */
   ladder: z
     .array(
       FollowUpStep.refine((s) => followUpStepMinutes(s) >= FOLLOW_UP_MIN_MINUTES, {
@@ -372,11 +464,22 @@ const FollowUp = z.object({
     .max(FOLLOW_UP_MAX_STEPS, `At most ${FOLLOW_UP_MAX_STEPS} follow-ups.`)
     .refine(
       (l) => l.every((s, i) => i === 0 || followUpStepMinutes(s) > followUpStepMinutes(l[i - 1]!)),
-      { error: 'Each follow-up comes after the one before.' },
+      { error: 'No two follow-ups can go at the same time, and each comes after the one before.' },
     )
     .default(() => DEFAULT_FOLLOW_UP_LADDER.map((s) => ({ ...s }))),
-  /** Then one a month for this many months (0: none). */
-  monthlyForMonths: z.int().min(0).max(12, 'At most 12 months.').default(DEFAULT_FOLLOW_UP_MONTHLY),
+  /** Then these, one after another, after the ladder's last step (none: it stops there). */
+  repeats: z
+    .array(FollowUpRepeat)
+    .max(FOLLOW_UP_MAX_REPEATS, `Up to ${FOLLOW_UP_MAX_REPEATS} repeats.`)
+    .superRefine((list, ctx) => {
+      list.forEach((_, i) => {
+        const problem = followUpRepeatProblem(list, i);
+        if (problem) ctx.addIssue({ code: 'custom', message: problem, path: [i] });
+      });
+    })
+    .default(() =>
+      DEFAULT_FOLLOW_UP_REPEATS.map((r) => ({ every: { ...r.every }, for: { ...r.for } })),
+    ),
 });
 
 // ---- Hours ----
@@ -575,6 +678,8 @@ export type TeammateConfigUpgrade = (doc: Record<string, unknown>) => Record<str
  * - 3 → 4: the first message to a new lead waits seconds to days instead of a count of minutes. The old default,
  *   a minute, becomes the new one, 8 seconds, for every business (the owner, 25 Nov 2026: nobody could tell a
  *   choice from a default); whole hours stay hours and the rest minutes.
+ * - 4 → 5: "then once a month for n months" becomes the first of a list of repeats (every 1 month for n months),
+ *   or none when it was 0, so the schedule goes as it did.
  */
 export const TEAMMATE_CONFIG_UPGRADES: Readonly<Record<number, TeammateConfigUpgrade>> = {
   1: (doc) => ({
@@ -618,24 +723,38 @@ export const TEAMMATE_CONFIG_UPGRADES: Readonly<Record<number, TeammateConfigUpg
             : { after: m, unit: 'minutes' };
     return { ...doc, respond: { ...r, newLeads: { ...rest, wait } } };
   },
+  4: (doc) => {
+    const f = doc['followUp'];
+    if (!isPlainObject(f) || !('monthlyForMonths' in f)) return doc;
+    const { monthlyForMonths, ...rest } = f;
+    const n =
+      typeof monthlyForMonths === 'number' && Number.isInteger(monthlyForMonths)
+        ? monthlyForMonths
+        : 0;
+    return {
+      ...doc,
+      followUp: {
+        ...rest,
+        repeats: n > 0 ? [{ every: { n: 1, unit: 'months' }, for: { n, unit: 'months' } }] : [],
+      },
+    };
+  },
 };
 
 type FollowUpSchedule = {
   readonly ladder: readonly FollowUpStep[];
-  readonly monthlyForMonths: number;
+  readonly repeats: readonly FollowUpRepeat[];
 };
 
-/** Every follow-up's time after the unanswered message, in minutes: the ladder, then the monthly ones. */
+/** Every follow-up's time after the unanswered message, in minutes: the ladder, then each repeat's in turn. */
 export function followUpScheduleMinutes(f: FollowUpSchedule): number[] {
-  const steps = f.ladder.map(followUpStepMinutes);
-  const last = steps[steps.length - 1] ?? 0;
-  return [
-    ...steps,
-    ...Array.from(
-      { length: f.monthlyForMonths },
-      (_, i) => last + (i + 1) * FOLLOW_UP_MONTH_MINUTES,
-    ),
-  ];
+  const out = f.ladder.map(followUpStepMinutes);
+  let at = out[out.length - 1] ?? 0;
+  for (const r of f.repeats) {
+    const every = followUpSpanMinutes(r.every);
+    for (let k = followUpRepeatCount(r); k > 0; k--) out.push((at += every));
+  }
+  return out;
 }
 
 const UNIT_ONE: Readonly<Record<FollowUpUnit, string>> = {
@@ -656,13 +775,15 @@ const andList = (xs: readonly (string | number)[]): string =>
 
 /**
  * The ladder in plain words, each run of one unit together: "4 hours, then days 1, 2, 4, 7, 10, 14, 21 and 30".
- * Minutes and hours read as how long after ("30 minutes, 4 hours"), days and longer as which one ("weeks 2 and 3").
+ * Minutes and hours read as how long after, in one run ("15 minutes, 4 hours"), days and longer as which one
+ * ("weeks 2 and 3").
  */
 export function followUpLadderWords(ladder: readonly FollowUpStep[]): string {
+  const runOf = (u: FollowUpUnit) => (u === 'minutes' ? 'hours' : u);
   const runs: FollowUpStep[][] = [];
   for (const s of ladder) {
     const run = runs[runs.length - 1];
-    if (run && run[0]!.unit === s.unit) run.push(s);
+    if (run && runOf(run[0]!.unit) === runOf(s.unit)) run.push(s);
     else runs.push([s]);
   }
   return runs
@@ -674,6 +795,21 @@ export function followUpLadderWords(ladder: readonly FollowUpStep[]): string {
     })
     .join(', then ');
 }
+
+/** "6 months", "1 year". */
+export const followUpSpanWords = (s: FollowUpSpan): string =>
+  `${s.n} ${s.n === 1 ? UNIT_ONE[s.unit] : s.unit}`;
+
+/** "once a month for 6 months", "every 6 months for 10 years". */
+export const followUpRepeatWords = (r: FollowUpRepeat): string =>
+  `${r.every.n === 1 ? `once a ${UNIT_ONE[r.every.unit]}` : `every ${followUpSpanWords(r.every)}`} for ${followUpSpanWords(r.for)}`;
+
+/**
+ * The whole schedule in plain words: "4 hours, then days 1, 2, 4, 7, 10, 14, 21 and 30, then once a month for
+ * 6 months, then every 6 months for 10 years".
+ */
+export const followUpScheduleWords = (f: FollowUpSchedule): string =>
+  [followUpLadderWords(f.ladder), ...f.repeats.map(followUpRepeatWords)].join(', then ');
 
 /** When follow-up `n` (1-based) is due after the message they didn't answer, or null when there's none left. */
 export function followUpDueAt(f: FollowUpSchedule, anchorAt: number, n: number): number | null {

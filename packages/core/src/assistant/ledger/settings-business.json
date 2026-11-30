@@ -4,7 +4,7 @@
   "checkedOn": "2026-11-30",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/businesses.tsx": "7ec6af7d1307",
-    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "63a4fdb4c276",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "1bc740e47407",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/usage.tsx": "721acb308191",
     "apps/mobile/src/bin/calls.ts": "e1814b870b95",
     "apps/mobile/src/components/billing/fix-on-web.tsx": "5f8501ee1a12",
@@ -39,8 +39,8 @@
     "apps/web/src/components/relationships/relationships-card.tsx": "6b37d4d192cc",
     "apps/web/src/components/settings/ai-tagging.tsx": "423e67b021f7",
     "apps/web/src/components/settings/appearance-section.tsx": "383c3fcbfc5b",
-    "apps/web/src/components/settings/automations/automations-page.tsx": "57d10fa29ef1",
-    "apps/web/src/components/settings/automations/panels.tsx": "e4dddf96e1b6",
+    "apps/web/src/components/settings/automations/automations-page.tsx": "b8e03756cd03",
+    "apps/web/src/components/settings/automations/panels.tsx": "3910c8404ce2",
     "apps/web/src/components/settings/billing-page.tsx": "480282be3d3a",
     "apps/web/src/components/settings/branded-domain-card.tsx": "210ef7bede14",
     "apps/web/src/components/settings/delete-workspace.tsx": "fe6ed95a9d1f",
@@ -1714,53 +1714,74 @@
       "by": "update_action_center_settings typicalJobValueDollars"
     },
     {
-      "path": "Adjust → Follow-ups: ladder in words",
+      "path": "Adjust → Follow-ups: the whole schedule in words, and how many in all",
       "kind": "see",
-      "file": "apps/web/src/components/settings/automations/panels.tsx:453",
+      "file": "apps/web/src/components/settings/automations/panels.tsx:781",
       "covered": "yes",
-      "by": "list_automations followUps"
+      "by": "list_automations followUps (times, thenRepeats, inAll)"
     },
     {
-      "path": "Adjust → Follow-ups: each step's wait + unit + remove",
+      "path": "Adjust → Follow-ups: each step's wait + unit + remove (the list sorts itself by time)",
       "kind": "do",
-      "file": "apps/web/src/components/settings/automations/panels.tsx:518",
+      "file": "apps/web/src/components/settings/automations/panels.tsx:825",
+      "covered": "yes",
+      "by": "update_automations followUpTimes (sorted soonest first)"
+    },
+    {
+      "path": "Adjust → Follow-ups: drag a step by its handle (it takes a time between its new neighbors)",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/automations/panels.tsx:609",
+      "covered": "yes",
+      "by": "update_automations followUpTimes (any time, in place)"
+    },
+    {
+      "path": "Adjust → Follow-ups: Add a follow-up (time first, Add, it drops into place, Added)",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/automations/panels.tsx:924",
       "covered": "yes",
       "by": "update_automations followUpTimes"
     },
     {
-      "path": "Adjust → Follow-ups: Add a follow-up",
-      "kind": "do",
-      "file": "apps/web/src/components/settings/automations/panels.tsx:569",
-      "covered": "yes",
-      "by": "update_automations followUpTimes"
-    },
-    {
-      "path": "Adjust → Follow-ups: step problems",
+      "path": "Adjust → Follow-ups: step problems (same time as another, out of range)",
       "kind": "see",
-      "file": "apps/web/src/components/settings/automations/panels.tsx:385",
+      "file": "apps/web/src/components/settings/automations/panels.tsx:428",
       "covered": "yes",
       "by": "command refusal words"
     },
     {
-      "path": "Adjust → Follow-ups: then once a month for",
+      "path": "Adjust → Follow-ups: Then repeat: each repeat's every + for + remove, and how many it sends",
       "kind": "do",
-      "file": "apps/web/src/components/settings/automations/panels.tsx:596",
+      "file": "apps/web/src/components/settings/automations/panels.tsx:957",
       "covered": "yes",
-      "by": "update_automations followUpMonthlyForMonths"
+      "by": "update_automations followUpRepeats"
+    },
+    {
+      "path": "Adjust → Follow-ups: Then repeat: Add a repeat, None",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/automations/panels.tsx:1031",
+      "covered": "yes",
+      "by": "update_automations followUpRepeats"
+    },
+    {
+      "path": "Adjust → Follow-ups: Then repeat: problems (sends nothing, too long, too many)",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/automations/panels.tsx:1001",
+      "covered": "yes",
+      "by": "command refusal words"
     },
     {
       "path": "Adjust → Follow-ups: quiet hours note + Edit quiet hours",
       "kind": "see",
-      "file": "apps/web/src/components/settings/automations/panels.tsx:612",
+      "file": "apps/web/src/components/settings/automations/panels.tsx:1044",
       "covered": "partly",
       "by": "note not given; quiet hours in texting area"
     },
     {
       "path": "Adjust → Follow-ups: Reset",
       "kind": "do",
-      "file": "apps/web/src/components/settings/automations/panels.tsx:642",
+      "file": "apps/web/src/components/settings/automations/panels.tsx:1081",
       "covered": "partly",
-      "by": "can set times; standard ladder not known"
+      "by": "can set times and repeats; standard schedule not known"
     },
     {
       "path": "Adjust → Day before: Reply C to confirm",

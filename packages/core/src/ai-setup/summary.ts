@@ -3,6 +3,7 @@
  * questions, what a screen still needs before Next, and the questions the test chat starts with. Browser-safe.
  */
 import {
+  followUpRepeatWords,
   followUpStepWords,
   newLeadWaitWords,
   type NewLeadWait,
@@ -67,11 +68,9 @@ export function aiSetupSummary(state: AiSetupState, answers: AiSetupAnswers): st
     );
   if (c.followUp.enabled && c.followUp.ladder.length) {
     const last = c.followUp.ladder.at(-1)!;
-    const monthly = c.followUp.monthlyForMonths;
+    const repeats = c.followUp.repeats.map((r) => `, then ${followUpRepeatWords(r)}`).join('');
     lines.push(
-      `If a lead goes quiet, ${lines.length ? 'it' : name} follows up ${plural(c.followUp.ladder.length, 'time', 'times')} over ${followUpStepWords(last)}${
-        monthly ? `, then once a month for ${plural(monthly, 'month', 'months')}` : ''
-      }.`,
+      `If a lead goes quiet, ${lines.length ? 'it' : name} follows up ${plural(c.followUp.ladder.length, 'time', 'times')} over ${followUpStepWords(last)}${repeats}.`,
     );
   }
   lines.push(

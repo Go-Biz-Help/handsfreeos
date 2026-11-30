@@ -10,6 +10,7 @@ import { documentQueries } from './document';
 import { campaignQueries } from './campaign';
 import { contactAiQueries } from './contact-ai';
 import { maintenanceForPerson } from './maintenance';
+import { callRingsGet } from './call-rings';
 import { reviewQueries } from './review';
 import { relationshipQueries } from './relationship';
 import { supportAccessList } from './support-access';
@@ -195,6 +196,7 @@ import {
 
 export {
   accountDeletionCheck,
+  callRingsGet,
   pushDeviceList,
   webPushKey,
   webPushList,
@@ -341,6 +343,8 @@ export const queries: readonly QueryDef[] = [
   // Approving an extension sign-in from the phone or the web (20261027002910).
   extensionSignInPending,
   userPhoneGet,
+  // Where calls ring for you, or for the business owner the founder stands in for (30 Nov 2026).
+  callRingsGet,
   userAboutGet,
   workspaceGet,
   workspaceMembers,

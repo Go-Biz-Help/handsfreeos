@@ -46,7 +46,7 @@ type Due =
       readonly n: number;
       readonly lastAt: number;
       readonly total: number;
-      readonly monthly: boolean;
+      readonly checkIn: boolean;
       readonly neverWrote: boolean;
       readonly offered: readonly OfferedSlot[];
     };
@@ -166,7 +166,7 @@ export const followUpJob: JobHandler = async (ctx) => {
       n: u.sent + 1,
       lastAt: u.anchorAt,
       total: followUpScheduleMinutes(config.followUp).length,
-      monthly: u.sent + 1 > config.followUp.ladder.length,
+      checkIn: u.sent + 1 > config.followUp.ladder.length,
       neverWrote: u.neverWrote,
       offered: u.sent === 0 && config.followUp.chaseTimes ? carried : [],
     };
@@ -177,7 +177,7 @@ export const followUpJob: JobHandler = async (ctx) => {
     n: due.n,
     lastAt: due.lastAt,
     total: due.total,
-    monthly: due.monthly,
+    checkIn: due.checkIn,
     neverWrote: due.neverWrote,
     offered: due.offered.length ? await stillOpen(ctx.db, scope, due.offered, ctx.job.id) : [],
   };
