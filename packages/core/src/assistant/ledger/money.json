@@ -55,7 +55,7 @@
     "apps/web/src/components/money/payments-list.tsx": "842d1f153a67",
     "apps/web/src/components/money/person-picker.tsx": "0e44e715d4c1",
     "apps/web/src/components/money/plan-editor.tsx": "aa7bbeebe0db",
-    "apps/web/src/components/money/plan-page.tsx": "7b9351c18b31",
+    "apps/web/src/components/money/plan-page.tsx": "62dec9431c25",
     "apps/web/src/components/money/plan-start.tsx": "e3603bcee2b6",
     "apps/web/src/components/money/plan-visits.tsx": "cca43a62ad16",
     "apps/web/src/components/money/plans-list.tsx": "69bbce72216d",
@@ -69,6 +69,7 @@
     "apps/web/src/components/money/public-shell.tsx": "7cb88b12f0ba",
     "apps/web/src/components/money/status-badge.tsx": "062e16f61359",
     "apps/web/src/components/money/subnav.tsx": "89cdcfc3713f",
+    "apps/web/src/components/money/switch-over.tsx": "fdd3ab13c478",
     "apps/web/src/components/money/totals.tsx": "65a9d913bff7"
   },
   "items": [
@@ -757,6 +758,27 @@
       "file": "apps/web/src/components/money/plan-page.tsx:432",
       "covered": "yes",
       "by": "get_customer_link kind plan"
+    },
+    {
+      "path": "Money → a plan → Brought from {system}, not started here: how they paid there and how often, nothing billed here, Switch it over",
+      "kind": "see",
+      "file": "apps/web/src/components/money/plan-page.tsx:473",
+      "covered": "yes",
+      "by": "list_plans status ‘Brought from {system}, not started here’, howTheyPay, chargedBy ‘{system}, not HandsFreeOS’, nextBilling"
+    },
+    {
+      "path": "Money → a plan → Switch it over (a plan a move brought in): how they pay here, first bill here, what happens; confirm",
+      "kind": "do",
+      "file": "apps/web/src/components/money/plan-page.tsx:494",
+      "covered": "yes",
+      "by": "do_subscription_switch_over collection, firstBillOn (Confirm card)"
+    },
+    {
+      "path": "Money → a plan → Switched over from {system}: stopping it there, or couldn’t and its steps → Done, it’s stopped in {system}",
+      "kind": "do",
+      "file": "apps/web/src/components/money/plan-page.tsx:503",
+      "covered": "yes",
+      "by": "list_plans stopItInOldSystem; do_subscription_mark_old_bill_stopped"
     },
     {
       "path": "Money → a plan → still billing at the provider: account disconnected, its error, the two ways out",

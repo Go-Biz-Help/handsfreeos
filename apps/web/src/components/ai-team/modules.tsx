@@ -3,7 +3,8 @@ import {
   APPROVALS_NEEDED_MAX,
   APPROVALS_NEEDED_MIN,
   EXPECTATION_SLOT,
-  followUpLadderWords,
+  followUpScheduleMinutes,
+  followUpScheduleWords,
   formatClock,
   formatDuration,
   formatHours,
@@ -1067,25 +1068,12 @@ function FollowUpModule({ draft, patch, workspaceId, flush }: ModuleProps) {
           testId: 'skill-followUp',
         }}
       />
-      <SetRow
-        first
-        center
-        title="Then once a month for"
-        description={`After ${followUpLadderWords(f.ladder)}. Change the schedule in Settings, Automations.`}
-      >
-        <Stepper
-          value={f.monthlyForMonths}
-          min={0}
-          max={12}
-          label="Then once a month for this many months"
-          testId="followup-monthly-months"
-          onChange={(v) =>
-            patch({ followUp: { monthlyForMonths: v } }, 'Change the monthly follow-ups', {
-              group: 'followUp.monthly',
-            })
-          }
-        />
-      </SetRow>
+      <div className="flex flex-col gap-1" data-testid="followup-schedule">
+        <span className="text-[13px] font-medium">When they go</span>
+        <span className="text-[12.5px] leading-[1.45] text-text-2">
+          {followUpScheduleWords(f)}. {followUpScheduleMinutes(f).length} follow-ups in all.
+        </span>
+      </div>
       <Note className="mt-3" icon={Moon}>
         Follow-ups set for more than {QUIET_FOLLOW_UP_MINUTES} minutes wait until quiet hours end,
         then go at a random time early that morning. They stop once they reply, book, or text STOP.

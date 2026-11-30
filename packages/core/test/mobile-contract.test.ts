@@ -32,7 +32,8 @@ const RECORD = new URL('./contract/mobile-contract.json', import.meta.url);
 
 /**
  * Online commands the phone also sends: a draft estimate or invoice saved on it (a stale save keeps a new draft);
- * calling a customer through the person's own cell, cancelling that call, and verifying that cell; deleting the
+ * calling a customer through the person's own cell, cancelling that call, and verifying that cell; calling any number
+ * from the keypad; deleting the
  * account; the Assistant's consent; registering the phone for push notifications, or removing it; adding a lesson
  * from correcting the AI to what it knows, from its Home card; deleting a form's answer sheet; moving an email
  * thread between the Inbox, Other mail and Spam, or sharing one's own mail with the team (M19); sending a text or
@@ -52,6 +53,8 @@ const ONLINE_COMMANDS = [
   'user_phone.start_verification',
   // Settings → Where calls ring for you (30 Nov 2026): your own computer and cell, with signal.
   'call_rings.set',
+  // The keypad (app 1.0.1, 30 Nov 2026): a call from the business number, placed over the internet from the phone.
+  'call.start',
   'account.delete',
   'assistant.consent',
   'push_device.register',

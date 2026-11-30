@@ -48,6 +48,7 @@ import {
   onSeriesConfirm,
 } from './appointment-messages';
 import { onJobStatusChanged } from '../booking/job-texts';
+import { onSwitchedOver } from '../migrations/stop-old-bill';
 import {
   onVideoCallAiChanged,
   onVideoCallAttendeeVideoChanged,
@@ -443,6 +444,9 @@ const ownTeammateAndWorkflows: HandlerMap = withWorkflows(
       // The customer was asked for a card, and then put one on: the link goes out, and the plan goes live.
       'subscription.card_requested': onPlanCardRequested,
       'subscription.card_saved': [onPlanChanged, onSubscriptionLive],
+      // A repeat bill a move brought in, started here: its bills begin here, and its old system's schedule is
+      // stopped there (migrations/stop-old-bill.ts).
+      'subscription.switched_over': [onPlanChanged, onSubscriptionLive, onSwitchedOver],
       // Appointments follow into people's own calendars (write-through) first; then the reminders, what the
       // customer hears and the team's email (handlers/appointment-messages.ts).
       'appointment.booked': [

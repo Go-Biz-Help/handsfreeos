@@ -135,7 +135,7 @@ export function nudgeTurn(rc: RunContext, spec: NudgeSpec): string {
       ? `They got in touch but never answered your first message (${when}).`
       : `The customer hasn’t answered your message (${when}).`,
     `This is follow-up ${spec.n} of ${spec.total}: one or two sentences, and don’t repeat an earlier message word for word.`,
-    ...(spec.monthly
+    ...(spec.checkIn
       ? [
           'It has been a while: a light, no-pressure check-in that says you’re here when they need you.',
         ]

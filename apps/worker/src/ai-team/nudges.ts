@@ -1,8 +1,8 @@
 /**
  * Arming follow-ups (plan M7, "Other work"; Automations' "Follow-ups after silence"). When the teammate's message
  * asks the customer something and they go quiet, follow-ups go on the business's ladder, counted from that message:
- * by default 4 hours, then days 1, 2, 4, 7, 10, 14, 21 and 30, then once a month for 6 months (core's
- * followUpDueAt). Each one it sends arms the next, whatever it says; only the first unanswered message has to ask.
+ * by default 4 hours, then days 1, 2, 4, 7, 10, 14, 21 and 30, then once a month for 6 months, and then any more
+ * repeats the business stacked (core's followUpDueAt). Each one it sends arms the next, whatever it says; only the first unanswered message has to ask.
  * A text due in quiet hours waits for them to end, unless it's set for QUIET_FOLLOW_UP_MINUTES or less (the
  * conversation is still live), and then goes at a random time early on (spreadAfter).
  * A reply, a booking, a hand-off, a take-over, a closed lead or STOP stops them: the follow-up job checks before

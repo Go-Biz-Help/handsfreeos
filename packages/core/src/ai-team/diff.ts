@@ -8,6 +8,7 @@ import type { NotifyWho } from '../workflows/actions';
 import type { TeammateCatalogs } from './catalogs';
 import {
   followUpLadderWords,
+  followUpRepeatWords,
   NEW_LEAD_AFTER_HOURS_NAMES,
   newLeadWaitWords,
   type DisclosureMode,
@@ -215,11 +216,8 @@ export function diffTeammateConfigs(
   );
   change('Chases times it offered', a.followUp.chaseTimes, b.followUp.chaseTimes, onOff);
   change('Follow-ups', a.followUp.ladder, b.followUp.ladder, followUpLadderWords);
-  change(
-    'Then monthly for',
-    a.followUp.monthlyForMonths,
-    b.followUp.monthlyForMonths,
-    (v) => `${v} ${v === 1 ? 'month' : 'months'}`,
+  change('Then repeats', a.followUp.repeats, b.followUp.repeats, (v) =>
+    v.length ? v.map(followUpRepeatWords).join(', then ') : 'none',
   );
   change('Works', a.hours.mode, b.hours.mode, (v) => HOURS_MODE_NAMES[v]);
   if (b.hours.mode === 'custom')

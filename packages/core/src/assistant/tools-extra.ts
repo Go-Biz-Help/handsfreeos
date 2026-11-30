@@ -15,7 +15,10 @@ import { MENU_ADDON_PLACES_MAX, MENU_GROUP_LABEL_MAX, MENU_KEYS } from '../accou
 import {
   APPROVALS_NEEDED_MAX,
   APPROVALS_NEEDED_MIN,
+  FOLLOW_UP_MAX_REPEAT_SENDS,
+  FOLLOW_UP_MAX_REPEATS,
   FOLLOW_UP_MAX_STEPS,
+  FOLLOW_UP_REPEAT_UNITS,
   FOLLOW_UP_UNITS,
   NEW_LEAD_AFTER_HOURS,
   NEW_LEAD_WAIT_UNITS,
@@ -356,7 +359,7 @@ export const extraTools: readonly AssistantTool[] = [
   define({
     name: 'update_automations',
     description:
-      'Turn automations on or off by their id from list_automations — any row on Settings → Automations, whether its switch lives there, in what Home watches for, or in the AI teammate — and change when each of the AI teammate’s Follow-ups after silence goes and how many monthly ones come after, re-engaging dead leads’ timing and message, which form Intake questions sends and the message it goes with, when the end-of-day email goes, what the AI does when a voicemail box answers its call, the calling hours and tries for campaign and workflow calls to leads, whether its pages ask for an OK to call, the Maintenance due texts and when and how many go, what each pipeline stage means and how the business tags customers. Turning on re-engaging dead leads the first time puts its message on the card for an owner to read before Confirm (only an owner turns it on, as on the screen). new_lead_greeting is only the AI teammate’s first message to a brand-new lead, and it goes out only while the teammate’s Respond switch is on too (manage_ai_teammate’s repliesToLeads, which is the whole section).',
+      'Turn automations on or off by their id from list_automations — any row on Settings → Automations, whether its switch lives there, in what Home watches for, or in the AI teammate — and change when each of the AI teammate’s Follow-ups after silence goes and the repeats that come after (once a month for 6 months, then every 6 months for 10 years), re-engaging dead leads’ timing and message, which form Intake questions sends and the message it goes with, when the end-of-day email goes, what the AI does when a voicemail box answers its call, the calling hours and tries for campaign and workflow calls to leads, whether its pages ask for an OK to call, the Maintenance due texts and when and how many go, what each pipeline stage means and how the business tags customers. Turning on re-engaging dead leads the first time puts its message on the card for an owner to read before Confirm (only an owner turns it on, as on the screen). new_lead_greeting is only the AI teammate’s first message to a brand-new lead, and it goes out only while the teammate’s Respond switch is on too (manage_ai_teammate’s repliesToLeads, which is the whole section).',
     input: z.object({
       turnOn: z.array(z.enum(AUTOMATION_IDS)).max(49).optional(),
       turnOff: z.array(z.enum(AUTOMATION_IDS)).max(49).optional(),
@@ -371,14 +374,20 @@ export const extraTools: readonly AssistantTool[] = [
         .max(FOLLOW_UP_MAX_STEPS)
         .optional()
         .describe(
-          'Follow-ups after silence: every follow-up in order, each this long after the message the customer didn’t answer and later than the one before (5 minutes to 5 years). The whole list, so read followUps.times from list_automations first and change only what was asked: “make the first one an hour” keeps the others. Like [{"after":1,"unit":"hours"},{"after":1,"unit":"days"}]',
+          'Follow-ups after silence: every follow-up, each this long after the message the customer didn’t answer, no two at the same time (5 minutes to 5 years). They’re kept soonest first, whatever order you send. The whole list, so read followUps.ladder from list_automations first and change only what was asked: “add one at 4 hours” keeps the others. Like [{"after":1,"unit":"hours"},{"after":1,"unit":"days"}]',
         ),
-      followUpMonthlyForMonths: z
-        .int()
-        .min(0)
-        .max(12)
+      followUpRepeats: z
+        .array(
+          z.object({
+            every: z.object({ n: z.int().min(1).max(1000), unit: z.enum(FOLLOW_UP_REPEAT_UNITS) }),
+            for: z.object({ n: z.int().min(1).max(1000), unit: z.enum(FOLLOW_UP_REPEAT_UNITS) }),
+          }),
+        )
+        .max(FOLLOW_UP_MAX_REPEATS)
         .optional()
-        .describe('After the last of those, one a month for this many months; 0 for none'),
+        .describe(
+          `After the last of those, the repeats in order: one follow-up every \`every\` for \`for\`, each repeat starting where the one before ended (every up to 5 years, for up to 20 years, ${FOLLOW_UP_MAX_REPEAT_SENDS} follow-ups at most across them). The whole list, so read followUps.repeats from list_automations first; [] stops after the last follow-up. Like [{"every":{"n":1,"unit":"months"},"for":{"n":6,"unit":"months"}},{"every":{"n":6,"unit":"months"},"for":{"n":10,"unit":"years"}}]`,
+        ),
       reengageAfterDays: z
         .int()
         .min(30)

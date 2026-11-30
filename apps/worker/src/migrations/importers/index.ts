@@ -2769,12 +2769,21 @@ export const importInvoice: Importer = async (tx, scope, envelope) => {
   const purpose = d.purpose ?? 'standard';
   const planRef = str(d.planRef)?.slice(0, 200) ?? null;
   // A plan's charge sits on its plan when the plan is here already; a plan that comes later finds its charges
-  // by this reference (importSubscription).
+  // by this reference (importSubscription). The reference is the processor's id for a card plan, or the source's
+  // own id for a schedule it ran itself, which only the move's record of what it brought knows.
   const [plan] = planRef
     ? await rows<{ id: string }>(
         tx,
         sql`select id::text as id from app.subscriptions
-            where workspace_id = ${scope.workspaceId} and external_subscription_id = ${planRef} limit 1`,
+            where workspace_id = ${scope.workspaceId} and external_subscription_id = ${planRef}
+            union all
+            select m.target_id::text as id from app.migration_source_mappings m
+            where m.workspace_id = ${scope.workspaceId}
+              and m.source_system = ${scope.sourceSystem}::app.migration_source
+              and m.installation_id = ${scope.installationId}
+              and m.source_location_id = ${scope.sourceLocationId}
+              and m.target_type = 'subscription' and m.source_object_id = ${planRef}
+            limit 1`,
       )
     : [];
   const id = randomUUID();
@@ -3030,12 +3039,14 @@ async function moneyCustomer(
 }
 
 /**
- * A customer's recurring plan, as a record of what they are on — and never as something HandsFreeOS bills.
+ * A customer's repeat bill — a plan the old system charged their card for, or an invoice it sent them on a
+ * schedule — as a plan here, not started, and never as something HandsFreeOS bills.
  *
- * `unmanaged` is already the word for this in the schema: a plan still charging at a processor we do not
- * drive. The cycle arming only ever looks at `active` and `past_due`, so an imported plan cannot raise an
- * invoice or take a payment, which is the only acceptable behaviour when the card and the mandate live in
- * somebody else's system. Moving the billing is a deliberate act, done later, by a person.
+ * `unmanaged` is already the word for this in the schema: a plan still billing somewhere we do not drive. The
+ * cycle arming only ever looks at `active` and `past_due`, so an imported plan cannot raise an invoice or take a
+ * payment, which is the only acceptable behaviour while the card, the mandate and the schedule live in somebody
+ * else's system. `collection` keeps how they paid there and `moved_from` where it came from, so the plan's page
+ * says what it is. Moving the billing is a deliberate act, done later, by a person.
  */
 export const importSubscription: Importer = async (tx, scope, envelope) => {
   const d = envelope.data as {
@@ -3050,7 +3061,13 @@ export const importSubscription: Importer = async (tx, scope, envelope) => {
     nextBillingOn?: string | null;
     cancelledAt?: string | null;
     externalId?: string | null;
+    collection?: 'card' | 'invoice';
+    cycleAnchorOn?: string | null;
+    taxable?: boolean | null;
+    taxRateBp?: number | null;
   };
+  // Payment plans and recurring invoices both land here; each names its own category in what it reports.
+  const category = envelope.category || 'subscriptions';
   const already = await existingMapping(
     tx,
     scope,
@@ -3068,7 +3085,7 @@ export const importSubscription: Importer = async (tx, scope, envelope) => {
       str((envelope.data as { customerPhone?: string | null }).customerPhone),
     ].filter(Boolean);
     await quarantine(tx, scope, {
-      category: 'subscriptions',
+      category,
       sourceObjectType: envelope.source.objectType,
       sourceObjectId: envelope.source.objectId,
       kind: 'dependency',
@@ -3086,44 +3103,59 @@ export const importSubscription: Importer = async (tx, scope, envelope) => {
 
   const { createdAt, updatedAt } = sourceTimes(envelope);
   const cancelled = d.status === 'cancelled';
+  const byInvoice = d.collection === 'invoice';
+  const taxRateBp = Math.max(0, Math.min(10_000, Math.round(Number(d.taxRateBp ?? 0) || 0)));
   const id = randomUUID();
   await tx.execute(sql`
     insert into app.subscriptions (id, workspace_id, plan_name, price_cents, currency, interval,
-      interval_count, person_id, external_subscription_id, status, started_on, current_period_start,
-      current_period_end, next_billing_on, cancelled_at, created_at, updated_at)
+      interval_count, taxable, tax_rate_bp, collection, moved_from, person_id, external_subscription_id,
+      status, started_on, current_period_start, current_period_end, next_billing_on, cycle_anchor_on,
+      cancelled_at, created_at, updated_at)
     values (${id}::uuid, ${scope.workspaceId}, ${(str(d.planName) ?? 'Plan').slice(0, 160)},
       ${Math.max(0, Math.round(Number(d.priceCents ?? 0)))}, 'USD',
       ${d.interval ?? 'month'}::app.plan_interval,
-      ${Math.max(1, Math.min(36, Number(d.intervalCount ?? 1) || 1))}, ${person.targetId}::uuid,
+      ${Math.max(1, Math.min(36, Number(d.intervalCount ?? 1) || 1))},
+      -- Tax added on top over there is added on top here, at the rate it was; none said is none charged.
+      ${d.taxable ?? taxRateBp > 0}, ${taxRateBp},
+      ${byInvoice ? 'invoice' : 'card'}::app.plan_collection, ${scope.sourceSystem}::app.migration_source,
+      ${person.targetId}::uuid,
       ${str(d.externalId)?.slice(0, 200) ?? null},
       -- Cancelled stays cancelled; anything still running is "not managed here", which is the truth: it is
       -- billing at the old system's processor and nothing in HandsFreeOS will charge it.
       ${cancelled ? 'cancelled' : 'unmanaged'}::app.subscription_status,
       ${str(d.startedOn)}::date, ${str(d.currentPeriodStart)}::date, ${str(d.currentPeriodEnd)}::date,
       ${cancelled ? null : (str(d.nextBillingOn) ?? null)}::date,
+      ${cancelled ? null : (str(d.cycleAnchorOn) ?? null)}::date,
       ${cancelled ? (d.cancelledAt ?? updatedAt?.toISOString() ?? new Date().toISOString()) : null}::timestamptz,
       coalesce(${createdAt?.toISOString() ?? null}::timestamptz, now()),
       coalesce(${updatedAt?.toISOString() ?? null}::timestamptz, now()))`);
-  // Its charges, when they came across first: each is a paid invoice that says which plan it was.
-  if (str(d.externalId))
-    await tx.execute(sql`
-      update app.invoices set subscription_id = ${id}::uuid
-      where workspace_id = ${scope.workspaceId} and subscription_id is null
-        and reminder_state ->> 'plan' = ${str(d.externalId)}`);
+  // What it already billed, when that came across first: each invoice says which plan or schedule made it, by
+  // the processor's id for a card plan or by the schedule's own id for a recurring invoice.
+  const refs = [str(d.externalId), envelope.source.objectId].filter((r): r is string => !!r);
+  await tx.execute(sql`
+    update app.invoices set subscription_id = ${id}::uuid
+    where workspace_id = ${scope.workspaceId} and subscription_id is null
+      and reminder_state ->> 'plan' in (${sql.join(
+        refs.map((r) => sql`${r}`),
+        sql`, `,
+      )})`);
   if (!cancelled)
     await finding(tx, scope, {
-      code: 'subscriptions.billed_elsewhere',
-      category: 'subscriptions',
+      code: byInvoice ? 'recurring_invoices.not_started' : 'subscriptions.billed_elsewhere',
+      category,
       capability: 'action_required',
       severity: 'action',
-      summary:
-        'Your customers on recurring plans came across, and their money still moves where it does now.',
-      whatImports: 'Who is on what, at what price, and where they are in the cycle.',
-      whatChanges:
-        'The card and the agreement behind a plan live at the old system’s payment account, and nothing here can charge them — so these are marked "not managed here" and HandsFreeOS bills nobody.',
-      recommendedAction:
-        'When you are ready, set each plan up here and cancel it over there, so it is charged once and by one system.',
-      sourceCapability: 'subscriptions',
+      summary: byInvoice
+        ? 'Your recurring invoices came across as plans, not started. The old system still sends them until you stop it there.'
+        : 'Your customers on recurring plans came across, and their money still moves where it does now.',
+      whatImports: 'Who is on what, at what price, how often, and when the next bill is due.',
+      whatChanges: byInvoice
+        ? 'Nothing here sends these invoices: each plan is marked "not managed here" until you start it, so nobody gets the same bill twice.'
+        : 'The card and the agreement behind a plan live at the old system’s payment account, and nothing here can charge them — so these are marked "not managed here" and HandsFreeOS bills nobody.',
+      recommendedAction: byInvoice
+        ? 'When you are ready, start each one here and stop its schedule over there on the same day, so each bill goes out once and from one system.'
+        : 'When you are ready, set each plan up here and cancel it over there, so it is charged once and by one system.',
+      sourceCapability: category,
       affected: 1,
       detail: { plan: str(d.planName) ?? 'Plan' },
     });

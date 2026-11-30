@@ -194,10 +194,10 @@ export interface NudgeSpec {
   readonly n: number;
   /** When the message they didn't answer went out. */
   readonly lastAt: number;
-  /** How many the ladder has in all (the steps, then the monthly ones). */
+  /** How many the schedule has in all (the ladder's steps, then the repeats'). */
   readonly total: number;
-  /** Past the ladder's steps: one of the monthly check-ins. */
-  readonly monthly: boolean;
+  /** Past the ladder's steps: one of the repeats' check-ins. */
+  readonly checkIn: boolean;
   /** They never wrote in this conversation: it follows up the teammate's first message, from what they sent. */
   readonly neverWrote: boolean;
   /** The times that message offered, and whether each is still open. */

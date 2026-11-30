@@ -14,7 +14,9 @@
  *     as an empty account;
  *   - every mapper keeps whatever it did not understand in `extensions.gohighlevel` and raises a warning, so a
  *     field we guessed wrong about is visible in the findings rather than lost;
- *   - nothing here writes to GoHighLevel, ever. There is no code path in this file that is not a GET.
+ *   - nothing here writes to GoHighLevel but one thing: a recurring invoice the business has switched over to
+ *     HandsFreeOS is cancelled there (`stopRepeatBill`), so its customer is not billed by both. Every other call in
+ *     this file is a GET.
  *
  * **Two doors (0069).** A marketplace sign-in is the first, and the one to prefer: HighLevel says what it
  * granted, an agency reaches every sub-account it approved, and nobody handles a credential. The second is a
@@ -50,7 +52,12 @@ import type {
   SourceRecord,
   SourceScope,
 } from '@hfos/core/server';
-import { CANONICAL_SCHEMA_VERSION, migrationCategory, releaseCapability } from '@hfos/core/server';
+import {
+  CANONICAL_SCHEMA_VERSION,
+  migrationCategory,
+  nextPlanBillOn,
+  releaseCapability,
+} from '@hfos/core/server';
 
 export const GHL_ADAPTER_VERSION = '1.0.0';
 
@@ -136,6 +143,7 @@ export const GHL_SCOPES: Record<string, readonly string[]> = {
   invoices: ['invoices.readonly'],
   estimates: ['invoices.readonly'],
   subscriptions: ['payments/subscriptions.readonly'],
+  recurring_invoices: ['invoices/schedule.readonly'],
   tasks: ['contacts.readonly'],
   reviews: ['reviews.readonly'],
   media: ['medias.readonly'],
@@ -418,6 +426,23 @@ const ENDPOINTS: Record<string, Endpoint> = {
     incremental: false,
     objectType: 'subscription',
     totalKey: 'totalCount',
+  },
+  /**
+   * Recurring invoices: the schedules that raise an invoice every so often and send it (repeat bills, part 2).
+   * The invoices they already made come with the invoices; this is the schedule itself, so it can carry on here.
+   * `limit` and `offset` are both required, as strings. A draft never sent anything and a test-mode one never
+   * billed anybody, so neither is counted or brought.
+   */
+  recurring_invoices: {
+    path: (s) => `/invoices/schedule?altType=location&altId=${encodeURIComponent(s)}`,
+    listKey: 'schedules',
+    idKey: '_id',
+    paging: 'offset',
+    countQuality: 'complete',
+    incremental: false,
+    objectType: 'invoice_schedule',
+    totalKey: 'total',
+    counts: (row) => scheduleIsReal(row),
   },
 };
 
@@ -1955,6 +1980,58 @@ export function createGoHighLevelAdapter(config: GoHighLevelConfig): CrmSourceAd
       };
     },
 
+    /**
+     * The one write in this file (repeat bills, part 3; the owner, 29 Nov 2026). A recurring invoice switched over
+     * to HandsFreeOS is cancelled here, `POST /invoices/schedule/{id}/cancel`, so its customer gets each bill once.
+     * It takes `invoices/schedule.write`, which a sign-in made only to read hasn't got: that answer is "not allowed",
+     * and the screen says where to stop it by hand. HighLevel's API has no way to cancel a payment plan at all.
+     * A refusal is never asked again; only a busy or unanswered one is, by the job that asked.
+     */
+    async stopRepeatBill(connection, scope, bill) {
+      if (bill.objectType !== 'invoice_schedule') return { stopped: false, reason: 'cannot' };
+      const granted = grantedScopes(connection);
+      if (granted && !granted.has('invoices/schedule.write'))
+        return { stopped: false, reason: 'not_allowed' };
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 30_000);
+      try {
+        const res = await fetch(
+          `${API_BASE}/invoices/schedule/${encodeURIComponent(bill.objectId)}/cancel`,
+          {
+            method: 'POST',
+            headers: {
+              authorization: `Bearer ${tokenOf(connection, scope)}`,
+              version: API_VERSION,
+              accept: 'application/json',
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ altId: scope.externalScopeId, altType: 'location' }),
+            signal: controller.signal,
+          },
+        );
+        if (res.ok) return { stopped: true };
+        if (res.status === 429 || res.status >= 500)
+          throw new GhlError(
+            `GoHighLevel answered ${res.status}`,
+            res.status,
+            res.status === 429 ? 'rate_limited' : 'http_error',
+          );
+        return {
+          stopped: false,
+          reason: res.status === 401 || res.status === 403 ? 'not_allowed' : 'cannot',
+        };
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+
+    repeatBillStopSteps(bill) {
+      const whose = bill.customerName ? ` for ${bill.customerName}` : '';
+      return bill.objectType === 'invoice_schedule'
+        ? `In GoHighLevel, open Payments, find the recurring invoice “${bill.planName}”${whose} and cancel it.`
+        : `In GoHighLevel, open Payments → Subscriptions, find “${bill.planName}”${whose} and cancel it.`;
+    },
+
     normalize(record, context) {
       switch (record.objectType) {
         case 'template':
@@ -1974,6 +2051,8 @@ export function createGoHighLevelAdapter(config: GoHighLevelConfig): CrmSourceAd
           return [estimateEnvelope(record, context)];
         case 'subscription':
           return [subscriptionEnvelope(record, context)];
+        case 'invoice_schedule':
+          return scheduleIsReal(record.payload) ? [scheduleEnvelope(record, context)] : [];
         case 'task':
           return [taskEnvelope(record, context)];
         case 'note':
@@ -2580,10 +2659,13 @@ function invoiceEnvelope(record: SourceRecord, context: MappingContext): Canonic
         unitPriceCents: cents(it['amount'] ?? it['price']),
         taxable: Array.isArray(it['taxes']) ? (it['taxes'] as unknown[]).length > 0 : true,
       })),
+      // The recurring invoice that raised it, so it sits on that plan's history once both are here.
+      planRef: asString(p['scheduleId'])?.slice(0, 200) ?? null,
     },
     leftovers(p, [
       'id',
       '_id',
+      'scheduleId',
       'invoiceNumber',
       'title',
       'name',
@@ -2965,6 +3047,232 @@ function subscriptionEnvelope(record: SourceRecord, context: MappingContext): Ca
         : []),
       // The product the plan is for, for a move that brings only the products in use.
       ...productsOn(recurring['product'] ? [{ productId: recurring['product']['_id'] }] : []),
+    ],
+  );
+}
+
+/**
+ * A recurring invoice that is really billing somebody. A draft never sent anything and a test-mode one never
+ * billed anybody, so neither comes across: a plan here that nobody was ever billed for would only be a trap at
+ * switch-over time.
+ */
+function scheduleIsReal(row: Record<string, unknown>): boolean {
+  const status = (asString(row['status']) ?? '').toLowerCase();
+  return status !== 'draft' && row['liveMode'] !== false;
+}
+
+/** Today's date where the business is, as YYYY-MM-DD. */
+function todayIn(timeZone: string, at: Date = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(at);
+  } catch {
+    return at.toISOString().slice(0, 10);
+  }
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * A day of the month an anchor can really be stored as. A schedule on the last day of the month counts from the
+ * 31st, which some months haven't got: it steps back a cycle at a time to one that has, so the plan keeps both its
+ * day and its months. Null when none does within a year.
+ */
+function storableAnchor(day: string, stepMonths: number): string | null {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  for (let back = 0; back <= 12; back += Math.max(1, stepMonths)) {
+    const total = y * 12 + (m - 1) - back;
+    const year = Math.floor(total / 12);
+    const month = (total % 12) + 1;
+    if (d <= new Date(Date.UTC(year, month, 0)).getUTCDate())
+      return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+  return null;
+}
+
+/**
+ * A recurring invoice, as the plan it becomes here: not started, with its price, how often, its next date and how
+ * they paid there. Its lines are summed into one price, as a plan here has one; its tax rides on top, as it did.
+ *
+ * Unverified against a live account, like the rest of this file: HighLevel's published list answer has no word on
+ * whether a schedule charged a card, so `autoPayment` is read where its own endpoint names it, and a schedule that
+ * does not say is taken as one that sent invoices, which is what a recurring invoice is.
+ */
+function scheduleEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
+  const p = record.payload;
+  const rawStatus = (asString(p['status']) ?? '').toLowerCase();
+  const contact = (p['contactDetails'] ?? {}) as Record<string, unknown>;
+  const contactId = asString(contact['id']) ?? asString(p['contactId']);
+  const items = Array.isArray(p['items']) ? (p['items'] as Record<string, unknown>[]) : [];
+  const timing = (p['schedule'] ?? {}) as Record<string, unknown>;
+  const rule = (timing['rrule'] ?? {}) as Record<string, unknown>;
+
+  // How often. Plans here run by the month or the year; a shorter one keeps its price and says so.
+  const rawInterval = (asString(rule['intervalType']) ?? 'monthly').toLowerCase();
+  const unit = PLAN_INTERVAL[rawInterval] ?? 'month';
+  const every = Math.max(1, Math.min(36, Math.round(Number(rule['interval'] ?? 1)) || 1));
+  const narrowed = unit === 'day' || unit === 'week' || !(rawInterval in PLAN_INTERVAL);
+  const interval: 'month' | 'year' = unit === 'year' ? 'year' : 'month';
+  const intervalCount = narrowed ? 1 : every;
+
+  // What it costs: its lines, less its discount. Tax was added on top there and is added on top here.
+  const subtotal = items.reduce(
+    (sum, it) =>
+      sum +
+      cents(it['amount'] ?? it['price']) *
+        Math.max(0, Number(it['qty'] ?? it['quantity'] ?? 1) || 0),
+    0,
+  );
+  const discount = (p['discount'] ?? {}) as Record<string, unknown>;
+  const off =
+    asString(discount['type']) === 'percentage'
+      ? Math.round(
+          (subtotal * Math.max(0, Math.min(100, Number(discount['value'] ?? 0) || 0))) / 100,
+        )
+      : cents(discount['value']);
+  const priceCents = items.length
+    ? Math.max(0, Math.round(subtotal) - off)
+    : cents(p['total'] ?? p['amount']);
+  const rates = items.flatMap((it) =>
+    Array.isArray(it['taxes'])
+      ? (it['taxes'] as Record<string, unknown>[]).map((t) => Number(t['rate'] ?? 0) || 0)
+      : [],
+  );
+  const taxable = rates.length > 0;
+  const taxRateBp = taxable
+    ? Math.max(0, Math.min(10_000, Math.round(Math.max(...rates) * 100)))
+    : 0;
+
+  // When. The next run, when HighLevel says it; otherwise the next day of its rhythm from where it started.
+  const today = todayIn(context.timezone);
+  const startedOn = asString(rule['startDate']);
+  const start = startedOn && ISO_DAY.test(startedOn) ? startedOn : null;
+  const executeAt = asDate(timing['executeAt']);
+  const runsNext = executeAt ? todayIn(context.timezone, executeAt) : null;
+  const dayOfMonth = Number(rule['dayOfMonth']);
+  // The day of the month it bills on, when that is not the day it started: -1 is the last day of each month.
+  const anchor =
+    start && interval === 'month' && Number.isInteger(dayOfMonth) && dayOfMonth !== 0
+      ? `${start.slice(0, 8)}${dayOfMonth === -1 ? '31' : String(Math.min(28, dayOfMonth)).padStart(2, '0')}`
+      : start;
+  let nextBillingOn: string | null = runsNext && runsNext >= today ? runsNext : null;
+  // The day its bills count from here once it is switched over, when it is a real date to keep.
+  const cycleAnchorOn = anchor
+    ? storableAnchor(anchor, interval === 'year' ? 12 * intervalCount : intervalCount)
+    : null;
+  if (!nextBillingOn && anchor) {
+    const first = nextPlanBillOn(anchor, { interval, intervalCount }, start!, { onOrAfter: true });
+    nextBillingOn =
+      first >= today
+        ? first
+        : nextPlanBillOn(anchor, { interval, intervalCount }, today, { onOrAfter: true });
+  }
+
+  // Over, whatever HighLevel calls it, or run to its end date or its number of invoices.
+  const endDate = asString(rule['endDate']);
+  const made = Array.isArray(p['invoices']) ? (p['invoices'] as unknown[]).length : 0;
+  const most = Number(rule['count']);
+  const ranOut =
+    (!!endDate && ISO_DAY.test(endDate) && !!nextBillingOn && nextBillingOn > endDate) ||
+    (Number.isInteger(most) && most > 0 && made >= most);
+  const status =
+    PLAN_ENDED.has(rawStatus) || ranOut
+      ? 'cancelled'
+      : rawStatus === 'paused'
+        ? 'paused'
+        : 'active';
+
+  const auto = (p['autoPayment'] ?? timing['autoPayment'] ?? {}) as Record<string, unknown>;
+  const byCard = auto['enable'] === true || auto['enabled'] === true;
+
+  const warnings: { code: string; field?: string | null; message: string }[] = [];
+  if (narrowed)
+    warnings.push({
+      code: 'mapping.plan_interval_narrowed',
+      field: 'schedule.rrule.intervalType',
+      message: `This recurring invoice went out every ${every > 1 ? `${every} ` : ''}${unit === 'day' || unit === 'week' ? unit : rawInterval}${every > 1 ? 's' : ''} over there; plans here run by the month, so it shows monthly.`,
+    });
+  if (items.length > 1)
+    warnings.push({
+      code: 'mapping.schedule_lines_joined',
+      field: 'items',
+      message: `This recurring invoice had ${items.length} lines; here it is one plan at their total.`,
+    });
+
+  return envelopeOf(
+    record,
+    context,
+    'subscription',
+    'recurring_invoices',
+    {
+      customerEmail: asString(contact['email'])?.slice(0, 320) ?? null,
+      customerPhone: asString(contact['phoneNo'])?.slice(0, 40) ?? null,
+      planName: (asString(p['name']) ?? asString(items[0]?.['name']) ?? 'Recurring invoice').slice(
+        0,
+        160,
+      ),
+      priceCents,
+      interval,
+      intervalCount,
+      status,
+      startedOn: start ?? record.sourceCreatedAt?.toISOString().slice(0, 10) ?? null,
+      currentPeriodStart: null,
+      currentPeriodEnd: null,
+      nextBillingOn: status === 'cancelled' ? null : nextBillingOn,
+      cancelledAt:
+        status === 'cancelled'
+          ? (asDate(p['updatedAt'])?.toISOString() ?? record.sourceUpdatedAt?.toISOString() ?? null)
+          : null,
+      // A schedule HighLevel runs itself is not a processor's plan, so there is nothing to match up later.
+      externalId: null,
+      collection: byCard ? 'card' : 'invoice',
+      cycleAnchorOn,
+      taxable,
+      taxRateBp,
+    },
+    leftovers(p, [
+      'id',
+      '_id',
+      'status',
+      'liveMode',
+      'altId',
+      'altType',
+      'name',
+      'schedule',
+      // The invoices it already made come across with the invoices, each tied back to this plan.
+      'invoices',
+      'businessDetails',
+      'currency',
+      'contactDetails',
+      'contactId',
+      'discount',
+      'items',
+      'total',
+      'title',
+      'termsNotes',
+      'compiledTermsNotes',
+      'createdAt',
+      'updatedAt',
+      'autoPayment',
+    ]),
+    warnings,
+    [
+      ...(contactId
+        ? [
+            {
+              category: 'contacts',
+              objectType: 'contact',
+              objectId: contactId,
+              role: 'contact',
+              required: true,
+            },
+          ]
+        : []),
+      ...productsOn(items),
     ],
   );
 }

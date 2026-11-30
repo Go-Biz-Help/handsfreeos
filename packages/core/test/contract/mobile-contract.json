@@ -2157,6 +2157,32 @@
         "required": ["workspaceId"]
       }
     },
+    "call.start": {
+      "offline": "online",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "personId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toPhone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "required": ["workspaceId"]
+      }
+    },
     "company.archive": {
       "offline": "anytime",
       "input": {

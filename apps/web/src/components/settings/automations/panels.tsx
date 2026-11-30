@@ -7,6 +7,23 @@
  * Each panel saves the moment something changes, through the settings document it belongs to.
  */
 import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
   AUTO_CANCEL_WINDOW_MINUTES,
   AUTO_RECENT_PERSON_HOURS,
   CALL_TRIES_MAX,
@@ -14,17 +31,26 @@ import {
   checkNudgeTemplate,
   CONTACT_AI_GUIDE_MAX,
   DEFAULT_FOLLOW_UP_LADDER,
-  DEFAULT_FOLLOW_UP_MONTHLY,
+  DEFAULT_FOLLOW_UP_REPEATS,
   DEFAULT_INTAKE_MESSAGE,
   DEFAULT_MAINTENANCE_PLAN_TEMPLATE,
   DEFAULT_MAINTENANCE_TEMPLATE,
   DEFAULT_NUDGE_TEMPLATE,
   DEFAULT_REENGAGE_TEMPLATE,
   FOLLOW_UP_MAX_MINUTES,
+  FOLLOW_UP_MAX_REPEATS,
   FOLLOW_UP_MAX_STEPS,
   FOLLOW_UP_MIN_MINUTES,
+  FOLLOW_UP_REPEAT_UNITS,
   FOLLOW_UP_UNITS,
   followUpLadderWords,
+  followUpRepeatCount,
+  followUpRepeatProblem,
+  followUpRepeatWords,
+  followUpScheduleMinutes,
+  followUpScheduleWords,
+  followUpSpanMinutes,
+  followUpStepBetween,
   followUpStepMinutes,
   followUpStepWords,
   formatClock,
@@ -47,6 +73,9 @@ import {
   type AttentionSettings,
   type AutomationSettings,
   type CallVoicemailChoice,
+  type FollowUpRepeat,
+  type FollowUpRepeatUnit,
+  type FollowUpSpan,
   type FollowUpStep,
   type FollowUpUnit,
   type LineCheckCents,
@@ -56,9 +85,9 @@ import {
   type RoleOverride,
   type SettingKey,
 } from '@hfos/core';
-import { Moon, Plus, ShieldCheck, X } from 'lucide-react';
+import { GripVertical, Moon, Plus, ShieldCheck, X } from 'lucide-react';
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useNow } from '@/components/calendar/appt';
 import { Badge } from '@/components/ui/badge';
@@ -85,7 +114,7 @@ type SaveAttention = Save<AttentionSettings>;
 export interface FollowUpView {
   readonly enabled: boolean;
   readonly ladder: readonly FollowUpStep[];
-  readonly monthlyForMonths: number;
+  readonly repeats: readonly FollowUpRepeat[];
 }
 
 /** What every panel may need: the business, the Action Center's settings and how to save them. */
@@ -380,30 +409,77 @@ function UnansweredPanel({ env }: { env: PanelEnv }) {
 }
 
 /** A follow-up's unit in the menu: "hour" beside 1, "hours" beside anything else. */
-const unitWord = (unit: FollowUpUnit, n: number) => (n === 1 ? unit.slice(0, -1) : unit);
+const unitWord = (unit: FollowUpUnit | FollowUpRepeatUnit, n: number) =>
+  n === 1 ? unit.slice(0, -1) : unit;
 
-/** What's wrong with step `i` of a ladder being edited, or null. */
-function stepProblem(ladder: readonly FollowUpStep[], i: number): string | null {
-  const s = ladder[i]!;
+/** What's wrong with one follow-up's time on its own, or null. */
+function stepRangeProblem(s: FollowUpStep): string | null {
   if (!Number.isInteger(s.after) || s.after < 1) return 'Use a whole number, 1 or more.';
   const m = followUpStepMinutes(s);
   if (m < FOLLOW_UP_MIN_MINUTES) return `At least ${FOLLOW_UP_MIN_MINUTES} minutes.`;
   if (m > FOLLOW_UP_MAX_MINUTES) return 'At most 5 years.';
-  const prev = ladder[i - 1];
-  if (prev && m <= followUpStepMinutes(prev))
-    return `Has to come after follow-up ${i} (${followUpStepWords(prev)}).`;
   return null;
 }
 
-/** A step added at the end: twice the last one, or one more of its unit when that would run past 5 years. */
-function stepAfter(last: FollowUpStep | undefined): FollowUpStep | null {
-  if (!last) return { after: 4, unit: 'hours' };
-  for (const next of [
-    { after: last.after * 2, unit: last.unit },
-    { after: last.after + 1, unit: last.unit },
-  ])
-    if (followUpStepMinutes(next) <= FOLLOW_UP_MAX_MINUTES) return next;
-  return null;
+/**
+ * What's wrong with step `i` of a ladder being edited, or null. The steps sort themselves by time, so the only
+ * clash between them is two at the same time.
+ */
+function stepProblem(ladder: readonly FollowUpStep[], i: number): string | null {
+  const s = ladder[i]!;
+  const m = followUpStepMinutes(s);
+  const same = ladder.findIndex((x, j) => j !== i && followUpStepMinutes(x) === m);
+  return (
+    stepRangeProblem(s) ??
+    (same === -1 ? null : `Same time as follow-up ${same + 1}. Change one of them.`)
+  );
+}
+
+/** What's wrong with a follow-up about to be added, or null. */
+function addProblem(ladder: readonly FollowUpStep[], s: FollowUpStep): string | null {
+  const m = followUpStepMinutes(s);
+  const same = ladder.findIndex((x) => followUpStepMinutes(x) === m);
+  return (
+    stepRangeProblem(s) ??
+    (same === -1
+      ? null
+      : `Follow-up ${same + 1} already goes after ${followUpStepWords(ladder[same]!)}. Pick another time.`)
+  );
+}
+
+/** A step on screen, with a key that stays with it when the list sorts itself. */
+interface ShownStep {
+  readonly key: number;
+  readonly step: FollowUpStep;
+}
+let stepKeys = 0;
+const shownSteps = (ladder: readonly FollowUpStep[]): ShownStep[] =>
+  ladder.map((step) => ({ key: ++stepKeys, step }));
+const stepsOf = (list: readonly ShownStep[]) => list.map((s) => s.step);
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** How often a new repeat goes: the next of these after the last repeat's. */
+const REPEAT_EVERY: readonly FollowUpSpan[] = [
+  { n: 1, unit: 'weeks' },
+  { n: 2, unit: 'weeks' },
+  { n: 1, unit: 'months' },
+  { n: 3, unit: 'months' },
+  { n: 6, unit: 'months' },
+  { n: 1, unit: 'years' },
+];
+
+/** A repeat added at the end: less often than the last one, for a year (or 5 when it's twice a year or less). */
+function repeatAfter(last: FollowUpRepeat | undefined): FollowUpRepeat {
+  if (!last) return { every: { n: 1, unit: 'months' }, for: { n: 6, unit: 'months' } };
+  const was = followUpSpanMinutes(last.every);
+  const every = REPEAT_EVERY.find((s) => followUpSpanMinutes(s) > was) ?? { n: 1, unit: 'years' };
+  return {
+    every: { ...every },
+    for: {
+      n: followUpSpanMinutes(every) >= followUpSpanMinutes({ n: 6, unit: 'months' }) ? 5 : 1,
+      unit: 'years',
+    },
+  };
 }
 
 /** A follow-up's number, kept while it's typed and handed on when it's left (or on Enter). */
@@ -451,33 +527,240 @@ function StepNumber({
   );
 }
 
+/** A unit menu: "month" beside 1, "months" beside anything else. */
+function UnitSelect<U extends FollowUpUnit | FollowUpRepeatUnit>({
+  value,
+  n,
+  units,
+  label,
+  onChange,
+  testId,
+}: {
+  value: U;
+  n: number;
+  units: readonly U[];
+  label: string;
+  onChange: (unit: U) => void;
+  testId: string;
+}) {
+  return (
+    <Select
+      selectSize="sm"
+      className="w-[94px] sm:w-[108px]"
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value as U)}
+      data-testid={testId}
+    >
+      {units.map((u) => (
+        <option key={u} value={u}>
+          {unitWord(u, n)}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+/** A follow-up's row, with a handle to drag it somewhere else in the list. */
+function SortableStep({
+  id,
+  n,
+  lit,
+  first,
+  children,
+}: {
+  id: string;
+  n: number;
+  lit: 'added' | 'moved' | null;
+  first: boolean;
+  children: ReactNode;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      data-step-key={id}
+      className={cn(
+        'flex flex-col gap-1 bg-card py-2.5 transition-colors duration-700',
+        !first && 'border-t border-border',
+        lit && '-mx-2.5 rounded-[8px] border-transparent bg-accent-soft px-2.5',
+        isDragging && 'relative z-10 -mx-2.5 rounded-[8px] px-2.5 shadow-2',
+      )}
+      data-testid={`followup-row-${n - 1}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <span className="flex items-center gap-1">
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            aria-label={`Drag follow-up ${n} somewhere else in the list`}
+            className="-ml-1.5 flex h-7 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-text-3 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring active:cursor-grabbing"
+            data-testid={`followup-drag-${n - 1}`}
+          >
+            <GripVertical className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+          </button>
+          <span className="text-[13px] font-medium">
+            Follow-up {n}
+            {lit ? (
+              <span
+                className="ml-1.5 text-[11px] font-semibold text-accent-text"
+                data-testid="followup-lit"
+              >
+                {lit === 'added' ? 'Added' : 'Moved here'}
+              </span>
+            ) : null}
+          </span>
+        </span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** The follow-up being added, before it goes into the list. */
+interface AddingStep {
+  readonly after: string;
+  readonly unit: FollowUpUnit;
+}
+
 function FollowUpsPanel({ env }: { env: PanelEnv }) {
   const ai = env.teammateName ?? 'Your AI teammate';
   const f = env.followUp;
   const saved = f?.ladder ?? DEFAULT_FOLLOW_UP_LADDER;
+  const savedRepeats = f?.repeats ?? DEFAULT_FOLLOW_UP_REPEATS;
   // Edits wait here until every step makes sense, so a change that takes two moves (a number, then its unit)
-  // isn't refused halfway. A saved ladder that changes underneath (a save undone) replaces it.
-  const [draft, setDraft] = useState<readonly FollowUpStep[]>(saved);
-  const [shown, setShown] = useState(saved);
-  if (shown !== saved) {
-    setShown(saved);
-    setDraft(saved);
+  // isn't refused halfway. A saved schedule that changes underneath (a save undone) replaces it; the one this
+  // panel just saved coming back doesn't, so the rows keep their keys (and focus) as they sort.
+  const [draft, setDraft] = useState<readonly ShownStep[]>(() => shownSteps(saved));
+  const [repeatDraft, setRepeatDraft] = useState<readonly FollowUpRepeat[]>(savedRepeats);
+  const [shown, setShown] = useState({ saved, savedRepeats });
+  if (shown.saved !== saved || shown.savedRepeats !== savedRepeats) {
+    setShown({ saved, savedRepeats });
+    if (!sameJson(saved, stepsOf(draft))) setDraft(shownSteps(saved));
+    if (!sameJson(savedRepeats, repeatDraft)) setRepeatDraft(savedRepeats);
   }
-  const problems = draft.map((_, i) => stepProblem(draft, i));
-  const valid = problems.every((p) => p === null);
-  const ladder = valid ? draft : saved;
+  // The row that just went in or moved, lit up for a moment so the eye follows it.
+  const [lit, setLit] = useState<{ key: number; how: 'added' | 'moved' } | null>(null);
+  useEffect(() => {
+    if (!lit) return;
+    document
+      .querySelector(`[data-step-key="${lit.key}"]`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const t = window.setTimeout(() => setLit(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [lit]);
+  const [adding, setAdding] = useState<AddingStep | null>(null);
 
-  function edit(next: readonly FollowUpStep[]) {
-    setDraft(next);
-    if (next.every((_, i) => stepProblem(next, i) === null))
-      void env.saveFollowUp({ ladder: next }, `Follow-ups: ${followUpLadderWords(next)}.`);
+  const steps = stepsOf(draft);
+  const problems = steps.map((_, i) => stepProblem(steps, i));
+  const repeatProblems = repeatDraft.map((_, i) => followUpRepeatProblem(repeatDraft, i));
+  const stepsValid = problems.every((p) => p === null);
+  const repeatsValid = repeatProblems.every((p) => p === null);
+  const schedule = {
+    ladder: stepsValid ? steps : saved,
+    repeats: repeatsValid ? repeatDraft : savedRepeats,
+  };
+  const inAll = followUpScheduleMinutes(schedule).length;
+
+  /** Takes a new list of steps: once every one makes sense, sorts it by time and saves. */
+  function editSteps(
+    next: readonly ShownStep[],
+    touched?: { key: number; how: 'added' | 'moved' },
+  ) {
+    const list = stepsOf(next);
+    if (!list.every((_, i) => stepProblem(list, i) === null)) {
+      setDraft(next);
+      return;
+    }
+    const sorted = [...next].sort(
+      (a, b) => followUpStepMinutes(a.step) - followUpStepMinutes(b.step),
+    );
+    setDraft(sorted);
+    if (touched) {
+      // Where it was on screen before this change: a dragged row has already moved in `next`.
+      const from = draft.findIndex((s) => s.key === touched.key);
+      const to = sorted.findIndex((s) => s.key === touched.key);
+      setLit(touched.how === 'added' || from !== to ? touched : null);
+    }
+    const ladder = stepsOf(sorted);
+    void env.saveFollowUp({ ladder }, `Follow-ups: ${followUpLadderWords(ladder)}.`);
   }
-  const setStep = (i: number, step: FollowUpStep) =>
-    edit(draft.map((s, j) => (j === i ? step : s)));
-  const added = stepAfter(draft[draft.length - 1]);
+  const setStep = (key: number, step: FollowUpStep) =>
+    editSteps(
+      draft.map((s) => (s.key === key ? { key, step } : s)),
+      { key, how: 'moved' },
+    );
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  /**
+   * Dropped somewhere else: the list always runs in time order, so the row takes a time between its new
+   * neighbors (between 15 minutes and 1 day, 4 hours), and can be fine-tuned from there.
+   */
+  function onDragEnd(e: DragEndEvent) {
+    const key = Number(e.active.id);
+    const from = draft.findIndex((s) => s.key === key);
+    const to = e.over ? draft.findIndex((s) => String(s.key) === String(e.over!.id)) : -1;
+    if (from === -1 || to === -1 || from === to) return;
+    const moved = arrayMove([...draft], from, to);
+    const before = moved[to - 1]?.step;
+    const after = moved[to + 1]?.step;
+    const step = followUpStepBetween(before, after);
+    if (!step) {
+      toast(
+        before && after
+          ? `There’s no time between ${followUpStepWords(before)} and ${followUpStepWords(after)}. Change one of them first.`
+          : before
+            ? `Nothing can go after ${followUpStepWords(before)}: 5 years is the latest.`
+            : `Nothing can go before ${followUpStepWords(after!)}: ${FOLLOW_UP_MIN_MINUTES} minutes is the soonest.`,
+      );
+      return;
+    }
+    editSteps(
+      moved.map((s) => (s.key === key ? { key, step } : s)),
+      { key, how: 'moved' },
+    );
+  }
+
+  const addingStep: FollowUpStep | null =
+    adding && adding.after.trim() ? { after: Number(adding.after), unit: adding.unit } : null;
+  const addingProblem = addingStep ? addProblem(steps, addingStep) : null;
+  function add() {
+    if (!addingStep || addingProblem) return;
+    const key = ++stepKeys;
+    setAdding(null);
+    editSteps([...draft, { key, step: addingStep }], { key, how: 'added' });
+  }
+
+  function editRepeats(next: readonly FollowUpRepeat[]) {
+    setRepeatDraft(next);
+    if (next.every((_, i) => followUpRepeatProblem(next, i) === null))
+      void env.saveFollowUp(
+        { repeats: next },
+        next.length
+          ? `Then ${next.map(followUpRepeatWords).join(', then ')}.`
+          : 'No repeats: follow-ups stop after the last one.',
+      );
+  }
+  const setRepeat = (i: number, r: FollowUpRepeat) =>
+    editRepeats(repeatDraft.map((x, j) => (j === i ? r : x)));
+
   const isDefault =
-    JSON.stringify(saved) === JSON.stringify(DEFAULT_FOLLOW_UP_LADDER) &&
-    f?.monthlyForMonths === DEFAULT_FOLLOW_UP_MONTHLY;
+    sameJson(saved, DEFAULT_FOLLOW_UP_LADDER) && sameJson(savedRepeats, DEFAULT_FOLLOW_UP_REPEATS);
+  const full = draft.length >= FOLLOW_UP_MAX_STEPS;
 
   return (
     <>
@@ -493,157 +776,315 @@ function FollowUpsPanel({ env }: { env: PanelEnv }) {
         </Note>
       </Block>
       {f ? (
-        <Block title="When they go">
-          <p className="text-xs text-text-3" data-testid="followup-ladder-words">
-            {followUpLadderWords(ladder)}
-            {f.monthlyForMonths
-              ? `, then once a month for ${f.monthlyForMonths} ${f.monthlyForMonths === 1 ? 'month' : 'months'}.`
-              : '.'}
-          </p>
-          <div className="mt-2 flex flex-col">
-            {draft.map((s, i) => {
-              const problem = problems[i];
-              const n = i + 1;
-              return (
-                <div
-                  key={i}
-                  className={cn('flex flex-col gap-1 py-2.5', i > 0 && 'border-t border-border')}
-                  data-testid={`followup-row-${i}`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-                    <span className="text-[13px] font-medium">Follow-up {n}</span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="text-xs text-text-3">after</span>
-                      <StepNumber
-                        value={s.after}
-                        label={`Follow-up ${n}: how long after the unanswered message`}
-                        invalid={!!problem}
-                        onCommit={(after) => setStep(i, { ...s, after })}
-                        testId={`followup-step-${i}`}
-                      />
-                      <Select
-                        selectSize="sm"
-                        className="w-[118px]"
-                        aria-label={`Follow-up ${n}: unit`}
-                        value={s.unit}
-                        onChange={(e) => setStep(i, { ...s, unit: e.target.value as FollowUpUnit })}
-                        data-testid={`followup-unit-${i}`}
+        <>
+          <Block title="When they go">
+            <p className="text-xs text-text-3" data-testid="followup-ladder-words">
+              {followUpScheduleWords(schedule)}. {inAll} follow-ups in all.
+            </p>
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+              <SortableContext
+                items={draft.map((s) => String(s.key))}
+                strategy={verticalListSortingStrategy}
+              >
+                <div className="mt-2 flex flex-col">
+                  {draft.map(({ key, step: s }, i) => {
+                    const problem = problems[i];
+                    const n = i + 1;
+                    return (
+                      <SortableStep
+                        key={key}
+                        id={String(key)}
+                        n={n}
+                        first={i === 0}
+                        lit={lit?.key === key ? lit.how : null}
                       >
-                        {FOLLOW_UP_UNITS.map((u) => (
-                          <option key={u} value={u}>
-                            {unitWord(u, s.after)}
-                          </option>
-                        ))}
-                      </Select>
+                        <span className="flex items-center gap-1.5">
+                          <span className="text-xs text-text-3">after</span>
+                          <StepNumber
+                            value={s.after}
+                            label={`Follow-up ${n}: how long after the unanswered message`}
+                            invalid={!!problem}
+                            onCommit={(after) => setStep(key, { ...s, after })}
+                            testId={`followup-step-${i}`}
+                          />
+                          <UnitSelect
+                            value={s.unit}
+                            n={s.after}
+                            units={FOLLOW_UP_UNITS}
+                            label={`Follow-up ${n}: unit`}
+                            onChange={(unit) => setStep(key, { ...s, unit })}
+                            testId={`followup-unit-${i}`}
+                          />
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Remove follow-up ${n}`}
+                            title={draft.length === 1 ? 'Keep at least one follow-up' : undefined}
+                            disabled={draft.length === 1}
+                            onClick={() => editSteps(draft.filter((x) => x.key !== key))}
+                            data-testid={`followup-remove-${i}`}
+                          >
+                            <X className="h-4 w-4" aria-hidden />
+                          </Button>
+                        </span>
+                        {problem ? (
+                          <p
+                            className="w-full text-right text-xs text-danger"
+                            role="alert"
+                            data-testid={`followup-problem-${i}`}
+                          >
+                            {problem}
+                          </p>
+                        ) : null}
+                      </SortableStep>
+                    );
+                  })}
+                </div>
+              </SortableContext>
+            </DndContext>
+            <p className="text-xs text-text-3">
+              Drag one by its handle and it takes a time between its new neighbors.
+            </p>
+            {adding ? (
+              <div className="mt-1 flex flex-col gap-1" data-testid="followup-adding">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-[10px] border border-dashed border-border-strong px-3 py-2.5">
+                  <span className="text-[13px] font-medium">New follow-up</span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="text-xs text-text-3">after</span>
+                    <Input
+                      inputSize="sm"
+                      inputMode="numeric"
+                      autoFocus
+                      aria-label="New follow-up: how long after the unanswered message"
+                      invalid={!!addingProblem}
+                      value={adding.after}
+                      onChange={(e) =>
+                        setAdding({ ...adding, after: e.target.value.replace(/[^0-9]/g, '') })
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          add();
+                        } else if (e.key === 'Escape') {
+                          e.preventDefault();
+                          setAdding(null);
+                        }
+                      }}
+                      className="w-16 px-2.5 tabular-nums"
+                      data-testid="followup-add-after"
+                    />
+                    <UnitSelect
+                      value={adding.unit}
+                      n={Number(adding.after || '0')}
+                      units={FOLLOW_UP_UNITS}
+                      label="New follow-up: unit"
+                      onChange={(unit) => setAdding({ ...adding, unit })}
+                      testId="followup-add-unit"
+                    />
+                    <Button
+                      size="sm"
+                      disabled={!addingStep || !!addingProblem}
+                      onClick={add}
+                      data-testid="followup-add-save"
+                    >
+                      Add
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Don’t add it"
+                      onClick={() => setAdding(null)}
+                      data-testid="followup-add-cancel"
+                    >
+                      <X className="h-4 w-4" aria-hidden />
+                    </Button>
+                  </span>
+                </div>
+                {addingProblem ? (
+                  <p
+                    className="text-right text-xs text-danger"
+                    role="alert"
+                    data-testid="followup-add-problem"
+                  >
+                    {addingProblem}
+                  </p>
+                ) : (
+                  <p className="text-xs text-text-3">It goes into the list where its time fits.</p>
+                )}
+              </div>
+            ) : (
+              <div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="-ml-2.5"
+                  disabled={full}
+                  title={full ? `Up to ${FOLLOW_UP_MAX_STEPS} follow-ups` : undefined}
+                  onClick={() => setAdding({ after: '', unit: 'days' })}
+                  data-testid="followup-add"
+                >
+                  <Plus className="h-4 w-4" aria-hidden />
+                  Add a follow-up
+                </Button>
+              </div>
+            )}
+          </Block>
+          <Block title="Then repeat">
+            <Note>
+              After the last follow-up, it keeps checking in. Each one starts when the one above
+              ends.
+            </Note>
+            <div className="mt-1 flex flex-col">
+              {repeatDraft.map((r, i) => {
+                const problem = repeatProblems[i];
+                const n = i + 1;
+                const count = followUpRepeatCount(r);
+                return (
+                  <div
+                    key={i}
+                    className={cn('flex flex-col gap-1 py-2.5', i > 0 && 'border-t border-border')}
+                    data-testid={`followup-repeat-${i}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-9 text-xs text-text-3">Every</span>
+                          <StepNumber
+                            value={r.every.n}
+                            label={`Repeat ${n}: how often`}
+                            invalid={!!problem}
+                            onCommit={(v) => setRepeat(i, { ...r, every: { ...r.every, n: v } })}
+                            testId={`followup-repeat-every-${i}`}
+                          />
+                          <UnitSelect
+                            value={r.every.unit}
+                            n={r.every.n}
+                            units={FOLLOW_UP_REPEAT_UNITS}
+                            label={`Repeat ${n}: how often, unit`}
+                            onChange={(unit) => setRepeat(i, { ...r, every: { ...r.every, unit } })}
+                            testId={`followup-repeat-every-unit-${i}`}
+                          />
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-9 text-xs text-text-3">for</span>
+                          <StepNumber
+                            value={r.for.n}
+                            label={`Repeat ${n}: for how long`}
+                            invalid={!!problem}
+                            onCommit={(v) => setRepeat(i, { ...r, for: { ...r.for, n: v } })}
+                            testId={`followup-repeat-for-${i}`}
+                          />
+                          <UnitSelect
+                            value={r.for.unit}
+                            n={r.for.n}
+                            units={FOLLOW_UP_REPEAT_UNITS}
+                            label={`Repeat ${n}: for how long, unit`}
+                            onChange={(unit) => setRepeat(i, { ...r, for: { ...r.for, unit } })}
+                            testId={`followup-repeat-for-unit-${i}`}
+                          />
+                        </span>
+                      </span>
                       <Button
                         variant="ghost"
                         size="icon"
-                        aria-label={`Remove follow-up ${n}`}
-                        title={draft.length === 1 ? 'Keep at least one follow-up' : undefined}
-                        disabled={draft.length === 1}
-                        onClick={() => edit(draft.filter((_, j) => j !== i))}
-                        data-testid={`followup-remove-${i}`}
+                        aria-label={`Remove repeat ${n}`}
+                        onClick={() => editRepeats(repeatDraft.filter((_, j) => j !== i))}
+                        data-testid={`followup-repeat-remove-${i}`}
                       >
                         <X className="h-4 w-4" aria-hidden />
                       </Button>
-                    </span>
+                    </div>
+                    {problem ? (
+                      <p
+                        className="text-xs text-danger"
+                        role="alert"
+                        data-testid={`followup-repeat-problem-${i}`}
+                      >
+                        {problem}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-text-3" data-testid={`followup-repeat-count-${i}`}>
+                        {count} {count === 1 ? 'follow-up' : 'follow-ups'}
+                      </p>
+                    )}
                   </div>
-                  {problem ? (
-                    <p
-                      className="text-right text-xs text-danger"
-                      role="alert"
-                      data-testid={`followup-problem-${i}`}
-                    >
-                      {problem}
-                    </p>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-          {!valid ? (
-            <p className="text-xs text-text-3" data-testid="followup-unsaved">
-              Not saved yet: fix the one in red and it saves.
-            </p>
-          ) : null}
-          <div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="-ml-2.5"
-              disabled={draft.length >= FOLLOW_UP_MAX_STEPS || !added}
-              title={
-                draft.length >= FOLLOW_UP_MAX_STEPS
-                  ? `Up to ${FOLLOW_UP_MAX_STEPS} follow-ups`
-                  : undefined
-              }
-              onClick={() => added && edit([...draft, added])}
-              data-testid="followup-add"
-            >
-              <Plus className="h-4 w-4" aria-hidden />
-              Add a follow-up
-            </Button>
-          </div>
-          <SetRow
-            center
-            title="Then once a month for"
-            description="0 stops after the last follow-up above."
-          >
-            <NumberBox
-              value={f.monthlyForMonths}
-              min={0}
-              max={12}
-              unit="months"
-              label="Then once a month for this many months"
-              onCommit={(n) =>
-                void env.saveFollowUp(
-                  { monthlyForMonths: n },
-                  n === 0 ? 'No monthly follow-ups.' : `Then monthly for ${n} months.`,
-                )
-              }
-              testId="followup-monthly"
-            />
-          </SetRow>
-          <div
-            className="flex items-start gap-2 rounded-[9px] bg-card-2 px-[11px] py-[9px] text-[12.5px] leading-[1.45] text-text-2"
-            data-testid="followup-quiet-note"
-          >
-            <Moon className="mt-px h-4 w-4 flex-none" strokeWidth={1.75} aria-hidden />
-            <span>
-              Anything over {QUIET_FOLLOW_UP_MINUTES} minutes won’t send in quiet hours. It goes at
-              a random time early on the first day it can, within the hour after quiet hours end.{' '}
-              {QUIET_FOLLOW_UP_MINUTES} minutes or less still sends, since the conversation is
-              fresh.{' '}
-              <Link
-                href={`/app/w/${env.workspaceId}/settings/texting#quiet-hours`}
-                className={linkCls}
-                data-testid="followup-quiet-link"
-              >
-                Edit quiet hours
-              </Link>
-            </span>
-          </div>
-          <div className="flex justify-end">
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={isDefault && valid}
-              onClick={() => {
-                setDraft(DEFAULT_FOLLOW_UP_LADDER);
-                void env.saveFollowUp(
-                  {
-                    ladder: DEFAULT_FOLLOW_UP_LADDER.map((x) => ({ ...x })),
-                    monthlyForMonths: DEFAULT_FOLLOW_UP_MONTHLY,
-                  },
-                  'The schedule is back to the original.',
                 );
-              }}
-              data-testid="followup-reset"
+              })}
+              {repeatDraft.length === 0 ? (
+                <p className="py-1 text-xs text-text-3" data-testid="followup-repeats-none">
+                  None: follow-ups stop after the last one above.
+                </p>
+              ) : null}
+            </div>
+            <div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-ml-2.5"
+                disabled={repeatDraft.length >= FOLLOW_UP_MAX_REPEATS}
+                title={
+                  repeatDraft.length >= FOLLOW_UP_MAX_REPEATS
+                    ? `Up to ${FOLLOW_UP_MAX_REPEATS} repeats`
+                    : undefined
+                }
+                onClick={() => editRepeats([...repeatDraft, repeatAfter(repeatDraft.at(-1))])}
+                data-testid="followup-repeat-add"
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+                Add a repeat
+              </Button>
+            </div>
+            {!stepsValid || !repeatsValid ? (
+              <p className="text-xs text-text-3" data-testid="followup-unsaved">
+                Not saved yet: fix the one in red and it saves.
+              </p>
+            ) : null}
+            <div
+              className="mt-2 flex items-start gap-2 rounded-[9px] bg-card-2 px-[11px] py-[9px] text-[12.5px] leading-[1.45] text-text-2"
+              data-testid="followup-quiet-note"
             >
-              Reset
-            </Button>
-          </div>
-        </Block>
+              <Moon className="mt-px h-4 w-4 flex-none" strokeWidth={1.75} aria-hidden />
+              <span>
+                Anything over {QUIET_FOLLOW_UP_MINUTES} minutes won’t send in quiet hours. It goes
+                at a random time early on the first day it can, within the hour after quiet hours
+                end. {QUIET_FOLLOW_UP_MINUTES} minutes or less still sends, since the conversation
+                is fresh.{' '}
+                <Link
+                  href={`/app/w/${env.workspaceId}/settings/texting#quiet-hours`}
+                  className={linkCls}
+                  data-testid="followup-quiet-link"
+                >
+                  Edit quiet hours
+                </Link>
+              </span>
+            </div>
+            <div className="flex justify-end">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={isDefault && stepsValid && repeatsValid}
+                onClick={() => {
+                  setDraft(shownSteps(DEFAULT_FOLLOW_UP_LADDER));
+                  setRepeatDraft(DEFAULT_FOLLOW_UP_REPEATS);
+                  setAdding(null);
+                  void env.saveFollowUp(
+                    {
+                      ladder: DEFAULT_FOLLOW_UP_LADDER.map((x) => ({ ...x })),
+                      repeats: DEFAULT_FOLLOW_UP_REPEATS.map((r) => ({
+                        every: { ...r.every },
+                        for: { ...r.for },
+                      })),
+                    },
+                    'The schedule is back to the original.',
+                  );
+                }}
+                data-testid="followup-reset"
+              >
+                Reset
+              </Button>
+            </div>
+          </Block>
+        </>
       ) : (
         <Block>
           <Note>

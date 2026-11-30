@@ -42,6 +42,7 @@ import {
   PAYMENT_PROVIDER_LABELS,
   planPriceLabel,
   purposeLabel,
+  SOURCE_LABELS,
   SUBSCRIPTION_WORDS,
   PAY_OUTSIDE_LABEL,
   TERMS_WORDS,
@@ -319,6 +320,12 @@ interface Subscription {
   intervalCount: number;
   /** How it bills: the card they saved, or an invoice sent each time (absent from an API older than the worker). */
   collection?: 'card' | 'invoice';
+  /** The system a move brought it from, not started here (absent from an API older than the worker). */
+  movedFrom?: string | null;
+  /** Switched over from that system, and whether its schedule there is known to have stopped (absent from older APIs). */
+  switchedOverAt?: string | null;
+  oldBillStoppedAt?: string | null;
+  oldBillSteps?: string | null;
   person: Person;
   connectionId: string | null;
   provider: string | null;
@@ -2176,8 +2183,17 @@ interface Cycle {
   createdAt: string;
 }
 
-const planStatus = (s: Subscription) =>
-  s.status === 'draft' && s.hasCard ? 'Being set up' : (PLAN_STATUS[s.status] ?? s.status);
+/** The system a move brought a plan from, by name, while it is not started here. */
+const movedFromName = (s: Subscription): string | null =>
+  s.status === 'unmanaged' && s.movedFrom
+    ? (SOURCE_LABELS[s.movedFrom as keyof typeof SOURCE_LABELS] ?? s.movedFrom)
+    : null;
+
+const planStatus = (s: Subscription) => {
+  const from = movedFromName(s);
+  if (from) return `Brought from ${from}, not started here; ${from} still bills it`;
+  return s.status === 'draft' && s.hasCard ? 'Being set up' : (PLAN_STATUS[s.status] ?? s.status);
+};
 
 /** The link-to-a-card channels: the ones asked for, else email when they have one, else a text. */
 function cardChannels(person: Person, args: Args) {
@@ -2428,8 +2444,14 @@ const manageCustomerPlan: SettingsConfirmTool = {
           409,
           `${first}’s ${s.planName} has already ended, so there’s nothing to cancel.`,
         );
-      const warnings: Warning[] =
-        s.status === 'unmanaged'
+      const warnings: Warning[] = movedFromName(s)
+        ? [
+            {
+              kind: 'caution',
+              text: `Nothing here bills it, so cancelling only closes the record. ${movedFromName(s)} keeps billing ${first} until it’s stopped there.`,
+            },
+          ]
+        : s.status === 'unmanaged'
           ? [
               {
                 kind: 'caution',
@@ -3274,8 +3296,18 @@ export const billingAutoTools: Record<
                     : {}),
                   // Their own copy, which stays as it was when the plan's own list changes.
                   includes: s.includes,
-                  chargedBy:
-                    s.collection === 'invoice'
+                  // Switched over, its old system's schedule still has to stop: done from here where its sign-in
+                  // allowed, otherwise these are the steps, until the person says they did (Done on its page).
+                  ...(s.switchedOverAt && !s.oldBillStoppedAt && s.movedFrom
+                    ? {
+                        stopItInOldSystem:
+                          s.oldBillSteps ??
+                          `Being stopped in ${SOURCE_LABELS[s.movedFrom as keyof typeof SOURCE_LABELS] ?? s.movedFrom} now`,
+                      }
+                    : {}),
+                  chargedBy: movedFromName(s)
+                    ? `${movedFromName(s)}, not HandsFreeOS`
+                    : s.collection === 'invoice'
                       ? 'HandsFreeOS, by invoice'
                       : providerName(s.provider ?? account?.provider),
                   ...(s.failedCycles > 0 || s.lastError
