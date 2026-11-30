@@ -138,3 +138,24 @@ export function phonesRead(v: unknown): unknown {
     phones: devices.map((d) => ({ phone: d.deviceName ?? d.platform, lastSeenAt: d.lastSeenAt })),
   };
 }
+
+/**
+ * The computers their business alerts pop up on (20261027038400): each browser where they turned pop-ups on. Only
+ * that browser can turn them on or off, so the note says where.
+ */
+export function computersRead(v: unknown): unknown {
+  const computers =
+    (v as { computers?: { deviceName: string | null; lastSeenAt: string }[] })?.computers ?? [];
+  if (!computers.length)
+    return {
+      computers: [],
+      note: 'No computer shows their alerts as pop-ups. On the computer they want them on, they press Turn on pop-ups on this computer under Notifications in Settings → Account, or Turn on under the bell, and allow it when the browser asks.',
+    };
+  return {
+    computers: computers.map((c) => ({
+      computer: c.deviceName ?? 'A browser',
+      lastSeenAt: c.lastSeenAt,
+    })),
+    note: 'Pop-ups follow the same push switches as the phones, for business alerts. Only that browser can turn its own off: Turn off beside Pop-ups on this computer, in Settings → Account there.',
+  };
+}

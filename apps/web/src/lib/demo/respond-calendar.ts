@@ -541,6 +541,7 @@ export function taskRow(w: DemoWorld, t: DemoTask): Tasks['items'][number] {
     notes: t.notes,
     dueAt,
     allDay: t.allDay,
+    remindBeforeMinutes: 0,
     dueBucket: taskDueBucket({ dueAt, allDay: t.allDay, doneAt: null }, w.state.timeZone),
     assignee: me,
     person: { id: t.person.id, fullName: fullName(t.person), archived: false },

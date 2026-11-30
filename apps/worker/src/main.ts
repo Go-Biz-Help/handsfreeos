@@ -25,6 +25,7 @@ import { runLoop } from './loop';
 import { errorMessage, processOnce } from './outbox';
 import { processors } from './processors/index';
 import { ensureRecurringJobs, jobs } from './scheduled';
+import { ensureWebPushKey } from './push/index';
 import { createEngineServices } from './services-env';
 import { ensurePlatformOwners } from './support/owners';
 
@@ -61,6 +62,8 @@ const migrationAdapters = createMigrationAdapters({
 });
 // Whoever runs HandsFreeOS is a support admin at every start, so losing the last admin row locks nobody out.
 await ensurePlatformOwners(handle.db, env.platformOwnerEmails, log);
+// HandsFreeOS's key for computer pop-ups, made the first time any worker starts: browsers sign up with its public half.
+await ensureWebPushKey(handle.db, services.sealer, log);
 
 const workerId = `${hostname()}:${process.pid}`;
 const loopDeps = { ...services, workerId, batchSize: env.batchSize };

@@ -166,6 +166,8 @@ export const NOT_FOR_THE_ASSISTANT: Readonly<Record<string, string>> = {
   'assistant_thread.list': 'the panel’s own history, which it already has',
   'invitation.preview': 'the signed-out page an invitation opens',
   'extension_sign_in.pending': 'the browser extension signing in',
+  'web_push.key':
+    'the key a browser signs up for pop-ups with, which only that browser uses; which computers get them is get_settings my_account',
   'founding.checkout_status': 'paying for a founding seat, which is the person’s own card',
   'founding.code_preview': 'a code typed on the plan page, before paying on the person’s own card',
   'founding.claim_preview': 'the signed-out page a founding seat is claimed on',

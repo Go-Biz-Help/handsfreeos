@@ -149,6 +149,7 @@ const FIELD_WORDS: Record<string, string> = {
   assigneeUserId: 'assignee',
   notes: 'notes',
   leadId: 'lead',
+  remindBeforeMinutes: 'reminder',
 };
 
 /**
@@ -205,6 +206,9 @@ const autoWrites: Record<string, (db: Db, ctx: ToolContext, args: Args) => Promi
       companyId,
       leadId,
       customRecordId: args['customRecordId'] ?? null,
+      ...(typeof args['remindBeforeMinutes'] === 'number'
+        ? { remindBeforeMinutes: args['remindBeforeMinutes'] }
+        : {}),
     });
     const assignee = args['assigneeUserId'] ?? ctx.actor.userId;
     const who =
@@ -251,6 +255,7 @@ const autoWrites: Record<string, (db: Db, ctx: ToolContext, args: Args) => Promi
         assigneeUserId: args['assigneeUserId'],
         notes: args['notes'],
         leadId: args['leadId'],
+        remindBeforeMinutes: args['remindBeforeMinutes'],
       }),
     );
     const changed = [...new Set(updated.map((f) => FIELD_WORDS[f] ?? f))];

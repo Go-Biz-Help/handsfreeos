@@ -1809,6 +1809,15 @@ export const assistantTools = [
       leadId: uuid.optional(),
       customRecordId: uuid.optional().describe('A pet, vehicle or property, from find_records'),
       notes: z.string().trim().max(2000).optional(),
+      remindBeforeMinutes: z
+        .number()
+        .int()
+        .min(0)
+        .max(10_080)
+        .optional()
+        .describe(
+          'For a task at a time, as Remind me sets it: how many minutes before that time it pings whoever has it (15, 60, 1440 a day); left out, at the time',
+        ),
     }),
     autonomy: 'auto',
     permission: 'records.write',
@@ -1816,7 +1825,7 @@ export const assistantTools = [
   define({
     name: 'update_task',
     description:
-      'Change a task’s title, due day or time, assignee, notes or the lead it’s about (null takes one off), as Edit task does.',
+      'Change a task’s title, due day or time, when it reminds, assignee, notes or the lead it’s about (null takes one off), as Edit task does.',
     input: z.object({
       taskId: uuid,
       title: text(200).optional(),
@@ -1833,6 +1842,15 @@ export const assistantTools = [
       assigneeUserId: uuid.nullable().optional(),
       notes: z.string().trim().max(2000).nullable().optional(),
       leadId: uuid.nullable().optional(),
+      remindBeforeMinutes: z
+        .number()
+        .int()
+        .min(0)
+        .max(10_080)
+        .optional()
+        .describe(
+          'Remind me, for a task at a time: how many minutes before that time it pings (15, 60, 1440 a day); 0 at the time',
+        ),
     }),
     autonomy: 'auto',
     permission: 'records.write',

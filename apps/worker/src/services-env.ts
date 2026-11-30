@@ -20,7 +20,7 @@ import { createUnsubscribeLinks } from './email/unsubscribe';
 import { createMoneyLinks } from './money/links';
 import { createPortalLinks } from './portal/links';
 import { createPayments } from './payments/index';
-import { createPush } from './push/index';
+import { createPush, ensureWebPushKey } from './push/index';
 import { createVideoCalls } from './video-calls/index';
 import { createSafeFetch } from './http/safe-fetch';
 import { createSmtpMailer } from './mailer';
@@ -41,6 +41,7 @@ import { createWorkflowAi } from './workflows/ai-runner';
 import type { EngineServices } from './workflows/types';
 
 export function createEngineServices(env: WorkerEnv, log: Logger, db: Db): EngineServices {
+  const sealer = createSealer(env.encryptionKey, env.encryptionKeysPrevious);
   const mailer = createSmtpMailer(env.smtpUrl, env.mailFrom);
   // Which AI answers: Claude, or OpenAI while Claude is in trouble (ai/switch.ts). Null without OPENAI_API_KEY.
   const aiSwitch = createAiSwitch(env, { db: db, log, mailer });
@@ -92,7 +93,7 @@ export function createEngineServices(env: WorkerEnv, log: Logger, db: Db): Engin
       backupModel: env.openAiImageBackupModel,
       complexity: env.openAiImageComplexity,
     }),
-    sealer: createSealer(env.encryptionKey, env.encryptionKeysPrevious),
+    sealer,
     addonConnect: { fake: env.addonConnectors === 'fake', platformKeys: env.addonPlatformKeys },
     reminderOverrideMs: env.reminderOverrideMs,
     registrationPollMs: env.registrationPollMs,
@@ -131,8 +132,9 @@ export function createEngineServices(env: WorkerEnv, log: Logger, db: Db): Engin
     }),
     ai,
     aiSwitch,
-    // Push notifications to the phone app: Expo's service, or the stand-in locally (push/index.ts).
-    push: createPush(env),
+    // Push notifications to the phone app: Expo's service, or the stand-in locally (push/index.ts); and computer
+    // pop-ups, signed with HandsFreeOS's own key (push/web.ts).
+    push: createPush(env, () => ensureWebPushKey(db, sealer, log)),
     // HandsFreeOS video calls: LiveKit, the stand-in locally, or null before LiveKit is set up (video-calls/).
     videoCalls: createVideoCalls(env),
     // Deleting an account ends its sessions and blocks sign-in with the worker's own secret key (account/).

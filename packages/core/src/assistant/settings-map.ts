@@ -1148,7 +1148,7 @@ const AREAS: Record<SettingsArea, AreaEntry> = {
       'Side menu: how many places are in it, in groups and hidden, and Edit menu (Move up, Move down, Move to a group, Add a group, Group name, Ungroup, Hide and Show, Use suggested groups, Start over, then Save menu)',
       'Sign-in methods: Password, Google, Passkeys ("Keep at least two so you are never locked out")',
       'About you: one box in your own words (where you’re from, your heritage, family, faith, hobbies, teams, past jobs) for the AI that writes your outreach messages and comments; only you see it, and Save',
-      'Notifications: each kind with its push and email switches, and how many phones the pushes go to; then the ones that only email',
+      'Notifications: each kind with its push and email switches, how many phones the pushes go to, and Turn on pop-ups on this computer (once on: Pop-ups on this computer, with Turn off) for business pushes on the computer they’re using; then the ones that only email',
       'My cell phone: your number, Verified or Not verified yet, and Verify my cell',
       'Delete my account: type your email address, then Delete my account; a business you are the only owner of is named first',
     ],
@@ -1170,6 +1170,17 @@ const AREAS: Record<SettingsArea, AreaEntry> = {
           'Open Settings → Account (on the phone: More, then Settings, then Profile and sign-in, which opens it on the web).',
           'Use Sign-in methods to change any of them, and keep at least two.',
           'Apple sign-in is on the iPhone app’s sign-in screen (Continue with Apple), not under Sign-in methods.',
+        ],
+      },
+      {
+        what: 'turn pop-ups on or off on a computer',
+        why: 'the browser on that computer asks them to allow it, so only they can, there',
+        steps: [
+          'On the computer they want pop-ups on, open Settings → Account and find Notifications.',
+          'Press Turn on pop-ups on this computer beside the phones badge (or Turn on under the bell), and press Allow when the browser asks.',
+          'To stop them, press Turn off beside Pop-ups on this computer, on that same computer. Signing out turns them off there too.',
+          'If it says Pop-ups are blocked, they allow notifications for HandsFreeOS in the browser’s site settings (the icon left of the web address), then come back.',
+          'If it says This browser can’t show pop-ups, they use Chrome, Edge, Firefox, or Safari 16 or later on a Mac. On an iPhone or iPad, the HandsFreeOS app gets the alerts instead.',
         ],
       },
       {

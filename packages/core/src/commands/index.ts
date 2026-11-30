@@ -520,6 +520,7 @@ import { mailFolderCommands } from './mail-folder';
 import { ownMailDraftCommands } from './own-mail-draft';
 import { aiProviderCommands } from './ai-provider';
 import { pushDeviceRegister, pushDeviceRemove } from './push-device';
+import { webPushSubscribe, webPushUnsubscribe } from './web-push';
 import { notificationCommands } from './notification';
 import { extensionSignInAnswer } from './extension-sign-in';
 import {
@@ -1292,6 +1293,8 @@ export const commands: readonly CommandDef[] = [
   moneySaveSettings,
   pushDeviceRegister,
   pushDeviceRemove,
+  webPushSubscribe,
+  webPushUnsubscribe,
   // Notifications under the bell: opened, and pressed (20261027012600).
   ...notificationCommands,
   // Approving an extension sign-in from the phone or the web (20261027002910).
@@ -1484,6 +1487,7 @@ export * from './subscription';
 export * from './wallet';
 export * from './money-shared';
 export * from './push-device';
+export * from './web-push';
 export * from './notification';
 export * from './extension-sign-in';
 export * from './migration';

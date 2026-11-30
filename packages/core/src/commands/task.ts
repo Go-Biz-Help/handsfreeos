@@ -147,6 +147,7 @@ export const taskCreate = defineCommand({
           companyId: input.companyId ?? null,
           leadId: input.leadId ?? null,
           customRecordId: input.customRecordId ?? null,
+          remindBeforeMinutes: input.remindBeforeMinutes ?? 0,
           createdBy: userIdOf(ctx.actor),
         })
         .returning({ id: tasks.id, title: tasks.title, dueAt: tasks.dueAt }),
@@ -170,7 +171,7 @@ export const taskCreate = defineCommand({
 export const taskUpdate = defineCommand({
   name: 'task.update',
   description:
-    'Change a task’s title, notes, due date, assignee or related records: only what was edited, each with what the editor saw, and the newest change to each wins.',
+    'Change a task’s title, notes, due date, when it reminds, assignee or related records: only what was edited, each with what the editor saw, and the newest change to each wins.',
   risk: 1,
   input: TaskUpdateInput,
   output: TaskUpdateOutput,
@@ -205,6 +206,7 @@ export const taskUpdate = defineCommand({
         field('companyId', input.companyId, 'id', 'company'),
         field('leadId', input.leadId, 'id', 'lead'),
         field('customRecordId', input.customRecordId, 'id', 'record'),
+        field('remindBeforeMinutes', input.remindBeforeMinutes, 'number', 'reminder'),
       ],
       mergeColumns(tasks),
       ctx.meta,

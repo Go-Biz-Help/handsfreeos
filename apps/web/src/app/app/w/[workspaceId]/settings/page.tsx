@@ -120,6 +120,7 @@ export default async function SettingsPage({
             agency={agency}
             staff={Boolean(platform?.staff)}
             phones={devices.devices.length}
+            userId={me.user.id}
             initial={{
               email: {
                 unansweredEmail: notifications?.unansweredEmail !== false,

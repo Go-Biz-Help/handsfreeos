@@ -1,7 +1,7 @@
 {
   "area": "my-account",
   "title": "My account: profile, appearance, notifications, the side menu, my cell, my businesses and the More menu",
-  "checkedOn": "2026-11-29",
+  "checkedOn": "2026-11-30",
   "files": {
     "apps/mobile/src/app/app/extension-sign-in/[requestId].tsx": "41fb49747e27",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/more.tsx": "cc0007aa5c1d",
@@ -32,7 +32,7 @@
     "apps/mobile/src/push/switches.ts": "ea9e15151a50",
     "apps/mobile/src/settings/about-you-interview.tsx": "2ad28a6ec941",
     "apps/web/src/app/(auth)/delete-account/page.tsx": "7e6cbf1364af",
-    "apps/web/src/app/app/w/[workspaceId]/settings/page.tsx": "9614cbc44699",
+    "apps/web/src/app/app/w/[workspaceId]/settings/page.tsx": "2eb62512ca95",
     "apps/web/src/components/account/delete-account.tsx": "cf83035f8e5d",
     "apps/web/src/components/account/extension-sign-in-prompt.tsx": "ce696d72bb25",
     "apps/web/src/components/calls/calls-pill.tsx": "8819d72926f6",
@@ -43,10 +43,11 @@
     "apps/web/src/components/settings/about-you-section.tsx": "889a667beaa6",
     "apps/web/src/components/settings/appearance-section.tsx": "383c3fcbfc5b",
     "apps/web/src/components/settings/assistant-routines-section.tsx": "5108ab64da24",
+    "apps/web/src/components/settings/computer-popups.tsx": "236b24ff4b14",
     "apps/web/src/components/settings/google-section.tsx": "8e40854795d2",
     "apps/web/src/components/settings/menu-section.tsx": "2e927c40840b",
     "apps/web/src/components/settings/my-cell-section.tsx": "bcce54a8161d",
-    "apps/web/src/components/settings/notifications-section.tsx": "b997d390c048",
+    "apps/web/src/components/settings/notifications-section.tsx": "4725eb38bd95",
     "apps/web/src/components/settings/passkeys-section.tsx": "8e0e9b4c0f72",
     "apps/web/src/components/settings/password-section.tsx": "d07810a8afd8",
     "apps/web/src/components/settings/profile-form.tsx": "f5a3211463b6",
@@ -54,9 +55,10 @@
     "apps/web/src/components/shell/missing-page.tsx": "fb8ed3e50256",
     "apps/web/src/components/shell/mobile-shell.tsx": "0c40a6d6bdf1",
     "apps/web/src/components/shell/nav-links.tsx": "fd509f8ebb5b",
-    "apps/web/src/components/shell/notifications-bell.tsx": "36256aed833a",
+    "apps/web/src/components/shell/notifications-bell.tsx": "91106fbbb166",
     "apps/web/src/components/shell/sidebar.tsx": "bc1313c7d5ee",
-    "apps/web/src/components/shell/user-menu.tsx": "c9385747fa6f",
+    "apps/web/src/components/shell/user-menu.tsx": "abef147e141b",
+    "apps/web/src/components/shell/workspace-shell.tsx": "e8f916bbd449",
     "apps/web/src/components/shell/workspace-switcher.tsx": "a94cb85f3c21",
     "apps/web/src/components/support/get-help.tsx": "a753e0577cbd",
     "packages/core/src/account/about-you.ts": "7893be08878a",
@@ -150,21 +152,21 @@
     {
       "path": "Web side menu → user menu → name and email",
       "kind": "see",
-      "file": "apps/web/src/components/shell/user-menu.tsx:42",
+      "file": "apps/web/src/components/shell/user-menu.tsx:45",
       "covered": "yes",
       "by": "get_settings my_account me.fullName, email"
     },
     {
       "path": "Web side menu → user menu → Sell HandsFreeOS",
       "kind": "do",
-      "file": "apps/web/src/components/shell/user-menu.tsx:48",
+      "file": "apps/web/src/components/shell/user-menu.tsx:51",
       "covered": "partly",
       "by": "read_affiliate_mine; /affiliate is a path"
     },
     {
       "path": "Web side menu → user menu → Sign out (item and icon button)",
       "kind": "do",
-      "file": "apps/web/src/components/shell/user-menu.tsx:56",
+      "file": "apps/web/src/components/shell/user-menu.tsx:59",
       "covered": "person",
       "by": "signing in and out is the person's"
     },
@@ -556,77 +558,77 @@
     {
       "path": "Bell (web and phone) → count of what's new (9+)",
       "kind": "see",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:72",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:75",
       "covered": "yes",
       "by": "read_notification_list unseen"
     },
     {
       "path": "Bell → open the list",
       "kind": "do",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:57",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:60",
       "covered": "yes",
       "by": "read_notification_list"
     },
     {
       "path": "Bell → opening marks all seen",
       "kind": "do",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:38",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:41",
       "covered": "never",
       "by": "notification.seen is NEVER"
     },
     {
       "path": "Bell → about line (last 30 days)",
       "kind": "see",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:83",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:86",
       "covered": "yes",
       "by": "read_notification_list description"
     },
     {
       "path": "Bell → couldn't load / none yet",
       "kind": "see",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:86",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:89",
       "covered": "yes",
       "by": "tool error or empty list"
     },
     {
       "path": "Bell → Needs you → add-on alerts (add-on, title, detail)",
       "kind": "see",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:96",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:99",
       "covered": "yes",
       "by": "what_needs_attention"
     },
     {
       "path": "Bell → Needs you → open the alert's page",
       "kind": "do",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:101",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:104",
       "covered": "partly",
       "by": "path, not a link"
     },
     {
       "path": "Bell → Recent → each notification (title, time, subtitle, body, unread dot)",
       "kind": "see",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:163",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:211",
       "covered": "yes",
       "by": "read_notification_list notifications"
     },
     {
       "path": "Bell → press a notification → marks it read",
       "kind": "do",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:46",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:49",
       "covered": "yes",
       "by": "do_notification_read ids or pushIds"
     },
     {
       "path": "Bell → press a notification → opens its page",
       "kind": "do",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:48",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:51",
       "covered": "partly",
       "by": "path, not a link"
     },
     {
       "path": "Bell → Show older",
       "kind": "do",
-      "file": "apps/web/src/components/shell/notifications-bell.tsx:129",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:132",
       "covered": "yes",
       "by": "read_notification_list nextCursor"
     },
@@ -1011,51 +1013,93 @@
     {
       "path": "Notifications (web and phone) → title and description",
       "kind": "see",
-      "file": "apps/web/src/components/settings/notifications-section.tsx:98",
+      "file": "apps/web/src/components/settings/notifications-section.tsx:103",
       "covered": "partly",
       "by": "update_my_alerts description"
     },
     {
       "path": "Notifications → on N phones badge and tooltip",
       "kind": "see",
-      "file": "apps/web/src/components/settings/notifications-section.tsx:103",
+      "file": "apps/web/src/components/settings/notifications-section.tsx:109",
       "covered": "yes",
       "by": "get_settings my_account phonesForAlerts"
     },
     {
       "path": "Notifications → columns When, Push, Email",
       "kind": "see",
-      "file": "apps/web/src/components/settings/notifications-section.tsx:117",
+      "file": "apps/web/src/components/settings/notifications-section.tsx:126",
       "covered": "yes",
       "by": "get_settings my_account alerts push, email"
     },
     {
       "path": "Notifications → each row's title and description",
       "kind": "see",
-      "file": "apps/web/src/components/settings/notifications-section.tsx:144",
+      "file": "apps/web/src/components/settings/notifications-section.tsx:153",
       "covered": "yes",
       "by": "alerts title, about"
     },
     {
       "path": "Notifications → Always (email always goes)",
       "kind": "see",
-      "file": "apps/web/src/components/settings/notifications-section.tsx:164",
+      "file": "apps/web/src/components/settings/notifications-section.tsx:173",
       "covered": "yes",
       "by": "alerts email always"
     },
     {
       "path": "Notifications → dash where a row has no push or email",
       "kind": "see",
-      "file": "apps/web/src/components/settings/notifications-section.tsx:159",
+      "file": "apps/web/src/components/settings/notifications-section.tsx:168",
       "covered": "yes",
       "by": "alerts push or email null"
     },
     {
       "path": "Notifications → push on / email on toasts",
       "kind": "see",
-      "file": "apps/web/src/components/settings/notifications-section.tsx:78",
+      "file": "apps/web/src/components/settings/notifications-section.tsx:83",
       "covered": "yes",
       "by": "tool outcome"
+    },
+    {
+      "path": "Notifications → Turn on pop-ups (this computer), then the browser’s Allow",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/computer-popups.tsx:105",
+      "covered": "person",
+      "by": "only that browser can sign itself up; settings_help my_account hand-over says how"
+    },
+    {
+      "path": "Notifications → Pop-ups on this computer badge",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/computer-popups.tsx:89",
+      "covered": "yes",
+      "by": "get_settings my_account computersForAlerts"
+    },
+    {
+      "path": "Notifications → Pop-ups on → Turn off",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/computer-popups.tsx:93",
+      "covered": "person",
+      "by": "only that browser can sign itself out; computersForAlerts note says where"
+    },
+    {
+      "path": "Notifications → Pop-ups are blocked (what to do)",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/computer-popups.tsx:76",
+      "covered": "yes",
+      "by": "settings_help my_account hand-over: blocked steps"
+    },
+    {
+      "path": "Notifications → Pop-ups not on this browser",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/computer-popups.tsx:63",
+      "covered": "yes",
+      "by": "settings_help my_account hand-over: which browsers"
+    },
+    {
+      "path": "Notifications → pop-ups on / off toasts",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/computer-popups.tsx:40",
+      "covered": "person",
+      "by": "the browser’s own answer"
     },
     {
       "path": "Notifications → A customer waiting on a reply → push",
