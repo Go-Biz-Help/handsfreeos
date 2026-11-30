@@ -72,13 +72,14 @@ export async function recordAiUsage(
     tx,
     sql`insert into app.ai_usage (workspace_id, source, user_id, workflow_id, run_id, step_key,
       teammate_id, teammate_run_id, addon_id, model, input_tokens, output_tokens, cache_read_tokens,
-      cache_write_tokens)
+      cache_write_tokens, cache_write_hour_tokens)
     values (private.system_scope_workspace(), ${input.source}::app.ai_usage_source, ${input.userId ?? null},
       ${input.workflowId ?? null}, ${input.runId ?? null}, ${input.stepKey ? input.stepKey.slice(0, 100) : null},
       ${input.teammateId ?? null}, ${input.teammateRunId ?? null},
       ${input.source === 'addon' ? (input.addonId ?? null) : null},
       ${input.model.slice(0, 100) || 'unknown'}, ${count(input.usage.inputTokens)}, ${count(input.usage.outputTokens)},
-      ${count(input.usage.cacheReadTokens)}, ${count(input.usage.cacheWriteTokens)})
+      ${count(input.usage.cacheReadTokens)}, ${count(input.usage.cacheWriteTokens)},
+      ${Math.min(count(input.usage.cacheWriteHourTokens ?? 0), count(input.usage.cacheWriteTokens))})
     returning id`,
   );
   return row?.id ?? null;

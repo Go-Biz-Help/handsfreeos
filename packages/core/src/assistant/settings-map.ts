@@ -1356,17 +1356,18 @@ export const handoverScreen = (
 const trail = (where: readonly string[]) => where.join(' → ');
 
 /**
- * The areas as the fixed part of the prompt says them: the way there and what is on it, so the model names the
- * right screen without anything being looked up per question.
+ * One area as the Assistant reads it: the way there, what is on it, what the person does themselves, how to do
+ * things there and what isn't there. `where_is` answers with it (where-is.ts).
  */
+export function settingsAreaLine(a: SettingsAreaInfo): string {
+  const handovers = a.handovers.map((h) => h.what);
+  const theirs = handovers.length ? ` They do themselves: ${handovers.join('; ')}.` : '';
+  const how = a.howTo?.length ? ` How to: ${a.howTo.join('; ')}.` : '';
+  const not = a.notHere?.length ? ` Not in HandsFreeOS: ${a.notHere.join('; ')}.` : '';
+  return `- ${a.label} (${a.area}) is at ${trail(a.where)}: ${a.what}. On it: ${a.onScreen.join('; ')}.${theirs}${how}${not}`;
+}
+
+/** Every area as `where_is` says it, one line each: what the fixed prompt held whole until 30 Nov 2026. */
 export function settingsMapText(): string {
-  return settingsAreas()
-    .map((a) => {
-      const handovers = a.handovers.map((h) => h.what);
-      const theirs = handovers.length ? ` They do themselves: ${handovers.join('; ')}.` : '';
-      const how = a.howTo?.length ? ` How to: ${a.howTo.join('; ')}.` : '';
-      const not = a.notHere?.length ? ` Not in HandsFreeOS: ${a.notHere.join('; ')}.` : '';
-      return `- ${a.label} (${a.area}) is at ${trail(a.where)}: ${a.what}. On it: ${a.onScreen.join('; ')}.${theirs}${how}${not}`;
-    })
-    .join('\n');
+  return settingsAreas().map(settingsAreaLine).join('\n');
 }

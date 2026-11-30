@@ -86,11 +86,11 @@ async function consentOf(deps: HttpDeps, actor: HumanActor) {
 }
 
 /**
- * When each person last had the AI read ahead, on this machine: once in four minutes is enough, since the
- * provider keeps what it read for five.
+ * When each person last had the AI read ahead, on this machine: once in 50 minutes is enough, since the provider
+ * keeps what it read for an hour (`cacheHour`), and every question in between starts the hour again.
  */
 const warmed = new Map<string, number>();
-const WARM_EVERY_MS = 4 * 60_000;
+const WARM_EVERY_MS = 50 * 60_000;
 /** Warm-ups one address may ask for a minute: it spends AI, like the worker's other AI routes. */
 export const WARMS_PER_MINUTE = 12;
 /** Downloads of files the Assistant made, a minute, from one address. */
@@ -289,7 +289,7 @@ export function registerAssistantRoutes(
    *
    * The panel opened: while the person types, the AI reads the instructions, their tools and the business ahead of
    * the question, so the answer starts sooner (runtime.ts, warmUp). Best effort and quiet: without their OK to use
-   * the AI service, or within four minutes of the last one, nothing is sent; anything that goes wrong is only logged.
+   * the AI service, or within 50 minutes of the last one, nothing is sent; anything that goes wrong is only logged.
    */
   void app.register(async (scoped) => {
     await scoped.register(rateLimit, {

@@ -293,6 +293,12 @@ export interface WorkerEnv {
    */
   readonly assistantToolSearch: boolean;
   /**
+   * Keep Ask HandsFreeOS's instructions and tools in Claude's cache through the working day (keep-warm.ts): under a
+   * cent a read, once one has gone 50 minutes unread, so the next question doesn't pay to write them again. On by
+   * default; ASSISTANT_KEEP_WARM=off stops it.
+   */
+  readonly assistantKeepWarm: boolean;
+  /**
    * How much Ask HandsFreeOS thinks before it answers (Claude's effort, the backup's reasoning effort). Less is
    * faster: `low` by default, so a look-up answers in a couple of seconds; `medium` or `high` think longer.
    */
@@ -637,6 +643,9 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
   const assistantToolSearch = (env.ASSISTANT_TOOL_SEARCH || 'on') as string;
   if (!['on', 'off'].includes(assistantToolSearch))
     throw new Error('ASSISTANT_TOOL_SEARCH must be on or off');
+  const assistantKeepWarm = (env.ASSISTANT_KEEP_WARM?.trim() || 'on') as string;
+  if (!['on', 'off'].includes(assistantKeepWarm))
+    throw new Error('ASSISTANT_KEEP_WARM must be on or off');
   const assistantEffort = (env.ASSISTANT_EFFORT?.trim() || 'low') as string;
   if (!['low', 'medium', 'high'].includes(assistantEffort))
     throw new Error('ASSISTANT_EFFORT must be low, medium or high');
@@ -874,6 +883,7 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
     assistantModel: env.ASSISTANT_MODEL || 'claude-opus-5-5',
     aiModel: env.AI_MODEL || 'claude-sonnet-5',
     assistantToolSearch: assistantToolSearch === 'on',
+    assistantKeepWarm: assistantKeepWarm === 'on',
     assistantEffort: assistantEffort as WorkerEnv['assistantEffort'],
     openAiApiKey,
     openAiModel: env.OPENAI_MODEL?.trim() || 'gpt-6-sol',

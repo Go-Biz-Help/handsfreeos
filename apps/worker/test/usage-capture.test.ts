@@ -225,6 +225,46 @@ describe('an AI request', () => {
     vi.restoreAllMocks();
   });
 
+  it('prices cache writes kept an hour from their own line, at twice input', async () => {
+    const asked = watch();
+    await chargeAi(deps, scope, {
+      tokens: {
+        inputTokens: 100,
+        outputTokens: 200,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 60_000,
+        cacheWriteHourTokens: 50_000,
+      },
+      idempotencyKey: 'ai:u4',
+      subject: 'Ask HandsFreeOS',
+      known: true,
+      model: 'claude-opus-5-5',
+    });
+    expect(asked[0]!.parts).toEqual([
+      { key: 'ai.opus.input.mtok', quantity: 0.0001 },
+      { key: 'ai.opus.output.mtok', quantity: 0.0002 },
+      { key: 'ai.opus.cache_read.mtok', quantity: 0 },
+      { key: 'ai.opus.cache_write.mtok', quantity: 0.01 },
+      { key: 'ai.opus.cache_write_1h.mtok', quantity: 0.05 },
+    ]);
+    // 50,000 at $12 a million is 60¢ and 10,000 at $7.50 is 7.5¢; the words in and out add under a cent more.
+    expect(priceEvent(SEED_CARD, asked[0]!.parts).amountCents).toBe(68);
+    vi.restoreAllMocks();
+  });
+
+  it('never prices more hour-long writes than there were writes', async () => {
+    const asked = watch();
+    await chargeAi(deps, scope, {
+      tokens: { cacheWriteTokens: 1000, cacheWriteHourTokens: 5000 },
+      idempotencyKey: 'ai:u5',
+      subject: 'Ask HandsFreeOS',
+      known: true,
+    });
+    expect(asked[0]!.parts).toContainEqual({ key: 'ai.cache_write.mtok', quantity: 0 });
+    expect(asked[0]!.parts).toContainEqual({ key: 'ai.cache_write_1h.mtok', quantity: 0.001 });
+    vi.restoreAllMocks();
+  });
+
   it('bills a model nobody has priced at the dear unknown rate, not at nothing', async () => {
     const asked = watch();
     await chargeAi(deps, scope, {

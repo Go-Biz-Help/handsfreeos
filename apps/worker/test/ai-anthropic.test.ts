@@ -405,6 +405,62 @@ describe('AnthropicProvider', () => {
     expect(started).toEqual(['text']);
   });
 
+  it('keeps the instructions an hour when asked, the conversation five minutes, and counts the hour’s writes (30 Nov 2026)', async () => {
+    const start = TOOL_TURN[0][1];
+    const turn = [
+      [
+        'message_start',
+        {
+          ...start,
+          message: {
+            ...start.message,
+            usage: {
+              input_tokens: 40,
+              output_tokens: 1,
+              cache_read_input_tokens: 0,
+              cache_creation_input_tokens: 7000,
+              cache_creation: { ephemeral_5m_input_tokens: 1000, ephemeral_1h_input_tokens: 6000 },
+            },
+          },
+        },
+      ],
+      ...TOOL_TURN.slice(1),
+    ] as const;
+    const { sent, fetch } = recording(() => sse(turn));
+    const provider = new AnthropicProvider({
+      apiKey: 'test-key',
+      model: 'claude-haiku-4-5',
+      fetch,
+      maxRetries: 0,
+    });
+    const answer = await provider.stream({
+      ...REQUEST,
+      lasting: 'The business.',
+      messages: [{ role: 'user', content: 'Find Mike' }],
+      cacheHour: true,
+    });
+    const hour = { type: 'ephemeral', ttl: '1h' };
+    expect(sent[0]!.body['system']).toEqual([
+      { type: 'text', text: REQUEST.system, cache_control: hour },
+      { type: 'text', text: 'The business.', cache_control: hour },
+      { type: 'text', text: REQUEST.context },
+    ]);
+    // The question itself stays at five minutes: the API takes the hour's marks only before the shorter ones.
+    expect(sent[0]!.body['messages']).toEqual([
+      {
+        role: 'user',
+        content: [{ type: 'text', text: 'Find Mike', cache_control: { type: 'ephemeral' } }],
+      },
+    ]);
+    expect(answer.usage).toEqual({
+      inputTokens: 40,
+      outputTokens: 30,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 7000,
+      cacheWriteHourTokens: 6000,
+    });
+  });
+
   it('warms: reads the same instructions and tools ahead of time and answers nothing', async () => {
     let calls = 0;
     const { sent, fetch } = recording(() =>

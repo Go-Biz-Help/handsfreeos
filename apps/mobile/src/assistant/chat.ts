@@ -292,9 +292,9 @@ const newKey = (prefix: string) =>
   `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 /** The chat for one business. Lives for as long as the screen is open. */
-/** When this phone last had the AI read ahead for each business; it keeps for five minutes. */
+/** When this phone last had the AI read ahead for each business; it keeps for an hour. */
 const warmedAt = new Map<string, number>();
-const WARM_EVERY_MS = 4 * 60_000;
+const WARM_EVERY_MS = 50 * 60_000;
 
 export function useAssistantChat(
   workspaceId: string,
