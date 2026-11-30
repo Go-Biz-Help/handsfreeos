@@ -1,7 +1,7 @@
 {
   "area": "settings-business",
   "title": "Settings: the business, branded domain, pipelines, tags, fields, relationships, Deleted bin, usage, action center and automations",
-  "checkedOn": "2026-11-29",
+  "checkedOn": "2026-11-30",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/businesses.tsx": "7ec6af7d1307",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "4f114178dc72",
@@ -15,7 +15,7 @@
     "apps/web/src/app/app/w/[workspaceId]/settings/deleted-bin/page.tsx": "2cb66da98c11",
     "apps/web/src/app/app/w/[workspaceId]/settings/fields/page.tsx": "85b1a856ba03",
     "apps/web/src/app/app/w/[workspaceId]/settings/layout.tsx": "5c8afb82b7fc",
-    "apps/web/src/app/app/w/[workspaceId]/settings/page.tsx": "ff3a2a8a2e90",
+    "apps/web/src/app/app/w/[workspaceId]/settings/page.tsx": "2eb62512ca95",
     "apps/web/src/app/app/w/[workspaceId]/settings/pipelines/page.tsx": "ce94617ad83f",
     "apps/web/src/app/app/w/[workspaceId]/settings/relationships/page.tsx": "8320e01bed88",
     "apps/web/src/app/app/w/[workspaceId]/settings/tags/page.tsx": "167ad8268f64",

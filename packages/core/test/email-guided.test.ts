@@ -101,17 +101,19 @@ const answers = (over: EmailGuidedAnswersInput = {}): EmailGuidedAnswers =>
   });
 
 describe('the guided email setup’s questions', () => {
-  it('asks five on the business’s own website name, and one with a free address', () => {
-    expect(emailGuidedScreensFor(answers())).toHaveLength(6);
-    expect(emailGuidedQuestionOf('sender', answers())).toEqual({ n: 4, of: 5 });
+  it('asks six on the business’s own website name, and two with a free address, the signature last', () => {
+    expect(emailGuidedScreensFor(answers())).toHaveLength(7);
+    expect(emailGuidedQuestionOf('sender', answers())).toEqual({ n: 4, of: 6 });
+    expect(emailGuidedQuestionOf('signature', answers())).toEqual({ n: 6, of: 6 });
     expect(emailGuidedQuestionOf('review', answers())).toBeNull();
     const free = answers({ with: 'free' });
-    expect(emailGuidedScreensFor(free)).toEqual(['which', 'review']);
-    expect(emailGuidedQuestionOf('which', free)).toEqual({ n: 1, of: 1 });
-    expect(emailGuidedStep('which', free, 1)).toBe('review');
-    expect(emailGuidedStep('review', free, -1)).toBe('which');
+    expect(emailGuidedScreensFor(free)).toEqual(['which', 'signature', 'review']);
+    expect(emailGuidedQuestionOf('which', free)).toEqual({ n: 1, of: 2 });
+    expect(emailGuidedStep('which', free, 1)).toBe('signature');
+    expect(emailGuidedStep('signature', free, 1)).toBe('review');
+    expect(emailGuidedStep('review', free, -1)).toBe('signature');
     expect(emailGuidedStep('which', answers(), -1)).toBeNull();
-    expect(emailGuidedStep('receive', answers(), 1)).toBe('review');
+    expect(emailGuidedStep('receive', answers(), 1)).toBe('signature');
   });
 
   it('starts from the website name the business most likely owns, with one shared address', () => {
@@ -388,7 +390,19 @@ describe('“Your email so far”', () => {
       readers: ['blake@: only you, Ava off', 'office@: the team'],
       sender: ['office@'],
       receive: ['HandsFreeOS'],
+      signature: null,
     });
+    // blake@ is his own, so the team's and his own are both asked for.
+    expect(
+      emailGuidedSoFar(answers({ signature: { text: 'Blake', html: '<b>Blake</b>' } }), state())
+        .signature,
+    ).toEqual(['Team: None · Yours: Plain text and HTML']);
+    expect(
+      emailGuidedSoFar(
+        answers({ teamSignature: { text: 'Burroughs Digital' }, signature: { text: 'Blake' } }),
+        state(),
+      ).signature,
+    ).toEqual(['Team: Plain text · Yours: Plain text']);
     expect(
       emailGuidedSoFar(answers({ receive: false }), state({ lookup: siteground })).receive,
     ).toEqual(['Stays at SiteGround']);

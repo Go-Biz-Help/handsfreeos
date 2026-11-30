@@ -646,6 +646,28 @@ function describeAction(e: AuditEntry): string {
       return e.after?.aiReads
         ? `let the AI teammate read mail sent to ${s(e.before?.address)}, their own address, and draft answers only they see`
         : `stopped the AI teammate reading mail sent to ${s(e.before?.address)}, their own address`;
+    // Each person's own email signature: the entry says it changed and which boxes are filled, never the words.
+    case 'email_signature.save':
+      return !e.after?.kept
+        ? 'took their email signature off'
+        : `set their email signature (${
+            e.after?.text && e.after?.html
+              ? 'plain text and HTML'
+              : e.after?.html
+                ? 'HTML'
+                : 'plain text'
+          }), ${e.after?.auto ? 'on every email they write' : 'added only when they pick it'}`;
+    // A team address's own signature: which address, and which boxes are filled, never the words.
+    case 'email_team_signature.save':
+      return !e.after?.kept
+        ? `took the signature off ${s(e.after?.address)}`
+        : `set the signature on ${s(e.after?.address)} (${
+            e.after?.text && e.after?.html
+              ? 'plain text and HTML'
+              : e.after?.html
+                ? 'HTML'
+                : 'plain text'
+          }), used by whoever writes from it`;
     case 'conversation.ai_draft_save':
       return 'had the AI teammate draft an answer on someone’s own mail, for them alone to read and send';
     case 'conversation.ai_draft_dismiss':

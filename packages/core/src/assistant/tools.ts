@@ -2173,6 +2173,12 @@ export const assistantTools = [
         .optional()
         .describe('The address it goes from; leave out for the conversation’s own or the default'),
       cc: z.array(z.email()).max(10).optional().describe('Copies to other people'),
+      signature: z
+        .boolean()
+        .optional()
+        .describe(
+          'The signature that goes with where it’s from on it (true) or left off this one (false), as the composer’s Signature button does: a team address’s or shared mailbox’s own, or the asker’s own from their own address or mailbox. Leave out for as it’s set',
+        ),
     }),
     autonomy: 'confirm',
     permission: 'inbox.use',

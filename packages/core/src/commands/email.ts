@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, count, eq, isNull, ne } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { rows, sql } from '@hfos/db/client';
 import {
   emailAddresses,
@@ -18,6 +18,12 @@ import { isUniqueViolation } from '../kernel/pg-errors';
 import type { CommandContext } from '../kernel/types';
 import { SHARED_MAIL_DOMAIN } from '../messaging/email';
 import { emailDomainPlanHasWork, emailDomainPlanOf } from '../messaging/email-setup';
+import {
+  cleanSignatureText,
+  EMAIL_SIGNATURE_HTML_MAX,
+  EMAIL_SIGNATURE_TEXT_MAX,
+} from '../messaging/signature';
+import { cleanSignatureHtml } from '../messaging/signature-clean';
 import { scheduleJob, workspaceMessaging } from '../messaging/store';
 import {
   EmailAddressCreateInput,
@@ -502,6 +508,36 @@ export async function applyDomainPlan(
       after: { domain: d.domain, receiving: 'pending' },
     });
     changes.push(`Mail to ${d.domain} comes to your Inbox once its MX record is in`);
+  }
+  // The team's signature the guided setup was given: on the team's addresses the plan named, unless one was set on
+  // them since. Cleaned again: the plan is the business's to write.
+  const sig = plan.teamSignature;
+  const named = [
+    plan.team?.localPart,
+    ...(plan.addresses ?? []).filter((a) => !a.userId).map((a) => a.localPart),
+  ]
+    .filter((l): l is string => !!l)
+    .map((l) => `${l}@${d.domain}`);
+  if (sig && named.length) {
+    const text = cleanSignatureText(sig.text);
+    const { html } = cleanSignatureHtml(sig.html);
+    if (
+      (text || html) &&
+      text.length <= EMAIL_SIGNATURE_TEXT_MAX &&
+      html.length <= EMAIL_SIGNATURE_HTML_MAX
+    )
+      await ctx.tx
+        .update(emailAddresses)
+        .set({ signatureText: text, signatureHtml: html })
+        .where(
+          and(
+            eq(emailAddresses.workspaceId, ws),
+            inArray(emailAddresses.address, named),
+            isNull(emailAddresses.ownerUserId),
+            eq(emailAddresses.signatureText, ''),
+            eq(emailAddresses.signatureHtml, ''),
+          ),
+        );
   }
   await ctx.tx.update(emailDomains).set({ plan: {} }).where(eq(emailDomains.id, d.id));
   return changes;

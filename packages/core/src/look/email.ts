@@ -261,19 +261,40 @@ function footerLines(brand: EmailBrand, color: string): string[] {
 }
 
 /**
+ * A person's signature as it goes under their email (messaging/signature.ts): their HTML one as it was cleaned, else
+ * their plain text one with its line breaks and its web links made clickable. Empty without one.
+ */
+export function emailSignatureHtml(
+  signature: { readonly text: string; readonly html: string | null } | null | undefined,
+): string {
+  if (!signature) return '';
+  const inner = signature.html?.trim()
+    ? signature.html.trim()
+    : signature.text.trim()
+      ? linkify(esc(signature.text.trim()), PLAIN_LINK).replace(/\n/g, '<br>')
+      : '';
+  return inner
+    ? `<div class="hfos-signature" style="margin:20px 0 0;font-size:14px;line-height:1.5;color:${INK}">${inner}</div>`
+    : '';
+}
+
+/**
  * An email's HTML: plain without a brand, the business's look with one. `blocks`, for a campaign written in blocks,
- * replace the words above the small print; the plain words still give the small print.
+ * replace the words above the small print; the plain words still give the small print. `signature`, the HTML of the
+ * person's signature (`emailSignatureHtml`), goes under the words.
  */
 export function emailHtml(
   text: string,
   brand?: EmailBrand | null,
   blocks?: EmailBlocksDraw | null,
+  signature?: string | null,
 ): string {
+  const sig = signature ?? '';
   if (!brand) {
     const paragraphs = wordsHtml(text, PLAIN_LINK, null);
     return (
       '<!doctype html><html><body style="margin:0;padding:16px;font-family:-apple-system,BlinkMacSystemFont,' +
-      `'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:${INK}">${paragraphs}</body></html>`
+      `'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:${INK}">${paragraphs}${sig}</body></html>`
     );
   }
   const color = emailColorOf(brand.look.color) ?? PLAIN_LINK;
@@ -295,6 +316,7 @@ export function emailHtml(
       `<!doctype html><html><body style="margin:0;padding:16px;font-family:${FONT};font-size:15px;line-height:1.5;color:${INK}">` +
       header +
       content +
+      sig +
       (print
         ? `<div style="margin:24px 0 0;padding:16px 0 0;border-top:1px solid ${RULE};font-size:12px;line-height:1.5;color:${MUTED}">${print}</div>`
         : '') +
@@ -335,7 +357,7 @@ export function emailHtml(
       ? `<tr><td height="6" style="height:6px;line-height:6px;font-size:0;background:${band}" bgcolor="${band}">&nbsp;</td></tr>`
       : '') +
     `<tr><td align="${align}" style="padding:24px ${PAD}px 0">${head}</td></tr>` +
-    `<tr><td style="padding:20px ${PAD}px 12px;font-family:${FONT};font-size:15px;line-height:1.5;color:${INK}">${content}</td></tr>` +
+    `<tr><td style="padding:20px ${PAD}px 12px;font-family:${FONT};font-size:15px;line-height:1.5;color:${INK}">${content}${sig}</td></tr>` +
     footer +
     '</table></td></tr></table></body></html>'
   );

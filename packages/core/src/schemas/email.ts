@@ -352,6 +352,8 @@ export const EmailAddressOut = z.object({
    * false on anyone else's address: whether a person lets it read their mail is theirs to know.
    */
   aiReads: z.boolean().optional(),
+  /** A team address's own signature (20261027038000), used by whoever writes from it; null on a person's own. */
+  signature: z.object({ text: z.string(), html: z.string() }).nullable().optional(),
 });
 export const EmailDomainOut = z.object({
   id: uuid,
@@ -394,6 +396,8 @@ export const MailboxOut = z.object({
   lastSyncedAt: isoDateTime.nullable(),
   lastError: z.string().nullable(),
   connectedAt: isoDateTime.nullable(),
+  /** A shared mailbox's own signature (20261027038000), used by whoever writes through it; null on a person's own. */
+  signature: z.object({ text: z.string(), html: z.string() }).nullable().optional(),
 });
 export const EmailSetupStatusInput = z.object({ workspaceId: uuid });
 export const EmailSetupStatusOutput = z.object({

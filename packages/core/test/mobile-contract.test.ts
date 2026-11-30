@@ -393,6 +393,8 @@ const QUERIES = [
   'user_about.get',
   // In your hands, with signal: whether someone on the team has a customer, and the list of everyone they have.
   'person.in_hands',
+  // The email composer's Signature button, with signal: someone's own signature isn't kept on the phone (29 Nov 2026).
+  'email_signature.get',
 ];
 
 /** An input's JSON Schema, without the regex a format already stands for (a uuid's, a date-time's). */

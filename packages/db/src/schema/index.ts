@@ -1797,6 +1797,8 @@ export const messages = app.table('messages', {
    * when it didn't, null when nobody checked (a connected mailbox's mail, older mail, other channels).
    */
   senderVerified: boolean('sender_verified'),
+  /** Email (20261027038000): the signature a person's email went with, as it was then. */
+  signature: jsonb('signature').$type<{ text: string; html: string | null }>(),
 });
 
 /**
@@ -2018,6 +2020,9 @@ export const emailAddresses = app.table('email_addresses', {
   ownerUserId: uuid('owner_user_id'),
   /** Its own person lets the AI teammate read the mail that comes in here and draft answers only they see. */
   aiReads: boolean('ai_reads').notNull().default(false),
+  /** A team address's own signature (20261027038000), used by whoever writes from it; empty for none. */
+  signatureText: text('signature_text').notNull().default(''),
+  signatureHtml: text('signature_html').notNull().default(''),
 });
 
 /** An Outlook or Gmail mailbox; tokens and sign-in secrets are sealed by the worker. */
@@ -2051,6 +2056,9 @@ export const mailboxConnections = app.table('mailbox_connections', {
   disconnectedAt: ts('disconnected_at'),
   createdBy: userRef('created_by'),
   ...timestamps(),
+  /** A shared mailbox's own signature (20261027038000), used by whoever writes from it; empty for none. */
+  signatureText: text('signature_text').notNull().default(''),
+  signatureHtml: text('signature_html').notNull().default(''),
 });
 
 export const emailSuppressions = app.table('email_suppressions', {
@@ -2212,6 +2220,23 @@ export const assistantRoutines = app.table('assistant_routines', {
   pausedAt: ts('paused_at'),
   ...timestamps(),
 });
+
+/**
+ * A person's email signature in one business (20261027038000): plain text, cleaned HTML, and whether it goes on every
+ * email they write. Theirs alone to read and change; leaving the business takes it away.
+ */
+export const emailSignatures = app.table(
+  'email_signatures',
+  {
+    workspaceId: workspaceRef(),
+    userId: ownerRef(),
+    text: text('text').notNull().default(''),
+    html: text('html').notNull().default(''),
+    auto: boolean('auto').notNull().default(true),
+    ...timestamps(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.userId] })],
+);
 
 // ---------- Milestone 5: the calendar (0015-0017) ----------
 export const scheduleOwnerKind = app.enum('schedule_owner_kind', [

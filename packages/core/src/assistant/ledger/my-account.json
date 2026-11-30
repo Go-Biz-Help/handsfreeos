@@ -1,7 +1,7 @@
 {
   "area": "my-account",
   "title": "My account: profile, appearance, notifications, the side menu, my cell, my businesses and the More menu",
-  "checkedOn": "2026-11-29",
+  "checkedOn": "2026-11-30",
   "files": {
     "apps/mobile/src/app/app/extension-sign-in/[requestId].tsx": "41fb49747e27",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/more.tsx": "cc0007aa5c1d",
@@ -32,7 +32,7 @@
     "apps/mobile/src/push/switches.ts": "ea9e15151a50",
     "apps/mobile/src/settings/about-you-interview.tsx": "2ad28a6ec941",
     "apps/web/src/app/(auth)/delete-account/page.tsx": "7e6cbf1364af",
-    "apps/web/src/app/app/w/[workspaceId]/settings/page.tsx": "9614cbc44699",
+    "apps/web/src/app/app/w/[workspaceId]/settings/page.tsx": "2eb62512ca95",
     "apps/web/src/components/account/delete-account.tsx": "cf83035f8e5d",
     "apps/web/src/components/account/extension-sign-in-prompt.tsx": "ce696d72bb25",
     "apps/web/src/components/calls/calls-pill.tsx": "8819d72926f6",
@@ -2178,6 +2178,13 @@
       "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx:294",
       "covered": "yes",
       "by": "read_my_calendar_setup_get; do_my_calendar_setup_save"
+    },
+    {
+      "path": "Account → Your email signature (only for those who work the Inbox but can’t open Settings → Email)",
+      "kind": "do",
+      "file": "apps/web/src/app/app/w/[workspaceId]/settings/page.tsx:113",
+      "covered": "yes",
+      "by": "do_email_signature_save text, html, auto; read_email_signature_get"
     }
   ],
   "gaps": [

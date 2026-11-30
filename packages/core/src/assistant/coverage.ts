@@ -357,6 +357,17 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   'rcs_sender.connect': {},
   // ---- Settings → Email ----
   'mailbox.disconnect': {},
+  // Each person's own email signature (29 Nov 2026): Settings → Email, and the Account page for those who can't open
+  // it. Theirs alone, so the Assistant sets only the asker's.
+  'email_signature.save': {
+    about:
+      'Only the asker’s own signature, which goes on emails they write from their own address or their own mailbox (a team address has its own: do_email_team_signature_save). text is the plain text one, html the HTML one (as pasted from a signature maker; it’s cleaned of anything email can’t carry safely), both empty takes it off; give both as they should end up, so read_email_signature_get first to keep the one not being changed. auto true puts it on every email they write; left out keeps what it was.',
+  },
+  // A team address's own signature, or a shared mailbox's (29 Nov 2026): on the address in Settings → Email.
+  'email_team_signature.save': {
+    about:
+      'The signature on a team address (read_email_setup_get’s state.addresses with reader team: emailAddressId is its id) or a shared mailbox (state.mailboxes with shared true: mailboxConnectionId is its id); exactly one of the two. It goes on every email anyone writes from it, in place of their own. text is the plain text one, html the HTML one (cleaned of anything email can’t carry safely); both empty takes it off. Give both as they should end up: the address’s signature there shows what it has now.',
+  },
   // The guided email setup (22 Nov 2026): Settings → Email's Set it up, and Home's card. Its first question looks the
   // website name up, and its last screen carries the answers out.
   'email_setup.look_up': {
@@ -365,7 +376,7 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   },
   'email_setup.apply': {
     about:
-      'Pass email whole: read_email_setup_get’s guided, with what changes. with is domain or free; domain is the website name, or freeLocal the name before @ on the free address; name is the name customers see; addresses are the new ones (local, the name before @; reader, me for only the person asking or team; aiReads, true to let the AI teammate read the person’s own); sender is the local of the address customers hear from, which the team must read; receive is true for mail to the website name to arrive in HandsFreeOS, false to keep it where it goes today. It only adds: an address already set up is changed with manage_email_settings.',
+      'Pass email whole: read_email_setup_get’s guided, with what changes. with is domain or free; domain is the website name, or freeLocal the name before @ on the free address; name is the name customers see; addresses are the new ones (local, the name before @; reader, me for only the person asking or team; aiReads, true to let the AI teammate read the person’s own); sender is the local of the address customers hear from, which the team must read; receive is true for mail to the website name to arrive in HandsFreeOS, false to keep it where it goes today; teamSignature (optional) is the signature for the team’s addresses (the ones it sets up, and the free one), text and html; signature (optional) is the asker’s own, for their own addresses; each saved with the rest (skipped true or null leaves it as it is). It only adds: an address already set up is changed with manage_email_settings.',
     warning:
       'This adds the website name and its addresses, which are made once its records are found; booking emails move to the address customers hear from then. Mail arrives here only after the mail record is changed where the website name is looked after.',
   },
@@ -991,6 +1002,9 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
     { tool: 'do_email_address_reassign', field: 'to' },
     { tool: 'do_email_address_remove', field: 'emailAddressId' },
     { tool: 'do_email_address_set_ai_reads', field: 'aiReads' },
+    { tool: 'do_email_team_signature_save', field: 'emailAddressId' },
+    { tool: 'do_email_team_signature_save', field: 'text' },
+    { tool: 'do_email_team_signature_save', field: 'html' },
   ],
   'email.own_domain': [
     { tool: 'manage_email_settings', field: 'action', value: 'add_domain' },
@@ -1000,7 +1014,10 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
     { tool: 'do_email_domain_receive', field: 'emailDomainId' },
     { tool: 'do_email_domain_stop_receiving', field: 'emailDomainId' },
   ],
-  'email.mailboxes': [{ tool: 'do_mailbox_disconnect', field: 'connectionId' }],
+  'email.mailboxes': [
+    { tool: 'do_mailbox_disconnect', field: 'connectionId' },
+    { tool: 'do_email_team_signature_save', field: 'mailboxConnectionId' },
+  ],
   'email.blocked': [
     { tool: 'manage_email_settings', field: 'action', value: 'unblock' },
     { tool: 'block_email_address', field: 'address' },
@@ -1012,6 +1029,11 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
   'email.sender_rules': [{ tool: 'do_email_sender_rule_remove', field: 'address' }],
   // How your emails look (design tools, part 5): kept in the brand kit, so look.set changes it.
   'email.look': [{ tool: 'do_look_set', field: 'email' }],
+  'email.signature': [
+    { tool: 'do_email_signature_save', field: 'text' },
+    { tool: 'do_email_signature_save', field: 'html' },
+    { tool: 'do_email_signature_save', field: 'auto' },
+  ],
   // Settings → Website chat, and each chat in Forms → Website chats, changed as its screen does.
   'website_chat.who_answers': [{ tool: 'manage_website_chat', field: 'answeredByAi' }],
   'website_chat.daily_limit': [{ tool: 'manage_website_chat', field: 'dailyCap' }],

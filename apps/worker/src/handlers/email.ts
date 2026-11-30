@@ -37,7 +37,7 @@ import {
 } from '@hfos/db/schema';
 import { SealedMismatch, withSealedParts } from '../addons/sealed';
 import { campaignBlocksFor } from '../email/campaign-blocks';
-import { renderEmailHtml } from '../email/render';
+import { emailParts } from '../email/render';
 import { emailBrandFor } from '../look/public';
 import { oneClickUrl, unsubscribeToken } from '../email/unsubscribe';
 import {
@@ -171,18 +171,20 @@ export async function sendQueuedEmail(ctx: HandlerContext, queued: Message): Pro
       )
     : null;
   try {
+    // Its words with the business's look, and the signature its person kept on it.
+    const parts = emailParts(
+      m,
+      await emailBrandFor(ctx.tx, ctx.storageUrl, m),
+      await campaignBlocksFor(ctx.tx, ctx.storageUrl, m),
+    );
     const sent = await ctx.email.transport.send({
       from: { address: from.address, name: from.displayName },
       to: m.toAddresses,
       cc: m.ccAddresses,
       replyTo,
       subject: m.subject ?? '',
-      text: m.bodyText ?? '',
-      html: renderEmailHtml(
-        m.bodyText ?? '',
-        await emailBrandFor(ctx.tx, ctx.storageUrl, m),
-        await campaignBlocksFor(ctx.tx, ctx.storageUrl, m),
-      ),
+      text: parts.text,
+      html: parts.html,
       messageIdHeader: m.messageIdHeader ?? `<${m.id}@${ctx.email.mailDomain}>`,
       inReplyTo: m.inReplyToHeader,
       references: m.referencesHeaders,
