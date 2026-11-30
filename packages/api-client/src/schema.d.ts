@@ -21117,6 +21117,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/queries/call_rings.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Where customer calls to this business ring for you: HandsFreeOS on a computer, your own cell, or both, and your cell with whether it’s confirmed. The founder working in a customer’s business sees its owner’s.
+         * @description Requires inbox.use.
+         */
+        post: operations["query_call_rings_get"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/queries/call_suggestion.list": {
         parameters: {
             query?: never;
@@ -82454,6 +82474,49 @@ export interface operations {
                             id: string;
                             slug: string;
                         } | null;
+                    };
+                };
+            };
+        };
+    };
+    query_call_rings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        cell: {
+                            e164: string;
+                            verifiedAt: string | null;
+                        } | null;
+                        person: {
+                            name: string;
+                            /** Format: uuid */
+                            userId: string;
+                            yours: boolean;
+                        };
+                        picked: boolean;
+                        rings: {
+                            cell: boolean;
+                            computer: boolean;
+                        };
                     };
                 };
             };

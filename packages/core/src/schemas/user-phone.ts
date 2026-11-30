@@ -65,3 +65,28 @@ export const CallRingsSetInput = z
   });
 export const CallRingsOut = z.object({ computer: z.boolean(), cell: z.boolean() });
 export const CallRingsSetOutput = z.object({ rings: CallRingsOut, changed: z.boolean() });
+
+/**
+ * Where calls ring for you as its box shows it: whose it is, their pick and their cell. Your own, except for the
+ * founder working in a customer's business as its owner, who sees that business owner's (30 Nov 2026).
+ */
+export const CallRingsGetInput = z.object({ workspaceId: uuid });
+export const CallRingsGetOutput = z.object({
+  person: z.object({
+    userId: uuid,
+    name: z.string(),
+    /** False when it's the business owner's, which the founder sees and changes for them. */
+    yours: z.boolean(),
+  }),
+  rings: CallRingsOut,
+  /** Whether they set a pick at all for this business. */
+  picked: z.boolean(),
+  /** Their cell: a confirmed one, otherwise the one waiting to be confirmed; null when there is none. */
+  cell: z
+    .object({
+      e164: z.string(),
+      /** When they pressed 1 on the call; null until they do. */
+      verifiedAt: z.iso.datetime().nullable(),
+    })
+    .nullable(),
+});
