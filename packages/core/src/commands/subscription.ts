@@ -56,6 +56,7 @@ import {
   type PlanInterval,
   type SubscriptionStatus,
 } from '../schemas/money';
+import { SOURCE_LABELS, type MigrationSourceSystem } from '../schemas/migration';
 
 const inWorkspace = (i: { workspaceId: string }) => ({
   kind: 'workspace' as const,
@@ -81,6 +82,8 @@ type SubscriptionLite = {
   cycle_anchor_on: string | null;
   started_on: string | null;
   taxable: boolean;
+  /** The system a move brought it from, not started here; null for a plan made here. */
+  moved_from: MigrationSourceSystem | null;
 };
 
 async function requireSubscription(
@@ -94,7 +97,7 @@ async function requireSubscription(
           s.person_id, s.lead_id, s.connection_id, s.external_subscription_id,
           s.next_billing_on::text as next_billing_on, s.interval::text as interval, s.interval_count,
           s.collection::text as collection, s.cycle_anchor_on::text as cycle_anchor_on,
-          s.started_on::text as started_on, s.taxable
+          s.started_on::text as started_on, s.taxable, s.moved_from::text as moved_from
         from app.subscriptions s
         where s.workspace_id = ${ctx.scope.workspaceId!} and s.id = ${subscriptionId}::uuid
         for no key update of s`,
@@ -140,8 +143,20 @@ function refusePastDay(day: string | null | undefined, today: string, path: stri
     ]);
 }
 
+/**
+ * Why a plan a move brought in can't do something yet: it isn't started here, and the old system still bills it.
+ * Null for any other plan.
+ */
+function notStartedHere(row: SubscriptionLite, what: string): string | null {
+  if (row.status !== 'unmanaged' || !row.moved_from) return null;
+  const from = SOURCE_LABELS[row.moved_from] ?? row.moved_from;
+  return `${row.plan_name} came in with the move from ${from} and isn’t started here, so there’s nothing to ${what} yet. ${from} still bills it until it’s stopped there.`;
+}
+
 /** A plan whose account was disconnected is nobody's to drive: it is left alone until it is reconnected. */
 function assertManaged(row: SubscriptionLite, what: string): void {
+  const moved = notStartedHere(row, what);
+  if (moved) throw HfosError.rule('subscription_unmanaged', 409, moved);
   if (row.status === 'unmanaged')
     throw HfosError.rule(
       'subscription_unmanaged',
@@ -568,9 +583,10 @@ export const subscriptionSetConnection = defineCommand({
       }
     }
     // A plan whose account went away is still billing at the provider: pointing it at the account it is billing
-    // through hands it back to us, and the next cycle read corrects the rest.
+    // through hands it back to us, and the next cycle read corrects the rest. An invoiced plan a move brought in
+    // has nothing billing anywhere here, so naming an account never starts it: it stays not started.
     const status = (
-      before.status === 'unmanaged' && input.connectionId ? 'active' : before.status
+      before.status === 'unmanaged' && input.connectionId && !byInvoice ? 'active' : before.status
     ) as SubscriptionStatus;
     await ctx.tx
       .update(subscriptions)
@@ -837,7 +853,8 @@ export const subscriptionSetCollection = defineCommand({
       throw HfosError.rule(
         'subscription_unmanaged',
         409,
-        'This plan is still charging their card at the provider, through an account that’s disconnected, so HandsFreeOS can’t stop it to switch it. Reconnect that account in Settings → Payments first, or cancel the plan at the provider and start a new one billed by invoice.',
+        notStartedHere(before, 'switch') ??
+          'This plan is still charging their card at the provider, through an account that’s disconnected, so HandsFreeOS can’t stop it to switch it. Reconnect that account in Settings → Payments first, or cancel the plan at the provider and start a new one billed by invoice.',
       );
     if (before.status === 'paused')
       throw HfosError.rule(

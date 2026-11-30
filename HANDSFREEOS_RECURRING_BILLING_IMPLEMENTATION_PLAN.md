@@ -51,10 +51,30 @@ own.** Live billing starts only when a person switches it over.
 
 ## Part 2: moves bring the repeat bills in, not started
 
-- A new category on HighLevel moves: recurring invoices (`/invoices/schedule`, the token needs
-  `invoices/schedule.readonly`), and payment plans ticked along with Invoices.
-- Each arrives as a plan **not started**, with its price, how often, its next date and how they paid there (card or
-  invoice). Nothing bills, nothing is sent.
+- **A new category, Recurring invoices**, read from HighLevel's `/invoices/schedule` (the token needs
+  `invoices/schedule.readonly`). A draft schedule never sent anything and a test-mode one never billed anybody, so
+  neither is counted or brought.
+- **Ticked along with Invoices.** Ticking Invoices on the move's What to bring ticks Payment plans and Recurring
+  invoices too (catalog `comesWith`, core `pickCategory`), each free to untick. Not a requirement: invoices are
+  whole without them.
+- **Each arrives as a plan not started**: `unmanaged`, so nothing bills it and nothing is sent, with its price, how
+  often, its next date and how they paid there in `collection`. `subscriptions.moved_from` names the system it came
+  from (migration `20261027038700`, which also fills it in for plans moved in before), and the plan's page says
+  "Brought from GoHighLevel, not started here" instead of the disconnected-account story.
+- **How a recurring invoice maps.** Its lines are summed into one price, less its discount; tax rides on top at the
+  highest rate on its lines, as it did there. The next date is HighLevel's own next run when it names one, otherwise
+  the next day of its rhythm from its start date (its day of the month, -1 for the last). A schedule run to its end
+  date or its number of invoices, or called completed or cancelled, comes in as an ended plan. Weekly and daily ones
+  show monthly and say so. It has no processor's id, so `external_subscription_id` stays empty.
+- **How they paid there.** HighLevel's published list answer doesn't say whether a schedule charged a card, so
+  `autoPayment.enable` is read where its own endpoint names it, and a schedule that doesn't say counts as sent
+  invoices. Unverified against a live account, like the rest of the adapter.
+- **Its history.** The invoices a schedule already made carry its `scheduleId`. Each sits on the plan
+  (`subscription_id`) whichever of the two arrives first: the invoice looks the plan up through the move's own record
+  of what it brought.
+- **Nothing starts one by accident.** Pointing an invoiced plan a move brought in at an account leaves it not started
+  (a card plan pointed back at the account it bills through is still adopted, as before), and Pause, Start it again
+  and Switch how they pay say it isn't started here yet.
 
 ## Part 3: Switch over on the move's results
 

@@ -251,6 +251,33 @@ const onPlan = (
   },
 });
 
+/**
+ * A recurring invoice: a schedule the old system runs itself, raising and sending an invoice each month. Nothing at
+ * a processor, so it has no processor's id; the invoices it already made name it by `scheduleId`.
+ */
+const onSchedule = (
+  id: string,
+  contactId: string,
+  name: string,
+  dollars: number,
+  started: string,
+): FakeRecord => ({
+  objectType: 'invoice_schedule',
+  objectId: id,
+  createdAt: `${started}T10:00:00.000Z`,
+  updatedAt: `${started}T10:00:00.000Z`,
+  payload: {
+    _id: id,
+    name,
+    status: 'active',
+    liveMode: true,
+    schedule: { rrule: { intervalType: 'monthly', interval: 1, startDate: started } },
+    items: [{ name, qty: 1, amount: dollars }],
+    total: dollars,
+    contactDetails: { id: contactId },
+  },
+});
+
 /** Something still to do for a customer, the way GoHighLevel keeps it: on the customer. */
 const todo = (
   id: string,
@@ -621,10 +648,21 @@ const AUSTIN_RECORDS: readonly FakeRecord[] = [
     { name: 'Service call', qty: 1, amount: 129, productId: 'prd_service' },
   ]),
   // Half paid, and still owed: the one that must never be chased from here.
-  billed('inv_a2', 'con_a2', 'INV-1120', 'partially_paid', 420.5, 200, '2021-05-02T10:00:00.000Z', [
-    { name: 'Annual plan', qty: 1, amount: 349.5 },
-    { name: 'Filter pack', qty: 2, amount: 35.5 },
-  ]),
+  // Raised by a recurring invoice, so it sits on that plan's history here.
+  billed(
+    'inv_a2',
+    'con_a2',
+    'INV-1120',
+    'partially_paid',
+    420.5,
+    200,
+    '2021-05-02T10:00:00.000Z',
+    [
+      { name: 'Annual plan', qty: 1, amount: 349.5 },
+      { name: 'Filter pack', qty: 2, amount: 35.5 },
+    ],
+    { scheduleId: 'sch_a1' },
+  ),
   // In a currency HandsFreeOS does not hold: said out loud rather than stored as though it were dollars.
   billed(
     'inv_a3',
@@ -647,6 +685,8 @@ const AUSTIN_RECORDS: readonly FakeRecord[] = [
   // A plan still charging at the old system's processor, and one that was cancelled.
   onPlan('sub_a1', 'con_a2', 'Maintenance plan', 29, 'active', '2021-03-20T10:00:00.000Z'),
   onPlan('sub_a2', 'con_a4', 'Filter club', 12, 'cancelled', '2022-01-10T10:00:00.000Z'),
+  // And an invoice the old system sends every month on its own schedule.
+  onSchedule('sch_a1', 'con_a2', 'Monthly tune-up', 79, '2021-05-02'),
 
   // ---------- what people wrote down, and what is still to do ----------
   todo('tsk_a1', 'con_a1', 'Order the replacement coil', '2024-03-04T09:00:00.000Z', {
@@ -1008,6 +1048,7 @@ const CATEGORY_TYPE: Record<string, string> = {
   invoices: 'invoice',
   estimates: 'estimate',
   subscriptions: 'subscription',
+  recurring_invoices: 'invoice_schedule',
   tasks: 'task',
   calendars: 'calendar',
   appointments: 'appointment',
@@ -1048,6 +1089,7 @@ const SCOPE_NAMES: Record<string, readonly string[]> = {
   invoices: ['invoices.readonly'],
   estimates: ['invoices.readonly'],
   subscriptions: ['payments/subscriptions.readonly'],
+  recurring_invoices: ['invoices/schedule.readonly'],
   tasks: ['contacts.readonly'],
   calendars: ['calendars.readonly'],
   appointments: ['calendars/events.readonly'],
@@ -1404,6 +1446,44 @@ export function createFakeSourceAdapter(): FakeSource {
               },
             },
           ];
+        case 'invoice_schedule':
+          return [
+            {
+              ...base,
+              canonicalType: 'subscription',
+              category: 'recurring_invoices',
+              relationships: [
+                {
+                  category: 'contacts',
+                  objectType: 'contact',
+                  objectId:
+                    str((p['contactDetails'] as Record<string, unknown> | undefined)?.['id']) ?? '',
+                  role: 'contact',
+                  required: true,
+                },
+              ],
+              data: {
+                planName: str(p['name']) ?? 'Recurring invoice',
+                priceCents: Math.round(Number(p['total'] ?? 0) * 100),
+                interval: 'month',
+                intervalCount: 1,
+                status: 'active',
+                startedOn: str(
+                  ((p['schedule'] as Record<string, unknown>)['rrule'] as Record<string, unknown>)[
+                    'startDate'
+                  ],
+                ),
+                currentPeriodStart: null,
+                currentPeriodEnd: null,
+                nextBillingOn: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000)
+                  .toISOString()
+                  .slice(0, 10),
+                cancelledAt: null,
+                externalId: null,
+                collection: 'invoice',
+              },
+            },
+          ];
         case 'product': {
           const prices = Array.isArray(p['prices'])
             ? (p['prices'] as Record<string, unknown>[])
@@ -1500,6 +1580,7 @@ export function createFakeSourceAdapter(): FakeSource {
                   unitPriceCents: Math.round(Number(it['amount'] ?? 0) * 100),
                   taxable: true,
                 })),
+                planRef: str(p['scheduleId']),
               },
             },
           ];

@@ -21,7 +21,7 @@
     "apps/web/src/app/app/w/[workspaceId]/settings/payments/products/page.tsx": "c54ed30500c8",
     "apps/web/src/app/onboarding/[workspaceId]/payments/page.tsx": "b8e903f9b77e",
     "apps/web/src/components/migrations/connect.tsx": "b983ac7b52f1",
-    "apps/web/src/components/migrations/wizard.tsx": "24c12fc9297a",
+    "apps/web/src/components/migrations/wizard.tsx": "b97559ffdc17",
     "apps/web/src/components/money/product-stock-editor.tsx": "549412bdbeea",
     "apps/web/src/components/money/products-page.tsx": "056818b11378",
     "apps/web/src/components/partners/partner-card.tsx": "b27e21964bf3",
@@ -1527,7 +1527,7 @@
       "by": "read_migration_get → inventory"
     },
     {
-      "path": "Settings → Migrations → a migration → What to bring → Bring {category} box (padlock when locked; still a box for customers and products another choice needs)",
+      "path": "Settings → Migrations → a migration → What to bring → Bring {category} box (padlock when locked; still a box for customers and products another choice needs; ticking Invoices ticks Payment plans and Recurring invoices too)",
       "kind": "do",
       "file": "apps/web/src/components/migrations/wizard.tsx:453",
       "covered": "yes",

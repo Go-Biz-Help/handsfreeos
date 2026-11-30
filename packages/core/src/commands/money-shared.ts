@@ -431,6 +431,7 @@ export type SubscriptionRow = {
   taxable: boolean;
   tax_rate_bp: number;
   collection: string;
+  moved_from: string | null;
   includes: unknown;
   person_id: string;
   first_name: string | null;
@@ -503,7 +504,7 @@ export const invoiceSelect = sql`
 export const subscriptionSelect = sql`
   select s.id, s.public_ref, s.status::text as status, s.plan_id, s.plan_name,
     s.price_cents::float8 as price_cents, s.interval::text as interval, s.interval_count, s.taxable,
-    s.tax_rate_bp, s.collection::text as collection, s.includes, ${PERSON_COLUMNS}, s.lead_id, s.connection_id,
+    s.tax_rate_bp, s.collection::text as collection, s.moved_from::text as moved_from, s.includes, ${PERSON_COLUMNS}, s.lead_id, s.connection_id,
     s.provider::text as provider,
     s.external_subscription_id, (s.method_token is not null) as has_card, s.card_brand, s.card_last4,
     s.card_expiry_month, s.card_expiry_year, s.card_requested_at,
@@ -866,6 +867,7 @@ export function subscriptionOut(r: SubscriptionRow) {
     taxCents: charge.taxCents,
     totalCents: charge.totalCents,
     collection: (r.collection === 'invoice' ? 'invoice' : 'card') as 'card' | 'invoice',
+    movedFrom: (r.moved_from ?? null) as never,
     includes: Array.isArray(r.includes) ? r.includes.filter((x) => typeof x === 'string') : [],
     person: personOf(r),
     leadId: r.lead_id,

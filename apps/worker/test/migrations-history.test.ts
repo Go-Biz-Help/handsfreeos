@@ -161,6 +161,7 @@ beforeAll(async () => {
         'products.readonly',
         'invoices.readonly',
         'payments/subscriptions.readonly',
+        'invoices/schedule.readonly',
         'calendars.readonly',
         'calendars/events.readonly',
         'conversations.readonly',
@@ -199,6 +200,7 @@ beforeAll(async () => {
       { category: 'products', selected: true },
       { category: 'estimates', selected: true },
       { category: 'subscriptions', selected: true },
+      { category: 'recurring_invoices', selected: true },
       { category: 'invoices', selected: true },
       { category: 'tasks', selected: true },
       { category: 'calendars', selected: true },
@@ -697,23 +699,51 @@ describe('the history arrives as history', () => {
     expect(quotes.every((q) => q.quiet === 'quiet')).toBe(true);
 
     const plans = await rows<{
+      id: string;
       plan_name: string;
       status: string;
       price_cents: string;
       next_billing_on: string | null;
       external: string | null;
+      collection: string;
+      moved_from: string | null;
     }>(
       admin(),
-      sql`select plan_name, status::text as status, price_cents, next_billing_on::text as next_billing_on,
-            external_subscription_id as external
+      sql`select id::text as id, plan_name, status::text as status, price_cents,
+            next_billing_on::text as next_billing_on, external_subscription_id as external,
+            collection::text as collection, moved_from::text as moved_from
           from app.subscriptions where workspace_id = ${workspaceId}::uuid order by created_at`,
     );
-    expect(plans.map((p) => p.plan_name)).toEqual(['Maintenance plan', 'Filter club']);
+    const byCard = plans.filter((p) => p.collection === 'card');
+    expect(byCard.map((p) => p.plan_name)).toEqual(['Maintenance plan', 'Filter club']);
     // Still running over there: recorded as not managed here, which is what stops anything charging it.
-    expect(plans[0]).toMatchObject({ status: 'unmanaged' });
-    expect(Number(plans[0]!.price_cents)).toBe(2_900);
-    expect(plans[0]!.external).toBe('sub_a1');
-    expect(plans[1]!.status).toBe('cancelled');
+    expect(byCard[0]).toMatchObject({ status: 'unmanaged', moved_from: 'gohighlevel' });
+    expect(Number(byCard[0]!.price_cents)).toBe(2_900);
+    expect(byCard[0]!.external).toBe('sub_a1');
+    expect(byCard[1]!.status).toBe('cancelled');
+
+    // A recurring invoice comes in as a plan billed by invoice, not started: nothing here sends it, and the
+    // invoice it already made sits on its history.
+    const scheduled = plans.find((p) => p.collection === 'invoice');
+    expect(scheduled).toMatchObject({
+      plan_name: 'Monthly tune-up',
+      status: 'unmanaged',
+      external: null,
+      moved_from: 'gohighlevel',
+    });
+    expect(Number(scheduled!.price_cents)).toBe(7_900);
+    expect(scheduled!.next_billing_on).not.toBeNull();
+    const [raised] = await rows<{ number: string }>(
+      admin(),
+      sql`select number from app.invoices where subscription_id = ${scheduled!.id}::uuid`,
+    );
+    expect(raised?.number).toBe('INV-1120');
+    const jobs = await rows<{ n: number }>(
+      admin(),
+      sql`select count(*)::int as n from app.scheduled_jobs
+          where dedupe_key = ${`money-plan-invoice:${scheduled!.id}`}`,
+    );
+    expect(jobs[0]!.n).toBe(0);
 
     const got = await ask<{ findings: { code: string; recommendedAction: string | null }[] }>(
       migrationGet,
@@ -721,6 +751,8 @@ describe('the history arrives as history', () => {
     );
     const said = got.findings.find((f) => f.code === 'subscriptions.billed_elsewhere');
     expect(said?.recommendedAction).toContain('cancel it over there');
+    const notStarted = got.findings.find((f) => f.code === 'recurring_invoices.not_started');
+    expect(notStarted?.recommendedAction).toContain('stop its schedule over there');
   }, 60_000);
 
   it('lists what nobody can move for them, found in their own data', async () => {

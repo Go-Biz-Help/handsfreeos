@@ -8227,7 +8227,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Choose what to bring across. Anything a choice needs is added automatically, with a line saying which choice asked for it. Customers and products added that way bring only the ones that choice uses; choose them to bring all of them.
+         * Choose what to bring across. Anything a choice needs is added automatically, with a line saying which choice asked for it. Customers and products added that way bring only the ones that choice uses; choose them to bring all of them. Ticking invoices on the screen ticks payment plans and recurring invoices too, so choose those with invoices unless the person says not to; they come in as plans not started, and nothing bills or sends until the person starts them.
          * @description Risk level 1. Emits migration.selection_changed.
          */
         post: operations["command_migration_select"];
@@ -91826,6 +91826,7 @@ export interface operations {
                             intervalCount: number;
                             lastError: string | null;
                             leadId: string | null;
+                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss") | null;
                             nextBillingOn: string | null;
                             pausedAt: string | null;
                             person: {
@@ -110953,6 +110954,7 @@ export interface operations {
                             intervalCount: number;
                             lastError: string | null;
                             leadId: string | null;
+                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss") | null;
                             nextBillingOn: string | null;
                             pausedAt: string | null;
                             person: {
@@ -111040,6 +111042,7 @@ export interface operations {
                             intervalCount: number;
                             lastError: string | null;
                             leadId: string | null;
+                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss") | null;
                             nextBillingOn: string | null;
                             pausedAt: string | null;
                             person: {
