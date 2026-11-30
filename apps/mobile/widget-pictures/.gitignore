@@ -1,0 +1,4 @@
+Sources/
+out/
+.build/
+.swiftpm/

@@ -1,0 +1,3864 @@
+{
+  "named": {
+    "v": 1,
+    "business": {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "name": "Lone Star HVAC"
+    },
+    "showBusiness": false,
+    "hideNames": false,
+    "updatedAt": "2026-11-28T15:40:00.000Z",
+    "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111",
+    "moments": [
+      {
+        "at": "2026-11-28T15:40:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Dana Fox",
+                "detail": "Asked for a quote",
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Sam Ortiz",
+                "detail": "Replied to your text",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Rita Gomez",
+                "detail": "Estimate sent Tuesday",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Ben Carter",
+                "detail": "$900.50, 6 days late",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 4,
+            "countWords": "4 appointments",
+            "rows": [
+              {
+                "id": "a1",
+                "lead": "Now",
+                "title": "AC tune-up",
+                "detail": "Maria Lopez · Katy",
+                "tone": "accent",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a1"
+              },
+              {
+                "id": "a2",
+                "lead": "11:30 AM",
+                "title": "Duct cleaning",
+                "detail": "Mike Johnson · Houston",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a2"
+              },
+              {
+                "id": "a3",
+                "lead": "2:00 PM",
+                "title": "Furnace repair",
+                "detail": "Sara Lee · Sugar Land",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a3"
+              },
+              {
+                "id": "a4",
+                "lead": "4:30 PM",
+                "title": "Estimate",
+                "detail": "Tom Becker · Cypress",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due today",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "Now · AC tune-up",
+            "time": "Now",
+            "what": "AC tune-up",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-28T16:30:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Dana Fox",
+                "detail": "Asked for a quote",
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Sam Ortiz",
+                "detail": "Replied to your text",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Rita Gomez",
+                "detail": "Estimate sent Tuesday",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Ben Carter",
+                "detail": "$900.50, 6 days late",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 3,
+            "countWords": "3 appointments",
+            "rows": [
+              {
+                "id": "a2",
+                "lead": "11:30 AM",
+                "title": "Duct cleaning",
+                "detail": "Mike Johnson · Houston",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a2"
+              },
+              {
+                "id": "a3",
+                "lead": "2:00 PM",
+                "title": "Furnace repair",
+                "detail": "Sara Lee · Sugar Land",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a3"
+              },
+              {
+                "id": "a4",
+                "lead": "4:30 PM",
+                "title": "Estimate",
+                "detail": "Tom Becker · Cypress",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a4"
+              }
+            ],
+            "more": {
+              "1": "+2 more",
+              "2": "+1 more",
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due today",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "11:30 AM · Duct cleaning",
+            "time": "11:30 AM",
+            "what": "Duct cleaning",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-28T17:30:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Dana Fox",
+                "detail": "Asked for a quote",
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Sam Ortiz",
+                "detail": "Replied to your text",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Rita Gomez",
+                "detail": "Estimate sent Tuesday",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Ben Carter",
+                "detail": "$900.50, 6 days late",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 3,
+            "countWords": "3 appointments",
+            "rows": [
+              {
+                "id": "a2",
+                "lead": "Now",
+                "title": "Duct cleaning",
+                "detail": "Mike Johnson · Houston",
+                "tone": "accent",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a2"
+              },
+              {
+                "id": "a3",
+                "lead": "2:00 PM",
+                "title": "Furnace repair",
+                "detail": "Sara Lee · Sugar Land",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a3"
+              },
+              {
+                "id": "a4",
+                "lead": "4:30 PM",
+                "title": "Estimate",
+                "detail": "Tom Becker · Cypress",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a4"
+              }
+            ],
+            "more": {
+              "1": "+2 more",
+              "2": "+1 more",
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due today",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "Now · Duct cleaning",
+            "time": "Now",
+            "what": "Duct cleaning",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-28T18:30:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Dana Fox",
+                "detail": "Asked for a quote",
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Sam Ortiz",
+                "detail": "Replied to your text",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Rita Gomez",
+                "detail": "Estimate sent Tuesday",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Ben Carter",
+                "detail": "$900.50, 6 days late",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 2,
+            "countWords": "2 appointments",
+            "rows": [
+              {
+                "id": "a3",
+                "lead": "2:00 PM",
+                "title": "Furnace repair",
+                "detail": "Sara Lee · Sugar Land",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a3"
+              },
+              {
+                "id": "a4",
+                "lead": "4:30 PM",
+                "title": "Estimate",
+                "detail": "Tom Becker · Cypress",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a4"
+              }
+            ],
+            "more": {
+              "1": "+1 more",
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due today",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "2:00 PM · Furnace repair",
+            "time": "2:00 PM",
+            "what": "Furnace repair",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-28T20:00:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Dana Fox",
+                "detail": "Asked for a quote",
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Sam Ortiz",
+                "detail": "Replied to your text",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Rita Gomez",
+                "detail": "Estimate sent Tuesday",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Ben Carter",
+                "detail": "$900.50, 6 days late",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 2,
+            "countWords": "2 appointments",
+            "rows": [
+              {
+                "id": "a3",
+                "lead": "Now",
+                "title": "Furnace repair",
+                "detail": "Sara Lee · Sugar Land",
+                "tone": "accent",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a3"
+              },
+              {
+                "id": "a4",
+                "lead": "4:30 PM",
+                "title": "Estimate",
+                "detail": "Tom Becker · Cypress",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a4"
+              }
+            ],
+            "more": {
+              "1": "+1 more",
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due today",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "Now · Furnace repair",
+            "time": "Now",
+            "what": "Furnace repair",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-28T21:00:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Dana Fox",
+                "detail": "Asked for a quote",
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Sam Ortiz",
+                "detail": "Replied to your text",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Rita Gomez",
+                "detail": "Estimate sent Tuesday",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Ben Carter",
+                "detail": "$900.50, 6 days late",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 1,
+            "countWords": "1 appointment",
+            "rows": [
+              {
+                "id": "a4",
+                "lead": "4:30 PM",
+                "title": "Estimate",
+                "detail": "Tom Becker · Cypress",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a4"
+              }
+            ],
+            "more": {
+              "1": null,
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due today",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "4:30 PM · Estimate",
+            "time": "4:30 PM",
+            "what": "Estimate",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-28T22:30:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Dana Fox",
+                "detail": "Asked for a quote",
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Sam Ortiz",
+                "detail": "Replied to your text",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Rita Gomez",
+                "detail": "Estimate sent Tuesday",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Ben Carter",
+                "detail": "$900.50, 6 days late",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 1,
+            "countWords": "1 appointment",
+            "rows": [
+              {
+                "id": "a4",
+                "lead": "Now",
+                "title": "Estimate",
+                "detail": "Tom Becker · Cypress",
+                "tone": "accent",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a4"
+              }
+            ],
+            "more": {
+              "1": null,
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due · 1 overdue",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "Now · Estimate",
+            "time": "Now",
+            "what": "Estimate",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-28T23:00:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Dana Fox",
+                "detail": "Asked for a quote",
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Sam Ortiz",
+                "detail": "Replied to your text",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Rita Gomez",
+                "detail": "Estimate sent Tuesday",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Ben Carter",
+                "detail": "$900.50, 6 days late",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 0,
+            "countWords": "0 appointments",
+            "rows": [],
+            "more": {
+              "1": null,
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due · 1 overdue",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "Nothing else today",
+            "time": null,
+            "what": null,
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-29T06:00:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Dana Fox",
+                "detail": "Asked for a quote",
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Sam Ortiz",
+                "detail": "Replied to your text",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Rita Gomez",
+                "detail": "Estimate sent Tuesday",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Ben Carter",
+                "detail": "$900.50, 6 days late",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sun, Nov 29",
+            "count": 1,
+            "countWords": "1 appointment",
+            "rows": [
+              {
+                "id": "b1",
+                "lead": "9:00 AM",
+                "title": "AC tune-up",
+                "detail": "Jen Park · Houston",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=b1"
+              }
+            ],
+            "more": {
+              "1": null,
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-29",
+            "tasks": "2 tasks due · 2 overdue",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "9:00 AM · AC tune-up",
+            "time": "9:00 AM",
+            "what": "AC tune-up",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-29T15:00:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Dana Fox",
+                "detail": "Asked for a quote",
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Sam Ortiz",
+                "detail": "Replied to your text",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Rita Gomez",
+                "detail": "Estimate sent Tuesday",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Ben Carter",
+                "detail": "$900.50, 6 days late",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sun, Nov 29",
+            "count": 1,
+            "countWords": "1 appointment",
+            "rows": [
+              {
+                "id": "b1",
+                "lead": "Now",
+                "title": "AC tune-up",
+                "detail": "Jen Park · Houston",
+                "tone": "accent",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=b1"
+              }
+            ],
+            "more": {
+              "1": null,
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-29",
+            "tasks": "2 tasks due · 2 overdue",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "Now · AC tune-up",
+            "time": "Now",
+            "what": "AC tune-up",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-29T16:00:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Dana Fox",
+                "detail": "Asked for a quote",
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Sam Ortiz",
+                "detail": "Replied to your text",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Rita Gomez",
+                "detail": "Estimate sent Tuesday",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Ben Carter",
+                "detail": "$900.50, 6 days late",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sun, Nov 29",
+            "count": 0,
+            "countWords": "0 appointments",
+            "rows": [],
+            "more": {
+              "1": null,
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-29",
+            "tasks": "2 tasks due · 2 overdue",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "Nothing else today",
+            "time": null,
+            "what": null,
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      }
+    ],
+    "words": {
+      "updated": "Updated",
+      "signedOut": "Open HandsFreeOS to see your day here.",
+      "locked": "Unlock your phone to see HandsFreeOS."
+    }
+  },
+  "hidden": {
+    "v": 1,
+    "business": {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "name": "Lone Star HVAC"
+    },
+    "showBusiness": false,
+    "hideNames": true,
+    "updatedAt": "2026-11-28T15:40:00.000Z",
+    "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111",
+    "moments": [
+      {
+        "at": "2026-11-28T15:40:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Hot lead",
+                "detail": null,
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Customer waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Estimate waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Invoice overdue",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 4,
+            "countWords": "4 appointments",
+            "rows": [
+              {
+                "id": "a1",
+                "lead": "Now",
+                "title": "AC tune-up",
+                "detail": "Katy",
+                "tone": "accent",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a1"
+              },
+              {
+                "id": "a2",
+                "lead": "11:30 AM",
+                "title": "Duct cleaning",
+                "detail": "Houston",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a2"
+              },
+              {
+                "id": "a3",
+                "lead": "2:00 PM",
+                "title": "Furnace repair",
+                "detail": "Sugar Land",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a3"
+              },
+              {
+                "id": "a4",
+                "lead": "4:30 PM",
+                "title": "Estimate",
+                "detail": "Cypress",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due today",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "Now · AC tune-up",
+            "time": "Now",
+            "what": "AC tune-up",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-28T16:30:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Hot lead",
+                "detail": null,
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Customer waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Estimate waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Invoice overdue",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 3,
+            "countWords": "3 appointments",
+            "rows": [
+              {
+                "id": "a2",
+                "lead": "11:30 AM",
+                "title": "Duct cleaning",
+                "detail": "Houston",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a2"
+              },
+              {
+                "id": "a3",
+                "lead": "2:00 PM",
+                "title": "Furnace repair",
+                "detail": "Sugar Land",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a3"
+              },
+              {
+                "id": "a4",
+                "lead": "4:30 PM",
+                "title": "Estimate",
+                "detail": "Cypress",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a4"
+              }
+            ],
+            "more": {
+              "1": "+2 more",
+              "2": "+1 more",
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due today",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "11:30 AM · Duct cleaning",
+            "time": "11:30 AM",
+            "what": "Duct cleaning",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-28T17:30:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Hot lead",
+                "detail": null,
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Customer waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Estimate waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Invoice overdue",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 3,
+            "countWords": "3 appointments",
+            "rows": [
+              {
+                "id": "a2",
+                "lead": "Now",
+                "title": "Duct cleaning",
+                "detail": "Houston",
+                "tone": "accent",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a2"
+              },
+              {
+                "id": "a3",
+                "lead": "2:00 PM",
+                "title": "Furnace repair",
+                "detail": "Sugar Land",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a3"
+              },
+              {
+                "id": "a4",
+                "lead": "4:30 PM",
+                "title": "Estimate",
+                "detail": "Cypress",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a4"
+              }
+            ],
+            "more": {
+              "1": "+2 more",
+              "2": "+1 more",
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due today",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "Now · Duct cleaning",
+            "time": "Now",
+            "what": "Duct cleaning",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-28T18:30:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Hot lead",
+                "detail": null,
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Customer waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Estimate waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Invoice overdue",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 2,
+            "countWords": "2 appointments",
+            "rows": [
+              {
+                "id": "a3",
+                "lead": "2:00 PM",
+                "title": "Furnace repair",
+                "detail": "Sugar Land",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a3"
+              },
+              {
+                "id": "a4",
+                "lead": "4:30 PM",
+                "title": "Estimate",
+                "detail": "Cypress",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a4"
+              }
+            ],
+            "more": {
+              "1": "+1 more",
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due today",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "2:00 PM · Furnace repair",
+            "time": "2:00 PM",
+            "what": "Furnace repair",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-28T20:00:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Hot lead",
+                "detail": null,
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Customer waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Estimate waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Invoice overdue",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 2,
+            "countWords": "2 appointments",
+            "rows": [
+              {
+                "id": "a3",
+                "lead": "Now",
+                "title": "Furnace repair",
+                "detail": "Sugar Land",
+                "tone": "accent",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a3"
+              },
+              {
+                "id": "a4",
+                "lead": "4:30 PM",
+                "title": "Estimate",
+                "detail": "Cypress",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a4"
+              }
+            ],
+            "more": {
+              "1": "+1 more",
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due today",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "Now · Furnace repair",
+            "time": "Now",
+            "what": "Furnace repair",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-28T21:00:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Hot lead",
+                "detail": null,
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Customer waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Estimate waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Invoice overdue",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 1,
+            "countWords": "1 appointment",
+            "rows": [
+              {
+                "id": "a4",
+                "lead": "4:30 PM",
+                "title": "Estimate",
+                "detail": "Cypress",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a4"
+              }
+            ],
+            "more": {
+              "1": null,
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due today",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "4:30 PM · Estimate",
+            "time": "4:30 PM",
+            "what": "Estimate",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-28T22:30:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Hot lead",
+                "detail": null,
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Customer waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Estimate waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Invoice overdue",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 1,
+            "countWords": "1 appointment",
+            "rows": [
+              {
+                "id": "a4",
+                "lead": "Now",
+                "title": "Estimate",
+                "detail": "Cypress",
+                "tone": "accent",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=a4"
+              }
+            ],
+            "more": {
+              "1": null,
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due · 1 overdue",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "Now · Estimate",
+            "time": "Now",
+            "what": "Estimate",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-28T23:00:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Hot lead",
+                "detail": null,
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Customer waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Estimate waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Invoice overdue",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sat, Nov 28",
+            "count": 0,
+            "countWords": "0 appointments",
+            "rows": [],
+            "more": {
+              "1": null,
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-28",
+            "tasks": "2 tasks due · 1 overdue",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "Nothing else today",
+            "time": null,
+            "what": null,
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-29T06:00:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Hot lead",
+                "detail": null,
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Customer waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Estimate waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Invoice overdue",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sun, Nov 29",
+            "count": 1,
+            "countWords": "1 appointment",
+            "rows": [
+              {
+                "id": "b1",
+                "lead": "9:00 AM",
+                "title": "AC tune-up",
+                "detail": "Houston",
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=b1"
+              }
+            ],
+            "more": {
+              "1": null,
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-29",
+            "tasks": "2 tasks due · 2 overdue",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "9:00 AM · AC tune-up",
+            "time": "9:00 AM",
+            "what": "AC tune-up",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-29T15:00:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Hot lead",
+                "detail": null,
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Customer waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Estimate waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Invoice overdue",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sun, Nov 29",
+            "count": 1,
+            "countWords": "1 appointment",
+            "rows": [
+              {
+                "id": "b1",
+                "lead": "Now",
+                "title": "AC tune-up",
+                "detail": "Houston",
+                "tone": "accent",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?appt=b1"
+              }
+            ],
+            "more": {
+              "1": null,
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-29",
+            "tasks": "2 tasks due · 2 overdue",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "Now · AC tune-up",
+            "time": "Now",
+            "what": "AC tune-up",
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      },
+      {
+        "at": "2026-11-29T16:00:00.000Z",
+        "face": {
+          "needs": {
+            "title": "Needs you",
+            "count": 4,
+            "countWords": "4 need you",
+            "urgent": 1,
+            "rows": [
+              {
+                "id": "n1",
+                "lead": "Urgent",
+                "title": "Hot lead",
+                "detail": null,
+                "tone": "danger",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n1"
+              },
+              {
+                "id": "n2",
+                "lead": "",
+                "title": "Customer waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n2"
+              },
+              {
+                "id": "n3",
+                "lead": "",
+                "title": "Estimate waiting",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n3"
+              },
+              {
+                "id": "n4",
+                "lead": "",
+                "title": "Invoice overdue",
+                "detail": null,
+                "tone": null,
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111?item=n4"
+              }
+            ],
+            "more": {
+              "1": "+3 more",
+              "2": "+2 more",
+              "3": "+1 more",
+              "6": null
+            },
+            "empty": "You’re all caught up",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111"
+          },
+          "money": {
+            "title": "Money",
+            "allowed": true,
+            "figures": [
+              {
+                "label": "Owed",
+                "value": "$4,200",
+                "tone": null
+              },
+              {
+                "label": "Late",
+                "value": "$900.50",
+                "tone": "danger"
+              },
+              {
+                "label": "In today",
+                "value": "$350",
+                "tone": "good"
+              },
+              {
+                "label": "Last 7 days",
+                "value": "$2,100",
+                "tone": null
+              }
+            ],
+            "note": "5 invoices waiting · 1 is late",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money"
+          },
+          "quick": {
+            "title": "Quick actions",
+            "actions": [
+              {
+                "key": "contact",
+                "label": "Add contact",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/customers/new"
+              },
+              {
+                "key": "receipt",
+                "label": "Snap receipt",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/expenses?add=1"
+              },
+              {
+                "key": "invoice",
+                "label": "New invoice",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/money/invoices/new"
+              },
+              {
+                "key": "ask",
+                "label": "Ask",
+                "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+              }
+            ]
+          },
+          "ask": {
+            "title": "Ask HandsFreeOS",
+            "hint": "Tap and talk",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/assistant?talk=1"
+          },
+          "addons": {
+            "outreach": {
+              "title": "Social Outreach",
+              "on": true,
+              "figures": [
+                {
+                  "label": "First messages",
+                  "value": "6 of 20",
+                  "tone": null
+                },
+                {
+                  "label": "Replies to OK",
+                  "value": "2",
+                  "tone": "accent"
+                },
+                {
+                  "label": "To OK",
+                  "value": "3",
+                  "tone": "accent"
+                }
+              ],
+              "note": "5 messages wait for your OK.",
+              "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/a/outreach?view=waiting"
+            }
+          },
+          "today": {
+            "title": "Today",
+            "date": "Sun, Nov 29",
+            "count": 0,
+            "countWords": "0 appointments",
+            "rows": [],
+            "more": {
+              "1": null,
+              "2": null,
+              "3": null,
+              "6": null
+            },
+            "empty": "Nothing else today",
+            "url": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/calendar?date=2026-11-29",
+            "tasks": "2 tasks due · 2 overdue",
+            "tasksUrl": "handsfreeos://app/w/11111111-1111-4111-8111-111111111111/tasks"
+          },
+          "lock": {
+            "line": "Nothing else today",
+            "time": null,
+            "what": null,
+            "needs": 4,
+            "needsWords": "4 need you"
+          }
+        }
+      }
+    ],
+    "words": {
+      "updated": "Updated",
+      "signedOut": "Open HandsFreeOS to see your day here.",
+      "locked": "Unlock your phone to see HandsFreeOS."
+    }
+  }
+}

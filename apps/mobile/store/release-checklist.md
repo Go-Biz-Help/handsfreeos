@@ -83,6 +83,14 @@ Connect you submit a TestFlight build for review, and in Play Console you promot
 
 ## Things worth knowing before a build
 
+- **1.0.1 brings the HandsFreeOS keyboard and the home-screen widgets** (docs/phone-keyboard.md and
+  docs/phone-widgets.md, "Releasing it"). Both
+  are new iOS targets with their own bundle ids (`com.gobizhelp.handsfreeos.keyboard`, `….widgets`) in the App Group
+  `group.com.gobizhelp.handsfreeos`. Before the first build, run `npx --yes eas-cli@latest credentials --platform ios`
+  once on the owner's Mac, from `apps/mobile` on an up-to-date `main`, so EAS has a profile for each target. Tell App
+  Review how to turn the keyboard on in the review notes. The store privacy answers don't change: the keyboard sends
+  nothing and keeps nothing typed, and the widgets show only what the app already shows, from a copy on the phone.
+
 - **The first build with HandsFreeOS video calls** (docs/video-calls.md, "On the phone") is a store build, not an
   over-the-air update: LiveKit's WebRTC is native code. Before it goes to review, Play Console's Data safety form
   needs the new **Photos and videos → Videos** row and the longer voice recordings line from
@@ -98,7 +106,7 @@ Connect you submit a TestFlight build for review, and in Play Console you promot
   `requireCommit`: EAS's own dependency install rewrites `pnpm-lock.yaml` on its machines, and with `requireCommit` on,
   every update and build started by a workflow refused to run on that "dirty" tree.
 - **`appVersionSource` is `remote`**, so EAS keeps the build number and raises it itself on `preview` and `production`
-  (`autoIncrement`). `version` in `app.json` (`1.0.0`) stays the one Chris edits — it is what a customer sees. It is
+  (`autoIncrement`). `version` in `app.json` (`1.0.1` since the keyboard and widgets) stays the one Chris edits — it is what a customer sees. It is
   part of `runtimeVersion`'s fingerprint, so raising it means a new build for both phones, and a phone on the old
   version gets no more over-the-air updates until it installs the new one from its store. Raise it with a native
   change that is going to the stores anyway: once App Store review approves a version, TestFlight refuses any more

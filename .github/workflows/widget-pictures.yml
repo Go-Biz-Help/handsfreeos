@@ -1,0 +1,39 @@
+name: Phone widgets' pictures
+
+# Draws every iPhone home-screen and lock-screen widget from its own SwiftUI views, light and dark, for a picture of
+# each design on the pull request that changes it (docs/phone-widgets.md, "Pictures of the widgets"). The pictures are
+# this run's "widget-pictures" artifact. Nobody working here has a Mac.
+#
+# macOS runners cost ten times a Linux one on a private repository, so this runs only when a widget changes, or when
+# started by hand: `gh workflow run "Phone widgets' pictures" --ref <branch>`.
+on:
+  pull_request:
+    paths:
+      - apps/mobile/targets/widgets/**
+      - apps/mobile/widget-pictures/**
+      - .github/workflows/widget-pictures.yml
+  workflow_dispatch:
+
+concurrency:
+  group: widget-pictures-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    name: Draw each iPhone widget
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Draw them
+        run: apps/mobile/widget-pictures/render.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: widget-pictures
+          path: apps/mobile/widget-pictures/out
+          retention-days: 30
