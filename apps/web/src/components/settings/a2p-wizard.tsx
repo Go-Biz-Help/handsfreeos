@@ -49,7 +49,8 @@ import {
   smsConsentWords,
   TERMS_TEXTING_ITEMS,
   termsOfService,
-  TEXTING_CAMPAIGN_MONTH_CENTS,
+  campaignMonthLine,
+  TEXTING_PLANS,
   textingFeeLines,
   textingFeeTotal,
   tradingName,
@@ -75,6 +76,7 @@ import {
   type SampleKind,
   type SensitiveTopicId,
   type TextingFeesPaidFor,
+  type TextingPlan,
   type WebsiteFixId,
 } from '@hfos/core';
 import {
@@ -127,6 +129,7 @@ import {
   snippetSrc,
 } from './chat-install';
 import { SiteCheckHelp } from './site-check-help';
+import { TextingPlanChoice } from './texting-plan-choice';
 import {
   HideChatSwitch,
   WebPersonButton,
@@ -152,6 +155,8 @@ export interface WizardForm {
   contactPhone: string;
   useCase: string;
   volume: string;
+  /** A local number's plan: Low volume ($1.50 a month) or Standard ($10). Toll-free numbers ignore it. */
+  plan: TextingPlan;
   samples: string[];
   optInPath: OptInPath | '';
   /** Filled in from the path once the surfaces are live; the business may still edit it. */
@@ -266,6 +271,7 @@ export function wizardFormFrom(
     messageSamples?: string[];
     useCase?: string;
     monthlyVolume?: string;
+    textingPlan?: TextingPlan;
     otherWays?: { path?: OptInPath; url?: string }[];
   };
   const [meFirst = '', ...meRest] = me.fullName.trim().split(/\s+/);
@@ -288,6 +294,8 @@ export function wizardFormFrom(
     contactPhone: b.contact?.phone ?? '',
     useCase: b.useCase ?? 'customer_care',
     volume: b.monthlyVolume ?? 'under_1000',
+    // Low volume fits nearly every small business; one sent before the choice existed is offered it too.
+    plan: b.textingPlan ?? 'low_volume',
     samples: [b.messageSamples?.[0] ?? '', b.messageSamples?.[1] ?? ''],
     optInPath: b.optInPath ?? '',
     optIn: b.optInDescription ?? '',
@@ -329,6 +337,8 @@ export function withDraft(base: WizardForm, draft: Record<string, unknown> | nul
         next[key] = [value[0] ?? '', value[1] ?? ''];
     } else if (key === 'confirmed') {
       if (Array.isArray(value) && value.every((v) => typeof v === 'string')) next[key] = value;
+    } else if (key === 'plan') {
+      if (value === 'low_volume' || value === 'standard') next[key] = value;
     } else if (key === 'otherWays') {
       if (Array.isArray(value))
         next[key] = value.flatMap((w: unknown) => {
@@ -2090,7 +2100,11 @@ export function A2pWizard({
   // What sending it costs: the carriers' fees, from what is already sent or paid for and the volume picked.
   const feeLines =
     local && feesPaidFor
-      ? textingFeeLines({ ...feesPaidFor, monthlyVolume: form.volume || 'under_1000' })
+      ? textingFeeLines({
+          ...feesPaidFor,
+          monthlyVolume: form.volume || 'under_1000',
+          textingPlan: form.plan,
+        })
       : [];
   const feeTotal = textingFeeTotal(feeLines);
   const surfaceUrls = urlsOf(surfaces, origin, withScheme(form.website));
@@ -2178,11 +2192,12 @@ export function A2pWizard({
     displayName: businessName,
     sensitiveTopics: (form.sensitive ?? []) as SensitiveTopicId[],
     monthlyVolume: form.volume as 'under_1000',
+    ...(local ? { textingPlan: form.plan } : {}),
     ...(otherWays.length ? { otherWays } : {}),
     confirmed: form.confirmed as ConfirmationId[],
   };
-  // The details the checks look at, without the ticks: ticking one doesn't open four websites again.
-  const { confirmed: _ticks, ...checked } = business;
+  // The details the checks look at, without the ticks or the plan: changing one doesn't open four websites again.
+  const { confirmed: _ticks, textingPlan: _plan, ...checked } = business;
   const checkedKey = JSON.stringify({ kind, checked });
 
   // What our policy and terms are written from, so the review checks them as they'll read once sent. Kept while
@@ -2456,19 +2471,28 @@ export function A2pWizard({
             &ldquo;customer care&rdquo; and then sending offers gets the campaign suspended later.
           </Why>
           <Issues issues={issuesFor(issues, 'useCase')} />
-          <Field label="Roughly how many texts you will send" htmlFor="a2p-volume">
-            <Select
-              id="a2p-volume"
-              value={form.volume}
-              onChange={(e) => set('volume', e.target.value)}
-            >
-              {VOLUMES.map(([value, text]) => (
-                <option key={value} value={value}>
-                  {text}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          {local ? (
+            <TextingPlanChoice
+              value={form.plan}
+              onChange={(next) => set('plan', next)}
+              paidFor={feesPaidFor}
+              monthlyVolume={form.volume || 'under_1000'}
+            />
+          ) : (
+            <Field label="Roughly how many texts you will send" htmlFor="a2p-volume">
+              <Select
+                id="a2p-volume"
+                value={form.volume}
+                onChange={(e) => set('volume', e.target.value)}
+              >
+                {VOLUMES.map(([value, text]) => (
+                  <option key={value} value={value}>
+                    {text}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
           <fieldset className="space-y-2" data-testid="a2p-sensitive">
             <legend className="mb-1.5 text-[13.5px] font-semibold">
               Will any of your texts be about these?
@@ -2573,6 +2597,7 @@ export function A2pWizard({
       {step.key === 'review' ? (
         <ReviewStep
           form={form}
+          plan={local ? form.plan : null}
           businessName={businessName}
           issues={issues}
           serverErrors={serverErrors}
@@ -2641,8 +2666,8 @@ export function A2pWizard({
           </div>
           <p className="text-xs text-text-3">
             Passed on at cost from The Campaign Registry and the carriers, with nothing added. Once
-            they approve it, the campaign is {money(TEXTING_CAMPAIGN_MONTH_CENTS)} a month, charged
-            to the same card.
+            they approve it, your {TEXTING_PLANS[form.plan].name} campaign is{' '}
+            {money(campaignMonthLine(form.plan).cents)} a month, charged to the same card.
           </p>
         </div>
       ) : null}
@@ -3688,6 +3713,7 @@ function ReviewBanner({ review }: { review: ReviewInfo | null }) {
 
 function ReviewStep({
   form,
+  plan,
   businessName,
   issues,
   serverErrors,
@@ -3707,6 +3733,8 @@ function ReviewStep({
   surfaces,
 }: {
   form: WizardForm;
+  /** A local number's plan, shown so it's checked over with the rest; null for toll-free. */
+  plan: TextingPlan | null;
   /** The name customers know: with a DBA, the carriers are told it beside the legal name. */
   businessName: string;
   issues: readonly A2pIssue[];
@@ -3943,6 +3971,13 @@ function ReviewStep({
           onJump={() => onJump('contact')}
         />
         <Row label="Texting about" value={useCaseLabel} onJump={() => onJump('about')} />
+        {plan ? (
+          <Row
+            label="How much"
+            value={`${TEXTING_PLANS[plan].name}, ${money(campaignMonthLine(plan).cents)} a month`}
+            onJump={() => onJump('about')}
+          />
+        ) : null}
         <Row
           label="Examples"
           value={

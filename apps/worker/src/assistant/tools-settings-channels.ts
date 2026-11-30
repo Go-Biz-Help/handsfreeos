@@ -18,12 +18,14 @@ import {
   money,
   movesWithSidsAlone,
   normalizeChatOrigins,
+  TEXTING_PLANS,
   transferRequestText,
   whoAnswersChat,
   type ChatCorners,
   type EmailDnsRecord,
   type EmailDomainRecordsLike,
   type PictureRef,
+  type TextingPlan,
 } from '@hfos/core';
 import {
   emailAddressReassign,
@@ -785,6 +787,7 @@ const REGISTRATION_ANSWERS: Readonly<Record<string, string>> = {
   contactPhone: 'Contact’s phone',
   useCase: 'Texts are for',
   volume: 'How many',
+  plan: 'How much',
   sensitive: 'Topics the carriers treat differently',
   samples: 'Example texts',
   optInPath: 'How customers agree',
@@ -804,6 +807,10 @@ const STEP_BEFORE_IT_GOES = { at: 7, title: 'Before it goes' } as const;
 function answerLine(key: string, value: unknown): string {
   if (key === 'useCase') return USE_WORDS[String(value)] ?? String(value);
   if (key === 'volume') return VOLUME_WORDS[String(value)] ?? String(value);
+  if (key === 'plan') {
+    const plan = TEXTING_PLANS[value as TextingPlan];
+    return plan ? `${plan.name}, ${money(plan.monthCents)} a month` : String(value);
+  }
   if (key === 'optInPath') return OPT_IN_WORDS[String(value)] ?? String(value);
   if (key === 'businessType') return String(value).replace('_', ' ');
   if ((key === 'ownPolicyUrl' || key === 'ownTermsUrl') && value === '')

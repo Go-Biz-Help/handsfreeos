@@ -45,7 +45,12 @@ import {
 } from '../messaging/store';
 import { money } from '../money/format';
 import { assertPlanAllowsSpending } from '../money/plan-gate';
-import { textingFeeLines, textingFeeTotal } from '../money/texting-fees';
+import {
+  TEXTING_PLANS,
+  textingFeeLines,
+  textingFeeTotal,
+  textingPlanFor,
+} from '../money/texting-fees';
 import {
   BusinessProfile,
   RegistrationRecordCheckInput,
@@ -209,11 +214,15 @@ async function sendRegistration(
     input.kind === 'a2p_10dlc'
       ? await unsettledTextingFee(ctx.tx, workspaceId, 'registration')
       : null;
+  // A local number goes on a plan (30 Nov 2026): the one picked, or the one an older caller's volume points to.
+  // The plan sent is stored with it, so its month is charged at the right price; toll-free numbers have none.
+  const plan = input.kind === 'a2p_10dlc' ? textingPlanFor(input.business) : null;
   const feeLines =
     input.kind === 'a2p_10dlc'
       ? textingFeeLines({
           ...(await textingFeesPaidFor(ctx.tx, workspaceId)),
           monthlyVolume: input.business.monthlyVolume,
+          textingPlan: plan,
         })
       : [];
 
@@ -225,8 +234,10 @@ async function sendRegistration(
     .select({ industry: workspaces.industry, name: workspaces.name })
     .from(workspaces)
     .where(eq(workspaces.id, workspaceId));
+  const { textingPlan: _asked, ...details } = input.business;
   const submission = {
-    ...input.business,
+    ...details,
+    ...(plan ? { textingPlan: plan } : {}),
     ...(!input.business.displayName && ws?.name ? { displayName: ws.name } : {}),
     ...(forNumber ? { forNumber } : {}),
     industry: ws?.industry ?? null,
@@ -324,6 +335,7 @@ async function sendRegistration(
       legalName: input.business.legalName,
       useCase: input.business.useCase,
       monthlyVolume: input.business.monthlyVolume,
+      ...(plan ? { plan: TEXTING_PLANS[plan].name } : {}),
       ...(forNumber ? { number: formatPhone(forNumber) } : {}),
     },
   });

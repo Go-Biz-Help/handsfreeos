@@ -4749,7 +4749,7 @@ A client moving its own local number here (a carrier port, or a transfer from Tw
 - **Local (10DLC) only.** Toll-free verification is for one toll-free number, and Twilio asks for that number, so it still waits for it (rule `no_number`). The card isn't shown when the number on its way is toll-free; sending a 10DLC registration then is refused with `registration_kind_mismatch`.
 - **Sending it makes the subaccount and messaging service**, the way a first purchase would (below), because the campaign is registered on the messaging service.
 - **The registration names the number on its way** when there is one (its HELP reply and the hosted privacy page give it). With nothing on its way, they leave the number out.
-- **The campaign's $10 a month starts when the carriers approve it**, which can be before the number lands. The business pays it (see "Paying the carriers' fees").
+- **The campaign's month ($1.50 on Low volume, $10 on Standard) starts when the carriers approve it**, which can be before the number lands. The business pays it (see "Paying the carriers' fees").
 - Toll-free verification sent while its number is still being set up now goes the moment the number starts working (`phone_number.purchased`, `phone_number.ported_in` and `phone_number.imported` walk the registration again). It used to wait until someone sent it again.
 
 The first purchase creates these in order: the subaccount `HandsFreeOS <workspace name> <tag>`, the messaging service `HandsFreeOS <tag>`, and an API key and a TwiML app both named `HandsFreeOS calls <tag>`. The `<tag>` is the first 8 characters of the workspace id. Each step is saved as it finishes, so a failure part-way picks up where it stopped. To see them in the Twilio console, open the master account's list of subaccounts and click the subaccount's name. The list is at `https://www.twilio.com/console/project/subaccounts`; in the new console it is under **Settings** → **Account settings** → **Subaccount management**. If neither works, search the console for `Subaccounts`. To return to the master account, use the account menu at the top left.
@@ -4873,14 +4873,26 @@ Twilio answers STOP and START itself, in its standard words, before HandsFreeOS 
 
 A local number's registration costs money at The Campaign Registry and the carriers, and the business pays it, at cost, with nothing added (`packages/core/src/money/texting-fees.ts`). Toll-free verification costs nothing and has no fees.
 
-| Fee                | Amount      | When the business pays it                                                  |
-| ------------------ | ----------- | -------------------------------------------------------------------------- |
-| Brand registration | $4.50       | Once, until the brand has gone to The Campaign Registry                    |
-| Brand vetting      | $41.50      | Once, with the brand, when the business picked 1,000 or more texts a month |
-| Campaign review    | $15         | Each time the campaign goes to the carriers, a resubmission included       |
-| Texting campaign   | $10 a month | From the month the carriers approve the campaign, on that day each month   |
+| Fee                | Amount                                     | When the business pays it                                                |
+| ------------------ | ------------------------------------------ | ------------------------------------------------------------------------ |
+| Brand registration | $4.50                                      | Once, until the brand has gone to The Campaign Registry                  |
+| Brand vetting      | $41.50                                     | Once, with the brand, on the Standard plan only                          |
+| Campaign review    | $15                                        | Each time the campaign goes to the carriers, a resubmission included     |
+| Texting campaign   | $1.50 a month (Low volume), $10 (Standard) | From the month the carriers approve the campaign, on that day each month |
 
-So a first registration is $19.50, or $61 for a business that texts 1,000 or more a month, and a campaign sent again after the carriers turn it down is $15.
+So a first registration is $19.50 on Low volume, or $61 on Standard, and a campaign sent again after the carriers turn it down is $15.
+
+**Low volume or Standard: the business picks** (owner, 30 November 2026: "let's give the option to do low volume and the normal like a side by side boxed option with the differences and costs"). The registration's **What you will text about** step shows two boxes side by side for a local number (`texting-plan-choice.tsx`, words and prices in core's `TEXTING_PLANS`); toll-free numbers keep the "how many texts" question. Low volume is picked to start.
+
+| Plan       | What Twilio registers                                                             | Texts a day                                      | Speed                                | Month |
+| ---------- | --------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------ | ----- |
+| Low volume | Low-Volume Standard brand (no vetting) + Low Volume Mixed campaign (`LOW_VOLUME`) | About 6,000, a hard 2,000 to T-Mobile            | 3.75 a second (1.25 to each carrier) | $1.50 |
+| Standard   | Vetted brand ($41.50) + the use case it texts about                               | 2,000 to 200,000 to T-Mobile, by the Trust Score | 12 to 225 a second, by the score     | $10   |
+
+- **The plan is stored with what was sent** (`textingPlan` on the submission), and each month is charged at that plan's price. Registrations sent before 30 November 2026 have no plan: their campaigns are Standard campaigns ($10), and a brand sent then skipped the vetting when the business picked **Under 1,000** texts a month (core's `registeredCampaignPlan` and `brandWentLowVolume`). A caller that doesn't say (an older client, a direct call) gets the plan its volume points to (`textingPlanFor`).
+- **A brand that already went without the vetting** keeps low-volume limits (about 6,000 a day, 12 a second on a Standard campaign) until Twilio vets it, which only Twilio support can start. The Standard box says so for those businesses.
+- **Switching an approved campaign** isn't possible at Twilio: it means a new campaign ($15 review), and because a messaging service holds one campaign, texting from the business's numbers stops until the carriers approve the new one. Nothing in the app does this yet; ask the owner first.
+- Prices and limits were read on help.twilio.com on 30 November 2026: "Pricing and Fees for A2P 10DLC Service", "Message throughput (MPS) and Trust Scores for A2P 10DLC in the US", "T-Mobile Daily Message Limits" and "Comparison between Sole Proprietor, Low Volume Standard, and Standard registration". support.twilio.com refuses automated reads; open them in a browser.
 
 - **The last step of the registration shows the fees** and its button reads **Pay $19.50 and send**. Sending writes the registration as before and what it costs (`app.texting_fees`, `registration.submit`'s `fee`). **Nothing goes to the carriers until it's paid**: the worker holds the 10DLC steps back while a registration fee waits.
 - **Paying.** The first time, the page shows "Making your payment page…" and then sends the person to a Stripe Checkout page in our own account, with the fees as its lines. It is the same Stripe setup as the founding seats and RCS: `STRIPE_PLATFORM_WEBHOOK_SECRET` and the same four events at `/webhooks/stripe/platform`. The page keeps the card. Later fees (a resubmission's $15, each month) are charged to that card without a page.
@@ -5067,13 +5079,13 @@ Twilio's registration-fee help article still says only T-Mobile charges on recei
 
 Local-number registration, per client. These fees are passed through from The Campaign Registry and the carriers, and the business pays the first four by card, at cost (see "Paying the carriers' fees"). On Twilio's bill they all appear under one category, `a2p-registration-fees` ("Messaging A2P Brand Registration Fee" and the like).
 
-| Fee                  | Price                                                                                                     |
-| -------------------- | --------------------------------------------------------------------------------------------------------- |
-| Brand registration   | $4.50 once                                                                                                |
-| Secondary vetting    | $41.50 once, skipped when the client picks **Under 1,000** texts a month                                  |
-| Campaign vetting     | $15 per submission, not refundable, and it can be charged again when a rejected campaign is resubmitted   |
-| Campaign             | $10 a month for the standard use cases HandsFreeOS registers, from approval until the campaign is deleted |
-| Brand vetting appeal | $11 per request                                                                                           |
+| Fee                  | Price                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Brand registration   | $4.50 once                                                                                                   |
+| Secondary vetting    | $41.50 once, skipped on the **Low volume** plan                                                              |
+| Campaign vetting     | $15 per submission, not refundable, and it can be charged again when a rejected campaign is resubmitted      |
+| Campaign             | $1.50 a month on Low volume (Low Volume Mixed), $10 on Standard, from approval until the campaign is deleted |
+| Brand vetting appeal | $11 per request                                                                                              |
 
 Twilio's pages show no fee for toll-free verification.
 

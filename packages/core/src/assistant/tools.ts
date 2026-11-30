@@ -15,6 +15,8 @@ import { FONT_NAME } from '../look/fonts';
 import { PictureRef } from '../look/pictures';
 import { ATTENTION_ASK_ACTIONS } from '../schemas/attention';
 import { MANUAL_PAYMENT_METHODS } from '../money/status';
+import { money } from '../money/format';
+import { TEXTING_PLANS } from '../money/texting-fees';
 import { PRODUCT_KINDS } from '../schemas/money';
 import { timezone, uuid } from '../schemas/common';
 import { RichInput } from '../schemas/rcs';
@@ -1024,7 +1026,18 @@ export const assistantTools = [
         .describe(
           'customer_care: appointments and answering customers; mixed: that and some marketing; marketing',
         ),
-      volume: z.enum(['under_1000', '1000_10000', '10000_100000', 'over_100000']).optional(),
+      volume: z
+        .enum(['under_1000', '1000_10000', '10000_100000', 'over_100000'])
+        .optional()
+        .describe(
+          'Texts a month. Asked for a toll-free number; a local number picks a plan instead',
+        ),
+      plan: z
+        .enum(['low_volume', 'standard'])
+        .optional()
+        .describe(
+          `A local number’s plan, the two boxes on What you will text about. low_volume: ${TEXTING_PLANS.low_volume.name}, ${money(TEXTING_PLANS.low_volume.monthCents)} a month from approval, ${TEXTING_PLANS.low_volume.perDay.toLowerCase()} texts a day (${TEXTING_PLANS.low_volume.perDayDetail}), ${TEXTING_PLANS.low_volume.speed.toLowerCase()}; fits most small businesses and is picked unless they say otherwise. standard: ${TEXTING_PLANS.standard.name}, ${money(TEXTING_PLANS.standard.monthCents)} a month plus the carriers’ $41.50 business check once, ${TEXTING_PLANS.standard.perDay} a day and ${TEXTING_PLANS.standard.speed}, set by the score the carriers give; for big lists or blasts that must go out within minutes`,
+        ),
       sensitive: z
         .array(z.enum(SENSITIVE_TOPIC_IDS))
         .optional()
