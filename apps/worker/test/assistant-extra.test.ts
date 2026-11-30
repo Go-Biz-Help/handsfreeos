@@ -523,7 +523,7 @@ describe('Settings → Automations', () => {
           { after: 24, unit: 'hours' },
         ],
       }),
-    ).rejects.toThrow('No two follow-ups can go at the same time.');
+    ).rejects.toThrow('No two follow-ups can go at the same time');
     await expect(
       prepare('update_automations', {
         followUpRepeats: [{ every: { n: 6, unit: 'months' }, for: { n: 3, unit: 'months' } }],

@@ -546,7 +546,7 @@ function UnitSelect<U extends FollowUpUnit | FollowUpRepeatUnit>({
   return (
     <Select
       selectSize="sm"
-      className="w-[108px]"
+      className="w-[94px] sm:w-[108px]"
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value as U)}
@@ -688,7 +688,8 @@ function FollowUpsPanel({ env }: { env: PanelEnv }) {
     );
     setDraft(sorted);
     if (touched) {
-      const from = next.findIndex((s) => s.key === touched.key);
+      // Where it was on screen before this change: a dragged row has already moved in `next`.
+      const from = draft.findIndex((s) => s.key === touched.key);
       const to = sorted.findIndex((s) => s.key === touched.key);
       setLit(touched.how === 'added' || from !== to ? touched : null);
     }
@@ -965,7 +966,7 @@ function FollowUpsPanel({ env }: { env: PanelEnv }) {
                           />
                         </span>
                         <span className="flex items-center gap-1.5">
-                          <span className="w-9 text-xs text-text-3 sm:w-auto sm:pl-1">for</span>
+                          <span className="w-9 text-xs text-text-3">for</span>
                           <StepNumber
                             value={r.for.n}
                             label={`Repeat ${n}: for how long`}

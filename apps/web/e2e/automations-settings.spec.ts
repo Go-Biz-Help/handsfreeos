@@ -392,6 +392,24 @@ test('Automations: the AI teammate’s rows and the follow-up schedule', async (
   await expect(page.getByTestId('followup-problem-1')).toHaveCount(0);
   await page.getByTestId('followup-remove-9').click();
   await expect.poll(async () => (await teammate()).ladder.length).toBe(9);
+  // Dragged (here by keyboard) between 30 minutes and 4 hours, 21 days takes a time between them.
+  // The keyboard sensor measures the rows between keys, so each key waits a moment.
+  await page.getByTestId('followup-drag-8').focus();
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(250);
+  for (let i = 0; i < 7; i++) {
+    await page.keyboard.press('ArrowUp');
+    await page.waitForTimeout(150);
+  }
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('followup-row-1')).toContainText('Moved here');
+  await expect
+    .poll(async () => (await teammate()).ladder.slice(0, 3))
+    .toEqual([
+      { after: 30, unit: 'minutes' },
+      { after: 2, unit: 'hours' },
+      { after: 4, unit: 'hours' },
+    ]);
 
   // Repeats stack, each from where the one above ends.
   await expect(page.getByTestId('followup-repeat-count-0')).toHaveText('6 follow-ups');

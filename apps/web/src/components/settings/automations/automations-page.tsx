@@ -38,7 +38,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState, type ComponentType } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/card';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
@@ -124,7 +124,10 @@ export function AutomationsSettings({
     );
     return out.settings;
   });
-  // The teammate's revision moves with every save; the next save builds on the one the server gave back.
+  // The teammate's revision moves with every save; the next save builds on the one the server gave back. Saves
+  // run one at a time, but a change made while one is on its way was built before its revision came back, so
+  // each save sends the newest revision this page has heard of, or two quick changes refuse the second.
+  const teammateRevision = useRef(initialTeammate?.revision ?? 0);
   const teammate = useQueuedSave<TeammateOnPage | null>(initialTeammate, async (next) => {
     if (!next) return next;
     const out = unwrap(
@@ -132,11 +135,12 @@ export function AutomationsSettings({
         body: {
           workspaceId,
           teammateId: next.id,
-          baseRevision: next.revision,
+          baseRevision: Math.max(next.revision, teammateRevision.current),
           config: next.config,
         },
       }),
     );
+    teammateRevision.current = out.revision;
     return { ...next, revision: out.revision };
   });
   const [adjusting, setAdjusting] = useState<AutomationRow | null>(() =>
