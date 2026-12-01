@@ -11,7 +11,7 @@
     "apps/mobile/src/app/app/w/[workspaceId]/search.tsx": "1a959c92bf8a",
     "apps/mobile/src/components/add-ons/news-card.tsx": "6d1402bba2e5",
     "apps/mobile/src/components/add-ons/suggestion-card.tsx": "e9bf6f1d07af",
-    "apps/mobile/src/components/assistant/answer-text.tsx": "029a63c8835f",
+    "apps/mobile/src/components/assistant/answer-text.tsx": "546dc406eae3",
     "apps/mobile/src/components/assistant/cards.tsx": "c30358cfe717",
     "apps/mobile/src/components/assistant/composer.tsx": "3ccd900a3789",
     "apps/mobile/src/components/assistant/confirm-card.tsx": "3302f63c38d4",
@@ -2158,6 +2158,13 @@
       "file": "apps/web/src/components/assistant/rich-text.tsx:46",
       "covered": "yes",
       "by": "its own answer"
+    },
+    {
+      "path": "Assistant panel → a screen the answer names, as a link (web: opens it in place; phone: the phone’s own screen, or the web for desk work)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/assistant/answer-text.tsx:34",
+      "covered": "yes",
+      "by": "its own answer: where_is, get_settings, settings_help and look-ups give the links (my-account acct-23)"
     },
     {
       "path": "Assistant panel → Copy answer (phone: select text)",

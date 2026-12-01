@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  answerParts,
   APP_PLACES,
   CUSTOMER_PAGES,
   EVERY_PAGE,
@@ -102,5 +103,48 @@ describe('where_is', () => {
     expect(found.notAPlace).toEqual(['Quiet hours']);
     expect(found.places).toHaveLength(1);
     expect(whereIs({ places: [], words: 'the of and' }).places).toEqual([]);
+  });
+});
+
+describe('where_is’s links to the screens (1 Dec 2026)', () => {
+  const WS = '0b6a8d2e-4c1f-4e7a-9d3b-2f5c8a1e7b90';
+
+  it('links each place with a screen of its own, in the business asked from', () => {
+    const found = whereIs({
+      places: ['Calendar', 'Account', 'Members', 'Home', 'Billing & Usage'],
+      workspaceId: WS,
+    });
+    expect(found.links).toEqual([
+      { place: 'Calendar', link: `/app/w/${WS}/calendar` },
+      { place: 'Account', link: `/app/w/${WS}/settings` },
+      { place: 'Members', link: `/app/w/${WS}/members` },
+      { place: 'Home', link: `/app/w/${WS}` },
+      { place: 'Billing & Usage', link: `/app/w/${WS}/settings/usage` },
+    ]);
+    // Found by words, linked the same.
+    expect(whereIs({ words: 'route bookings by zip code', workspaceId: WS }).links).toContainEqual({
+      place: 'Territories',
+      link: `/app/w/${WS}/settings/calendars/territories`,
+    });
+  });
+
+  it('gives no link for one thing of many, or a page outside the business’s own', () => {
+    const found = whereIs({
+      places: ['An invoice', 'A lead', 'Agency area', 'Set up your business', 'The phone app'],
+      workspaceId: WS,
+    });
+    expect(found.places).toHaveLength(5);
+    expect(found.links).toEqual([]);
+    // Without a business, no link at all.
+    expect(whereIs({ places: ['Calendar'] }).links).toEqual([]);
+  });
+
+  it('gives only links an answer opens in the app', () => {
+    const every = whereIs({ places: [...whereIsNames()], workspaceId: WS }).links;
+    expect(every.length).toBeGreaterThan(40);
+    for (const { place, link } of every)
+      expect(answerParts(`[${place}](${link})`), place).toEqual([
+        { text: place, href: link, inApp: true },
+      ]);
   });
 });

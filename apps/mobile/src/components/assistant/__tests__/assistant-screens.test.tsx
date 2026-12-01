@@ -355,6 +355,23 @@ describe('the chat itself', () => {
     open.mockRestore();
   });
 
+  it('opens a screen the answer names on the phone’s own screen for it', async () => {
+    const { router } = jest.requireMock('expo-router') as { router: { push: jest.Mock } };
+    router.push.mockClear();
+    const WS = '0b6a8d2e-4c1f-4e7a-9d3b-2f5c8a1e7b90';
+    await render(
+      row(
+        answer({
+          text: `Turn them off in [Notifications](/app/w/${WS}/settings#x) or [Calendar](/app/w/${WS}/calendar).`,
+        }),
+      ),
+    );
+    // Only a page of a business is one to press: the first isn't, so its words show as they are.
+    expect(screen.getAllByTestId('assistant-app-link')).toHaveLength(1);
+    fireEvent.press(screen.getByTestId('assistant-app-link'));
+    expect(router.push).toHaveBeenCalledWith(`/app/w/${WS}/calendar`);
+  });
+
   it('opens the answer in Select text on a long press, to copy any part of it', async () => {
     await render(row(answer({ text: 'Here it is:\n- [Pay](https://pay.example.com/x)' })));
     expect(screen.queryByTestId('assistant-select-text-body')).toBeNull();

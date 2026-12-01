@@ -1,10 +1,10 @@
 {
   "area": "my-account",
   "title": "My account: profile, appearance, notifications, the side menu, my cell, my businesses and the More menu",
-  "checkedOn": "2026-11-30",
+  "checkedOn": "2026-12-01",
   "files": {
     "apps/mobile/src/app/app/extension-sign-in/[requestId].tsx": "41fb49747e27",
-    "apps/mobile/src/app/app/w/[workspaceId]/_layout.tsx": "5be3a52a109e",
+    "apps/mobile/src/app/app/w/[workspaceId]/_layout.tsx": "8f49780b15cf",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/more.tsx": "cc0007aa5c1d",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/about-you.tsx": "17139d859bdb",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/businesses.tsx": "7ec6af7d1307",
@@ -16,7 +16,7 @@
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/notifications.tsx": "66db533f3d67",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/widgets.tsx": "3041fe3e3b5c",
     "apps/mobile/src/app/app/w/[workspaceId]/dial.tsx": "42fbb9843159",
-    "apps/mobile/src/components/assistant/routine-list.tsx": "cfd1c032adfa",
+    "apps/mobile/src/components/assistant/routine-list.tsx": "6c33a20290e9",
     "apps/mobile/src/components/calls/call-picks-watcher.tsx": "892e064ebb43",
     "apps/mobile/src/components/calls/dial-pad.tsx": "708ba3e6481c",
     "apps/mobile/src/components/calls/phone-call-host.tsx": "62e50bd51383",
@@ -26,7 +26,7 @@
     "apps/mobile/src/components/onboarding-setup/look.tsx": "94e41896520a",
     "apps/mobile/src/components/shell/app-bar.tsx": "4436ff99fd33",
     "apps/mobile/src/components/shell/bell.tsx": "5fa3f6a86e34",
-    "apps/mobile/src/components/shell/business-list.tsx": "e98ffe219684",
+    "apps/mobile/src/components/shell/business-list.tsx": "d47dff03998f",
     "apps/mobile/src/components/shell/business-switcher.tsx": "a10bb9bc9ff8",
     "apps/mobile/src/components/shell/sign-out-sheet.tsx": "fc7991c49743",
     "apps/mobile/src/components/shell/this-phone.tsx": "b92c33a0dfd5",
@@ -37,22 +37,22 @@
     "apps/mobile/src/push/bell.ts": "05eae2e42ce5",
     "apps/mobile/src/push/buttons.ts": "ab7af1d54d9d",
     "apps/mobile/src/push/present.ts": "a1e0d43f60dd",
-    "apps/mobile/src/push/press.ts": "cbc8c6ba0536",
+    "apps/mobile/src/push/press.ts": "61f6a6032ea2",
     "apps/mobile/src/push/registration.ts": "52b901d92474",
     "apps/mobile/src/push/switches.ts": "ea9e15151a50",
-    "apps/mobile/src/settings/about-you-interview.tsx": "2ad28a6ec941",
+    "apps/mobile/src/settings/about-you-interview.tsx": "fd06a5c35dd0",
     "apps/mobile/src/widgets/android.tsx": "8d325472820a",
     "apps/mobile/src/widgets/keep-fresh.tsx": "0aefcf89df4f",
     "apps/web/src/app/(auth)/delete-account/page.tsx": "7e6cbf1364af",
-    "apps/web/src/app/app/w/[workspaceId]/settings/page.tsx": "f23d05ae0ab5",
+    "apps/web/src/app/app/w/[workspaceId]/settings/page.tsx": "4dfaba6256bc",
     "apps/web/src/components/account/delete-account.tsx": "cf83035f8e5d",
-    "apps/web/src/components/account/extension-sign-in-prompt.tsx": "ce696d72bb25",
+    "apps/web/src/components/account/extension-sign-in-prompt.tsx": "a70c821ee2eb",
     "apps/web/src/components/calls/calls-pill.tsx": "99ccb0de042c",
     "apps/web/src/components/clock-check.tsx": "b26e26b8e9ae",
     "apps/web/src/components/look/business-mark.tsx": "e884715ba172",
     "apps/web/src/components/look/look-editor.tsx": "dea820065614",
-    "apps/web/src/components/settings/about-you-interview.tsx": "5dc198d488bc",
-    "apps/web/src/components/settings/about-you-section.tsx": "889a667beaa6",
+    "apps/web/src/components/settings/about-you-interview.tsx": "1774da6ed760",
+    "apps/web/src/components/settings/about-you-section.tsx": "dd3f2cb91de7",
     "apps/web/src/components/settings/appearance-section.tsx": "383c3fcbfc5b",
     "apps/web/src/components/settings/assistant-routines-section.tsx": "5108ab64da24",
     "apps/web/src/components/settings/call-rings-section.tsx": "67452663909a",
@@ -72,9 +72,9 @@
     "apps/web/src/components/shell/sidebar.tsx": "bc1313c7d5ee",
     "apps/web/src/components/shell/user-menu.tsx": "abef147e141b",
     "apps/web/src/components/shell/workspace-shell.tsx": "e8f916bbd449",
-    "apps/web/src/components/shell/workspace-switcher.tsx": "a94cb85f3c21",
-    "apps/web/src/components/support/get-help.tsx": "a753e0577cbd",
-    "apps/worker/src/assistant/my-account.ts": "beafc6a86574",
+    "apps/web/src/components/shell/workspace-switcher.tsx": "648286f48ef3",
+    "apps/web/src/components/support/get-help.tsx": "c3f92126c7a5",
+    "apps/worker/src/assistant/my-account.ts": "24b1bdcb4ecf",
     "packages/core/src/account/about-you.ts": "7893be08878a",
     "packages/core/src/account/notification-rows.ts": "bcc2d3ea8acf"
   },
@@ -237,8 +237,8 @@
       "path": "Web side menu → switcher → open another business",
       "kind": "do",
       "file": "apps/web/src/components/shell/workspace-switcher.tsx:205",
-      "covered": "partly",
-      "by": "get_settings my_account businesses give each one’s link; settings-map How to: Switch business; the Assistant works in the business asked from"
+      "covered": "yes",
+      "by": "get_settings my_account businesses give each one’s link, and the answer writes it as a link that opens it (on the phone, the phone’s own screen); settings-map How to: Switch business"
     },
     {
       "path": "Web side menu → switcher → Find a workspace → All businesses on HandsFreeOS (staff)",
@@ -356,8 +356,8 @@
       "path": "Web side menu → places (Home, Inbox, Contacts … Settings)",
       "kind": "do",
       "file": "apps/web/src/components/shell/nav-links.tsx:94",
-      "covered": "partly",
-      "by": "places map says the way; app paths, no link"
+      "covered": "yes",
+      "by": "where_is gives each place’s way and its link in this business; the answer writes it as a link that opens it (on the phone, the phone’s own screen)"
     },
     {
       "path": "Web side menu → Home urgent count",
@@ -405,15 +405,15 @@
       "path": "Web side menu → foot → Add-ons",
       "kind": "do",
       "file": "apps/web/src/components/shell/nav-links.tsx:141",
-      "covered": "partly",
-      "by": "add-on tools (add-ons ledger); path only"
+      "covered": "yes",
+      "by": "add-on tools (add-ons ledger); where_is Add-ons gives its link, and the answer writes it as a link that opens it (on the phone, the phone’s own screen)"
     },
     {
       "path": "Web side menu → foot → Ideas",
       "kind": "do",
       "file": "apps/web/src/components/shell/nav-links.tsx:148",
-      "covered": "partly",
-      "by": "find_ideas (ideas ledger); path only"
+      "covered": "yes",
+      "by": "find_ideas (ideas ledger); where_is Ideas gives its link, and the answer writes it as a link that opens it (on the phone, the phone’s own screen)"
     },
     {
       "path": "Web side menu → foot → Ideas New dot",
@@ -636,8 +636,8 @@
       "path": "Bell → press a notification → opens its page",
       "kind": "do",
       "file": "apps/web/src/components/shell/notifications-bell.tsx:51",
-      "covered": "partly",
-      "by": "path, not a link"
+      "covered": "yes",
+      "by": "read_notification_list gives each one’s path (/app/w/…), and the answer writes it as a link that opens it (on the phone, the phone’s own screen)"
     },
     {
       "path": "Bell → Show older",
@@ -685,8 +685,8 @@
       "path": "Web phone-width bottom bar → places",
       "kind": "do",
       "file": "apps/web/src/components/shell/mobile-shell.tsx:170",
-      "covered": "partly",
-      "by": "places map; paths only"
+      "covered": "yes",
+      "by": "where_is gives each place’s link; the answer writes it as a link that opens it (on the phone, the phone’s own screen)"
     },
     {
       "path": "Web phone-width bottom bar → urgent and unread badges",
@@ -706,8 +706,8 @@
       "path": "Missing page → Go to Home",
       "kind": "do",
       "file": "apps/web/src/components/shell/missing-page.tsx:24",
-      "covered": "partly",
-      "by": "path only"
+      "covered": "yes",
+      "by": "where_is Home gives its link; the answer writes it as a link that opens it (on the phone, the phone’s own screen)"
     },
     {
       "path": "Extension sign-in (web) → question and the number box",
@@ -1700,8 +1700,8 @@
       "path": "Delete account → only owner → Open Members",
       "kind": "do",
       "file": "apps/web/src/components/account/delete-account.tsx:80",
-      "covered": "partly",
-      "by": "members tools; path only"
+      "covered": "yes",
+      "by": "members tools; where_is Members gives its link, and the answer writes it as a link that opens it (on the phone, the phone’s own screen)"
     },
     {
       "path": "Delete account → hands-over callout",
@@ -1854,8 +1854,8 @@
       "path": "Phone More → Contacts, Tasks, Money, Forms, Documents",
       "kind": "do",
       "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/more.tsx:106",
-      "covered": "partly",
-      "by": "places map; insides in their ledgers"
+      "covered": "yes",
+      "by": "where_is gives each one’s link, which opens the phone’s own screen; insides in their ledgers"
     },
     {
       "path": "Phone More → Approvals count",
@@ -1903,8 +1903,8 @@
       "path": "Phone More → Settings",
       "kind": "do",
       "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/more.tsx:182",
-      "covered": "partly",
-      "by": "get_settings; path only"
+      "covered": "yes",
+      "by": "get_settings and where_is give Settings’ link, which opens the phone’s Settings"
     },
     {
       "path": "Phone More → Support desk (staff)",
@@ -1917,15 +1917,15 @@
       "path": "Phone More → Add-ons",
       "kind": "do",
       "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/more.tsx:201",
-      "covered": "partly",
-      "by": "add-ons ledger; path only"
+      "covered": "yes",
+      "by": "add-ons ledger; where_is Add-ons’ link opens the phone’s Add-ons"
     },
     {
       "path": "Phone More → Ideas",
       "kind": "do",
       "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/more.tsx:210",
-      "covered": "partly",
-      "by": "find_ideas; path only"
+      "covered": "yes",
+      "by": "find_ideas; where_is Ideas’ link opens the phone’s Ideas"
     },
     {
       "path": "Phone More → Ideas New badge",
@@ -2120,15 +2120,15 @@
       "path": "Phone Settings → This business → Balance",
       "kind": "do",
       "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx:234",
-      "covered": "partly",
-      "by": "read_usage_statement (usage ledger); path"
+      "covered": "yes",
+      "by": "read_usage_statement (usage ledger); get_settings usage and where_is give Billing & Usage’s link, which opens the phone’s Balance"
     },
     {
       "path": "Phone Settings → This business → Main offer",
       "kind": "do",
       "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx:243",
-      "covered": "partly",
-      "by": "get_settings main_offer (its ledger); path"
+      "covered": "yes",
+      "by": "get_settings main_offer (its ledger) gives its link, which opens the phone’s Main offer"
     },
     {
       "path": "Phone Settings → This business → Partners",
@@ -2330,8 +2330,8 @@
       "path": "Push → tap opens its page",
       "kind": "do",
       "file": "apps/mobile/src/push/buttons.ts:140",
-      "covered": "partly",
-      "by": "path, not a link"
+      "covered": "yes",
+      "by": "read_notification_list gives each push’s path (/app/w/…), and the answer writes it as a link that opens it (on the phone, the phone’s own screen)"
     },
     {
       "path": "Push button → Reply (typed in the notification)",
@@ -2379,8 +2379,8 @@
       "path": "Push button → Review / Open",
       "kind": "do",
       "file": "apps/mobile/src/push/press.ts:248",
-      "covered": "partly",
-      "by": "path, not a link"
+      "covered": "yes",
+      "by": "read_notification_list gives each push’s path, and the answer writes it as a link that opens it (on the phone, the phone’s own screen)"
     },
     {
       "path": "Push button → Done / Didn't happen",
@@ -2409,6 +2409,27 @@
       "file": "apps/mobile/src/push/buttons.ts:121",
       "covered": "yes",
       "by": "my_check_in action add_time (15 when left out)"
+    },
+    {
+      "path": "Push button → Done (a task’s reminder at its time)",
+      "kind": "do",
+      "file": "apps/mobile/src/push/buttons.ts:129",
+      "covered": "yes",
+      "by": "complete_task"
+    },
+    {
+      "path": "Push button → In 1 hour (a task’s reminder at its time)",
+      "kind": "do",
+      "file": "apps/mobile/src/push/buttons.ts:132",
+      "covered": "yes",
+      "by": "update_task dueAt, an hour on, so it reminds again"
+    },
+    {
+      "path": "Push → a task’s reminder: waiting and refused words, then Done. It’s ticked off. / You’ll be reminded again in an hour.",
+      "kind": "see",
+      "file": "apps/mobile/src/push/press.ts:184",
+      "covered": "yes",
+      "by": "complete_task and update_task say what they did"
     },
     {
       "path": "Push → after a button: sent / done words",
@@ -2713,6 +2734,16 @@
       "where": "A Confirm card's link after update_my_alerts, opened in the phone app",
       "gap": "update_my_alerts returns href /app/w/<id>/settings#notifications. The phone's route map turns web 'settings' into the phone's Settings and drops the fragment, so a phone user lands one step short of Settings → Notifications, where the switches are.",
       "fix": "Fixed: the phone’s route map opens Settings → Notifications for the web’s settings#notifications (a rule may now name the part after # it needs), so update_my_alerts’ link, and update_my_account’s when only emails changed, lands on the switches. apps/mobile/src/links/__tests__/route-map.test.ts checks it.",
+      "status": "fixed",
+      "pr": null
+    },
+    {
+      "id": "acct-23",
+      "severity": "medium",
+      "kind": "words",
+      "where": "Every answer that sends someone to a screen: the side menu’s places, Settings → Account, Members, Billing & Usage, Home from the missing page, the bell’s and a push’s page, and the phone’s More and Settings rows",
+      "gap": "The Assistant could only name the way (“Settings → Account”), never link it. Answers draw `[words](/app/w/…)` as a link that opens the page in the web app, but the instructions allowed only links starting https://, where_is and get_settings gave no link, and the phone showed an in-app link’s words only. So every “path only” and “path, not a link” item was as far as it could go.",
+      "fix": "Fixed: where_is gives each place with a screen of its own its link in this business (core screenLink: none for one thing of many or a page outside the business’s own), and get_settings and settings_help give their area’s. The instructions say to write a screen’s name as a link to it, exactly as a tool gave it. The phone’s answers open such a link on the phone’s own screen for it (the route map), or the web for desk work. Tests: packages/core/test/where-is.test.ts, apps/worker/test/assistant-prompt.test.ts and the phone’s assistant-screens.test.tsx.",
       "status": "fixed",
       "pr": null
     }

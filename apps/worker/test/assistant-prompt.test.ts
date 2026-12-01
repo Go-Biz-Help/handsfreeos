@@ -8,7 +8,15 @@ import {
   deskSectionsFor,
   screenPlace,
 } from '@hfos/core/server';
-import { answerBlocks, APP_PLACES, placeLine, settingsArea, settingsAreaLine } from '@hfos/core';
+import {
+  answerBlocks,
+  answerParts,
+  APP_PLACES,
+  assistantToolByName,
+  placeLine,
+  settingsArea,
+  settingsAreaLine,
+} from '@hfos/core';
 import { describe, expect, it } from 'vitest';
 import {
   contextText,
@@ -348,6 +356,49 @@ describe('where things are, looked up (30 Nov 2026)', () => {
       'Not a place by that name',
     );
     expect((await ask({ words: 'the' })).result).toMatchObject({ places: [] });
+  });
+
+  it('links each place with a screen of its own in this business, and says to write its name as that link (1 Dec 2026)', async () => {
+    const WS = '0b6a8d2e-4c1f-4e7a-9d3b-2f5c8a1e7b90';
+    const found = (await settingsReadTools['where_is']!(
+      null as never,
+      { workspaceId: WS } as never,
+      {
+        places: ['Account', 'An invoice', 'Calendar'],
+      },
+    )) as { result: { places: string[]; links?: { place: string; link: string }[] } };
+    expect(found.result.places).toHaveLength(3);
+    expect(found.result.links).toEqual([
+      { place: 'Account', link: `/app/w/${WS}/settings` },
+      { place: 'Calendar', link: `/app/w/${WS}/calendar` },
+    ]);
+    expect(SYSTEM).toContain(
+      'write its name as a link to its page, like [Calendar](/app/w/…/calendar), with the link exactly as where_is or another tool gave it',
+    );
+    // As the answer is drawn: the name, pressed to open it in the app.
+    const answer = `Your alerts are in [Account](${found.result.links![0]!.link}).`;
+    expect(answerBlocks(answer)).toEqual([{ kind: 'p', lines: [answer] }]);
+    expect(answerParts(answer)).toContainEqual({
+      text: 'Account',
+      href: `/app/w/${WS}/settings`,
+      inApp: true,
+    });
+    // The tool says so too, for whoever reads only it.
+    expect(assistantToolByName.get('where_is')!.description).toContain(
+      'write the place’s name as a link to it',
+    );
+    // A setup area's help gives its screen's link too.
+    const help = (await settingsReadTools['settings_help']!(
+      null as never,
+      { workspaceId: WS } as never,
+      {
+        area: 'usage',
+      },
+    )) as { result: { where: string; link?: string } };
+    expect(help.result).toMatchObject({
+      where: 'Settings → Billing & Usage',
+      link: `/app/w/${WS}/settings/usage`,
+    });
   });
 });
 
