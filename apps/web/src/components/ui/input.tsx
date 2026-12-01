@@ -1,4 +1,6 @@
-import type { InputHTMLAttributes, SelectHTMLAttributes } from 'react';
+'use client';
+import { useRef, type InputHTMLAttributes, type SelectHTMLAttributes } from 'react';
+import { useFocusOnOpen } from '@/lib/focus-on-open';
 import { cn } from '@/lib/utils';
 
 // 16 px on phones (max-md) whatever the size: iPhones zoom the page in on a field with smaller text.
@@ -8,11 +10,19 @@ const base =
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   invalid?: boolean;
   inputSize?: 'sm' | 'md' | 'lg';
+  /**
+   * Click, then type: the cursor starts here when the page shows, on a computer (not phones, where it would pop the
+   * keyboard up). For a page's own search box, or the one box a panel is for. See `lib/focus-on-open.ts`.
+   */
+  focusOnOpen?: boolean;
 }
 
-export function Input({ className, invalid, inputSize = 'md', ...props }: InputProps) {
+export function Input({ className, invalid, inputSize = 'md', focusOnOpen, ...props }: InputProps) {
+  const ref = useRef<HTMLInputElement>(null);
+  useFocusOnOpen(ref, !!focusOnOpen);
   return (
     <input
+      ref={ref}
       aria-invalid={invalid || undefined}
       className={cn(
         base,

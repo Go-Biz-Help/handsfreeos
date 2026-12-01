@@ -131,6 +131,7 @@ export function MyCellSection({
         <form onSubmit={(e) => void verify(e)} noValidate className="mt-4 flex flex-col gap-3">
           <Field label={MY_CELL_WORDS.numberLabel} htmlFor="my-cell-number" error={error}>
             <Input
+              focusOnOpen
               id="my-cell-number"
               type="tel"
               inputMode="tel"

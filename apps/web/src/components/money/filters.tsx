@@ -58,6 +58,7 @@ export function MoneyFilterBar({
             strokeWidth={1.5}
           />
           <Input
+            focusOnOpen
             inputSize="sm"
             className="pl-9"
             aria-label={searchLabel}

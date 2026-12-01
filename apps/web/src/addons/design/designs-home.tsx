@@ -200,6 +200,7 @@ export function DesignsHome({
             aria-hidden
           />
           <Input
+            focusOnOpen
             type="search"
             className="pl-9"
             value={typed}

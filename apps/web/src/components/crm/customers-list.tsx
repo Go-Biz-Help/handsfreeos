@@ -309,6 +309,7 @@ export function CustomersList({
 
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <Input
+          focusOnOpen
           type="search"
           inputSize="sm"
           className="w-full sm:w-[320px]"

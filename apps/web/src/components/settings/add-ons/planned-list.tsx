@@ -141,6 +141,7 @@ export function PlannedList({
             aria-hidden
           />
           <Input
+            focusOnOpen
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

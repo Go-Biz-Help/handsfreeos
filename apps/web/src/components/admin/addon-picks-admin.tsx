@@ -154,6 +154,7 @@ export function AddonPicksAdmin({ overview }: { overview: AddonPickOverview }) {
           {deskCountHeading(ADDON_VOTES_WORDS.race, overview.race.length, true)}
         </h2>
         <Input
+          focusOnOpen
           inputSize="sm"
           type="search"
           value={query}

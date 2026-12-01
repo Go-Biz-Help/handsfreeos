@@ -215,6 +215,7 @@ function DoorForm({
         <div>
           <Label htmlFor="live-name">Your name</Label>
           <Input
+            focusOnOpen
             id="live-name"
             autoComplete="name"
             value={form.name}

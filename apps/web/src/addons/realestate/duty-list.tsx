@@ -145,6 +145,7 @@ export function DutyList({
         <div className="flex items-center gap-2">
           {list.unpublished ? <Badge variant="pending">Changes not published</Badge> : null}
           <Input
+            focusOnOpen
             inputSize="sm"
             className="w-52"
             placeholder="Find a duty"

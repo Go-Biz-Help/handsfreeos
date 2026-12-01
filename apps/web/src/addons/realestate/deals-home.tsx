@@ -227,6 +227,7 @@ export function DealsHome({
               strokeWidth={1.5}
             />
             <Input
+              focusOnOpen
               inputSize="sm"
               className="pl-9"
               placeholder="Find a deal or address"

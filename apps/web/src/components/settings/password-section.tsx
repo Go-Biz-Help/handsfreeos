@@ -54,6 +54,7 @@ export function PasswordSection({ email }: { email: string }) {
         <form onSubmit={submit} className="flex flex-col gap-3 pb-4 pl-[50px] pt-1" noValidate>
           <Field label="Current password" htmlFor="pw-current">
             <Input
+              focusOnOpen
               id="pw-current"
               type="password"
               inputSize="sm"

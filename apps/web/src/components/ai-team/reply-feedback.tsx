@@ -216,6 +216,7 @@ function FeedbackForm({
       <div>
         <Label htmlFor={`${id}-better`}>{W.betterLabel}</Label>
         <Textarea
+          focusOnOpen
           id={`${id}-better`}
           value={better}
           maxLength={2000}
@@ -491,6 +492,7 @@ function Suggestion({
             The rule
           </label>
           <Textarea
+            focusOnOpen
             id={`${id}-line`}
             value={line}
             maxLength={300}

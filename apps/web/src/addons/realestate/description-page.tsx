@@ -175,6 +175,7 @@ export function DescriptionPage({
               {editing ? (
                 <>
                   <Textarea
+                    focusOnOpen
                     rows={9}
                     value={text}
                     onChange={(e) => setText(e.target.value)}
