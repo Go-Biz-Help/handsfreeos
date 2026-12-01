@@ -72,6 +72,7 @@ export function TicketQueue({
             strokeWidth={1.5}
           />
           <Input
+            focusOnOpen
             value={term}
             onChange={(e) => setTerm(e.target.value)}
             placeholder={DESK_WORDS.searchTickets}

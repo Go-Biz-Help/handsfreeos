@@ -151,6 +151,7 @@ export function JobsHome({
         >
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3" />
           <Input
+            focusOnOpen
             value={search}
             inputSize="sm"
             placeholder={W.search}

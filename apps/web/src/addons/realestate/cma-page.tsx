@@ -577,7 +577,7 @@ function SummaryCard({
       />
       {writing ? (
         <>
-          <Textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} />
+          <Textarea focusOnOpen rows={7} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="mt-3 flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setWriting(false)}>
               Cancel

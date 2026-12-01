@@ -345,6 +345,7 @@ function PaceLine({
       {editing ? (
         <>
           <Input
+            focusOnOpen
             type="number"
             inputMode="numeric"
             min={1}

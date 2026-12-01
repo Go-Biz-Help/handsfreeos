@@ -90,6 +90,7 @@ export function Businesses({
             strokeWidth={1.5}
           />
           <Input
+            focusOnOpen
             value={term}
             onChange={(e) => setTerm(e.target.value)}
             placeholder={DESK_BUSINESS_WORDS.searchPlaceholder}

@@ -71,6 +71,7 @@ export function FormList({
             strokeWidth={1.75}
           />
           <Input
+            focusOnOpen
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Find a form"

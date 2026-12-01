@@ -168,6 +168,7 @@ export function IdeaTeamViewPage({
               <form onSubmit={saveWords} className="flex flex-col gap-4">
                 <Field label={IDEAS_TEAM_WORDS.titleLabel} htmlFor="team-title">
                   <Input
+                    focusOnOpen
                     id="team-title"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}

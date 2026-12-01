@@ -431,6 +431,7 @@ function SetUp({
           <div className="mt-5">
             <Label htmlFor="chat-new-name">Name</Label>
             <Input
+              focusOnOpen
               id="chat-new-name"
               inputSize="sm"
               value={name}

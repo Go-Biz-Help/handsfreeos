@@ -528,6 +528,7 @@ function ApproveDialog({
             <>
               <Field label={FOUNDING_WORDS.searchBusinesses} htmlFor="founding-approve-search">
                 <Input
+                  focusOnOpen
                   id="founding-approve-search"
                   value={term}
                   onChange={(e) => setTerm(e.target.value)}
