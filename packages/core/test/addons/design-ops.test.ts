@@ -654,9 +654,10 @@ describe('the ready-made templates', () => {
     const after = await stored(made.designId);
     expect(after.doc).toEqual(read.doc);
     expect(colorsOf(after.doc)).toContain(brandColor('text', { color: '#2f9e44' }));
+    // Not an edit: the same revision (an open editor's next save isn't a conflict) and the same person. Its
+    // last-changed time does move, as with every write to the row: the table's own trigger stamps it.
     expect(after).toMatchObject({
       revision: before.revision,
-      updatedAt: before.updatedAt,
       editedBy: before.editedBy,
       preview: null,
       previewRevision: null,

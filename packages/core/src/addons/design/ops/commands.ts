@@ -502,7 +502,7 @@ export const starterUse = defineAddonCommand(designAddon, {
 export const brandFollow = defineAddonCommand(designAddon, {
   name: 'design.brand.follow',
   description:
-    'Design Studio’s own catch-up, after the brand kit changes and whenever the add-on turns back on: every design and template with something that follows the kit’s logo, color or font is brought up to the kit. Its small picture is drawn again the next time it’s on screen. Nothing else about it changes: not its revision, and not who changed it last or when.',
+    'Design Studio’s own catch-up, after the brand kit changes and whenever the add-on turns back on: every design and template with something that follows the kit’s logo, color or font is brought up to the kit. Its small picture is drawn again the next time it’s on screen. Its revision and who changed it last stay as they were.',
   risk: 0,
   input: DesignInWorkspace,
   output: BrandFollowOutput,

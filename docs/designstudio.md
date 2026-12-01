@@ -105,8 +105,12 @@ A color, a font or a logo on a design can be the brand kit's own. Then it change
   every stored drawing in the business that follows the kit. It also runs when the add-on turns on, because an
   add-on hears no events while it's off. And `design.design.get` answers with the drawing brought up to the kit as
   it is now, so the editor is never behind even if the worker is.
-- **A catch-up isn't an edit.** It leaves the design's `revision`, who changed it last and when. It clears the
-  small picture, which is drawn again the next time the design is on screen.
+- **A catch-up isn't an edit.** It leaves the design's `revision` and who changed it last, and tells no event, so
+  an open editor's next save is not a conflict. It clears the small picture, which is drawn again the next time the
+  design is on screen.
+- **Its "Changed" time does move.** `private.addon_table_policies` gives the table a trigger that stamps
+  `updated_at` on every write, so a catch-up, and keeping a small picture, each read as "Changed just now" on
+  Designs. See "Not yet".
 
 ## Ready-made templates
 
@@ -301,6 +305,9 @@ words are words, whose buttons are buttons and whose links work.
 
 ## Not yet
 
+- A "Changed" time that only a person's change moves. The commands set `updated_at` themselves, but the table's
+  trigger stamps it on every write, the brand kit's catch-up and a small picture included. Dropping that trigger
+  (`designs_updated_at`) is a database change, so it goes with part 3's migration.
 - Ready-made templates with photos in them, and ones made for more lines of work than the trades' yard sign.
 - Searching the ready-made templates by a word. There are 42, sorted by kind.
 - Following one of the kit's shades from the editor. A person can set a thing to the brand color itself; the soft
