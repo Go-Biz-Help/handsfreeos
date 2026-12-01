@@ -9,6 +9,7 @@ import { outreachAddonWorker } from './outreach/index';
 import { salescoachAddonWorker } from './salescoach/index';
 import { socialcontentAddonWorker } from './socialcontent/index';
 import { contractorAddonWorker } from './contractor/index';
+import { designAddonWorker } from './design/index';
 
 export const ADDON_WORKER_MODULES: readonly AddonWorkerModule[] = [
   realestateAddonWorker,
@@ -16,4 +17,5 @@ export const ADDON_WORKER_MODULES: readonly AddonWorkerModule[] = [
   salescoachAddonWorker,
   socialcontentAddonWorker,
   contractorAddonWorker,
+  designAddonWorker,
 ];

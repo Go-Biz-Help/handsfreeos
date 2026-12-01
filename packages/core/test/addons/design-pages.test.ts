@@ -1,0 +1,398 @@
+/**
+ * Design Studio's sums and words (docs/designstudio.md), with no database: the sizes a design can be and how big its
+ * download comes out; what a drawing may hold; where things sit, line up and snap on the page; what new words,
+ * shapes and pictures start as; putting things in front of and behind each other; and what a file and a time are
+ * called.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  blankDoc,
+  designColorOf,
+  DesignDoc,
+  designFontHref,
+  fontsIn,
+  layerName,
+  nearestWeight,
+  picturesIn,
+  startingFont,
+  wordsIn,
+} from '../../src/addons/design/doc';
+import {
+  alignOnPage,
+  newPictureBox,
+  snapTo,
+  turnedBox,
+  zoomStep,
+  zoomToFit,
+  ZOOM_MAX,
+  ZOOM_MIN,
+} from '../../src/addons/design/layout';
+import {
+  DESIGN_SIZES,
+  designSizeOf,
+  downloadSizeOf,
+  DOWNLOAD_MAX_PIXELS,
+  groupOf,
+  measureWords,
+  ownSizeProblem,
+  pageSizeOf,
+  sizeWords,
+  tidyMeasure,
+} from '../../src/addons/design/sizes';
+import {
+  canMove,
+  copyOfLayer,
+  newImage,
+  newShape,
+  newText,
+  withBackground,
+  withLayer,
+  withLayerChanged,
+  withLayerMoved,
+  withoutLayer,
+} from '../../src/addons/design/things';
+import { agoWords, designFileName, DESIGN_WORDS } from '../../src/addons/design/words';
+
+const LETTER = { width: 816, height: 1056 };
+const ids = (doc: DesignDoc) => doc.pages[0]!.layers.map((l) => l.id);
+
+describe('sizes', () => {
+  it('offers ready sizes once each, with a newsletter and an email header among them', () => {
+    const keys = DESIGN_SIZES.map((s) => s.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(designSizeOf('newsletter')).toMatchObject({ unit: 'in', width: 8.5, height: 11 });
+    expect(designSizeOf('email')).toMatchObject({ unit: 'px', width: 1200, height: 600 });
+    expect(designSizeOf('nope')).toBeNull();
+    expect(designSizeOf(null)).toBeNull();
+  });
+
+  it('lays a printed design out at 96 units an inch, and a post at its own pixels', () => {
+    expect(pageSizeOf({ unit: 'in', width: 8.5, height: 11 })).toEqual(LETTER);
+    expect(pageSizeOf({ unit: 'px', width: 1080, height: 1350 })).toEqual({
+      width: 1080,
+      height: 1350,
+    });
+  });
+
+  it('says a size the way people do', () => {
+    expect(measureWords({ unit: 'in', width: 8.5, height: 11 })).toBe('8.5 × 11 in');
+    expect(measureWords({ unit: 'px', width: 1080, height: 1350 })).toBe('1080 × 1350');
+    expect(sizeWords({ sizeKey: 'flyer', unit: 'in', width: 8.5, height: 11 })).toBe(
+      'Flyer · 8.5 × 11 in',
+    );
+    expect(sizeWords({ sizeKey: null, unit: 'px', width: 800, height: 400 })).toBe(
+      'Your own size · 800 × 400',
+    );
+    expect(groupOf({ sizeKey: 'email', unit: 'px', width: 1200, height: 600 })).toBe('post');
+    expect(groupOf({ sizeKey: null, unit: 'in', width: 5, height: 7 })).toBe('print');
+  });
+
+  it('keeps a size typed in inside what can be drawn, and says the way out', () => {
+    expect(ownSizeProblem({ unit: 'in', width: 5, height: 7 })).toBeNull();
+    expect(ownSizeProblem({ unit: 'in', width: 0.5, height: 7 })).toMatch(
+      /width from 1 to 48 inch/,
+    );
+    expect(ownSizeProblem({ unit: 'px', width: 800, height: 9000 })).toMatch(
+      /height from 100 to 5,000 pixels/,
+    );
+    expect(ownSizeProblem({ unit: 'px', width: Number.NaN, height: 800 })).toMatch(/width/);
+    expect(tidyMeasure({ unit: 'in', width: 4.254, height: 11 }).width).toBe(4.25);
+    expect(tidyMeasure({ unit: 'px', width: 800.6, height: 400 }).width).toBe(801);
+  });
+
+  it('downloads a post at its own pixels and print at 300 dots an inch, or as sharp as a browser can draw', () => {
+    expect(downloadSizeOf({ unit: 'px', width: 1080, height: 1350 })).toEqual({
+      scale: 1,
+      dpi: null,
+      width: 1080,
+      height: 1350,
+    });
+    expect(downloadSizeOf({ unit: 'in', width: 8.5, height: 11 })).toMatchObject({
+      dpi: 300,
+      width: 2550,
+      height: 3300,
+    });
+    const poster = downloadSizeOf({ unit: 'in', width: 18, height: 24 });
+    expect(poster.dpi).toBeLessThan(300);
+    expect(poster.dpi).toBeGreaterThanOrEqual(96);
+    expect(poster.width * poster.height).toBeLessThanOrEqual(DOWNLOAD_MAX_PIXELS);
+    // The biggest size anyone can type still comes out, at the editor's own sharpness.
+    expect(downloadSizeOf({ unit: 'in', width: 48, height: 48 }).dpi).toBe(96);
+  });
+});
+
+describe('a drawing', () => {
+  const heading = () => newText(LETTER, 'heading', { text: 'Hello', font: 'Hanken Grotesk' });
+
+  it('starts as one blank white page, and holds words, pictures and shapes', () => {
+    const doc = blankDoc();
+    expect(DesignDoc.safeParse(doc).success).toBe(true);
+    const full = withLayer(
+      withLayer(withLayer(doc, heading()), newShape(LETTER, 'ellipse', '#2d69d8')),
+      newShape(LETTER, 'line', '#1a1d23'),
+    );
+    expect(DesignDoc.safeParse(full).success).toBe(true);
+  });
+
+  it('refuses two things with one id, a color that isn’t one, and a font name that isn’t one', () => {
+    const one = heading();
+    const twice = withLayer(withLayer(blankDoc(), one), one);
+    expect(DesignDoc.safeParse(twice).success).toBe(false);
+    const red = withLayer(blankDoc(), { ...one, color: 'red' });
+    expect(DesignDoc.safeParse(red).success).toBe(false);
+    const font = withLayer(blankDoc(), { ...one, font: 'Arial"; } body { display: none' });
+    expect(DesignDoc.safeParse(font).success).toBe(false);
+    const script = withLayer(blankDoc(), {
+      ...newShape(LETTER, 'rect', '#2d69d8'),
+      fill: 'url(javascript:alert(1))',
+    });
+    expect(DesignDoc.safeParse(script).success).toBe(false);
+  });
+
+  it('takes a picture only from Your pictures or the brand kit’s logo', () => {
+    const b = '11111111-1111-4111-8111-111111111111';
+    const p = '22222222-2222-4222-8222-222222222222';
+    const image = (picture: unknown) =>
+      withLayer(blankDoc(), {
+        ...newImage(LETTER, { from: 'pictures', path: `${b}/${p}.webp`, width: 800, height: 600 }),
+        picture,
+      } as never);
+    expect(
+      DesignDoc.safeParse(
+        image({ from: 'pictures', path: `${b}/${p}.webp`, width: 800, height: 600 }),
+      ).success,
+    ).toBe(true);
+    expect(
+      DesignDoc.safeParse(
+        image({ from: 'logo', path: `${b}/logo/${p}.png`, width: 400, height: 400 }),
+      ).success,
+    ).toBe(true);
+    for (const path of [
+      'https://example.com/a.png',
+      `../${b}/${p}.webp`,
+      `${b}/${p}.svg`,
+      `${b}/${p}.webp?x=1`,
+    ])
+      expect(
+        DesignDoc.safeParse(image({ from: 'pictures', path, width: 800, height: 600 })).success,
+        path,
+      ).toBe(false);
+  });
+
+  it('tidies a typed color, and knows what’s written and used on it', () => {
+    expect(designColorOf('E2572B')).toBe('#e2572b');
+    expect(designColorOf(' #e53 ')).toBe('#ee5533');
+    expect(designColorOf('tomato')).toBeNull();
+    const b = '11111111-1111-4111-8111-111111111111';
+    const picture = {
+      from: 'pictures' as const,
+      path: `${b}/22222222-2222-4222-8222-222222222222.webp`,
+      width: 800,
+      height: 600,
+    };
+    const doc = [
+      heading(),
+      { ...heading(), id: 'bodybodybody', text: '  Call\n us  today ', weight: 400 as const },
+      { ...heading(), id: 'emptyempty12', text: '   ' },
+      newImage(LETTER, picture),
+      newShape(LETTER, 'ellipse', '#2d69d8'),
+    ].reduce(withLayer, blankDoc());
+    // Front first, a box to a line, empty boxes left out.
+    expect(wordsIn(doc)).toEqual(['Call us today', 'Hello']);
+    expect(picturesIn(doc)).toEqual([picture]);
+    expect(fontsIn(doc)).toEqual([
+      { font: 'Hanken Grotesk', weight: 700, italic: false },
+      { font: 'Hanken Grotesk', weight: 400, italic: false },
+    ]);
+    expect(doc.pages[0]!.layers.map(layerName)).toEqual([
+      'Hello',
+      'Call us today',
+      'Empty words',
+      'Picture',
+      'Circle',
+    ]);
+    expect(layerName({ ...heading(), text: 'x'.repeat(60) })).toHaveLength(40);
+  });
+
+  it('starts words in the brand kit’s font, in a weight that font has', () => {
+    expect(startingFont(null)).toBe('Hanken Grotesk');
+    expect(startingFont('Poppins')).toBe('Poppins');
+    expect(startingFont('<b>')).toBe('Hanken Grotesk');
+    expect(designFontHref('Hanken Grotesk')).toMatch(
+      /^https:\/\/fonts\.googleapis\.com\/css2\?family=Hanken\+Grotesk:wght@[0-9;]+&display=swap$/,
+    );
+    // A font the list doesn't know is asked for in regular and bold alone.
+    expect(nearestWeight('Some Brand Font', 600)).toBe(700);
+    expect(nearestWeight('Some Brand Font', 500)).toBe(400);
+  });
+});
+
+describe('where things sit', () => {
+  it('finds the straight box a turned thing fills', () => {
+    expect(turnedBox(10, 20, 100, 50, 0)).toEqual({ x: 10, y: 20, width: 100, height: 50 });
+    const quarter = turnedBox(100, 100, 100, 50, 90);
+    expect(quarter.x).toBeCloseTo(50);
+    expect(quarter.y).toBeCloseTo(100);
+    expect(quarter.width).toBeCloseTo(50);
+    expect(quarter.height).toBeCloseTo(100);
+  });
+
+  it('lines a thing up with the page six ways', () => {
+    const box = { x: 100, y: 200, width: 200, height: 100 };
+    expect(alignOnPage(box, LETTER, 'left')).toEqual({ dx: -100, dy: 0 });
+    expect(alignOnPage(box, LETTER, 'center')).toEqual({ dx: 208, dy: 0 });
+    expect(alignOnPage(box, LETTER, 'right')).toEqual({ dx: 516, dy: 0 });
+    expect(alignOnPage(box, LETTER, 'top')).toEqual({ dx: 0, dy: -200 });
+    expect(alignOnPage(box, LETTER, 'middle')).toEqual({ dx: 0, dy: 278 });
+    expect(alignOnPage(box, LETTER, 'bottom')).toEqual({ dx: 0, dy: 756 });
+  });
+
+  it('snaps a dragged thing to the page’s middle and to other things, each way on its own', () => {
+    // Its middle is 4 from the page's: it snaps across, and moves freely down.
+    const near = snapTo({ x: 304, y: 333, width: 200, height: 100 }, [], LETTER, 6);
+    expect(near).toEqual({ dx: 4, dy: 0, guides: [{ axis: 'x', at: 408, pageCenter: true }] });
+    // Too far from anything: left alone.
+    expect(snapTo({ x: 150, y: 333, width: 200, height: 100 }, [], LETTER, 6)).toEqual({
+      dx: 0,
+      dy: 0,
+      guides: [],
+    });
+    // Its left edge meets another thing's left edge.
+    const other = { x: 60, y: 700, width: 120, height: 80 };
+    const met = snapTo({ x: 63, y: 333, width: 200, height: 100 }, [other], LETTER, 6);
+    expect(met.dx).toBe(-3);
+    expect(met.guides).toEqual([{ axis: 'x', at: 60, pageCenter: false }]);
+    // Centered both ways.
+    const both = snapTo({ x: 306, y: 480, width: 200, height: 100 }, [], LETTER, 6);
+    expect(both.guides.every((g) => g.pageCenter)).toBe(true);
+    expect(both).toMatchObject({ dx: 2, dy: -2 });
+  });
+
+  it('zooms to show the whole page, and steps in and out between its limits', () => {
+    expect(zoomToFit(LETTER, { width: 672, height: 776 }, 48)).toBe(0.64);
+    expect(zoomToFit(LETTER, { width: 100, height: 100 }, 48)).toBe(ZOOM_MIN);
+    expect(zoomToFit({ width: 100, height: 100 }, { width: 5000, height: 5000 }, 48)).toBe(
+      ZOOM_MAX,
+    );
+    expect(zoomStep(0.64, 'in')).toBe(0.66);
+    expect(zoomStep(0.64, 'out')).toBe(0.5);
+    expect(zoomStep(1, 'in')).toBe(1.25);
+    expect(zoomStep(ZOOM_MAX, 'in')).toBe(ZOOM_MAX);
+    expect(zoomStep(ZOOM_MIN, 'out')).toBe(ZOOM_MIN);
+  });
+});
+
+describe('new things', () => {
+  it('start centered: words across the page, shapes and pictures in its middle', () => {
+    const heading = newText(LETTER, 'heading', { text: 'Hi', font: 'Hanken Grotesk' });
+    expect(Math.abs(heading.x + heading.width / 2 - LETTER.width / 2)).toBeLessThanOrEqual(1);
+    expect(heading).toMatchObject({ align: 'center', weight: 700, color: '#1a1d23' });
+    const body = newText(LETTER, 'body', { text: 'Hi', font: 'Hanken Grotesk' });
+    expect(body.size).toBeLessThan(heading.size);
+    expect(body.weight).toBe(400);
+
+    const box = newShape(LETTER, 'rounded', '#e2572b');
+    expect(box).toMatchObject({ shape: 'rect', fill: '#e2572b', stroke: null });
+    expect(box.radius).toBeGreaterThan(0);
+    expect(Math.abs(box.x + box.width / 2 - LETTER.width / 2)).toBeLessThanOrEqual(1);
+    const line = newShape(LETTER, 'line', '#e2572b');
+    expect(line).toMatchObject({ shape: 'line', fill: null, stroke: '#e2572b' });
+    expect(line.strokeWidth).toBeGreaterThanOrEqual(2);
+
+    // A photo fills up to six tenths of the page in its own shape; a logo starts at three.
+    const photo = newPictureBox({ width: 1600, height: 1200 }, LETTER);
+    expect(photo.width).toBe(Math.round(LETTER.width * 0.6));
+    expect(photo.width / photo.height).toBeCloseTo(4 / 3, 1);
+    expect(photo.x).toBe(Math.round((LETTER.width - photo.width) / 2));
+    const b = '11111111-1111-4111-8111-111111111111';
+    const logo = newImage(LETTER, {
+      from: 'logo',
+      path: `${b}/logo/${b}.png`,
+      width: 500,
+      height: 500,
+    });
+    expect(logo.width).toBe(Math.round(LETTER.width * 0.3));
+  });
+
+  it('a copy sits a little down and right of what it copies, unlocked, with an id of its own', () => {
+    const shape = { ...newShape(LETTER, 'rect', '#2d69d8'), locked: true };
+    const copy = copyOfLayer(shape, LETTER);
+    expect(copy.id).not.toBe(shape.id);
+    expect(copy.x).toBeGreaterThan(shape.x);
+    expect(copy.y).toBeGreaterThan(shape.y);
+    expect(copy.locked).toBe(false);
+    expect(copy).toMatchObject({ kind: 'shape', width: shape.width, fill: '#2d69d8' });
+  });
+});
+
+describe('changing a drawing', () => {
+  const a = { ...newShape(LETTER, 'rect', '#111111'), id: 'aaaaaaaaaaaa' };
+  const b = { ...newShape(LETTER, 'rect', '#222222'), id: 'bbbbbbbbbbbb' };
+  const c = { ...newShape(LETTER, 'rect', '#333333'), id: 'cccccccccccc' };
+  const doc = [a, b, c].reduce(withLayer, blankDoc());
+
+  it('never changes the drawing it was handed, which is what undo keeps', () => {
+    const before = JSON.stringify(doc);
+    withLayerChanged(doc, a.id, { x: 5 });
+    withoutLayer(doc, b.id);
+    withLayerMoved(doc, a.id, 'front');
+    withBackground(doc, '#000000');
+    expect(JSON.stringify(doc)).toBe(before);
+  });
+
+  it('changes one thing and keeps what it is', () => {
+    const next = withLayerChanged(doc, b.id, { x: 5, id: 'zzzzzzzzzzzz', kind: 'text' });
+    expect(next.pages[0]!.layers[1]).toMatchObject({ id: b.id, kind: 'shape', x: 5 });
+    expect(ids(withoutLayer(doc, b.id))).toEqual([a.id, c.id]);
+    expect(withBackground(doc, '#101010').pages[0]!.background).toBe('#101010');
+  });
+
+  it('moves a thing in front of or behind the others, a step or all the way', () => {
+    expect(ids(withLayerMoved(doc, a.id, 'forward'))).toEqual([b.id, a.id, c.id]);
+    expect(ids(withLayerMoved(doc, a.id, 'front'))).toEqual([b.id, c.id, a.id]);
+    expect(ids(withLayerMoved(doc, c.id, 'back'))).toEqual([a.id, c.id, b.id]);
+    expect(ids(withLayerMoved(doc, c.id, 'toBack'))).toEqual([c.id, a.id, b.id]);
+    // The front one can't come forward, nor the back one go back.
+    expect(canMove(doc, c.id, 'forward')).toBe(false);
+    expect(canMove(doc, c.id, 'front')).toBe(false);
+    expect(canMove(doc, c.id, 'back')).toBe(true);
+    expect(canMove(doc, a.id, 'toBack')).toBe(false);
+    expect(canMove(doc, a.id, 'forward')).toBe(true);
+    expect(canMove(doc, 'nothere12345', 'front')).toBe(false);
+    expect(ids(withLayerMoved(doc, c.id, 'front'))).toEqual(ids(doc));
+  });
+});
+
+describe('words', () => {
+  it('names a downloaded file after the design, without what a file name can’t hold', () => {
+    expect(designFileName('Fall flyer', 'png')).toBe('Fall flyer.png');
+    expect(designFileName('50% off: "today" / tomorrow?', 'jpg')).toBe(
+      '50% off today tomorrow.jpg',
+    );
+    expect(designFileName('  ///  ', 'png')).toBe('Design.png');
+    expect(designFileName('x'.repeat(200), 'png')).toHaveLength(84);
+  });
+
+  it('says how long ago a design changed', () => {
+    const now = new Date('2026-12-01T18:00:00Z');
+    const ago = (ms: number) => agoWords(new Date(now.getTime() - ms), now, 'America/Chicago');
+    expect(ago(20_000)).toBe('just now');
+    expect(ago(60_000)).toBe('a minute ago');
+    expect(ago(5 * 60_000)).toBe('5 minutes ago');
+    expect(ago(3_600_000)).toBe('an hour ago');
+    expect(ago(5 * 3_600_000)).toBe('5 hours ago');
+    expect(ago(30 * 3_600_000)).toBe('yesterday');
+    expect(ago(7 * 24 * 3_600_000)).toBe('on Nov 24');
+    expect(ago(400 * 24 * 3_600_000)).toBe('on Oct 27, 2025');
+  });
+
+  it('names the two new sizes for where they’re going, and promises nothing unbuilt', () => {
+    expect(DESIGN_WORDS.newDesign.untitled('Newsletter')).toBe('Newsletter');
+    expect(DESIGN_WORDS.newDesign.untitled(null)).toBe('Design');
+    expect(DESIGN_WORDS.copy.name('x'.repeat(200))).toHaveLength(120);
+    expect(DESIGN_WORDS.newDesign.ownHint('in')).toBe('From 1 to 48 inches each way.');
+    expect(DESIGN_WORDS.newDesign.ownHint('px')).toBe('From 100 to 5,000 pixels each way.');
+    // An email of only a picture often lands in spam: the Download box says so where a design is saved for one.
+    expect(DESIGN_WORDS.download.keepHint).toMatch(/above some words and a button/);
+  });
+});

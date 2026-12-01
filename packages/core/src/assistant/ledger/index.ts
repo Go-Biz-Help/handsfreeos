@@ -30,6 +30,7 @@ import realestateRest from './realestate-rest.json';
 import salescoach from './salescoach.json';
 import socialcontent from './socialcontent.json';
 import contractor from './contractor.json';
+import design from './design.json';
 import staff from './staff.json';
 import publicLinks from './public-links.json';
 import onboarding from './onboarding.json';
@@ -88,6 +89,7 @@ export const LEDGER_AREAS = [
   salescoach,
   socialcontent,
   contractor,
+  design,
   staff,
   publicLinks,
   onboarding,
