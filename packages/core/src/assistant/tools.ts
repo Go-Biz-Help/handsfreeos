@@ -517,7 +517,7 @@ export const assistantTools = [
   define({
     name: 'where_is',
     description:
-      'Where something is in HandsFreeOS and how to do it there, word for word as the screens say it: the whole way from the side menu, what is on the screen top to bottom, its "How to" steps, what you can change there, what the person does themselves, and what HandsFreeOS doesn’t do there. Call it before you name a tab, section or button, give steps, or say HandsFreeOS doesn’t do something. Name the places that could hold it as your instructions list them (several at once), or give their words when you don’t know which place.',
+      'Where something is in HandsFreeOS and how to do it there, word for word as the screens say it: the whole way from the side menu, what is on the screen top to bottom, its "How to" steps, what you can change there, what the person does themselves, and what HandsFreeOS doesn’t do there. Call it before you name a tab, section or button, give steps, or say HandsFreeOS doesn’t do something. Name the places that could hold it as your instructions list them (several at once), or give their words when you don’t know which place. A place with a screen of its own comes with its link in this business: write the place’s name as a link to it, so they can press it to get there.',
     input: z.object({
       places: z
         .array(text(80))

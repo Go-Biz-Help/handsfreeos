@@ -30,6 +30,21 @@ interface Entry {
   readonly also: readonly string[];
   /** Its whole line, as the instructions used to say it. */
   readonly line: string;
+  /** Its screen under /app/w/<workspaceId>, and the `?view=` it keeps, for its link (`screenLink`). */
+  readonly path?: string;
+  readonly view?: string;
+}
+
+/**
+ * A place's screen in one business, as an answer links to it: `[Calendar](/app/w/…/calendar)` opens it in the app
+ * (`answer-text.ts`), or on the phone the phone's own screen for it. None for one thing of many (an invoice, a lead,
+ * whose link its own look-up gives), nor a page outside the business's own (the agency area, the guided setup), which
+ * an answer can't link to.
+ */
+export function screenLink(workspaceId: string, path: string, view?: string): string | undefined {
+  if (path.includes('[') || path.startsWith('/app/') || path.startsWith('/onboarding'))
+    return undefined;
+  return `/app/w/${workspaceId}${path}${view ? `?view=${view}` : ''}`;
 }
 
 /** The phone app and what customers see are a place each to look up, said as the instructions used to say them. */
@@ -37,8 +52,19 @@ const PHONE_ENTRY = 'The phone app';
 const CUSTOMERS_ENTRY = 'What customers see';
 
 const ENTRIES: readonly Entry[] = [
-  ...settingsAreas().map((a) => ({ name: a.label, also: [a.area], line: settingsAreaLine(a) })),
-  ...APP_PLACES.map((p) => ({ name: p.label, also: [], line: placeLine(p) })),
+  ...settingsAreas().map((a) => ({
+    name: a.label,
+    also: [a.area],
+    line: settingsAreaLine(a),
+    path: a.path,
+  })),
+  ...APP_PLACES.map((p) => ({
+    name: p.label,
+    also: [],
+    line: placeLine(p),
+    path: p.path,
+    ...(p.view ? { view: p.view } : {}),
+  })),
   {
     name: PHONE_ENTRY,
     also: ['phone', 'phone app', 'mobile app'],
@@ -118,6 +144,11 @@ export interface WhereIsAnswer {
   readonly places: readonly string[];
   /** Names asked for that no place has, which were looked for as words instead. */
   readonly notAPlace: readonly string[];
+  /**
+   * The link to each place found that has a screen of its own, in the business asked from (`screenLink`): an answer
+   * writes the place's name as a link to it. Only when a business was given.
+   */
+  readonly links: readonly { readonly place: string; readonly link: string }[];
 }
 
 /**
@@ -127,6 +158,8 @@ export interface WhereIsAnswer {
 export function whereIs(input: {
   readonly places?: readonly string[];
   readonly words?: string;
+  /** The business asked from, for each place's link. */
+  readonly workspaceId?: string;
 }): WhereIsAnswer {
   const found: Entry[] = [];
   const notAPlace: string[] = [];
@@ -142,7 +175,14 @@ export function whereIs(input: {
     }
   }
   if (input.words) byWords(input.words).forEach(add);
-  return { places: found.map((e) => e.line), notAPlace };
+  const workspaceId = input.workspaceId;
+  const links = workspaceId
+    ? found.flatMap((e) => {
+        const link = e.path === undefined ? undefined : screenLink(workspaceId, e.path, e.view);
+        return link ? [{ place: e.name, link }] : [];
+      })
+    : [];
+  return { places: found.map((e) => e.line), notAPlace, links };
 }
 
 /** Every name `where_is` knows, as the short list gives them: for its tests and its description. */

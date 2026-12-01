@@ -1,6 +1,6 @@
 /**
  * An answer's words on the phone (core's `answerBlocks` and `answerParts`, as the web shows them): **bold**, lists,
- * and each web and email address one to press, opened outside the app.
+ * each web and email address one to press, opened outside the app, and each screen it names one to press, opened here.
  *
  * It's one Text, so all of it can be selected. Android picks any part of it where it is. iOS only copies a whole
  * Text, so there pressing and holding opens the answer in Select text: a read-only box where any part can be picked
@@ -14,12 +14,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 
+import { openAppPath } from './parts';
+
 /** One line or list item: its words, bold where marked, and its links. */
 function line(text: string, key: string): React.ReactNode[] {
   return answerParts(text).map((p, i) => {
     const k = `${key}-${i}`;
-    // A page in the app is the web's; on the phone its words show as they are.
-    if (!p.href || p.inApp)
+    if (!p.href)
       return p.bold ? (
         <Text key={k} className="font-semibold">
           {p.text}
@@ -28,6 +29,20 @@ function line(text: string, key: string): React.ReactNode[] {
         p.text
       );
     const href = p.href;
+    // A page in the app (`/app/w/…`, a screen the answer names): the phone's own screen for it, as a card's row opens
+    // it, or the web for the desk work the phone leaves to it.
+    if (p.inApp)
+      return (
+        <Text
+          key={k}
+          className={p.bold ? 'font-semibold text-accent-text' : 'font-medium text-accent-text'}
+          accessibilityRole="link"
+          onPress={() => openAppPath(href)}
+          testID="assistant-app-link"
+        >
+          {p.text}
+        </Text>
+      );
     return (
       <React.Fragment key={k}>
         <Text

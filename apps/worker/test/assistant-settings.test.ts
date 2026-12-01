@@ -177,6 +177,8 @@ describe('get_settings', () => {
   it('reads the business as it really is, and says where it is changed', async () => {
     const { result } = await readTool('get_settings', 'business', owner);
     expect(result['where']).toBe('Settings → Workspace');
+    // Its screen in this business, for the answer to write as a link that opens it (1 Dec 2026).
+    expect(result['link']).toBe(`/app/w/${workspaceId}/settings/workspace`);
     expect(JSON.stringify(result['business'])).toContain(businessName);
     expect(result['canChange']).toContain('open hours');
   });
