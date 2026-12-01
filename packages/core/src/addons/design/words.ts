@@ -4,6 +4,7 @@
  *
  * Sentence case, buttons are verbs, curly apostrophes, and nothing says what isn't built.
  */
+import { fmtMonthDay, localDayOf } from '../../calendar/when';
 import { DESIGN_LIMITS } from './doc';
 import type { PageAlign } from './layout';
 import { DESIGN_PAGES } from './pages';
@@ -348,20 +349,8 @@ export function agoWords(then: Date, now: Date, timeZone: string): string {
   if (minutes < 60) return minutes === 1 ? 'a minute ago' : `${minutes} minutes ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return hours === 1 ? 'an hour ago' : `${hours} hours ago`;
-  const day = (d: Date) =>
-    new Intl.DateTimeFormat('en-CA', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(d);
+  const day = (d: Date) => localDayOf(d.getTime(), timeZone);
   const yesterday = new Date(now.getTime() - 24 * 3_600_000);
   if (day(then) === day(yesterday)) return 'yesterday';
-  const sameYear = day(then).slice(0, 4) === day(now).slice(0, 4);
-  return `on ${new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    month: 'short',
-    day: 'numeric',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  }).format(then)}`;
+  return `on ${fmtMonthDay(day(then), Number(day(now).slice(0, 4)))}`;
 }
