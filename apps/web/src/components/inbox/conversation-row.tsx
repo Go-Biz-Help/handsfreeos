@@ -2,12 +2,13 @@
 import {
   assignedToLabel,
   conversationChips,
+  MY_DRAFT_WORDS,
   listTime,
   previewLine,
   rowName,
   type RowChip,
 } from '@hfos/core';
-import { AlarmClock, DoorOpen, Layers, Lock, Mail, MessageCircle } from 'lucide-react';
+import { AlarmClock, DoorOpen, Layers, Lock, Mail, MessageCircle, PencilLine } from 'lucide-react';
 import Link from 'next/link';
 import { StageBadge } from '@/components/crm/chips';
 import { Avatar } from '@/components/ui/avatar';
@@ -79,6 +80,7 @@ export function ConversationRow({
   timezone,
   onOpen,
   draftWaiting = false,
+  hasDraft = false,
   pick,
 }: {
   c: ConversationSummary;
@@ -90,6 +92,8 @@ export function ConversationRow({
   onOpen?: () => void;
   /** The teammate's reply waits for someone's OK. */
   draftWaiting?: boolean;
+  /** The person started a reply here and hasn't sent it (kept on this device, `lib/inbox-drafts.ts`). */
+  hasDraft?: boolean;
   /** Picking rows to delete: whether this one is ticked, and ticking it. */
   pick?: { readonly on: boolean; readonly toggle: () => void };
 }) {
@@ -144,6 +148,11 @@ export function ConversationRow({
         {previewLine(c, myUserId)}
       </p>
       <div className="mt-[7px] flex min-h-5 items-center gap-1.5">
+        {hasDraft ? (
+          <Pill icon={PencilLine} className="text-danger-text" testId="row-my-draft">
+            <span title={MY_DRAFT_WORDS.rowTitle}>{MY_DRAFT_WORDS.tag}</span>
+          </Pill>
+        ) : null}
         {chips.map((chip, i) => (
           <Chip key={i} chip={chip} />
         ))}

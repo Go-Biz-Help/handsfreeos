@@ -12,6 +12,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { Callout } from '@/components/crm/chips';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -127,11 +128,11 @@ export function AddonConnections({
   };
   const disconnect = async (c: AddonConnectionRow, back = false) => {
     if (
-      !window.confirm(
+      !(await askFirstText(
         back
           ? `Switch back to HandsFreeOS’s account? Your ${c.providerLabel} key is wiped now; what it already brought in stays.`
           : `Let ${c.providerLabel} go? Its key or sign-in is wiped now; what it already brought in stays.`,
-      )
+      ))
     )
       return;
     setBusy(`off:${c.id}`);

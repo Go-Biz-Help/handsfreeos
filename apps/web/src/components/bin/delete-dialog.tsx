@@ -4,8 +4,11 @@ import {
   binContentsTotal,
   binDeleteBox,
   binDeletedWords,
+  binRestoredWords,
+  UNDO_WORDS,
   type BinKind,
 } from '@hfos/core';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Callout } from '@/components/crm/chips';
@@ -35,41 +38,62 @@ async function preview(workspaceId: string, kind: BinKind, ids: readonly string[
   return found;
 }
 
+/** What deleting answers for each one: where it waits in the bin, so Undo can bring it back. */
+interface Binned {
+  readonly binItemId: string;
+}
+const binnedOf = (out: unknown): Binned[] =>
+  (out as { deleted?: Binned[] } | null)?.deleted?.filter((d) => !!d.binItemId) ?? [];
+
 /** One page of them into the bin, through their kind's own command. */
 async function putPage(
   workspaceId: string,
   kind: Exclude<BinKind, 'appointment'>,
   ids: string[],
-): Promise<unknown> {
+): Promise<Binned[]> {
   const api = apiBrowser();
   switch (kind) {
     case 'person':
-      return unwrap(
-        await api.POST('/v1/commands/person.delete', { body: { workspaceId, personIds: ids } }),
+      return binnedOf(
+        unwrap(
+          await api.POST('/v1/commands/person.delete', { body: { workspaceId, personIds: ids } }),
+        ),
       );
     case 'conversation':
-      return unwrap(
-        await api.POST('/v1/commands/conversation.delete', {
-          body: { workspaceId, conversationIds: ids },
-        }),
+      return binnedOf(
+        unwrap(
+          await api.POST('/v1/commands/conversation.delete', {
+            body: { workspaceId, conversationIds: ids },
+          }),
+        ),
       );
     case 'lead':
-      return unwrap(
-        await api.POST('/v1/commands/lead.delete', { body: { workspaceId, leadIds: ids } }),
+      return binnedOf(
+        unwrap(await api.POST('/v1/commands/lead.delete', { body: { workspaceId, leadIds: ids } })),
       );
     case 'company':
-      return unwrap(
-        await api.POST('/v1/commands/company.delete', { body: { workspaceId, companyIds: ids } }),
+      return binnedOf(
+        unwrap(
+          await api.POST('/v1/commands/company.delete', {
+            body: { workspaceId, companyIds: ids },
+          }),
+        ),
       );
     case 'custom_record':
-      return unwrap(
-        await api.POST('/v1/commands/custom_record.delete', {
-          body: { workspaceId, customRecordIds: ids },
-        }),
+      return binnedOf(
+        unwrap(
+          await api.POST('/v1/commands/custom_record.delete', {
+            body: { workspaceId, customRecordIds: ids },
+          }),
+        ),
       );
     case 'invoice':
-      return unwrap(
-        await api.POST('/v1/commands/invoice.delete', { body: { workspaceId, invoiceIds: ids } }),
+      return binnedOf(
+        unwrap(
+          await api.POST('/v1/commands/invoice.delete', {
+            body: { workspaceId, invoiceIds: ids },
+          }),
+        ),
       );
   }
 }
@@ -79,17 +103,48 @@ async function putInBin(
   kind: BinKind,
   ids: readonly string[],
   tell: boolean,
-): Promise<void> {
+): Promise<Binned[]> {
+  const binned: Binned[] = [];
   if (kind === 'appointment') {
     for (const appointmentId of ids)
-      unwrap(
-        await apiBrowser().POST('/v1/commands/appointment.delete', {
-          body: { workspaceId, appointmentId, notify: tell },
+      binned.push(
+        ...binnedOf(
+          unwrap(
+            await apiBrowser().POST('/v1/commands/appointment.delete', {
+              body: { workspaceId, appointmentId, notify: tell },
+            }),
+          ),
+        ),
+      );
+    return binned;
+  }
+  for (const part of pages(ids)) binned.push(...(await putPage(workspaceId, kind, part)));
+  return binned;
+}
+
+/**
+ * Undo, from the note that says they were deleted (1 Dec 2026): each comes back out of the bin as it was, and the page
+ * hears which, to show them again.
+ */
+async function bringBack(
+  workspaceId: string,
+  binned: readonly Binned[],
+  onRestored?: () => void,
+): Promise<void> {
+  try {
+    let last: { kind: BinKind; name: string; joined: number } | null = null;
+    for (const b of binned)
+      last = unwrap(
+        await apiBrowser().POST('/v1/commands/bin.restore', {
+          body: { workspaceId, binItemId: b.binItemId },
         }),
       );
-    return;
+    if (binned.length === 1 && last) toast.success(binRestoredWords(last));
+    else toast.success(UNDO_WORDS.restoredMany(binned.length));
+    onRestored?.();
+  } catch (e) {
+    toast.error(errorMessage(e));
   }
-  for (const part of pages(ids)) await putPage(workspaceId, kind, part);
 }
 
 /**
@@ -107,6 +162,7 @@ export function DeleteDialog({
   onOpenChange,
   onDeleted,
   tellLabel = null,
+  onRestored,
 }: {
   workspaceId: string;
   kind: BinKind;
@@ -119,7 +175,10 @@ export function DeleteDialog({
   onDeleted: (ids: string[]) => void;
   /** A booking: the tick box's words for telling its customers (calendar/cancel-dialog.tsx's `tellLabelOf`). */
   tellLabel?: string | null;
+  /** Undo brought them back: the page shows them again. Left out, the page is drawn again from the server. */
+  onRestored?: () => void;
 }) {
+  const router = useRouter();
   const [items, setItems] = useState<BinPreviewItem[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -155,7 +214,7 @@ export function DeleteDialog({
     try {
       const done = going.map((i) => i.id);
       const told = upcoming && tell && !!tellLabel;
-      await putInBin(workspaceId, kind, done, told);
+      const binned = await putInBin(workspaceId, kind, done, told);
       toast.success(
         told
           ? BIN_WORDS.cancelledTold
@@ -163,6 +222,17 @@ export function DeleteDialog({
               kind,
               going.map((i) => i.name ?? ''),
             ),
+        // Undo brings them straight back, unless the customer was already told their visit is off.
+        told || binned.length === 0
+          ? undefined
+          : {
+              duration: 8000,
+              action: {
+                label: UNDO_WORDS.undo,
+                onClick: () =>
+                  void bringBack(workspaceId, binned, onRestored ?? (() => router.refresh())),
+              },
+            },
       );
       onOpenChange(false);
       onDeleted(done);

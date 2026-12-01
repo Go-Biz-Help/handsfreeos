@@ -3,6 +3,7 @@ import {
   BIN_WORDS,
   boxLabel,
   can,
+  composerDraftKey,
   CONVERSATION_STATUSES,
   INBOX_BOXES,
   INBOX_SHOW_NOTES,
@@ -27,6 +28,7 @@ import {
   type ReactNode,
 } from 'react';
 import { DeleteDialog } from '@/components/bin/delete-dialog';
+import { useWorkspaceShell } from '@/components/shell/workspace-shell';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
@@ -38,6 +40,7 @@ import {
 } from '@/lib/ai-team/use-inbox';
 import type { ConversationStatus, ConversationSummary } from '@/lib/api/types';
 import { useConversationFocus } from '@/lib/conversation-focus';
+import { useDraftScopes } from '@/lib/inbox-drafts';
 import { useUnread } from '@/lib/realtime/unread-provider';
 import { cn } from '@/lib/utils';
 import { TeammateBoxes } from './ai-bits';
@@ -96,6 +99,8 @@ export function InboxShell({
   const router = useRouter();
   const params = useSearchParams();
   const base = `/app/w/${workspaceId}/inbox`;
+  // Replies the person started and hasn't sent: a Draft tag on their rows.
+  const draftScopes = useDraftScopes(useWorkspaceShell().userId, workspaceId);
   const selectedId = pathname.startsWith(`${base}/`)
     ? (pathname.slice(base.length + 1).split('/')[0] ?? null)
     : null;
@@ -439,6 +444,9 @@ export function InboxShell({
                   timezone={timezone}
                   onOpen={() => list.patch(c.id, { unreadCount: 0 })}
                   draftWaiting={withDrafts.has(c.id)}
+                  hasDraft={
+                    c.id !== selectedId && draftScopes.has(composerDraftKey.conversation(c.id))
+                  }
                   pick={picking ? { on: ticked.has(c.id), toggle: () => tick(c.id) } : undefined}
                 />
               ))

@@ -238,8 +238,9 @@ test('Call campaign: written consent only, the opening line, approve', async ({ 
   await opening.blur();
   await expect(page.getByTestId('campaign-call')).toContainText('Edited');
 
-  page.once('dialog', (d) => void d.accept());
   await page.getByTestId('campaign-approve').click();
+  // The app's own Are you sure? box (components/ui/ask-first.tsx).
+  await page.getByTestId('ask-first-yes').click();
   // The teammate here doesn't take calls, so it stops and says why.
   await expect(view).toHaveAttribute('data-status', 'paused', { timeout: 60_000 });
   await expect(page.getByTestId('campaign-paused-reason')).toContainText(

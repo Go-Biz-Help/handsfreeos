@@ -4,6 +4,7 @@ import { Check, Info, Lock, Plus, Shield, Sparkles, Trash2, Users } from 'lucide
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { ChannelIcon } from '@/components/inbox/bits';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -1119,7 +1120,7 @@ function LeftBehind({
   async function reassign(kind: 'team' | 'person' | 'remove') {
     if (
       kind === 'remove' &&
-      !window.confirm(`Remove ${a.address} and the mail on it? It can’t be brought back.`)
+      !(await askFirstText(`Remove ${a.address} and the mail on it? It can’t be brought back.`))
     )
       return;
     const name = others.find((p) => p.userId === to)?.name ?? '';

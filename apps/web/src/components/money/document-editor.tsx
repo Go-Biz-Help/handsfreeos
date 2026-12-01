@@ -29,6 +29,7 @@ import { Card } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { ApiError, apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { PaymentConnectionRow, ProductRow } from '@/lib/api/types';
 import { cn } from '@/lib/utils';
@@ -335,6 +336,7 @@ export function DocumentEditor(props: DocumentEditorProps) {
 
   return (
     <>
+      <LeaveGuard dirty={dirty} />
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">

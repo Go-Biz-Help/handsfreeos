@@ -13,6 +13,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -192,7 +193,7 @@ function ResourceDialog({
   }
 
   async function archive() {
-    if (!resource || !confirm(`Archive ${resource.name}?`)) return;
+    if (!resource || !(await askFirstText(`Archive ${resource.name}?`))) return;
     try {
       const out = unwrap(
         await apiBrowser().POST('/v1/commands/resource.archive', {

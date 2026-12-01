@@ -36,6 +36,7 @@ import { SetupPage } from '@/components/onboarding-setup/frame';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { ApiError, errorMessage } from '@/lib/api/errors';
 import type { MainOfferGet, MainOfferTry } from '@/lib/api/types';
 import {
@@ -172,6 +173,8 @@ export function OfferBuilder({
   const partsRef = useRef(start);
   const revisionRef = useRef(offer.revision);
   const dirtyRef = useRef(false);
+  // The same, for drawing: Leave without saving? asks while it's on.
+  const [unsaved, setUnsaved] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   // The owner's direction as typed, and as kept; the notes and kept parts start from the latest try's.
   const [direction, setDirection] = useState(offer.direction ?? '');
@@ -198,6 +201,7 @@ export function OfferBuilder({
     const next = change(partsRef.current);
     partsRef.current = next;
     dirtyRef.current = true;
+    setUnsaved(true);
     setParts(next);
     // A score is for the draft it read; any change makes it the old one's.
     setScore(null);
@@ -211,6 +215,7 @@ export function OfferBuilder({
       const out = await saveOfferDraft(workspaceId, revisionRef.current, cleaned(partsRef.current));
       revisionRef.current = out.revision;
       dirtyRef.current = false;
+      setUnsaved(false);
       setSavedAt(new Date().toISOString());
       return out.revision;
     } catch (e) {
@@ -340,6 +345,7 @@ export function OfferBuilder({
         next = { ...next, line: current.parts.line, inAFewWords: current.parts.inAFewWords };
       partsRef.current = next;
       dirtyRef.current = false;
+      setUnsaved(false);
       revisionRef.current = out.revision;
       setParts(next);
       setSavedAt(new Date().toISOString());
@@ -481,6 +487,7 @@ export function OfferBuilder({
 
   return (
     <div className="fixed inset-0 z-40 overflow-y-auto bg-bg" data-testid="offer-builder">
+      <LeaveGuard dirty={unsaved} />
       <SetupPage
         business={{ name: businessName, home: settingsHref }}
         email={email}

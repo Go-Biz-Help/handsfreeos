@@ -6,6 +6,7 @@ import {
   BIN_WORDS,
   can,
   closedBanner,
+  composerDraftKey,
   CONVERSATION_ACTIONS,
   CONVERSATION_DONE,
   customerFirstName,
@@ -600,6 +601,7 @@ export function ConversationView({
       variant={phone ? 'phone' : 'desktop'}
       roomy={!!focus}
       typedRef={typed}
+      draftScope={composerDraftKey.conversation(c.id)}
       initialMode={handedDraft?.mode}
       onPending={t.addPending}
       onSettled={t.settlePending}

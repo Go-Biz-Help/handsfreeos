@@ -29,6 +29,7 @@ import {
   X,
 } from '@/components/icons';
 import { ConversationRow } from '@/components/inbox/conversation-row';
+import { usePhoneDraftIds } from '@/inbox/drafts';
 import { NewMessageSheet } from '@/components/inbox/new-message-sheet';
 import { ShowPicker } from '@/components/inbox/show-picker';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
@@ -105,6 +106,8 @@ export default function Inbox() {
     setStatus(next.status);
   };
 
+  // Replies started and not sent (1 Dec 2026): a Draft tag on their rows.
+  const myDrafts = usePhoneDraftIds(me.user.id, business.id);
   const renderItem = React.useCallback(
     ({ item }: { item: InboxItem }) => (
       <ConversationRow
@@ -113,11 +116,12 @@ export default function Inbox() {
         waitThreshold={counts.waitingThresholdMinutes}
         timeZone={timeZone}
         draftWaiting={item.draftWaiting}
+        hasDraft={myDrafts.has(item.conversation.id)}
         now={now}
         onPress={open}
       />
     ),
-    [me.user.id, counts.waitingThresholdMinutes, timeZone, now, open],
+    [me.user.id, counts.waitingThresholdMinutes, timeZone, now, open, myDrafts],
   );
 
   return (

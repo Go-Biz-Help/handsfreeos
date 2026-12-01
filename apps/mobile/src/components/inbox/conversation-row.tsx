@@ -4,6 +4,7 @@ import {
   conversationChips,
   isSocialChannel,
   listTime,
+  MY_DRAFT_WORDS,
   previewLine,
   rowName,
   unreadLabel,
@@ -21,6 +22,7 @@ import {
   Lock,
   Mail,
   MessageCircle,
+  PencilLine,
   Phone,
   Sparkles,
   UserRound,
@@ -134,6 +136,7 @@ export const ConversationRow = React.memo(function ConversationRow({
   waitThreshold,
   timeZone,
   draftWaiting,
+  hasDraft = false,
   now,
   onPress,
 }: {
@@ -142,6 +145,8 @@ export const ConversationRow = React.memo(function ConversationRow({
   waitThreshold: number;
   timeZone: string;
   draftWaiting: boolean;
+  /** A reply was started here and not sent (kept while the app is open, `inbox/drafts.ts`). */
+  hasDraft?: boolean;
   now: number;
   onPress: (id: string) => void;
 }) {
@@ -212,8 +217,17 @@ export const ConversationRow = React.memo(function ConversationRow({
         >
           {previewLine(c, myUserId)}
         </Text>
-        {chips.some((chip) => chip.kind !== 'stage') || c.assignee || unread ? (
+        {hasDraft || chips.some((chip) => chip.kind !== 'stage') || c.assignee || unread ? (
           <View className="mt-[7px] min-h-[22px] flex-row flex-wrap items-center gap-1.5">
+            {hasDraft ? (
+              <View
+                className="h-[22px] flex-row items-center gap-1 rounded-[6px] bg-card-2 px-1.5"
+                testID="row-my-draft"
+              >
+                <Icon as={PencilLine} className="size-3 text-danger-text" strokeWidth={1.75} />
+                <Text className="text-xs font-medium text-danger-text">{MY_DRAFT_WORDS.tag}</Text>
+              </View>
+            ) : null}
             {chips.map((chip, i) => (
               <RowChipView key={`${chip.kind}-${i}`} chip={chip} />
             ))}

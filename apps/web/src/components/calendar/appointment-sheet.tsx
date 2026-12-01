@@ -30,6 +30,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { DeleteDialog } from '@/components/bin/delete-dialog';
 import { MessageSheet } from '@/components/inbox/message-sheet';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -394,7 +395,7 @@ export function AppointmentSheet({
    */
   async function removeWaiting(w: Waiting) {
     const first = firstName(w.fullName);
-    if (!confirm(`Take ${first} off the waitlist?`)) return;
+    if (!(await askFirstText(`Take ${first} off the waitlist?`))) return;
     setBusy(`waitlist:${w.id}`);
     try {
       unwrap(

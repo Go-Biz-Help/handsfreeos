@@ -4,6 +4,7 @@ import { Plus, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -246,7 +247,10 @@ function ServiceEditor({
   }
 
   async function archive() {
-    if (!f.id || !confirm(`Archive ${f.name}? Calendars offering it will show something to fix.`))
+    if (
+      !f.id ||
+      !(await askFirstText(`Archive ${f.name}? Calendars offering it will show something to fix.`))
+    )
       return;
     try {
       const out = unwrap(

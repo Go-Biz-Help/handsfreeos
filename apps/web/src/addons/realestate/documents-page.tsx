@@ -18,6 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { uploadFile } from '@/components/files/upload-zone';
 import { PageHeader } from '@/components/shell/page-header';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -297,10 +298,10 @@ export function DocumentsPage({
                           size="sm"
                           variant="secondary"
                           loading={busy === `sign-${d.documentId}`}
-                          onClick={() =>
-                            confirm(
+                          onClick={async () =>
+                            (await askFirstText(
                               `Mark “${d.title}” signed? It’s then kept for good: nobody can delete or rename it.`,
-                            ) &&
+                            )) &&
                             void run(
                               `sign-${d.documentId}`,
                               'mark_signed',

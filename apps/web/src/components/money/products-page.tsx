@@ -33,6 +33,7 @@ import {
   stockDraftReady,
   type StockDraft,
 } from '@/components/money/product-stock-editor';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -447,9 +448,9 @@ function ProductEditor({
     if (!f.id) return;
     if (
       archived &&
-      !confirm(
+      !(await askFirstText(
         `Archive ${f.name}? It stays on every document it’s already on, and stops showing in the picker.`,
-      )
+      ))
     )
       return;
     setBusy(true);

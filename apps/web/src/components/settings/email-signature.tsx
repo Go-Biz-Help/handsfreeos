@@ -23,6 +23,7 @@ import { FieldError, Hint } from '@/components/ui/field';
 import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 
@@ -243,6 +244,7 @@ export function EmailSignatureCard({
 
   return (
     <div className={cn('flex flex-col gap-5', className)} data-testid="email-signature">
+      <LeaveGuard dirty={dirty} />
       <div>
         <h2 className="text-lg font-semibold tracking-tight">{W.title}</h2>
         <p className="mt-1 text-[13px] text-text-2">{account ? W.accountAbout : W.about}</p>
@@ -385,6 +387,7 @@ export function TeamSignature({
 
   return (
     <div className="flex flex-col gap-4" data-testid={`${testIdPrefix}`}>
+      <LeaveGuard dirty={dirty} />
       <div>
         <h3 className="text-[14.5px] font-semibold">{W.teamTitle(address)}</h3>
         <p className="mt-0.5 text-[13px] text-text-2">{W.teamAbout(address)}</p>

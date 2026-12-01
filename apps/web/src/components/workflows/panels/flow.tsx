@@ -18,6 +18,7 @@ import {
   type WaitUntil,
 } from '@hfos/core';
 import { Minus, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input, Select } from '@/components/ui/input';
@@ -305,10 +306,12 @@ export function BranchPanel({ step }: { step: BranchStep }) {
       group: `cond-${branchId}`,
       quiet: true,
     });
-  const removePath = (branchId: string, name: string, steps: number) => {
+  const removePath = async (branchId: string, name: string, steps: number) => {
     if (
       steps &&
-      !confirm(`Remove the path “${name}” and its ${steps} ${steps === 1 ? 'step' : 'steps'}?`)
+      !(await askFirstText(
+        `Remove the path “${name}” and its ${steps} ${steps === 1 ? 'step' : 'steps'}?`,
+      ))
     )
       return;
     apply([{ op: 'delete_branch', stepId: step.id, branchId }], `Remove the path “${name}”`);

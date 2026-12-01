@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -65,9 +66,9 @@ export function TerritoriesPage({
   }
   async function remove(t: TerritoryItem) {
     if (
-      !confirm(
+      !(await askFirstText(
         `Delete ${t.name}? Calendars that route by service area stop sending visits there to its people.`,
-      )
+      ))
     )
       return;
     try {

@@ -32,6 +32,7 @@ import {
   textFromLine,
   textNote as textNoteWords,
   type ComposerNote,
+  type ComposerDraft,
   type RichDraft,
   VIDEO_LINK_WORDS,
 } from '@hfos/core';
@@ -76,8 +77,10 @@ import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { apiBrowser, ApiError, errorMessage, unwrap } from '@/lib/api/client';
 import type { ConversationGet, EmailComposeOptions, PhoneSetupStatus } from '@/lib/api/types';
 import { formatDate } from '@/lib/format';
+import { readDraft, writeDraft } from '@/lib/inbox-drafts';
 import { useLiveVersion } from '@/lib/realtime/live-provider';
 import { cn } from '@/lib/utils';
+import { useWorkspaceShell } from '@/components/shell/workspace-shell';
 import { AttachmentChip } from './attachment-chip';
 import { ChannelIcon, QuietStrip, SegmentCounter, Words } from './bits';
 import type { PendingText } from './hooks';
@@ -295,6 +298,7 @@ export function Composer({
   initialText,
   initialSubject,
   initialMode,
+  draftScope = null,
 }: {
   target: ComposerTarget;
   variant: 'desktop' | 'phone' | 'sheet';
@@ -314,6 +318,11 @@ export function Composer({
   initialSubject?: string;
   /** Text or email to start on, when the draft was written as the other one; only where the switch is offered. */
   initialMode?: 'sms' | 'email';
+  /**
+   * Where what's typed is kept on this device until it's sent (`composerDraftKey`): coming back to the conversation
+   * finds the reply as it was left. Left out, nothing is kept.
+   */
+  draftScope?: string | null;
 }) {
   const channel: Mode = target.channel ?? 'sms';
   const [mode, setMode] = useState<Mode>(() =>
@@ -342,6 +351,50 @@ export function Composer({
   const previews = useRef(new Set<string>());
   const ccId = useId();
   const email = mode === 'email';
+
+  // A half-written reply (1 Dec 2026): kept on this device as it's typed, and found again when the person comes back.
+  // The first pass reads what was kept (unless the box was handed a draft of its own); later ones keep what's typed,
+  // a moment after the typing stops, and at once when the box goes away (another conversation picked).
+  const { userId } = useWorkspaceShell();
+  const draftRead = useRef(false);
+  const unsaved = useRef<Omit<ComposerDraft, 'at'> | null>(null);
+  useEffect(() => {
+    if (!draftScope) return;
+    if (!draftRead.current) {
+      draftRead.current = true;
+      if (initialText !== undefined) return;
+      const kept = readDraft(userId, target.workspaceId, draftScope);
+      if (!kept) return;
+      setText(kept.text);
+      if (kept.subject !== undefined) setSubject(kept.subject);
+      if (kept.cc) {
+        setCc(kept.cc);
+        setCcOpen(true);
+      }
+      if (kept.mode) setMode(startMode(channel, kept.mode, variant === 'desktop', target));
+      return;
+    }
+    const now: Omit<ComposerDraft, 'at'> = {
+      text,
+      ...(subject !== null ? { subject } : {}),
+      ...(cc ? { cc } : {}),
+      ...((mode === 'sms' || mode === 'email') && mode !== channel ? { mode } : {}),
+    };
+    unsaved.current = now;
+    const timer = setTimeout(() => {
+      writeDraft(userId, target.workspaceId, draftScope, now);
+      unsaved.current = null;
+    }, 400);
+    return () => clearTimeout(timer);
+    // Only what's typed moves it; the rest is read when it runs.
+  }, [text, subject, cc, mode, draftScope]);
+  useEffect(
+    () => () => {
+      if (draftScope && unsaved.current)
+        writeDraft(userId, target.workspaceId, draftScope, unsaved.current);
+    },
+    [draftScope, userId, target.workspaceId],
+  );
   // A reply that stays where it was written: a website chat, or a client's portal.
   const chat = mode === 'chat' || mode === 'portal';
   const portal = mode === 'portal';

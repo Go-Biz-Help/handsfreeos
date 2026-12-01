@@ -51,6 +51,7 @@ import { FieldError, Hint, Label } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { apiBrowser, ApiError, errorMessage, unwrap } from '@/lib/api/client';
 import { fieldErrors } from '@/lib/api/field-errors';
 import type { ChatWidget, ChatWidgetUpdateBody } from '@/lib/api/types';
@@ -992,6 +993,7 @@ function LookForm({
 
   return (
     <form onSubmit={save} className="flex min-w-0 flex-col gap-5" data-testid="chat-look-form">
+      <LeaveGuard dirty={dirty} />
       <Card className="p-6" {...settingAttrs('website_chat.look')}>
         <CardTitle sub="Its name, words and colours. The window matches your visitor’s light or dark setting.">
           Look

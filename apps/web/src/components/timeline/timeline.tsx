@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { TIMELINE_WORDS } from '@hfos/core';
 import { VoicemailPlayer } from '@/components/calls/voicemail-player';
 import { AttachmentChip } from '@/components/inbox/attachment-chip';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { PhoneCallNotes } from '@/components/calls/call-notes';
@@ -84,7 +85,7 @@ export function Timeline({
     }
   }
   async function remove(entry: TimelineEntry) {
-    if (!confirm(TIMELINE_WORDS.deleteConfirm)) return;
+    if (!(await askFirstText(TIMELINE_WORDS.deleteConfirm))) return;
     try {
       unwrap(
         await apiBrowser().POST('/v1/commands/activity.delete', {
