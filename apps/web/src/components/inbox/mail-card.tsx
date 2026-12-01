@@ -13,15 +13,21 @@ import { cn } from '@/lib/utils';
 import { AttachmentChip } from './attachment-chip';
 import { MailBody } from './mail-body';
 
+/** An email's width beside the list, and with the conversation full screen or in its own window. */
+const MAIL_NARROW = 'w-[520px] max-w-full max-md:w-full';
+const MAIL_WIDE = 'w-[760px] max-w-full max-md:w-full';
+
 /**
  * An email in the conversation: subject, who and from which address, the body (received HTML in a sandboxed
- * frame), attachments, and where an email we sent is. `compact` is the record page's sheet.
+ * frame), attachments, and where an email we sent is. `compact` is the record page's sheet; `wide` is a conversation
+ * full screen or in a window of its own, where there's room for an email as it was laid out.
  */
 export function MailCard({
   item,
   time,
   customerName,
   compact,
+  wide,
   onRetry,
 }: {
   item: ThreadItem;
@@ -29,6 +35,7 @@ export function MailCard({
   /** The customer's full name, for what they sent. */
   customerName: string | null;
   compact?: boolean;
+  wide?: boolean;
   onRetry?: (messageId: string) => void;
 }) {
   const out = item.direction === 'outbound';
@@ -60,7 +67,7 @@ export function MailCard({
       <article
         className={cn(
           'flex flex-col gap-2 rounded-dialog border bg-card px-4 py-3.5',
-          compact ? 'w-full' : 'w-[520px] max-w-full max-md:w-full',
+          compact ? 'w-full' : wide ? MAIL_WIDE : MAIL_NARROW,
           bad
             ? 'border-danger-soft'
             : out
@@ -155,11 +162,13 @@ export function PendingMailCard({
   from,
   body,
   compact,
+  wide,
 }: {
   subject: string;
   from: string;
   body: string;
   compact?: boolean;
+  wide?: boolean;
 }) {
   return (
     <div
@@ -172,7 +181,7 @@ export function PendingMailCard({
       <article
         className={cn(
           'flex flex-col gap-2 rounded-dialog border border-[color-mix(in_oklab,var(--accent)_35%,var(--border))] bg-card px-4 py-3.5',
-          compact ? 'w-full' : 'w-[520px] max-w-full max-md:w-full',
+          compact ? 'w-full' : wide ? MAIL_WIDE : MAIL_NARROW,
         )}
       >
         <header className="flex items-start justify-between gap-3">

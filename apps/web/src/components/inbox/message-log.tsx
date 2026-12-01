@@ -59,6 +59,7 @@ export function MessageLog({
   onRetry,
   onCancelScheduled,
   compact,
+  wide,
   tail,
   timeZone,
   aiFeedback,
@@ -83,6 +84,8 @@ export function MessageLog({
   onRetry?: (messageId: string) => void;
   /** The record page's message sheet: tighter padding, day in the time. */
   compact?: boolean;
+  /** Full screen or a window of its own: emails show wider, so a newsletter reads as it was laid out. */
+  wide?: boolean;
   /** The business's time zone: a held text says when it goes on the business's clock, as quiet hours end. */
   timeZone: string;
 }) {
@@ -131,6 +134,7 @@ export function MessageLog({
               customerName={customerName}
               customerFirstName={customerFirstName}
               compact={compact}
+              wide={wide}
               onRetry={onRetry}
               onCancelScheduled={onCancelScheduled}
               timeZone={timeZone}
@@ -147,6 +151,7 @@ export function MessageLog({
                 from={p.from ?? ''}
                 body={p.body}
                 compact={compact}
+                wide={wide}
               />
             ) : (
               <div className="mt-2 flex max-w-[84%] flex-col items-end gap-[3px] self-end md:max-w-[76%]">
@@ -174,6 +179,7 @@ function ThreadEntry({
   customerName,
   customerFirstName,
   compact,
+  wide,
   onRetry,
   onCancelScheduled,
   timeZone,
@@ -185,6 +191,7 @@ function ThreadEntry({
   customerName: string | null;
   customerFirstName: string | null;
   compact?: boolean;
+  wide?: boolean;
   onRetry?: (messageId: string) => void;
   onCancelScheduled?: (messageId: string) => void;
   timeZone: string;
@@ -208,6 +215,7 @@ function ThreadEntry({
           time={time}
           customerName={customerName}
           compact={compact}
+          wide={wide}
           onRetry={onRetry}
         />
       ) : (
