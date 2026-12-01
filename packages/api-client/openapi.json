@@ -43130,6 +43130,10 @@
                                   "type": "string",
                                   "maxLength": 200
                                 },
+                                "alt": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                },
                                 "link": {
                                   "default": "",
                                   "anyOf": [
@@ -43475,6 +43479,10 @@
                                                 },
                                                 "words": {
                                                   "default": "",
+                                                  "type": "string",
+                                                  "maxLength": 200
+                                                },
+                                                "alt": {
                                                   "type": "string",
                                                   "maxLength": 200
                                                 },
@@ -221119,6 +221127,10 @@
                                                 "type": "string",
                                                 "maxLength": 200
                                               },
+                                              "alt": {
+                                                "type": "string",
+                                                "maxLength": 200
+                                              },
                                               "link": {
                                                 "default": "",
                                                 "anyOf": [
@@ -221477,6 +221489,10 @@
                                                               },
                                                               "words": {
                                                                 "default": "",
+                                                                "type": "string",
+                                                                "maxLength": 200
+                                                              },
+                                                              "alt": {
                                                                 "type": "string",
                                                                 "maxLength": 200
                                                               },

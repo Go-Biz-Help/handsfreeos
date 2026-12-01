@@ -288,7 +288,7 @@ describe('a block’s own look', () => {
     expect(html).toContain('<p style="margin:0 0 12px">Plain as ever.</p>');
   });
 
-  it('keeps a button’s own colour, its words whichever of white or near-black reads', () => {
+  it('keeps a button’s own colour, its words white unless white won’t read on it', () => {
     const html = draw([
       { id: 'b1', kind: 'words', text: 'Hi', align: 'left' },
       {
@@ -307,8 +307,19 @@ describe('a block’s own look', () => {
         align: 'left',
         look: 'filled',
       },
+      {
+        id: 'b4',
+        kind: 'button',
+        label: 'Book now',
+        url: 'https://a.example/book',
+        align: 'left',
+        color: '#e2572b',
+        look: 'filled',
+      },
     ]);
+    // Near-black words on a pale button; white on one white reads on, as a designed orange button has.
     expect(html).toMatch(/background:#fde047" bgcolor="#fde047">.*color:#191d25[^>]*>Book</);
+    expect(html).toMatch(/bgcolor="#e2572b"><a [^>]*color:#ffffff[^>]*>Book now</);
     // Its own look beats the rule that only the first button is filled.
     expect(html).toMatch(/bgcolor="#[0-9a-f]{6}"><a [^>]*color:#ffffff[^>]*>Call</);
   });
@@ -413,12 +424,16 @@ describe('a block’s own look', () => {
         width: 140,
         align: 'left',
         words: '',
+        alt: 'Free drain check',
         link: '',
       },
       { id: 'b4', kind: 'line', color: '#c2410c' },
     ]);
     expect(html).toContain('height:56px');
     expect(html).toContain('width="140" height="70"');
+    // Words read out for it, never shown again under it.
+    expect(html).toContain('alt="Free drain check"');
+    expect(html.match(/Free drain check/g)).toHaveLength(1);
     expect(html).toContain('border-top:1px solid #c2410c');
   });
 });

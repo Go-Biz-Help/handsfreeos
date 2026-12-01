@@ -133,6 +133,8 @@ const PictureBlock = z.object({
   align: align.default('center'),
   /** The line under it, also read out to people who can't see it; blank for none. */
   words: z.string().trim().max(200).default(''),
+  /** What's read out for it in place of the line under it, for a picture whose words are in the picture itself. */
+  alt: z.string().trim().max(200).optional(),
   /** What it opens when pressed; blank for nothing. */
   link: z.union([link, z.literal('')]).default(''),
 });
@@ -266,7 +268,7 @@ export function emailBlocksText(blocks: readonly EmailBlock[]): string {
     if (b.kind === 'words') parts.push(b.text);
     else if (b.kind === 'button') parts.push(`${b.label}: ${b.url}`);
     else if (b.kind === 'picture') {
-      const lines = [b.words, b.link].filter(Boolean);
+      const lines = [b.words || b.alt, b.link].filter(Boolean);
       if (lines.length) parts.push(lines.join('\n'));
     } else if (b.kind === 'line') parts.push(LINE_TEXT);
   }

@@ -151,6 +151,12 @@ const WHITE = '#ffffff';
 const inkOn = (bg: string): string =>
   contrastRatio(bg, INK) >= contrastRatio(bg, WHITE) ? INK : WHITE;
 
+/**
+ * A button's words: white, as buttons in the business's colour always are, unless the button is too pale for white to
+ * read (3 to 1, the measure for bold words), then near-black.
+ */
+const buttonInkOn = (bg: string): string => (contrastRatio(bg, WHITE) >= 3 ? WHITE : INK);
+
 /** Where a block without a band sits: the card, its links in the business's colour. */
 const onCard = (color: string): Place => ({ ink: INK, link: color, muted: MUTED, rule: RULE });
 
@@ -188,13 +194,13 @@ function buttonHtml(
   const radius = BUTTON_RADIUS[d.corners ?? 'slight'];
   const first = d.buttons++ === 0;
   const filled = own?.look ? own.look === 'filled' : first;
-  // A colour of its own is kept as picked, its words whichever of white or near-black reads on it.
+  // A colour of its own is kept as picked, its words white unless white won't read on it.
   const color = own?.color ?? d.color;
   const margin = align === 'center' ? '0 auto' : align === 'right' ? '0 0 0 auto' : '0';
   const cell = filled
     ? `border-radius:${radius};background:${color}" bgcolor="${color}`
     : `border-radius:${radius};border:2px solid ${color}`;
-  const words = filled ? (own?.color ? inkOn(own.color) : '#ffffff') : color;
+  const words = filled ? (own?.color ? buttonInkOn(own.color) : WHITE) : color;
   return (
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="${align}" style="margin:${margin};border-collapse:separate">` +
     `<tr><td style="${cell}"><a href="${esc(url)}" style="display:inline-block;padding:${filled ? '12px 22px' : '10px 20px'};` +
@@ -293,7 +299,7 @@ function columnsHtml(
   const inner = col - COLUMN_GAP;
   const pad = COLUMN_GAP / 2;
   let out =
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 4px"><tr><td style="font-size:0;line-height:0;text-align:center">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 4px"><tr><td style="font-size:0;line-height:0;text-align:left">' +
     `<!--[if mso]><table role="presentation" width="${col * n}" cellpadding="0" cellspacing="0" border="0"><tr><![endif]-->`;
   for (const cell of b.cells) {
     out +=
@@ -337,7 +343,7 @@ function blockHtml(
       const h = Math.max(1, Math.round((w * b.picture.height) / b.picture.width));
       const radius = PICTURE_RADIUS[d.corners ?? 'slight'];
       const img =
-        `<img src="${esc(draw.pictureUrl(b.picture.path))}" alt="${esc(b.words)}" width="${w}" height="${h}" ` +
+        `<img src="${esc(draw.pictureUrl(b.picture.path))}" alt="${esc(b.alt || b.words)}" width="${w}" height="${h}" ` +
         `style="display:inline-block;width:${w}px;max-width:100%;height:auto;border:0;border-radius:${radius}">`;
       const align = ITEM_ALIGNS.includes(b.align) ? b.align : 'center';
       return (

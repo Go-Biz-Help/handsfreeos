@@ -212,7 +212,8 @@ describe('Make it an email', () => {
       kind: 'picture',
       picture: { slice: 's1' },
       width: 600,
-      words: 'Meet the crew',
+      words: '',
+      alt: 'Meet the crew',
     });
   });
 

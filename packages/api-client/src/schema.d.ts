@@ -35123,6 +35123,7 @@ export interface operations {
                          * @enum {string}
                          */
                         align?: "left" | "center" | "right";
+                        alt?: string;
                         background?: string | null;
                         id: string;
                         /** @enum {string} */
@@ -35198,6 +35199,7 @@ export interface operations {
                                  * @enum {string}
                                  */
                                 align?: "left" | "center" | "right";
+                                alt?: string;
                                 id: string;
                                 /** @enum {string} */
                                 kind: "picture";
@@ -83649,6 +83651,7 @@ export interface operations {
                                      * @enum {string}
                                      */
                                     align: "left" | "center" | "right";
+                                    alt?: string;
                                     background?: string | null;
                                     id: string;
                                     /** @enum {string} */
@@ -83724,6 +83727,7 @@ export interface operations {
                                              * @enum {string}
                                              */
                                             align: "left" | "center" | "right";
+                                            alt?: string;
                                             id: string;
                                             /** @enum {string} */
                                             kind: "picture";

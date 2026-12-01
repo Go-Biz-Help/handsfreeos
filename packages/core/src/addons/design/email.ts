@@ -226,7 +226,9 @@ export function emailFromDesign(input: {
       size: 'full',
       width: Math.max(16, Math.min(EMAIL_FROM_DESIGN_WIDTH, px(kept.width))),
       align: 'center',
-      words: words.slice(0, 200),
+      // Its words are in the picture already: read out, not said again under it.
+      words: '',
+      ...(words.trim() ? { alt: words.trim().slice(0, 200) } : {}),
       link: '',
     };
   };

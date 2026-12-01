@@ -519,9 +519,10 @@ campaign's preview draw the same thing in a frame that runs nothing.
   15, Large 19, Heading 24, Big heading 32 and Huge 44, and shows any other, such as a design's, as "27 px"), `bold`,
   `italic`, a `color` and a Google `font` (asked for in the email's head: iPhones and Apple Mail show it, Gmail and
   Outlook a common one of its kind, and the editor says so). A button has its own `color` (kept as picked, its words
-  white or near-black, whichever reads) and `look` (filled or outline; left out, the first is filled and the rest
+  white unless white won't read on it, 3 to 1) and `look` (filled or outline; left out, the first is filled and the rest
   outlined, as before). A line has a `color`, a space its own `height` (4 to 160) and a picture its own `width` (up to
-  600, never wider than it is): the editor shows those as "As designed". Any top-level block may have a `background`:
+  600, never wider than it is): the editor shows those as "As designed". A picture's `alt` is read out for it in
+  place of the line under it, for a part of a design whose words are already in the picture. Any top-level block may have a `background`:
   blocks next to each other with the same one share one band of colour across the card (a table row of its own, or
   a table without a layout), with words in near-black or white, whichever reads, and links in the colour only where
   it reads too. **Columns** (`kind: 'columns'`) hold two or three columns of words, pictures, buttons and spaces (up
