@@ -11,13 +11,25 @@
  * - **With a layout** (Settings → Email → How your emails look): a white card on grey, 600 pixels across at most, a
  *   band of the colour across its top if wanted, the logo (or the name, without one) on the left or in the centre, and
  *   a footer with the address, phone, website and social links if wanted. Corners follow the brand kit's.
- * - **A campaign written in blocks** draws its blocks where the paragraphs would be.
+ * - **A campaign written in blocks** draws its blocks where the paragraphs would be. A block's own look (words' size,
+ *   colour and font, a button's colour, a band of colour behind it, columns) is drawn only where it's set, so an email
+ *   without one is exactly what it always was. Columns are boxes side by side that wrap one under the other where
+ *   there's no room, as on a phone, with a table for Outlook, which can't wrap them.
  *
  * Built from tables and inline styles, which every mail app reads.
  */
 import { ITEM_ALIGNS, PICTURE_SIZE_SHARE, type ItemAlign } from '../forms/questions';
-import { EMAIL_SPACE_PX, emailButtonOf, type EmailBlock } from '../campaigns/email-blocks';
+import {
+  EMAIL_SPACE_PX,
+  EMAIL_TEXT_SIZE,
+  emailButtonOf,
+  flatEmailBlocks,
+  type EmailBlock,
+  type EmailCellBlock,
+} from '../campaigns/email-blocks';
+import { contrastRatio } from '../chat/origins';
 import { buttonColorFor } from './colour';
+import { FORM_FONTS, SANS_FALLBACK, SERIF_FALLBACK } from './fonts';
 import {
   LOOK_SOCIAL_NAMES,
   type LookCorners,
@@ -126,14 +138,69 @@ interface Drawing {
   buttons: number;
 }
 
-function buttonHtml(d: Drawing, label: string, url: string, align: ItemAlign = 'left'): string {
+/** What words are drawn in where a block sits: on the card, or on a band of colour. */
+interface Place {
+  readonly ink: string;
+  readonly link: string;
+  readonly muted: string;
+  readonly rule: string;
+}
+
+const WHITE = '#ffffff';
+/** Near-black or white, whichever reads better on a colour. */
+const inkOn = (bg: string): string =>
+  contrastRatio(bg, INK) >= contrastRatio(bg, WHITE) ? INK : WHITE;
+
+/**
+ * A button's words: white, as buttons in the business's colour always are, unless the button is too pale for white to
+ * read (3 to 1, the measure for bold words), then near-black.
+ */
+const buttonInkOn = (bg: string): string => (contrastRatio(bg, WHITE) >= 3 ? WHITE : INK);
+
+/** Where a block without a band sits: the card, its links in the business's colour. */
+const onCard = (color: string): Place => ({ ink: INK, link: color, muted: MUTED, rule: RULE });
+
+/** On a band: words in whichever of near-black or white reads, and links in the colour only where it reads too. */
+function onBand(bg: string, color: string): Place {
+  const ink = inkOn(bg);
+  const dark = ink === WHITE;
+  return {
+    ink,
+    link: contrastRatio(bg, color) >= 3 ? color : ink,
+    muted: dark ? '#e5e7eb' : '#4b5563',
+    rule: dark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.15)',
+  };
+}
+
+/** A Google font as an email asks for it, and as it writes it: then a common one of its kind, for Gmail and Outlook. */
+function emailFontOf(name: string | null | undefined): { stack: string; href: string } | null {
+  if (!name) return null;
+  const known = FORM_FONTS.find((f) => f.name.toLowerCase() === name.toLowerCase());
+  const family = known?.name ?? name;
+  const weights = known?.weights ?? '';
+  return {
+    stack: `'${family}', ${known?.kind === 'serif' ? SERIF_FALLBACK : SANS_FALLBACK}`,
+    href: `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}${weights ? `:wght@${weights}` : ''}&display=swap`,
+  };
+}
+
+function buttonHtml(
+  d: Drawing,
+  label: string,
+  url: string,
+  align: ItemAlign = 'left',
+  own?: { readonly color?: string | null; readonly look?: 'filled' | 'outline' },
+): string {
   const radius = BUTTON_RADIUS[d.corners ?? 'slight'];
-  const filled = d.buttons++ === 0;
+  const first = d.buttons++ === 0;
+  const filled = own?.look ? own.look === 'filled' : first;
+  // A colour of its own is kept as picked, its words white unless white won't read on it.
+  const color = own?.color ?? d.color;
   const margin = align === 'center' ? '0 auto' : align === 'right' ? '0 0 0 auto' : '0';
   const cell = filled
-    ? `border-radius:${radius};background:${d.color}" bgcolor="${d.color}`
-    : `border-radius:${radius};border:2px solid ${d.color}`;
-  const words = filled ? '#ffffff' : d.color;
+    ? `border-radius:${radius};background:${color}" bgcolor="${color}`
+    : `border-radius:${radius};border:2px solid ${color}`;
+  const words = filled ? (own?.color ? buttonInkOn(own.color) : WHITE) : color;
   return (
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="${align}" style="margin:${margin};border-collapse:separate">` +
     `<tr><td style="${cell}"><a href="${esc(url)}" style="display:inline-block;padding:${filled ? '12px 22px' : '10px 20px'};` +
@@ -143,8 +210,14 @@ function buttonHtml(d: Drawing, label: string, url: string, align: ItemAlign = '
 }
 
 /** A button on its own row, with room around it. */
-const buttonRow = (d: Drawing, label: string, url: string, align: ItemAlign = 'left') =>
-  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 16px"><tr><td align="${align}">${buttonHtml(d, label, url, align)}</td></tr></table>`;
+const buttonRow = (
+  d: Drawing,
+  label: string,
+  url: string,
+  align: ItemAlign = 'left',
+  own?: { readonly color?: string | null; readonly look?: 'filled' | 'outline' },
+) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 16px"><tr><td align="${align}">${buttonHtml(d, label, url, align, own)}</td></tr></table>`;
 
 const paragraph = (lines: readonly string[], color: string, align?: ItemAlign) =>
   `<p style="margin:0 0 12px${align && align !== 'left' ? `;text-align:${align}` : ''}">${linkify(
@@ -181,36 +254,139 @@ function wordsHtml(text: string, color: string, d: Drawing | null, align?: ItemA
   );
 }
 
-function blockHtml(b: EmailBlock, d: Drawing, draw: EmailBlocksDraw, width: number): string {
+type WordsBlock = Extract<EmailCellBlock, { kind: 'words' }>;
+
+/** Words with a look of their own: their size, boldness, colour and font on each paragraph. */
+function styledWordsHtml(b: WordsBlock, place: Place): string {
+  const size = b.size ?? EMAIL_TEXT_SIZE;
+  const font = emailFontOf(b.font)?.stack;
+  const style = [
+    `margin:0 0 ${Math.max(12, Math.round(size * 0.45))}px`,
+    `font-size:${size}px`,
+    `line-height:${size >= 22 ? 1.25 : 1.5}`,
+    b.bold ? 'font-weight:700' : '',
+    b.italic ? 'font-style:italic' : '',
+    `color:${b.color ?? place.ink}`,
+    font ? `font-family:${font}` : '',
+    b.align !== 'left' ? `text-align:${b.align}` : '',
+  ]
+    .filter(Boolean)
+    .join(';');
+  return b.text
+    .trim()
+    .split(/\n{2,}/)
+    .filter((p) => p.trim())
+    .map((p) => `<p style="${style}">${linkify(esc(p), place.link).replace(/\n/g, '<br>')}</p>`)
+    .join('');
+}
+
+/** Whether words have a look of their own, or sit where the email's own look doesn't read. */
+const hasOwnLook = (b: WordsBlock, place: Place) =>
+  b.size !== undefined || !!b.bold || !!b.italic || !!b.color || !!b.font || place.ink !== INK;
+
+/** Columns' gap between them, split either side of each, in pixels. */
+const COLUMN_GAP = 16;
+
+function columnsHtml(
+  b: Extract<EmailBlock, { kind: 'columns' }>,
+  d: Drawing,
+  draw: EmailBlocksDraw,
+  width: number,
+  place: Place,
+): string {
+  const n = b.cells.length;
+  const col = Math.floor(width / n);
+  const inner = col - COLUMN_GAP;
+  const pad = COLUMN_GAP / 2;
+  let out =
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 4px"><tr><td style="font-size:0;line-height:0;text-align:left">' +
+    `<!--[if mso]><table role="presentation" width="${col * n}" cellpadding="0" cellspacing="0" border="0"><tr><![endif]-->`;
+  for (const cell of b.cells) {
+    out +=
+      `<!--[if mso]><td width="${col}" valign="top"><![endif]-->` +
+      `<div class="hfos-col" style="display:inline-block;vertical-align:top;width:100%;max-width:${col}px;text-align:left">` +
+      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>' +
+      `<td style="padding:0 ${pad}px;font-family:${FONT};font-size:15px;line-height:1.5;color:${place.ink}">` +
+      cell.blocks.map((x) => blockHtml(x, d, draw, inner, place)).join('') +
+      '</td></tr></table></div><!--[if mso]></td><![endif]-->';
+  }
+  return `${out}<!--[if mso]></tr></table><![endif]--></td></tr></table>`;
+}
+
+function blockHtml(
+  b: EmailBlock | EmailCellBlock,
+  d: Drawing,
+  draw: EmailBlocksDraw,
+  width: number,
+  place: Place = onCard(d.color),
+): string {
   switch (b.kind) {
     case 'words':
-      return wordsHtml(b.text, d.color, null, b.align);
+      return hasOwnLook(b, place)
+        ? styledWordsHtml(b, place)
+        : wordsHtml(b.text, place.link, null, b.align);
     case 'button':
-      return buttonRow(d, b.label, b.url, b.align);
+      return b.color || b.look
+        ? buttonRow(d, b.label, b.url, b.align, { color: b.color, look: b.look })
+        : buttonRow(d, b.label, b.url, b.align);
     case 'line':
-      return `<hr style="border:0;border-top:1px solid ${RULE};margin:20px 0">`;
+      return `<hr style="border:0;border-top:1px solid ${b.color ?? place.rule};margin:20px 0">`;
     case 'space': {
-      const px = EMAIL_SPACE_PX[b.size];
+      const px = b.height ?? EMAIL_SPACE_PX[b.size];
       return `<div style="height:${px}px;line-height:${px}px;font-size:0">&nbsp;</div>`;
     }
+    case 'columns':
+      return columnsHtml(b, d, draw, width, place);
     case 'picture': {
-      const w = Math.min(b.picture.width, Math.round(width * PICTURE_SIZE_SHARE[b.size]));
+      const want = b.width ?? Math.round(width * PICTURE_SIZE_SHARE[b.size]);
+      const w = Math.min(b.picture.width, width, want);
       const h = Math.max(1, Math.round((w * b.picture.height) / b.picture.width));
       const radius = PICTURE_RADIUS[d.corners ?? 'slight'];
       const img =
-        `<img src="${esc(draw.pictureUrl(b.picture.path))}" alt="${esc(b.words)}" width="${w}" height="${h}" ` +
+        `<img src="${esc(draw.pictureUrl(b.picture.path))}" alt="${esc(b.alt || b.words)}" width="${w}" height="${h}" ` +
         `style="display:inline-block;width:${w}px;max-width:100%;height:auto;border:0;border-radius:${radius}">`;
       const align = ITEM_ALIGNS.includes(b.align) ? b.align : 'center';
       return (
         `<div style="margin:0 0 16px;text-align:${align}">` +
         (b.link ? `<a href="${esc(b.link)}" style="text-decoration:none">${img}</a>` : img) +
         (b.words
-          ? `<div style="margin:6px 0 0;font-size:13px;line-height:1.4;color:${MUTED}">${esc(b.words)}</div>`
+          ? `<div style="margin:6px 0 0;font-size:13px;line-height:1.4;color:${place.muted}">${esc(b.words)}</div>`
           : '') +
         '</div>'
       );
     }
   }
+}
+
+/** Blocks next to each other with the same band of colour (or none), in order: each run is drawn as one. */
+function runsOf(blocks: readonly EmailBlock[]): { bg: string | null; blocks: EmailBlock[] }[] {
+  const runs: { bg: string | null; blocks: EmailBlock[] }[] = [];
+  for (const b of blocks) {
+    const bg = b.background ?? null;
+    const last = runs.at(-1);
+    if (last && last.bg === bg) last.blocks.push(b);
+    else runs.push({ bg, blocks: [b] });
+  }
+  return runs;
+}
+
+/**
+ * What an email's head needs for its blocks' own look: each Google font, for the mail apps that load one, and the
+ * rule that lets columns fill a phone's width once they've wrapped. Empty when nothing needs it.
+ */
+function blocksHead(blocks: readonly EmailBlock[] | undefined): string {
+  if (!blocks?.length) return '';
+  const fonts = new Set<string>();
+  for (const b of flatEmailBlocks(blocks)) if (b.kind === 'words' && b.font) fonts.add(b.font);
+  const links = [...fonts]
+    .map((f) => emailFontOf(f)?.href)
+    .filter((h): h is string => !!h)
+    .map((h) => `<link rel="stylesheet" href="${esc(h)}">`)
+    .join('');
+  const columns = blocks.some((b) => b.kind === 'columns')
+    ? '<style>@media (max-width:480px){.hfos-col{max-width:100%!important}}</style>'
+    : '';
+  return links + columns;
 }
 
 const smallPrintHtml = (lines: readonly string[], color: string) =>
@@ -303,19 +479,37 @@ export function emailHtml(
   const { main, small } = splitSmallPrint(text);
   const layout = brand.layout ?? null;
   const width = layout ? EMAIL_CONTENT_WIDTH : EMAIL_WIDTH - 32;
+  // Blocks with a band of colour are drawn run by run, each band across the card; without one, as they always were.
+  const runs =
+    blocks?.blocks.length && blocks.blocks.some((b) => b.background) ? runsOf(blocks.blocks) : null;
+  const drawRun = (r: { bg: string | null; blocks: EmailBlock[] }, w: number) =>
+    r.blocks
+      .map((b) => blockHtml(b, d, blocks!, w, r.bg ? onBand(r.bg, color) : onCard(color)))
+      .join('');
   const content = blocks?.blocks.length
     ? blocks.blocks.map((b) => blockHtml(b, d, blocks, width)).join('')
     : wordsHtml(main, color, d);
+  const extraHead = blocksHead(blocks?.blocks);
   let smallLines = small.split('\n');
 
   if (!layout) {
     const logo = logoHtml(brand, false);
     const header = logo ? `<div style="margin:0 0 20px">${logo}</div>` : '';
     const print = smallPrintHtml(smallLines, color);
+    const body = runs
+      ? runs
+          .map((r) =>
+            r.bg
+              ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr>` +
+                `<td bgcolor="${r.bg}" style="padding:20px 16px 8px;background:${r.bg};color:${inkOn(r.bg)}">${drawRun(r, width - 32)}</td></tr></table>`
+              : drawRun(r, width),
+          )
+          .join('')
+      : content;
     return (
-      `<!doctype html><html><body style="margin:0;padding:16px;font-family:${FONT};font-size:15px;line-height:1.5;color:${INK}">` +
+      `<!doctype html><html>${extraHead ? `<head><meta charset="utf-8">${extraHead}</head>` : ''}<body style="margin:0;padding:16px;font-family:${FONT};font-size:15px;line-height:1.5;color:${INK}">` +
       header +
-      content +
+      body +
       sig +
       (print
         ? `<div style="margin:24px 0 0;padding:16px 0 0;border-top:1px solid ${RULE};font-size:12px;line-height:1.5;color:${MUTED}">${print}</div>`
@@ -347,9 +541,29 @@ export function emailHtml(
         (print ? `<div style="${foot ? 'margin:12px 0 0' : ''}">${print}</div>` : '') +
         '</td></tr>'
       : '';
+  const cell = `font-family:${FONT};font-size:15px;line-height:1.5;color:${INK}`;
+  let rows = `<tr><td style="padding:20px ${PAD}px 12px;${cell}">${content}${sig}</td></tr>`;
+  if (runs) {
+    rows = runs
+      .map((r, i) => {
+        const first = i === 0;
+        const last = i === runs.length - 1;
+        if (!r.bg)
+          return `<tr><td style="padding:${first ? 20 : 0}px ${PAD}px ${last ? 12 : 0}px;${cell}">${drawRun(r, width)}${last ? sig : ''}</td></tr>`;
+        return (
+          // Room under the logo before a band that starts the email.
+          (first
+            ? '<tr><td height="20" style="height:20px;line-height:20px;font-size:0">&nbsp;</td></tr>'
+            : '') +
+          `<tr><td bgcolor="${r.bg}" style="padding:24px ${PAD}px 10px;background:${r.bg};${cell};color:${inkOn(r.bg)}">${drawRun(r, width)}</td></tr>` +
+          (last && sig ? `<tr><td style="padding:20px ${PAD}px 12px;${cell}">${sig}</td></tr>` : '')
+        );
+      })
+      .join('');
+  }
   return (
     '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<meta name="color-scheme" content="light only"></head>' +
+    `<meta name="color-scheme" content="light only">${extraHead}</head>` +
     '<body style="margin:0;padding:0;background:#f3f4f6">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f3f4f6"><tr><td align="center" style="padding:24px 12px">' +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:${EMAIL_WIDTH}px;background:#ffffff;border-radius:${CARD_RADIUS[corners ?? 'slight']};border-collapse:separate;overflow:hidden">` +
@@ -357,7 +571,7 @@ export function emailHtml(
       ? `<tr><td height="6" style="height:6px;line-height:6px;font-size:0;background:${band}" bgcolor="${band}">&nbsp;</td></tr>`
       : '') +
     `<tr><td align="${align}" style="padding:24px ${PAD}px 0">${head}</td></tr>` +
-    `<tr><td style="padding:20px ${PAD}px 12px;font-family:${FONT};font-size:15px;line-height:1.5;color:${INK}">${content}${sig}</td></tr>` +
+    rows +
     footer +
     '</table></td></tr></table></body></html>'
   );

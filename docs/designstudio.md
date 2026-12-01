@@ -125,8 +125,43 @@ Download draws the file in the browser, from the same drawing the editor shows.
 - **Save to Your pictures** keeps the finished design in the business's library, where a campaign email, a form or
   a booking page can pick it. It's shown to people who may add pictures there. The library keeps pictures at most
   `PICTURE_MAX_SIDE` on their long side, so a big print design is saved smaller than its download.
-- **A newsletter by email:** save an Email header to Your pictures, and put it at the top of a campaign email above
-  the words and a button. An email that is only a picture often lands in spam, and the screens say so.
+- **A newsletter by email:** use Make it an email (below), so its words stay words. Or save an Email header to Your
+  pictures and put it at the top of a campaign email above the words and a button. An email that is only a picture
+  often lands in spam, and the screens say so.
+
+## A design as an email
+
+The owner, 1 Dec 2026: "could the picture be converted to an html template for email so it's not picture only?",
+then picked "Turn any design into an email" on a card. Any design, of any size, can become a campaign email whose
+words are words, whose buttons are buttons and whose links work.
+
+- **Two ways in.** **Make it an email** on the editor's top bar puts the design in an email campaign that's still
+  being written (`make-email-dialog.tsx`): it lists them, asks where each button goes, and says how many parts
+  become pictures, then sends `campaign.update_email` (the subject stays; a campaign without one takes the design's
+  name). **Use a design** sits in a campaign's email beside Design it (the `campaign.email` slot,
+  `campaign-email-slot.tsx`): the design picked fills the blocks editor, and nothing is kept until **Save the email**.
+  With no email campaign being written, the dialog says to start one in Campaigns.
+- **Core decides, the browser draws** (`emailFromDesign` in `email.ts`, pure and tested; `email/make-email.ts`). The
+  editor lays the design out off-screen (`measureDesign` in `stage.ts`), because only the drawing engine knows how
+  tall a box of words really is. The page is read top to bottom in rows (things whose heights overlap); a row whose
+  things sit apart side by side becomes two or three columns; a row of more is one picture. Then:
+  - a box of words becomes words, its size scaled to an email's 600 pixels (never under 14), bold from semi bold up,
+    its italic, colour, font and lining up kept (a narrow box goes by where it sits on the page);
+  - a filled box with one line of up to 40 characters on it, and nothing else, becomes a filled button in its colour;
+    where it goes is asked (guessed from its words: a phone number is `tel:`, an email `mailto:`, else the website);
+  - a line, or a box 6 units thin and at least 30% across, becomes a line in its colour;
+  - a picture from Your pictures, not turned or rounded, is used as it is, at its own width;
+  - a filled box at least half the page across is a band of colour behind the rows it reaches (the page's own colour
+    too, when it isn't white); the room a band has above and below its words is kept as spaces in its colour;
+  - anything else (words over a photo, a turned thing, the logo, a circle) becomes a picture of that part of the
+    page: drawn at twice its email size, kept in Your pictures with its words as the words read out for it.
+    Gaps between rows become spaces, less the 12 pixels blocks leave under them. Past the 40-block limit, spaces go
+    first, then the last rows become one picture.
+- **Who can.** Anyone who uses Design Studio and manages campaigns (`workflows.manage`). A design with parts that
+  become pictures needs someone who may add to Your pictures (core's `canAddPictures`); the dialog says so and who
+  to ask. A design where nothing stays words is refused, with why (an email of only pictures often lands in spam).
+- **Fonts.** An email asks for a design's Google font, which iPhones and Apple Mail show; Gmail and Outlook show a
+  common one of its kind. The dialog says so before anything is made.
 
 ## The Assistant
 
@@ -135,7 +170,9 @@ Download draws the file in the browser, from the same drawing the editor shows.
   template, and removing one.
 - **Never:** saving a drawing, the small picture, and the editor's copy of the brand kit (`notForTheAssistant` in
   `server.ts`, with why). The Assistant can't put words, pictures or shapes on a page yet; that is part 4, through
-  operations made for it. Its checklist lists each of those items as an open gap (`design-1`, `design-2`).
+  operations made for it. Its checklist lists each of those items as an open gap (`design-1`, `design-2`). Make it
+  an email and Use a design run only in the browser too (`design-3`): the Assistant can read a design's words and
+  write an email in blocks itself, but can't make a design into one until the worker draws (part 3).
 
 ## Rules worth knowing before changing anything
 
@@ -189,5 +226,8 @@ Download draws the file in the browser, from the same drawing the editor shows.
 - Everyone uploading pictures. Adding to Your pictures is for people who may change how the business's pages look
   (core's `canAddPictures`), and so is Save to Your pictures. Anyone else designs with the pictures already there
   and downloads the file.
-- Reusable email templates in Campaigns. Core has none, so a newsletter's picture is picked again in each campaign.
+- Reusable email templates in Campaigns. Core has none: a newsletter is kept as a design template, and made into
+  each month's campaign email with Make it an email or Use a design.
+- Words laid over a photo staying words in an email. Outlook can't show words on a picture, so that part of a design
+  stays a picture.
 - Two people in one design at once. The second to save is asked to reload.

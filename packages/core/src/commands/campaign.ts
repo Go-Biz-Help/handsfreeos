@@ -18,7 +18,7 @@ import { and, eq, inArray, ne, sql as dsql } from 'drizzle-orm';
 import { rows, sql, type Tx } from '@hfos/db/client';
 import { campaignRecipients, campaigns, pipelineStages } from '@hfos/db/schema';
 import { campaignAudience, closedStageWords } from '../campaigns/audience';
-import { emailBlocksText } from '../campaigns/email-blocks';
+import { emailBlockPictures, emailBlocksText } from '../campaigns/email-blocks';
 import { businessPostalAddress } from '../campaigns/postal-address';
 import { HfosError } from '../errors';
 import { requireHuman } from '../kernel/actor';
@@ -298,7 +298,7 @@ export const campaignUpdateDraft = defineCommand({
 export const campaignUpdateEmail = defineCommand({
   name: 'campaign.update_email',
   description:
-    'Change the one email an email campaign sends (its subject and words, or its blocks: words, pictures, buttons, lines and spaces, each lined up left, centre or right), before it’s approved. {first_name} becomes each person’s first name.',
+    'Change the one email an email campaign sends (its subject and words, or its blocks: words, pictures, buttons, lines, spaces and columns, each lined up left, centre or right, with words’ size, boldness, colour and font, a button’s colour, and a band of colour behind any block), before it’s approved. {first_name} becomes each person’s first name.',
   risk: 1,
   input: CampaignUpdateEmailInput,
   output: CampaignStateOutput,
@@ -319,15 +319,11 @@ export const campaignUpdateEmail = defineCommand({
     if (c.status !== 'review' && c.status !== 'drafting') throw wrongState(c.status, 'changed');
     // In blocks, its words are worked out from them; its pictures must be the business's own.
     const blocks = input.blocks ?? null;
-    blocks?.forEach((b, i) => {
-      if (b.kind === 'picture' && !b.picture.path.startsWith(`${ws}/`))
+    for (const p of blocks ? emailBlockPictures(blocks) : [])
+      if (!p.picture.path.startsWith(`${ws}/`))
         throw HfosError.validation([
-          {
-            path: `blocks.${i}.picture`,
-            message: 'Pick a picture from Your pictures (Settings → Workspace).',
-          },
+          { path: p.path, message: 'Pick a picture from Your pictures (Settings → Workspace).' },
         ]);
-    });
     const body = blocks ? emailBlocksText(blocks) : input.body!;
     await ctx.tx
       .update(campaigns)

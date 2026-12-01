@@ -1,7 +1,7 @@
 {
   "area": "marketing",
   "title": "Campaigns, Reviews, Forms, surveys, quizzes and website chats",
-  "checkedOn": "2026-11-30",
+  "checkedOn": "2026-12-01",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/forms.tsx": "ec0ccb8ac910",
     "apps/mobile/src/app/app/w/[workspaceId]/forms/[formId]/answers/[responseId].tsx": "ee23933f5989",
@@ -24,8 +24,8 @@
     "apps/web/src/app/app/w/[workspaceId]/forms/page.tsx": "53e21d6e66d4",
     "apps/web/src/app/app/w/[workspaceId]/reviews/page.tsx": "c08c62d9d605",
     "apps/web/src/components/campaigns/campaign-list.tsx": "7765dfed84ec",
-    "apps/web/src/components/campaigns/campaign-view.tsx": "b453a2ffc4aa",
-    "apps/web/src/components/campaigns/email-blocks-editor.tsx": "8f25fe56a1ae",
+    "apps/web/src/components/campaigns/campaign-view.tsx": "2e002bc322b4",
+    "apps/web/src/components/campaigns/email-blocks-editor.tsx": "64e4aaff404e",
     "apps/web/src/components/campaigns/new-campaign.tsx": "cf5b5f5af705",
     "apps/web/src/components/campaigns/unsubscribe-page.tsx": "b2e66720312a",
     "apps/web/src/components/campaigns/words.ts": "01bb44a8879d",
@@ -37,7 +37,7 @@
     "apps/web/src/components/forms/chips.tsx": "9f46c43f3308",
     "apps/web/src/components/forms/design-panel.tsx": "5d7d16f79b07",
     "apps/web/src/components/forms/editor-state.ts": "5eec0bcf847b",
-    "apps/web/src/components/forms/editor.tsx": "e12d303a8dff",
+    "apps/web/src/components/forms/editor.tsx": "eaac726201ed",
     "apps/web/src/components/forms/embed-height.tsx": "bafe88e2662d",
     "apps/web/src/components/forms/file-field.tsx": "28b1f2394118",
     "apps/web/src/components/forms/form-list.tsx": "56e0517bcfd4",
@@ -51,10 +51,10 @@
     "apps/web/src/components/forms/poll-slides.tsx": "9a3e003f5c23",
     "apps/web/src/components/forms/preview.tsx": "d66b1f64174c",
     "apps/web/src/components/forms/public-form.tsx": "bd1ee4d629ae",
-    "apps/web/src/components/forms/quantities-field.tsx": "526b0d724c85",
+    "apps/web/src/components/forms/quantities-field.tsx": "ebfd1a2e5fa9",
     "apps/web/src/components/forms/quantities-settings.tsx": "2f4b78f86887",
     "apps/web/src/components/forms/question-field.tsx": "261e28d7e0e0",
-    "apps/web/src/components/forms/question-list.tsx": "0efc6a4b03c1",
+    "apps/web/src/components/forms/question-list.tsx": "cc7d3f194dee",
     "apps/web/src/components/forms/question-settings.tsx": "4f8bef6a2db9",
     "apps/web/src/components/forms/required-text.tsx": "0cb90deec1e4",
     "apps/web/src/components/forms/responses.tsx": "38736768af55",
@@ -67,7 +67,7 @@
     "apps/web/src/components/look/picture-picker.tsx": "da5decb00ff4",
     "apps/web/src/components/look/popup-embed.tsx": "fd00c665e31f",
     "apps/web/src/components/reviews/reviews-board.tsx": "685e5ab4c16c",
-    "apps/web/src/components/settings/chat-design.tsx": "160cb091cb88",
+    "apps/web/src/components/settings/chat-design.tsx": "10730dd0988d",
     "apps/web/src/components/settings/chat-install.tsx": "000b8ddf3f39",
     "apps/web/src/components/settings/chat-look-parts.tsx": "f7a53fa395ae",
     "apps/web/src/components/settings/website-chat-page.tsx": "bbf3a4ed8fa2"
@@ -370,98 +370,154 @@
     {
       "path": "Campaigns → a campaign → Read the email → Design it: add pictures and buttons (its words become blocks)",
       "kind": "do",
-      "file": "apps/web/src/components/campaigns/campaign-view.tsx:794",
+      "file": "apps/web/src/components/campaigns/campaign-view.tsx:827",
       "covered": "yes",
       "by": "edit_campaign change_email blocks"
     },
     {
-      "path": "Campaigns → a campaign → the email in blocks: each block (words, picture, button, line, space) in order",
+      "path": "Campaigns → a campaign → the email in blocks: each block (words, picture, button, line, space, columns) in order, with its own look and band of color",
       "kind": "see",
-      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:232",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:209",
       "covered": "yes",
-      "by": "get_campaign email blocks"
+      "by": "get_campaign email blocks (each with its size, colors, font and band)"
     },
     {
-      "path": "Campaigns → a campaign → the email in blocks → Add: Words, Picture, Button, Line, Space",
+      "path": "Campaigns → a campaign → the email in blocks → Add: Words, Picture, Button, Line, Space, Columns",
       "kind": "do",
-      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:166",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:229",
       "covered": "yes",
       "by": "edit_campaign change_email blocks (the whole list)"
     },
     {
       "path": "Campaigns → a campaign → the email in blocks → drag a block, or its up and down arrows",
       "kind": "do",
-      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:257",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:817",
       "covered": "yes",
       "by": "edit_campaign change_email blocks in the new order"
     },
     {
       "path": "Campaigns → a campaign → the email in blocks → take a block out",
       "kind": "do",
-      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:276",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:862",
       "covered": "yes",
       "by": "edit_campaign change_email blocks without it"
     },
     {
       "path": "Campaigns → a campaign → the email in blocks → Line up: Left, Centre, Right",
       "kind": "do",
-      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:196",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:263",
       "covered": "yes",
       "by": "edit_campaign change_email blocks align"
     },
     {
       "path": "Campaigns → a campaign → the email in blocks → a block of words",
       "kind": "do",
-      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:293",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:399",
       "covered": "yes",
       "by": "edit_campaign change_email blocks words text"
     },
     {
       "path": "Campaigns → a campaign → the email in blocks → a picture: pick from Your pictures",
       "kind": "do",
-      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:306",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:485",
       "covered": "yes",
       "by": "read_picture_list, then edit_campaign change_email blocks picture"
     },
     {
       "path": "Campaigns → a campaign → the email in blocks → a picture: upload one from the picker",
       "kind": "do",
-      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:306",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:485",
       "covered": "person",
       "by": "a picture from their own computer or phone is theirs to pick"
     },
     {
       "path": "Campaigns → a campaign → the email in blocks → a picture: size, words under it, the address it opens",
       "kind": "do",
-      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:316",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:498",
       "covered": "yes",
       "by": "edit_campaign change_email blocks picture size, words, link"
     },
     {
       "path": "Campaigns → a campaign → the email in blocks → a button: its words and the address it opens",
       "kind": "do",
-      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:359",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:548",
       "covered": "yes",
       "by": "edit_campaign change_email blocks button label, url"
     },
     {
       "path": "Campaigns → a campaign → the email in blocks → a space: Small, Medium, Large",
       "kind": "do",
-      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:384",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:597",
       "covered": "yes",
       "by": "edit_campaign change_email blocks space size"
     },
     {
+      "path": "Campaigns → a campaign → the email in blocks → words: Size (Small to Huge, or a design’s own), Bold, Italic, Font (and that Gmail and Outlook show a common one), Color",
+      "kind": "do",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:412",
+      "covered": "yes",
+      "by": "edit_campaign change_email blocks words size, bold, italic, font, color"
+    },
+    {
+      "path": "Campaigns → a campaign → the email in blocks → a button: Filled if it’s the first, Filled or Outline, and its own Color",
+      "kind": "do",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:571",
+      "covered": "yes",
+      "by": "edit_campaign change_email blocks button look, color"
+    },
+    {
+      "path": "Campaigns → a campaign → the email in blocks → a line: its Color",
+      "kind": "do",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:616",
+      "covered": "yes",
+      "by": "edit_campaign change_email blocks line color"
+    },
+    {
+      "path": "Campaigns → a campaign → the email in blocks → a picture or space made from a design: As designed (its own width or height)",
+      "kind": "see",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:505",
+      "covered": "yes",
+      "by": "get_campaign email blocks picture width, space height"
+    },
+    {
+      "path": "Campaigns → a campaign → the email in blocks → Band: a band of color behind a block (shared with the blocks next to it with the same one), or none",
+      "kind": "do",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:833",
+      "covered": "yes",
+      "by": "edit_campaign change_email blocks background"
+    },
+    {
+      "path": "Campaigns → a campaign → the email in blocks → Columns: each column’s words, pictures, buttons and spaces, added, moved and taken out; take a column out",
+      "kind": "do",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:649",
+      "covered": "yes",
+      "by": "edit_campaign change_email blocks columns cells"
+    },
+    {
+      "path": "Campaigns → a campaign → the email in blocks → Columns → Add a column (up to three), and “Side by side on a computer, one under the other on a phone”",
+      "kind": "do",
+      "file": "apps/web/src/components/campaigns/email-blocks-editor.tsx:760",
+      "covered": "yes",
+      "by": "edit_campaign change_email blocks columns cells (two or three)"
+    },
+    {
+      "path": "Campaigns → a campaign → the email → Use a design (only while Design Studio runs, for people who use it): a design made into the email’s blocks, in place of the blocks there until saved",
+      "kind": "do",
+      "file": "apps/web/src/components/campaigns/campaign-view.tsx:716",
+      "covered": "partly",
+      "by": "design_get_design reads a design’s words, and edit_campaign change_email writes them as blocks; the parts of a design that become pictures are drawn only in the person’s browser (Design Studio’s gap design-3)"
+    },
+    {
       "path": "Campaigns → a campaign → the email in blocks → Save the email, and what’s still to do before it can",
       "kind": "do",
-      "file": "apps/web/src/components/campaigns/campaign-view.tsx:758",
+      "file": "apps/web/src/components/campaigns/campaign-view.tsx:790",
       "covered": "yes",
       "by": "edit_campaign change_email blocks (refused in words when they aren’t right)"
     },
     {
       "path": "Campaigns → a campaign → the email in blocks → Back to plain words",
       "kind": "do",
-      "file": "apps/web/src/components/campaigns/campaign-view.tsx:766",
+      "file": "apps/web/src/components/campaigns/campaign-view.tsx:798",
       "covered": "yes",
       "by": "edit_campaign change_email body"
     },
