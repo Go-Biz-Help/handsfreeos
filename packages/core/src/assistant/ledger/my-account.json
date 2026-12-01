@@ -2061,7 +2061,7 @@
       "by": "places-map PHONE_APP keyboard line explains the same"
     },
     {
-      "path": "Phone keyboard → Handy to know: slide the space bar to move the cursor, the clipboard button pastes, hold delete, copy a customer’s message and ask for a reply; an iPhone may ask to Allow Paste",
+      "path": "Phone keyboard → Handy to know: slide the space bar to move the cursor, the clipboard button pastes, hold delete, type / and a template’s name for its shortcut (like /thanks), the smiley key’s emoji and Search emoji, copy a customer’s message and ask for a reply; an iPhone may ask to Allow Paste",
       "kind": "see",
       "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx:295",
       "covered": "yes",

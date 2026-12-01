@@ -15,6 +15,7 @@ import { formatPhone } from '../crm/phone';
 import { publicFormPath } from '../forms/links';
 import type { KeyboardBusinessGetOutput } from '../schemas/keyboard';
 import { parseTag, render } from '../workflows/templates';
+import { KEYBOARD_EMOJI, type KeyboardEmojiGroup } from './emoji';
 import {
   KEYBOARD_NAME_FALLBACK,
   KEYBOARD_PANEL_WORDS,
@@ -65,6 +66,13 @@ export interface KeyboardTemplate {
   readonly preview: string;
   /** "Fill in {{lead.title}} before you send it.", or null when nothing is left to fill. */
   readonly note: string | null;
+  /**
+   * What types it from the letters, after a slash: "/thanks" and a space puts the template in. Worked out from its
+   * name (`keyboardShortcuts`); null when the name has no letters or numbers a keyboard can type.
+   */
+  readonly shortcut: string | null;
+  /** Its name as plain lower-case words ("thanks for calling"): the start of any of them after a slash offers it. */
+  readonly match: string;
 }
 
 export type KeyboardLinkKind = 'booking' | 'form' | 'review' | 'website';
@@ -95,6 +103,8 @@ export interface KeyboardData {
   readonly current: string | null;
   readonly businesses: readonly KeyboardBusiness[];
   readonly words: KeyboardPanelWords;
+  /** The emoji behind the smiley key, with their search words. A copy written before 1.0.2 has none. */
+  readonly emoji?: readonly KeyboardEmojiGroup[];
 }
 
 // ---------- what the phone gathers ----------
@@ -268,25 +278,83 @@ function previewOf(parts: readonly KeyboardPart[]): string {
   return whole.replace(/\s+/g, ' ').trim();
 }
 
+/** What a shortcut starts with, and the most letters one has. The keyboards say the same. */
+export const KEYBOARD_SHORTCUT = { starts: '/', max: 24, words: 6 } as const;
+
+/** A name as the plain lower-case words a keyboard can type: "Thanks, José!" is thanks and jose. */
+function plainWords(name: string): string[] {
+  return (
+    name
+      .normalize('NFKD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .match(/[a-z0-9]+/g) ?? []
+  );
+}
+
+/**
+ * Each template's shortcut, from its name: its first word, or as many of its first words as it takes to be the only
+ * one ("Appointment reminder" and "Appointment confirmed" are /appointmentreminder and /appointmentconfirmed, while
+ * "Thanks" beside "Thanks for calling" stays /thanks). Renaming a template is how a business changes one. Two
+ * templates with the same name are numbered, in an order that doesn't change as they're used.
+ */
+export function keyboardShortcuts(
+  templates: readonly { readonly id: string; readonly name: string }[],
+): Map<string, string> {
+  const { max, words: most } = KEYBOARD_SHORTCUT;
+  const keyAt = (words: readonly string[], n: number) => words.slice(0, n).join('').slice(0, max);
+  const out = new Map<string, string>();
+  const taken = new Set<string>();
+  let open = templates
+    .map((t) => ({ id: t.id, words: plainWords(t.name) }))
+    .filter((t) => t.words.length > 0);
+  for (let n = 1; open.length > 0 && n <= most; n++) {
+    const count = new Map<string, number>();
+    for (const t of open) count.set(keyAt(t.words, n), (count.get(keyAt(t.words, n)) ?? 0) + 1);
+    const left: typeof open = [];
+    for (const t of open) {
+      const key = keyAt(t.words, n);
+      // One letter is too easy to type by accident, while there are more words to add.
+      const short = key.length < 2 && t.words.length > n;
+      if (count.get(key) === 1 && !taken.has(key) && !short) {
+        out.set(t.id, key);
+        taken.add(key);
+      } else left.push(t);
+    }
+    open = left;
+  }
+  for (const t of [...open].sort((a, b) => a.id.localeCompare(b.id))) {
+    const base = keyAt(t.words, most);
+    let key = base;
+    for (let i = 2; taken.has(key); i++) key = `${base.slice(0, max - String(i).length)}${i}`;
+    out.set(t.id, key);
+    taken.add(key);
+  }
+  return out;
+}
+
 /** One business, as the keyboard holds it. */
 export function buildKeyboardBusiness(input: KeyboardBusinessInput): KeyboardBusiness {
   const values = businessValues(input);
-  const templates = (input.templates ?? [])
+  const kept = (input.templates ?? [])
     .filter((t) => !t.archivedAt && (t.channel === 'sms' || t.channel === 'email') && t.body.trim())
-    .slice(0, KEYBOARD_LIMITS.templates)
-    .map((t): KeyboardTemplate => {
-      const { parts, left } = keyboardParts(t.body.slice(0, KEYBOARD_LIMITS.templateChars), values);
-      return {
-        id: t.id,
-        name: t.name,
-        folder: text(t.folder),
-        channel: t.channel as 'sms' | 'email',
-        parts,
-        asks: parts.some((p) => 'ask' in p),
-        preview: previewOf(parts),
-        note: left.length ? keyboardGapsNote(left) : null,
-      };
-    });
+    .slice(0, KEYBOARD_LIMITS.templates);
+  const shortcuts = keyboardShortcuts(kept);
+  const templates = kept.map((t): KeyboardTemplate => {
+    const { parts, left } = keyboardParts(t.body.slice(0, KEYBOARD_LIMITS.templateChars), values);
+    return {
+      id: t.id,
+      name: t.name,
+      folder: text(t.folder),
+      channel: t.channel as 'sms' | 'email',
+      parts,
+      asks: parts.some((p) => 'ask' in p),
+      preview: previewOf(parts),
+      note: left.length ? keyboardGapsNote(left) : null,
+      shortcut: shortcuts.get(t.id) ?? null,
+      match: plainWords(t.name).join(' ').slice(0, 120),
+    };
+  });
   return {
     id: input.id,
     name: keyboardBusinessName(input),
@@ -313,6 +381,7 @@ export function buildKeyboardData(
     current: business.id,
     businesses: [business, ...others].slice(0, KEYBOARD_LIMITS.businesses),
     words: KEYBOARD_PANEL_WORDS,
+    emoji: KEYBOARD_EMOJI,
   };
 }
 

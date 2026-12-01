@@ -41,6 +41,22 @@ class HfosKeyboardService : InputMethodService(), BoardHost {
     super.onFinishInputView(finishingInput)
   }
 
+  /**
+   * The cursor moved, by the keyboard's own typing or a tap in the field: the bar follows a template shortcut being
+   * typed there ("/tha").
+   */
+  override fun onUpdateSelection(
+    oldSelStart: Int,
+    oldSelEnd: Int,
+    newSelStart: Int,
+    newSelEnd: Int,
+    candidatesStart: Int,
+    candidatesEnd: Int,
+  ) {
+    super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+    board?.cursorMoved()
+  }
+
   /** Never the full-screen editor in landscape: the row on top needs the field beside it. */
   override fun onEvaluateFullscreenMode(): Boolean = false
 
@@ -55,6 +71,11 @@ class HfosKeyboardService : InputMethodService(), BoardHost {
     val selected = connection.getSelectedText(0)
     if (!selected.isNullOrEmpty()) connection.commitText("", 1)
     else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+  }
+
+  /** Takes out that many characters before the cursor at once: a typed shortcut, or the template it became. */
+  override fun deleteBefore(count: Int) {
+    if (count > 0) currentInputConnection?.deleteSurroundingText(count, 0)
   }
 
   /** Return: the field's own action (Send, Search, Go) where it has one, else a new line. */

@@ -7,7 +7,7 @@ private let symbolRows = ["[]{}#%^*+=", "_\\|~<>€£¥•", ".,?!'"].map { $0.m
 
 /// The whole keyboard (docs/phone-keyboard.md): the brand blue bar on top (search, Ask HandsFreeOS, and the button
 /// that switches between the templates and links and the letters), then the templates and links, the letters, a
-/// search, or a question and its answer.
+/// search, a question and its answer, or the emoji.
 struct KeyboardView: View {
   @ObservedObject var model: KeyboardModel
 
@@ -40,11 +40,12 @@ struct KeyboardView: View {
     .background(palette.tray)
   }
 
-  /// Over the buttons along the bottom, where there are some: under the templates and links, a result's details, and
-  /// an answer.
+  /// Over the buttons along the bottom, where there are some: under the templates and links, a result's details, an
+  /// answer, and the emoji.
   private var lifted: Bool {
     guard model.asking == nil else { return false }
     if model.mode == .ask { return model.askStage != .typing }
+    if model.mode == .emoji { return !model.emojiSearching }
     return model.mode == .content || model.picked != nil
   }
 
@@ -66,6 +67,8 @@ struct KeyboardView: View {
         BusinessList(model: model, palette: palette)
       case .ask:
         AskPanel(model: model, palette: palette, height: height)
+      case .emoji:
+        EmojiPanel(model: model, palette: palette, height: height)
       }
     }
   }
@@ -131,6 +134,11 @@ private struct TopBar: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(RoundedRectangle(cornerRadius: 11).fill(Color.white))
         BarButton(label: words?.cancel ?? OwnWords.cancel, filled: false) { model.cancelSearch() }
+      } else if model.mode == .emoji {
+        EmojiBar(model: model, palette: palette)
+      } else if model.mode == .keys, !model.offered.isEmpty {
+        // A shortcut is being typed on the letters ("/tha"): the templates it could be.
+        ShortcutBar(model: model)
       } else {
         if let business = model.business, (model.data?.businesses.count ?? 0) > 1 {
           Button(action: { model.toggleBusinesses() }) {
@@ -264,6 +272,53 @@ private struct PickedBar: View {
     }
     .buttonStyle(.plain)
     .accessibilityLabel(words?.toLetters ?? OwnWords.toLetters)
+  }
+}
+
+/// The bar while a template's shortcut is typed on the letters: the templates it could be, the likeliest first. A tap
+/// swaps what was typed for the template. The button to the templates and links stays at its end.
+private struct ShortcutBar: View {
+  @ObservedObject var model: KeyboardModel
+
+  var body: some View {
+    ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: 6) {
+        ForEach(model.offered) { template in
+          Button(action: { model.expand(template) }) {
+            HStack(spacing: 6) {
+              Text(template.name)
+                .font(.system(size: 14.5, weight: .semibold))
+                .foregroundColor(Color(hex: 0x191D25))
+                .lineLimit(1)
+              if let shortcut = template.shortcut {
+                Text("/\(shortcut)")
+                  .font(.system(size: 12.5, weight: .medium))
+                  .foregroundColor(Color(hex: 0x2D69D8))
+                  .lineLimit(1)
+                  .layoutPriority(1)
+              }
+            }
+            .padding(.horizontal, 11)
+            .frame(maxWidth: 260)
+            .frame(maxHeight: .infinity)
+            .background(RoundedRectangle(cornerRadius: 11).fill(Color.white))
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(template.shortcut.map { "\(template.name). /\($0)" } ?? template.name)
+        }
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    Button(action: { model.showContent() }) {
+      BrandMark()
+        .foregroundColor(.white)
+        .frame(width: 46)
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(model.words?.toContent ?? OwnWords.toContent)
   }
 }
 
@@ -607,7 +662,7 @@ private struct TemplateCard: View {
               .foregroundColor(palette.accentText)
           }
         }
-        Text(template.preview)
+        (shortcut + Text(template.preview))
           .font(.system(size: 12.5))
           .foregroundColor(palette.text2)
           .lineLimit(2)
@@ -624,10 +679,17 @@ private struct TemplateCard: View {
     .accessibilityLabel(accessibility)
   }
 
+  /// What types it from the letters ("/thanks"), ahead of its first words.
+  private var shortcut: Text {
+    guard let own = template.shortcut else { return Text("") }
+    return Text("/\(own)  ").fontWeight(.semibold).foregroundColor(palette.accentText)
+  }
+
   private var accessibility: String {
     let words = model.words
     return [
       template.name,
+      template.shortcut.map { "/\($0)" },
       template.asks ? (words?.asksName ?? OwnWords.asksName) : nil,
       template.channel == "email" ? (words?.email ?? OwnWords.email) : nil,
       template.preview,
@@ -1296,6 +1358,250 @@ private struct AskCardView: View {
   }
 }
 
+// MARK: - Emoji
+
+/// The bar over the emoji: a box to find one by name, and the way back to the letters. While searching, the words
+/// typed with the letters below.
+private struct EmojiBar: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+
+  var body: some View {
+    let words = model.words
+    let label = words?.emojiSearch ?? OwnWords.emojiSearch
+    if model.emojiSearching {
+      HStack(spacing: 8) {
+        Image(systemName: "magnifyingglass")
+          .font(.system(size: 16, weight: .medium))
+          .foregroundColor(Color(hex: 0x8A909A))
+        if model.emojiQuery.isEmpty {
+          Caret()
+          Text(label)
+            .font(.system(size: 16))
+            .foregroundColor(Color(hex: 0x8A909A))
+            .lineLimit(1)
+        } else {
+          Text(model.emojiQuery)
+            .font(.system(size: 16))
+            .foregroundColor(Color(hex: 0x191D25))
+            .lineLimit(1)
+            .truncationMode(.head)
+          Caret()
+        }
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, 11)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(RoundedRectangle(cornerRadius: 11).fill(Color.white))
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(model.emojiQuery.isEmpty ? label : model.emojiQuery)
+      BarButton(label: words?.cancel ?? OwnWords.cancel, filled: false) { model.endEmojiSearch() }
+    } else {
+      Button(action: { model.startEmojiSearch() }) {
+        HStack(spacing: 8) {
+          Image(systemName: "magnifyingglass")
+            .font(.system(size: 16, weight: .medium))
+          Text(label)
+            .font(.system(size: 16))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+          Spacer(minLength: 0)
+        }
+        .foregroundColor(Color.white.opacity(0.85))
+        .padding(.horizontal, 11)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 11).fill(palette.field))
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(label)
+      Button(action: { model.leaveEmoji() }) {
+        Image(systemName: "keyboard")
+          .font(.system(size: 22, weight: .regular))
+          .foregroundColor(.white)
+          .frame(width: 46)
+          .frame(maxHeight: .infinity)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(words?.toLetters ?? OwnWords.toLetters)
+    }
+  }
+}
+
+/// Below the bar: the emoji of one group over the buttons for the groups, or, while searching, what was found over
+/// the letters.
+private struct EmojiPanel: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+  let height: CGFloat
+
+  var body: some View {
+    if model.emojiSearching {
+      let strip: CGFloat = model.landscape ? 58 : 72
+      VStack(spacing: 0) {
+        EmojiStrip(model: model, palette: palette)
+          .frame(height: strip)
+        Keys(model: model, palette: palette, rowHeight: (height - strip - 8) / 4)
+      }
+    } else {
+      VStack(spacing: 0) {
+        EmojiGrid(model: model, palette: palette)
+          .frame(maxHeight: .infinity)
+        EmojiTabs(model: model, palette: palette)
+          .frame(height: KeyboardView.tabHeight(landscape: model.landscape))
+      }
+    }
+  }
+}
+
+/// One group's emoji under its name. A tap types one, and the grid stays for the next.
+private struct EmojiGrid: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+
+  var body: some View {
+    let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: model.landscape ? 14 : 8)
+    ScrollView {
+      VStack(alignment: .leading, spacing: 0) {
+        Text(model.emojiGroupName)
+          .font(.system(size: 11.5, weight: .semibold))
+          .foregroundColor(palette.text2)
+          .lineLimit(1)
+          .padding(.horizontal, 10)
+          .padding(.top, 6)
+          .padding(.bottom, 2)
+          .accessibilityAddTraits(.isHeader)
+        LazyVGrid(columns: columns, spacing: 0) {
+          ForEach(model.shownEmoji, id: \.self) { emoji in
+            EmojiKey(emoji: emoji, size: model.landscape ? 26 : 29, palette: palette) { model.use(emoji: emoji) }
+              .frame(height: model.landscape ? 36 : 42)
+          }
+        }
+        .padding(.horizontal, 4)
+        .padding(.bottom, 4)
+      }
+    }
+    // Each group starts at its top.
+    .id(model.emojiGroup)
+  }
+}
+
+/// What the search found, in a row over the letters.
+private struct EmojiStrip: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+
+  var body: some View {
+    let found = model.emojiFound
+    if found.isEmpty {
+      Hint(text: model.words?.emojiNone ?? OwnWords.emojiNone, palette: palette)
+    } else {
+      ScrollView(.horizontal, showsIndicators: false) {
+        LazyHStack(spacing: 0) {
+          ForEach(found, id: \.self) { emoji in
+            EmojiKey(emoji: emoji, size: 30, palette: palette) { model.use(emoji: emoji) }
+              .frame(width: 46)
+          }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+      }
+      // Each new word starts at the first one found.
+      .id(model.emojiQuery)
+    }
+  }
+}
+
+/// Along the bottom of the emoji: the next keyboard, ABC back to the letters, the groups, and delete.
+private struct EmojiTabs: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+
+  var body: some View {
+    let words = model.words
+    HStack(spacing: 0) {
+      if model.showsGlobe {
+        GlobeKey(palette: palette, model: model, plain: true)
+          .frame(width: 44)
+      }
+      Button(action: { model.leaveEmoji() }) {
+        Text(words?.letters ?? OwnWords.letters)
+          .font(.system(size: 15, weight: .semibold))
+          .foregroundColor(palette.text)
+          .lineLimit(1)
+          .frame(width: 48)
+          .frame(maxHeight: .infinity)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(words?.toLetters ?? OwnWords.toLetters)
+      GeometryReader { geometry in
+        let tabs = model.emojiTabs
+        // Every group shows on a wide phone; a narrow one slides them.
+        let width = max(32, geometry.size.width / CGFloat(max(tabs.count, 1)))
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 0) {
+            ForEach(tabs) { tab in
+              let on = tab.id == model.emojiGroup
+              Button(action: { model.pickEmojiGroup(tab.id) }) {
+                Group {
+                  if tab.id == KeyboardModel.recentEmojiGroup {
+                    Image(systemName: "clock")
+                      .font(.system(size: 17, weight: .medium))
+                      .foregroundColor(on ? palette.accentText : palette.text2)
+                  } else {
+                    Text(tab.icon)
+                      .font(.system(size: 19))
+                  }
+                }
+                .frame(width: width - 4, height: 32)
+                .background(RoundedRectangle(cornerRadius: 9).fill(on ? palette.accentSoft : Color.clear))
+                .frame(width: width, height: geometry.size.height)
+                .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+              .accessibilityLabel(tab.name)
+              .accessibilityAddTraits(on ? .isSelected : [])
+            }
+          }
+        }
+      }
+      DeleteTab(model: model, palette: palette)
+        .frame(width: 56)
+    }
+    .padding(.horizontal, 4)
+    .overlay(Rectangle().fill(palette.divider).frame(height: 0.5), alignment: .top)
+  }
+}
+
+/// An emoji to tap: a little darker while pressed, so the tap is felt.
+private struct EmojiPress: ButtonStyle {
+  let palette: Palette
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .background(RoundedRectangle(cornerRadius: 8).fill(configuration.isPressed ? palette.keyDown : Color.clear))
+  }
+}
+
+private struct EmojiKey: View {
+  let emoji: String
+  let size: CGFloat
+  let palette: Palette
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Text(emoji)
+        .font(.system(size: size))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(EmojiPress(palette: palette))
+  }
+}
+
 // MARK: - The keys
 
 private struct Keys: View {
@@ -1352,7 +1658,7 @@ private struct Keys: View {
           .onTouchDown { model.keyDown(.delete) }
           .frame(width: unit * 1.5)
         }
-        // Row 4: letters or numbers, the next keyboard, space, return.
+        // Row 4: letters or numbers, the next keyboard, the emoji, space, return.
         HStack(spacing: 0) {
           if model.layer == .letters {
             KeyCap(text: "123", special: true, palette: palette) { model.switchLayer(.numbers) }
@@ -1368,6 +1674,15 @@ private struct Keys: View {
           if model.showsGlobe {
             GlobeKey(palette: palette, model: model, plain: false)
               .frame(width: unit * 1.2)
+          }
+          // The emoji, while the letters type into the app (a first name, a search and a question take none).
+          if model.mode == .keys, model.asking == nil, model.hasEmoji {
+            KeyCap(
+              systemImage: "face.smiling", label: model.words?.emoji ?? OwnWords.emoji, special: true,
+              palette: palette
+            ) { model.startEmoji() }
+            .onTouchDown { model.keyDown(.modifier) }
+            .frame(width: unit * 1.2)
           }
           SpaceKey(model: model, palette: palette)
           KeyCap(

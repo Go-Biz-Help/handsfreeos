@@ -24,7 +24,8 @@ picks that day:
   Ask box, with its own sign-in in the phone's keychain.
 - **A search result (part 2):** "Let me pick a detail": a phone, an email, an address, a link.
 - **Ask HandsFreeOS (part 3):** "Also do things, on Confirm cards".
-- **One pull request (the same day):** "Hold for parts 2 and 3". Parts 1 to 3 go out together as 1.0.2.
+- **One pull request (the same day):** "Hold for parts 2 and 3", then, with those done, "Add part 4 first". Parts 1
+  to 4 go out together as 1.0.2.
 
 ## What a person does
 
@@ -79,7 +80,26 @@ the person turns it on, on each phone. One switch for both, because the owner's 
 - **Templates** shows the business's text and email templates as cards, two to a row (three in landscape), most used
   first as in the inbox, with a two-line preview. Chips above them pick a folder (All, then the folders A to Z). A
   person icon on a card means it asks "Their first name" first, in the bar, typed with the letters; **Add** types the
-  template with the name, **Skip** with the default. An envelope means an email template.
+  template with the name, **Skip** with the default. An envelope means an email template. Each card's preview starts
+  with the template's shortcut, like **/thanks**.
+- **Template shortcuts** type a template from the letters, without leaving them:
+  - Type **/** at the start of a word. The keyboard goes back to the letters, and the blue bar shows the most used
+    templates.
+  - Keep typing: the bar narrows to the templates whose shortcut, or any word of whose name, starts that way. Tap
+    one and what was typed is swapped for it.
+  - A template's whole shortcut and a space (**/thanks** and space) swaps it in without a tap. **Delete** straight
+    after puts the shortcut back, in case those words were meant.
+  - A template that asks for a first name asks as usual.
+  - A shortcut is the template's name: its first word, or as many of its first words as it takes to be the only one
+    (**/appointmentreminder** beside **/appointmentconfirmed**). Renaming the template changes it.
+- **Emoji** are behind the smiley key beside the space bar:
+  - A grid of one group at a time, with the groups along the bottom: the ones used lately first, then smileys,
+    people, animals, food, celebrations, travel, objects, symbols and flags. A tap types one, and the grid stays
+    for the next.
+  - **Search emoji** on the bar brings up the letters: "thumb", "birthday", "check" and so on show in a row to tap.
+    **Done** or **Cancel** goes back to the grid.
+  - **ABC**, or the keyboard button on the bar, goes back to the letters. Delete is at the bottom right.
+  - No skin tones, and not every emoji: the phone's own emoji keyboard, a tap of the globe away, has the rest.
 - **Calendars** shows the booking pages, **Forms** the live forms, surveys and quizzes, and **Links** the review link
   and the website. A link typed after a word gets a space before it.
 - **Tapping a card types it and stays put**, as a GIF keyboard does, so a link can follow a template.
@@ -121,7 +141,8 @@ the person turns it on, on each phone. One switch for both, because the owner's 
 - The letters work like the phone's own: shift once, double tap for caps lock, a capital after a full stop, two spaces
   for a full stop, delete held down repeats, and the return key says what the field wants (send, search, go).
 - Without Full Access on an iPhone, or before anyone has signed in to the app, it opens on the letters, which work;
-  the button at the top right shows what to do instead.
+  the button at the top right shows what to do instead. Shortcuts and the smiley key need the app's copy, so they
+  aren't there either.
 
 **What's on it** is on the same settings screen: "12 templates and 5 links from Lone Star HVAC", when it was last
 updated, and **Update now**.
@@ -246,11 +267,51 @@ cards"). The worker runs the question; core decides what the answer says on a ke
 - **On Android, a field that restarts its input** (some apps do after every send) no longer resets the keyboard
   while it's up: a search or an answer stays (`sameField`).
 
+### Template shortcuts
+
+- **Core makes each shortcut** (`keyboardShortcuts` in `packages/core/src/keyboard/data.ts`), so both keyboards
+  agree and nothing new is saved: no column, no setting.
+  - A name becomes plain lower-case words (accents off, punctuation out). The shortcut is the first word, or the
+    first two, three… joined, until no other template of the business has the same. At most 24 characters.
+  - One letter is too easy to type by accident, so "A quick hello" is `/aquick`.
+  - Templates with the same name get a number (`/thanks`, `/thanks2`), in an order that doesn't change as they're
+    used.
+- **Each template in the copy carries `shortcut` and `match`** (its name as plain words, for the bar). Both are
+  optional to a keyboard: a business whose copy was written by 1.0.1 offers nothing until the app refreshes it.
+- **The keyboards read the few characters before the cursor** after each key, on the phone: letters and digits after
+  a `/` that starts a word (the start of the field, or after a space or a new line). So `https://`, `3/4` and
+  `and/or` are never a shortcut. Nothing read this way is kept or sent.
+- **The bar's order:** the template the shortcut names, then those whose shortcut starts with what's typed, then
+  those with a name word that does; eight at most. A slash alone shows the first eight, most used first.
+- **The swap** takes out what was typed (the slash too) and types the template. Delete straight after counts the
+  template back out and retypes the shortcut, but only while the field still ends with the template, so a cursor
+  that moved is left alone. On an iPhone a keyboard can only delete a character at a time, so there a template
+  over 600 characters, or with an emoji in it, is deleted the usual way.
+- **Typing `/` on the numbers goes back to the letters** when it starts a shortcut, as a full stop does.
+
+### Emoji
+
+- **The list is core's** (`KEYBOARD_EMOJI` in `packages/core/src/keyboard/emoji.ts`): nine groups, about 900 emoji,
+  each with the lower-case words its search finds it by. It travels in the copy as `emoji`, one string a group
+  (an emoji, a space, its words, a new line), about 20 KB in all. So a new emoji or a better search word reaches
+  every keyboard with the app's next update, with no store build.
+- **The keyboards split a group only when the emoji open,** and let go of it when the keyboard closes.
+- **Search** is on the phone: every word typed has to start one of the emoji's words. Sixty at most. With nothing
+  typed it shows the ones used lately, then the first smileys.
+- **Used lately** is the last 32 tapped, newest first, in the keyboard's own settings on that phone
+  (`hfos.keyboard.emoji`, `keyboard-emoji`). Never sent, and not in the copy.
+- **Only emoji every phone can draw.** The list stops at Emoji 15.0, which the oldest iPhone the app runs on (iOS
+  16.4) has; a test in core fails on a newer one. An Android phone checks its own font (`Paint.hasGlyph`) and
+  leaves out any it can't draw.
+- **The smiley key** shows only while the letters type into the app: a first name, a search and a question take no
+  emoji.
+
 ### The pieces
 
 | Piece                                  | Where                                                                                                                        |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | The data and its words                 | `packages/core/src/keyboard/data.ts`, `words.ts`; tests in `packages/core/test/keyboard.test.ts`                             |
+| Template shortcuts, the emoji          | `keyboardShortcuts` in `data.ts`; `packages/core/src/keyboard/emoji.ts`; the same test file                                  |
 | Going online: search, other businesses | `packages/core/src/keyboard/search.ts`, `online.ts`; `queries/keyboard.ts`; tests in `test/keyboard-online.test.ts`          |
 | The keyboard's sign-in                 | `apps/worker/src/http/keyboard-sign-in.ts`; `apps/mobile/src/keyboard/online.ts`, `secret.ts`; `SecretStore.kt`              |
 | The keyboards' calls                   | `targets/keyboard/KeyboardOnline.swift`; `modules/hfos-keyboard/.../KeyboardOnline.kt`                                       |
@@ -264,24 +325,27 @@ cards"). The worker runs the question; core decides what the answer says on a ke
 
 ### The keys it uses
 
-| Key                           | Holds                                                                        | Written by                              |
-| ----------------------------- | ---------------------------------------------------------------------------- | --------------------------------------- |
-| `keyboard`                    | `KeyboardData`, version 1                                                    | the app                                 |
-| `keyboard-seen`               | `{ at, fullAccess }`, each time the iPhone keyboard opens with Full Access   | the iPhone keyboard                     |
-| `keyboard-prefs`              | `KeyboardPrefs`: `{ opensOn, sounds, buzz }`; kept when someone signs out    | the app                                 |
-| `keyboard-online`             | `KeyboardOnline`, version 1: where to ask. There only while the switch is on | the app                                 |
-| `keyboard-session` (keychain) | `KeyboardSession`, version 1: the keyboard's own sign-in. Never in the copy  | the app, then the keyboard as it renews |
-| `keyboard-pick` (Android)     | the business the keyboard is on (its id)                                     | the Android keyboard                    |
-| `hfos.keyboard.pick` (iPhone) | the same, in the keyboard's own `UserDefaults`                               | the iPhone keyboard                     |
-| `keyboard-tab` (Android)      | the button last used: `templates`, `calendars`, `forms` or `links`           | the Android keyboard                    |
-| `hfos.keyboard.tab` (iPhone)  | the same, in the keyboard's own `UserDefaults`                               | the iPhone keyboard                     |
+| Key                            | Holds                                                                        | Written by                              |
+| ------------------------------ | ---------------------------------------------------------------------------- | --------------------------------------- |
+| `keyboard`                     | `KeyboardData`, version 1                                                    | the app                                 |
+| `keyboard-seen`                | `{ at, fullAccess }`, each time the iPhone keyboard opens with Full Access   | the iPhone keyboard                     |
+| `keyboard-prefs`               | `KeyboardPrefs`: `{ opensOn, sounds, buzz }`; kept when someone signs out    | the app                                 |
+| `keyboard-online`              | `KeyboardOnline`, version 1: where to ask. There only while the switch is on | the app                                 |
+| `keyboard-session` (keychain)  | `KeyboardSession`, version 1: the keyboard's own sign-in. Never in the copy  | the app, then the keyboard as it renews |
+| `keyboard-pick` (Android)      | the business the keyboard is on (its id)                                     | the Android keyboard                    |
+| `hfos.keyboard.pick` (iPhone)  | the same, in the keyboard's own `UserDefaults`                               | the iPhone keyboard                     |
+| `keyboard-tab` (Android)       | the button last used: `templates`, `calendars`, `forms` or `links`           | the Android keyboard                    |
+| `hfos.keyboard.tab` (iPhone)   | the same, in the keyboard's own `UserDefaults`                               | the iPhone keyboard                     |
+| `keyboard-emoji` (Android)     | the emoji used lately, newest first, 32 at most                              | the Android keyboard                    |
+| `hfos.keyboard.emoji` (iPhone) | the same, in the keyboard's own `UserDefaults`                               | the iPhone keyboard                     |
 
 ## Privacy and App Review
 
 - **Full Access** is what lets an iPhone keyboard read the App Group, so the keyboard asks for it (`RequestsOpenAccess`
   in `targets/keyboard/Info.plist`). iOS then warns that the keyboard could send what you type. The screen says why
   it's safe here, and it's true: the keyboard saves nothing typed, never sends what's typed in another app, and
-  writes only its `keyboard-seen` stamp and its own renewed sign-in. Full Access is also what iOS requires before a
+  writes only its `keyboard-seen` stamp and its own renewed sign-in there. (Its own settings hold the business and
+  button last used, and the emoji used lately.) Full Access is also what iOS requires before a
   keyboard may buzz, click, go online, or read what was copied, which it does only when Paste or Use what I copied is
   tapped.
 - **It goes online only when Search and Ask is on,** and then only for what the person did on the keyboard itself:
@@ -292,6 +356,10 @@ cards"). The worker runs the question; core decides what the answer says on a ke
 - **The code that reads the field the person is typing in** (`textDocumentProxy`, `InputConnection`) **never meets
   the code that sends** (`KeyboardOnline`): keep it that way. Ask only ever types into the field (Insert, a card's
   line). A rewrite of what's typed in the app would break this, and the owner's pick with it.
+- **A template shortcut is found by reading the few characters before the cursor,** on the phone, as the capital
+  after a full stop is. That code only offers templates and types one; it has no way to send.
+- **The emoji used lately stay on the phone,** in the keyboard's own settings. They're emoji tapped on the keyboard's
+  own grid, not what was typed.
 - **Android** shows a similar warning when any keyboard is switched on. Same answer.
 - **App Review 4.4.1** for keyboards: it must type letters, have a way to the next keyboard, work without Full Access,
   and not open other apps. All four hold: the letters are always there, the globe appears when iOS asks for one
@@ -305,6 +373,7 @@ cards"). The worker runs the question; core decides what the answer says on a ke
     was copied goes along only on the person's tap, and isn't kept. No new data type.
   - Both files say so on their rows. Paste types what was copied into the field the person is in, and goes nowhere
     else.
+  - Template shortcuts and emoji (part 4) send nothing: both work from the copy on the phone.
 - **App Review notes for 1.0.2** say it plainly: the keyboard goes online only after the person turns on a switch in
   the app; it sends only what's typed in its own search or Ask box, and what was copied when the person taps Use
   what I copied; and it works fully as a keyboard with the switch off and without Full Access.
@@ -358,6 +427,24 @@ It's native code, so it ships in a store build, never an over-the-air update. Wi
    - Someone who never opened the Assistant: Ask says to open HandsFreeOS and say OK first.
    - Turn the switch off: the sparkle is gone.
    - On Android, send a text in Messages with an answer showing: the answer stays (the field restarts its input).
+8. **Part 4 ships in 1.0.2 too,** compiled the same way and never run on a phone. Open the app once first, so the
+   copy has the shortcuts and the emoji. Then check by hand on both:
+   - A template card's preview starts with its shortcut (**/thanks**).
+   - On the letters, tap 123 then **/**: the letters come back, and the bar shows templates. Type a few letters:
+     the bar narrows. Tap one: what was typed is gone and the template is in.
+   - Type a whole shortcut and a space: the template goes in. Tap delete once: the shortcut is back. (Try a long
+     template too, and one with a new line in it.)
+   - A shortcut for a template that asks for a first name asks for it.
+   - Type a web address (`https://…`) and `3/4`: the bar doesn't change.
+   - Move the cursor into the middle of other words by tapping: the bar goes back to search. (An iPhone tells a
+     keyboard about that only sometimes; note what happens.)
+   - Tap the smiley key: the grid shows. Tap a few emoji, then each group along the bottom. **Used lately** has
+     the ones tapped, after leaving and coming back.
+   - Tap **Search emoji**, type "thumb": 👍 and 👎 show. Tap one, tap Done: back at the grid.
+   - On Android, look for empty squares in every group: there should be none (an emoji the phone can't draw is
+     left out).
+   - In dark mode, and in landscape, the grid and its bottom row still fit.
+   - Without Full Access on an iPhone: no smiley key, and the letters still type.
 
 ## Rules worth knowing before changing anything
 
@@ -389,16 +476,23 @@ It's native code, so it ships in a store build, never an over-the-air update. Wi
   keyboard skips it); a new kind of Assistant card is flattened by core, so it needs nothing. A new shape for
   `KeyboardOnline` or `KeyboardSession` means `KEYBOARD_ONLINE_VERSION` + 1, and a keyboard that doesn't know it
   stays offline.
+- **A shortcut is the template's name, worked out by core.** A shortcut someone sets by hand would be a new column
+  on templates and a box on every template editor: ask before adding one. Never work a shortcut out in native code.
+- **Reading what's before the cursor is for offering a template, on the phone.** It's never kept, and never handed
+  to anything that sends.
+- **An emoji newer than Emoji 15.0 waits** until the app's oldest iPhone can draw it (the test in core names any).
+  New emoji and search words go in core's list, never in native code.
 - **A choice the person makes goes in `KeyboardPrefs`, with its default in core.** Both keyboards carry the same
   default for the time before the app has saved anything; change all three together.
 - **The App Group is shared with the widgets.** Keys are theirs or ours, never both: `keyboard*` here, `widgets*` there.
 - **Keep it small.** The limits (`KEYBOARD_LIMITS`: 200 templates of up to 4,000 characters, 80 links, 10 businesses)
-  keep an iPhone keyboard well under its memory limit, which iOS enforces by closing it.
+  keep an iPhone keyboard well under its memory limit, which iOS enforces by closing it. The emoji add about 20 KB
+  to the copy (a test holds them under 40,000 characters), and the grid draws one group at a time.
 
 ## Not yet
 
-The owner's second round (1 December 2026) is seven parts. Parts 1 to 3 go out together as 1.0.2, in one pull
-request (the owner, 1 December: "Hold for parts 2 and 3"). Built so far:
+The owner's second round (1 December 2026) is seven parts. Parts 1 to 4 go out together as 1.0.2, in one pull
+request (the owner, 1 December: "Hold for parts 2 and 3", then "Add part 4 first"). Built so far:
 
 1. The Opens on switch, the business that stays put, the sliding space bar, Paste, and key sounds and buzz.
 2. Going online, and search: the keyboard's own sign-in in the phone's keychain; searching everything in the
@@ -406,10 +500,10 @@ request (the owner, 1 December: "Hold for parts 2 and 3"). Built so far:
    in on the switcher.
 3. Ask HandsFreeOS: typed questions and drafts with Insert and Try again, doing things on Confirm cards, Use what I
    copied, one-tap rewrites (friendlier, shorter, more professional, fix spelling) and translate.
+4. Template shortcuts that expand as they're typed (**/thanks**), and emoji with search.
 
 Still to come:
 
-4. **Template shortcuts** that expand as they're typed, and **emoji** with search.
 5. **Voice for Ask.** An iPhone keyboard gets no microphone, so there it hops to the app and back.
 6. **Word suggestions and autocorrect,** English first.
 7. **Glide typing.**
@@ -419,6 +513,8 @@ Not planned:
 - Accents on a long press, and other languages' layouts. The globe switches to the phone's own keyboard for these.
 - Filling in a customer's details in a template. The keyboard doesn't know who the message is to.
 - Favourites or a "recent" row. The templates are most used first, so the usual ones are at the top.
+- A shortcut set by hand. It's the template's name, so renaming the template changes it.
+- Skin tones, and every emoji there is. The phone's own emoji keyboard has them, a tap of the globe away.
 - Rewriting what's typed in the app in place. The keyboard never sends that (the owner's pick), so a rewrite works
   on the Ask box's words or on what was copied.
 - Pictures and files with a question, and a lost reason's pick on a card. Those are in the app's Assistant.

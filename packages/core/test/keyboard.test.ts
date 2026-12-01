@@ -5,6 +5,7 @@ import {
   buildKeyboardBusiness,
   buildKeyboardData,
   KEYBOARD_DATA_VERSION,
+  KEYBOARD_EMOJI,
   KEYBOARD_LIMITS,
   KEYBOARD_PANEL_WORDS,
   KEYBOARD_PREFS_DEFAULT,
@@ -28,6 +29,7 @@ import {
   keyboardRewritePrompt,
   keyboardParts,
   keyboardSearchRows,
+  keyboardShortcuts,
   readKeyboardData,
   readKeyboardOnline,
   readKeyboardPrefs,
@@ -831,6 +833,118 @@ describe('Ask HandsFreeOS on the keyboard', () => {
       expect(
         keyboardRewritePrompt({ text: 'Hi', how: 'translate', language: language.id }),
       ).toContain(language.name);
+  });
+});
+
+describe('template shortcuts on the keyboard', () => {
+  const named = (...names: string[]) => names.map((name, i) => ({ id: `t${i + 1}`, name }));
+  /** Each name's shortcut, in the order given. */
+  const of = (...names: string[]) => {
+    const all = keyboardShortcuts(named(...names));
+    return names.map((_, i) => all.get(`t${i + 1}`) ?? null);
+  };
+
+  it('gives each template its first word, in letters a keyboard can type', () => {
+    expect(of('Thanks for calling', 'On my way!', 'Reseña — por favor', '5-star review')).toEqual([
+      'thanks',
+      'on',
+      'resena',
+      // One letter or number is too easy to type by accident, so it takes the next word too.
+      '5star',
+    ]);
+  });
+
+  it('takes as many first words as it needs to be the only one, whatever the order', () => {
+    expect(of('Appointment reminder', 'Appointment confirmed', 'Thanks')).toEqual([
+      'appointmentreminder',
+      'appointmentconfirmed',
+      'thanks',
+    ]);
+    const b = keyboardShortcuts(
+      named('Thanks', 'Appointment confirmed', 'Appointment reminder').reverse(),
+    );
+    expect(b.get('t3')).toBe('appointmentreminder');
+    expect(b.get('t2')).toBe('appointmentconfirmed');
+    // The shorter name keeps the short one.
+    expect(of('Thanks', 'Thanks for calling')).toEqual(['thanks', 'thanksfor']);
+  });
+
+  it('numbers templates with the same name, never gives two the same, and skips a name with no letters', () => {
+    const all = keyboardShortcuts([
+      { id: 'b', name: 'Follow up' },
+      { id: 'a', name: 'Follow-up' },
+      { id: 'c', name: 'FOLLOW UP' },
+      { id: 'd', name: '👍👍' },
+      { id: 'e', name: 'A quick note' },
+    ]);
+    expect(all.get('a')).toBe('followup');
+    expect(all.get('b')).toBe('followup2');
+    expect(all.get('c')).toBe('followup3');
+    expect(all.has('d')).toBe(false);
+    // One letter is too easy to type by accident.
+    expect(all.get('e')).toBe('aquick');
+    expect(new Set(all.values()).size).toBe(all.size);
+  });
+
+  it('keeps a shortcut short enough to type, and still the only one', () => {
+    const long = 'Supercalifragilisticexpialidocious';
+    const all = of(`${long} one`, `${long} two`);
+    expect(all.every((s) => s !== null && s.length <= 24)).toBe(true);
+    expect(new Set(all).size).toBe(2);
+  });
+
+  it('sends each template’s shortcut and the words that find it', () => {
+    const [t1, t2] = buildKeyboardBusiness(base).templates;
+    expect(t1).toMatchObject({ shortcut: 'book', match: 'book a visit' });
+    expect(t2).toMatchObject({ shortcut: 'estimate', match: 'estimate follow up' });
+  });
+});
+
+describe('emoji on the keyboard', () => {
+  // One whole emoji, as a phone draws it: with the mark that makes ❤️ red, and never two in a row.
+  const whole = new RegExp('^\\p{RGI_Emoji}$', 'v');
+  const entries = KEYBOARD_EMOJI.flatMap((g) =>
+    g.list.split('\n').map((line) => {
+      const at = line.indexOf(' ');
+      return { group: g.id, emoji: line.slice(0, at), words: line.slice(at + 1) };
+    }),
+  );
+
+  it('goes to the keyboard with the templates and links', () => {
+    const data = buildKeyboardData(null, buildKeyboardBusiness(base), new Set(['w1']));
+    expect(data.emoji).toBe(KEYBOARD_EMOJI);
+    expect(readKeyboardData(JSON.stringify(data))?.emoji).toEqual(KEYBOARD_EMOJI);
+    // Small enough to sit beside them: a keyboard has little memory.
+    expect(JSON.stringify(KEYBOARD_EMOJI).length).toBeLessThan(40_000);
+  });
+
+  it('is whole emoji only, each once, with a button for each group', () => {
+    expect(entries.length).toBeGreaterThan(600);
+    expect(entries.filter((e) => !whole.test(e.emoji)).map((e) => e.emoji)).toEqual([]);
+    expect(new Set(entries.map((e) => e.emoji)).size).toBe(entries.length);
+    expect(new Set(KEYBOARD_EMOJI.map((g) => g.id)).size).toBe(KEYBOARD_EMOJI.length);
+    for (const g of KEYBOARD_EMOJI) {
+      expect(whole.test(g.icon), g.id).toBe(true);
+      expect(g.name.trim(), g.id).not.toBe('');
+    }
+  });
+
+  it('gives every emoji plain lower-case words to be found by', () => {
+    expect(entries.filter((e) => !/^[a-z0-9]+( [a-z0-9]+)*$/.test(e.words))).toEqual([]);
+    const find = (q: string) =>
+      entries.filter((e) => e.words.split(' ').some((w) => w.startsWith(q))).map((e) => e.emoji);
+    expect(find('thumb')).toEqual(['👍', '👎']);
+    expect(find('thank')).toContain('🙏');
+    expect(find('laugh')).toContain('😂');
+    expect(find('check')).toContain('✅');
+    expect(find('money')).toContain('💵');
+    expect(find('100')).toContain('💯');
+  });
+
+  it('leaves out emoji newer than the oldest iPhone the app runs on can draw', () => {
+    // Emoji 15.1 and later (iOS 17.4): a head shaking, a phoenix, a lime, a broken chain, a face with bags.
+    const tooNew = ['🙂‍↔️', '🙂‍↕️', '🐦‍🔥', '🍋‍🟩', '🍄‍🟫', '⛓️‍💥', '🫩', '🫆', '🪾', '🫜', '🪉', '🪏', '🫟'];
+    expect(entries.filter((e) => tooNew.includes(e.emoji))).toEqual([]);
   });
 });
 

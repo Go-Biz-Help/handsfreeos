@@ -65,6 +65,10 @@ enum OwnWords {
   static let askWorking = "Working on it…"
   static let rewriting = "Rewriting…"
   static let rewriteNothing = "Type what to rewrite first, or tap Use what I copied."
+  static let emoji = "Emoji"
+  static let emojiSearch = "Search emoji"
+  static let emojiNone = "No emoji for that. Try another word."
+  static let emojiRecent = "Used lately"
   static let rewrites = [
     KbChoice(id: "friendlier", label: "Friendlier"),
     KbChoice(id: "shorter", label: "Shorter"),
@@ -106,8 +110,8 @@ final class KeyboardModel: ObservableObject {
   enum Layer { case letters, numbers, symbols }
   enum Shift { case off, once, lock }
   /// What's below the bar: the business's templates and links (where it opens), the letters, search, the
-  /// businesses to pick from, or Ask HandsFreeOS.
-  enum Mode { case content, keys, search, businesses, ask }
+  /// businesses to pick from, Ask HandsFreeOS, or the emoji.
+  enum Mode { case content, keys, search, businesses, ask, emoji }
   /// Ask HandsFreeOS: a question being typed, its answer on the way, or the answer showing.
   enum AskStage { case typing, thinking, answer }
   /// A card under an answer, and how its Confirm or Cancel went.
@@ -123,6 +127,24 @@ final class KeyboardModel: ObservableObject {
   enum Tab: String, CaseIterable, Identifiable {
     case templates, calendars, forms, links
     var id: String { rawValue }
+  }
+  /// One emoji, and the lower-case words its search finds it by.
+  struct Emoji {
+    let emoji: String
+    let words: [String]
+  }
+  /// A group of emoji, split from the app's copy when the emoji open.
+  struct EmojiGroup {
+    let id: String
+    let name: String
+    let icon: String
+    let emoji: [Emoji]
+  }
+  /// A button along the bottom of the emoji: the ones used lately, or a group.
+  struct EmojiTab: Identifiable {
+    let id: String
+    let name: String
+    let icon: String
   }
 
   @Published var layer: Layer = .letters
@@ -203,6 +225,39 @@ final class KeyboardModel: ObservableObject {
   private static let askMax = 600
   private static let copiedMax = 4000
 
+  // Template shortcuts (docs/phone-keyboard.md, "Template shortcuts").
+  /// The templates the bar offers for the "/tha" just typed in the app; none while no shortcut is being typed.
+  @Published private(set) var offered: [KbTemplate] = []
+  /// The letters after the slash that `offered` is for, lower-case; nil while no shortcut is being typed.
+  private var shortcut: String?
+  /// A shortcut a space just swapped for its template: the very next delete puts the shortcut back.
+  private var swapped: (typed: String, put: String)?
+  /// How many templates the bar offers, and the longest template a delete takes back.
+  private static let offerMax = 8
+  private static let swapMax = 600
+  /// Core's KEYBOARD_SHORTCUT.max.
+  private static let shortcutMax = 24
+
+  // Emoji (docs/phone-keyboard.md, "Emoji"). The list comes with the app's copy; the ones used lately stay on this
+  // phone, in the keyboard's own defaults.
+  @Published private(set) var emojiGroups: [EmojiGroup] = []
+  /// The group showing: `recentEmojiGroup` for the ones used lately.
+  @Published private(set) var emojiGroup = ""
+  /// The letters are up, typing into the Search emoji box.
+  @Published private(set) var emojiSearching = false
+  @Published private(set) var emojiQuery = ""
+  /// What the search found, or the ones used lately while nothing is typed.
+  @Published private(set) var emojiFound: [String] = []
+  /// The ones used lately as the grid shows them. It keeps its order while it's showing, so no emoji moves from
+  /// under a finger; `usedEmoji` is the order as it's saved.
+  @Published private(set) var recentEmoji: [String] = []
+  private var usedEmoji: [String] = []
+  static let recentEmojiGroup = "recent"
+  private static let emojiKey = "hfos.keyboard.emoji"
+  /// Core's KEYBOARD_EMOJI_RECENT.
+  private static let emojiRecentMax = 32
+  private static let emojiFoundMax = 60
+
   /// What a key sounds like going down: a letter, delete, or a key that types nothing (shift, 123, return).
   enum KeySound { case input, delete, modifier }
 
@@ -269,6 +324,10 @@ final class KeyboardModel: ObservableObject {
     note = nil
     clearSearch()
     clearAsk(stopping: false)
+    clearEmoji()
+    // The emoji are split again from this copy when they next open.
+    emojiGroups = []
+    swapped = nil
     folder = nil
     // The templates and links first, like a GIF keyboard, unless the person chose the letters (Settings → Phone
     // keyboard → Opens on). With nothing to show (no Full Access, nobody signed in) it opens on the letters too, so it
@@ -289,7 +348,9 @@ final class KeyboardModel: ObservableObject {
     noteTask?.cancel()
     asking = nil
     name = ""
+    swapped = nil
     clearSearch()
+    clearEmoji()
     // An answer still on its way isn't stopped: it's in the app's Assistant when the person gets there.
     clearAsk(stopping: false)
   }
@@ -300,6 +361,7 @@ final class KeyboardModel: ObservableObject {
     returnLabel = Self.label(for: proxy?.returnKeyType ?? .default)
     checkCopied()
     autoCapital()
+    shortcutChanged()
   }
 
   /// Whether words are copied now, for the bar's Paste button. Every key typed lands in `fieldChanged`, so this asks
@@ -340,6 +402,7 @@ final class KeyboardModel: ObservableObject {
   /// UTF-16 units, so an emoji counts for as many as it's made of, and a step never stops inside one.
   func moveCursor(by steps: Int) {
     guard let proxy, steps != 0 else { return }
+    swapped = nil
     let count = abs(steps)
     let beside: [Character] =
       steps < 0
@@ -366,8 +429,10 @@ final class KeyboardModel: ObservableObject {
       say(words?.pasteBlocked ?? OwnWords.pasteBlocked)
       return
     }
+    swapped = nil
     proxy?.insertText(copied)
     autoCapital()
+    shortcutChanged()
   }
 
   /// A line over the keys for a few seconds: what's left to fill in a template, or why nothing was pasted.
@@ -403,13 +468,16 @@ final class KeyboardModel: ObservableObject {
     buzz()
     clearSearch()
     clearAsk(stopping: true)
+    clearEmoji()
     mode = .keys
     layer = .letters
     autoCapital()
+    shortcutChanged()
   }
 
   func showContent() {
     buzz()
+    swapped = nil
     mode = .content
   }
 
@@ -474,6 +542,7 @@ final class KeyboardModel: ObservableObject {
       return
     }
     clearSearch()
+    swapped = nil
     layer = .letters
     shift = .off
     mode = .search
@@ -658,6 +727,7 @@ final class KeyboardModel: ObservableObject {
     askCameFrom = mode == .keys ? .keys : .content
     clearSearch()
     clearAsk(stopping: true)
+    swapped = nil
     asking = nil
     name = ""
     layer = .letters
@@ -688,6 +758,7 @@ final class KeyboardModel: ObservableObject {
     if mode == .keys {
       layer = .letters
       autoCapital()
+      shortcutChanged()
     }
   }
 
@@ -1084,12 +1155,14 @@ final class KeyboardModel: ObservableObject {
 
   /// After anything but a letter: a capital where the field wants one, unless caps lock is on.
   private func autoCapital() {
-    guard shift != .lock, asking == nil, mode != .search, mode != .ask else { return }
+    guard shift != .lock, asking == nil, mode != .search, mode != .ask, mode != .emoji else { return }
     shift = wantsCapital() ? .once : .off
   }
 
-  /// The letters type into the bar, not the app: a template's first name, a search, or a question.
-  var typesInBar: Bool { asking != nil || mode == .search || (mode == .ask && askStage == .typing) }
+  /// The letters type into the bar, not the app: a template's first name, a search, a question, or an emoji's name.
+  var typesInBar: Bool {
+    asking != nil || mode == .search || (mode == .ask && askStage == .typing) || (mode == .emoji && emojiSearching)
+  }
 
   func type(_ character: String) {
     // A first name, a search or a question: the letters type into the bar, not the app.
@@ -1104,6 +1177,11 @@ final class KeyboardModel: ObservableObject {
         if layer != .letters, [".", "?", "!", "'"].contains(character) { layer = .letters }
         askCapital()
         return
+      } else if mode == .emoji {
+        if emojiQuery.count < 30 {
+          emojiQuery += typed.lowercased()
+          findEmoji()
+        }
       } else if query.count < 40 {
         query += typed
         queryChanged()
@@ -1112,7 +1190,13 @@ final class KeyboardModel: ObservableObject {
       return
     }
     guard let proxy else { return }
+    swapped = nil
     if character == " " {
+      // A space after a template's own shortcut ("/thanks") swaps it for the template.
+      if let typed = typedShortcut(), let template = named(typed) {
+        swapIn(template, typed: typed)
+        return
+      }
       let now = Date()
       let before = proxy.documentContextBeforeInput ?? ""
       let tail = Array(before.suffix(2))
@@ -1128,6 +1212,7 @@ final class KeyboardModel: ObservableObject {
         lastSpaceAt = now
       }
       autoCapital()
+      shortcutChanged()
       return
     }
     lastSpaceAt = .distantPast
@@ -1140,6 +1225,9 @@ final class KeyboardModel: ObservableObject {
       if layer != .letters, [".", "?", "!", "'"].contains(character) { layer = .letters }
       autoCapital()
     }
+    shortcutChanged()
+    // A slash that starts a shortcut goes back to the letters too, to type the template's name.
+    if character == "/", shortcut != nil { layer = .letters }
   }
 
   func deleteBackward() {
@@ -1169,8 +1257,34 @@ final class KeyboardModel: ObservableObject {
       }
       return
     }
+    if mode == .emoji {
+      if emojiSearching {
+        if !emojiQuery.isEmpty {
+          emojiQuery.removeLast()
+          findEmoji()
+        }
+      } else {
+        // Under the emoji, delete is for what was just typed into the app.
+        proxy?.deleteBackward()
+      }
+      return
+    }
+    if let undo = swapped {
+      swapped = nil
+      // Straight after a shortcut became its template, delete puts the shortcut back. Only while the cursor still
+      // sits at the template's end, as far as the app shows the keyboard what's before it.
+      let before = proxy?.documentContextBeforeInput ?? ""
+      if before.hasSuffix(undo.put) || (before.count >= 12 && undo.put.hasSuffix(before)) {
+        for _ in 0..<undo.put.count { proxy?.deleteBackward() }
+        proxy?.insertText(undo.typed)
+        autoCapital()
+        shortcutChanged()
+        return
+      }
+    }
     proxy?.deleteBackward()
     autoCapital()
+    shortcutChanged()
   }
 
   /// Delete: once on the touch, then again and again while it's held.
@@ -1204,15 +1318,21 @@ final class KeyboardModel: ObservableObject {
       if askStage == .typing { sendQuestion() }
       return
     }
+    if mode == .emoji {
+      if emojiSearching { endEmojiSearch() }
+      return
+    }
+    swapped = nil
     proxy?.insertText("\n")
     autoCapital()
+    shortcutChanged()
   }
 
-  /// The key under the letters' return: Add for a first name, Done for a search, Ask for a question, else what the
-  /// field wants.
+  /// The key under the letters' return: Add for a first name, Done for a search (of everything, or for an emoji),
+  /// Ask for a question, else what the field wants.
   var enterLabel: String {
     if asking != nil { return words?.add ?? OwnWords.add }
-    if mode == .search { return words?.done ?? OwnWords.done }
+    if mode == .search || mode == .emoji { return words?.done ?? OwnWords.done }
     if mode == .ask { return words?.askGo ?? OwnWords.askGo }
     return returnLabel
   }
@@ -1231,6 +1351,12 @@ final class KeyboardModel: ObservableObject {
   func use(_ template: KbTemplate) {
     buzz()
     leaveSearch()
+    begin(template)
+  }
+
+  /// The template goes in, after its first name when it asks for one.
+  private func begin(_ template: KbTemplate) {
+    swapped = nil
     if template.asks {
       asking = template
       name = ""
@@ -1256,14 +1382,231 @@ final class KeyboardModel: ObservableObject {
     say(template.note)
     shift = .off
     autoCapital()
+    shortcutChanged()
   }
 
   /// A link goes in with a space before it when it follows a word.
   func use(_ link: KbLink) {
     buzz()
     leaveSearch()
+    swapped = nil
     insertSpaced(link.url)
     autoCapital()
+  }
+
+  // MARK: - Template shortcuts
+
+  /// The letters of a shortcut being typed in the app, as typed and without the slash: "tha" for "/tha" just before
+  /// the cursor, and nothing yet for a slash alone. The slash has to start a word, so a web address or 3/4 is no
+  /// shortcut. Read on the phone from the few characters before the cursor, and never kept or sent.
+  private func typedShortcut() -> String? {
+    guard mode == .keys, asking == nil, !(business?.templates.isEmpty ?? true) else { return nil }
+    guard let before = proxy?.documentContextBeforeInput, !before.isEmpty else { return nil }
+    var rest = Substring(before)
+    var typed: [Character] = []
+    while let last = rest.last, last.isASCII, last.isLetter || last.isNumber {
+      typed.append(last)
+      rest = rest.dropLast()
+      if typed.count > Self.shortcutMax { return nil }
+    }
+    guard rest.last == "/" else { return nil }
+    rest = rest.dropLast()
+    if let lead = rest.last, !lead.isWhitespace { return nil }
+    return String(typed.reversed())
+  }
+
+  /// What's before the cursor changed: the bar offers the templates for the shortcut being typed, or goes back to
+  /// search and the rest.
+  private func shortcutChanged() {
+    let typed = typedShortcut()?.lowercased()
+    guard typed != shortcut else { return }
+    shortcut = typed
+    offered = typed.map { offers(for: $0) } ?? []
+  }
+
+  /// The templates a typed shortcut offers: the one it names, then those whose shortcut starts with it, then those
+  /// with a word in their name that does. A slash alone offers the most used, as the app sent them.
+  private func offers(for typed: String) -> [KbTemplate] {
+    let all = business?.templates ?? []
+    if typed.isEmpty { return Array(all.prefix(Self.offerMax)) }
+    var exact: [KbTemplate] = []
+    var starts: [KbTemplate] = []
+    var named: [KbTemplate] = []
+    for template in all {
+      let own = template.shortcut ?? ""
+      if own == typed {
+        exact.append(template)
+      } else if own.hasPrefix(typed) {
+        starts.append(template)
+      } else if (template.match ?? "").split(separator: " ").contains(where: { $0.hasPrefix(typed) }) {
+        named.append(template)
+      }
+    }
+    return Array((exact + starts + named).prefix(Self.offerMax))
+  }
+
+  /// The template whose own shortcut was typed in full.
+  private func named(_ typed: String) -> KbTemplate? {
+    let wanted = typed.lowercased()
+    guard !wanted.isEmpty else { return nil }
+    return business?.templates.first { $0.shortcut == wanted }
+  }
+
+  /// Takes the typed shortcut, and its slash, back out of the app.
+  private func removeShortcut(_ typed: String) {
+    for _ in 0...typed.count { proxy?.deleteBackward() }
+    shortcut = nil
+    offered = []
+  }
+
+  /// A tap on a template the bar offers: the "/tha" typed so far goes, and the template takes its place.
+  func expand(_ template: KbTemplate) {
+    buzz()
+    if let typed = typedShortcut() { removeShortcut(typed) }
+    begin(template)
+  }
+
+  /// A space after a template's own shortcut: "/thanks" goes and the template takes its place. The very next delete
+  /// puts the shortcut back, in case those words were meant. A template that asks for a first name asks first, and
+  /// then there's nothing to take back.
+  private func swapIn(_ template: KbTemplate, typed: String) {
+    removeShortcut(typed)
+    lastSpaceAt = .distantPast
+    begin(template)
+    guard !template.asks else { return }
+    // Delete takes one character at a time, so only a template made of plain characters can be counted back out.
+    let put = template.fill("")
+    if put.count <= Self.swapMax, put.allSatisfy({ $0.unicodeScalars.count == 1 }) {
+      swapped = (typed: "/" + typed, put: put)
+    }
+  }
+
+  // MARK: - Emoji
+
+  /// The smiley key is there once the app's copy has the emoji (app 1.0.2 and later, with Full Access).
+  var hasEmoji: Bool { !(data?.emoji ?? []).isEmpty }
+
+  /// The smiley key: the emoji, in place of the letters.
+  func startEmoji() {
+    guard hasEmoji else { return }
+    if emojiGroups.isEmpty { emojiGroups = Self.split(data?.emoji ?? []) }
+    guard !emojiGroups.isEmpty else { return }
+    usedEmoji = UserDefaults.standard.stringArray(forKey: Self.emojiKey) ?? []
+    recentEmoji = usedEmoji
+    emojiSearching = false
+    emojiQuery = ""
+    emojiFound = []
+    emojiGroup = recentEmoji.isEmpty ? (emojiGroups.first?.id ?? "") : Self.recentEmojiGroup
+    swapped = nil
+    mode = .emoji
+  }
+
+  /// ABC under the emoji: back to the letters.
+  func leaveEmoji() {
+    buzz()
+    clearEmoji()
+    mode = .keys
+    layer = .letters
+    autoCapital()
+    shortcutChanged()
+  }
+
+  private func clearEmoji() {
+    emojiSearching = false
+    emojiQuery = ""
+    emojiFound = []
+  }
+
+  /// One emoji a line: the emoji, a space, then its search words.
+  private static func split(_ groups: [KbEmojiGroup]) -> [EmojiGroup] {
+    groups.compactMap { (group: KbEmojiGroup) -> EmojiGroup? in
+      let emoji: [Emoji] = group.list.split(separator: "\n").compactMap { (line: Substring) -> Emoji? in
+        let parts = line.split(separator: " ")
+        guard let first = parts.first else { return nil }
+        return Emoji(emoji: String(first), words: parts.dropFirst().map(String.init))
+      }
+      guard !emoji.isEmpty else { return nil }
+      return EmojiGroup(id: group.id, name: group.name ?? group.id, icon: group.icon, emoji: emoji)
+    }
+  }
+
+  /// The buttons along the bottom of the emoji: the ones used lately when there are some, then each group.
+  var emojiTabs: [EmojiTab] {
+    var tabs = emojiGroups.map { EmojiTab(id: $0.id, name: $0.name, icon: $0.icon) }
+    if !recentEmoji.isEmpty {
+      let name = words?.emojiRecent ?? OwnWords.emojiRecent
+      tabs.insert(EmojiTab(id: Self.recentEmojiGroup, name: name, icon: ""), at: 0)
+    }
+    return tabs
+  }
+
+  /// The name over the grid.
+  var emojiGroupName: String {
+    if emojiGroup == Self.recentEmojiGroup { return words?.emojiRecent ?? OwnWords.emojiRecent }
+    return emojiGroups.first { $0.id == emojiGroup }?.name ?? ""
+  }
+
+  /// The emoji in the grid: the ones used lately, or the group picked.
+  var shownEmoji: [String] {
+    if emojiGroup == Self.recentEmojiGroup { return recentEmoji }
+    return emojiGroups.first { $0.id == emojiGroup }?.emoji.map { $0.emoji } ?? []
+  }
+
+  func pickEmojiGroup(_ id: String) {
+    buzz()
+    recentEmoji = usedEmoji
+    emojiGroup = id
+  }
+
+  /// An emoji goes in where the cursor is. The emoji stay up, so a second one can follow it.
+  func use(emoji: String) {
+    buzz()
+    proxy?.insertText(emoji)
+    var used = usedEmoji.filter { $0 != emoji }
+    used.insert(emoji, at: 0)
+    usedEmoji = Array(used.prefix(Self.emojiRecentMax))
+    UserDefaults.standard.set(usedEmoji, forKey: Self.emojiKey)
+  }
+
+  /// A tap on Search emoji: the letters come up, typing into its box.
+  func startEmojiSearch() {
+    buzz()
+    recentEmoji = usedEmoji
+    emojiQuery = ""
+    emojiSearching = true
+    layer = .letters
+    shift = .off
+    findEmoji()
+  }
+
+  /// Cancel, or Done on the letters: back to the grid.
+  func endEmojiSearch() {
+    buzz()
+    clearEmoji()
+    recentEmoji = usedEmoji
+    if emojiGroup == Self.recentEmojiGroup, recentEmoji.isEmpty { emojiGroup = emojiGroups.first?.id ?? "" }
+    layer = .letters
+  }
+
+  /// The emoji with a word that starts with each word typed. With nothing typed yet: the ones used lately, then
+  /// the first of the list.
+  private func findEmoji() {
+    let wanted = emojiQuery.split(separator: " ").map(String.init)
+    var found: [String] = []
+    if wanted.isEmpty {
+      found = recentEmoji
+      let more = emojiGroups.first?.emoji.prefix(Self.emojiFoundMax).map { $0.emoji } ?? []
+      for emoji in more where !found.contains(emoji) { found.append(emoji) }
+    } else {
+      search: for group in emojiGroups {
+        for emoji in group.emoji
+        where wanted.allSatisfy({ word in emoji.words.contains { $0.hasPrefix(word) } }) {
+          found.append(emoji.emoji)
+          if found.count >= Self.emojiFoundMax { break search }
+        }
+      }
+    }
+    emojiFound = Array(found.prefix(Self.emojiFoundMax))
   }
 
   func pick(_ chosen: KbBusiness) {

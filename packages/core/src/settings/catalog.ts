@@ -1327,6 +1327,9 @@ const PHONE_ROWS: readonly Pick<SettingEntry, 'key' | 'section' | 'label' | 'wor
       'reword a text',
       'translate a message',
       'pay link in a text',
+      'template shortcut',
+      'slash shortcut',
+      'emoji',
     ],
   },
   {

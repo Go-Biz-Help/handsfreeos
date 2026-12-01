@@ -111,6 +111,12 @@ export const KEYBOARD_PANEL_WORDS = {
   rewriting: 'Rewriting…',
   /** A rewrite tapped with nothing to rewrite. */
   rewriteNothing: 'Type what to rewrite first, or tap Use what I copied.',
+  /** The smiley key beside the space bar, and what its panel says. */
+  emoji: 'Emoji',
+  emojiSearch: 'Search emoji',
+  emojiNone: 'No emoji for that. Try another word.',
+  /** The first group: the emoji this person used last, kept on the phone. */
+  emojiRecent: 'Used lately',
   /** What each kind of link is, under its name. */
   kinds: {
     booking: 'Booking page',
@@ -278,6 +284,9 @@ export const KEYBOARD_SETUP_WORDS = {
     'Slide your finger along the space bar to move the cursor.',
     'Tap the clipboard at the top of the keyboard to type what you last copied.',
     'Hold delete to keep deleting.',
+    'Type / and the first letters of a template’s name, then tap it on the bar above the letters.',
+    'Each template shows its own shortcut on the keyboard, like /thanks. Type it and a space, and the template goes in. Delete straight after takes it back.',
+    'The smiley key beside the space bar has emoji. Tap Search emoji to find one by name.',
     'With Search and Ask on, copy a customer’s message, tap the sparkle, tap Use what I copied and ask for a reply.',
   ],
   /** Under the tips on an iPhone, which asks before a keyboard reads what was copied. */

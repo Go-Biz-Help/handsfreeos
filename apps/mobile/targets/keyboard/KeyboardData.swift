@@ -13,6 +13,17 @@ struct KeyboardData: Decodable {
   let current: String?
   let businesses: [KbBusiness]
   let words: KbWords?
+  /// The emoji behind the smiley key (core's KEYBOARD_EMOJI). A copy written before app 1.0.2 has none.
+  let emoji: [KbEmojiGroup]?
+}
+
+/// A group of emoji as the app sends it: `list` is one emoji a line, the emoji, a space, then the lower-case words its
+/// search finds it by. It's split only when the emoji open (`KeyboardModel.startEmoji`).
+struct KbEmojiGroup: Decodable {
+  let id: String
+  let name: String?
+  let icon: String
+  let list: String
 }
 
 struct KbBusiness: Decodable, Identifiable {
@@ -31,6 +42,10 @@ struct KbTemplate: Decodable, Identifiable {
   let asks: Bool
   let preview: String
   let note: String?
+  /// What types it from the letters after a slash ("thanks" for /thanks), worked out by the app from its name.
+  let shortcut: String?
+  /// Its name as plain lower-case words: the start of any of them after a slash offers it on the bar.
+  let match: String?
 
   /// The words to type, with `name` in place of each first name (or the fallback when it's blank).
   func fill(_ name: String) -> String {
@@ -139,6 +154,10 @@ struct KbWords: Decodable {
   let languages: [KbChoice]?
   let rewriting: String?
   let rewriteNothing: String?
+  let emoji: String?
+  let emojiSearch: String?
+  let emojiNone: String?
+  let emojiRecent: String?
   let kinds: [String: String]?
 }
 

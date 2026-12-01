@@ -22,6 +22,10 @@ private const val PREFS_KEY = "keyboard-prefs"
 private const val PICK_KEY = "keyboard-pick"
 /** The keyboard's own: the button along the bottom last used (templates, calendars, forms, links), to open on it. */
 private const val TAB_KEY = "keyboard-tab"
+/** The keyboard's own: the emoji used lately, newest first, one a line. They stay on this phone. */
+private const val EMOJI_KEY = "keyboard-emoji"
+/** Core's KEYBOARD_EMOJI_RECENT. */
+private const val EMOJI_RECENT = 32
 
 /** A part of a template: words, or a first name to ask for (with its fallback and an upper or lower filter). */
 data class KbPart(val text: String?, val fallback: String, val transform: String?)
@@ -35,6 +39,10 @@ data class KbTemplate(
   val asks: Boolean,
   val preview: String,
   val note: String?,
+  /** What types it from the letters after a slash ("thanks" for /thanks), worked out by the app from its name. */
+  val shortcut: String?,
+  /** Its name as plain lower-case words: the start of any of them after a slash offers it on the bar. */
+  val match: String,
 ) {
   /** The words to type, with `name` in place of each first name (or the fallback when it's blank). */
   fun fill(name: String): String = parts.joinToString("") { part ->
@@ -50,6 +58,12 @@ data class KbTemplate(
 }
 
 data class KbLink(val kind: String, val name: String, val detail: String, val url: String)
+
+/**
+ * A group of emoji as the app sends it (core's KEYBOARD_EMOJI): `list` is one emoji a line, the emoji, a space, then
+ * the lower-case words its search finds it by. It's split only when the emoji open.
+ */
+data class KbEmojiGroup(val id: String, val name: String, val icon: String, val list: String)
 
 data class KbBusiness(val id: String, val name: String, val templates: List<KbTemplate>, val links: List<KbLink>)
 
@@ -85,7 +99,13 @@ sealed class KbLoad {
   object Missing : KbLoad()
   /** Written by a newer app than this keyboard knows (they'll match again once the app updates itself). */
   object Newer : KbLoad()
-  data class Ready(val current: String?, val businesses: List<KbBusiness>, val words: KbWords) : KbLoad()
+  data class Ready(
+    val current: String?,
+    val businesses: List<KbBusiness>,
+    val words: KbWords,
+    /** The emoji behind the smiley key. A copy written before app 1.0.2 has none. */
+    val emoji: List<KbEmojiGroup>,
+  ) : KbLoad()
 }
 
 /** org.json reads a JSON null as the word "null"; this reads it as null, and an empty string too. */
@@ -113,6 +133,7 @@ object KeyboardStore {
         current = root.str("current"),
         businesses = root.optJSONArray("businesses").list { business(it) },
         words = KbWords(root.optJSONObject("words")),
+        emoji = root.optJSONArray("emoji").list { emojiGroup(it) },
       )
     } catch (e: Exception) {
       KbLoad.Missing
@@ -144,7 +165,15 @@ object KeyboardStore {
       asks = parts.any { it.text == null },
       preview = o.str("preview") ?: "",
       note = o.str("note"),
+      shortcut = o.str("shortcut"),
+      match = o.str("match") ?: "",
     )
+  }
+
+  private fun emojiGroup(o: JSONObject): KbEmojiGroup? {
+    val id = o.str("id") ?: return null
+    val list = o.str("list") ?: return null
+    return KbEmojiGroup(id, o.str("name") ?: id, o.str("icon") ?: "", list)
   }
 
   private fun link(o: JSONObject): KbLink? {
@@ -192,5 +221,16 @@ object KeyboardStore {
 
   fun saveTab(context: Context, tab: String) {
     prefs(context).edit().putString(TAB_KEY, tab).apply()
+  }
+
+  /** The emoji used lately, newest first. */
+  fun emojiUsed(context: Context): List<String> =
+    prefs(context).getString(EMOJI_KEY, null)?.split('\n')?.filter { it.isNotEmpty() }?.take(EMOJI_RECENT).orEmpty()
+
+  /** `emoji` was just typed: it leads the ones used lately. Returns them as saved. */
+  fun useEmoji(context: Context, emoji: String): List<String> {
+    val used = (listOf(emoji) + emojiUsed(context).filter { it != emoji }).take(EMOJI_RECENT)
+    prefs(context).edit().putString(EMOJI_KEY, used.joinToString("\n")).apply()
+    return used
   }
 }
