@@ -1,7 +1,7 @@
 {
   "area": "settings-calendars",
   "title": "Settings: calendars, services, resources, territories and the booking site",
-  "checkedOn": "2026-11-27",
+  "checkedOn": "2026-12-01",
   "files": {
     "apps/web/src/app/app/w/[workspaceId]/settings/calendars/[calendarId]/all/page.tsx": "fb713c558150",
     "apps/web/src/app/app/w/[workspaceId]/settings/calendars/[calendarId]/page.tsx": "0e22c274ca53",
@@ -27,14 +27,14 @@
     "apps/web/src/components/calendars/impact-dialog.tsx": "a4f8fffc6f1b",
     "apps/web/src/components/calendars/modules.tsx": "18683fc91817",
     "apps/web/src/components/calendars/preset-picker.tsx": "933352f586c9",
-    "apps/web/src/components/calendars/resources-page.tsx": "2be3dc659304",
-    "apps/web/src/components/calendars/services-page.tsx": "b24ab458a23f",
+    "apps/web/src/components/calendars/resources-page.tsx": "6a29f39929a6",
+    "apps/web/src/components/calendars/services-page.tsx": "0a4ba246cf8c",
     "apps/web/src/components/calendars/subnav.tsx": "06ee0e5186ec",
-    "apps/web/src/components/calendars/territories-page.tsx": "26ca9cad2de8",
+    "apps/web/src/components/calendars/territories-page.tsx": "27c105641769",
     "apps/web/src/components/calendars/weekly-hours.tsx": "86cab98e3be1",
     "apps/web/src/components/calendars/zip-map.tsx": "c5f9f09dbb84",
     "apps/web/src/components/look/popup-embed.tsx": "fd00c665e31f",
-    "apps/web/src/components/settings/my-calendar.tsx": "b3a3033240a1",
+    "apps/web/src/components/settings/my-calendar.tsx": "dc20643219ab",
     "apps/web/src/components/workflows/calendar-automations.tsx": "42e8c6be6b8a",
     "apps/web/src/components/workflows/publish.tsx": "a8f1ae2114f8"
   },

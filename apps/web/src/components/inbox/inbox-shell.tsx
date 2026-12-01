@@ -11,13 +11,22 @@ import {
   inboxEmptyWords,
   inboxShowOf,
   inboxShowPick,
+  ROW_MENU_WORDS,
   rowName,
   unreadFilterLabel,
   unreadLabel,
   type InboxBoxKey,
   type InboxShowKey,
 } from '@hfos/core';
-import { CheckCheck, CircleCheck, Mail, Search, SquarePen, Trash2 } from 'lucide-react';
+import {
+  CheckCheck,
+  CircleCheck,
+  ExternalLink,
+  Mail,
+  Search,
+  SquarePen,
+  Trash2,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -31,6 +40,7 @@ import {
 } from 'react';
 import { DeleteDialog } from '@/components/bin/delete-dialog';
 import { useWorkspaceShell } from '@/components/shell/workspace-shell';
+import { type RowMenuItem } from '@/components/ui/row-menu';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
@@ -158,9 +168,13 @@ export function InboxShell({
     setPicking(false);
     ticks.clear();
   };
-  /** One change to every picked conversation: each its own command, so one refused leaves the rest done. */
-  async function bulk(what: 'read' | 'unread' | 'close') {
-    const rows = picked;
+  /** One conversation deleted from its row's menu, rather than the ones picked. */
+  const [deletingOne, setDeletingOne] = useState<ConversationSummary | null>(null);
+  /**
+   * One change to every picked conversation (or one row's, from its menu): each its own command, so one refused
+   * leaves the rest done.
+   */
+  async function bulk(what: 'read' | 'unread' | 'close', rows: ConversationSummary[] = picked) {
     const ids = rows.flatMap(laneIds);
     const one = async (conversationId: string) => {
       const body = { workspaceId, conversationId };
@@ -188,8 +202,54 @@ export function InboxShell({
       );
     refreshUnread();
     list.reload();
-    stopPicking();
+    if (rows === picked) stopPicking();
   }
+  /** A row's right-click and ⋯: open it in a new tab, mark it read or unread, close it, or delete it. */
+  const menuOf = (c: ConversationSummary): RowMenuItem[] => [
+    {
+      key: 'open-tab',
+      label: ROW_MENU_WORDS.openNewTab,
+      icon: ExternalLink,
+      href: `${base}/${c.id}${listQuery}`,
+      newTab: true,
+    },
+    'separator',
+    c.unreadTotal > 0
+      ? {
+          key: 'read',
+          label: BULK_WORDS.markRead,
+          icon: CheckCheck,
+          onSelect: () => void bulk('read', [c]),
+        }
+      : {
+          key: 'unread',
+          label: BULK_WORDS.markUnread,
+          icon: Mail,
+          onSelect: () => void bulk('unread', [c]),
+        },
+    ...(c.status === 'open'
+      ? [
+          {
+            key: 'close',
+            label: BULK_WORDS.close,
+            icon: CircleCheck,
+            onSelect: () => void bulk('close', [c]),
+          },
+        ]
+      : []),
+    ...(canDelete
+      ? [
+          'separator' as const,
+          {
+            key: 'delete',
+            label: ROW_MENU_WORDS.delete,
+            icon: Trash2,
+            danger: true,
+            onSelect: () => setDeletingOne(c),
+          },
+        ]
+      : []),
+  ];
   const withDrafts = useConversationsWithDrafts(workspaceId, !!teammate);
   const needsPerson = summary?.needsPerson ?? 0;
   const aiCount = summary?.ai ?? 0;
@@ -522,6 +582,7 @@ export function InboxShell({
                   hasDraft={
                     c.id !== selectedId && draftScopes.has(composerDraftKey.conversation(c.id))
                   }
+                  menu={picking ? undefined : () => menuOf(c)}
                   pick={
                     picking
                       ? {
@@ -563,12 +624,18 @@ export function InboxShell({
         <DeleteDialog
           workspaceId={workspaceId}
           kind="conversation"
-          ids={picked.flatMap(laneIds)}
-          names={picked.flatMap((c) => laneIds(c).map(() => rowName(c)))}
-          open={deleting}
-          onOpenChange={setDeleting}
+          ids={(deletingOne ? [deletingOne] : picked).flatMap(laneIds)}
+          names={(deletingOne ? [deletingOne] : picked).flatMap((c) =>
+            laneIds(c).map(() => rowName(c)),
+          )}
+          open={deleting || deletingOne !== null}
+          onOpenChange={(next) => {
+            if (next) return;
+            setDeleting(false);
+            setDeletingOne(null);
+          }}
           onDeleted={(ids) => {
-            stopPicking();
+            if (!deletingOne) stopPicking();
             list.reload();
             // The open one went too: back to the list.
             if (selectedId && ids.includes(selectedId)) router.push(`${base}${listQuery}`);

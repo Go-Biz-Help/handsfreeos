@@ -1,7 +1,7 @@
 {
   "area": "settings-money-partners",
   "title": "Settings: payments, products, partners, imports and migrations",
-  "checkedOn": "2026-11-30",
+  "checkedOn": "2026-12-01",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "1bc740e47407",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/partners/[partnerId].tsx": "f392529733e2",
@@ -23,7 +23,7 @@
     "apps/web/src/components/migrations/connect.tsx": "b983ac7b52f1",
     "apps/web/src/components/migrations/wizard.tsx": "1ccfd6ab902d",
     "apps/web/src/components/money/product-stock-editor.tsx": "549412bdbeea",
-    "apps/web/src/components/money/products-page.tsx": "056818b11378",
+    "apps/web/src/components/money/products-page.tsx": "3cd656cd4a1b",
     "apps/web/src/components/money/switch-over.tsx": "fdd3ab13c478",
     "apps/web/src/components/partners/partner-card.tsx": "b27e21964bf3",
     "apps/web/src/components/partners/partner-detail.tsx": "485bf34fe90f",

@@ -1,7 +1,7 @@
 {
   "area": "staff",
   "title": "HandsFreeOS staff only: the Admin area and the affiliate page (tools here must be offered to staff only)",
-  "checkedOn": "2026-11-30",
+  "checkedOn": "2026-12-01",
   "files": {
     "apps/mobile/src/app/app/admin/_layout.tsx": "970799f7fc45",
     "apps/mobile/src/app/app/admin/add-ons.tsx": "a6c29ff249f8",
@@ -82,7 +82,7 @@
     "apps/web/src/components/admin/founding-page.tsx": "dab5207a8d85",
     "apps/web/src/components/admin/founding-seat-block.tsx": "5412f449cb5c",
     "apps/web/src/components/admin/idea-areas-admin.tsx": "22cde3614d78",
-    "apps/web/src/components/admin/idea-team-view.tsx": "eca7acf1ec16",
+    "apps/web/src/components/admin/idea-team-view.tsx": "6e545741c2a3",
     "apps/web/src/components/admin/ideas-triage.tsx": "3d1ee57514a7",
     "apps/web/src/components/admin/learned-ways.tsx": "3d6e568f9656",
     "apps/web/src/components/admin/own-business-block.tsx": "163229a079ed",
@@ -104,7 +104,7 @@
     "apps/web/src/components/admin/view-as-banner.tsx": "36bf86a4a37f",
     "apps/web/src/components/admin/view-as.tsx": "94fe870ee7cf",
     "apps/web/src/components/admin/wallet-block.tsx": "3f912a7b3d95",
-    "apps/web/src/components/admin/whats-new-admin.tsx": "c0c33dfcb728",
+    "apps/web/src/components/admin/whats-new-admin.tsx": "2b1ff0be27e8",
     "apps/web/src/components/affiliate/affiliate-codes.tsx": "e41265060535",
     "apps/web/src/components/affiliate/affiliate-earnings.tsx": "46700d201d8e",
     "apps/web/src/components/affiliate/affiliate-payouts.tsx": "2d591c4d73b2",

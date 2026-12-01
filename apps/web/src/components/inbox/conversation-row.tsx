@@ -5,11 +5,13 @@ import {
   MY_DRAFT_WORDS,
   listTime,
   previewLine,
+  ROW_MENU_WORDS,
   rowName,
   type RowChip,
 } from '@hfos/core';
 import { AlarmClock, DoorOpen, Layers, Lock, Mail, MessageCircle, PencilLine } from 'lucide-react';
 import Link from 'next/link';
+import { onRowContextMenu, RowMenuButton, type RowMenuItem } from '@/components/ui/row-menu';
 import { StageBadge } from '@/components/crm/chips';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -82,6 +84,7 @@ export function ConversationRow({
   draftWaiting = false,
   hasDraft = false,
   pick,
+  menu,
 }: {
   c: ConversationSummary;
   href: string;
@@ -96,6 +99,8 @@ export function ConversationRow({
   hasDraft?: boolean;
   /** Picking rows to delete: whether this one is ticked, and ticking it. */
   pick?: { readonly on: boolean; readonly toggle: (shift: boolean) => void };
+  /** Its right-click and ⋯ menu (components/ui/row-menu.tsx). */
+  menu?: () => readonly RowMenuItem[];
 }) {
   const unread = c.unreadTotal > 0;
   const chips = conversationChips(c, { waitThreshold, draftWaiting, timeZone: timezone });
@@ -184,10 +189,11 @@ export function ConversationRow({
         {body}
       </label>
     );
-  return (
+  const link = (
     <Link
       href={href}
       onClick={onOpen}
+      onContextMenu={menu ? onRowContextMenu(menu) : undefined}
       aria-current={selected ? 'page' : undefined}
       // J and K open the next and the one before (keyboard-shortcuts.tsx).
       data-nav-row="open"
@@ -201,5 +207,18 @@ export function ConversationRow({
       />
       {body}
     </Link>
+  );
+  if (!menu) return link;
+  // The ⋯ sits over the row's right edge on hover (a computer), beside the Link rather than in it.
+  return (
+    <div className="group/row relative">
+      {link}
+      <RowMenuButton
+        items={menu}
+        label={ROW_MENU_WORDS.actionsFor(rowName(c))}
+        className="absolute bottom-2 right-2 hidden bg-card shadow-1 focus-visible:flex md:group-hover/row:inline-flex"
+        testId={`conversation-menu-${c.id}`}
+      />
+    </div>
   );
 }

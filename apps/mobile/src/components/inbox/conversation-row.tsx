@@ -139,6 +139,7 @@ export const ConversationRow = React.memo(function ConversationRow({
   hasDraft = false,
   now,
   onPress,
+  onLongPress,
 }: {
   c: ConversationShape;
   myUserId: string;
@@ -149,6 +150,8 @@ export const ConversationRow = React.memo(function ConversationRow({
   hasDraft?: boolean;
   now: number;
   onPress: (id: string) => void;
+  /** Its actions in a sheet (1 Dec 2026, app 1.0.3). */
+  onLongPress?: (id: string) => void;
 }) {
   // The row is the customer (0089): its badge counts what is unread on every line of theirs, as the web's does.
   const unreadCount = c.unreadTotal ?? c.unreadCount;
@@ -175,6 +178,7 @@ export const ConversationRow = React.memo(function ConversationRow({
       accessibilityLabel={`${name}. ${previewLine(c, myUserId)}`}
       testID={`conversation-row-${c.id}`}
       onPress={() => onPress(c.id)}
+      onLongPress={onLongPress ? () => onLongPress(c.id) : undefined}
       className="min-h-[76px] flex-row gap-3 border-b border-border bg-card px-4 py-3 active:bg-card-2"
     >
       <View className="pt-0.5">

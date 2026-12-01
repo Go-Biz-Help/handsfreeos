@@ -1,6 +1,8 @@
 import {
   boxLabel,
+  BULK_WORDS,
   CALL_RINGS_WORDS,
+  CONVERSATION_DONE,
   COMPOSE_WORDS,
   holds,
   INBOX_SHOW_NOTES,
@@ -8,6 +10,8 @@ import {
   inboxShowOf,
   inboxShowPick,
   NEEDS_PERSON,
+  ROW_MENU_WORDS,
+  rowName,
   unreadFilterLabel,
   type ConversationStatus,
   type InboxBoxKey,
@@ -20,8 +24,12 @@ import { FlatList, Pressable, View } from 'react-native';
 import { hasCallingKit } from '@/calls/kit';
 import { useAiColors } from '@/components/drafts';
 import {
+  CheckCheck,
+  CircleCheck,
   Grip,
   Inbox as InboxIcon,
+  Mail,
+  RotateCcw,
   Search,
   Sparkles,
   SquarePen,
@@ -29,6 +37,9 @@ import {
   X,
 } from '@/components/icons';
 import { ConversationRow } from '@/components/inbox/conversation-row';
+import { useActionsSheet, type SheetAction } from '@/components/ui/actions-sheet';
+import { SwipeRow, type SwipeAction } from '@/components/ui/swipe-row';
+import { conversationActions } from '@/inbox/actions';
 import { usePhoneDraftIds } from '@/inbox/drafts';
 import { NewMessageSheet } from '@/components/inbox/new-message-sheet';
 import { ShowPicker } from '@/components/inbox/show-picker';
@@ -108,20 +119,107 @@ export default function Inbox() {
 
   // Replies started and not sent (1 Dec 2026): a Draft tag on their rows.
   const myDrafts = usePhoneDraftIds(me.user.id, business.id);
+
+  // Swipe a row to close it (or open it again) or to mark it read or unread, and long-press it for both, without
+  // opening it (1 Dec 2026, app 1.0.3). Not in a teammate's view: a view is for seeing.
+  const actionsSheet = useActionsSheet('conversation-actions');
+  const showActions = actionsSheet.show;
+  const canAct = !viewing && holds(business, 'inbox.use');
+  const rowActions = React.useCallback(
+    (c: InboxItem['conversation']) => {
+      const act = conversationActions({
+        workspaceId: business.id,
+        conversationId: c.id,
+        myUserId: me.user.id,
+      });
+      const unread = (c.unreadTotal ?? c.unreadCount) > 0;
+      const read: SwipeAction = unread
+        ? {
+            key: 'read',
+            label: BULK_WORDS.markRead,
+            icon: CheckCheck,
+            tone: 'accent',
+            onSwipe: () => void act.markRead(),
+          }
+        : {
+            key: 'unread',
+            label: BULK_WORDS.markUnread,
+            icon: Mail,
+            tone: 'accent',
+            onSwipe: () => void act.markUnread(),
+          };
+      const close: SwipeAction =
+        c.status === 'closed'
+          ? {
+              key: 'reopen',
+              label: ROW_MENU_WORDS.reopen,
+              icon: RotateCcw,
+              tone: 'accent',
+              onSwipe: () => void act.reopen(),
+            }
+          : {
+              key: 'close',
+              label: BULK_WORDS.close,
+              icon: CircleCheck,
+              tone: 'success',
+              onSwipe: () => void act.close(CONVERSATION_DONE.closedShort),
+            };
+      return { read, close };
+    },
+    [business.id, me.user.id],
+  );
+  const longPress = React.useCallback(
+    (c: InboxItem['conversation']) => {
+      const { read, close } = rowActions(c);
+      const asSheet = (a: SwipeAction): SheetAction => ({
+        key: a.key,
+        label: a.label,
+        icon: a.icon,
+        onPress: a.onSwipe,
+      });
+      showActions(rowName(c), [
+        { key: 'open', label: ROW_MENU_WORDS.open, onPress: () => open(c.id) },
+        asSheet(read),
+        asSheet(close),
+      ]);
+    },
+    [rowActions, showActions, open],
+  );
+
   const renderItem = React.useCallback(
-    ({ item }: { item: InboxItem }) => (
-      <ConversationRow
-        c={item.conversation}
-        myUserId={me.user.id}
-        waitThreshold={counts.waitingThresholdMinutes}
-        timeZone={timeZone}
-        draftWaiting={item.draftWaiting}
-        hasDraft={myDrafts.has(item.conversation.id)}
-        now={now}
-        onPress={open}
-      />
-    ),
-    [me.user.id, counts.waitingThresholdMinutes, timeZone, now, open, myDrafts],
+    ({ item }: { item: InboxItem }) => {
+      const row = (
+        <ConversationRow
+          c={item.conversation}
+          myUserId={me.user.id}
+          waitThreshold={counts.waitingThresholdMinutes}
+          timeZone={timeZone}
+          draftWaiting={item.draftWaiting}
+          hasDraft={myDrafts.has(item.conversation.id)}
+          now={now}
+          onPress={open}
+          onLongPress={canAct ? () => longPress(item.conversation) : undefined}
+        />
+      );
+      if (!canAct) return row;
+      const { read, close } = rowActions(item.conversation);
+      return (
+        <SwipeRow left={read} right={close} testID={`conversation-swipe-${item.conversation.id}`}>
+          {row}
+        </SwipeRow>
+      );
+    },
+    [
+      me.user.id,
+      counts.waitingThresholdMinutes,
+      timeZone,
+      now,
+      open,
+      myDrafts,
+      canAct,
+      rowActions,
+      longPress,
+    ],
   );
 
   return (
@@ -288,6 +386,7 @@ export default function Inbox() {
       {mayCompose ? (
         <NewMessageSheet open={composing} onClose={() => setComposing(false)} onOpened={open} />
       ) : null}
+      {actionsSheet.sheet}
     </Screen>
   );
 }

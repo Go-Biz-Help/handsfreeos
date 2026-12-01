@@ -251,7 +251,9 @@ export default function PersonScreen() {
     data.address
       ? { key: 'address', text: data.address, onPress: () => void openMaps(data.address!) }
       : null,
-  ].filter((c): c is { key: string; text: string; onPress?: () => void } => c !== null);
+  ].filter(
+    (c): c is { key: string; text: string; onPress?: () => void; copy?: string } => c !== null,
+  );
 
   const opened: PersonEdit = {
     firstName: person.firstName,

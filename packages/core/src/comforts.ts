@@ -324,3 +324,14 @@ export const BULK_WORDS = {
   someFailed: (failed: number, total: number, why: string) =>
     `${failed} of ${total} didn’t change. ${why}`,
 } as const;
+
+/** Right-click and ⋯ menus on rows (1 Dec 2026): customers in Contacts, conversations in the Inbox. */
+export const ROW_MENU_WORDS = {
+  actionsFor: (name: string) => `Actions for ${name}`,
+  open: 'Open',
+  openNewTab: 'Open in a new tab',
+  call: (phone: string) => `Call ${phone}`,
+  email: 'Send an email',
+  reopen: 'Reopen',
+  delete: 'Delete…',
+} as const;

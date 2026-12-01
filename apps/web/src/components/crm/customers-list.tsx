@@ -1,5 +1,17 @@
 'use client';
-import { Archive, Bookmark, Building2, ChevronRight, Plus, Trash2, Upload, X } from 'lucide-react';
+import {
+  Archive,
+  Bookmark,
+  Building2,
+  ChevronRight,
+  Copy,
+  ExternalLink,
+  Phone,
+  Plus,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
@@ -28,7 +40,10 @@ import {
   contactSortOf,
   contactViewQuery,
   CONTACTS_WORDS,
+  COPY_WORDS,
   lowerLabel,
+  ROW_MENU_WORDS,
+  telHref,
   type ContactSort,
 } from '@hfos/core';
 import { CustomRecordDialog } from '@/components/relationships/custom-record-dialog';
@@ -54,6 +69,8 @@ import {
 } from '@/lib/contacts-view';
 import { keepRows, keptRows, placeHere, useKeptScroll } from '@/lib/kept-place';
 import { useTicks } from '@/lib/ticks';
+import { copyText } from '@/components/ui/copy-field';
+import { onRowContextMenu, RowMenuButton, type RowMenuItem } from '@/components/ui/row-menu';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
 import { cn, relativeTime } from '@/lib/utils';
 import { TagChip } from './chips';
@@ -749,8 +766,61 @@ function PeopleTable({
   // Ticked to delete several at once (Shift-click ticks a run); only those still shown count.
   const ticks = useTicks(items.map((p) => p.id));
   const [deleting, setDeleting] = useState(false);
+  /** One person deleted from their row's menu, rather than the ones ticked. */
+  const [deletingOne, setDeletingOne] = useState<{ id: string; fullName: string } | null>(null);
   const picked = items.filter((p) => ticks.ticked.has(p.id));
   const all = ticks.all;
+  const personHref = (id: string) => `/app/w/${workspaceId}/customers/people/${id}`;
+  /** A row's right-click and ⋯: open it, call or copy without opening it, or delete it. */
+  const menuOf = (p: (typeof items)[number]): RowMenuItem[] => {
+    const tel = telHref(p.phoneE164);
+    return [
+      { key: 'open', label: ROW_MENU_WORDS.open, href: personHref(p.id) },
+      {
+        key: 'open-tab',
+        label: ROW_MENU_WORDS.openNewTab,
+        icon: ExternalLink,
+        href: personHref(p.id),
+        newTab: true,
+      },
+      'separator',
+      ...(tel && p.phone
+        ? [{ key: 'call', label: ROW_MENU_WORDS.call(p.phone), icon: Phone, href: tel }]
+        : []),
+      ...(p.phone
+        ? [
+            {
+              key: 'copy-phone',
+              label: COPY_WORDS.copyPhone,
+              icon: Copy,
+              onSelect: () => void copyText(p.phone!, COPY_WORDS.copiedPhone),
+            },
+          ]
+        : []),
+      ...(p.email
+        ? [
+            {
+              key: 'copy-email',
+              label: COPY_WORDS.copyEmail,
+              icon: Copy,
+              onSelect: () => void copyText(p.email!, COPY_WORDS.copiedEmail),
+            },
+          ]
+        : []),
+      ...(canDelete
+        ? [
+            'separator' as const,
+            {
+              key: 'delete',
+              label: ROW_MENU_WORDS.delete,
+              icon: Trash2,
+              danger: true,
+              onSelect: () => setDeletingOne({ id: p.id, fullName: p.fullName }),
+            },
+          ]
+        : []),
+    ];
+  };
   async function loadMore() {
     if (!more.cursor) return;
     setBusy(true);
@@ -824,13 +894,17 @@ function PeopleTable({
               <th className={stickyHead}>Tags</th>
               <th className={stickyHead}>Open leads</th>
               <th className={stickyHead}>Last activity</th>
+              <th className={cn(stickyHead, 'w-12')}>
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {items.map((p) => (
               <tr
                 key={p.id}
-                className="border-t border-border hover:bg-card-2/60"
+                className="group border-t border-border hover:bg-card-2/60"
+                onContextMenu={onRowContextMenu(() => menuOf(p))}
                 data-testid={`person-row-${p.id}`}
               >
                 {canDelete ? (
@@ -891,6 +965,14 @@ function PeopleTable({
                 <td className="px-3 py-2.5 text-[13px] text-text-2">
                   {p.lastActivityAt ? relativeTime(p.lastActivityAt) : ''}
                 </td>
+                <td className="w-12 py-1 pl-0 pr-2">
+                  <RowMenuButton
+                    items={() => menuOf(p)}
+                    label={ROW_MENU_WORDS.actionsFor(p.fullName)}
+                    className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+                    testId={`person-menu-${p.id}`}
+                  />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -929,12 +1011,16 @@ function PeopleTable({
         <DeleteDialog
           workspaceId={workspaceId}
           kind="person"
-          ids={picked.map((p) => p.id)}
-          names={picked.map((p) => p.fullName)}
-          open={deleting}
-          onOpenChange={setDeleting}
+          ids={deletingOne ? [deletingOne.id] : picked.map((p) => p.id)}
+          names={deletingOne ? [deletingOne.fullName] : picked.map((p) => p.fullName)}
+          open={deleting || deletingOne !== null}
+          onOpenChange={(next) => {
+            if (next) return;
+            setDeleting(false);
+            setDeletingOne(null);
+          }}
           onDeleted={() => {
-            ticks.clear();
+            if (!deletingOne) ticks.clear();
             router.refresh();
           }}
         />

@@ -1,7 +1,7 @@
 {
   "area": "settings-business",
   "title": "Settings: the business, branded domain, pipelines, tags, fields, relationships, Deleted bin, usage, action center and automations",
-  "checkedOn": "2026-11-30",
+  "checkedOn": "2026-12-01",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/businesses.tsx": "7ec6af7d1307",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "1bc740e47407",
@@ -27,7 +27,7 @@
     "apps/web/src/components/billing/payment-guard.tsx": "a5d19946a571",
     "apps/web/src/components/billing/payment-wall.tsx": "1c6605cb569f",
     "apps/web/src/components/billing/trial-ending-note.tsx": "7882f94d4023",
-    "apps/web/src/components/bin/delete-dialog.tsx": "38bdda39895b",
+    "apps/web/src/components/bin/delete-dialog.tsx": "0744ae31193f",
     "apps/web/src/components/bin/deleted-bin.tsx": "ac059400cae4",
     "apps/web/src/components/look/brand-kit.tsx": "67077751ec12",
     "apps/web/src/components/look/look-editor.tsx": "dea820065614",
@@ -42,9 +42,9 @@
     "apps/web/src/components/settings/automations/automations-page.tsx": "b8e03756cd03",
     "apps/web/src/components/settings/automations/panels.tsx": "3910c8404ce2",
     "apps/web/src/components/settings/billing-page.tsx": "480282be3d3a",
-    "apps/web/src/components/settings/branded-domain-card.tsx": "210ef7bede14",
+    "apps/web/src/components/settings/branded-domain-card.tsx": "711414a7cf0e",
     "apps/web/src/components/settings/delete-workspace.tsx": "fe6ed95a9d1f",
-    "apps/web/src/components/settings/fields-settings.tsx": "60503c06ceb7",
+    "apps/web/src/components/settings/fields-settings.tsx": "7da4054cd292",
     "apps/web/src/components/settings/getting-started-switch.tsx": "77bfcc286007",
     "apps/web/src/components/settings/google-section.tsx": "8e40854795d2",
     "apps/web/src/components/settings/industry-picker.tsx": "3f2b1832961c",
@@ -56,9 +56,9 @@
     "apps/web/src/components/settings/passkeys-section.tsx": "8e0e9b4c0f72",
     "apps/web/src/components/settings/password-section.tsx": "d07810a8afd8",
     "apps/web/src/components/settings/pictures-card.tsx": "27e6ab5ea489",
-    "apps/web/src/components/settings/pipelines-editor.tsx": "332254d6099e",
-    "apps/web/src/components/settings/profile-form.tsx": "f5a3211463b6",
-    "apps/web/src/components/settings/relationships-settings.tsx": "b69c03f6ad96",
+    "apps/web/src/components/settings/pipelines-editor.tsx": "cdb1a745525a",
+    "apps/web/src/components/settings/profile-form.tsx": "b05078be91a1",
+    "apps/web/src/components/settings/relationships-settings.tsx": "1a7a814642b6",
     "apps/web/src/components/settings/settings-nav.tsx": "ff39499c4bbd",
     "apps/web/src/components/settings/settings-search.tsx": "31c3fc65ff90",
     "apps/web/src/components/settings/usage-page.tsx": "7919a8e13e3b",
@@ -2398,6 +2398,13 @@
       "file": "apps/web/src/components/settings/billing-page.tsx:550",
       "covered": "yes",
       "by": "get_settings usage addOnBilling: each paid add-on with its price line, recent payments (addon_billing.list)"
+    },
+    {
+      "path": "Any editor or settings page with unsaved changes → Leave without saving? before going",
+      "kind": "see",
+      "file": "apps/web/src/components/ui/leave-guard.tsx:14",
+      "covered": "never",
+      "by": "A warning before leaving a page with changes on it; the Assistant saves through its own Confirm cards"
     }
   ],
   "gaps": [
