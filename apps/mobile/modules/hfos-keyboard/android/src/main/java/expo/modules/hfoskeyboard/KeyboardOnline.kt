@@ -11,11 +11,12 @@ import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /**
- * Search everything from the keyboard (docs/phone-keyboard.md, "Going online"): off until the person turns it on in
- * the app (Settings → Phone keyboard). Then the app keeps two things for the keyboard: where to ask (core's
- * `KeyboardOnline`, beside the templates and links) and a sign-in of the keyboard's own (core's `KeyboardSession`,
- * sealed by SecretStore). The keyboard asks HandsFreeOS only when the person types in its own search box or taps a
- * result's link, sends only that, and keeps no answer once it closes.
+ * Search everything and Ask HandsFreeOS from the keyboard (docs/phone-keyboard.md, "Going online"): off until the
+ * person turns it on in the app (Settings → Phone keyboard). Then the app keeps two things for the keyboard: where to
+ * ask (core's `KeyboardOnline`, beside the templates and links) and a sign-in of the keyboard's own (core's
+ * `KeyboardSession`, sealed by SecretStore). The keyboard asks HandsFreeOS only when the person types in its own
+ * search or Ask box, taps a result's link, or answers a card there. It sends only that (and what was copied, when they
+ * tap Use what I copied), and keeps no answer once it closes.
  */
 
 /** Must match core's KEYBOARD_ONLINE_VERSION. */
@@ -62,6 +63,28 @@ data class KbSearchRow(
 
 data class KbSearchAnswer(val rows: List<KbSearchRow>, val note: String?)
 
+/**
+ * A card under an Ask HandsFreeOS answer (core's `KeyboardAskCard`): a title and a few lines. `confirm` waits for
+ * Confirm or Cancel, which answer its tool call (`callId`); every other kind is only shown. `confirm` is the Confirm
+ * button's words, or null when the card can't be answered on a keyboard, and then `note` says where.
+ */
+data class KbAskCard(
+  val kind: String,
+  val callId: String?,
+  val title: String,
+  val lines: List<String>,
+  val body: String?,
+  val warnings: List<String>,
+  val confirm: String?,
+  val note: String?,
+)
+
+/** An Ask HandsFreeOS answer (core's `KeyboardAskAnswer`): plain words to Insert, and its cards. */
+data class KbAskAnswer(val threadId: String, val text: String, val cards: List<KbAskCard>)
+
+/** What Confirm or Cancel on a card came to (core's `AssistantToolCallOut`): one sentence either way. */
+data class KbDecision(val outcome: String?, val error: String?)
+
 /** Why HandsFreeOS didn't answer. */
 sealed class OnlineProblem : Exception() {
   /** Supabase refused the keyboard's sign-in: the app gives it a new one the next time it's open. */
@@ -78,6 +101,12 @@ object KeyboardOnline {
 
   /** When the sign-in was last renewed, by this phone's uptime: never twice within a few seconds, whatever answers. */
   private var renewedAt = 0L
+
+  /**
+   * The wait for an answer that takes a while (Ask HandsFreeOS, a rewrite, a card's Confirm), in milliseconds. The
+   * worker writes a line every 15 seconds while it works on an answer, so 40 quiet seconds means the signal went.
+   */
+  private const val SLOW_READ = 40000
 
   /** Where to ask, or null while Search everything is off. */
   fun config(context: Context): OnlineConfig? {
@@ -175,12 +204,188 @@ object KeyboardOnline {
     return answer.str("url") ?: throw OnlineProblem.NoSignal()
   }
 
-  // ---------- asking, signed in ----------
+  // ---------- Ask HandsFreeOS (never on the main thread) ----------
 
-  private fun ask(context: Context, config: OnlineConfig, url: String, body: JSONObject): String {
+  /**
+   * A question from the Ask box, answered by the same Assistant as in the app, as the person. `copied` travels only
+   * when they tapped Use what I copied. The worker answers line by line (core's `KeyboardAskEvent`): `onRun` hears
+   * the answer's id (so Stop can reach it) with the chat it's in, and `onStep` what it is doing now, both on the main
+   * thread. A kind of line this keyboard doesn't know is skipped.
+   */
+  fun question(
+    context: Context,
+    config: OnlineConfig,
+    workspaceId: String,
+    text: String,
+    threadId: String?,
+    copied: String?,
+    again: Boolean,
+    onRun: (String, String?) -> Unit,
+    onStep: (String) -> Unit,
+  ): KbAskAnswer {
+    val body = JSONObject().put("workspaceId", workspaceId).put("text", text)
+    if (threadId != null) body.put("threadId", threadId)
+    if (!copied.isNullOrEmpty()) body.put("copied", copied)
+    if (again) body.put("again", true)
     var token = accessToken(context, config, renew = false)
     for (attempt in 0..1) {
-      val (status, text) = post(url, config.headers + ("authorization" to "Bearer $token"), body.toString())
+      val connection = try {
+        URL("${config.worker}/v1/keyboard/ask").openConnection() as HttpURLConnection
+      } catch (e: Exception) {
+        throw OnlineProblem.NoSignal()
+      }
+      try {
+        connection.requestMethod = "POST"
+        connection.connectTimeout = 8000
+        connection.readTimeout = SLOW_READ
+        connection.useCaches = false
+        connection.doOutput = true
+        connection.setRequestProperty("content-type", "application/json")
+        // Each line as it's written, not squeezed into blocks that arrive late.
+        connection.setRequestProperty("accept", "text/event-stream")
+        connection.setRequestProperty("accept-encoding", "identity")
+        config.headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
+        connection.setRequestProperty("authorization", "Bearer $token")
+        connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        val status = connection.responseCode
+        // The access token ran out sooner than this phone's clock said: renew it once and ask again.
+        if (status == 401 && attempt == 0) {
+          token = accessToken(context, config, renew = true)
+          continue
+        }
+        if (status == 401) throw OnlineProblem.SignedOut()
+        if (status !in 200..299) {
+          throw refusal(connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "")
+        }
+        connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+          while (true) {
+            val line = reader.readLine() ?: break
+            if (!line.startsWith("data: ")) continue
+            val event = try {
+              JSONObject(line.substring(6))
+            } catch (e: Exception) {
+              continue
+            }
+            when (event.str("type")) {
+              "run" -> {
+                val run = event.str("runId")
+                val chat = event.str("threadId")
+                if (run != null) main.post { onRun(run, chat) }
+              }
+              "step" -> {
+                val label = event.str("label")
+                if (label != null) main.post { onStep(label) }
+              }
+              "answer" -> {
+                val answer = event.optJSONObject("answer")
+                if (answer != null) return askAnswer(answer)
+              }
+              "error" -> {
+                val words = event.str("message")
+                throw if (words != null) OnlineProblem.Refused(words) else OnlineProblem.NoSignal()
+              }
+            }
+          }
+        }
+        // The lines ended with no answer: the signal went, or the worker restarted.
+        throw OnlineProblem.NoSignal()
+      } catch (e: IOException) {
+        throw OnlineProblem.NoSignal()
+      } finally {
+        connection.disconnect()
+      }
+    }
+    throw OnlineProblem.NoSignal()
+  }
+
+  private fun askAnswer(o: JSONObject): KbAskAnswer {
+    val cards = ArrayList<KbAskCard>()
+    val sent = o.optJSONArray("cards")
+    if (sent != null) {
+      for (i in 0 until sent.length()) {
+        val card = sent.optJSONObject(i) ?: continue
+        cards.add(
+          KbAskCard(
+            kind = card.str("kind") ?: "info",
+            callId = card.str("id"),
+            title = card.str("title") ?: "",
+            lines = strings(card, "lines"),
+            body = card.str("body"),
+            warnings = strings(card, "warnings"),
+            confirm = card.str("confirm"),
+            note = card.str("note"),
+          ),
+        )
+      }
+    }
+    return KbAskAnswer(o.str("threadId") ?: throw OnlineProblem.NoSignal(), o.str("text") ?: "", cards)
+  }
+
+  private fun strings(o: JSONObject, key: String): List<String> {
+    val sent = o.optJSONArray(key) ?: return emptyList()
+    val out = ArrayList<String>(sent.length())
+    for (i in 0 until sent.length()) {
+      if (!sent.isNull(i)) sent.optString(i).takeIf { it.isNotEmpty() }?.let(out::add)
+    }
+    return out
+  }
+
+  /** Stop, while an answer is on its way. Best effort: with no signal the answer just isn't shown. */
+  fun stop(context: Context, config: OnlineConfig, runId: String) {
+    try {
+      ask(context, config, "${config.worker}/v1/assistant/runs/$runId/stop", JSONObject())
+    } catch (e: Exception) {
+      // Nothing to do: the keyboard has let go of the answer already.
+    }
+  }
+
+  /** A one-tap rewrite of the Ask box's words, the answer showing, or what the person copied and chose to use. */
+  fun rewrite(
+    context: Context,
+    config: OnlineConfig,
+    workspaceId: String,
+    text: String,
+    how: String,
+    language: String?,
+  ): String {
+    val body = JSONObject().put("workspaceId", workspaceId).put("text", text).put("how", how)
+    if (language != null) body.put("language", language)
+    val answer = JSONObject(ask(context, config, "${config.worker}/v1/keyboard/rewrite", body, slow = true))
+    return answer.str("text") ?: throw OnlineProblem.NoSignal()
+  }
+
+  /** Confirm or Cancel on a card that waits for the person's OK, answered as the app's own card is. */
+  fun decide(context: Context, config: OnlineConfig, workspaceId: String, callId: String, confirm: Boolean): KbDecision {
+    val url = "${config.worker}/v1/assistant/tool-calls/$callId/${if (confirm) "confirm" else "cancel"}"
+    val answer = JSONObject(ask(context, config, url, JSONObject().put("workspaceId", workspaceId), slow = true))
+    return KbDecision(answer.str("outcome"), answer.str("error"))
+  }
+
+  // ---------- asking, signed in ----------
+
+  /** Why HandsFreeOS said no, in its own words when it sent some. */
+  private fun refusal(text: String): OnlineProblem {
+    val words = try {
+      JSONObject(text).optJSONObject("error")?.str("message")
+    } catch (e: Exception) {
+      null
+    }
+    return if (words != null) OnlineProblem.Refused(words) else OnlineProblem.NoSignal()
+  }
+
+  /**
+   * One signed-in request. `slow` is for an answer that takes a while (a rewrite, a card's Confirm): the wait is
+   * longer there.
+   */
+  private fun ask(context: Context, config: OnlineConfig, url: String, body: JSONObject, slow: Boolean = false): String {
+    var token = accessToken(context, config, renew = false)
+    for (attempt in 0..1) {
+      val (status, text) = post(
+        url,
+        config.headers + ("authorization" to "Bearer $token"),
+        body.toString(),
+        if (slow) SLOW_READ else 12000,
+      )
       if (status in 200..299) return text
       // The access token ran out sooner than this phone's clock said: renew it once and ask again.
       if (status == 401 && attempt == 0) {
@@ -188,12 +393,7 @@ object KeyboardOnline {
         continue
       }
       if (status == 401) throw OnlineProblem.SignedOut()
-      val words = try {
-        JSONObject(text).optJSONObject("error")?.str("message")
-      } catch (e: Exception) {
-        null
-      }
-      throw if (words != null) OnlineProblem.Refused(words) else OnlineProblem.NoSignal()
+      throw refusal(text)
     }
     throw OnlineProblem.NoSignal()
   }
@@ -257,7 +457,7 @@ object KeyboardOnline {
 
   /** One POST of JSON. Nothing kept on the phone: no cache, and a short wait, since a keyboard that hangs is worse
    * than one that says to try again. */
-  private fun post(url: String, headers: Map<String, String>, body: String): Pair<Int, String> {
+  private fun post(url: String, headers: Map<String, String>, body: String, readTimeout: Int = 12000): Pair<Int, String> {
     val connection = try {
       URL(url).openConnection() as HttpURLConnection
     } catch (e: Exception) {
@@ -266,7 +466,7 @@ object KeyboardOnline {
     try {
       connection.requestMethod = "POST"
       connection.connectTimeout = 8000
-      connection.readTimeout = 12000
+      connection.readTimeout = readTimeout
       connection.useCaches = false
       connection.doOutput = true
       connection.setRequestProperty("content-type", "application/json")

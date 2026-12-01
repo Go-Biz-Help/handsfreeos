@@ -5,8 +5,9 @@ private let letterRows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"].map { $0.map(Str
 private let numberRows = ["1234567890", "-/:;()$&@\"", ".,?!'"].map { $0.map(String.init) }
 private let symbolRows = ["[]{}#%^*+=", "_\\|~<>€£¥•", ".,?!'"].map { $0.map(String.init) }
 
-/// The whole keyboard (docs/phone-keyboard.md): the brand blue bar on top (search, and the button that switches
-/// between the templates and links and the letters), then the templates and links, the letters, or a search.
+/// The whole keyboard (docs/phone-keyboard.md): the brand blue bar on top (search, Ask HandsFreeOS, and the button
+/// that switches between the templates and links and the letters), then the templates and links, the letters, a
+/// search, or a question and its answer.
 struct KeyboardView: View {
   @ObservedObject var model: KeyboardModel
 
@@ -39,8 +40,13 @@ struct KeyboardView: View {
     .background(palette.tray)
   }
 
-  /// Over the buttons along the bottom, where there are some: under the templates and links, and under a result's details.
-  private var lifted: Bool { model.asking == nil && (model.mode == .content || model.picked != nil) }
+  /// Over the buttons along the bottom, where there are some: under the templates and links, a result's details, and
+  /// an answer.
+  private var lifted: Bool {
+    guard model.asking == nil else { return false }
+    if model.mode == .ask { return model.askStage != .typing }
+    return model.mode == .content || model.picked != nil
+  }
 
   @ViewBuilder
   private func panel(palette: Palette, height: CGFloat) -> some View {
@@ -58,6 +64,8 @@ struct KeyboardView: View {
         SearchPanel(model: model, palette: palette, height: height)
       case .businesses:
         BusinessList(model: model, palette: palette)
+      case .ask:
+        AskPanel(model: model, palette: palette, height: height)
       }
     }
   }
@@ -96,6 +104,8 @@ private struct TopBar: View {
         BarButton(label: words?.add ?? OwnWords.add, filled: true) { model.finishAsking(skip: false) }
       } else if let row = model.picked {
         PickedBar(model: model, row: row)
+      } else if model.mode == .ask {
+        AskBar(model: model, palette: palette)
       } else if model.mode == .search {
         HStack(spacing: 8) {
           Image(systemName: "magnifyingglass")
@@ -145,6 +155,7 @@ private struct TopBar: View {
             Text(searchLabel)
               .font(.system(size: 16))
               .lineLimit(1)
+              .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
           }
           .foregroundColor(Color.white.opacity(0.85))
@@ -155,6 +166,19 @@ private struct TopBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(searchLabel)
+        // Ask HandsFreeOS, once the keyboard may go online (Settings → Phone keyboard in the app).
+        if model.canAsk {
+          Button(action: { model.startAsk() }) {
+            Image(systemName: "sparkles")
+              .font(.system(size: 19, weight: .regular))
+              .foregroundColor(.white)
+              .frame(width: 36)
+              .frame(maxHeight: .infinity)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(words?.ask ?? OwnWords.ask)
+        }
         // Paste, while there are words copied: it types them where the cursor is.
         if model.canPaste {
           Button(action: { model.paste() }) {
@@ -304,7 +328,8 @@ private struct NoteBanner: View {
       Text(text)
         .font(.system(size: 13.5, weight: .medium))
         .foregroundColor(palette.warning)
-        .lineLimit(2)
+        .lineLimit(4)
+        .multilineTextAlignment(.leading)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -869,6 +894,408 @@ private struct Hint: View {
   }
 }
 
+// MARK: - Ask HandsFreeOS
+
+/// The bar while asking: the Ask box, typed with the letters below; then the question while its answer is on the
+/// way; then a box to ask a follow-up.
+private struct AskBar: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+
+  var body: some View {
+    let words = model.words
+    switch model.askStage {
+    case .typing:
+      HStack(spacing: 8) {
+        Image(systemName: "sparkles")
+          .font(.system(size: 16, weight: .medium))
+          .foregroundColor(Color(hex: 0x2D69D8))
+        if model.question.isEmpty {
+          Caret()
+          Text(words?.ask ?? OwnWords.ask)
+            .font(.system(size: 16))
+            .foregroundColor(Color(hex: 0x8A909A))
+            .lineLimit(1)
+        } else {
+          Text(model.question)
+            .font(.system(size: 16))
+            .foregroundColor(Color(hex: 0x191D25))
+            .lineLimit(1)
+            .truncationMode(.head)
+          Caret()
+        }
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, 11)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(RoundedRectangle(cornerRadius: 11).fill(Color.white))
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(model.question.isEmpty ? (words?.ask ?? OwnWords.ask) : model.question)
+      BarButton(label: words?.cancel ?? OwnWords.cancel, filled: false) { model.cancelAsk() }
+    case .thinking:
+      Text(model.asked)
+        .font(.system(size: 15, weight: .medium))
+        .foregroundColor(.white)
+        .lineLimit(1)
+        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      BarButton(label: words?.askStop ?? OwnWords.askStop, filled: true) { model.stopAsk() }
+    case .answer:
+      Button(action: { model.followUp() }) {
+        HStack(spacing: 8) {
+          Image(systemName: "sparkles")
+            .font(.system(size: 16, weight: .medium))
+          Text(words?.askFollowUp ?? OwnWords.askFollowUp)
+            .font(.system(size: 16))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+          Spacer(minLength: 0)
+        }
+        .foregroundColor(Color.white.opacity(0.85))
+        .padding(.horizontal, 11)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 11).fill(palette.field))
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(words?.askFollowUp ?? OwnWords.askFollowUp)
+      BarButton(label: words?.done ?? OwnWords.done, filled: false) { model.leaveAsk() }
+    }
+  }
+}
+
+/// Below the bar while asking: the letters under a strip of rewrites, then the answer.
+private struct AskPanel: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+  let height: CGFloat
+
+  var body: some View {
+    let strip: CGFloat = model.landscape ? 58 : 72
+    if model.askStage == .typing {
+      VStack(spacing: 0) {
+        AskStrip(model: model, palette: palette)
+          .frame(height: strip)
+        Keys(model: model, palette: palette, rowHeight: (height - strip - 8) / 4)
+      }
+    } else {
+      AskAnswer(model: model, palette: palette)
+    }
+  }
+}
+
+/// Over the letters while a question is typed: why the last one got no answer (a tap puts it away), or what to do
+/// here and the one-tap rewrites.
+private struct AskStrip: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+
+  var body: some View {
+    if let note = model.askNote {
+      Button(action: { model.dismissAskNote() }) {
+        Text(note)
+          .font(.system(size: 13, weight: .medium))
+          .foregroundColor(palette.warning)
+          .lineLimit(4)
+          .minimumScaleFactor(0.8)
+          .multilineTextAlignment(.leading)
+          .padding(.horizontal, 18)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+          .background(
+            RoundedRectangle(cornerRadius: 10)
+              .fill(palette.warningSoft)
+              .padding(.horizontal, 8)
+              .padding(.vertical, 3)
+          )
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+    } else {
+      VStack(spacing: 0) {
+        Text(model.words?.askHint ?? OwnWords.askHint)
+          .font(.system(size: 13))
+          .foregroundColor(palette.text2)
+          .lineLimit(1)
+          .minimumScaleFactor(0.75)
+          .padding(.horizontal, 12)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        RewriteChips(model: model, palette: palette, withCopied: true)
+          .frame(height: model.landscape ? 34 : 40)
+      }
+    }
+  }
+}
+
+/// The one-tap rewrites, as chips: of the answer showing, else of the words in the Ask box, else of what was copied.
+/// Translate swaps them for the languages.
+private struct RewriteChips: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+  /// Over the letters, the first chip is Use what I copied, while there are words copied.
+  let withCopied: Bool
+
+  var body: some View {
+    let words = model.words
+    let useCopied = words?.askUseCopied ?? OwnWords.askUseCopied
+    let usingCopied = words?.askUsingCopied ?? OwnWords.askUsingCopied
+    if model.rewriting {
+      HStack(spacing: 8) {
+        ProgressView()
+          .tint(palette.text2)
+        Text(words?.rewriting ?? OwnWords.rewriting)
+          .font(.system(size: 13.5, weight: .medium))
+          .foregroundColor(palette.text2)
+          .lineLimit(1)
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, 12)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+    } else {
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 6) {
+          if model.pickingLanguage {
+            FolderChip(label: words?.back ?? OwnWords.back, on: false, palette: palette) { model.closeLanguages() }
+            ForEach(model.languages) { language in
+              FolderChip(label: language.shown, on: false, palette: palette) { model.tapLanguage(language.id) }
+            }
+          } else {
+            if withCopied, model.canPaste || model.usingCopied {
+              FolderChip(label: model.usingCopied ? usingCopied : useCopied, on: model.usingCopied, palette: palette) {
+                model.toggleCopied()
+              }
+            }
+            ForEach(model.rewrites) { rewrite in
+              FolderChip(label: rewrite.shown, on: false, palette: palette) { model.tapRewrite(rewrite.id) }
+            }
+          }
+        }
+        .padding(.horizontal, 8)
+      }
+    }
+  }
+}
+
+/// An answer on its way, then the answer: its words, its cards, the rewrites, and Try again and Insert along the
+/// bottom.
+private struct AskAnswer: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+
+  var body: some View {
+    let words = model.words
+    let thinking = model.askStage == .thinking
+    let step = model.askStep ?? words?.askThinking
+    VStack(spacing: 0) {
+      if thinking {
+        VStack(spacing: 10) {
+          ProgressView()
+            .tint(palette.text2)
+          Text(step ?? OwnWords.askThinking)
+            .font(.system(size: 14))
+            .foregroundColor(palette.text2)
+            .lineLimit(2)
+            .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else {
+        ScrollView {
+          VStack(alignment: .leading, spacing: 8) {
+            if !model.askText.isEmpty {
+              Text(model.askText)
+                .font(.system(size: 15))
+                .foregroundColor(palette.text)
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 12).fill(palette.key))
+            }
+            ForEach(model.askCards) { card in
+              AskCardView(model: model, card: card, palette: palette)
+            }
+          }
+          .padding(8)
+        }
+        .frame(maxHeight: .infinity)
+        if !model.askText.isEmpty {
+          RewriteChips(model: model, palette: palette, withCopied: false)
+            .frame(height: model.landscape ? 32 : 38)
+        }
+      }
+      // Along the bottom, as under the templates and links: the next keyboard, Try again, Insert, and delete.
+      HStack(spacing: 6) {
+        if model.showsGlobe {
+          GlobeKey(palette: palette, model: model, plain: true)
+            .frame(width: 44)
+        }
+        if thinking {
+          Spacer(minLength: 0)
+        } else {
+          AskButton(
+            label: words?.askAgain ?? OwnWords.askAgain, systemImage: "arrow.clockwise", filled: false,
+            palette: palette
+          ) { model.tryAgain() }
+          AskButton(
+            label: words?.askInsert ?? OwnWords.askInsert, systemImage: "text.insert", filled: true,
+            palette: palette
+          ) { model.insertAnswer() }
+          .disabled(model.askText.isEmpty)
+          .opacity(model.askText.isEmpty ? 0.45 : 1)
+        }
+        DeleteTab(model: model, palette: palette)
+          .frame(width: 56)
+      }
+      .padding(.horizontal, 4)
+      .frame(height: KeyboardView.tabHeight(landscape: model.landscape))
+      .overlay(Rectangle().fill(palette.divider).frame(height: 0.5), alignment: .top)
+    }
+  }
+}
+
+/// A button under an answer or on a card: filled for the one that goes ahead (Insert, Confirm).
+private struct AskButton: View {
+  let label: String
+  var systemImage: String? = nil
+  let filled: Bool
+  let palette: Palette
+  /// The face of one that isn't filled, where the key colour wouldn't show (on a card).
+  var plain: Color? = nil
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 5) {
+        if let systemImage {
+          Image(systemName: systemImage)
+            .font(.system(size: 13, weight: .semibold))
+        }
+        Text(label)
+          .font(.system(size: 14.5, weight: .semibold))
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+      }
+      .foregroundColor(filled ? palette.onAccent : palette.text)
+      .padding(.horizontal, 10)
+      .frame(maxWidth: .infinity)
+      .frame(height: 34)
+      .background(RoundedRectangle(cornerRadius: 9).fill(filled ? palette.accent : (plain ?? palette.key)))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(label)
+  }
+}
+
+/// A card under an answer: a title and a few lines, each a tap to type. One that waits for the person's OK has Cancel
+/// and Confirm, as in the app, then says how it went.
+private struct AskCardView: View {
+  @ObservedObject var model: KeyboardModel
+  let card: KeyboardModel.AskCard
+  let palette: Palette
+
+  var body: some View {
+    let words = model.words
+    let shown = card.card
+    let waits = shown.kind == "confirm"
+    VStack(alignment: .leading, spacing: 6) {
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        if shown.kind == "done" {
+          Image(systemName: "checkmark.circle.fill")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundColor(palette.accentText)
+        }
+        Text(shown.title)
+          .font(.system(size: 14.5, weight: .semibold))
+          .foregroundColor(palette.text)
+          .multilineTextAlignment(.leading)
+      }
+      ForEach(Array(shown.lines.enumerated()), id: \.offset) { item in
+        if waits {
+          Text(item.element)
+            .font(.system(size: 13.5))
+            .foregroundColor(palette.text2)
+            .multilineTextAlignment(.leading)
+        } else {
+          Button(action: { model.insertLine(item.element) }) {
+            Text(item.element)
+              .font(.system(size: 13.5))
+              .foregroundColor(palette.text)
+              .multilineTextAlignment(.leading)
+              // Room for a finger.
+              .padding(.vertical, 3)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+        }
+      }
+      if let message = shown.body, !message.isEmpty {
+        Text(message)
+          .font(.system(size: 13.5))
+          .foregroundColor(palette.text)
+          .multilineTextAlignment(.leading)
+          .padding(8)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(RoundedRectangle(cornerRadius: 8).fill(palette.tray))
+      }
+      ForEach(Array(shown.warnings.enumerated()), id: \.offset) { item in
+        Text(item.element)
+          .font(.system(size: 12.5, weight: .medium))
+          .foregroundColor(palette.warning)
+          .multilineTextAlignment(.leading)
+          .padding(.horizontal, 8)
+          .padding(.vertical, 5)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(RoundedRectangle(cornerRadius: 8).fill(palette.warningSoft))
+      }
+      if let note = shown.note, !note.isEmpty {
+        Text(note)
+          .font(.system(size: 12.5))
+          .foregroundColor(palette.text2)
+          .multilineTextAlignment(.leading)
+      }
+      if let outcome = card.outcome {
+        // How it went. A tap types it: a link or a code shown only once is here to pass on.
+        Button(action: { model.insertLine(outcome) }) {
+          Text(outcome)
+            .font(.system(size: 13.5, weight: .semibold))
+            .foregroundColor(palette.accentText)
+            .multilineTextAlignment(.leading)
+            .padding(.vertical, 3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+      } else if card.working {
+        HStack(spacing: 8) {
+          ProgressView()
+            .tint(palette.text2)
+          Text(words?.askWorking ?? OwnWords.askWorking)
+            .font(.system(size: 13.5))
+            .foregroundColor(palette.text2)
+        }
+      } else if waits, shown.callId != nil, let confirm = shown.confirm {
+        HStack(spacing: 8) {
+          AskButton(label: words?.cancel ?? OwnWords.cancel, filled: false, palette: palette, plain: palette.tray) {
+            model.decide(card.id, confirm: false)
+          }
+          AskButton(label: confirm, filled: true, palette: palette) { model.decide(card.id, confirm: true) }
+        }
+        .padding(.top, 2)
+      }
+    }
+    .padding(.horizontal, 12)
+    .padding(.vertical, 10)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(
+      RoundedRectangle(cornerRadius: 12)
+        .fill(palette.key)
+        .shadow(color: palette.shadow, radius: 0, x: 0, y: 1)
+    )
+  }
+}
+
 // MARK: - The keys
 
 private struct Keys: View {
@@ -945,7 +1372,7 @@ private struct Keys: View {
           SpaceKey(model: model, palette: palette)
           KeyCap(
             text: model.enterLabel, special: true, palette: palette, small: true,
-            tint: model.asking != nil ? palette.accent : nil
+            tint: model.asking != nil || model.mode == .ask ? palette.accent : nil
           ) { model.enter() }
           .onTouchDown { model.keyDown(.modifier) }
           .frame(width: unit * 2.3)
@@ -1063,7 +1490,7 @@ private struct KeyCap: View {
 }
 
 /// Space. A tap types one; a slide along it moves the cursor, a character for every few points, as Gboard's does.
-/// Sliding types no space. A first name or a search has no cursor to move, so there it only types.
+/// Sliding types no space. A first name, a search or a question has no cursor to move, so there it only types.
 private struct SpaceKey: View {
   @ObservedObject var model: KeyboardModel
   let palette: Palette
@@ -1102,7 +1529,7 @@ private struct SpaceKey: View {
             moved = 0
             model.keyDown(.input)
           }
-          guard model.asking == nil, model.mode != .search else { return }
+          guard !model.typesInBar else { return }
           let across = value.translation.width
           let slides = (!first && sliding) || abs(across) >= Self.slideStart
           guard slides else { return }

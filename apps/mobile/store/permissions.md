@@ -91,9 +91,9 @@ in a prompt. The keyboard needs it to read the App Group, and works without it, 
 iOS requires before a keyboard may buzz or click on a key, or read what was copied: the keyboard reads that only when
 the person taps its Paste button, types it into the field they're in, and keeps none of it. iOS may show its own
 "Allow Paste" question then. And Full Access is what iOS requires before a keyboard may go online. Ours does only
-after the person turns on **Search everything from the keyboard** in the app (Settings → Phone keyboard), and then
-sends only what's typed in its own search box, never what's typed in another app (docs/phone-keyboard.md, "Going
-online"). Its sign-in for that is one keychain item in the App Group's keychain group, which needs no entitlement
+after the person turns on **Search everything and Ask HandsFreeOS** in the app (Settings → Phone keyboard), and then
+sends only what's typed in its own search or Ask box, and what was copied only when the person taps **Use what I
+copied** there; never what's typed in another app (docs/phone-keyboard.md, "Going online"). Its sign-in for that is one keychain item in the App Group's keychain group, which needs no entitlement
 beyond the App Group itself.
 
 ### What iOS is never asked for
@@ -176,7 +176,7 @@ the phone. For App Review, add: "Inbox → Keypad calls customers from the busin
 **The HandsFreeOS keyboard** (`modules/hfos-keyboard`) is a service guarded by `android.permission.BIND_INPUT_METHOD`.
 That's a permission the system holds, not one the app asks for: it only lets Android itself start the keyboard. The
 person switches it on in the phone's keyboard settings, which shows Android's own warning about keyboards. Its
-search box goes online (once the person turns that on in the app) with the app's own `INTERNET` permission, since
+search and Ask boxes go online (once the person turns that on in the app) with the app's own `INTERNET` permission, since
 the keyboard is part of the app there: nothing new is asked. Its sign-in is sealed with a key in the Android
 Keystore, which needs no permission.
 

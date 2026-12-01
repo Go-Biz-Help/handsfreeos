@@ -82,7 +82,7 @@ export function storeKeyboard(data: KeyboardData): boolean {
 
 /**
  * Signing out (or another person signing in) leaves nothing of theirs for the keyboard: not the copy, and not the
- * sign-in of its own it holds while Search everything is on, which ends here too (the switch goes off with it; the
+ * sign-in of its own it holds while Search and Ask is on, which ends here too (the switch goes off with it; the
  * next person turns it on for themselves). The choices above stay: they are how this phone's keyboard opens and
  * feels, and hold nothing about anyone.
  */

@@ -53,7 +53,12 @@ export interface KeyboardOnlineInput {
   readonly appVersion: string;
 }
 
-const bare = (url: string) => url.replace(/\/+$/, '');
+/** Without the slashes at its end. A loop, not a pattern: `/+$` re-reads a long run of slashes from every one of them. */
+function bare(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === '/') end--;
+  return url.slice(0, end);
+}
 
 /** Where the keyboard asks, or null when this build doesn't know where its servers are. */
 export function buildKeyboardOnline(input: KeyboardOnlineInput): KeyboardOnline | null {

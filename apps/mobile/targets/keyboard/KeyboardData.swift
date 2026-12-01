@@ -118,7 +118,44 @@ struct KbWords: Decodable {
   let gettingLink: String?
   let linkFailed: String?
   let back: String?
+  let ask: String?
+  let askHint: String?
+  let askGo: String?
+  let askThinking: String?
+  let askStop: String?
+  let askInsert: String?
+  let askAgain: String?
+  let askFollowUp: String?
+  let askUseCopied: String?
+  let askUsingCopied: String?
+  let askNothingCopied: String?
+  let askCopiedBlocked: String?
+  let askNoSignal: String?
+  let askSignedOut: String?
+  let askCancelled: String?
+  let askDone: String?
+  let askWorking: String?
+  let rewrites: [KbChoice]?
+  let languages: [KbChoice]?
+  let rewriting: String?
+  let rewriteNothing: String?
   let kinds: [String: String]?
+}
+
+/// One chip the app names: a rewrite ("Friendlier", by `label`) or a language to translate into ("Spanish", by
+/// `name`). The id is what travels to HandsFreeOS.
+struct KbChoice: Decodable, Identifiable {
+  let id: String
+  let label: String?
+  let name: String?
+
+  init(id: String, label: String) {
+    self.id = id
+    self.label = label
+    self.name = nil
+  }
+
+  var shown: String { label ?? name ?? id }
 }
 
 /// The person's choices on the app's Phone keyboard screen (core's `KeyboardPrefs`, written by the app under the key

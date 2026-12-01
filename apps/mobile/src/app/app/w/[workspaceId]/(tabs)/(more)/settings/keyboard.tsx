@@ -241,6 +241,7 @@ export default function KeyboardSettings() {
                 </>
               ) : null}
               <Text className="text-[13px] leading-[18px] text-text-2">{W.onlineHow}</Text>
+              <Text className="text-[13px] leading-[18px] text-text-2">{W.onlineAsk}</Text>
               {ios ? (
                 <Text className="text-[13px] leading-[18px] text-text-2">
                   {W.onlineNeedsAccess}

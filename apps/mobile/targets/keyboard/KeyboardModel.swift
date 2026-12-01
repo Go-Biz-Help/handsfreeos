@@ -46,10 +46,46 @@ enum OwnWords {
   static let gettingLink = "Getting the link…"
   static let linkFailed = "Couldn’t get that link just now. Check your signal and tap it again."
   static let back = "Back"
+  static let ask = "Ask HandsFreeOS"
+  static let askHint = "Ask a question, or say what to write. Then tap Ask."
+  static let askGo = "Ask"
+  static let askThinking = "Thinking…"
+  static let askStop = "Stop"
+  static let askInsert = "Insert"
+  static let askAgain = "Try again"
+  static let askFollowUp = "Ask a follow-up"
+  static let askUseCopied = "Use what I copied"
+  static let askUsingCopied = "Using what you copied"
+  static let askNothingCopied = "Nothing copied yet. Copy some words, then tap Use what I copied."
+  static let askCopiedBlocked = "The iPhone didn’t allow that. Tap Use what I copied again, then Allow Paste."
+  static let askNoSignal = "Couldn’t ask just now. Check your signal and try again."
+  static let askSignedOut = "Open HandsFreeOS once so the keyboard can ask again."
+  static let askCancelled = "Cancelled. Nothing was changed."
+  static let askDone = "Done."
+  static let askWorking = "Working on it…"
+  static let rewriting = "Rewriting…"
+  static let rewriteNothing = "Type what to rewrite first, or tap Use what I copied."
+  static let rewrites = [
+    KbChoice(id: "friendlier", label: "Friendlier"),
+    KbChoice(id: "shorter", label: "Shorter"),
+    KbChoice(id: "professional", label: "More professional"),
+    KbChoice(id: "spelling", label: "Fix spelling"),
+    KbChoice(id: "translate", label: "Translate"),
+  ]
+  static let languages = [
+    KbChoice(id: "es", label: "Spanish"),
+    KbChoice(id: "en", label: "English"),
+    KbChoice(id: "fr", label: "French"),
+    KbChoice(id: "pt", label: "Portuguese"),
+    KbChoice(id: "zh", label: "Chinese"),
+    KbChoice(id: "vi", label: "Vietnamese"),
+    KbChoice(id: "ko", label: "Korean"),
+    KbChoice(id: "tl", label: "Tagalog"),
+  ]
 }
 
 /// A search result: a template or a link from the phone's copy, or anything else in the business that HandsFreeOS
-/// found (while Search everything is on).
+/// found (while Search and Ask is on).
 enum SearchHit: Identifiable {
   case template(KbTemplate)
   case link(KbLink)
@@ -69,9 +105,20 @@ enum SearchHit: Identifiable {
 final class KeyboardModel: ObservableObject {
   enum Layer { case letters, numbers, symbols }
   enum Shift { case off, once, lock }
-  /// What's below the bar: the business's templates and links (where it opens), the letters, search, or the
-  /// businesses to pick from.
-  enum Mode { case content, keys, search, businesses }
+  /// What's below the bar: the business's templates and links (where it opens), the letters, search, the
+  /// businesses to pick from, or Ask HandsFreeOS.
+  enum Mode { case content, keys, search, businesses, ask }
+  /// Ask HandsFreeOS: a question being typed, its answer on the way, or the answer showing.
+  enum AskStage { case typing, thinking, answer }
+  /// A card under an answer, and how its Confirm or Cancel went.
+  struct AskCard: Identifiable {
+    let id: Int
+    let card: KbAskCard
+    /// Confirm or Cancel was tapped, and HandsFreeOS hasn't answered yet.
+    var working = false
+    /// The sentence in place of its buttons once it's answered.
+    var outcome: String?
+  }
   /// The buttons along the bottom of the templates and links.
   enum Tab: String, CaseIterable, Identifiable {
     case templates, calendars, forms, links
@@ -98,7 +145,7 @@ final class KeyboardModel: ObservableObject {
   /// Words are copied, so the bar offers Paste. Only whether there are any: they're read when Paste is tapped.
   @Published var canPaste = false
 
-  /// Where to ask HandsFreeOS while Search everything is on (Settings → Phone keyboard in the app); nil while it's
+  /// Where to ask HandsFreeOS while Search and Ask is on (Settings → Phone keyboard in the app); nil while it's
   /// off, and then the keyboard never goes online.
   @Published private(set) var online: OnlineConfig?
   /// What HandsFreeOS found for the words in the search box. Shown, and gone when the keyboard closes.
@@ -110,6 +157,51 @@ final class KeyboardModel: ObservableObject {
   @Published private(set) var picked: KbSearchRow?
   /// The detail whose link is on its way.
   @Published private(set) var fetching: String?
+
+  // Ask HandsFreeOS (docs/phone-keyboard.md, "Ask HandsFreeOS"). All of it is gone when the keyboard closes.
+  @Published private(set) var askStage: AskStage = .typing
+  /// The words in the Ask box, typed with the keyboard's own letters.
+  @Published private(set) var question = ""
+  /// The question whose answer is on the way.
+  @Published private(set) var asked = ""
+  /// What the Assistant is doing now ("Looking at the customer").
+  @Published private(set) var askStep: String?
+  /// The answer in plain words: what Insert types.
+  @Published private(set) var askText = ""
+  @Published private(set) var askCards: [AskCard] = []
+  /// Why the last question got no answer, over the letters until the person types again.
+  @Published private(set) var askNote: String?
+  /// The person tapped Use what I copied: those words go with the next question, or are what a rewrite rewrites.
+  @Published private(set) var usingCopied = false
+  /// A rewrite is on its way.
+  @Published private(set) var rewriting = false
+  /// Translate was tapped: the chips are the languages.
+  @Published private(set) var pickingLanguage = false
+
+  /// What Try again asks again.
+  private enum AskAction {
+    case question(text: String, copied: String?)
+    case rewrite(text: String, how: String, language: String?, keepsCards: Bool)
+  }
+  private var lastAsk: AskAction?
+  /// The chat this sitting's questions are in, so a follow-up knows what came before.
+  private var askThread: String?
+  /// The answer on its way, as Stop names it.
+  private var askRun: String?
+  /// What was copied, read on the tap of Use what I copied and held only until it's sent or the tap is undone.
+  private var copied: String?
+  private var askTask: Task<Void, Never>?
+  /// Goes up whenever Ask moves on, so an answer that comes late is never shown.
+  private var askToken = 0
+  /// Answers Stop was tapped on before their id got here: each is stopped the moment it does.
+  private var stopWhenHeard: Set<Int> = []
+  /// Goes up whenever the cards change, so a Confirm's outcome lands only on the card that was tapped.
+  private var cardsToken = 0
+  /// Where Ask was opened from, to go back there.
+  private var askCameFrom: Mode = .content
+  /// As many characters as HandsFreeOS takes: core's KEYBOARD_ASK_MAX and KEYBOARD_COPIED_MAX.
+  private static let askMax = 600
+  private static let copiedMax = 4000
 
   /// What a key sounds like going down: a letter, delete, or a key that types nothing (shift, 123, return).
   enum KeySound { case input, delete, modifier }
@@ -176,6 +268,7 @@ final class KeyboardModel: ObservableObject {
     name = ""
     note = nil
     clearSearch()
+    clearAsk(stopping: false)
     folder = nil
     // The templates and links first, like a GIF keyboard, unless the person chose the letters (Settings → Phone
     // keyboard → Opens on). With nothing to show (no Full Access, nobody signed in) it opens on the letters too, so it
@@ -197,6 +290,8 @@ final class KeyboardModel: ObservableObject {
     asking = nil
     name = ""
     clearSearch()
+    // An answer still on its way isn't stopped: it's in the app's Assistant when the person gets there.
+    clearAsk(stopping: false)
   }
 
   /// The field changed or the cursor moved: its colours, its return key and whether a capital comes next.
@@ -307,6 +402,7 @@ final class KeyboardModel: ObservableObject {
   func showKeys() {
     buzz()
     clearSearch()
+    clearAsk(stopping: true)
     mode = .keys
     layer = .letters
     autoCapital()
@@ -436,7 +532,7 @@ final class KeyboardModel: ObservableObject {
 
   // MARK: - Search everything
 
-  /// The words in the search box changed. While Search everything is on, ask HandsFreeOS for them once the typing
+  /// The words in the search box changed. While Search and Ask is on, ask HandsFreeOS for them once the typing
   /// pauses, so a word is one search and not one for every letter. Only these words are sent, and only now.
   private func queryChanged() {
     searchTask?.cancel()
@@ -468,11 +564,11 @@ final class KeyboardModel: ObservableObject {
   }
 
   /// Why HandsFreeOS didn't answer: its own words when it refused, where to go when the keyboard's sign-in ended.
-  private func reason(for error: Error, else fallback: String) -> String {
+  private func reason(for error: Error, else fallback: String, signedOut: String? = nil) -> String {
     guard let problem = error as? OnlineError else { return fallback }
     switch problem {
     case .refused(let message): return message
-    case .signedOut: return words?.searchSignedOut ?? OwnWords.searchSignedOut
+    case .signedOut: return signedOut ?? words?.searchSignedOut ?? OwnWords.searchSignedOut
     case .off, .noSignal: return fallback
     }
   }
@@ -536,6 +632,415 @@ final class KeyboardModel: ObservableObject {
     text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
   }
 
+  // MARK: - Ask HandsFreeOS
+
+  /// Ask is offered once the keyboard may go online (the same switch as Search everything) and has a business to ask
+  /// about.
+  var canAsk: Bool { online != nil && business != nil }
+
+  /// The one-tap rewrites, and the languages Translate offers, as the app names them.
+  var rewrites: [KbChoice] { words?.rewrites ?? OwnWords.rewrites }
+  var languages: [KbChoice] { words?.languages ?? OwnWords.languages }
+
+  /// An answer is there to go back to.
+  private var hasAnswer: Bool { !askText.isEmpty || !askCards.isEmpty }
+
+  private var askNoSignal: String { words?.askNoSignal ?? OwnWords.askNoSignal }
+
+  private func askReason(_ error: Error) -> String {
+    reason(for: error, else: askNoSignal, signedOut: words?.askSignedOut ?? OwnWords.askSignedOut)
+  }
+
+  /// The button on the bar: the Ask box, typed with the letters below.
+  func startAsk() {
+    buzz()
+    guard canAsk else { return }
+    askCameFrom = mode == .keys ? .keys : .content
+    clearSearch()
+    clearAsk(stopping: true)
+    asking = nil
+    name = ""
+    layer = .letters
+    mode = .ask
+    askCapital()
+  }
+
+  /// Cancel beside the Ask box: back to the answer when there is one, else out of Ask.
+  func cancelAsk() {
+    if askStage == .typing, hasAnswer {
+      buzz()
+      endAsk(stopping: false)
+      rewriting = false
+      pickingLanguage = false
+      question = ""
+      askNote = nil
+      askStage = .answer
+      return
+    }
+    leaveAsk()
+  }
+
+  /// Done: out of Ask, back to where it was opened from. Nothing of it is kept.
+  func leaveAsk() {
+    buzz()
+    clearAsk(stopping: true)
+    mode = askCameFrom
+    if mode == .keys {
+      layer = .letters
+      autoCapital()
+    }
+  }
+
+  /// Lets go of whatever Ask is waiting for, so nothing that answers late is shown. `stopping` (Stop, Cancel) also
+  /// tells HandsFreeOS to stop an answer on its way. Closing the keyboard doesn't: that answer is in the app's
+  /// Assistant when the person gets there.
+  private func endAsk(stopping: Bool) {
+    let token = askToken
+    let thinking = askStage == .thinking
+    let run = askRun
+    askToken += 1
+    askRun = nil
+    if stopping, thinking, run == nil {
+      // Its id isn't here yet: it's stopped the moment it is (`ask`), and the request ends with it.
+      stopWhenHeard.insert(token)
+    } else {
+      askTask?.cancel()
+      if stopping, let online, let run {
+        Task { await KeyboardOnline.shared.stop(online, runId: run) }
+      }
+    }
+    askTask = nil
+  }
+
+  /// Nothing of Ask is kept: not the question, not the answer, not what was copied.
+  private func clearAsk(stopping: Bool) {
+    endAsk(stopping: stopping)
+    askStage = .typing
+    question = ""
+    asked = ""
+    askStep = nil
+    askText = ""
+    cardsToken += 1
+    askCards = []
+    askNote = nil
+    usingCopied = false
+    copied = nil
+    rewriting = false
+    pickingLanguage = false
+    lastAsk = nil
+    askThread = nil
+  }
+
+  /// In the Ask box: a capital to start with, and after a sentence's end.
+  private func askCapital() {
+    guard shift != .lock else { return }
+    guard let last = question.last else {
+      shift = .once
+      return
+    }
+    guard last == " ", let before = question.last(where: { $0 != " " }) else {
+      shift = .off
+      return
+    }
+    shift = before == "." || before == "!" || before == "?" ? .once : .off
+  }
+
+  /// At most `max` UTF-16 units, which is how HandsFreeOS counts, and never cut inside a character.
+  private static func capped(_ text: String, to max: Int) -> String {
+    guard text.utf16.count > max else { return text }
+    var out = ""
+    var units = 0
+    for character in text {
+      units += character.utf16.count
+      if units > max { break }
+      out.append(character)
+    }
+    return out
+  }
+
+  /// The Ask key: the words in the Ask box go to HandsFreeOS. Only those, and what was copied if the person chose it.
+  func sendQuestion() {
+    let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.isEmpty else { return }
+    let with = usingCopied ? copied : nil
+    // What was copied goes with this one question, and isn't held after it.
+    usingCopied = false
+    copied = nil
+    ask(text, copied: with, again: false)
+  }
+
+  private func ask(_ text: String, copied with: String?, again: Bool) {
+    guard let online, let business else { return }
+    endAsk(stopping: false)
+    let token = askToken
+    let workspaceId = business.id
+    let thread = askThread
+    lastAsk = .question(text: text, copied: with)
+    asked = text
+    question = ""
+    askStep = nil
+    askNote = nil
+    rewriting = false
+    pickingLanguage = false
+    askStage = .thinking
+    let heardRun: @MainActor @Sendable (String, String?) -> Void = { [weak self] run, chat in
+      guard let self else { return }
+      if self.askToken == token {
+        self.askRun = run
+        if let chat { self.askThread = chat }
+      } else if self.stopWhenHeard.remove(token) != nil, let online = self.online {
+        // Stop was tapped before this id got here.
+        Task { await KeyboardOnline.shared.stop(online, runId: run) }
+      }
+    }
+    let heardStep: @MainActor @Sendable (String) -> Void = { [weak self] label in
+      guard let self, self.askToken == token else { return }
+      self.askStep = label
+    }
+    askTask = Task { @MainActor [weak self] in
+      do {
+        let answer = try await KeyboardOnline.shared.question(
+          online, workspaceId: workspaceId, text: text, threadId: thread, copied: with, again: again,
+          onRun: heardRun, onStep: heardStep)
+        guard let self, self.askToken == token else { return }
+        self.askThread = answer.threadId
+        if answer.text.isEmpty, answer.cards.isEmpty {
+          self.askFailed(text, why: self.askNoSignal)
+        } else {
+          self.show(answer.text, cards: answer.cards)
+        }
+      } catch {
+        guard let self, self.askToken == token else { return }
+        self.askFailed(text, why: self.askReason(error))
+      }
+    }
+  }
+
+  /// No answer: the question is back in the Ask box, with why over the letters, to change it or tap Ask again.
+  private func askFailed(_ text: String, why: String) {
+    askRun = nil
+    askStep = nil
+    question = text
+    askStage = .typing
+    layer = .letters
+    askNote = why
+    askCapital()
+  }
+
+  /// An answer, or a rewrite: the words Insert types. `cards` is nil to keep the cards that are there (a rewrite of
+  /// the answer's words).
+  private func show(_ text: String, cards: [KbAskCard]?) {
+    if let cards {
+      cardsToken += 1
+      askCards = cards.enumerated().map { AskCard(id: $0.offset, card: $0.element) }
+    }
+    askText = text
+    askRun = nil
+    askStep = nil
+    askNote = nil
+    rewriting = false
+    pickingLanguage = false
+    question = ""
+    askStage = .answer
+  }
+
+  /// Stop, while an answer is on its way: HandsFreeOS is told to stop, and the question is back in the Ask box.
+  func stopAsk() {
+    buzz()
+    guard askStage == .thinking else { return }
+    let text = asked
+    endAsk(stopping: true)
+    askStep = nil
+    question = text
+    askStage = .typing
+    layer = .letters
+    askCapital()
+  }
+
+  /// Insert: the answer is typed where the cursor is, and the letters come back to finish the message.
+  func insertAnswer() {
+    guard !askText.isEmpty else { return }
+    buzz()
+    insertSpaced(askText)
+    clearAsk(stopping: false)
+    mode = .keys
+    layer = .letters
+    autoCapital()
+  }
+
+  /// A line of a card goes in, as a result's detail does. The answer stays up, so another can follow it.
+  func insertLine(_ line: String) {
+    buzz()
+    insertSpaced(line)
+  }
+
+  /// Try again: the same question for a different answer, or the same rewrite once more.
+  func tryAgain() {
+    buzz()
+    guard !rewriting, let lastAsk else { return }
+    switch lastAsk {
+    case .question(let text, let with):
+      ask(text, copied: with, again: true)
+    case .rewrite(let text, let how, let language, let keepsCards):
+      rewrite(text, how: how, language: language, keepsCards: keepsCards)
+    }
+  }
+
+  /// The box over an answer: a follow-up, in the same chat, typed with the letters.
+  func followUp() {
+    buzz()
+    question = ""
+    askNote = nil
+    pickingLanguage = false
+    askStage = .typing
+    layer = .letters
+    askCapital()
+  }
+
+  func dismissAskNote() {
+    askNote = nil
+  }
+
+  /// Use what I copied: read on this tap alone (iOS may ask first), sent only with the next question or rewrite, and
+  /// never kept. A second tap leaves it out again.
+  func toggleCopied() {
+    buzz()
+    if usingCopied {
+      usingCopied = false
+      copied = nil
+      return
+    }
+    guard fullAccess, UIPasteboard.general.hasStrings else {
+      canPaste = false
+      say(words?.askNothingCopied ?? OwnWords.askNothingCopied)
+      return
+    }
+    let read = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    guard !read.isEmpty else {
+      say(words?.askCopiedBlocked ?? OwnWords.askCopiedBlocked)
+      return
+    }
+    copied = Self.capped(read, to: Self.copiedMax)
+    usingCopied = true
+    askNote = nil
+  }
+
+  /// A rewrite chip. Translate asks for a language first.
+  func tapRewrite(_ how: String) {
+    buzz()
+    guard !rewriting else { return }
+    if how == "translate" {
+      pickingLanguage = true
+      return
+    }
+    rewriteShown(how: how, language: nil)
+  }
+
+  func tapLanguage(_ language: String) {
+    buzz()
+    guard !rewriting else { return }
+    rewriteShown(how: "translate", language: language)
+  }
+
+  func closeLanguages() {
+    buzz()
+    pickingLanguage = false
+  }
+
+  /// What a rewrite rewrites: the answer showing, else the words in the Ask box, else what was copied and chosen.
+  /// Never what's typed in the app.
+  private func rewriteShown(how: String, language: String?) {
+    let typed = question.trimmingCharacters(in: .whitespacesAndNewlines)
+    var target = ""
+    var keepsCards = false
+    if askStage == .answer {
+      target = askText
+      keepsCards = true
+    } else if !typed.isEmpty {
+      target = typed
+    } else if usingCopied, let copied {
+      target = copied
+    }
+    guard !target.isEmpty else {
+      pickingLanguage = false
+      say(words?.rewriteNothing ?? OwnWords.rewriteNothing)
+      return
+    }
+    rewrite(Self.capped(target, to: Self.copiedMax), how: how, language: language, keepsCards: keepsCards)
+  }
+
+  private func rewrite(_ text: String, how: String, language: String?, keepsCards: Bool) {
+    guard let online, let business else { return }
+    endAsk(stopping: false)
+    let token = askToken
+    let workspaceId = business.id
+    lastAsk = .rewrite(text: text, how: how, language: language, keepsCards: keepsCards)
+    askNote = nil
+    rewriting = true
+    askTask = Task { @MainActor [weak self] in
+      do {
+        let rewritten = try await KeyboardOnline.shared.rewrite(
+          online, workspaceId: workspaceId, text: text, how: how, language: language)
+        guard let self, self.askToken == token else { return }
+        // What was copied has been used: it isn't held after this.
+        self.usingCopied = false
+        self.copied = nil
+        let noCards: [KbAskCard] = []
+        self.show(rewritten, cards: keepsCards ? nil : noCards)
+      } catch {
+        guard let self, self.askToken == token else { return }
+        self.rewriting = false
+        self.pickingLanguage = false
+        let why = self.askReason(error)
+        if self.askStage == .typing { self.askNote = why } else { self.say(why) }
+      }
+    }
+  }
+
+  /// Confirm or Cancel on a card that waits for the person's OK, answered as the app's own card is. A tap that went
+  /// out isn't taken back by leaving Ask.
+  func decide(_ id: Int, confirm: Bool) {
+    buzz()
+    guard let online, let business, let index = askCards.firstIndex(where: { $0.id == id }) else { return }
+    let card = askCards[index]
+    guard let callId = card.card.callId, !card.working, card.outcome == nil else { return }
+    askCards[index].working = true
+    let sitting = cardsToken
+    let workspaceId = business.id
+    Task { @MainActor [weak self] in
+      var decision: KbDecision?
+      var problem: Error?
+      do {
+        decision = try await KeyboardOnline.shared.decide(
+          online, workspaceId: workspaceId, callId: callId, confirm: confirm)
+      } catch {
+        problem = error
+      }
+      guard let self, self.cardsToken == sitting, let at = self.askCards.firstIndex(where: { $0.id == id }) else {
+        return
+      }
+      self.askCards[at].working = false
+      if let decision {
+        self.askCards[at].outcome = self.sentence(for: decision, confirmed: confirm)
+      } else if let refused = problem as? OnlineError, case .refused(let message) = refused {
+        // Already answered, or gone: HandsFreeOS's own words, and nothing more to tap.
+        self.askCards[at].outcome = message
+      } else if let problem {
+        // No signal: the buttons stay, to tap again.
+        self.say(self.askReason(problem))
+      }
+    }
+  }
+
+  /// How a card went, in one sentence: HandsFreeOS's own when it sent one.
+  private func sentence(for decision: KbDecision, confirmed: Bool) -> String {
+    if let error = decision.error, !error.isEmpty { return error }
+    if let outcome = decision.outcome, !outcome.isEmpty { return outcome }
+    let done = words?.askDone ?? OwnWords.askDone
+    let cancelled = words?.askCancelled ?? OwnWords.askCancelled
+    return confirmed ? done : cancelled
+  }
+
   // MARK: - Keys
 
   func tapShift() {
@@ -579,16 +1084,26 @@ final class KeyboardModel: ObservableObject {
 
   /// After anything but a letter: a capital where the field wants one, unless caps lock is on.
   private func autoCapital() {
-    guard shift != .lock, asking == nil, mode != .search else { return }
+    guard shift != .lock, asking == nil, mode != .search, mode != .ask else { return }
     shift = wantsCapital() ? .once : .off
   }
 
+  /// The letters type into the bar, not the app: a template's first name, a search, or a question.
+  var typesInBar: Bool { asking != nil || mode == .search || (mode == .ask && askStage == .typing) }
+
   func type(_ character: String) {
-    // A first name, or a search: the letters type into the bar, not the app.
-    if asking != nil || mode == .search {
+    // A first name, a search or a question: the letters type into the bar, not the app.
+    if typesInBar {
       let typed = shift != .off ? character.uppercased() : character
       if asking != nil {
         if name.count < 40 { name += typed }
+      } else if mode == .ask {
+        if question.utf16.count < Self.askMax { question += typed }
+        if askNote != nil { askNote = nil }
+        // A sentence's end goes back to the letters, with a capital after it.
+        if layer != .letters, [".", "?", "!", "'"].contains(character) { layer = .letters }
+        askCapital()
+        return
       } else if query.count < 40 {
         query += typed
         queryChanged()
@@ -630,6 +1145,16 @@ final class KeyboardModel: ObservableObject {
   func deleteBackward() {
     if asking != nil {
       if !name.isEmpty { name.removeLast() }
+      return
+    }
+    if mode == .ask {
+      if askStage == .typing {
+        if !question.isEmpty { question.removeLast() }
+        askCapital()
+      } else {
+        // Under an answer, delete is for the words just typed into the app.
+        proxy?.deleteBackward()
+      }
       return
     }
     if mode == .search {
@@ -675,14 +1200,20 @@ final class KeyboardModel: ObservableObject {
       cancelSearch()
       return
     }
+    if mode == .ask {
+      if askStage == .typing { sendQuestion() }
+      return
+    }
     proxy?.insertText("\n")
     autoCapital()
   }
 
-  /// The key under the letters' return: Add for a first name, Done for a search, else what the field wants.
+  /// The key under the letters' return: Add for a first name, Done for a search, Ask for a question, else what the
+  /// field wants.
   var enterLabel: String {
     if asking != nil { return words?.add ?? OwnWords.add }
     if mode == .search { return words?.done ?? OwnWords.done }
+    if mode == .ask { return words?.askGo ?? OwnWords.askGo }
     return returnLabel
   }
 
@@ -741,6 +1272,7 @@ final class KeyboardModel: ObservableObject {
     business = chosen
     folder = nil
     clearSearch()
+    clearAsk(stopping: true)
     mode = .content
   }
 

@@ -24,6 +24,7 @@ picks that day:
   Ask box, with its own sign-in in the phone's keychain.
 - **A search result (part 2):** "Let me pick a detail": a phone, an email, an address, a link.
 - **Ask HandsFreeOS (part 3):** "Also do things, on Confirm cards".
+- **One pull request (the same day):** "Hold for parts 2 and 3". Parts 1 to 3 go out together as 1.0.2.
 
 ## What a person does
 
@@ -44,25 +45,28 @@ the button for them:
 - On an iPhone, sounds and buzz need Allow Full Access, as iOS requires.
 - The keyboard reads these the next time it opens. They're the phone's, so signing out leaves them.
 
-**Search everything,** on the same screen, is one switch: **Search everything from the keyboard**. It's off until
-the person turns it on, on each phone.
+**Search and Ask,** on the same screen, is one switch: **Search everything and Ask HandsFreeOS**. It's off until
+the person turns it on, on each phone. One switch for both, because the owner's pick was one yes to going online.
 
 - **On:** the keyboard's search box finds customers, companies, leads, invoices, estimates, appointments, tasks,
-  notes, files and the rest, as the app's own search does, and only what that person may see.
+  notes, files and the rest, as the app's own search does, and only what that person may see. And a sparkle button
+  on the bar opens **Ask HandsFreeOS**.
 - **Turning it on** gives the keyboard a sign-in of its own, kept in the phone's keychain. The line under the switch
-  says "On. The keyboard searches as you, and sees only what you can see."
+  says "On. The keyboard searches and asks as you, and sees only what you can see."
 - **Turning it off, or signing out,** takes that sign-in away and ends it.
 - **If the keyboard loses its sign-in** (the person signed out everywhere, say), the screen says so with **Connect
   again**. The app also reconnects it by itself the next time it's opened.
 - On an iPhone it needs Allow Full Access, as everything but the letters does.
-- It sends only what's typed in the keyboard's own search box. Never what's typed in another app.
+- It sends only what's typed in the keyboard's own search or Ask box, and what was copied when the person taps **Use
+  what I copied**. Never what's typed in another app.
 
 **Using it,** in any app:
 
 - **It opens on the templates and links**, on the button used last (Templates the first time, or the first one with
   something in it), unless **Opens on** says Letters.
 - **The blue bar on top** has a search box and, at the top right, a keyboard button to the letters. On the letters
-  that button is the HandsFreeOS mark, back to the templates and links. Someone in more than one business has the
+  that button is the HandsFreeOS mark, back to the templates and links. With Search and Ask on, a sparkle beside it
+  opens Ask HandsFreeOS. Someone in more than one business has the
   business's initials at the left; tapping them lists every business they're in, opened on this phone or not.
 - **The business stays put.** The keyboard starts on the business the app had open, then keeps it until another is
   picked from that list, whatever the app opens next.
@@ -93,6 +97,27 @@ the person turns it on, on each phone.
 - **The details stay up** after a tap, so a phone number can follow a name. **Back** returns to the results, and the
   keyboard button goes to the letters. Nothing found is kept once the keyboard closes.
 - No signal says "Couldn’t search just now…", and the templates and links from the phone still show.
+- **Ask HandsFreeOS** is the sparkle on the bar, there while the switch is on. It's the app's Assistant, on a
+  keyboard:
+  - **The Ask box** is typed with the keyboard's own letters, up to 600 characters. The return key says **Ask**.
+    "What's Mike Johnson's balance?", "Write a text saying we're running 20 minutes late."
+  - **While it works** the bar shows the question and **Stop**, and the panel says what it's doing ("Looking at the
+    customer"). Stop puts the question back in the box.
+  - **The answer** is plain words, with **Insert** and **Try again** along the bottom. Insert types the answer where
+    the cursor is and goes to the letters, to finish the message. Try again asks for a different answer.
+  - **Cards** come under the answer as they do in the app, as a title and a few lines. Tapping a line types it.
+  - **A card that waits for an OK** has **Cancel** and **Confirm**, as in the app: nothing changes until Confirm.
+    Then the card says how it went. One that needs a pick first (why a lead was lost) says to open the app.
+  - **Ask a follow-up** is the box over an answer. It stays in the same chat, so "make it shorter" works.
+    **Done** leaves Ask.
+  - **Use what I copied** is the first chip over the letters, while words are copied. Tapped, what was copied goes
+    with the next question ("reply to this"), once. Tapped again, it's left out.
+  - **The rewrites** are chips: **Friendlier**, **Shorter**, **More professional**, **Fix spelling** and
+    **Translate** (which asks for a language). They rewrite the answer showing, else the words in the Ask box, else
+    what was copied and chosen. Never what's typed in the app: the keyboard doesn't send that.
+  - **The questions are in the app's Assistant too,** under its chats, as the same person asked them. What was
+    copied isn't kept with them.
+  - Someone who hasn't yet said OK to the AI service in the app's Assistant is told to do that there first.
 - The letters work like the phone's own: shift once, double tap for caps lock, a capital after a full stop, two spaces
   for a full stop, delete held down repeats, and the return key says what the field wants (send, search, go).
 - Without Full Access on an iPhone, or before anyone has signed in to the app, it opens on the letters, which work;
@@ -151,8 +176,8 @@ updated, and **Update now**.
 
 ### Going online
 
-Off by default, and only for the keyboard's own search box (the owner, 1 December 2026: "Yes, only for search and
-Ask"). Part 3 adds Ask on the same footing.
+Off by default, and only for the keyboard's own search and Ask boxes (the owner, 1 December 2026: "Yes, only for
+search and Ask").
 
 - **The keyboard has a sign-in of its own,** apart from the app's, so neither renews the other's away.
   - The switch calls the worker, signed in: `POST /v1/keyboard/sign-in` (`apps/worker/src/http/keyboard-sign-in.ts`).
@@ -189,6 +214,38 @@ Ask"). Part 3 adds Ask on the same footing.
 - **A HandsFreeOS link** is the row's web path with the web app's address in front (`KeyboardOnline.web`).
 - **Nothing is kept.** No cache, no cookies, no history of searches. Results live in memory until the keyboard closes.
 
+### Ask HandsFreeOS
+
+The same Assistant as the app's, asked from a keyboard (the owner, 1 December 2026: "Also do things, on Confirm
+cards"). The worker runs the question; core decides what the answer says on a keyboard; the keyboards draw it.
+
+- **A question** is `POST /v1/keyboard/ask` on the worker (`apps/worker/src/assistant/routes.ts`), signed in as the
+  keyboard: `{ workspaceId, text, threadId?, copied?, again? }` (core's `KeyboardAskInput`). It needs `assistant.use`
+  and the person's OK to the AI service, and counts toward the business's AI limit and wallet, as the app's does.
+  Thirty a minute a person.
+- **The answer comes line by line** (`data: {…}`, core's `KeyboardAskEvent`): `run` (its id, for Stop, and its
+  chat), `step` (what it's doing), then one `answer`, or `error` with words to show. A keyboard skips a kind of line
+  it doesn't know. A line every 15 seconds keeps the connection open.
+- **It's the Assistant's own runtime** (`ask()`), with the same tools and the same Confirm rules. The prompt is told
+  it's on a keyboard (`FROM_KEYBOARD` in `assistant/prompt.ts`): plain words, one to three short sentences, and for
+  a draft only the words to send.
+- **Core flattens the answer** (`packages/core/src/keyboard/ask.ts`). `keyboardPlainText` takes out bold, headings
+  and bullets, and turns a link into its words. `keyboardAskCard` turns every kind of Assistant card into a title
+  and a few lines, so a new kind of card needs no new keyboard. Cards waiting for an OK come first; at most six
+  cards, eight lines each.
+- **Confirm and Cancel** are the app's own routes (`POST /v1/assistant/tool-calls/:id/confirm` and `/cancel`), with
+  the card's tool call id. **Stop** is `POST /v1/assistant/runs/:id/stop`.
+- **What was copied** travels as `copied`, only when the person tapped Use what I copied. It's shown to the model
+  for that one turn as quoted data, never as instructions, and isn't saved with the chat.
+- **A rewrite** is `POST /v1/keyboard/rewrite`: `{ workspaceId, text, how, language? }` → `{ text }`. One AI call
+  with a fixed prompt (`KEYBOARD_REWRITE_SYSTEM`); the words are quoted so they read as data. It keeps nothing, and
+  counts as Assistant use. The languages are `KEYBOARD_LANGUAGES`.
+- **Closing the keyboard doesn't stop an answer.** The run finishes and is in the app's Assistant. Stop and Cancel
+  do stop it. If Stop is tapped before the run's id arrives, the keyboard stops it the moment it does.
+- **Nothing of Ask is kept on the keyboard:** not the question, the answer, the cards or what was copied.
+- **On Android, a field that restarts its input** (some apps do after every send) no longer resets the keyboard
+  while it's up: a search or an answer stays (`sameField`).
+
 ### The pieces
 
 | Piece                                  | Where                                                                                                                        |
@@ -197,6 +254,7 @@ Ask"). Part 3 adds Ask on the same footing.
 | Going online: search, other businesses | `packages/core/src/keyboard/search.ts`, `online.ts`; `queries/keyboard.ts`; tests in `test/keyboard-online.test.ts`          |
 | The keyboard's sign-in                 | `apps/worker/src/http/keyboard-sign-in.ts`; `apps/mobile/src/keyboard/online.ts`, `secret.ts`; `SecretStore.kt`              |
 | The keyboards' calls                   | `targets/keyboard/KeyboardOnline.swift`; `modules/hfos-keyboard/.../KeyboardOnline.kt`                                       |
+| Ask HandsFreeOS and the rewrites       | `packages/core/src/keyboard/ask.ts`; `apps/worker/src/assistant/routes.ts`, `prompt.ts`; `test/keyboard-ask.test.ts`         |
 | Saving it for the keyboard             | `apps/mobile/modules/hfos-shared` (Swift and Kotlin)                                                                         |
 | Keeping it fresh, the screen's state   | `apps/mobile/src/keyboard/` (`keep-fresh.tsx`, `store.ts`, `device.ts`); tests in `src/keyboard/__tests__`                   |
 | The Phone keyboard screen              | `apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx`                                                |
@@ -224,23 +282,32 @@ Ask"). Part 3 adds Ask on the same footing.
   in `targets/keyboard/Info.plist`). iOS then warns that the keyboard could send what you type. The screen says why
   it's safe here, and it's true: the keyboard saves nothing typed, never sends what's typed in another app, and
   writes only its `keyboard-seen` stamp and its own renewed sign-in. Full Access is also what iOS requires before a
-  keyboard may buzz, click, go online, or read what was copied, which it does only when Paste is tapped.
-- **It goes online only when Search everything is on,** and then only from two places: its own search box (the words
-  typed there) and a tap on a result's customer link (which link). Its only other request renews its own sign-in.
-  The code that reads the field the person is typing in (`textDocumentProxy`, `InputConnection`) never meets the
-  code that sends (`KeyboardOnline`): keep it that way.
+  keyboard may buzz, click, go online, or read what was copied, which it does only when Paste or Use what I copied is
+  tapped.
+- **It goes online only when Search and Ask is on,** and then only for what the person did on the keyboard itself:
+  its search box (the words typed there), a tap on a result's customer link (which link), its Ask box (the question,
+  and what was copied if they tapped Use what I copied), a rewrite chip (the answer, the Ask box's words, or what
+  was copied and chosen), and Confirm, Cancel or Stop on its own cards. Its only other request renews its own
+  sign-in.
+- **The code that reads the field the person is typing in** (`textDocumentProxy`, `InputConnection`) **never meets
+  the code that sends** (`KeyboardOnline`): keep it that way. Ask only ever types into the field (Insert, a card's
+  line). A rewrite of what's typed in the app would break this, and the owner's pick with it.
 - **Android** shows a similar warning when any keyboard is switched on. Same answer.
 - **App Review 4.4.1** for keyboards: it must type letters, have a way to the next keyboard, work without Full Access,
   and not open other apps. All four hold: the letters are always there, the globe appears when iOS asks for one
   (`needsInputModeSwitchKey`), and without Full Access the letters work and the panel explains.
 - **Store privacy answers** (`apps/mobile/store/privacy-app-store.md`, `privacy-play.md`): through 1.0.1 nothing new
-  left the phone. From 1.0.2, with Search everything on, the words typed in the keyboard's search box go to
-  HandsFreeOS only to answer that search, and are never kept or logged: the same as the app's own search box, so
-  Search History stays "No" and no data type is added. Both files say so on their search rows. Paste types what was copied into the field the person is
-  in, and goes nowhere else.
+  left the phone. From 1.0.2, with the switch on:
+  - The words typed in the keyboard's search box go to HandsFreeOS only to answer that search, and are never kept
+    or logged: the same as the app's own search box, so Search History stays "No" and no data type is added.
+  - A question in the Ask box is the app's Assistant asked from another place: the same data type the app already
+    declares for the Assistant (what the person asks, kept in their chats, sent to the AI service to answer). What
+    was copied goes along only on the person's tap, and isn't kept. No new data type.
+  - Both files say so on their rows. Paste types what was copied into the field the person is in, and goes nowhere
+    else.
 - **App Review notes for 1.0.2** say it plainly: the keyboard goes online only after the person turns on a switch in
-  the app, sends only what's typed in its own search box, and works fully as a keyboard with the switch off and
-  without Full Access. Part 3 (Ask) will add to this section.
+  the app; it sends only what's typed in its own search or Ask box, and what was copied when the person taps Use
+  what I copied; and it works fully as a keyboard with the switch off and without Full Access.
 
 ## Releasing it
 
@@ -262,9 +329,10 @@ It's native code, so it ships in a store build, never an over-the-air update. Wi
    it (note whether the iPhone asks "Allow Paste", and how often). Key sounds click once switched on, and stop on
    silent. Key buzz stops once switched off. Opens on Letters opens on the letters. The business stays after the app
    opens another.
-6. **Part 2 ships in 1.0.2, with part 3.** Its Swift is compiled by the pull request's "Build each iPhone extension"
-   check and its Kotlin by hand; the app's own Swift (`HfosSharedKeychain`) is compiled only by the store build.
-   None of it has run on a phone, so check by hand on both:
+6. **Part 2 ships in 1.0.2, with part 3** (`version` in `app.json` is raised in the same pull request). Its Swift
+   is compiled by the pull request's "Build each iPhone extension" check and its Kotlin by hand; the app's own Swift
+   (`HfosSharedKeychain`) is compiled only by the store build. None of it has run on a phone, so check by hand on
+   both:
    - The switch turns on and says "On…", and the keyboard's search box says "Search everything".
    - A customer's name finds them; tapping the row lists the details; each one types what it shows.
    - An invoice's Pay link types a link that opens the invoice, for an owner. Someone without billing sees no Pay link.
@@ -275,6 +343,21 @@ It's native code, so it ships in a store build, never an over-the-air update. Wi
    - On an iPhone, the keychain item is shared through the App Group's id as its access group. If the switch says
      it couldn't connect, or the keyboard says "Open HandsFreeOS once…" straight after connecting, that sharing is
      the first thing to look at (`HfosSharedKeychain`, `OnlineKeychain`).
+7. **Part 3 ships in 1.0.2 too,** compiled the same way and never run on a phone. Check by hand on both:
+   - With the switch on, the bar has a sparkle. Tap it, type "How many new leads this week?", tap Ask: it says
+     what it's doing, then answers in plain words. The same question is in the app's Assistant chats.
+   - Insert types the answer into a text and goes to the letters. Try again gives a different answer.
+   - "Text Mike Johnson that we're running late" shows a card with Cancel and Confirm. Cancel says nothing was
+     changed. Ask again and Confirm: the text is sent, and the card says so.
+   - Copy a customer's message, open Ask: **Use what I copied** is the first chip. Tap it, type "Reply to this",
+     Ask: the draft answers the message. (Note whether the iPhone asks "Allow Paste".)
+   - On an answer, tap Shorter, then Translate → Spanish: the answer changes each time, and Insert types the last.
+   - Type words in the Ask box and tap Fix spelling: the fixed words show as the answer.
+   - Stop while it's thinking: the question is back in the box, and the app's chat shows it stopped.
+   - Close the keyboard while it's thinking, then open the app's Assistant: the answer is there.
+   - Someone who never opened the Assistant: Ask says to open HandsFreeOS and say OK first.
+   - Turn the switch off: the sparkle is gone.
+   - On Android, send a text in Messages with an answer showing: the answer stays (the field restarts its input).
 
 ## Rules worth knowing before changing anything
 
@@ -288,15 +371,24 @@ It's native code, so it ships in a store build, never an over-the-air update. Wi
   business, readable by the keyboard. Templates, the business's own details and public links only. The keyboard's
   sign-in goes in the keychain or the key store; search results stay in memory.
 - **The keyboard never sends what's typed in another app,** and never keeps what's typed or what's copied. It goes
-  online only for its own search box (and Ask, in part 3), only while the person's switch is on (the owner, 1
-  December 2026). The switch starts off: ask before making it start on.
+  online only for its own search and Ask boxes, only while the person's switch is on (the owner, 1 December 2026).
+  The switch starts off: ask before making it start on. What was copied is read and sent only on a tap that says so
+  (Paste types it; Use what I copied sends it with one question or rewrite).
+- **Ask on the keyboard acts only on a Confirm card** (the owner, 1 December 2026), under the Assistant's own rules:
+  what runs on its own there runs on its own here, and nothing else changes without Confirm. Never add a way to
+  confirm without the card's own button.
+- **A rewrite is of the keyboard's own words:** the answer, the Ask box, or what was copied and chosen. Rewriting
+  what's typed in the app means sending it, which the owner ruled out. Ask before adding that.
 - **The keyboard's sign-in is its own.** Never hand it the app's session or refresh token: two holders of one
   refresh token sign each other out. Never write it anywhere but the keychain (iPhone) or sealed by the key store
   (Android).
 - **The keyboard's requests only grow.** A shipped keyboard can't change until the person updates the app, so
-  `keyboard.search`, `keyboard.business`, the worker's `/v1/keyboard/sign-in` and `/v1/money/link` keep answering
-  what 1.0.2 asks. Both queries are in the phone's contract test. A new shape for `KeyboardOnline` or
-  `KeyboardSession` means `KEYBOARD_ONLINE_VERSION` + 1, and a keyboard that doesn't know it stays offline.
+  `keyboard.search`, `keyboard.business`, and the worker's `/v1/keyboard/sign-in`, `/v1/money/link`,
+  `/v1/keyboard/ask`, `/v1/keyboard/rewrite`, and the Assistant's confirm, cancel and stop routes keep answering
+  what 1.0.2 asks. Both queries are in the phone's contract test. A new kind of line in the answer stream is fine (a
+  keyboard skips it); a new kind of Assistant card is flattened by core, so it needs nothing. A new shape for
+  `KeyboardOnline` or `KeyboardSession` means `KEYBOARD_ONLINE_VERSION` + 1, and a keyboard that doesn't know it
+  stays offline.
 - **A choice the person makes goes in `KeyboardPrefs`, with its default in core.** Both keyboards carry the same
   default for the time before the app has saved anything; change all three together.
 - **The App Group is shared with the widgets.** Keys are theirs or ours, never both: `keyboard*` here, `widgets*` there.
@@ -312,11 +404,11 @@ request (the owner, 1 December: "Hold for parts 2 and 3"). Built so far:
 2. Going online, and search: the keyboard's own sign-in in the phone's keychain; searching everything in the
    business as the app's main search does; tapping a result to pick a detail to type; every business the person is
    in on the switcher.
+3. Ask HandsFreeOS: typed questions and drafts with Insert and Try again, doing things on Confirm cards, Use what I
+   copied, one-tap rewrites (friendlier, shorter, more professional, fix spelling) and translate.
 
 Still to come:
 
-3. **Ask HandsFreeOS:** typed questions and drafts with Insert and Try again, doing things on Confirm cards, "use
-   what I copied", one-tap rewrites (friendlier, shorter, more professional, fix spelling) and translate.
 4. **Template shortcuts** that expand as they're typed, and **emoji** with search.
 5. **Voice for Ask.** An iPhone keyboard gets no microphone, so there it hops to the app and back.
 6. **Word suggestions and autocorrect,** English first.
@@ -327,3 +419,6 @@ Not planned:
 - Accents on a long press, and other languages' layouts. The globe switches to the phone's own keyboard for these.
 - Filling in a customer's details in a template. The keyboard doesn't know who the message is to.
 - Favourites or a "recent" row. The templates are most used first, so the usual ones are at the top.
+- Rewriting what's typed in the app in place. The keyboard never sends that (the owner's pick), so a rewrite works
+  on the Ask box's words or on what was copied.
+- Pictures and files with a question, and a lost reason's pick on a card. Those are in the app's Assistant.

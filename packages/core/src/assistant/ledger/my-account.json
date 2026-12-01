@@ -11,7 +11,7 @@
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/calls.tsx": "fd1d6f21d15a",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/delete-account.tsx": "54f26bd0b071",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "1bc740e47407",
-    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx": "fc47b62a2cbf",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx": "1687fbf77ddf",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/my-cell.tsx": "717ec190b6de",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/notifications.tsx": "66db533f3d67",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/widgets.tsx": "3041fe3e3b5c",
@@ -30,7 +30,7 @@
     "apps/mobile/src/components/shell/business-switcher.tsx": "a10bb9bc9ff8",
     "apps/mobile/src/components/shell/sign-out-sheet.tsx": "fc7991c49743",
     "apps/mobile/src/components/shell/this-phone.tsx": "b92c33a0dfd5",
-    "apps/mobile/src/keyboard/keep-fresh.tsx": "1ff78eab6038",
+    "apps/mobile/src/keyboard/keep-fresh.tsx": "2cd259af3053",
     "apps/mobile/src/links/decide.ts": "8c590c3d63ff",
     "apps/mobile/src/links/route-map.ts": "1b6c1459206f",
     "apps/mobile/src/look/calls.ts": "839009430923",
@@ -2040,60 +2040,60 @@
       "by": "kept on that phone alone (no command): switched on the phone; places-map PHONE_APP keyboard line explains it"
     },
     {
-      "path": "Phone keyboard → Search everything → Search everything from the keyboard (off to start), and On once it’s connected",
+      "path": "Phone keyboard → Search and Ask → Search everything and Ask HandsFreeOS (one switch, off to start), and On once it’s connected",
       "kind": "do",
       "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx:217",
       "covered": "person",
-      "by": "a sign-in of the keyboard’s own, kept in that phone’s keychain (no command): switched on the phone; places-map PHONE_APP keyboard line says what it does and what it sends"
+      "by": "a sign-in of the keyboard’s own, kept in that phone’s keychain (no command): switched on the phone; places-map PHONE_APP keyboard line says what search and Ask do there and what they send"
     },
     {
-      "path": "Phone keyboard → Search everything → the keyboard lost its sign-in → Connect again",
+      "path": "Phone keyboard → Search and Ask → the keyboard lost its sign-in → Connect again",
       "kind": "do",
       "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx:232",
       "covered": "person",
       "by": "that phone’s own sign-in for the keyboard; places-map PHONE_APP keyboard line says where Connect again is"
     },
     {
-      "path": "Phone keyboard → Search everything → how it works (its own sign-in, sends only its search box), that an iPhone needs Allow Full Access, and that an older build can’t",
+      "path": "Phone keyboard → Search and Ask → how it works (its own sign-in; sends only its search or Ask box, and what was copied on a tap of Use what I copied; Ask is the same Assistant, its questions show in its chats, and it changes something only after Confirm), that an iPhone needs Allow Full Access, and that an older build can’t",
       "kind": "see",
       "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx:243",
       "covered": "yes",
       "by": "places-map PHONE_APP keyboard line explains the same"
     },
     {
-      "path": "Phone keyboard → Handy to know: slide the space bar to move the cursor, the clipboard button pastes, hold delete; an iPhone may ask to Allow Paste",
+      "path": "Phone keyboard → Handy to know: slide the space bar to move the cursor, the clipboard button pastes, hold delete, copy a customer’s message and ask for a reply; an iPhone may ask to Allow Paste",
       "kind": "see",
-      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx:294",
+      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx:295",
       "covered": "yes",
       "by": "places-map PHONE_APP keyboard line gives the same tips"
     },
     {
       "path": "Phone keyboard → On the keyboard: N templates and N links from the business, Updated when, other businesses note (it holds every business they’re in, and stays on the one picked on the keyboard)",
       "kind": "see",
-      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx:263",
+      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx:264",
       "covered": "partly",
       "by": "get_settings templates, and the booking pages, forms, review link and website it reads; the copy itself is on that phone"
     },
     {
       "path": "Phone keyboard → couldn’t get templates with no signal / links only without the Inbox",
       "kind": "see",
-      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx:268",
+      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx:269",
       "covered": "never",
       "by": "that phone’s own signal and the person’s inbox.use permission"
     },
     {
       "path": "Phone keyboard → Update now",
       "kind": "do",
-      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx:285",
+      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx:286",
       "covered": "never",
       "by": "refreshes that phone’s own copy; the templates themselves are get_settings templates"
     },
     {
       "path": "Phone keyboard → why the phone’s warning about keyboards is safe here",
       "kind": "see",
-      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx:312",
+      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx:313",
       "covered": "yes",
-      "by": "places-map PHONE_APP keyboard line: it never saves or sends what’s typed in other apps, and goes online only for its own search box once Search everything is on"
+      "by": "places-map PHONE_APP keyboard line: it never saves or sends what’s typed in other apps, and goes online only for its own search or Ask box (and what was copied, on a tap of Use what I copied) once Search and Ask is on"
     },
     {
       "path": "Phone Settings → This phone → Home-screen widgets",

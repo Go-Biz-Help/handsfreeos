@@ -57,6 +57,11 @@ export interface AiUsageRef {
   readonly teammateRunId?: string | null;
   /** An add-on's own use (source addon): which add-on. */
   readonly addonId?: string | null;
+  /**
+   * The statement's line for this call, when the source's own (`AI_SUBJECTS`) doesn't say what it was: a rewrite on
+   * the phone keyboard is the Assistant's use, and isn't "getting ready".
+   */
+  readonly subject?: string;
 }
 
 const count = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0);
@@ -127,7 +132,7 @@ export async function recordAndChargeAi(
   await chargeAi(deps.wallet, scope, {
     tokens: input.usage,
     idempotencyKey: aiUsageKey(id),
-    subject: AI_SUBJECTS[input.source],
+    subject: input.subject ?? AI_SUBJECTS[input.source],
     entityType: 'ai_usage',
     entityId: id,
     // Every model we run today is on the card. One that is not bills at `ai.unknown.mtok`, which is dear on

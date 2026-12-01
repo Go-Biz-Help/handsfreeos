@@ -33,7 +33,7 @@ import {
  * pages, live forms, review link and website from this phone's copy of the business, as they change, and its
  * templates from HandsFreeOS when the business opens, when the app comes back after a while, and on Update now.
  * The person's other businesses come from HandsFreeOS too (`keyboard.business`), since the phone keeps only the open
- * one's rows, so the keyboard's switcher has every business they're in. And while Search everything is on, it keeps
+ * one's rows, so the keyboard's switcher has every business they're in. And while Search and Ask is on, it keeps
  * the keyboard's own sign-in in place (`keepKeyboardConnected`).
  * Draws nothing. Not while viewing as a teammate: the keyboard is the signed-in person's own.
  */

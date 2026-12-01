@@ -53,10 +53,28 @@ data class KbLink(val kind: String, val name: String, val detail: String, val ur
 
 data class KbBusiness(val id: String, val name: String, val templates: List<KbTemplate>, val links: List<KbLink>)
 
+/**
+ * A chip the app names: a rewrite ("Friendlier") or a language to translate into ("Spanish"). The id is what travels
+ * to HandsFreeOS.
+ */
+data class KbChoice(val id: String, val shown: String)
+
 /** The words the app sent, with the keyboard's own for anything missing. */
 class KbWords(private val json: JSONObject?) {
   fun get(key: String, fallback: String): String = json?.str(key) ?: fallback
   fun kind(kind: String, fallback: String): String = json?.optJSONObject("kinds")?.str(kind) ?: fallback
+
+  /** A list of chips: `rewrites` (named by `label`) or `languages` (by `name`). */
+  fun choices(key: String, fallback: List<KbChoice>): List<KbChoice> {
+    val sent = json?.optJSONArray(key) ?: return fallback
+    val out = ArrayList<KbChoice>(sent.length())
+    for (i in 0 until sent.length()) {
+      val o = sent.optJSONObject(i) ?: continue
+      val id = o.str("id") ?: continue
+      out.add(KbChoice(id, o.str("label") ?: o.str("name") ?: id))
+    }
+    return out.ifEmpty { fallback }
+  }
 }
 
 /** Where the keyboard opens, and whether its keys click and buzz. The defaults are core's KEYBOARD_PREFS_DEFAULT. */

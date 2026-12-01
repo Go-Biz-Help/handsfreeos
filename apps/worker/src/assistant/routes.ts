@@ -16,16 +16,33 @@ import {
   assistantToolByName,
   FILE_KEEP_DAYS,
   HfosError,
+  KEYBOARD_ASK_WORDS,
+  KEYBOARD_REWRITE_SCHEMA,
+  KEYBOARD_REWRITE_SYSTEM,
+  KeyboardAskInput,
+  KeyboardRewriteInput,
+  KeyboardRewritten,
+  keyboardAskAnswer,
+  keyboardRewriteChecked,
+  keyboardRewritePrompt,
   screenPlace,
   type AddonServerModule,
+  type AssistantCard,
   type AssistantEvent,
   type Catalog,
   type HumanActor,
+  type KeyboardAskEvent,
 } from '@hfos/core/server';
 import { asUser } from '@hfos/db/client';
 import { users } from '@hfos/db/schema';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { authenticate, parseBody, requirePermission, type HttpDeps } from '../http/common';
+import {
+  authenticate,
+  hasPermission,
+  parseBody,
+  requirePermission,
+  type HttpDeps,
+} from '../http/common';
 import { openStream } from '../http/sse';
 import { ADDON_WORKER_MODULES } from '../addons/modules';
 import type { AddonWorkerModule } from '../addons/types';
@@ -35,9 +52,17 @@ import { madeFileName } from './tools-files-out';
 import { personQuery, questionContext } from './context';
 import { uprightJpeg } from '../contacts/card-picture';
 import {
+  AI_BUDGET_MESSAGE,
+  AI_BUSY_MESSAGE,
+  AI_UNAVAILABLE_MESSAGE,
+  AiAskError,
+  askStructured,
+} from '../ai/ask';
+import {
   ask,
   SHUTTING_DOWN,
   warmUp,
+  type AskInput,
   type AssistantModelPicture,
   type ToolContext,
   type ToolExecutor,
@@ -66,13 +91,18 @@ export interface AssistantServices {
  * The person's OK to send what they ask about to an AI service (assistant.consent), read as them. Without it the
  * question isn't asked: a refusal the panels answer with the consent step (disposition "ask").
  */
-async function assertConsented(deps: HttpDeps, actor: HumanActor): Promise<void> {
+async function assertConsented(
+  deps: HttpDeps,
+  actor: HumanActor,
+  // The keyboard has no room for the consent step, so its refusal says where the step is.
+  words = 'The Assistant sends what you ask about to an AI service to answer you. Say OK once, on the web or your phone, and it won’t ask again.',
+): Promise<void> {
   const consent = await consentOf(deps, actor);
   if (consent.needed)
     throw new HfosError(
       'rule_violation',
       409,
-      'The Assistant sends what you ask about to an AI service to answer you. Say OK once, on the web or your phone, and it won’t ask again.',
+      words,
       { version: consent.version, command: 'assistant.consent' },
       'assistant_consent_required',
     );
@@ -100,6 +130,14 @@ export const FILE_LINKS_PER_MINUTE = 30;
  * has one answer going at a time, so this only stops a script, and leaves room for a busy office on one address.
  */
 export const ASKS_PER_MINUTE = 30;
+
+/**
+ * One-tap rewrites one address may ask for a minute, from the keyboard: each is one small AI call, and a person taps
+ * a few in a row trying tones on a message.
+ */
+export const KEYBOARD_REWRITES_PER_MINUTE = 30;
+/** A rewrite's line on the business's statement: the Assistant's use, said as what it was. */
+const KEYBOARD_REWRITE_SUBJECT = 'Ask HandsFreeOS rewriting on the keyboard';
 
 /** The most a question may weigh: its pictures and files, and room for the words and everything else it carries. */
 export const ASK_BODY_LIMIT =
@@ -221,39 +259,56 @@ export function registerAssistantRoutes(
       ...(input.deviceChanges ? { deviceChanges: input.deviceChanges } : {}),
     };
     const stream = openStream<AssistantEvent>(reply);
+    await answerQuestion(
+      assistant,
+      {
+        actor,
+        workspaceId: input.workspaceId,
+        organizationId: context.organizationId,
+        ...(input.threadId ? { threadId: input.threadId } : {}),
+        text: input.text,
+        ...(pictures.length ? { pictures } : {}),
+        ...(files.length ? { files } : {}),
+        page: input.page,
+        tools: context.tools,
+        prompt,
+        receivedAt,
+      },
+      (event) => stream.send(event),
+      () => stream.end(),
+    );
+  }
+
+  /**
+   * Answers one question into `send`, and calls `end` when nothing more is coming: the panel's stream, or the
+   * keyboard's. The run finishes and saves even if the browser, the phone app or the keyboard goes away; only Stop
+   * ends it early (and a shutdown, once its grace runs out: settleAssistantRuns).
+   */
+  async function answerQuestion(
+    services: AssistantServices,
+    question: AskInput,
+    send: (event: AssistantEvent) => void,
+    end: () => void,
+  ): Promise<void> {
     const stop = new AbortController();
     let runId: string | null = null;
     const answer = async () => {
       try {
-        // The run finishes and saves even if the browser or the phone app goes away; only Stop ends it early (and
-        // a shutdown, once its grace runs out: settleAssistantRuns).
         await ask(
           {
             db: deps.httpDb,
-            provider: assistant.provider,
-            tools: assistant.tools,
+            provider: services.provider,
+            tools: services.tools,
             wallet: deps.wallet,
             log: deps.log,
           },
-          {
-            actor,
-            workspaceId: input.workspaceId,
-            organizationId: context.organizationId,
-            ...(input.threadId ? { threadId: input.threadId } : {}),
-            text: input.text,
-            ...(pictures.length ? { pictures } : {}),
-            ...(files.length ? { files } : {}),
-            page: input.page,
-            tools: context.tools,
-            prompt,
-            receivedAt,
-          },
+          question,
           (event) => {
             if (event.type === 'run') {
               runId = event.runId;
-              running.set(event.runId, { userId: actor.userId, stop });
+              running.set(event.runId, { userId: question.actor.userId, stop });
             }
-            stream.send(event);
+            send(event);
           },
           stop.signal,
         );
@@ -261,7 +316,7 @@ export function registerAssistantRoutes(
         const busyElsewhere = e instanceof HfosError && e.rule === 'already_running';
         if (!busyElsewhere && !(e instanceof HfosError))
           deps.log.error({ err: e }, 'assistant question failed');
-        stream.send({
+        send({
           type: 'error',
           code: busyElsewhere ? 'already_running' : 'failed',
           message:
@@ -271,7 +326,7 @@ export function registerAssistantRoutes(
         });
       } finally {
         if (runId) running.delete(runId);
-        stream.end();
+        end();
       }
     };
     const entry = { stop, done: answer() };
@@ -281,6 +336,159 @@ export function registerAssistantRoutes(
     } finally {
       answering.delete(entry);
     }
+  }
+
+  /** The keyboard's refusal when this person can't use the Assistant in the business the keyboard is on. */
+  async function requireAssistant(userId: string, workspaceId: string): Promise<void> {
+    if (!(await hasPermission(deps, userId, workspaceId, 'assistant.use')))
+      throw HfosError.forbidden(
+        'You can’t use the Assistant in this business. Ask an owner of this business to turn it on for you in Settings → Permissions.',
+      );
+  }
+
+  /**
+   * Ask HandsFreeOS from the phone keyboard (docs/phone-keyboard.md, "Ask HandsFreeOS"): the same Assistant, as the
+   * same person, with the same permission, OK and AI limit as in the app, told it is answering on a keyboard
+   * (`FROM_KEYBOARD`). The keyboard is native code that only draws, so it isn't sent the panel's events: it hears
+   * what the Assistant is doing, then the whole answer as plain words to Insert and cards flattened to a few lines
+   * (`keyboardAskAnswer`). A card waiting for an OK is answered by the routes below, as the app's is.
+   *
+   * What they copied travels only when they tapped Use what I copied. It is read for this question and isn't kept:
+   * the chat holds the question they typed.
+   */
+  async function keyboardAskRoute(req: FastifyRequest, reply: FastifyReply) {
+    const receivedAt = Date.now();
+    const actor = await authenticate(deps, req);
+    const input = parseBody(KeyboardAskInput, req.body);
+    await requireAssistant(actor.userId, input.workspaceId);
+    if (!assistant) throw notConfigured();
+    await assertConsented(deps, actor, KEYBOARD_ASK_WORDS.consent);
+    const context = await questionContext(
+      deps.httpDb,
+      actor,
+      input.workspaceId,
+      null,
+      randomUUID(),
+      new Date(),
+      {
+        modules: assistant.addons,
+        catalog: assistant.addonCatalog,
+        workerModules: assistant.workerAddons,
+      },
+    );
+    const prompt = {
+      ...context.prompt,
+      // The keyboard is on their phone: where something lives is said the phone app's way first.
+      fromPhone: {
+        webApp: deps.webUrl,
+        accountPage: `${deps.webUrl}/app/w/${input.workspaceId}/settings`,
+      },
+      fromKeyboard: {
+        ...(input.copied ? { copied: input.copied } : {}),
+        ...(input.again ? { again: true } : {}),
+      },
+    };
+    const stream = openStream<KeyboardAskEvent>(reply);
+    let threadId: string | null = null;
+    let text = '';
+    const cards: AssistantCard[] = [];
+    await answerQuestion(
+      assistant,
+      {
+        actor,
+        workspaceId: input.workspaceId,
+        organizationId: context.organizationId,
+        ...(input.threadId ? { threadId: input.threadId } : {}),
+        text: input.text,
+        page: null,
+        tools: context.tools,
+        prompt,
+        receivedAt,
+      },
+      (event) => {
+        switch (event.type) {
+          case 'run':
+            threadId = event.threadId;
+            stream.send({ type: 'run', runId: event.runId, threadId: event.threadId });
+            break;
+          case 'step':
+            if (event.status === 'running') stream.send({ type: 'step', label: event.label });
+            break;
+          case 'text':
+            text += event.delta;
+            break;
+          case 'card':
+            cards.push(event.card);
+            break;
+          case 'done':
+            if (threadId)
+              stream.send({ type: 'answer', answer: keyboardAskAnswer({ threadId, text, cards }) });
+            break;
+          case 'error':
+            stream.send({ type: 'error', code: event.code, message: event.message });
+            break;
+        }
+      },
+      () => stream.end(),
+    );
+  }
+
+  /**
+   * A one-tap rewrite from the keyboard (Friendlier, Shorter, More professional, Fix spelling, Translate): one small
+   * AI call with no tools, so it comes back in a second or two and costs a fraction of a question. On the same
+   * footing as a question: the person's permission and OK, and the business's AI limit and balance. Nothing is kept:
+   * the words go to the AI and the rewrite comes back.
+   */
+  async function keyboardRewriteRoute(req: FastifyRequest) {
+    const actor = await authenticate(deps, req);
+    const input = parseBody(KeyboardRewriteInput, req.body);
+    await requireAssistant(actor.userId, input.workspaceId);
+    const question = keyboardRewritePrompt(input);
+    if (!question)
+      throw HfosError.rule('language_unknown', 400, KEYBOARD_ASK_WORDS.languageUnknown);
+    if (!deps.ai.provider) throw HfosError.rule('ai_not_configured', 503, AI_UNAVAILABLE_MESSAGE);
+    await assertConsented(deps, actor, KEYBOARD_ASK_WORDS.consent);
+    const { workspace } = await personQuery<{ workspace: { organizationId: string } }>(
+      deps.httpDb,
+      'workspace.get',
+      { workspaceId: input.workspaceId },
+      actor,
+      randomUUID(),
+    );
+    const failed = () => HfosError.rule('ai_failed', 502, KEYBOARD_ASK_WORDS.rewriteFailed);
+    let written: KeyboardRewritten;
+    try {
+      ({ value: written } = await askStructured(
+        { db: deps.httpDb, ai: deps.ai, log: deps.log, wallet: deps.wallet },
+        { workspaceId: input.workspaceId, organizationId: workspace.organizationId },
+        {
+          system: KEYBOARD_REWRITE_SYSTEM,
+          messages: [{ role: 'user', content: question }],
+          schema: KEYBOARD_REWRITE_SCHEMA,
+          zod: KeyboardRewritten,
+          // A rewrite is about as long as what it rewrites; a translation can run longer.
+          maxTokens: Math.min(4_000, 400 + Math.ceil(input.text.length * 1.5)),
+          usage: { source: 'assistant', userId: actor.userId, subject: KEYBOARD_REWRITE_SUBJECT },
+        },
+      ));
+    } catch (e) {
+      if (!(e instanceof AiAskError)) throw e;
+      switch (e.code) {
+        case 'ai_unavailable':
+          throw HfosError.rule('ai_not_configured', 503, AI_UNAVAILABLE_MESSAGE);
+        case 'budget_reached':
+          throw HfosError.rule('budget_reached', 429, e.message || AI_BUDGET_MESSAGE);
+        case 'wallet_empty':
+          throw HfosError.rule('wallet_empty', 402, e.message);
+        case 'provider_error':
+          throw e.retryable ? HfosError.rule('ai_busy', 503, AI_BUSY_MESSAGE) : failed();
+        case 'bad_output':
+          throw failed();
+      }
+    }
+    const rewritten = keyboardRewriteChecked(written.text);
+    if (!rewritten) throw failed();
+    return { text: rewritten };
   }
 
   /**
@@ -310,6 +518,17 @@ export function registerAssistantRoutes(
         config: { rateLimit: { max: ASKS_PER_MINUTE, timeWindow: 60_000 } },
       },
       (req, reply) => askRoute(req, reply),
+    );
+    // The phone keyboard's Ask box and its one-tap rewrites (docs/phone-keyboard.md): the same limits as a question.
+    scoped.post(
+      '/v1/keyboard/ask',
+      { config: { rateLimit: { max: ASKS_PER_MINUTE, timeWindow: 60_000 } } },
+      (req, reply) => keyboardAskRoute(req, reply),
+    );
+    scoped.post(
+      '/v1/keyboard/rewrite',
+      { config: { rateLimit: { max: KEYBOARD_REWRITES_PER_MINUTE, timeWindow: 60_000 } } },
+      (req) => keyboardRewriteRoute(req),
     );
     scoped.post(
       '/v1/assistant/warm',

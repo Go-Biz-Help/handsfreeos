@@ -1,11 +1,12 @@
 import Foundation
 import Security
 
-/// Search everything from the keyboard (docs/phone-keyboard.md, "Going online"): off until the person turns it on in
-/// the app (Settings → Phone keyboard). Then the app keeps two things for the keyboard: where to ask (core's
-/// `KeyboardOnline`, a file beside the templates and links) and a sign-in of the keyboard's own (core's
+/// Search everything and Ask HandsFreeOS from the keyboard (docs/phone-keyboard.md, "Going online"): off until the
+/// person turns it on in the app (Settings → Phone keyboard). Then the app keeps two things for the keyboard: where to
+/// ask (core's `KeyboardOnline`, a file beside the templates and links) and a sign-in of the keyboard's own (core's
 /// `KeyboardSession`, in the keychain the App Group shares). The keyboard asks HandsFreeOS only when the person types
-/// in its own search box or taps a result's link, sends only that, and keeps no answer once it closes.
+/// in its own search or Ask box, taps a result's link, or answers a card there. It sends only that (and what was
+/// copied, when they tap Use what I copied), and keeps no answer once it closes.
 
 /// Must match core's KEYBOARD_ONLINE_VERSION.
 let keyboardOnlineVersion = 1
@@ -66,6 +67,52 @@ struct KbSearchAnswer: Decodable {
   let q: String
   let rows: [KbSearchRow]
   let note: String?
+}
+
+/// A card under an Ask HandsFreeOS answer (core's `KeyboardAskCard`): a title and a few lines. `confirm` waits for
+/// Confirm or Cancel; every other kind is only shown. Anything missing reads as empty, so a newer HandsFreeOS still
+/// draws.
+struct KbAskCard: Decodable {
+  let kind: String
+  /// A confirm card's tool call, which Confirm and Cancel answer.
+  let callId: String?
+  let title: String
+  let lines: [String]
+  let body: String?
+  let warnings: [String]
+  /// The Confirm button's words; nil when the card can't be answered on a keyboard, and then `note` says where.
+  let confirm: String?
+  let note: String?
+
+  private enum Keys: String, CodingKey {
+    case kind, id, title, lines, body, warnings, confirm, note
+  }
+
+  init(from decoder: Decoder) throws {
+    let values = try decoder.container(keyedBy: Keys.self)
+    kind = (try? values.decodeIfPresent(String.self, forKey: .kind)) ?? "info"
+    callId = try? values.decodeIfPresent(String.self, forKey: .id)
+    title = (try? values.decodeIfPresent(String.self, forKey: .title)) ?? ""
+    lines = (try? values.decodeIfPresent([String].self, forKey: .lines)) ?? []
+    body = try? values.decodeIfPresent(String.self, forKey: .body)
+    warnings = (try? values.decodeIfPresent([String].self, forKey: .warnings)) ?? []
+    confirm = try? values.decodeIfPresent(String.self, forKey: .confirm)
+    note = try? values.decodeIfPresent(String.self, forKey: .note)
+  }
+}
+
+/// An Ask HandsFreeOS answer (core's `KeyboardAskAnswer`): plain words to Insert, and its cards.
+struct KbAskAnswer: Decodable {
+  let threadId: String
+  let text: String
+  let cards: [KbAskCard]
+}
+
+/// What Confirm or Cancel on a card came to (core's `AssistantToolCallOut`): one sentence either way.
+struct KbDecision: Decodable {
+  let status: String?
+  let outcome: String?
+  let error: String?
 }
 
 enum OnlineError: Error {
@@ -135,6 +182,19 @@ actor KeyboardOnline {
     return URLSession(configuration: configuration)
   }()
 
+  /// For an answer that takes a while (Ask HandsFreeOS, a rewrite, a card's Confirm): the worker sends a line every
+  /// 15 seconds while it works, so a quiet 40 seconds means the signal went.
+  private let slowSession: URLSession = {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.timeoutIntervalForRequest = 40
+    configuration.timeoutIntervalForResource = 300
+    configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+    configuration.urlCache = nil
+    configuration.httpCookieStorage = nil
+    configuration.httpShouldSetCookies = false
+    return URLSession(configuration: configuration)
+  }()
+
   /// Where to ask, or nil while Search everything is off (or Full Access is, which the App Group needs).
   static func config(hasFullAccess: Bool) -> OnlineConfig? {
     guard hasFullAccess, let file = SharedStore.folder()?.appendingPathComponent("keyboard-online.json"),
@@ -149,7 +209,7 @@ actor KeyboardOnline {
 
   /// Search everything in the business, as the person: `keyboard.search`.
   func search(_ config: OnlineConfig, workspaceId: String, q: String) async throws -> KbSearchAnswer {
-    let data = try await ask(
+    let data = try await send(
       config, url: "\(config.api)/v1/queries/keyboard.search", body: ["workspaceId": workspaceId, "q": q])
     guard let answer = try? JSONDecoder().decode(KbSearchAnswer.self, from: data) else { throw OnlineError.noSignal }
     return answer
@@ -158,10 +218,124 @@ actor KeyboardOnline {
   /// A customer's own link to an invoice or an estimate, as Copy link gives it: asked on the tap, never before.
   func moneyLink(_ config: OnlineConfig, workspaceId: String, kind: String, id: String) async throws -> String {
     struct Answer: Decodable { let url: String }
-    let data = try await ask(
+    let data = try await send(
       config, url: "\(config.worker)/v1/money/link", body: ["workspaceId": workspaceId, "kind": kind, "id": id])
     guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { throw OnlineError.noSignal }
     return answer.url
+  }
+
+  // MARK: - Ask HandsFreeOS
+
+  /// One line of the worker's answer stream (core's `KeyboardAskEvent`). A `type` this keyboard doesn't know is skipped.
+  private struct AskEvent: Decodable {
+    let type: String
+    let runId: String?
+    let threadId: String?
+    let label: String?
+    let answer: KbAskAnswer?
+    let message: String?
+  }
+
+  /// A question from the Ask box, answered by the same Assistant as in the app, as the person. `copied` travels only
+  /// when they tapped Use what I copied. While it works, `onRun` hears the answer's id (so Stop can reach it) with the
+  /// chat it's in, and `onStep` what it is doing now.
+  func question(
+    _ config: OnlineConfig, workspaceId: String, text: String, threadId: String?, copied: String?, again: Bool,
+    onRun: @MainActor @Sendable (String, String?) -> Void, onStep: @MainActor @Sendable (String) -> Void
+  ) async throws -> KbAskAnswer {
+    var body: [String: Any] = ["workspaceId": workspaceId, "text": text]
+    if let threadId { body["threadId"] = threadId }
+    if let copied, !copied.isEmpty { body["copied"] = copied }
+    if again { body["again"] = true }
+    var token = try await accessToken(config, renew: false)
+    for attempt in 0..<2 {
+      let request = try signed(config, url: "\(config.worker)/v1/keyboard/ask", token: token, body: body)
+      let bytes: URLSession.AsyncBytes
+      let response: URLResponse
+      do {
+        (bytes, response) = try await slowSession.bytes(for: request)
+      } catch {
+        throw OnlineError.noSignal
+      }
+      let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+      if status == 401, attempt == 0 {
+        token = try await accessToken(config, renew: true)
+        continue
+      }
+      if status == 401 { throw OnlineError.signedOut }
+      if !(200..<300).contains(status) {
+        // A refusal is one small JSON body: HandsFreeOS's own words for why.
+        var refused = Data()
+        do {
+          for try await byte in bytes {
+            refused.append(byte)
+            if refused.count > 16_384 { break }
+          }
+        } catch {
+          throw OnlineError.noSignal
+        }
+        if let message = (try? JSONDecoder().decode(Refusal.self, from: refused))?.error?.message, !message.isEmpty {
+          throw OnlineError.refused(message)
+        }
+        throw OnlineError.noSignal
+      }
+      do {
+        for try await line in bytes.lines {
+          guard line.hasPrefix("data: ") else { continue }
+          guard let event = try? JSONDecoder().decode(AskEvent.self, from: Data(line.dropFirst(6).utf8)) else {
+            continue
+          }
+          switch event.type {
+          case "run":
+            if let runId = event.runId { await onRun(runId, event.threadId) }
+          case "step":
+            if let label = event.label { await onStep(label) }
+          case "answer":
+            if let answer = event.answer { return answer }
+          case "error":
+            if let message = event.message, !message.isEmpty { throw OnlineError.refused(message) }
+            throw OnlineError.noSignal
+          default:
+            continue
+          }
+        }
+      } catch let problem as OnlineError {
+        throw problem
+      } catch {
+        throw OnlineError.noSignal
+      }
+      // The stream ended with no answer: the signal went, or the worker restarted.
+      throw OnlineError.noSignal
+    }
+    throw OnlineError.noSignal
+  }
+
+  /// Stop, while an answer is on its way. Best effort: with no signal the answer just isn't shown.
+  func stop(_ config: OnlineConfig, runId: String) async {
+    _ = try? await send(config, url: "\(config.worker)/v1/assistant/runs/\(runId)/stop", body: [:])
+  }
+
+  /// A one-tap rewrite of the Ask box's words, the answer showing, or what the person copied and chose to use.
+  func rewrite(_ config: OnlineConfig, workspaceId: String, text: String, how: String, language: String?) async throws
+    -> String
+  {
+    struct Answer: Decodable { let text: String }
+    var body = ["workspaceId": workspaceId, "text": text, "how": how]
+    if let language { body["language"] = language }
+    let data = try await send(config, url: "\(config.worker)/v1/keyboard/rewrite", body: body, slow: true)
+    guard let answer = try? JSONDecoder().decode(Answer.self, from: data), !answer.text.isEmpty else {
+      throw OnlineError.noSignal
+    }
+    return answer.text
+  }
+
+  /// Confirm or Cancel on a card that waits for the person's OK, answered as the app's own card is.
+  func decide(_ config: OnlineConfig, workspaceId: String, callId: String, confirm: Bool) async throws -> KbDecision {
+    let data = try await send(
+      config, url: "\(config.worker)/v1/assistant/tool-calls/\(callId)/\(confirm ? "confirm" : "cancel")",
+      body: ["workspaceId": workspaceId], slow: true)
+    guard let decision = try? JSONDecoder().decode(KbDecision.self, from: data) else { throw OnlineError.noSignal }
+    return decision
   }
 
   // MARK: - Asking, signed in
@@ -171,20 +345,28 @@ actor KeyboardOnline {
     let error: Body?
   }
 
-  private func ask(_ config: OnlineConfig, url: String, body: [String: String]) async throws -> Data {
+  /// One request, signed in as the keyboard.
+  private func signed(_ config: OnlineConfig, url: String, token: String, body: [String: Any]) throws -> URLRequest {
+    guard let address = URL(string: url) else { throw OnlineError.off }
+    var request = URLRequest(url: address)
+    request.httpMethod = "POST"
+    request.setValue("application/json", forHTTPHeaderField: "content-type")
+    request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
+    for (name, value) in config.headers ?? [:] { request.setValue(value, forHTTPHeaderField: name) }
+    request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+    return request
+  }
+
+  private func send(_ config: OnlineConfig, url: String, body: [String: String], slow: Bool = false) async throws
+    -> Data
+  {
     var token = try await accessToken(config, renew: false)
     for attempt in 0..<2 {
-      guard let address = URL(string: url) else { throw OnlineError.off }
-      var request = URLRequest(url: address)
-      request.httpMethod = "POST"
-      request.setValue("application/json", forHTTPHeaderField: "content-type")
-      request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
-      for (name, value) in config.headers ?? [:] { request.setValue(value, forHTTPHeaderField: name) }
-      request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+      let request = try signed(config, url: url, token: token, body: body)
       let data: Data
       let response: URLResponse
       do {
-        (data, response) = try await urlSession.data(for: request)
+        (data, response) = try await (slow ? slowSession : urlSession).data(for: request)
       } catch {
         throw OnlineError.noSignal
       }

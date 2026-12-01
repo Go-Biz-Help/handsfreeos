@@ -3785,7 +3785,32 @@ export const SOCIALCONTENT_RULES: readonly ScriptRule[] = [
   },
 ];
 
+// ---- The phone keyboard's one-tap rewrites (core's keyboardRewritePrompt: how, then "The message:" quoted) ----
+
+/** The rewrite the stand-in gives: the same words, changed the way each button says, the same way every time. */
+export function scriptedKeyboardRewrite(prompt: string): { text: string } {
+  const at = prompt.indexOf('\n\nThe message:\n');
+  const how = prompt.slice(0, at);
+  let said = '';
+  try {
+    said = String(JSON.parse(prompt.slice(at + '\n\nThe message:\n'.length)));
+  } catch {
+    // Not quoted as the prompt quotes it: nothing to rewrite.
+  }
+  const language = /^Translate it into (\w+)/.exec(how)?.[1];
+  if (language) return { text: `(${language}) ${said}` };
+  if (how.startsWith('Make it shorter')) return { text: firstSentence(said, 120) };
+  if (how.startsWith('Make it warmer')) return { text: `Hi there! ${said} Thanks so much!` };
+  if (how.startsWith('Make it more professional')) return { text: `Hello, ${said} Thank you.` };
+  return { text: said.replace(/\bteh\b/g, 'the').replace(/\bi\b/g, 'I') };
+}
+
+export const KEYBOARD_RULES: readonly ScriptRule[] = [
+  { when: /\n\nThe message:\n"/, json: (message) => scriptedKeyboardRewrite(message) },
+];
+
 export const SCRIPTED_RULES: readonly ScriptRule[] = [
+  ...KEYBOARD_RULES,
   ...FUNNEL_RULES,
   ...INDEED_RULES,
   ...POLICY_RULES,

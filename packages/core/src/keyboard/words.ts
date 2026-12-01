@@ -6,6 +6,21 @@
  * lives in the native code, beside the layouts.
  */
 
+/**
+ * The languages Translate offers on the keyboard, in the order it shows them. The id travels to HandsFreeOS, which
+ * tells the AI the name (`keyboardRewritePrompt`).
+ */
+export const KEYBOARD_LANGUAGES = [
+  { id: 'es', name: 'Spanish' },
+  { id: 'en', name: 'English' },
+  { id: 'fr', name: 'French' },
+  { id: 'pt', name: 'Portuguese' },
+  { id: 'zh', name: 'Chinese' },
+  { id: 'vi', name: 'Vietnamese' },
+  { id: 'ko', name: 'Korean' },
+  { id: 'tl', name: 'Tagalog' },
+] as const;
+
 /** What the keyboard says, sent to it with the templates and links. */
 export const KEYBOARD_PANEL_WORDS = {
   /** The buttons along the bottom of the templates and links, where the keyboard opens. */
@@ -61,6 +76,41 @@ export const KEYBOARD_PANEL_WORDS = {
   gettingLink: 'Getting the link…',
   linkFailed: 'Couldn’t get that link just now. Check your signal and tap it again.',
   back: 'Back',
+  /** Ask HandsFreeOS, once the keyboard may go online: the button on the bar, and the box it opens. */
+  ask: 'Ask HandsFreeOS',
+  askHint: 'Ask a question, or say what to write. Then tap Ask.',
+  /** The return key while a question is typed. */
+  askGo: 'Ask',
+  askThinking: 'Thinking…',
+  askStop: 'Stop',
+  askInsert: 'Insert',
+  askAgain: 'Try again',
+  askFollowUp: 'Ask a follow-up',
+  /** Sends what was copied along with the question, on this tap alone. Tap again to leave it out. */
+  askUseCopied: 'Use what I copied',
+  askUsingCopied: 'Using what you copied',
+  askNothingCopied: 'Nothing copied yet. Copy some words, then tap Use what I copied.',
+  /** An iPhone asks before a keyboard reads what was copied, and the person said no. */
+  askCopiedBlocked: 'The iPhone didn’t allow that. Tap Use what I copied again, then Allow Paste.',
+  askNoSignal: 'Couldn’t ask just now. Check your signal and try again.',
+  /** The keyboard's own sign-in ended (signed out everywhere, or a long time unused). */
+  askSignedOut: 'Open HandsFreeOS once so the keyboard can ask again.',
+  /** On a card once it's answered, when HandsFreeOS sent no words of its own. */
+  askCancelled: 'Cancelled. Nothing was changed.',
+  askDone: 'Done.',
+  askWorking: 'Working on it…',
+  /** The one-tap rewrites, in order. The id travels to HandsFreeOS; `translate` asks for a language first. */
+  rewrites: [
+    { id: 'friendlier', label: 'Friendlier' },
+    { id: 'shorter', label: 'Shorter' },
+    { id: 'professional', label: 'More professional' },
+    { id: 'spelling', label: 'Fix spelling' },
+    { id: 'translate', label: 'Translate' },
+  ],
+  languages: KEYBOARD_LANGUAGES,
+  rewriting: 'Rewriting…',
+  /** A rewrite tapped with nothing to rewrite. */
+  rewriteNothing: 'Type what to rewrite first, or tap Use what I copied.',
   /** What each kind of link is, under its name. */
   kinds: {
     booking: 'Booking page',
@@ -119,6 +169,30 @@ export const KEYBOARD_SEARCH_WORDS = {
   money: { invoice: 'Invoice', estimate: 'Estimate', payment: 'Payment' },
 } as const;
 
+/**
+ * What an Ask HandsFreeOS answer says on the keyboard beyond the Assistant's own words (`keyboardAskCard`), and the
+ * worker's refusals there. Worked out on the server, so a wording change reaches every keyboard at once.
+ */
+export const KEYBOARD_ASK_WORDS = {
+  /** Under a card that needs a pick a keyboard has no room for (a lost reason). */
+  needsApp: 'This one needs a pick first. Open HandsFreeOS and tap Assistant to answer it.',
+  fileInApp: 'Open HandsFreeOS and tap Assistant to download it.',
+  workflowInApp: 'Open HandsFreeOS and tap Assistant to look it over.',
+  attention: 'Needs attention',
+  knowledge: 'From your knowledge base',
+  assignedTo: 'Assigned to',
+  next: 'Next',
+  with: 'with',
+  /** The person hasn't said OK to the AI service yet: where to say it, since a keyboard has no room for the step. */
+  consent:
+    'Ask HandsFreeOS sends what you ask to an AI service to answer you. Open HandsFreeOS, tap Assistant and say OK once. Then ask here again.',
+  /** The AI gave back nothing usable for a rewrite. */
+  rewriteFailed:
+    'Couldn’t rewrite that just now. Your words are still here: try again in a minute.',
+  /** Translate, with a language this HandsFreeOS doesn't offer (an older keyboard, a newer list). */
+  languageUnknown: 'That language isn’t one HandsFreeOS translates into yet. Pick another.',
+} as const;
+
 /** The fallback a first name gets when it's skipped and the template gives none of its own. */
 export const KEYBOARD_NAME_FALLBACK = 'there';
 
@@ -157,17 +231,23 @@ export const KEYBOARD_SETUP_WORDS = {
   /** Why the scary warning is safe to accept. */
   privacyTitle: 'About the warning',
   privacyIos:
-    'iPhone warns that a keyboard with Full Access could send what you type. The HandsFreeOS keyboard never saves or sends what you type in other apps. Full Access lets it read the templates and links this app keeps for it, buzz and click, and type what you copied when you tap Paste. Only if you turn on Search everything does it go online, and then it sends only what you type in its own search box.',
+    'iPhone warns that a keyboard with Full Access could send what you type. The HandsFreeOS keyboard never saves or sends what you type in other apps. Full Access lets it read the templates and links this app keeps for it, buzz and click, and type what you copied when you tap Paste. Only if you turn on Search and Ask does it go online, and then it sends only what you type in its own search or Ask box, and what you copied when you tap Use what I copied.',
   privacyAndroid:
-    'Android warns that a keyboard could collect what you type. The HandsFreeOS keyboard never saves or sends what you type in other apps. It shows the templates and links this app keeps for it, and reads what you copied only when you tap Paste. Only if you turn on Search everything does it go online, and then it sends only what you type in its own search box.',
-  /** Search everything from the keyboard: off until the person turns it on, on this phone. */
-  onlineTitle: 'Search everything',
-  online: 'Search everything from the keyboard',
+    'Android warns that a keyboard could collect what you type. The HandsFreeOS keyboard never saves or sends what you type in other apps. It shows the templates and links this app keeps for it, and reads what you copied only when you tap Paste or Use what I copied. Only if you turn on Search and Ask does it go online, and then it sends only what you type in its own search or Ask box, and what you copied when you tap Use what I copied.',
+  /**
+   * Search everything and Ask HandsFreeOS from the keyboard: one switch for going online (the owner's pick, 1 December
+   * 2026), off until the person turns it on, on this phone.
+   */
+  onlineTitle: 'Search and Ask',
+  online: 'Search everything and Ask HandsFreeOS',
   onlineHint:
-    'Find a customer, an invoice, an appointment or anything else from the keyboard’s search box, then tap what to type: a phone number, an email, an address or a link.',
+    'Find a customer, an invoice or anything else from the keyboard’s search box, then tap what to type. Or tap the sparkle to ask HandsFreeOS a question, or to write, reword or translate a message.',
   onlineHow:
-    'With this on, the keyboard goes online only when you search there, and sends only what you type in its own search box. It gets a sign-in of its own, kept in this phone’s keychain. Turning this off or signing out takes it away.',
-  onlineOn: 'On. The keyboard searches as you, and sees only what you can see.',
+    'With this on, the keyboard goes online only when you search or ask there. It sends only what you type in its own search or Ask box, and what you copied when you tap Use what I copied. It gets a sign-in of its own, kept in this phone’s keychain. Turning this off or signing out takes it away.',
+  /** Ask on the keyboard is the app's Assistant: where its questions go, and that it never acts without a tap. */
+  onlineAsk:
+    'Ask HandsFreeOS is the same Assistant as in this app. Your questions show in its chats, and it changes something only after you tap Confirm.',
+  onlineOn: 'On. The keyboard searches and asks as you, and sees only what you can see.',
   /** The keyboard's own sign-in ended (Sign out everywhere, or a long time unused): the app is connecting it again. */
   onlineLost: 'The keyboard’s sign-in ended. Tap Connect again.',
   onlineConnect: 'Connect again',
@@ -175,7 +255,7 @@ export const KEYBOARD_SETUP_WORDS = {
   /** An iPhone keyboard may only go online with Full Access. */
   onlineNeedsAccess: 'On an iPhone it also needs Allow Full Access.',
   /** A build that doesn't know where its servers are, or can't keep a sign-in for the keyboard. */
-  onlineNotHere: 'Update HandsFreeOS to search everything from the keyboard.',
+  onlineNotHere: 'Update HandsFreeOS to search everything and ask from the keyboard.',
   /** The person's own choices for the keyboard on this phone. */
   yoursTitle: 'Your way',
   opensOn: 'Opens on',
@@ -198,6 +278,7 @@ export const KEYBOARD_SETUP_WORDS = {
     'Slide your finger along the space bar to move the cursor.',
     'Tap the clipboard at the top of the keyboard to type what you last copied.',
     'Hold delete to keep deleting.',
+    'With Search and Ask on, copy a customer’s message, tap the sparkle, tap Use what I copied and ask for a reply.',
   ],
   /** Under the tips on an iPhone, which asks before a keyboard reads what was copied. */
   pasteAsksIos: 'An iPhone may ask first: tap Allow Paste.',

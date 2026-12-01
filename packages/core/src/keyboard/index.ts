@@ -3,3 +3,4 @@ export * from './data';
 export * from './words';
 export * from './search';
 export * from './online';
+export * from './ask';
