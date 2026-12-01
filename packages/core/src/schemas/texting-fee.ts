@@ -52,6 +52,10 @@ export const TextingFeesOut = z.object({
     ours: z.boolean(),
     /** The brand reached the carriers without their check, so Standard keeps low-volume limits until it's vetted. */
     brandLowVolume: z.boolean(),
+    /** The carriers approved the brand: a new EIN's hand check can't be needed. */
+    brandApproved: z.boolean(),
+    /** Twilio's hand check of a new EIN is paid and not used yet, so sending again doesn't charge it twice. */
+    appealPaid: z.boolean(),
   }),
   /** The plan the newest campaign was sent on (Low volume or Standard), once there is one. */
   campaignPlan: z.enum(['low_volume', 'standard']).nullable(),

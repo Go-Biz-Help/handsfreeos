@@ -347,7 +347,7 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
     about:
       'Only when the carriers turned the texting brand down over its legal name or EIN, and the name and EIN sent match the IRS letter (read_registration_letter_get): then the EIN is too new for their records. When they don’t match, it’s a typo: fill_in_carrier_registration with the letter’s name and EIN and send it again from Before it goes, for free. letterId is the letter to send; left out, the latest added. Or the business can wait until its EIN is 90 days old and send it again for free.',
     warning:
-      'This asks Twilio to check the IRS letter by hand. It’s a $10 texting fee, paid before HandsFreeOS sends it, and Twilio keeps it even if it says no. It takes 5 to 7 business days.',
+      'This asks Twilio to check the IRS letter by hand. It’s a $10 texting fee, paid before HandsFreeOS sends it (already paid when a new EIN’s registration included it: read_registration_appeal_get says prepaid), and Twilio keeps it even if it says no. It takes 5 to 7 business days.',
   },
   // "Email your web person" (2026-11-12): the website's changes for texting approval, each in its own text file.
   'registration.email_web_person': {

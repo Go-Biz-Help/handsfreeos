@@ -133,6 +133,54 @@ describe('what a registration costs', () => {
     ]);
     // HandsFreeOS's own business pays nothing, whatever it sends.
     expect(textingFeeLines({ ...nothing, ours: true, monthlyVolume: 'over_100000' })).toEqual([]);
+    expect(
+      textingFeeLines({ ...nothing, ours: true, einNew: true, monthlyVolume: 'under_1000' }),
+    ).toEqual([]);
+  });
+
+  it('adds Twilio’s hand check for a new EIN, once, until the brand is approved', () => {
+    const keys = (lines: { key: string }[]) => lines.map((l) => l.key);
+    const nothing = {
+      brandSent: false,
+      brandPaid: false,
+      vettingPaid: false,
+      campaignCovered: false,
+    };
+    expect(
+      keys(textingFeeLines({ ...nothing, einNew: true, monthlyVolume: 'under_1000' })),
+    ).toEqual(['brand', 'campaign_vetting', 'brand_appeal']);
+    // Turned down and sent again, its brand gone already: the hand check is still to pay, unless it's paid.
+    expect(
+      keys(
+        textingFeeLines({ ...nothing, brandSent: true, einNew: true, monthlyVolume: 'under_1000' }),
+      ),
+    ).toEqual(['campaign_vetting', 'brand_appeal']);
+    expect(
+      keys(
+        textingFeeLines({
+          ...nothing,
+          brandSent: true,
+          einNew: true,
+          appealPaid: true,
+          monthlyVolume: 'under_1000',
+        }),
+      ),
+    ).toEqual(['campaign_vetting']);
+    // An approved brand can't need it, and an EIN that isn't new doesn't.
+    expect(
+      keys(
+        textingFeeLines({
+          ...nothing,
+          brandSent: true,
+          brandApproved: true,
+          einNew: true,
+          monthlyVolume: 'under_1000',
+        }),
+      ),
+    ).toEqual(['campaign_vetting']);
+    expect(
+      keys(textingFeeLines({ ...nothing, einNew: false, monthlyVolume: 'under_1000' })),
+    ).toEqual(['brand', 'campaign_vetting']);
   });
 
   it('writes the fee with the registration, shows it to managers only, and nothing for toll-free', async () => {

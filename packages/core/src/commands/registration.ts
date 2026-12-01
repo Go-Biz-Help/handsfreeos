@@ -77,6 +77,7 @@ import {
 } from '../schemas/telephony';
 import {
   afterBrandAnswer,
+  einNewFor,
   refuseWhileAppealing,
   withdrawWaitingAppeal,
 } from './registration-appeal';
@@ -232,6 +233,8 @@ async function sendRegistration(
           ...(await textingFeesPaidFor(ctx.tx, workspaceId)),
           monthlyVolume: input.business.monthlyVolume,
           textingPlan: plan,
+          // A new EIN pays for Twilio's hand check up front (the owner, 30 Nov 2026), so its appeal can go at once.
+          einNew: await einNewFor(ctx, workspaceId, input.business),
         })
       : [];
 

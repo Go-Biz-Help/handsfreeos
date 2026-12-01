@@ -16127,7 +16127,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask Twilio to check the business’s IRS letter by hand, when the carriers turned its texting brand down over its legal name or EIN and the name and EIN match the letter: the EIN is too new for their databases. Costs $10 (a texting fee, paid before HandsFreeOS sends it to Twilio; Twilio keeps it even if it says no) and takes 5 to 7 business days. Opens a support ticket; owners and admins are emailed when Twilio answers.
+         * Ask Twilio to check the business’s IRS letter by hand, when the carriers turned its texting brand down over its legal name or EIN and the name and EIN match the letter: the EIN is too new for their databases. Costs $10 (a texting fee, paid before HandsFreeOS sends it to Twilio, or already paid when a new EIN's registration included it; Twilio keeps it even if it says no) and takes 5 to 7 business days. Opens a support ticket; owners and admins are emailed when Twilio answers.
          * @description Risk level 2. Requires channels.manage. Emits texting_fee.due, support_ticket.opened, registration_appeal.requested.
          */
         post: operations["command_registration_appeal_request"];
@@ -26927,7 +26927,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Where the business’s ask for Twilio to check its IRS letter by hand stands (a texting brand turned down over a new EIN): waiting for its fee and HandsFreeOS, sent to Twilio, approved, or turned down with Twilio’s answer. Null when it never asked.
+         * Where the business’s ask for Twilio to check its IRS letter by hand stands (a texting brand turned down over a new EIN): waiting for its fee and HandsFreeOS, sent to Twilio, approved, or turned down with Twilio’s answer. Null when it never asked. `prepaid` says its $10 is paid already, with a new EIN’s registration.
          * @description Requires channels.manage.
          */
         post: operations["query_registration_appeal_get"];
@@ -101883,6 +101883,8 @@ export interface operations {
                             } | null;
                             monthlyCents: number | null;
                             paidFor: {
+                                appealPaid: boolean;
+                                brandApproved: boolean;
                                 brandLowVolume: boolean;
                                 brandPaid: boolean;
                                 brandSent: boolean;
@@ -107991,6 +107993,7 @@ export interface operations {
                             status: "waiting" | "sent" | "approved" | "turned_down" | "withdrawn";
                             ticketNumber: number | null;
                         } | null;
+                        prepaid: boolean;
                     };
                 };
             };

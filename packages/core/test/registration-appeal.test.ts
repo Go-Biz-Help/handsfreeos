@@ -5,7 +5,8 @@
  * The worker keeps the letter with what the AI read off it (`registration.record_letter`). A letter that disagrees with
  * what was sent means a typo, fixed for free, so it can't be appealed. One that agrees can: a ticket for HandsFreeOS
  * staff, with its $10 as a texting fee they wait for before filing with Twilio. With a new EIN's letter sent alongside
- * the registration, the appeal opens on its own when the brand fails. The brand approved closes it.
+ * the registration, the appeal opens on its own when the brand fails. The brand approved closes it. A new EIN pays the
+ * $10 with the registration, so that appeal uses it, and the brand approved without one puts it on the balance.
  */
 import { randomUUID } from 'node:crypto';
 import { rows, sql } from '@hfos/db/client';
@@ -22,8 +23,10 @@ import type {
   SystemActor,
 } from '../src/kernel/types';
 import type { IrsLetterReading } from '../src/messaging/irs-letter';
+import { allGreen } from './registration-green';
 import {
   organizationCreate,
+  phoneSetupStatus,
   registrationAppealForStaff,
   registrationAppealGet,
   registrationAppealMarkSent,
@@ -31,6 +34,7 @@ import {
   registrationAppealTurnDown,
   registrationLetterGet,
   registrationRecordLetter,
+  registrationSubmit,
   registrationUpdateStatus,
   textingFeeRecordOutcome,
 } from '../src/server';
@@ -379,5 +383,185 @@ describe('an appeal that opens on its own', () => {
       old,
     );
     expect((await ask(registrationAppealGet, { workspaceId: old.wsId }, owner)).appeal).toBeNull();
+  });
+});
+
+/** A whole registration, as the wizard sends it, for a business with a new EIN and its letter. */
+const profile = (legalName: string, ein: string, einIssuedOn: string, irsLetterId: string) => ({
+  legalName,
+  businessType: 'llc',
+  ein,
+  einIssuedOn,
+  irsLetterId,
+  website: 'https://example.com',
+  address: { line1: '4410 Westpark Dr', city: 'Houston', state: 'tx', postalCode: '77027' },
+  contact: {
+    firstName: 'Dale',
+    lastName: 'Ramsey',
+    email: 'dale@example.com',
+    phone: '(713) 555-0161',
+  },
+  useCase: 'customer_care',
+  messageSamples: [
+    'Hi Mike, this is Prepaid HVAC. Marco is on the way. Reply STOP to opt out.',
+    'Hi Mike, your estimate is ready. Reply with questions or STOP to opt out.',
+  ],
+  optInDescription:
+    'Customers give us their cell number when they book a visit and agree to texts about it.',
+  monthlyVolume: 'under_1000',
+});
+
+/** Sends it now, pays its fees, and gives back the brand step and the fee. */
+async function sendNewEin(b: Biz, legalName: string, ein: string) {
+  const issuedOn = daysAgo(12);
+  const right = await letter(b, {
+    kind: 'cp575',
+    legalName: legalName.toUpperCase(),
+    ein,
+    issuedOn,
+  });
+  const input = await allGreen({
+    workspaceId: b.wsId,
+    kind: 'a2p_10dlc',
+    business: profile(legalName, ein, issuedOn, right.letterId),
+  });
+  const sent = (await executeCommand(db(), registrationSubmit, input, human(owner), meta())).output;
+  await asWorker(
+    textingFeeRecordOutcome,
+    {
+      workspaceId: b.wsId,
+      textingFeeId: sent.fee!.id,
+      status: 'paid',
+      paidCents: sent.fee!.amountCents,
+    },
+    b,
+  );
+  const [brand] = await rows<{ id: string }>(
+    admin(),
+    sql`select id from app.telephony_registrations where workspace_id = ${b.wsId} and kind = 'a2p_brand'`,
+  );
+  await asWorker(
+    registrationUpdateStatus,
+    {
+      workspaceId: b.wsId,
+      registrationId: brand!.id,
+      status: 'in_review',
+      providerSid: 'BNprepaidtest',
+      providerStatus: 'IN_REVIEW',
+    },
+    b,
+  );
+  return { brandId: brand!.id, fee: sent.fee! };
+}
+
+const feesOf = (b: Biz) =>
+  rows<{ id: string; status: string; keys: string[] }>(
+    admin(),
+    sql`select id, status::text as status, array(select l ->> 'key' from jsonb_array_elements(lines) l) as keys
+        from app.texting_fees where workspace_id = ${b.wsId} order by created_at`,
+  );
+
+describe('a new EIN’s $10, paid with the registration', () => {
+  it('is charged when a new EIN sends now, and is what the appeal that opens on its own uses', async () => {
+    const b = await freshBusiness('Prepaid Appeal HVAC');
+    const { brandId, fee } = await sendNewEin(b, 'Prepaid Appeal HVAC LLC', '21-2223334');
+    expect(fee.amountCents).toBe(450 + 1500 + 1000);
+    expect((await feesOf(b))[0]!.keys).toEqual(['brand', 'campaign_vetting', 'brand_appeal']);
+    expect(
+      (await ask(phoneSetupStatus, { workspaceId: b.wsId }, owner)).textingFees?.paidFor,
+    ).toMatchObject({ appealPaid: true, brandApproved: false });
+    expect((await ask(registrationAppealGet, { workspaceId: b.wsId }, owner)).prepaid).toBe(true);
+
+    await asWorker(
+      registrationUpdateStatus,
+      {
+        workspaceId: b.wsId,
+        registrationId: brandId,
+        status: 'rejected',
+        providerStatus: 'FAILED',
+        rejectionReason: '30795: Tax ID data mismatch',
+      },
+      b,
+    );
+    const { appeal } = await ask(registrationAppealGet, { workspaceId: b.wsId }, owner);
+    expect(appeal).toMatchObject({ status: 'waiting', automatic: true, feeDue: false });
+    // Nothing more to pay, so staff file it straight away.
+    expect(await feesOf(b)).toHaveLength(1);
+    expect(
+      await run(
+        registrationAppealMarkSent,
+        { appealId: appeal!.appealId, note: 'Case 0202' },
+        staff,
+      ),
+    ).toMatchObject({ status: 'sent' });
+    // Taken to Twilio, it's spent: the brand approved by the hand check puts nothing on the balance.
+    await asWorker(
+      registrationUpdateStatus,
+      {
+        workspaceId: b.wsId,
+        registrationId: brandId,
+        status: 'approved',
+        providerStatus: 'APPROVED',
+      },
+      b,
+    );
+    const credits = await rows<{ n: number }>(
+      admin(),
+      sql`select count(*)::int as n from app.usage_ledger where workspace_id = ${b.wsId} and idempotency_key like 'credit:unused-appeal:%'`,
+    );
+    expect(credits[0]!.n).toBe(0);
+  });
+
+  it('goes onto the balance, once, when the carriers approve the brand without it', async () => {
+    const b = await freshBusiness('Prepaid Unused HVAC');
+    const { brandId, fee } = await sendNewEin(b, 'Prepaid Unused HVAC LLC', '31-2223334');
+    const balance = async () =>
+      Number(
+        (
+          await rows<{ balance_cents: string }>(
+            admin(),
+            sql`select balance_cents::text from app.usage_wallets where workspace_id = ${b.wsId}`,
+          )
+        )[0]?.balance_cents ?? 0,
+      );
+    const before = await balance();
+    const approve = () =>
+      asWorker(
+        registrationUpdateStatus,
+        {
+          workspaceId: b.wsId,
+          registrationId: brandId,
+          status: 'approved',
+          providerStatus: 'APPROVED',
+        },
+        b,
+      );
+    await approve();
+    // Asked about again after a hiccup, it's still the one credit.
+    await asWorker(
+      registrationUpdateStatus,
+      {
+        workspaceId: b.wsId,
+        registrationId: brandId,
+        status: 'in_review',
+        providerStatus: 'IN_REVIEW',
+      },
+      b,
+    );
+    await approve();
+    const credits = await rows<{ amount_cents: string; idempotency_key: string; subject: string }>(
+      admin(),
+      sql`select amount_cents::text, idempotency_key, subject from app.usage_ledger
+          where workspace_id = ${b.wsId} and idempotency_key like 'credit:unused-appeal:%'`,
+    );
+    expect(credits).toEqual([
+      expect.objectContaining({
+        amount_cents: '1000',
+        idempotency_key: `credit:unused-appeal:${fee.id}`,
+      }),
+    ]);
+    expect(credits[0]!.subject).toContain('wasn’t needed');
+    expect((await balance()) - before).toBe(1000);
+    expect((await ask(registrationAppealGet, { workspaceId: b.wsId }, owner)).prepaid).toBe(false);
   });
 });

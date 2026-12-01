@@ -170,7 +170,7 @@ export function newEinChoices(readyOn: string | null) {
     why: `The carriers check your EIN against databases that take up to ${NEW_EIN_DAYS} days to list a new one. Until then they almost always turn the brand down, even when every letter matches.`,
     now: {
       title: 'Send now with your IRS letter',
-      detail: `When the carriers turn it down, we ask Twilio to check your letter by hand. That costs ${money(BRAND_APPEAL_CENTS)} and takes ${BRAND_APPEAL_TAKES}, then the usual review. The ${money(BRAND_APPEAL_CENTS)} is charged only if the carriers turn it down, before we send it to Twilio, and isn’t refunded if Twilio says no.`,
+      detail: `We add ${money(BRAND_APPEAL_CENTS)} to the carriers’ fees for Twilio to check your letter by hand. If the carriers turn it down over your EIN, we send that to Twilio right away, and it takes ${BRAND_APPEAL_TAKES}, then the usual review. If they approve it without that, the ${money(BRAND_APPEAL_CENTS)} goes onto your balance. Twilio keeps it if they say no.`,
     },
     wait: {
       title: when ? `Wait for free until ${when}` : 'Wait for free',

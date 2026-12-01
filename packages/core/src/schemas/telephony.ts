@@ -629,7 +629,11 @@ export const RegistrationAppealOut = z.object({
   feeDue: z.boolean(),
 });
 export const RegistrationAppealGetInput = z.object({ workspaceId: uuid });
-export const RegistrationAppealGetOutput = z.object({ appeal: RegistrationAppealOut.nullable() });
+export const RegistrationAppealGetOutput = z.object({
+  appeal: RegistrationAppealOut.nullable(),
+  /** Twilio's hand check is paid already (with a new EIN's registration), so asking for it costs nothing more. */
+  prepaid: z.boolean(),
+});
 
 export const RegistrationAppealRequestInput = z.object({
   workspaceId: uuid,

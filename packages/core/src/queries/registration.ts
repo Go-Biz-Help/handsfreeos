@@ -12,6 +12,7 @@ import {
 } from '@hfos/db/schema';
 import { readingOf, staffAppeal } from '../commands/registration-appeal';
 import { appealTicketText, formatEin } from '../messaging/irs-letter';
+import { unusedAppealFees } from '../messaging/store';
 import { HfosError } from '../errors';
 import { defineQuery } from '../kernel/define';
 import {
@@ -286,7 +287,7 @@ export const registrationLetterGet = defineQuery({
 export const registrationAppealGet = defineQuery({
   name: 'registration.appeal.get',
   description:
-    'Where the business’s ask for Twilio to check its IRS letter by hand stands (a texting brand turned down over a new EIN): waiting for its fee and HandsFreeOS, sent to Twilio, approved, or turned down with Twilio’s answer. Null when it never asked.',
+    'Where the business’s ask for Twilio to check its IRS letter by hand stands (a texting brand turned down over a new EIN): waiting for its fee and HandsFreeOS, sent to Twilio, approved, or turned down with Twilio’s answer. Null when it never asked. `prepaid` says its $10 is paid already, with a new EIN’s registration.',
   input: RegistrationAppealGetInput,
   output: RegistrationAppealGetOutput,
   permission: 'channels.manage',
@@ -299,9 +300,13 @@ export const registrationAppealGet = defineQuery({
       .where(eq(registrationAppeals.workspaceId, input.workspaceId))
       .orderBy(desc(registrationAppeals.requestedAt))
       .limit(1);
-    if (!row) return { appeal: null };
+    const prepaid = (await unusedAppealFees(ctx.tx, input.workspaceId)).some(
+      (f) => f.status === 'paid' || f.status === 'waived',
+    );
+    if (!row) return { appeal: null, prepaid };
     const a = row.appeal;
     return {
+      prepaid,
       appeal: {
         appealId: a.id,
         status: a.status,

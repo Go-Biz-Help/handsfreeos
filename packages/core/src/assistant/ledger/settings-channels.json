@@ -1,7 +1,7 @@
 {
   "area": "settings-channels",
   "title": "Settings: texting, email, website chat, Facebook and Instagram, templates and lead intake",
-  "checkedOn": "2026-11-30",
+  "checkedOn": "2026-12-01",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "1bc740e47407",
     "apps/mobile/src/app/app/w/[workspaceId]/chat-setup.tsx": "4a2af3014be3",
@@ -30,8 +30,8 @@
     "apps/web/src/components/phone-setup/editors.tsx": "62fa21c77925",
     "apps/web/src/components/phone-setup/number-picker.tsx": "0c548fbb78a8",
     "apps/web/src/components/phone-setup/phone-setup-flow.tsx": "a9b316019acb",
-    "apps/web/src/components/settings/a2p-wizard.tsx": "4de1c674575d",
-    "apps/web/src/components/settings/brand-appeal.tsx": "ad21ed27e6f0",
+    "apps/web/src/components/settings/a2p-wizard.tsx": "62b8caedbbf0",
+    "apps/web/src/components/settings/brand-appeal.tsx": "e63ecebc1c4d",
     "apps/web/src/components/settings/chat-design.tsx": "160cb091cb88",
     "apps/web/src/components/settings/chat-install.tsx": "000b8ddf3f39",
     "apps/web/src/components/settings/chat-look-parts.tsx": "f7a53fa395ae",
@@ -1465,11 +1465,11 @@
       "by": "fill_in_carrier_registration with the letter’s name and EIN, then Before it goes"
     },
     {
-      "path": "Texting → Turned down over the name or EIN → Ask Twilio to check it by hand ($10)",
+      "path": "Texting → Turned down over the name or EIN → Ask Twilio to check it by hand ($10, or paid already with a new EIN’s registration)",
       "kind": "do",
       "file": "apps/web/src/components/settings/brand-appeal.tsx:247",
       "covered": "yes",
-      "by": "do_registration_appeal_request"
+      "by": "do_registration_appeal_request; read_registration_appeal_get says prepaid"
     },
     {
       "path": "Texting → Turned down over the name or EIN → Wait for free until <date>, Send it again now",

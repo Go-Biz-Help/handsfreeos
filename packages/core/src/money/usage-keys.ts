@@ -54,6 +54,13 @@ export const callLegUsageKey = (parentCallSid: string, toE164: string): string =
 export const numberMonthUsageKey = (phoneNumberId: string, month: string): string =>
   `number:${need(phoneNumberId, 'phone number id')}:${billingMonth(month)}`;
 
+/**
+ * Twilio's hand check of a new EIN, paid with the registration and not needed after all (the owner, 30 Nov 2026):
+ * put back on the balance once, by the fee that paid it.
+ */
+export const unusedAppealCreditKey = (textingFeeId: string): string =>
+  `credit:unused-appeal:${need(textingFeeId, 'texting fee id')}`;
+
 /** One AI request, by the `app.ai_usage` row that recorded it. */
 export const aiUsageKey = (aiUsageId: string): string => `ai:${need(aiUsageId, 'ai_usage id')}`;
 

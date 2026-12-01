@@ -58,12 +58,13 @@ export const TEXTING_FEES: Readonly<Record<TextingFeeKey, TextingFeeLine>> = {
     detail: 'Every month from approval, while your campaign is registered.',
     cents: 1_000,
   },
-  // Twilio's hand check of a brand turned down over a new EIN (30 Nov 2026, core's irs-letter.ts): only when asked for.
+  // Twilio's hand check of a brand turned down over a new EIN (30 Nov 2026, core's irs-letter.ts). A new EIN pays it
+  // with the registration, so the appeal can go the moment the brand fails; unused, it goes onto the balance.
   brand_appeal: {
     key: 'brand_appeal',
     name: 'Twilio’s hand check of your EIN',
     detail:
-      'Once, when you ask Twilio to check your IRS letter by hand. Twilio keeps it even if it says no.',
+      'Once, because your EIN is new: if the carriers turn your brand down over it, Twilio checks your IRS letter by hand, and keeps this even if it says no. If they approve it without that, it goes onto your balance.',
     cents: 1_000,
   },
 };
@@ -177,6 +178,10 @@ export interface TextingFeesPaidFor {
    * keeps the low-volume limits until Twilio vets the brand, which only its support can start.
    */
   readonly brandLowVolume?: boolean;
+  /** The carriers approved the brand, so Twilio's hand check of its EIN can't be needed. */
+  readonly brandApproved?: boolean;
+  /** Twilio's hand check is paid for and not used yet (`unusedAppealFees`), so a new EIN isn't charged it again. */
+  readonly appealPaid?: boolean;
 }
 
 /**
@@ -185,7 +190,11 @@ export interface TextingFeesPaidFor {
  * - the brand, until it has gone or been paid for (a brand is registered once);
  * - its vetting, when it hasn't gone yet and the plan is Standard, unless paid already;
  * - the campaign's review, unless the send it is about is already paid for: a new campaign, or one the carriers
- *   turned down, goes again and is reviewed again.
+ *   turned down, goes again and is reviewed again;
+ * - Twilio's hand check of the EIN, when the EIN is new (`einIsNew`, from the IRS letter) and the brand isn't
+ *   approved, unless one is paid and unused (the owner, 30 Nov 2026): the carriers almost always turn a new EIN's
+ *   brand down, and paid up front, its appeal goes to Twilio the moment they do. Unused, it goes onto the balance
+ *   when the brand is approved (`creditUnusedAppeal`).
  *
  * An unpaid fee from an earlier send isn't added on: anything still unpaid is simply still owed here. HandsFreeOS's
  * own business owes nothing.
@@ -194,6 +203,8 @@ export function textingFeeLines(
   input: TextingFeesPaidFor & {
     readonly monthlyVolume: string;
     readonly textingPlan?: TextingPlan | null;
+    /** The EIN is under 90 days old (`einIsNew`), and the business isn't a sole proprietor. */
+    readonly einNew?: boolean;
   },
 ): TextingFeeLine[] {
   if (input.ours) return [];
@@ -202,6 +213,8 @@ export function textingFeeLines(
   if (!input.brandSent && !input.vettingPaid && TEXTING_PLANS[textingPlanFor(input)].vetting)
     lines.push(TEXTING_FEES.secondary_vetting);
   if (!input.campaignCovered) lines.push(TEXTING_FEES.campaign_vetting);
+  if (input.einNew && !input.brandApproved && !input.appealPaid)
+    lines.push(TEXTING_FEES.brand_appeal);
   return lines;
 }
 

@@ -2239,16 +2239,6 @@ export function A2pWizard({
   }, [onSaved, saveState]);
 
   const local = !number || number.numberType === 'local';
-  // What sending it costs: the carriers' fees, from what is already sent or paid for and the volume picked.
-  const feeLines =
-    local && feesPaidFor
-      ? textingFeeLines({
-          ...feesPaidFor,
-          monthlyVolume: form.volume || 'under_1000',
-          textingPlan: form.plan,
-        })
-      : [];
-  const feeTotal = textingFeeTotal(feeLines);
   const surfaceUrls = urlsOf(surfaces, origin, withScheme(form.website));
   /**
    * The page we are about to tell the carrier the agreement box is on: for the chat, the page showing what it asks
@@ -2269,6 +2259,20 @@ export function A2pWizard({
     letter && form.irsLetterId === letter.letterId && form.businessType !== 'sole_proprietor'
       ? letter
       : null;
+  // What sending it costs: the carriers' fees, from what is already sent or paid for and the volume picked, and
+  // Twilio's hand check when the EIN is new (paid up front, back on the balance if it isn't needed).
+  const feeLines =
+    local && feesPaidFor
+      ? textingFeeLines({
+          ...feesPaidFor,
+          monthlyVolume: form.volume || 'under_1000',
+          textingPlan: form.plan,
+          einNew:
+            form.businessType !== 'sole_proprietor' &&
+            einIsNew({ einIssuedOn: form.einIssuedOn, irsLetter: letterInUse?.reading }),
+        })
+      : [];
+  const feeTotal = textingFeeTotal(feeLines);
   // What the checks read: the answers, and the addresses the reviewer is given, which the description has to name.
   const issues = useMemo(
     () =>
