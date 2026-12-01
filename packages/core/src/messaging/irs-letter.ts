@@ -25,6 +25,7 @@
  * sending"). Browser-safe: the wizard runs the same checks as the business types.
  */
 import { z } from 'zod';
+import { intlTimeZone } from '../intl/engine-zones';
 import type { A2pIssue } from './a2p';
 
 /** How old an EIN has to be before the carriers' databases surely list it: Twilio says 30 to 90 days. */
@@ -57,7 +58,7 @@ export function dayWords(day: string): string {
     month: 'long',
     day: 'numeric',
     year: 'numeric',
-    timeZone: 'UTC',
+    timeZone: intlTimeZone('UTC'),
   });
 }
 
