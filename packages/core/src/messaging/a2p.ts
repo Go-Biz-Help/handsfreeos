@@ -115,6 +115,8 @@ export interface A2pDraft {
   readonly displayName?: string;
   /** The date on the IRS letter, as typed (`YYYY-MM-DD`): this or the letter is required (irs-letter.ts). */
   readonly einIssuedOn?: string | null;
+  /** Ticked: the EIN is more than 90 days old, date unknown. Stands in for the date. */
+  readonly einOld?: boolean | null;
   /** What the AI read off the IRS letter the registration names, when it names one. */
   readonly irsLetter?: IrsLetterReading | null;
 }
@@ -707,6 +709,7 @@ export function draftFromProfile(
     readonly sensitiveTopics?: readonly string[];
     readonly otherWays?: readonly { readonly path: OptInPath; readonly url: string }[];
     readonly einIssuedOn?: string | null;
+    readonly einOld?: boolean | null;
   },
   irsLetter: IrsLetterReading | null = null,
 ): A2pDraft {
@@ -732,6 +735,7 @@ export function draftFromProfile(
     otherWays: b.otherWays ?? [],
     ...(b.displayName ? { displayName: b.displayName } : {}),
     einIssuedOn: b.einIssuedOn ?? null,
+    einOld: b.einOld ?? false,
     irsLetter,
   };
 }

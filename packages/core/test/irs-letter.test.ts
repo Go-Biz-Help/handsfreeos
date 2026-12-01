@@ -69,6 +69,14 @@ describe('the date on the IRS letter, or the letter itself, is needed', () => {
     expect(fresh[0]!.message).toContain('EIN is new');
   });
 
+  it('takes a tick that the EIN is more than 90 days old instead of the date, but not over a letter that says new', () => {
+    expect(letterIssues({ ...llc, einOld: true }, NOW)).toEqual([]);
+    expect(einIsNew({ einOld: true }, NOW)).toBe(false);
+    expect(einIsNew({ einOld: true, einIssuedOn: '2026-10-20' }, NOW)).toBe(false);
+    expect(einIsNew({ einOld: true, irsLetter: letter() }, NOW)).toBe(true);
+    expect(letterIssues(llc, NOW)[0]!.message).toContain('more than 90 days old');
+  });
+
   it('asks a sole proprietor for nothing', () => {
     expect(
       letterIssues({ legalName: 'Dale Ramsey', businessType: 'sole_proprietor' }, NOW),

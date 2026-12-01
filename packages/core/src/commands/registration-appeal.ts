@@ -8,7 +8,9 @@
  *   the carriers' databases. Twilio support then checks the letter by hand, for $10, and there's no API for it, so an
  *   appeal is a support ticket HandsFreeOS staff act on: the business asks (`registration.appeal.request`), or it opens
  *   on its own when the brand fails with the letter already there and the EIN new (the business picked "Send now
- *   with your IRS letter", knowing). Its $10 is a texting fee, paid like the others before staff send it to Twilio.
+ *   with your IRS letter", knowing). Its $10 is a texting fee: a new EIN pays it with the registration (the owner,
+ *   30 Nov 2026), so the appeal can go to Twilio the moment it opens, and it goes onto the balance if the brand is
+ *   approved without it. Asked for without that, it's a fee of its own, paid before staff send it to Twilio.
  * - **Staff** mark it sent to Twilio (`registration.appeal.mark_sent`) or turned down (`…turn_down`); the worker's
  *   three-hourly check asks Twilio about the brand meanwhile, and marks the appeal approved when the brand is.
  */
@@ -19,6 +21,7 @@ import {
   registrationLetters,
   telephonyRegistrations,
   textingFees,
+  usageLedger,
   workspaces,
 } from '@hfos/db/schema';
 import { HfosError } from '../errors';
@@ -41,9 +44,10 @@ import {
   taxIdRejection,
   type IrsLetterReading,
 } from '../messaging/irs-letter';
-import { isOurOwnBusiness, unsettledTextingFee } from '../messaging/store';
+import { isOurOwnBusiness, unsettledTextingFee, unusedAppealFees } from '../messaging/store';
 import { money } from '../money/format';
 import { TEXTING_FEES } from '../money/texting-fees';
+import { unusedAppealCreditKey } from '../money/usage-keys';
 import {
   RegistrationAppealDecideInput,
   RegistrationAppealDecideOutput,
@@ -124,6 +128,68 @@ async function letterFor(ctx: CommandContext, workspaceId: string, letterId?: st
     .orderBy(desc(registrationLetters.createdAt))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * Whether the EIN being sent is new (under 90 days, by the IRS letter's date over the one typed): what decides that the
+ * registration pays for Twilio's hand check up front. Never for a sole proprietor, who has no EIN to check.
+ */
+export async function einNewFor(
+  ctx: CommandContext,
+  workspaceId: string,
+  business: {
+    businessType?: string | null;
+    einIssuedOn?: string | null;
+    irsLetterId?: string | null;
+    einOld?: boolean | null;
+  },
+): Promise<boolean> {
+  if (business.businessType === 'sole_proprietor') return false;
+  const letter = business.irsLetterId
+    ? await letterFor(ctx, workspaceId, business.irsLetterId)
+    : null;
+  const reading = letter ? readingOf(letter.reading) : null;
+  return einIsNew({
+    einIssuedOn: business.einIssuedOn ?? null,
+    irsLetter: reading,
+    einOld: business.einOld ?? false,
+  });
+}
+
+/**
+ * Twilio's hand check, paid with a new EIN's registration and not needed (the carriers approved the brand without
+ * it): its $10 goes onto the business's balance, once (`unusedAppealCreditKey`). One never paid, on a fee of its
+ * own, is simply called off. HandsFreeOS's own business pays nothing, so it has nothing to get back.
+ */
+export async function settleUnusedAppeal(ctx: CommandContext, workspaceId: string): Promise<void> {
+  const unused = await unusedAppealFees(ctx.tx, workspaceId);
+  if (!unused.length) return;
+  const [ws] = await ctx.tx
+    .select({ organizationId: workspaces.organizationId })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId));
+  if (!ws) return;
+  for (const fee of unused) {
+    if (fee.status === 'paid' && fee.cents > 0)
+      await ctx.tx
+        .insert(usageLedger)
+        .values({
+          workspaceId,
+          organizationId: ws.organizationId,
+          kind: 'credit',
+          amountCents: fee.cents,
+          subject:
+            'Twilio’s hand check of your EIN wasn’t needed: the carriers approved your brand',
+          idempotencyKey: unusedAppealCreditKey(fee.id),
+          meta: { reason: 'unused brand appeal', textingFeeId: fee.id },
+        })
+        .onConflictDoNothing();
+    else if (fee.onlyAppeal && ['pending', 'open', 'failed'].includes(fee.status))
+      await ctx.tx
+        .update(textingFees)
+        .set({ status: 'cancelled', closedAt: new Date() })
+        .where(eq(textingFees.id, fee.id));
+  }
 }
 
 /** The appeal waiting for staff or with Twilio, when there is one. */
@@ -226,9 +292,13 @@ async function startAppeal(
   const legalName = sent.legalName ?? reading.legalName ?? ws?.name ?? 'This business';
 
   // Its $10, passed on at cost (the owner, 30 Nov 2026), and collected like every texting fee: the card that paid one
-  // before, or a page. Staff send the appeal to Twilio once it's paid.
+  // before, or a page. Staff send the appeal to Twilio once it's paid. A new EIN paid it with the registration, so
+  // that payment is the one it uses, and there's nothing more to pay.
   let fee: { id: string; amountCents: number } | null = null;
-  if (!(await isOurOwnBusiness(ctx.tx, workspaceId))) {
+  let made = false;
+  const prepaid = (await unusedAppealFees(ctx.tx, workspaceId))[0];
+  if (prepaid) fee = { id: prepaid.id, amountCents: prepaid.cents };
+  else if (!(await isOurOwnBusiness(ctx.tx, workspaceId))) {
     if (await unsettledTextingFee(ctx.tx, workspaceId, 'registration'))
       throw HfosError.rule(
         'texting_fee_due',
@@ -236,7 +306,7 @@ async function startAppeal(
         'A texting fee is still waiting to be paid. Pay it in Settings → Texting & calls first, then ask for the hand check.',
       );
     const line = TEXTING_FEES.brand_appeal;
-    const [made] = await ctx.tx
+    const [row] = await ctx.tx
       .insert(textingFees)
       .values({
         workspaceId,
@@ -246,8 +316,9 @@ async function startAppeal(
         requestedBy: automatic ? null : userIdOf(ctx.actor),
       })
       .returning({ id: textingFees.id });
-    if (!made) throw HfosError.forbidden();
-    fee = { id: made.id, amountCents: line.cents };
+    if (!row) throw HfosError.forbidden();
+    fee = { id: row.id, amountCents: line.cents };
+    made = true;
   }
 
   const words = appealTicketText({
@@ -271,7 +342,7 @@ async function startAppeal(
       'That business isn’t there, or you’re no longer in it, so nothing was sent. Pick a business from your list and try again.',
     );
   const ticketNumber = Number(opened.ticket_number);
-  if (fee)
+  if (fee && made)
     await ctx.emit({
       type: 'texting_fee.due',
       entityType: 'texting_fee',
@@ -297,7 +368,7 @@ async function startAppeal(
 
 export const registrationAppealRequest = defineCommand({
   name: 'registration.appeal.request',
-  description: `Ask Twilio to check the business’s IRS letter by hand, when the carriers turned its texting brand down over its legal name or EIN and the name and EIN match the letter: the EIN is too new for their databases. Costs ${money(BRAND_APPEAL_CENTS)} (a texting fee, paid before HandsFreeOS sends it to Twilio; Twilio keeps it even if it says no) and takes ${BRAND_APPEAL_TAKES}. Opens a support ticket; owners and admins are emailed when Twilio answers.`,
+  description: `Ask Twilio to check the business’s IRS letter by hand, when the carriers turned its texting brand down over its legal name or EIN and the name and EIN match the letter: the EIN is too new for their databases. Costs ${money(BRAND_APPEAL_CENTS)} (a texting fee, paid before HandsFreeOS sends it to Twilio, or already paid when a new EIN's registration included it; Twilio keeps it even if it says no) and takes ${BRAND_APPEAL_TAKES}. Opens a support ticket; owners and admins are emailed when Twilio answers.`,
   risk: 2,
   input: RegistrationAppealRequestInput,
   output: RegistrationAppealRequestOutput,
@@ -324,6 +395,33 @@ export const registrationAppealRequest = defineCommand({
   },
 });
 
+/** The brand approved while its appeal was open: the appeal is done, and the profile steps it stands on count. */
+async function closeApprovedAppeal(ctx: CommandContext, workspaceId: string, appealId: string) {
+  await ctx.tx
+    .update(registrationAppeals)
+    .set({ status: 'approved', decidedAt: new Date() })
+    .where(eq(registrationAppeals.id, appealId));
+  // Twilio's hand check approves the brand; the customer profile and trust product it was built on may still read
+  // as turned down from the first check, and the campaign builds on the brand alone.
+  await ctx.tx
+    .update(telephonyRegistrations)
+    .set({ status: 'approved', approvedAt: new Date(), rejectionReason: null })
+    .where(
+      and(
+        eq(telephonyRegistrations.workspaceId, workspaceId),
+        inArray(telephonyRegistrations.kind, ['a2p_customer_profile', 'a2p_trust_product']),
+        eq(telephonyRegistrations.status, 'rejected'),
+      ),
+    );
+  await ctx.emit({
+    type: 'registration_appeal.approved',
+    entityType: 'registration_appeal',
+    entityId: appealId,
+    payload: { appealId },
+    after: { status: 'approved' },
+  });
+}
+
 /**
  * After the carriers' answer on a brand (`registration.update_status`): a brand turned down over its EIN, with the IRS
  * letter already there and the EIN new, opens its appeal on its own (the business picked "Send now with your IRS
@@ -339,39 +437,24 @@ export async function afterBrandAnswer(
   const workspaceId = ctx.scope.workspaceId!;
   const open = await openAppeal(ctx, workspaceId);
   if (status === 'approved') {
-    if (!open || open.registrationId !== brand.id) return;
-    await ctx.tx
-      .update(registrationAppeals)
-      .set({ status: 'approved', decidedAt: new Date() })
-      .where(eq(registrationAppeals.id, open.id));
-    // Twilio's hand check approves the brand; the customer profile and trust product it was built on may still read
-    // as turned down from the first check, and the campaign builds on the brand alone.
-    await ctx.tx
-      .update(telephonyRegistrations)
-      .set({ status: 'approved', approvedAt: new Date(), rejectionReason: null })
-      .where(
-        and(
-          eq(telephonyRegistrations.workspaceId, workspaceId),
-          inArray(telephonyRegistrations.kind, ['a2p_customer_profile', 'a2p_trust_product']),
-          eq(telephonyRegistrations.status, 'rejected'),
-        ),
-      );
-    await ctx.emit({
-      type: 'registration_appeal.approved',
-      entityType: 'registration_appeal',
-      entityId: open.id,
-      payload: { appealId: open.id },
-      after: { status: 'approved' },
-    });
+    if (open && open.registrationId === brand.id)
+      await closeApprovedAppeal(ctx, workspaceId, open.id);
+    // A new EIN's hand check, paid up front and not taken to Twilio, goes onto the balance.
+    await settleUnusedAppeal(ctx, workspaceId);
     return;
   }
   if (status !== 'rejected' || open || !taxIdRejection(rejectionReason)) return;
   const letter = await letterFor(ctx, workspaceId);
   const reading = letter ? readingOf(letter.reading) : null;
-  const sent = (brand.submission ?? {}) as { einIssuedOn?: string | null; irsLetterId?: string };
+  const sent = (brand.submission ?? {}) as {
+    einIssuedOn?: string | null;
+    irsLetterId?: string;
+    einOld?: boolean;
+  };
   // Only for the letter the registration was sent with, and a new EIN: an older one turned down is looked at first.
   if (!letter || !reading || !letter.uploadedBy || sent.irsLetterId !== letter.id) return;
-  if (!einIsNew({ einIssuedOn: sent.einIssuedOn ?? null, irsLetter: reading })) return;
+  if (!einIsNew({ einIssuedOn: sent.einIssuedOn ?? null, irsLetter: reading, einOld: sent.einOld }))
+    return;
   if (appealRefusal({ ...brand, status: 'rejected', rejectionReason }, reading)) return;
   try {
     await startAppeal(

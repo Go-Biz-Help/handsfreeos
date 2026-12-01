@@ -9090,6 +9090,9 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "einOld": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -9580,6 +9583,9 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "einOld": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -9967,7 +9973,7 @@
     "/v1/commands/registration.appeal.request": {
       "post": {
         "operationId": "command_registration_appeal_request",
-        "summary": "Ask Twilio to check the business’s IRS letter by hand, when the carriers turned its texting brand down over its legal name or EIN and the name and EIN match the letter: the EIN is too new for their databases. Costs $10 (a texting fee, paid before HandsFreeOS sends it to Twilio; Twilio keeps it even if it says no) and takes 5 to 7 business days. Opens a support ticket; owners and admins are emailed when Twilio answers.",
+        "summary": "Ask Twilio to check the business’s IRS letter by hand, when the carriers turned its texting brand down over its legal name or EIN and the name and EIN match the letter: the EIN is too new for their databases. Costs $10 (a texting fee, paid before HandsFreeOS sends it to Twilio, or already paid when a new EIN's registration included it; Twilio keeps it even if it says no) and takes 5 to 7 business days. Opens a support ticket; owners and admins are emailed when Twilio answers.",
         "tags": [
           "commands"
         ],
@@ -168387,6 +168393,12 @@
                                 },
                                 "brandLowVolume": {
                                   "type": "boolean"
+                                },
+                                "brandApproved": {
+                                  "type": "boolean"
+                                },
+                                "appealPaid": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -168395,7 +168407,9 @@
                                 "vettingPaid",
                                 "campaignCovered",
                                 "ours",
-                                "brandLowVolume"
+                                "brandLowVolume",
+                                "brandApproved",
+                                "appealPaid"
                               ],
                               "additionalProperties": false
                             },
@@ -169933,7 +169947,7 @@
     "/v1/queries/registration.appeal.get": {
       "post": {
         "operationId": "query_registration_appeal_get",
-        "summary": "Where the business’s ask for Twilio to check its IRS letter by hand stands (a texting brand turned down over a new EIN): waiting for its fee and HandsFreeOS, sent to Twilio, approved, or turned down with Twilio’s answer. Null when it never asked.",
+        "summary": "Where the business’s ask for Twilio to check its IRS letter by hand stands (a texting brand turned down over a new EIN): waiting for its fee and HandsFreeOS, sent to Twilio, approved, or turned down with Twilio’s answer. Null when it never asked. `prepaid` says its $10 is paid already, with a new EIN’s registration.",
         "tags": [
           "queries"
         ],
@@ -170057,10 +170071,14 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "prepaid": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "appeal"
+                    "appeal",
+                    "prepaid"
                   ],
                   "additionalProperties": false
                 }

@@ -421,6 +421,11 @@ export const BusinessProfile = z
       .optional(),
     /** The IRS letter the AI read (`registration.letter.get`), when the business added one. */
     irsLetterId: uuid.nullable().optional(),
+    /**
+     * The business ticked that its EIN is more than 90 days old, not knowing the date (the owner, 1 Dec 2026): it
+     * stands in for `einIssuedOn`. A letter's own date still wins.
+     */
+    einOld: z.boolean().optional(),
   })
   .refine((b) => b.businessType === 'sole_proprietor' || !!b.ein, {
     path: ['ein'],
@@ -629,7 +634,11 @@ export const RegistrationAppealOut = z.object({
   feeDue: z.boolean(),
 });
 export const RegistrationAppealGetInput = z.object({ workspaceId: uuid });
-export const RegistrationAppealGetOutput = z.object({ appeal: RegistrationAppealOut.nullable() });
+export const RegistrationAppealGetOutput = z.object({
+  appeal: RegistrationAppealOut.nullable(),
+  /** Twilio's hand check is paid already (with a new EIN's registration), so asking for it costs nothing more. */
+  prepaid: z.boolean(),
+});
 
 export const RegistrationAppealRequestInput = z.object({
   workspaceId: uuid,

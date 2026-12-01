@@ -1035,7 +1035,13 @@ export const assistantTools = [
         .regex(/^\d{4}-\d{2}-\d{2}$/)
         .optional()
         .describe(
-          `The date printed at the top of the IRS letter that gave the EIN (CP 575 or 147C), as YYYY-MM-DD. Needed before it can go unless they add the letter itself on the screen. An EIN under ${NEW_EIN_DAYS} days old isn’t in the carriers’ records yet: the screen then offers sending now with the letter (Twilio’s $10 hand check is near certain) or waiting until it’s ${NEW_EIN_DAYS} days old`,
+          `The date printed at the top of the IRS letter that gave the EIN (CP 575 or 147C), as YYYY-MM-DD. Needed before it can go unless they add the letter itself on the screen. An EIN under ${NEW_EIN_DAYS} days old isn’t in the carriers’ records yet: the screen then offers sending now with the letter (Twilio’s $10 hand check, paid up front and back on their balance if not needed) or waiting until it’s ${NEW_EIN_DAYS} days old. Don’t know the date but sure it’s older? Use einOld instead`,
+        ),
+      einOld: z
+        .boolean()
+        .optional()
+        .describe(
+          `True when they don’t know the date on the IRS letter but are sure the EIN is more than ${NEW_EIN_DAYS} days old: it stands in for einIssuedOn. Only on their word, never guessed`,
         ),
       website: z.url().max(200).optional(),
       line1: text(200)

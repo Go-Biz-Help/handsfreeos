@@ -1,6 +1,6 @@
 /** Server-side messaging helpers shared by the commands and queries (numbers, readiness, conversations, jobs). */
 import { and, asc, desc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
-import { sql, type Tx } from '@hfos/db/client';
+import { rows, sql, type Tx } from '@hfos/db/client';
 import {
   conversations,
   numberImports,
@@ -18,6 +18,7 @@ import { HfosError } from '../errors';
 import type { CommandContext } from '../kernel/types';
 import { numberTypeOf } from './number-import';
 import { brandWentLowVolume } from '../money/texting-fees';
+import { unusedAppealCreditKey } from '../money/usage-keys';
 import {
   storedTelephonySettings,
   type TelephonySettings,
@@ -660,6 +661,44 @@ export async function unsettledTextingFee(
 }
 
 /**
+ * Twilio's hand check of a new EIN, paid for (or waiting to be) and not used (the owner, 30 Nov 2026): a registration
+ * fee with a `brand_appeal` line that no appeal took to Twilio and none is waiting on, and that wasn't put back on the
+ * balance. An appeal the carriers made needless before staff sent it, or one put aside, leaves it unused. Oldest first.
+ */
+export async function unusedAppealFees(tx: Tx, workspaceId: string) {
+  const fees = await rows<{ id: string; status: string; cents: number; only_appeal: boolean }>(
+    tx,
+    sql`select f.id, f.status::text as status,
+          (select coalesce(sum((l ->> 'cents')::int), 0) from jsonb_array_elements(f.lines) l
+            where l ->> 'key' = 'brand_appeal')::int as cents,
+          not exists (select 1 from jsonb_array_elements(f.lines) l where l ->> 'key' <> 'brand_appeal') as only_appeal
+        from app.texting_fees f
+        where f.workspace_id = ${workspaceId}
+          and f.purpose = 'registration'
+          and f.status <> 'cancelled'
+          and f.lines @> '[{"key": "brand_appeal"}]'::jsonb
+          and not exists (
+            select 1 from app.registration_appeals a
+            where a.fee_id = f.id and (a.sent_at is not null or a.status in ('waiting', 'sent', 'turned_down')))
+        order by f.created_at`,
+  );
+  if (!fees.length) return [];
+  const credited = await rows<{ key: string }>(
+    tx,
+    sql`select idempotency_key as key from app.usage_ledger
+        where workspace_id = ${workspaceId}
+          and idempotency_key in (${sql.join(
+            fees.map((f) => sql`${unusedAppealCreditKey(f.id)}`),
+            sql`, `,
+          )})`,
+  );
+  const done = new Set(credited.map((c) => c.key));
+  return fees
+    .filter((f) => !done.has(unusedAppealCreditKey(f.id)))
+    .map((f) => ({ id: f.id, status: f.status, cents: f.cents, onlyAppeal: f.only_appeal }));
+}
+
+/**
  * What the business has already sent or paid for (0105), which decides what sending its local registration costs
  * now (core's textingFeeLines). The brand counts as behind it once it reached the carriers or its fee was paid; the
  * campaign's review is covered unless the campaign is new, was turned down (it goes again), or an unpaid fee
@@ -692,6 +731,10 @@ export async function textingFeesPaidFor(tx: Tx, workspaceId: string) {
       campaign.status !== 'rejected' &&
       campaign.status !== 'failed' &&
       !unpaid?.lines.some((l) => l.key === 'campaign_vetting'),
+    brandApproved: brand?.status === 'approved',
+    appealPaid: (await unusedAppealFees(tx, workspaceId)).some(
+      (f) => f.status === 'paid' || f.status === 'waived',
+    ),
   };
 }
 

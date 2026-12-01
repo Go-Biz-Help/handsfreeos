@@ -10,8 +10,8 @@
  *   support checks the letter by hand: $10, 5 to 7 business days, filed by HandsFreeOS staff from the ticket this
  *   opens. Or the business waits until the EIN is 90 days old and sends it again for free.
  *
- * With the letter already sent alongside a new EIN, the ask opens on its own when the brand fails; this then only
- * says where it stands.
+ * With the letter already sent alongside a new EIN, the ask opens on its own when the brand fails, with the $10 paid
+ * up front with the registration (back on the balance if it isn't needed); this then only says where it stands.
  */
 import {
   BRAND_APPEAL_CENTS,
@@ -99,6 +99,8 @@ export function TaxIdFix({
   const router = useRouter();
   const [letter, setLetter] = useState<IrsLetter | null>(null);
   const [appeal, setAppeal] = useState<Appeal | null>(null);
+  // Its $10 was paid with a new EIN's registration, so asking costs nothing more.
+  const [prepaid, setPrepaid] = useState(false);
   const [asking, setAsking] = useState(false);
   const [resending, setResending] = useState(false);
   const load = useCallback(async () => {
@@ -107,7 +109,11 @@ export function TaxIdFix({
       apiBrowser().POST('/v1/queries/registration.appeal.get', { body: { workspaceId } }),
     ]);
     if (l.status === 'fulfilled') setLetter(unwrap(l.value).letter);
-    if (a.status === 'fulfilled') setAppeal(unwrap(a.value).appeal);
+    if (a.status === 'fulfilled') {
+      const got = unwrap(a.value);
+      setAppeal(got.appeal);
+      setPrepaid(got.prepaid);
+    }
   }, [workspaceId]);
   useEffect(() => {
     void load();
@@ -153,7 +159,11 @@ export function TaxIdFix({
           body: { workspaceId, letterId: letter.letterId },
         }),
       );
-      toast.success('Asked. Pay the fee above and we send it to Twilio.');
+      toast.success(
+        prepaid
+          ? 'Asked. It’s paid already, so we send it to Twilio straight away.'
+          : 'Asked. Pay the fee above and we send it to Twilio.',
+      );
       await load();
       router.refresh();
     } catch (e) {
@@ -235,9 +245,9 @@ export function TaxIdFix({
                 <div className="rounded-control border border-border p-3">
                   <p className="text-[13px] font-medium">Ask Twilio to check it by hand</p>
                   <p className="mt-1 text-[13px] text-text-2">
-                    We send your letter to Twilio. It costs {money(BRAND_APPEAL_CENTS)} and takes{' '}
-                    {BRAND_APPEAL_TAKES}, then your registration goes on by itself. Twilio keeps the{' '}
-                    {money(BRAND_APPEAL_CENTS)} even if it says no.
+                    {prepaid
+                      ? `We send your letter to Twilio. You paid the ${money(BRAND_APPEAL_CENTS)} with your registration, so there’s nothing more to pay. It takes ${BRAND_APPEAL_TAKES}, then your registration goes on by itself.`
+                      : `We send your letter to Twilio. It costs ${money(BRAND_APPEAL_CENTS)} and takes ${BRAND_APPEAL_TAKES}, then your registration goes on by itself. Twilio keeps the ${money(BRAND_APPEAL_CENTS)} even if it says no.`}
                   </p>
                   <Button
                     size="sm"
@@ -246,7 +256,7 @@ export function TaxIdFix({
                     onClick={() => void ask()}
                     data-testid="ask-appeal"
                   >
-                    Ask Twilio ({money(BRAND_APPEAL_CENTS)})
+                    {prepaid ? 'Ask Twilio (paid)' : `Ask Twilio (${money(BRAND_APPEAL_CENTS)})`}
                   </Button>
                 </div>
                 <div className="rounded-control border border-border p-3">
