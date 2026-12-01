@@ -43,6 +43,7 @@ Read the doc for the area you're changing before writing code. Most have a secti
 | The Social Outreach add-on                   | `docs/outreach.md`, then `apps/extension/README.md` for the browser extension it works with                       |
 | Outreach's schedule, held by the app         | `HANDSFREEOS_OUTREACH_PLAN_IN_APP_IMPLEMENTATION_PLAN.md`, then decision 195 in `docs/outreach.md`                |
 | The Contractor Operations add-on             | `docs/contractor.md`, then `HANDSFREEOS_CONTRACTOR_OPERATIONS_IMPLEMENTATION_PLAN.md`                             |
+| The Design Studio add-on                     | `docs/designstudio.md`, then `HANDSFREEOS_DESIGN_STUDIO_IMPLEMENTATION_PLAN.md`                                   |
 | Partners: finding them, commissions, payouts | `HANDSFREEOS_PARTNERS_IMPLEMENTATION_PLAN.md`, then decision 81 in `docs/outreach.md`                             |
 | Affiliates: people who sell HandsFreeOS      | `HANDSFREEOS_AFFILIATES_IMPLEMENTATION_PLAN.md`, then `apps/site/AGENTS.md` for the website's `?ref=` links       |
 | The browser extension                        | `apps/extension/README.md`                                                                                        |

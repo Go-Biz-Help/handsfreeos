@@ -1,0 +1,119 @@
+/**
+ * What Design Studio's commands and queries share (docs/designstudio.md): its kind of record here, loading a design,
+ * and a design as its pages list one. Server-only.
+ */
+import { rows, sql } from '@hfos/db/client';
+import { HfosError } from '../../../errors';
+import type { CommandContext, QueryContext } from '../../../kernel/types';
+import { DESIGN_LIMITS, picturesIn, type DesignDoc } from '../doc';
+import type { DesignRow } from '../schemas';
+import { groupOf, sizeWords, type DesignUnit } from '../sizes';
+import { DESIGN_REFUSALS } from '../words';
+
+export type Ctx = CommandContext | QueryContext;
+
+export const inWorkspace = (i: { workspaceId: string }) => ({
+  kind: 'workspace' as const,
+  workspaceId: i.workspaceId,
+});
+
+/** Where a design opens, under the business's address. */
+export const designPath = (designId: string) => `a/design/${designId}`;
+
+/** The add-on's kind of record here: a design. Refused while the worker is still making it. */
+export async function kindId(ctx: Ctx): Promise<string> {
+  const [k] = await rows<{ id: string }>(
+    ctx.tx,
+    sql`select id from app.custom_record_types
+        where workspace_id = ${ctx.scope.workspaceId!} and addon_id = 'design' and key = 'design_design'`,
+  );
+  if (!k) throw HfosError.rule('design_setting_up', 409, DESIGN_REFUSALS.settingUp);
+  return k.id;
+}
+
+/** A design as the database answers one. */
+export type DesignSqlRow = {
+  id: string;
+  name: string;
+  template: boolean;
+  size_key: string | null;
+  unit: DesignUnit;
+  width: number;
+  height: number;
+  revision: number;
+  preview_revision: number | null;
+  updated_at: string;
+  edited_by: string | null;
+};
+
+/** The columns every read of a design shares; `d` is its row, `r` its record, `u` whoever changed it last. */
+export const DESIGN_COLUMNS = sql`d.record_id as id, r.name, d.template, d.size_key, d.unit,
+  d.width::float8 as width, d.height::float8 as height, d.revision,
+  case when d.preview is null then null else d.preview_revision end as preview_revision,
+  d.updated_at::text as updated_at,
+  coalesce(nullif(btrim(u.full_name), ''), u.email::text) as edited_by`;
+
+export const DESIGN_JOINS = sql`addon_design.designs d
+  join app.custom_records r on r.id = d.record_id
+  left join app.users u on u.id = d.edited_by`;
+
+export const rowOut = (d: DesignSqlRow): DesignRow => {
+  const size = { sizeKey: d.size_key, unit: d.unit, width: d.width, height: d.height };
+  return {
+    id: d.id,
+    name: d.name,
+    template: d.template,
+    ...size,
+    group: groupOf(size),
+    size: sizeWords(size),
+    revision: d.revision,
+    previewRevision: d.preview_revision,
+    updatedAt: new Date(d.updated_at).toISOString(),
+    editedBy: d.edited_by,
+  };
+};
+
+/** A design with its drawing, as its commands need it. */
+export type Design = DesignSqlRow & {
+  doc: DesignDoc;
+  edited_by_id: string | null;
+};
+
+/** Loads a design of this business, locked for the change when asked; refused as gone when it isn't here. */
+export async function loadDesign(
+  ctx: Ctx,
+  designId: string,
+  opts: { readonly lock?: boolean } = {},
+): Promise<Design> {
+  const lock = opts.lock ? sql` for update of d` : sql``;
+  const [d] = await rows<Design>(
+    ctx.tx,
+    sql`select ${DESIGN_COLUMNS}, d.doc, d.edited_by as edited_by_id
+        from ${DESIGN_JOINS}
+        where d.record_id = ${designId} and d.workspace_id = ${ctx.scope.workspaceId!}
+          and r.archived_at is null${lock}`,
+  );
+  if (!d) throw HfosError.notFound(DESIGN_REFUSALS.gone);
+  return d;
+}
+
+/** How big a drawing is as it's kept, in bytes. */
+export const docBytes = (doc: DesignDoc): number =>
+  new TextEncoder().encode(JSON.stringify(doc)).length;
+
+/**
+ * Refuses a drawing that can't be kept: one too big to save in one go, or one holding a picture that isn't this
+ * business's own (every picture's place starts with the business it belongs to).
+ */
+export function checkDoc(ctx: Ctx, doc: DesignDoc): void {
+  if (docBytes(doc) > DESIGN_LIMITS.docBytes)
+    throw HfosError.rule('design_too_big', 413, DESIGN_REFUSALS.tooBig);
+  const mine = `${ctx.scope.workspaceId!}/`;
+  for (const p of picturesIn(doc))
+    if (!p.path.startsWith(mine))
+      throw HfosError.rule(
+        'design_picture_not_yours',
+        400,
+        DESIGN_REFUSALS.notYourPicture(p.from === 'logo' ? 'logo' : 'picture'),
+      );
+}
