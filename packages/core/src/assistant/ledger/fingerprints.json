@@ -233,7 +233,7 @@
   "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/calls.tsx": "fd1d6f21d15a",
   "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/delete-account.tsx": "54f26bd0b071",
   "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "1bc740e47407",
-  "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx": "5613331016ea",
+  "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx": "62a4c2c43fb1",
   "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/main-offer-lists.tsx": "a5c730bf1ad7",
   "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/main-offer-part.tsx": "cfbf7ceaba83",
   "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/main-offer.tsx": "3dfbcbbe2aaf",

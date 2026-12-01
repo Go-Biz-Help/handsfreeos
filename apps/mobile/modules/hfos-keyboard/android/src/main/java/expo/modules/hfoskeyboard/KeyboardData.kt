@@ -16,7 +16,9 @@ const val KEYBOARD_DATA_VERSION = 1
 /** modules/hfos-shared's preferences file, and the keys in it. */
 private const val SHARED_PREFERENCES = "hfos_shared"
 private const val DATA_KEY = "keyboard"
-/** The keyboard's own: the business picked on it, and which business the app had open when it was picked. */
+/** The person's choices on the app's Phone keyboard screen: core's `KeyboardPrefs`, written by the app. */
+private const val PREFS_KEY = "keyboard-prefs"
+/** The keyboard's own: the business it's on, which stays until the person picks another on the keyboard. */
 private const val PICK_KEY = "keyboard-pick"
 /** The keyboard's own: the button along the bottom last used (templates, calendars, forms, links), to open on it. */
 private const val TAB_KEY = "keyboard-tab"
@@ -56,6 +58,9 @@ class KbWords(private val json: JSONObject?) {
   fun get(key: String, fallback: String): String = json?.str(key) ?: fallback
   fun kind(kind: String, fallback: String): String = json?.optJSONObject("kinds")?.str(kind) ?: fallback
 }
+
+/** Where the keyboard opens, and whether its keys click and buzz. The defaults are core's KEYBOARD_PREFS_DEFAULT. */
+data class KbPrefs(val opensOnLetters: Boolean = false, val sounds: Boolean = false, val buzz: Boolean = true)
 
 sealed class KbLoad {
   /** Nothing yet: nobody has signed in to the app on this phone, or they signed out. */
@@ -129,20 +134,40 @@ object KeyboardStore {
     return KbLink(o.str("kind") ?: "", o.str("name") ?: url, o.str("detail") ?: "", url)
   }
 
-  /**
-   * The business to show: the one picked on the keyboard, while the app still has open the business it had when
-   * that was picked; otherwise the one the app has open now.
-   */
-  fun businessToShow(context: Context, data: KbLoad.Ready): KbBusiness? {
-    val pick = prefs(context).getString(PICK_KEY, null)?.split("|")
-    val picked = if (pick != null && pick.size == 2 && pick[1] == (data.current ?: "")) pick[0] else null
-    return data.businesses.firstOrNull { it.id == picked }
-      ?: data.businesses.firstOrNull { it.id == data.current }
-      ?: data.businesses.firstOrNull()
+  /** The person's choices, or the defaults for any the app hasn't saved. */
+  fun choices(context: Context): KbPrefs {
+    val raw = prefs(context).getString(PREFS_KEY, null) ?: return KbPrefs()
+    return try {
+      val saved = JSONObject(raw)
+      KbPrefs(
+        opensOnLetters = saved.str("opensOn") == "letters",
+        sounds = saved.optBoolean("sounds", false),
+        buzz = saved.optBoolean("buzz", true),
+      )
+    } catch (e: Exception) {
+      KbPrefs()
+    }
   }
 
-  fun pick(context: Context, data: KbLoad.Ready, businessId: String) {
-    prefs(context).edit().putString(PICK_KEY, "$businessId|${data.current ?: ""}").apply()
+  /**
+   * The business to show: the keyboard's own, which stays put until the person picks another on the keyboard (the
+   * owner's pick, 1 December 2026), wherever the app goes. The first time, and when that business is no longer on
+   * this phone, it's the one the app has open, and the keyboard stays on that.
+   */
+  fun businessToShow(context: Context, data: KbLoad.Ready): KbBusiness? {
+    val saved = prefs(context).getString(PICK_KEY, null)
+    // 1.0.1 saved "<business>|<the app's business then>", and the pick lasted only while the app stayed there.
+    val old = saved?.split("|")?.takeIf { it.size == 2 }
+    val picked = if (old != null) old[0].takeIf { old[1] == (data.current ?: "") } else saved
+    val shown = data.businesses.firstOrNull { it.id == picked }
+      ?: data.businesses.firstOrNull { it.id == data.current }
+      ?: data.businesses.firstOrNull()
+    if (shown != null && shown.id != saved) pick(context, shown.id)
+    return shown
+  }
+
+  fun pick(context: Context, businessId: String) {
+    prefs(context).edit().putString(PICK_KEY, businessId).apply()
   }
 
   fun tab(context: Context): String? = prefs(context).getString(TAB_KEY, null)

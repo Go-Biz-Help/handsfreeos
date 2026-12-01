@@ -148,6 +148,19 @@ private struct TopBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(words?.search ?? OwnWords.search)
+        // Paste, while there are words copied: it types them where the cursor is.
+        if model.canPaste {
+          Button(action: { model.paste() }) {
+            Image(systemName: "doc.on.clipboard")
+              .font(.system(size: 19, weight: .regular))
+              .foregroundColor(.white)
+              .frame(width: 36)
+              .frame(maxHeight: .infinity)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(words?.paste ?? OwnWords.paste)
+        }
         Button(action: {
           if model.mode == .keys { model.showContent() } else { model.showKeys() }
         }) {
@@ -688,12 +701,15 @@ private struct Keys: View {
               systemImage: model.shift == .lock ? "capslock.fill" : (model.shift == .once ? "shift.fill" : "shift"),
               label: "Shift", special: true, palette: palette, tint: model.shift == .off ? nil : palette.accent
             ) { model.tapShift() }
+            .onTouchDown { model.keyDown(.modifier) }
             .frame(width: unit * 1.5)
           case .numbers:
             KeyCap(text: "#+=", special: true, palette: palette) { model.switchLayer(.symbols) }
+              .onTouchDown { model.keyDown(.modifier) }
               .frame(width: unit * 1.5)
           case .symbols:
             KeyCap(text: "123", special: true, palette: palette) { model.switchLayer(.numbers) }
+              .onTouchDown { model.keyDown(.modifier) }
               .frame(width: unit * 1.5)
           }
           Spacer(minLength: 0)
@@ -703,29 +719,32 @@ private struct Keys: View {
             systemImage: "delete.left", label: "Delete", special: true, palette: palette,
             onDown: { model.startDelete() }
           ) { model.stopDelete() }
+          .onTouchDown { model.keyDown(.delete) }
           .frame(width: unit * 1.5)
         }
         // Row 4: letters or numbers, the next keyboard, space, return.
         HStack(spacing: 0) {
           if model.layer == .letters {
             KeyCap(text: "123", special: true, palette: palette) { model.switchLayer(.numbers) }
+              .onTouchDown { model.keyDown(.modifier) }
               .frame(width: unit * 1.5)
           } else {
             KeyCap(text: model.words?.letters ?? OwnWords.letters, special: true, palette: palette) {
               model.switchLayer(.letters)
             }
+            .onTouchDown { model.keyDown(.modifier) }
             .frame(width: unit * 1.5)
           }
           if model.showsGlobe {
             GlobeKey(palette: palette, model: model, plain: false)
               .frame(width: unit * 1.2)
           }
-          KeyCap(text: OwnWords.space, special: false, palette: palette, small: true) { model.type(" ") }
-            .accessibilityLabel("space")
+          SpaceKey(model: model, palette: palette)
           KeyCap(
             text: model.enterLabel, special: true, palette: palette, small: true,
             tint: model.asking != nil ? palette.accent : nil
           ) { model.enter() }
+          .onTouchDown { model.keyDown(.modifier) }
           .frame(width: unit * 2.3)
         }
       }
@@ -738,12 +757,14 @@ private struct Keys: View {
   private func character(_ c: String, width: CGFloat) -> some View {
     let shown = model.layer == .letters && model.shift != .off ? c.uppercased() : c
     return KeyCap(text: shown, special: false, palette: palette) { model.type(c) }
+      .onTouchDown { model.keyDown(.input) }
       .frame(width: width, height: rowHeight)
   }
 }
 
 /// A key: its face inset in a cell that takes the touches around it too. Types when the finger lifts; `onDown`
 /// is for delete, which starts on the touch and repeats while held. A `tint` on a text key fills its face (the Add key).
+/// `onTouchDown` is the buzz and the click, which come as the finger lands, as on the phone's own keyboard.
 private struct KeyCap: View {
   var text: String? = nil
   var systemImage: String? = nil
@@ -753,9 +774,16 @@ private struct KeyCap: View {
   var tint: Color? = nil
   var small = false
   var onDown: (() -> Void)? = nil
+  var touchDown: (() -> Void)? = nil
   let onUp: () -> Void
 
   @State private var down = false
+
+  func onTouchDown(_ action: @escaping () -> Void) -> KeyCap {
+    var copy = self
+    copy.touchDown = action
+    return copy
+  }
 
   init(
     text: String, special: Bool, palette: Palette, small: Bool = false, tint: Color? = nil,
@@ -813,6 +841,7 @@ private struct KeyCap: View {
         .onChanged { _ in
           guard !down else { return }
           down = true
+          touchDown?()
           onDown?()
         }
         .onEnded { _ in
@@ -827,6 +856,73 @@ private struct KeyCap: View {
       onDown?()
       onUp()
     }
+  }
+}
+
+/// Space. A tap types one; a slide along it moves the cursor, a character for every few points, as Gboard's does.
+/// Sliding types no space. A first name or a search has no cursor to move, so there it only types.
+private struct SpaceKey: View {
+  @ObservedObject var model: KeyboardModel
+  let palette: Palette
+
+  @State private var down = false
+  @State private var sliding = false
+  /// How many characters this slide has moved the cursor so far, left when negative.
+  @State private var moved = 0
+
+  /// How far before it's a slide and not a tap, and how far for each character.
+  private static let slideStart: CGFloat = 16
+  private static let slideStep: CGFloat = 9
+
+  var body: some View {
+    ZStack {
+      RoundedRectangle(cornerRadius: 6)
+        .fill(down ? palette.keyDown : palette.key)
+        .shadow(color: palette.shadow, radius: 0, x: 0, y: 1)
+        .padding(.horizontal, 3)
+        .padding(.vertical, 5)
+      Text(OwnWords.space)
+        .font(.system(size: 15))
+        .foregroundColor(palette.text2)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .contentShape(Rectangle())
+    .gesture(
+      DragGesture(minimumDistance: 0)
+        .onChanged { value in
+          let first = !down
+          if first {
+            down = true
+            sliding = false
+            moved = 0
+            model.keyDown(.input)
+          }
+          guard model.asking == nil, model.mode != .search else { return }
+          let across = value.translation.width
+          let slides = (!first && sliding) || abs(across) >= Self.slideStart
+          guard slides else { return }
+          sliding = true
+          let before = first ? 0 : moved
+          let wanted = Int(across / Self.slideStep)
+          if wanted != before {
+            model.moveCursor(by: wanted - before)
+            moved = wanted
+          }
+        }
+        .onEnded { _ in
+          // After a slide the cursor is somewhere new: a capital may be wanted there.
+          if sliding { model.fieldChanged() } else { model.type(" ") }
+          down = false
+          sliding = false
+          moved = 0
+        }
+    )
+    .accessibilityElement()
+    .accessibilityLabel("space")
+    .accessibilityAddTraits(.isButton)
+    .accessibilityAction { model.type(" ") }
   }
 }
 

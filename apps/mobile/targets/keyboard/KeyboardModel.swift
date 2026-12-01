@@ -1,3 +1,4 @@
+import AudioToolbox
 import Combine
 import SwiftUI
 import UIKit
@@ -32,6 +33,9 @@ enum OwnWords {
   static let skip = "Skip"
   static let email = "Email"
   static let switchBusiness = "Business"
+  static let paste = "Paste"
+  static let pasteNothing = "Nothing copied yet. Copy some words, then tap Paste."
+  static let pasteBlocked = "The iPhone didn’t allow that paste. Tap Paste again, then Allow Paste."
   static let space = "HandsFreeOS"
 }
 
@@ -79,6 +83,19 @@ final class KeyboardModel: ObservableObject {
   @Published var returnLabel = "return"
   @Published var dark = false
   @Published var landscape = false
+  /// Words are copied, so the bar offers Paste. Only whether there are any: they're read when Paste is tapped.
+  @Published var canPaste = false
+
+  /// What a key sounds like going down: a letter, delete, or a key that types nothing (shift, 123, return).
+  enum KeySound { case input, delete, modifier }
+
+  /// The person's choices on the app's Phone keyboard screen: where it opens, and whether keys click and buzz.
+  private var prefs = KeyboardPrefs()
+  /// iOS lets a keyboard buzz, click and read what was copied only with Full Access.
+  private var fullAccess = false
+  private let tapBuzz = UIImpactFeedbackGenerator(style: .light)
+  private let stepBuzz = UISelectionFeedbackGenerator()
+  private var copiedCheckedAt = Date.distantPast
 
   private weak var controller: UIInputViewController?
   private var lastShiftTap = Date.distantPast
@@ -117,6 +134,8 @@ final class KeyboardModel: ObservableObject {
 
   func open() {
     let hasFullAccess = controller?.hasFullAccess ?? false
+    fullAccess = hasFullAccess
+    prefs = SharedStore.prefs(hasFullAccess: hasFullAccess)
     load = SharedStore.load(hasFullAccess: hasFullAccess)
     if hasFullAccess { SharedStore.markSeen() }
     if case .ready(let data) = load {
@@ -130,14 +149,17 @@ final class KeyboardModel: ObservableObject {
     note = nil
     query = ""
     folder = nil
-    // The templates and links first, like a GIF keyboard. With nothing to show (no Full Access, nobody signed in) it
-    // opens on the letters, so it types straight away; the button at the top right says why the rest is missing.
+    // The templates and links first, like a GIF keyboard, unless the person chose the letters (Settings → Phone
+    // keyboard → Opens on). With nothing to show (no Full Access, nobody signed in) it opens on the letters too, so it
+    // types straight away; the button at the top right says why the rest is missing.
     if data != nil, business != nil {
       tab = startTab()
-      mode = .content
+      mode = prefs.opensOnLetters ? .keys : .content
     } else {
       mode = .keys
     }
+    if fullAccess, prefs.buzz { tapBuzz.prepare() }
+    checkCopied(now: true)
     fieldChanged()
   }
 
@@ -153,7 +175,87 @@ final class KeyboardModel: ObservableObject {
   func fieldChanged() {
     dark = proxy?.keyboardAppearance == .dark || controller?.traitCollection.userInterfaceStyle == .dark
     returnLabel = Self.label(for: proxy?.returnKeyType ?? .default)
+    checkCopied()
     autoCapital()
+  }
+
+  /// Whether words are copied now, for the bar's Paste button. Every key typed lands in `fieldChanged`, so this asks
+  /// the phone at most once a second, and always as the keyboard opens.
+  private func checkCopied(now: Bool = false) {
+    let time = Date()
+    guard now || time.timeIntervalSince(copiedCheckedAt) > 1 else { return }
+    copiedCheckedAt = time
+    let has = fullAccess && UIPasteboard.general.hasStrings
+    if has != canPaste { canPaste = has }
+  }
+
+  // MARK: - What a touch feels and sounds like
+
+  /// A small buzz, while Key buzz is on (Settings → Phone keyboard).
+  private func buzz() {
+    guard fullAccess, prefs.buzz else { return }
+    tapBuzz.impactOccurred()
+    tapBuzz.prepare()
+  }
+
+  /// A key going down: the buzz, and the phone's own click for that key while Key sounds is on. A phone on silent
+  /// stays quiet, because iOS mutes these with the ringer.
+  func keyDown(_ sound: KeySound) {
+    guard fullAccess else { return }
+    buzz()
+    guard prefs.sounds else { return }
+    switch sound {
+    case .input: AudioServicesPlaySystemSound(1104)
+    case .delete: AudioServicesPlaySystemSound(1155)
+    case .modifier: AudioServicesPlaySystemSound(1156)
+    }
+  }
+
+  // MARK: - The cursor, and what was copied
+
+  /// Moves the cursor that many characters, left when negative: sliding along the space bar. iOS counts the move in
+  /// UTF-16 units, so an emoji counts for as many as it's made of, and a step never stops inside one.
+  func moveCursor(by steps: Int) {
+    guard let proxy, steps != 0 else { return }
+    let count = abs(steps)
+    let beside: [Character] =
+      steps < 0
+      ? Array((proxy.documentContextBeforeInput ?? "").suffix(count))
+      : Array((proxy.documentContextAfterInput ?? "").prefix(count))
+    // iOS hands a keyboard only the text near the cursor, and sometimes none at a line's edge: a plain step
+    // crosses it, and does nothing at either end of the text.
+    let units = beside.reduce(0) { $0 + $1.utf16.count } + (count - beside.count)
+    proxy.adjustTextPosition(byCharacterOffset: steps < 0 ? -units : units)
+    if fullAccess, prefs.buzz { stepBuzz.selectionChanged() }
+  }
+
+  /// Types what the person copied last, where the cursor is. It's read on this tap alone (iOS may ask first), and
+  /// never kept.
+  func paste() {
+    guard fullAccess else { return }
+    buzz()
+    guard UIPasteboard.general.hasStrings else {
+      canPaste = false
+      say(words?.pasteNothing ?? OwnWords.pasteNothing)
+      return
+    }
+    guard let copied = UIPasteboard.general.string, !copied.isEmpty else {
+      say(words?.pasteBlocked ?? OwnWords.pasteBlocked)
+      return
+    }
+    proxy?.insertText(copied)
+    autoCapital()
+  }
+
+  /// A line over the keys for a few seconds: what's left to fill in a template, or why nothing was pasted.
+  private func say(_ text: String?) {
+    note = text
+    noteTask?.cancel()
+    guard text != nil else { return }
+    noteTask = Task { @MainActor [weak self] in
+      try? await Task.sleep(nanoseconds: 6_000_000_000)
+      if !Task.isCancelled { self?.note = nil }
+    }
   }
 
   private static func label(for type: UIReturnKeyType) -> String {
@@ -175,26 +277,31 @@ final class KeyboardModel: ObservableObject {
 
   /// The button at the top right: the letters from the templates and links, and back.
   func showKeys() {
+    buzz()
     mode = .keys
     layer = .letters
     autoCapital()
   }
 
   func showContent() {
+    buzz()
     mode = .content
   }
 
   func showTab(_ next: Tab) {
+    buzz()
     tab = next
     mode = .content
     UserDefaults.standard.set(next.rawValue, forKey: Self.tabKey)
   }
 
   func toggleBusinesses() {
+    buzz()
     mode = mode == .businesses ? .content : .businesses
   }
 
   func pickFolder(_ next: String?) {
+    buzz()
     folder = next
   }
 
@@ -236,6 +343,7 @@ final class KeyboardModel: ObservableObject {
   // MARK: - Search
 
   func startSearch() {
+    buzz()
     guard data != nil, business != nil else {
       mode = .content
       return
@@ -435,6 +543,7 @@ final class KeyboardModel: ObservableObject {
   }
 
   func use(_ template: KbTemplate) {
+    buzz()
     leaveSearch()
     if template.asks {
       asking = template
@@ -458,20 +567,14 @@ final class KeyboardModel: ObservableObject {
   private func typeTemplate(_ template: KbTemplate, name: String) {
     proxy?.insertText(template.fill(name))
     layer = .letters
-    note = template.note
-    noteTask?.cancel()
-    if note != nil {
-      noteTask = Task { @MainActor [weak self] in
-        try? await Task.sleep(nanoseconds: 6_000_000_000)
-        if !Task.isCancelled { self?.note = nil }
-      }
-    }
+    say(template.note)
     shift = .off
     autoCapital()
   }
 
   /// A link goes in with a space before it when it follows a word.
   func use(_ link: KbLink) {
+    buzz()
     leaveSearch()
     let before = proxy?.documentContextBeforeInput ?? ""
     let spaced = before.last.map { !$0.isWhitespace } ?? false
@@ -480,8 +583,8 @@ final class KeyboardModel: ObservableObject {
   }
 
   func pick(_ chosen: KbBusiness) {
-    guard let data else { return }
-    SharedStore.pick(chosen.id, in: data)
+    buzz()
+    SharedStore.pick(chosen.id)
     business = chosen
     folder = nil
     mode = .content

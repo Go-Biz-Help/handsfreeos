@@ -14,6 +14,17 @@ The owner's picks, the same day:
   for each kind and a button at the top right to the letters. The owner approved the pictures in
   `/mnt/project-files/phone-keyboard/design/` (drawn by `mock.mjs` there).
 
+The owner's second round, 1 December 2026: "i want all 10 loved features and the rest we mentioned", after the
+research in the Claude Doc "Phone keyboard: research and next plan". It's built in seven parts (under "Not yet"). The
+picks that day:
+
+- **Where it opens:** "Templates and links first" for someone new, with a switch to open on the letters instead.
+- **Its business:** "Stay put until I switch it". The keyboard keeps its own business, wherever the app goes.
+- **Going online (parts 2 and 3):** "Yes, only for search and Ask". It sends only what's typed in its own search or
+  Ask box, with its own sign-in in the phone's keychain.
+- **A search result (part 2):** "Let me pick a detail": a phone, an email, an address, a link.
+- **Ask HandsFreeOS (part 3):** "Also do things, on Confirm cards".
+
 ## What a person does
 
 **Turning it on** is More → Settings → **Phone keyboard**. The screen says whether it's on, gives the steps and has
@@ -24,13 +35,28 @@ the button for them:
   way, because iOS doesn't let an app ask whether one of its keyboards is on.
 - **Android:** **Turn it on** opens the phone's list of keyboards; then **Switch keyboard** shows the phone's picker.
 
+**Your way,** on the same screen, is how the keyboard opens and feels on this phone:
+
+- **Opens on:** **Templates and links** (how it starts) or **Letters**. Either way the other is one tap away, at the
+  top right of the keyboard.
+- **Key sounds:** a click on each key. Off until someone turns it on, and quiet while the phone is on silent.
+- **Key buzz:** a small buzz on each key. On until someone turns it off.
+- On an iPhone, sounds and buzz need Allow Full Access, as iOS requires.
+- The keyboard reads these the next time it opens. They're the phone's, so signing out leaves them.
+
 **Using it,** in any app:
 
 - **It opens on the templates and links**, on the button used last (Templates the first time, or the first one with
-  something in it).
+  something in it), unless **Opens on** says Letters.
 - **The blue bar on top** has a search box and, at the top right, a keyboard button to the letters. On the letters
   that button is the HandsFreeOS mark, back to the templates and links. With more than one business on this phone,
   the business's initials sit at the left; tapping them lists the businesses.
+- **The business stays put.** The keyboard starts on the business the app had open, then keeps it until another is
+  picked from that list, whatever the app opens next.
+- **Paste** is the clipboard button on the bar, there while words are copied. It types what was copied last, where
+  the cursor is. An iPhone may ask first ("Allow Paste").
+- **Sliding along the space bar moves the cursor,** a character every few millimetres, left or right. A slide types no
+  space.
 - **Along the bottom:** **Templates**, **Calendars**, **Forms**, **Links** and delete (held down, it repeats). An
   iPhone without Face ID gets the globe there too; Android always does.
 - **Templates** shows the business's text and email templates as cards, two to a row (three in landscape), most used
@@ -78,8 +104,21 @@ updated, and **Update now**.
   - Android: the app's own `hfos_shared` preferences, which the keyboard reads directly because it runs inside the app
     there.
 - **Several businesses:** the copy holds each business the person opened on this phone, up to 10, the open one first.
-  A business they're no longer in is dropped at the next save. Picking another business on the keyboard lasts while
-  the app still has the same business open; opening another business in the app moves the keyboard to it.
+  A business they're no longer in is dropped at the next save. The keyboard keeps its own business (`keyboard-pick`
+  below): the app's open one the first time, then that one until the person picks another on the keyboard. If it's
+  no longer in the copy, the keyboard moves to the app's open one and stays there. A pick saved by 1.0.1
+  (`"<business>|<the app's business then>"`) is still read by its old rule once, then saved the new way.
+- **The person's choices** (`keyboard-prefs`) are core's `KeyboardPrefs`: `opensOn` (`content` or `letters`), `sounds`
+  and `buzz`. `KEYBOARD_PREFS_DEFAULT` is what both keyboards assume before anything is saved, so the Swift and Kotlin
+  defaults must match it. The app writes them from the settings screen; the keyboards only read them.
+- **The cursor:** the iPhone keyboard moves it with `adjustTextPosition`, counting a whole character (an emoji is
+  several UTF-16 units) from the text iOS shows it near the cursor. The Android one sends the left or right arrow key,
+  which fields already handle a character at a time, and not at an end of the text, where an arrow would leave the
+  field.
+- **Paste:** both keyboards ask the phone only whether words are copied (to show the button), and read them when it's
+  tapped. Nothing copied is kept. On an iPhone that needs Full Access.
+- **Sounds and buzz:** the phone's own key clicks (iOS system sounds 1104, 1155 and 1156; Android's `FX_KEYPRESS_*`)
+  and its own light buzz. Both follow the ringer: silent is silent.
 - **Signing out forgets it** (`watchKeyboardOwner`, started in `src/lib/app-start.ts`), so whoever signs in next starts with
   nothing.
 
@@ -101,7 +140,8 @@ updated, and **Update now**.
 | ----------------------------- | -------------------------------------------------------------------------- | -------------------- |
 | `keyboard`                    | `KeyboardData`, version 1                                                  | the app              |
 | `keyboard-seen`               | `{ at, fullAccess }`, each time the iPhone keyboard opens with Full Access | the iPhone keyboard  |
-| `keyboard-pick` (Android)     | `"<business id>\|<app's open business id>"`                                | the Android keyboard |
+| `keyboard-prefs`              | `KeyboardPrefs`: `{ opensOn, sounds, buzz }`; kept when someone signs out  | the app              |
+| `keyboard-pick` (Android)     | the business the keyboard is on (its id)                                   | the Android keyboard |
 | `hfos.keyboard.pick` (iPhone) | the same, in the keyboard's own `UserDefaults`                             | the iPhone keyboard  |
 | `keyboard-tab` (Android)      | the button last used: `templates`, `calendars`, `forms` or `links`         | the Android keyboard |
 | `hfos.keyboard.tab` (iPhone)  | the same, in the keyboard's own `UserDefaults`                             | the iPhone keyboard  |
@@ -111,14 +151,16 @@ updated, and **Update now**.
 - **Full Access** is what lets an iPhone keyboard read the App Group, so the keyboard asks for it (`RequestsOpenAccess`
   in `targets/keyboard/Info.plist`). iOS then warns that the keyboard could send what you type. The screen says why
   it's safe here, and it's true: the keyboard has no network code, saves nothing typed, and writes only its
-  `keyboard-seen` stamp.
+  `keyboard-seen` stamp. Full Access is also what iOS requires before a keyboard may buzz, click, or read what was
+  copied, which it does only when Paste is tapped.
 - **Android** shows a similar warning when any keyboard is switched on. Same answer.
 - **App Review 4.4.1** for keyboards: it must type letters, have a way to the next keyboard, work without Full Access,
   and not open other apps. All four hold: the letters are always there, the globe appears when iOS asks for one
   (`needsInputModeSwitchKey`), and without Full Access the letters work and the panel explains.
 - **Store privacy answers don't change.** Nothing new leaves the phone: the templates and links already come from
-  HandsFreeOS, and the keyboard sends nothing. Mention the keyboard in the App Review notes for 1.0.1, with the steps
-  to turn it on.
+  HandsFreeOS, and the keyboard sends nothing. Paste types what was copied into the field the person is in, and goes
+  nowhere else. Mention the keyboard in the App Review notes for 1.0.1, with the steps to turn it on. Parts 2 and 3
+  (search and Ask, which go online) will change this section and the answers.
 
 ## Releasing it
 
@@ -135,25 +177,48 @@ It's native code, so it ships in a store build, never an over-the-air update. Wi
 4. **Before App Review,** install the TestFlight build and check, on a real iPhone: the keyboard appears in Settings,
    Full Access turns on, the templates and links show, a first name is asked for, and the globe and delete work.
    On Android, check the same from an internal testing build.
+5. **Part 1 (1 December) was compiled, never tried on a phone,** so check it by hand on both phones too. Sliding
+   along the space bar moves the cursor, past an emoji in one step. Paste appears once something is copied and types
+   it (note whether the iPhone asks "Allow Paste", and how often). Key sounds click once switched on, and stop on
+   silent. Key buzz stops once switched off. Opens on Letters opens on the letters. The business stays after the app
+   opens another.
 
 ## Rules worth knowing before changing anything
 
-- **The owner's picks above are settled.** Ask before changing what it holds, how a first name is asked for, or
-  shipping it apart from the widgets.
+- **The owner's picks above are settled.** Ask before changing what it holds, how a first name is asked for,
+  shipping it apart from the widgets, where it opens for someone new, or whose business it's on.
 - **Core decides; the keyboards draw.** A new kind of link, a new placeholder filled in or a new word goes in core.
   Native code that starts to decide something is code written twice.
 - **Changing the data's shape means `KEYBOARD_DATA_VERSION` + 1.** A keyboard that finds a newer version says
   "Update HandsFreeOS" rather than guessing. Adding an optional field doesn't need it; renaming or removing one does.
 - **Never put a customer's details or a sign-in in the copy.** It sits outside the app's encrypted copy of the
   business, readable by the keyboard. Templates, the business's own details and public links only.
-- **The keyboard never sends anything,** and never keeps what's typed. No network code goes in either target.
+- **The keyboard never sends anything,** and never keeps what's typed or what's copied. No network code goes in either
+  target. The owner agreed on 1 December 2026 to change this for search and Ask alone (parts 2 and 3): until those
+  are built, it stands as written.
+- **A choice the person makes goes in `KeyboardPrefs`, with its default in core.** Both keyboards carry the same
+  default for the time before the app has saved anything; change all three together.
 - **The App Group is shared with the widgets.** Keys are theirs or ours, never both: `keyboard*` here, `widgets*` there.
 - **Keep it small.** The limits (`KEYBOARD_LIMITS`: 200 templates of up to 4,000 characters, 80 links, 10 businesses)
   keep an iPhone keyboard well under its memory limit, which iOS enforces by closing it.
 
 ## Not yet
 
-- Word suggestions and autocorrect, emoji, accents on a long press, and other languages' layouts. The globe switches
-  to the phone's own keyboard for these.
-- Filling in a customer's details. The keyboard doesn't know who the message is to.
+The owner's second round (1 December 2026) is seven parts, one pull request each. Part 1 is built: the Opens on
+switch, the business that stays put, the sliding space bar, Paste, and key sounds and buzz. Still to come:
+
+2. **Going online, and search:** the keyboard's own sign-in in the phone's keychain; searching everything in the
+   business as the app's main search does; tapping a result to pick a detail to type; every business the person is
+   in on the switcher.
+3. **Ask HandsFreeOS:** typed questions and drafts with Insert and Try again, doing things on Confirm cards, "use
+   what I copied", one-tap rewrites (friendlier, shorter, more professional, fix spelling) and translate.
+4. **Template shortcuts** that expand as they're typed, and **emoji** with search.
+5. **Voice for Ask.** An iPhone keyboard gets no microphone, so there it hops to the app and back.
+6. **Word suggestions and autocorrect,** English first.
+7. **Glide typing.**
+
+Not planned:
+
+- Accents on a long press, and other languages' layouts. The globe switches to the phone's own keyboard for these.
+- Filling in a customer's details in a template. The keyboard doesn't know who the message is to.
 - Favourites or a "recent" row. The templates are most used first, so the usual ones are at the top.

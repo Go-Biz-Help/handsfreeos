@@ -1,6 +1,8 @@
 package expo.modules.hfoskeyboard
 
 import android.annotation.SuppressLint
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.PorterDuff
@@ -9,6 +11,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -27,6 +30,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import kotlin.math.abs
 
 /** What the board asks of the keyboard service. */
 interface BoardHost {
@@ -35,6 +39,8 @@ interface BoardHost {
   fun enter()
   /** Up to `count` characters before the cursor. */
   fun before(count: Int): String
+  /** Moves the cursor one character, left or right. False when it's already at that end of the text. */
+  fun moveCursor(left: Boolean): Boolean
   /** Whether the field wants a capital here: the start of a sentence, a name field. */
   fun wantsCapital(): Boolean
   fun nextKeyboard()
@@ -72,6 +78,8 @@ private object Own {
   const val skip = "Skip"
   const val email = "Email"
   const val switchBusiness = "Business"
+  const val paste = "Paste"
+  const val pasteNothing = "Nothing copied yet. Copy some words, then tap Paste."
   const val space = "HandsFreeOS"
 }
 
@@ -143,6 +151,8 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
 
   private var data: KbLoad = KbLoad.Missing
   private var business: KbBusiness? = null
+  /** The person's choices on the app's Phone keyboard screen: where it opens, and whether keys click and buzz. */
+  private var prefs = KbPrefs()
   private var layer = Layer.LETTERS
   private var shift = Shift.OFF
   private var lastShiftTap = 0L
@@ -160,6 +170,14 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
   private val hideNote = Runnable {
     note = null
     drawBody()
+  }
+
+  private val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+  private val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+
+  /** Something was copied (or the copy was cleared) while the keyboard is up: the bar's Paste button follows. */
+  private val copiedChanged = ClipboardManager.OnPrimaryClipChangedListener {
+    if (asking == null && mode != Mode.SEARCH) drawTop()
   }
 
   private val letterKeys = ArrayList<Pair<TextView, Char>>()
@@ -182,7 +200,8 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
 
   // ---------- opening and closing ----------
 
-  fun open(loaded: KbLoad, shown: KbBusiness?) {
+  fun open(loaded: KbLoad, shown: KbBusiness?, choices: KbPrefs) {
+    prefs = choices
     palette = Palette(isDark())
     landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     top.layoutParams = top.layoutParams.apply { height = dp(if (landscape) TOP_LANDSCAPE else TOP) }
@@ -196,22 +215,26 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
     folder = null
     note = null
     handler.removeCallbacks(hideNote)
-    // The templates and links first, like a GIF keyboard. With nothing to show (nobody signed in) it opens on the
-    // letters, so it types straight away; the button at the top right says why the rest is missing.
+    // The templates and links first, like a GIF keyboard, unless the person chose the letters (Settings → Phone
+    // keyboard → Opens on). With nothing to show (nobody signed in) it opens on the letters too, so it types straight
+    // away; the button at the top right says why the rest is missing.
     if (loaded is KbLoad.Ready && shown != null) {
       tab = startTab()
-      mode = Mode.CONTENT
+      mode = if (choices.opensOnLetters) Mode.KEYS else Mode.CONTENT
     } else {
       mode = Mode.KEYS
     }
     shift = if (host.wantsCapital()) Shift.ONCE else Shift.OFF
     root.setBackgroundColor(palette.tray)
+    clipboard?.removePrimaryClipChangedListener(copiedChanged)
+    clipboard?.addPrimaryClipChangedListener(copiedChanged)
     drawTop()
     drawBody()
   }
 
   fun close() {
     stopRepeat()
+    clipboard?.removePrimaryClipChangedListener(copiedChanged)
     handler.removeCallbacks(hideNote)
     asking = null
     name.setLength(0)
@@ -402,7 +425,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
             })
             addView(icon(R.drawable.hfos_kb_chevron, if (on) palette.accent else palette.onBar, 14), LinearLayout.LayoutParams(dp(14), dp(14)))
             setOnClickListener {
-              it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+              buzz(it)
               mode = if (mode == Mode.BUSINESSES) Mode.CONTENT else Mode.BUSINESSES
               redraw()
             }
@@ -426,11 +449,28 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
             ellipsize = TextUtils.TruncateAt.END
           })
           setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            buzz(it)
             startSearch()
           }
         }
         row.addView(field, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        // Paste, while there are words copied: it types them where the cursor is.
+        if (hasCopiedText()) {
+          val paste = FrameLayout(context).apply {
+            contentDescription = word("paste", Own.paste)
+            addView(
+              icon(R.drawable.hfos_kb_paste, palette.onBar, 22),
+              FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER),
+            )
+            setOnClickListener {
+              buzz(it)
+              paste()
+            }
+          }
+          row.addView(paste, LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT).apply {
+            setMargins(dp(4), 0, 0, 0)
+          })
+        }
         // The button at the top right: the letters from the templates and links, and back.
         val toLetters = mode != Mode.KEYS
         val swap = FrameLayout(context).apply {
@@ -442,7 +482,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
           }
           addView(image, FrameLayout.LayoutParams(dp(if (toLetters) 26 else 25), dp(if (toLetters) 26 else 25), Gravity.CENTER))
           setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            buzz(it)
             if (toLetters) showKeys() else showContent()
           }
         }
@@ -451,6 +491,42 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
         })
       }
     }
+  }
+
+  /**
+   * Whether anything that reads as words is copied. This asks only what kind of thing it is: the words themselves
+   * are read when Paste is tapped, and never kept.
+   */
+  private fun hasCopiedText(): Boolean = try {
+    val description = clipboard?.primaryClipDescription
+    description != null && (
+      description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
+        description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)
+      )
+  } catch (e: Exception) {
+    false
+  }
+
+  private fun paste() {
+    val copied = try {
+      clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+    } catch (e: Exception) {
+      null
+    }
+    if (copied.isNullOrEmpty()) {
+      say(word("pasteNothing", Own.pasteNothing))
+      return
+    }
+    host.type(copied)
+    autoCapital()
+  }
+
+  /** A line over the keys for a few seconds: what's left to fill in a template, or why nothing was pasted. */
+  private fun say(text: String?) {
+    note = text
+    handler.removeCallbacks(hideNote)
+    if (text != null) handler.postDelayed(hideNote, 6000)
+    drawBody()
   }
 
   private fun whiteBox() = LinearLayout(context).apply {
@@ -478,7 +554,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
       .apply { setMargins(dp(8), 0, 0, 0) }
     contentDescription = label
     setOnClickListener {
-      it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+      buzz(it)
       press()
     }
   }
@@ -582,7 +658,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
           gravity = Gravity.CENTER
         })
         setOnClickListener {
-          it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+          buzz(it)
           showTab(t)
         }
       }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
@@ -600,7 +676,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
         when (event.actionMasked) {
           MotionEvent.ACTION_DOWN -> {
             face.background = rounded(palette.keyDown, 8f)
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            buzz(view)
             deleteBackward()
             startRepeat { deleteBackward() }
           }
@@ -695,7 +771,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
     contentDescription = label
     isSelected = on
     setOnClickListener {
-      it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+      buzz(it)
       press()
     }
   }
@@ -709,7 +785,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
     minimumHeight = dp(height)
     layoutParams = LinearLayout.LayoutParams(width?.let { dp(it) } ?: ViewGroup.LayoutParams.MATCH_PARENT, dp(height))
     setOnClickListener {
-      it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+      buzz(it)
       press()
     }
   }
@@ -874,7 +950,11 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
       }
       val wide = if (layer == Layer.LETTERS) 1f else 1.4f
       rows[2].forEach { addView(charKey(it), weight(wide)) }
-      addView(specialKey("⌫", repeat = true) { deleteBackward() }.apply { contentDescription = "Delete" }, weight(1.5f))
+      addView(
+        specialKey("⌫", repeat = true, sound = AudioManager.FX_KEYPRESS_DELETE) { deleteBackward() }
+          .apply { contentDescription = "Delete" },
+        weight(1.5f),
+      )
     }, rowParams())
     // Row 4: letters or numbers, the next keyboard, space, return.
     column.addView(row().apply {
@@ -885,7 +965,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
           .apply { contentDescription = "Next keyboard" },
         weight(1.2f),
       )
-      addView(charKey(' ', label = Own.space), weight(5f))
+      addView(spaceKey(), weight(5f))
       addView(enterKey(), weight(2.3f))
     }, rowParams())
     updateCase()
@@ -899,8 +979,8 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
       mode == Mode.SEARCH -> word("done", Own.done)
       else -> host.enterLabel()
     }
-    if (asking == null) return specialKey(label) { enter() }
-    val face = key(label, special = true, repeat = false, onLong = null) { enter() }
+    if (asking == null) return specialKey(label, sound = AudioManager.FX_KEYPRESS_RETURN) { enter() }
+    val face = key(label, special = true, repeat = false, onLong = null, sound = AudioManager.FX_KEYPRESS_RETURN) { enter() }
     face.background = rounded(palette.accent, 7f)
     face.setTextColor(palette.onAccent)
     return wrap(face)
@@ -912,22 +992,90 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
 
   private fun weight(w: Float) = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, w)
 
-  private fun charKey(c: Char, label: String? = null): View {
-    val view = key(label ?: c.toString(), special = false, repeat = false, onLong = null) { typeChar(c) }
-    if (label != null) {
-      view.textSize = 14f
-      view.setTextColor(palette.text2)
-    }
+  private fun charKey(c: Char): View {
+    val view = key(c.toString(), special = false, repeat = false, onLong = null) { typeChar(c) }
     if (c.isLetter()) letterKeys.add(view to c)
     return wrap(view)
+  }
+
+  /**
+   * Space. A tap types one; a slide along it moves the cursor, a character for every few millimetres, as Gboard's
+   * does. Sliding types no space. A first name or a search has no cursor to move, so there it only types.
+   */
+  private fun spaceKey(): View {
+    val face = TextView(context).apply {
+      text = Own.space
+      textSize = 14f
+      gravity = Gravity.CENTER
+      setTextColor(palette.text2)
+      setSingleLine()
+      background = rounded(palette.key, 7f)
+      contentDescription = "Space"
+      // TalkBack's double tap clicks; fingers use the touches below.
+      setOnClickListener { typeChar(' ') }
+    }
+    var startX = 0f
+    var moved = 0
+    var sliding = false
+    face.setOnTouchListener { view, event ->
+      when (event.actionMasked) {
+        MotionEvent.ACTION_DOWN -> {
+          face.background = rounded(palette.keyDown, 7f)
+          keyDown(view, AudioManager.FX_KEYPRESS_SPACEBAR)
+          startX = event.rawX
+          moved = 0
+          sliding = false
+        }
+        MotionEvent.ACTION_MOVE -> if (asking == null && mode != Mode.SEARCH) {
+          val across = event.rawX - startX
+          if (!sliding && abs(across) >= dp(SLIDE_START)) sliding = true
+          if (sliding) {
+            val wanted = (across / dp(SLIDE_STEP)).toInt()
+            while (moved != wanted) {
+              val left = wanted < moved
+              if (host.moveCursor(left)) buzz(view, HapticFeedbackConstants.CLOCK_TICK)
+              moved += if (left) -1 else 1
+            }
+          }
+        }
+        MotionEvent.ACTION_UP -> {
+          face.background = rounded(palette.key, 7f)
+          if (sliding) autoCapital() else typeChar(' ')
+        }
+        MotionEvent.ACTION_CANCEL -> {
+          face.background = rounded(palette.key, 7f)
+          if (sliding) autoCapital()
+        }
+      }
+      true
+    }
+    return wrap(face)
+  }
+
+  // ---------- what a touch feels and sounds like ----------
+
+  /** A small buzz, while Key buzz is on (Settings → Phone keyboard) and the phone's own touch feedback allows it. */
+  private fun buzz(view: View, kind: Int = HapticFeedbackConstants.KEYBOARD_TAP) {
+    if (prefs.buzz) view.performHapticFeedback(kind)
+  }
+
+  /**
+   * A key going down: the buzz, and the phone's own click for that key while Key sounds is on. The person asked for
+   * the click on that screen, so it plays whatever the phone's touch sounds are set to; a phone on silent or
+   * vibrate stays quiet, because Android mutes these with the ringer.
+   */
+  private fun keyDown(view: View, sound: Int) {
+    buzz(view)
+    if (prefs.sounds) audio?.playSoundEffect(sound, -1f)
   }
 
   private fun specialKey(
     label: String,
     repeat: Boolean = false,
     onLong: (() -> Unit)? = null,
+    sound: Int = AudioManager.FX_KEYPRESS_STANDARD,
     press: () -> Unit,
-  ): View = wrap(key(label, special = true, repeat = repeat, onLong = onLong, press = press))
+  ): View = wrap(key(label, special = true, repeat = repeat, onLong = onLong, sound = sound, press = press))
 
   private fun shiftKeyView(): View {
     val view = key("⇧", special = true, repeat = false, onLong = null) { tapShift() }
@@ -948,6 +1096,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
     special: Boolean,
     repeat: Boolean,
     onLong: (() -> Unit)?,
+    sound: Int = AudioManager.FX_KEYPRESS_STANDARD,
     press: () -> Unit,
   ): TextView {
     val up = if (special) palette.special else palette.key
@@ -971,7 +1120,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
         when (event.actionMasked) {
           MotionEvent.ACTION_DOWN -> {
             background = rounded(down, 7f)
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            keyDown(view, sound)
             longFired = false
             if (repeat) {
               press()
@@ -1146,7 +1295,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
     }
     ready.businesses.forEach { b ->
       column.addView(card(null, 46) {
-        KeyboardStore.pick(context, ready, b.id)
+        KeyboardStore.pick(context, b.id)
         business = b
         folder = null
         mode = Mode.CONTENT
@@ -1253,5 +1402,9 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
     const val BODY = 236
     const val TOP_LANDSCAPE = 46
     const val BODY_LANDSCAPE = 168
+
+    /** Sliding along the space bar: how far before it's a slide and not a tap, and how far for each character. */
+    const val SLIDE_START = 16
+    const val SLIDE_STEP = 9
   }
 }

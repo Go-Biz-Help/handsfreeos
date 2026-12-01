@@ -27,6 +27,8 @@ export const KEYBOARD_DATA_VERSION = 1;
 export const KEYBOARD_DATA_KEY = 'keyboard';
 /** What the iPhone keyboard writes back when it opens with Full Access, so the setup screen can say it works. */
 export const KEYBOARD_SEEN_KEY = 'keyboard-seen';
+/** The person's choices for the keyboard on this phone (`KeyboardPrefs`): the app writes them, the keyboard reads them. */
+export const KEYBOARD_PREFS_KEY = 'keyboard-prefs';
 
 /**
  * Kept small on purpose: the App Group isn't the encrypted copy of the business, a keyboard has little memory, and
@@ -84,7 +86,10 @@ export interface KeyboardBusiness {
 
 export interface KeyboardData {
   readonly v: typeof KEYBOARD_DATA_VERSION;
-  /** The business the app had open last: the keyboard starts on it until the person picks another there. */
+  /**
+   * The business the app had open last. The keyboard starts on it the first time, then stays on its own business
+   * until the person picks another there (the owner's pick, 1 December 2026), wherever the app goes.
+   */
   readonly current: string | null;
   readonly businesses: readonly KeyboardBusiness[];
   readonly words: KeyboardPanelWords;
@@ -319,6 +324,47 @@ export function readKeyboardData(json: string | null): KeyboardData | null {
     return value as KeyboardData;
   } catch {
     return null;
+  }
+}
+
+/** Where the keyboard opens: on the templates and links, or on the letters. */
+export type KeyboardOpensOn = 'content' | 'letters';
+
+/**
+ * The person's own choices for the keyboard on this phone. They're the phone's, not a business's, so they sit under
+ * their own key, outside the copy of templates and links, and signing out leaves them alone.
+ */
+export interface KeyboardPrefs {
+  readonly opensOn: KeyboardOpensOn;
+  /** A click on each key. */
+  readonly sounds: boolean;
+  /** A small buzz on each key. */
+  readonly buzz: boolean;
+}
+
+/**
+ * Before anyone chooses: the templates and links first (the owner's pick, 1 December 2026), a buzz on each key as
+ * the phone's own keyboard gives, and no click, so a keyboard nobody set up never makes a noise in a quiet room.
+ */
+export const KEYBOARD_PREFS_DEFAULT: KeyboardPrefs = {
+  opensOn: 'content',
+  sounds: false,
+  buzz: true,
+};
+
+/** Reads the choices saved before; anything missing or unknown is its default. */
+export function readKeyboardPrefs(json: string | null): KeyboardPrefs {
+  if (!json) return KEYBOARD_PREFS_DEFAULT;
+  try {
+    const value = record(JSON.parse(json));
+    return {
+      opensOn: value['opensOn'] === 'letters' ? 'letters' : KEYBOARD_PREFS_DEFAULT.opensOn,
+      sounds:
+        typeof value['sounds'] === 'boolean' ? value['sounds'] : KEYBOARD_PREFS_DEFAULT.sounds,
+      buzz: typeof value['buzz'] === 'boolean' ? value['buzz'] : KEYBOARD_PREFS_DEFAULT.buzz,
+    };
+  } catch {
+    return KEYBOARD_PREFS_DEFAULT;
   }
 }
 

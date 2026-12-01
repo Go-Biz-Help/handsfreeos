@@ -87,7 +87,10 @@ Proof after a prebuild: `NSMicrophoneUsageDescription` in `Info.plist` with the 
 
 **The keyboard's own Info.plist** (`targets/keyboard/Info.plist`) has `RequestsOpenAccess: true`. That's what makes
 iOS offer **Allow Full Access** for the HandsFreeOS keyboard in Settings, with its own warning; the app never asks for it
-in a prompt. The keyboard needs it to read the App Group, and works without it, letters only.
+in a prompt. The keyboard needs it to read the App Group, and works without it, letters only. Full Access is also what
+iOS requires before a keyboard may buzz or click on a key, or read what was copied: the keyboard reads that only when
+the person taps its Paste button, types it into the field they're in, and keeps none of it. iOS may show its own
+"Allow Paste" question then.
 
 ### What iOS is never asked for
 

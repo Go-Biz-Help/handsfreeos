@@ -5,8 +5,11 @@ import {
   KEYBOARD_DATA_VERSION,
   KEYBOARD_LIMITS,
   KEYBOARD_PANEL_WORDS,
+  KEYBOARD_PREFS_DEFAULT,
+  KEYBOARD_SETUP_WORDS,
   keyboardParts,
   readKeyboardData,
+  readKeyboardPrefs,
   readKeyboardSeen,
   type KeyboardBusinessInput,
 } from '../src/keyboard';
@@ -175,6 +178,31 @@ describe('the keyboard’s whole copy', () => {
       fullAccess: true,
     });
     expect(readKeyboardSeen('{}')).toBeNull();
+  });
+});
+
+describe('the keyboard’s choices', () => {
+  it('opens on the templates and links, buzzes and stays silent until the person chooses', () => {
+    expect(KEYBOARD_PREFS_DEFAULT).toEqual({ opensOn: 'content', sounds: false, buzz: true });
+    expect(readKeyboardPrefs(null)).toEqual(KEYBOARD_PREFS_DEFAULT);
+    expect(readKeyboardPrefs('not json')).toEqual(KEYBOARD_PREFS_DEFAULT);
+    expect(readKeyboardPrefs('[]')).toEqual(KEYBOARD_PREFS_DEFAULT);
+  });
+
+  it('reads back each choice, and the default for one it doesn’t know', () => {
+    expect(readKeyboardPrefs('{"opensOn":"letters","sounds":true,"buzz":false}')).toEqual({
+      opensOn: 'letters',
+      sounds: true,
+      buzz: false,
+    });
+    expect(readKeyboardPrefs('{"opensOn":"emoji","sounds":"yes"}')).toEqual(KEYBOARD_PREFS_DEFAULT);
+    expect(readKeyboardPrefs('{"buzz":false}')).toEqual({ ...KEYBOARD_PREFS_DEFAULT, buzz: false });
+  });
+
+  it('says what each way of opening leaves a tap away', () => {
+    const w = KEYBOARD_SETUP_WORDS;
+    expect(w.opensOnHint.content).toContain('letters');
+    expect(w.opensOnHint.letters).toContain('templates and links');
   });
 });
 

@@ -10,8 +10,8 @@ import android.view.inputmethod.InputMethodManager
 
 /**
  * The HandsFreeOS keyboard on Android (docs/phone-keyboard.md): letters, numbers and symbols, plus a row on top that
- * types the business's templates and links. It reads the copy the app keeps (KeyboardStore) each time it opens, never
- * goes online, and never keeps or sends anything typed with it.
+ * types the business's templates and links. It reads the copy the app keeps, and the person's choices for it
+ * (KeyboardStore), each time it opens, never goes online, and never keeps or sends anything typed with it.
  */
 class HfosKeyboardService : InputMethodService(), BoardHost {
   private var board: KeyboardBoard? = null
@@ -26,7 +26,7 @@ class HfosKeyboardService : InputMethodService(), BoardHost {
     super.onStartInputView(info, restarting)
     val data = KeyboardStore.load(this)
     val business = if (data is KbLoad.Ready) KeyboardStore.businessToShow(this, data) else null
-    board?.open(data, business)
+    board?.open(data, business, KeyboardStore.choices(this))
   }
 
   override fun onFinishInputView(finishingInput: Boolean) {
@@ -57,6 +57,18 @@ class HfosKeyboardService : InputMethodService(), BoardHost {
 
   override fun before(count: Int): String =
     currentInputConnection?.getTextBeforeCursor(count, 0)?.toString() ?: ""
+
+  /**
+   * One character left or right, as the arrow keys move it: a whole emoji at a time, and the right way round in
+   * right-to-left text. At either end of the text it stays put (an arrow key there would leave the field).
+   */
+  override fun moveCursor(left: Boolean): Boolean {
+    val connection = currentInputConnection ?: return false
+    val beside = if (left) connection.getTextBeforeCursor(1, 0) else connection.getTextAfterCursor(1, 0)
+    if (beside.isNullOrEmpty() && connection.getSelectedText(0).isNullOrEmpty()) return false
+    sendDownUpKeyEvents(if (left) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
+    return true
+  }
 
   override fun wantsCapital(): Boolean {
     val info = currentInputEditorInfo ?: return false

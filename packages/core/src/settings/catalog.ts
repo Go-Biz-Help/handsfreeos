@@ -1315,6 +1315,12 @@ const PHONE_ROWS: readonly Pick<SettingEntry, 'key' | 'section' | 'label' | 'wor
       'booking link in texts',
       'form link',
       'full access',
+      'key sounds',
+      'keyboard click',
+      'key buzz',
+      'haptic',
+      'opens on letters',
+      'paste',
     ],
   },
   {

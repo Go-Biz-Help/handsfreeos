@@ -42,6 +42,11 @@ export const KEYBOARD_PANEL_WORDS = {
   skip: 'Skip',
   /** The business switcher's heading, when the person is in more than one. */
   switchBusiness: 'Business',
+  /** The clipboard button on the bar: types what the person copied last. */
+  paste: 'Paste',
+  pasteNothing: 'Nothing copied yet. Copy some words, then tap Paste.',
+  /** An iPhone asks before a keyboard reads what was copied, and the person said no. */
+  pasteBlocked: 'The iPhone didn’t allow that paste. Tap Paste again, then Allow Paste.',
   email: 'Email',
   /** What each kind of link is, under its name. */
   kinds: {
@@ -69,7 +74,7 @@ export const KEYBOARD_SETUP_WORDS = {
   row: 'Phone keyboard',
   rowDetail: 'Your templates and links in any app',
   intro:
-    'Switch to the HandsFreeOS keyboard in any app (texts, Facebook, email). It opens on your templates, with Calendars, Forms and Links along the bottom: tap one to type it in. The button at the top right switches to the letters.',
+    'Switch to the HandsFreeOS keyboard in any app (texts, Facebook, email). It has your templates, with Calendars, Forms and Links along the bottom: tap one to type it in. The button at the top right switches between them and the letters.',
   /** The status line at the top. */
   status: {
     iosWorking: 'On, with Full Access',
@@ -94,9 +99,34 @@ export const KEYBOARD_SETUP_WORDS = {
   /** Why the scary warning is safe to accept. */
   privacyTitle: 'About the warning',
   privacyIos:
-    'iPhone warns that a keyboard with Full Access could send what you type. The HandsFreeOS keyboard never saves or sends anything you type. Full Access only lets it read the templates and links this app keeps for it.',
+    'iPhone warns that a keyboard with Full Access could send what you type. The HandsFreeOS keyboard never saves or sends anything you type. Full Access only lets it read the templates and links this app keeps for it, buzz and click, and type what you copied when you tap Paste.',
   privacyAndroid:
-    'Android warns that a keyboard could collect what you type. The HandsFreeOS keyboard never saves or sends anything you type. It only shows the templates and links this app keeps for it.',
+    'Android warns that a keyboard could collect what you type. The HandsFreeOS keyboard never saves or sends anything you type. It only shows the templates and links this app keeps for it, and reads what you copied only when you tap Paste.',
+  /** The person's own choices for the keyboard on this phone. */
+  yoursTitle: 'Your way',
+  opensOn: 'Opens on',
+  opensOnContent: 'Templates and links',
+  opensOnLetters: 'Letters',
+  opensOnHint: {
+    content: 'The button at the top right of the keyboard switches to the letters.',
+    letters:
+      'The HandsFreeOS button at the top right of the keyboard shows your templates and links.',
+  },
+  sounds: 'Key sounds',
+  soundsHint: 'A click on each key. Quiet while the phone is on silent.',
+  buzz: 'Key buzz',
+  buzzHint: 'A small buzz on each key.',
+  /** An iPhone keyboard may only click and buzz with Full Access. */
+  feedbackNeedsAccess: 'Sounds and buzz work once Allow Full Access is on.',
+  notSaved: 'Couldn’t save that on this phone. Try again.',
+  tipsTitle: 'Handy to know',
+  tips: [
+    'Slide your finger along the space bar to move the cursor.',
+    'Tap the clipboard at the top of the keyboard to type what you last copied.',
+    'Hold delete to keep deleting.',
+  ],
+  /** Under the tips on an iPhone, which asks before a keyboard reads what was copied. */
+  pasteAsksIos: 'An iPhone may ask first: tap Allow Paste.',
   onItTitle: 'On the keyboard',
   /** "12 templates and 5 links from Lone Star HVAC". */
   onIt: (templates: number, links: number, business: string): string =>
@@ -113,5 +143,5 @@ export const KEYBOARD_SETUP_WORDS = {
   templatesNotYours:
     'Templates are for people who can use the Inbox here, so the keyboard shows links only. Ask an owner of this business if you need them.',
   otherBusinesses:
-    'It holds each business you open in this app on this phone. Tap the business’s initials at the top left of the keyboard to switch.',
+    'It holds each business you open in this app on this phone, and stays on the one you pick until you switch. Tap the business’s initials at the top left of the keyboard to switch.',
 } as const;
