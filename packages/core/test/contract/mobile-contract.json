@@ -18530,6 +18530,34 @@
         "required": ["workspaceId", "formId"]
       }
     },
+    "keyboard.business": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["workspaceId"]
+      }
+    },
+    "keyboard.search": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": ["workspaceId", "q"]
+      }
+    },
     "knowledge_scan.get": {
       "input": {
         "type": "object",

@@ -109,6 +109,15 @@ struct KbWords: Decodable {
   let paste: String?
   let pasteNothing: String?
   let pasteBlocked: String?
+  let searchAll: String?
+  let searchAllHint: String?
+  let searching: String?
+  let searchNoSignal: String?
+  let searchSignedOut: String?
+  let pickDetail: String?
+  let gettingLink: String?
+  let linkFailed: String?
+  let back: String?
   let kinds: [String: String]?
 }
 

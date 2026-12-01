@@ -384,6 +384,11 @@ const QUERIES = [
   // Search everything, with signal: the box, and one kind a page at a time (the search plan, stage 3).
   'search.everything',
   'search.kind',
+  // The phone keyboard, once the person lets it go online (docs/phone-keyboard.md, "Going online"): its own search,
+  // asked by the keyboard itself, and the app's copy of the person's other businesses for it. A shipped keyboard
+  // can't be changed until the person updates the app, so both only grow.
+  'keyboard.search',
+  'keyboard.business',
   // AI Social Media Content Creator's screens, with signal (part 5): what it's doing, the niches, the creators, their
   // posts and the standouts, the Playbook and the ideas.
   'socialcontent.overview',

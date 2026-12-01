@@ -1321,6 +1321,9 @@ const PHONE_ROWS: readonly Pick<SettingEntry, 'key' | 'section' | 'label' | 'wor
       'haptic',
       'opens on letters',
       'paste',
+      'search everything from the keyboard',
+      'find a customer while texting',
+      'pay link in a text',
     ],
   },
   {

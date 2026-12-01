@@ -48,6 +48,19 @@ export const KEYBOARD_PANEL_WORDS = {
   /** An iPhone asks before a keyboard reads what was copied, and the person said no. */
   pasteBlocked: 'The iPhone didn’t allow that paste. Tap Paste again, then Allow Paste.',
   email: 'Email',
+  /** Once the keyboard may go online (Settings → Phone keyboard → Search everything): the search box searches it all. */
+  searchAll: 'Search everything',
+  searchAllHint: 'Type to find a template, a link, a customer, an invoice or anything else.',
+  searching: 'Searching…',
+  /** No signal, or HandsFreeOS didn't answer. The templates and links found on the phone still show. */
+  searchNoSignal: 'Couldn’t search just now. Check your signal, then keep typing to try again.',
+  /** The keyboard's own sign-in ended (signed out everywhere, or a long time unused). */
+  searchSignedOut: 'Open HandsFreeOS once so the keyboard can search again.',
+  /** Above a result's details. */
+  pickDetail: 'Tap what to type',
+  gettingLink: 'Getting the link…',
+  linkFailed: 'Couldn’t get that link just now. Check your signal and tap it again.',
+  back: 'Back',
   /** What each kind of link is, under its name. */
   kinds: {
     booking: 'Booking page',
@@ -60,6 +73,51 @@ export const KEYBOARD_PANEL_WORDS = {
 } as const;
 
 export type KeyboardPanelWords = typeof KEYBOARD_PANEL_WORDS;
+
+/**
+ * What a search from the keyboard answers with (`keyboard.search`): the server works out each row's words, so a
+ * wording change here reaches every keyboard at once, with no app update.
+ */
+export const KEYBOARD_SEARCH_WORDS = {
+  tooShort: 'Keep typing to search.',
+  nothing: (business: string, q: string): string => `Nothing in ${business} matches “${q}”.`,
+  /** A detail's label, over what it types. */
+  name: 'Name',
+  phone: 'Phone',
+  email: 'Email',
+  address: 'Address',
+  website: 'Website',
+  company: 'Company',
+  customer: 'Customer',
+  number: 'Number',
+  amount: 'Amount',
+  when: 'When',
+  who: 'With',
+  /** A customer's own link, fetched on the tap: the one their text or email had. */
+  payLink: 'Pay link',
+  payLinkShown: 'Their own link to see and pay it',
+  estimateLink: 'Estimate link',
+  estimateLinkShown: 'Their own link to see and approve it',
+  /** The row's page in HandsFreeOS: for someone on the team, who signs in to open it. */
+  page: 'HandsFreeOS link',
+  pageShown: 'Opens it in HandsFreeOS, for someone on your team',
+  /** What a row is, beside its title. */
+  what: {
+    contacts: 'Contact',
+    companies: 'Company',
+    leads: 'Lead',
+    messages: 'Conversation',
+    spam: 'Spam',
+    calendar: 'Appointment',
+    tasks: 'Task',
+    notes: 'Note',
+    files: 'File',
+    forms: 'Form',
+    knowledge: 'Knowledge',
+    other: 'Record',
+  },
+  money: { invoice: 'Invoice', estimate: 'Estimate', payment: 'Payment' },
+} as const;
 
 /** The fallback a first name gets when it's skipped and the template gives none of its own. */
 export const KEYBOARD_NAME_FALLBACK = 'there';
@@ -99,9 +157,25 @@ export const KEYBOARD_SETUP_WORDS = {
   /** Why the scary warning is safe to accept. */
   privacyTitle: 'About the warning',
   privacyIos:
-    'iPhone warns that a keyboard with Full Access could send what you type. The HandsFreeOS keyboard never saves or sends anything you type. Full Access only lets it read the templates and links this app keeps for it, buzz and click, and type what you copied when you tap Paste.',
+    'iPhone warns that a keyboard with Full Access could send what you type. The HandsFreeOS keyboard never saves or sends what you type in other apps. Full Access lets it read the templates and links this app keeps for it, buzz and click, and type what you copied when you tap Paste. Only if you turn on Search everything does it go online, and then it sends only what you type in its own search box.',
   privacyAndroid:
-    'Android warns that a keyboard could collect what you type. The HandsFreeOS keyboard never saves or sends anything you type. It only shows the templates and links this app keeps for it, and reads what you copied only when you tap Paste.',
+    'Android warns that a keyboard could collect what you type. The HandsFreeOS keyboard never saves or sends what you type in other apps. It shows the templates and links this app keeps for it, and reads what you copied only when you tap Paste. Only if you turn on Search everything does it go online, and then it sends only what you type in its own search box.',
+  /** Search everything from the keyboard: off until the person turns it on, on this phone. */
+  onlineTitle: 'Search everything',
+  online: 'Search everything from the keyboard',
+  onlineHint:
+    'Find a customer, an invoice, an appointment or anything else from the keyboard’s search box, then tap what to type: a phone number, an email, an address or a link.',
+  onlineHow:
+    'With this on, the keyboard goes online only when you search there, and sends only what you type in its own search box. It gets a sign-in of its own, kept in this phone’s keychain. Turning this off or signing out takes it away.',
+  onlineOn: 'On. The keyboard searches as you, and sees only what you can see.',
+  /** The keyboard's own sign-in ended (Sign out everywhere, or a long time unused): the app is connecting it again. */
+  onlineLost: 'The keyboard’s sign-in ended. Tap Connect again.',
+  onlineConnect: 'Connect again',
+  onlineFailed: 'Couldn’t connect the keyboard. Check your signal and try again.',
+  /** An iPhone keyboard may only go online with Full Access. */
+  onlineNeedsAccess: 'On an iPhone it also needs Allow Full Access.',
+  /** A build that doesn't know where its servers are, or can't keep a sign-in for the keyboard. */
+  onlineNotHere: 'Update HandsFreeOS to search everything from the keyboard.',
   /** The person's own choices for the keyboard on this phone. */
   yoursTitle: 'Your way',
   opensOn: 'Opens on',
@@ -143,5 +217,5 @@ export const KEYBOARD_SETUP_WORDS = {
   templatesNotYours:
     'Templates are for people who can use the Inbox here, so the keyboard shows links only. Ask an owner of this business if you need them.',
   otherBusinesses:
-    'It holds each business you open in this app on this phone, and stays on the one you pick until you switch. Tap the business’s initials at the top left of the keyboard to switch.',
+    'It holds every business you’re in, and stays on the one you pick until you switch. Tap the business’s initials at the top left of the keyboard to switch.',
 } as const;

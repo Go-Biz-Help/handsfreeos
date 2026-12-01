@@ -29,7 +29,7 @@ struct KeyboardView: View {
         panel(palette: palette, height: height)
         if let note = model.note {
           NoteBanner(text: note, palette: palette) { model.dismissNote() }
-            .padding(.bottom, model.mode == .content && model.asking == nil ? Self.tabHeight(landscape: model.landscape) + 6 : 6)
+            .padding(.bottom, lifted ? Self.tabHeight(landscape: model.landscape) + 6 : 6)
         }
       }
       .frame(height: height)
@@ -39,10 +39,15 @@ struct KeyboardView: View {
     .background(palette.tray)
   }
 
+  /// Over the buttons along the bottom, where there are some: under the templates and links, and under a result's details.
+  private var lifted: Bool { model.asking == nil && (model.mode == .content || model.picked != nil) }
+
   @ViewBuilder
   private func panel(palette: Palette, height: CGFloat) -> some View {
     if model.asking != nil {
       Keys(model: model, palette: palette, rowHeight: (height - 8) / 4)
+    } else if let row = model.picked {
+      DetailPanel(model: model, row: row, palette: palette)
     } else {
       switch model.mode {
       case .keys:
@@ -89,6 +94,8 @@ private struct TopBar: View {
         .background(RoundedRectangle(cornerRadius: 11).fill(Color.white))
         BarButton(label: words?.skip ?? OwnWords.skip, filled: false) { model.finishAsking(skip: true) }
         BarButton(label: words?.add ?? OwnWords.add, filled: true) { model.finishAsking(skip: false) }
+      } else if let row = model.picked {
+        PickedBar(model: model, row: row)
       } else if model.mode == .search {
         HStack(spacing: 8) {
           Image(systemName: "magnifyingglass")
@@ -96,7 +103,7 @@ private struct TopBar: View {
             .foregroundColor(Color(hex: 0x8A909A))
           if model.query.isEmpty {
             Caret()
-            Text(words?.search ?? OwnWords.search)
+            Text(searchLabel)
               .font(.system(size: 16))
               .foregroundColor(Color(hex: 0x8A909A))
               .lineLimit(1)
@@ -135,7 +142,7 @@ private struct TopBar: View {
           HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
               .font(.system(size: 16, weight: .medium))
-            Text(words?.search ?? OwnWords.search)
+            Text(searchLabel)
               .font(.system(size: 16))
               .lineLimit(1)
             Spacer(minLength: 0)
@@ -147,7 +154,7 @@ private struct TopBar: View {
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(words?.search ?? OwnWords.search)
+        .accessibilityLabel(searchLabel)
         // Paste, while there are words copied: it types them where the cursor is.
         if model.canPaste {
           Button(action: { model.paste() }) {
@@ -188,10 +195,51 @@ private struct TopBar: View {
     .background(palette.bar)
   }
 
+  /// What the search box says it searches: everything once the person turned that on (Settings → Phone keyboard),
+  /// else the templates and links on this phone.
+  private var searchLabel: String {
+    model.online != nil ? (words?.searchAll ?? OwnWords.searchAll) : (words?.search ?? OwnWords.search)
+  }
+
   /// "Lone Star HVAC" → "LS".
   private func initials(_ name: String) -> String {
     let letters = name.split(separator: " ").prefix(2).compactMap { $0.first }
     return letters.isEmpty ? "•" : String(letters).uppercased()
+  }
+}
+
+/// The bar over a result's details: back to the results, what the result is, and the letters.
+private struct PickedBar: View {
+  @ObservedObject var model: KeyboardModel
+  let row: KbSearchRow
+
+  var body: some View {
+    let words = model.words
+    BarButton(label: words?.back ?? OwnWords.back, filled: false, systemImage: "chevron.left") {
+      model.closePicked()
+    }
+    VStack(alignment: .leading, spacing: 0) {
+      Text(row.title)
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundColor(.white)
+        .lineLimit(1)
+      Text(row.what)
+        .font(.system(size: 11.5))
+        .foregroundColor(Color.white.opacity(0.8))
+        .lineLimit(1)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .combine)
+    Button(action: { model.showKeys() }) {
+      Image(systemName: "keyboard")
+        .font(.system(size: 22, weight: .regular))
+        .foregroundColor(.white)
+        .frame(width: 46)
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(words?.toLetters ?? OwnWords.toLetters)
   }
 }
 
@@ -221,18 +269,25 @@ private struct Caret: View {
 private struct BarButton: View {
   let label: String
   let filled: Bool
+  var systemImage: String? = nil
   let action: () -> Void
 
   var body: some View {
     Button(action: action) {
-      Text(label)
-        .font(.system(size: 15, weight: .semibold))
-        .foregroundColor(filled ? Color(hex: 0x2D69D8) : Color.white.opacity(0.92))
-        .lineLimit(1)
-        .padding(.horizontal, 11)
-        .frame(maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 11).fill(filled ? Color.white : Color.clear))
-        .contentShape(Rectangle())
+      HStack(spacing: 3) {
+        if let systemImage {
+          Image(systemName: systemImage)
+            .font(.system(size: 13, weight: .bold))
+        }
+        Text(label)
+          .font(.system(size: 15, weight: .semibold))
+          .lineLimit(1)
+      }
+      .foregroundColor(filled ? Color(hex: 0x2D69D8) : Color.white.opacity(0.92))
+      .padding(.horizontal, systemImage == nil ? 11 : 6)
+      .frame(maxHeight: .infinity)
+      .background(RoundedRectangle(cornerRadius: 11).fill(filled ? Color.white : Color.clear))
+      .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .accessibilityLabel(label)
@@ -612,6 +667,129 @@ private struct LinkCard: View {
   }
 }
 
+/// Something HandsFreeOS found: a customer, an invoice, an appointment. A tap shows what it can type.
+private struct RowCard: View {
+  let row: KbSearchRow
+  let palette: Palette
+  var width: CGFloat? = nil
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 10) {
+        Image(systemName: icon)
+          .font(.system(size: 16, weight: .medium))
+          .foregroundColor(palette.accentText)
+          .frame(width: 34, height: 34)
+          .background(RoundedRectangle(cornerRadius: 9).fill(palette.accentSoft))
+        VStack(alignment: .leading, spacing: 1) {
+          Text(row.title)
+            .font(.system(size: 14.5, weight: .semibold))
+            .foregroundColor(palette.text)
+            .lineLimit(1)
+          Text(detail)
+            .font(.system(size: 12.5))
+            .foregroundColor(palette.text2)
+            .lineLimit(1)
+        }
+        Spacer(minLength: 0)
+        Image(systemName: "chevron.right")
+          .font(.system(size: 11, weight: .bold))
+          .foregroundColor(palette.text2)
+      }
+      .padding(.horizontal, 10)
+      .frame(width: width)
+      .frame(maxWidth: width == nil ? .infinity : nil, minHeight: 56, maxHeight: 56)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(CardPress(palette: palette))
+    .accessibilityLabel("\(row.title). \(detail)")
+  }
+
+  /// "Contact · (512) 555-0134".
+  private var detail: String {
+    guard let line = row.line, !line.isEmpty else { return row.what }
+    return "\(row.what) · \(line)"
+  }
+
+  /// Core names the picture (`KeyboardSearchRow.icon`); a name this keyboard doesn't know gets the plain one.
+  private var icon: String {
+    switch row.icon {
+    case "person": return "person"
+    case "building": return "building.2"
+    case "lead": return "flag"
+    case "money": return "dollarsign.circle"
+    case "message": return "bubble.left"
+    case "calendar": return "calendar"
+    case "task": return "checkmark.circle"
+    case "note": return "note.text"
+    case "file": return "doc"
+    case "form": return "list.clipboard"
+    case "book": return "book"
+    default: return "square.stack"
+    }
+  }
+}
+
+/// A result's details: tap one to type it. They stay up after a tap, so a phone number can follow a name.
+private struct DetailPanel: View {
+  @ObservedObject var model: KeyboardModel
+  let row: KbSearchRow
+  let palette: Palette
+
+  var body: some View {
+    let words = model.words
+    VStack(spacing: 0) {
+      ScrollView {
+        LazyVGrid(columns: Grid.columns(landscape: model.landscape), spacing: 6) {
+          ForEach(row.details) { detail in
+            let getting = model.fetching == detail.id
+            Button(action: { model.use(detail) }) {
+              VStack(alignment: .leading, spacing: 1) {
+                Text(detail.label)
+                  .font(.system(size: 12, weight: .semibold))
+                  .foregroundColor(palette.accentText)
+                  .lineLimit(1)
+                Text(getting ? (words?.gettingLink ?? OwnWords.gettingLink) : detail.shown)
+                  .font(.system(size: 14))
+                  .foregroundColor(palette.text)
+                  .lineLimit(2)
+                  .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+              }
+              .padding(.horizontal, 11)
+              .padding(.vertical, 8)
+              .frame(maxWidth: .infinity, minHeight: 62, maxHeight: 62, alignment: .topLeading)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(CardPress(palette: palette))
+            .accessibilityLabel("\(detail.label). \(detail.shown)")
+          }
+        }
+        .padding(8)
+      }
+      .frame(maxHeight: .infinity)
+      // Along the bottom, as under the templates and links: the next keyboard, what to do here, and delete.
+      HStack(spacing: 0) {
+        if model.showsGlobe {
+          GlobeKey(palette: palette, model: model, plain: true)
+            .frame(width: 44)
+        }
+        Text(words?.pickDetail ?? OwnWords.pickDetail)
+          .font(.system(size: 13, weight: .medium))
+          .foregroundColor(palette.text2)
+          .lineLimit(1)
+          .frame(maxWidth: .infinity)
+        DeleteTab(model: model, palette: palette)
+          .frame(width: 56)
+      }
+      .padding(.horizontal, 4)
+      .frame(height: KeyboardView.tabHeight(landscape: model.landscape))
+      .overlay(Rectangle().fill(palette.divider).frame(height: 0.5), alignment: .top)
+    }
+  }
+}
+
 // MARK: - Search
 
 private struct SearchPanel: View {
@@ -623,11 +801,20 @@ private struct SearchPanel: View {
     let strip: CGFloat = model.landscape ? 58 : 72
     VStack(spacing: 0) {
       Group {
-        let hits = model.results
+        let hits = model.hits
+        let words = model.words
         if model.query.trimmingCharacters(in: .whitespaces).isEmpty {
-          Hint(text: model.words?.searchHint ?? OwnWords.searchHint, palette: palette)
+          Hint(
+            text: model.online != nil
+              ? (words?.searchAllHint ?? OwnWords.searchAllHint) : (words?.searchHint ?? OwnWords.searchHint),
+            palette: palette)
         } else if hits.isEmpty {
-          Hint(text: model.words?.noMatches ?? OwnWords.noMatches, palette: palette)
+          // Still asking HandsFreeOS, then why it found nothing (its own words), else nothing on this phone matches.
+          Hint(
+            text: model.searching
+              ? (words?.searching ?? OwnWords.searching)
+              : (model.searchNote ?? words?.noMatches ?? OwnWords.noMatches),
+            palette: palette)
         } else {
           ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 6) {
@@ -637,7 +824,23 @@ private struct SearchPanel: View {
                   TemplateCard(template: template, model: model, palette: palette, width: 200) { model.use(template) }
                 case .link(let link):
                   LinkCard(link: link, palette: palette, width: 200) { model.use(link) }
+                case .row(let row):
+                  RowCard(row: row, palette: palette, width: 220) { model.open(row) }
                 }
+              }
+              // After the cards from this phone: HandsFreeOS is still looking, or why it found nothing more.
+              if model.searching {
+                ProgressView()
+                  .tint(palette.text2)
+                  .frame(width: 44)
+                  .accessibilityLabel(words?.searching ?? OwnWords.searching)
+              } else if let note = model.searchNote, model.found.isEmpty, model.online != nil {
+                Text(note)
+                  .font(.system(size: 12.5))
+                  .foregroundColor(palette.text2)
+                  .lineLimit(3)
+                  .multilineTextAlignment(.leading)
+                  .frame(width: 200, alignment: .leading)
               }
             }
             .padding(.horizontal, 8)

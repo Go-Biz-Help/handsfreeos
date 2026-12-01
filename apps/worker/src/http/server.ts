@@ -76,6 +76,7 @@ import { registerAddonSealedRoutes } from './addon-sealed';
 import { registerAddonPublicRoutes } from './addon-public';
 import { registerAddonSignInRoutes } from './addon-sign-ins';
 import { registerExtensionSignInRoutes } from './extension-sign-in';
+import { registerKeyboardSignInRoutes } from './keyboard-sign-in';
 import { registerAddonWebhookRoutes } from './addon-webhooks';
 import { registerVideoLinkRoutes } from './video-links';
 import { registerJoinRoutes } from './join';
@@ -525,6 +526,8 @@ export async function buildHttpServer(deps: HttpDeps): Promise<FastifyInstance> 
   await registerAddonPublicRoutes(app, deps);
   // Signing in to the browser extension with a prompt on the phone or the web (20261027002910).
   await registerExtensionSignInRoutes(app, deps);
+  // The phone keyboard's own sign-in, handed to the app that asks for it (docs/phone-keyboard.md, "Going online").
+  await registerKeyboardSignInRoutes(app, deps);
   // An add-on's accounts at other services: a pasted key, tried and sealed, and their updates (round five).
   registerAddonConnectionRoutes(app, deps, deps.addonConnections);
   await registerAddonWebhookRoutes(app, deps, deps.addonConnections);

@@ -1296,6 +1296,8 @@ describe('registry', () => {
       'onboarding_setup.get',
       'search.everything',
       'search.kind',
+      'keyboard.search',
+      'keyboard.business',
     ]);
     expect(registry.command('membership.invite')?.risk).toBe(2);
   });

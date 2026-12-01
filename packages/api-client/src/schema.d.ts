@@ -23057,6 +23057,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/queries/keyboard.business": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One business’s templates, booking pages, live forms, review link and website, for the phone keyboard’s copy of a business the phone hasn’t opened.
+         * @description Requires workspace.read.
+         */
+        post: operations["query_keyboard_business"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/keyboard.search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search everything in the business the person may see, for the phone keyboard: a few rows, best first, each with what a tap can type (a phone, an email, an address, a link).
+         * @description Requires workspace.read.
+         */
+        post: operations["query_keyboard_search"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/queries/knowledge_item.get": {
         parameters: {
             query?: never;
@@ -89902,6 +89942,117 @@ export interface operations {
                             voidedAt: string | null;
                         }[];
                         nextCursor: string | null;
+                    };
+                };
+            };
+        };
+    };
+    query_keyboard_business: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        calendars: {
+                            createdAt: string | null;
+                            name: string;
+                            public: boolean;
+                            slug: string | null;
+                            status: string;
+                        }[];
+                        domain: string | null;
+                        email: string | null;
+                        forms: {
+                            mode: string;
+                            name: string;
+                            slug: string | null;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        phoneE164: string | null;
+                        settings: unknown;
+                        site: {
+                            enabled: boolean;
+                            name: string | null;
+                            slug: string | null;
+                        } | null;
+                        templates: {
+                            body: string;
+                            channel: string;
+                            folder: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[] | null;
+                    };
+                };
+            };
+        };
+    };
+    query_keyboard_search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    q: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        note: string | null;
+                        q: string;
+                        rows: {
+                            details: {
+                                label: string;
+                                link: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "invoice" | "estimate";
+                                } | null;
+                                path: string | null;
+                                shown: string;
+                                value: string | null;
+                            }[];
+                            icon: string;
+                            key: string;
+                            kind: string;
+                            line: string | null;
+                            title: string;
+                            what: string;
+                        }[];
                     };
                 };
             };

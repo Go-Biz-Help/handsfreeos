@@ -91,6 +91,12 @@ Connect you submit a TestFlight build for review, and in Play Console you promot
   Review how to turn the keyboard on in the review notes. The store privacy answers don't change: the keyboard sends
   nothing and keeps nothing typed, and the widgets show only what the app already shows, from a copy on the phone.
 
+- **1.0.2 lets the keyboard go online** (docs/phone-keyboard.md, "Going online" and "Releasing it", step 6): its own
+  search box searches everything, once the person turns that on in Settings → Phone keyboard. No new target, bundle
+  id or permission. Say so in the review notes: off by default, only its own search box, and it types without it.
+  The store privacy answers stay as they are (their search rows now name the keyboard). Do the hand checks in step 6
+  on both phones before sending it to review: none of this has run on a real phone.
+
 - **The first build with HandsFreeOS video calls** (docs/video-calls.md, "On the phone") is a store build, not an
   over-the-air update: LiveKit's WebRTC is native code. Before it goes to review, Play Console's Data safety form
   needs the new **Photos and videos → Videos** row and the longer voice recordings line from

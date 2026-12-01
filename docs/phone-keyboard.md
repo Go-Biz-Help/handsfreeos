@@ -44,13 +44,26 @@ the button for them:
 - On an iPhone, sounds and buzz need Allow Full Access, as iOS requires.
 - The keyboard reads these the next time it opens. They're the phone's, so signing out leaves them.
 
+**Search everything,** on the same screen, is one switch: **Search everything from the keyboard**. It's off until
+the person turns it on, on each phone.
+
+- **On:** the keyboard's search box finds customers, companies, leads, invoices, estimates, appointments, tasks,
+  notes, files and the rest, as the app's own search does, and only what that person may see.
+- **Turning it on** gives the keyboard a sign-in of its own, kept in the phone's keychain. The line under the switch
+  says "On. The keyboard searches as you, and sees only what you can see."
+- **Turning it off, or signing out,** takes that sign-in away and ends it.
+- **If the keyboard loses its sign-in** (the person signed out everywhere, say), the screen says so with **Connect
+  again**. The app also reconnects it by itself the next time it's opened.
+- On an iPhone it needs Allow Full Access, as everything but the letters does.
+- It sends only what's typed in the keyboard's own search box. Never what's typed in another app.
+
 **Using it,** in any app:
 
 - **It opens on the templates and links**, on the button used last (Templates the first time, or the first one with
   something in it), unless **Opens on** says Letters.
 - **The blue bar on top** has a search box and, at the top right, a keyboard button to the letters. On the letters
-  that button is the HandsFreeOS mark, back to the templates and links. With more than one business on this phone,
-  the business's initials sit at the left; tapping them lists the businesses.
+  that button is the HandsFreeOS mark, back to the templates and links. Someone in more than one business has the
+  business's initials at the left; tapping them lists every business they're in, opened on this phone or not.
 - **The business stays put.** The keyboard starts on the business the app had open, then keeps it until another is
   picked from that list, whatever the app opens next.
 - **Paste** is the clipboard button on the bar, there while words are copied. It types what was copied last, where
@@ -69,6 +82,17 @@ the button for them:
 - **Search** types into the bar with the letters below it, and shows the templates and links with every word typed
   (name matches first, case and accents aside) in a row above the keys. Tapping one types it and goes back; **Done**
   or **Cancel** goes back without.
+- **With Search everything on,** the box says "Search everything". The templates and links from the phone show at
+  once; a moment after the typing pauses, what HandsFreeOS found follows them in the same row: up to a dozen, a few
+  of each kind, each with what it is ("Contact · (214) 555-0142").
+- **Tapping one of those shows its details,** two to a row, and tapping a detail types it. A contact or company:
+  name, phone, email, whole address, website, company. An invoice or estimate: the customer's own link (the one
+  their text or email had; only for someone who may bill, and not for a draft or a voided one), its number, amount
+  and customer. An appointment: its address, when it is, its name and who it's with. Anything else: its name. Every
+  row ends with a **HandsFreeOS link**, which opens it in the web app for someone on the team.
+- **The details stay up** after a tap, so a phone number can follow a name. **Back** returns to the results, and the
+  keyboard button goes to the letters. Nothing found is kept once the keyboard closes.
+- No signal says "Couldn’t search just now…", and the templates and links from the phone still show.
 - The letters work like the phone's own: shift once, double tap for caps lock, a capital after a full stop, two spaces
   for a full stop, delete held down repeats, and the return key says what the field wants (send, search, go).
 - Without Full Access on an iPhone, or before anyone has signed in to the app, it opens on the letters, which work;
@@ -103,8 +127,11 @@ updated, and **Update now**.
     backups. Only the keyboard and the home-screen widgets (docs/phone-widgets.md) read it.
   - Android: the app's own `hfos_shared` preferences, which the keyboard reads directly because it runs inside the app
     there.
-- **Several businesses:** the copy holds each business the person opened on this phone, up to 10, the open one first.
-  A business they're no longer in is dropped at the next save. The keyboard keeps its own business (`keyboard-pick`
+- **Several businesses:** the copy holds every business the person is in, up to 10, the open one first. The phone
+  syncs only the open business's rows, so the app asks HandsFreeOS for each other one (`keyboard.business`, which
+  returns what the phone would have gathered) when a business opens, on Update now, and again after 15 minutes. No
+  signal keeps the copies it had. A business they're no longer in is dropped at the next save. The keyboard keeps
+  its own business (`keyboard-pick`
   below): the app's open one the first time, then that one until the person picks another on the keyboard. If it's
   no longer in the copy, the keyboard moves to the app's open one and stays there. A pick saved by 1.0.1
   (`"<business>|<the app's business then>"`) is still read by its old rule once, then saved the new way.
@@ -120,47 +147,100 @@ updated, and **Update now**.
 - **Sounds and buzz:** the phone's own key clicks (iOS system sounds 1104, 1155 and 1156; Android's `FX_KEYPRESS_*`)
   and its own light buzz. Both follow the ringer: silent is silent.
 - **Signing out forgets it** (`watchKeyboardOwner`, started in `src/lib/app-start.ts`), so whoever signs in next starts with
-  nothing.
+  nothing: the copy goes, and so does the keyboard's own sign-in (below), which is ended.
+
+### Going online
+
+Off by default, and only for the keyboard's own search box (the owner, 1 December 2026: "Yes, only for search and
+Ask"). Part 3 adds Ask on the same footing.
+
+- **The keyboard has a sign-in of its own,** apart from the app's, so neither renews the other's away.
+  - The switch calls the worker, signed in: `POST /v1/keyboard/sign-in` (`apps/worker/src/http/keyboard-sign-in.ts`).
+    It answers with a one-time token for that same person, never emailed, as the browser extension's sign-in does.
+  - The app redeems it with a throwaway Supabase client, checks the session is the signed-in person's, and saves it
+    (`apps/mobile/src/keyboard/online.ts`).
+  - Six a person in ten minutes; past that the worker says to wait.
+- **Where it's kept.** The session (core's `KeyboardSession`) is a sign-in, so it never goes in the copy:
+  - iPhone: one keychain item in the App Group's keychain group (`HfosSharedKeychain`), this phone only, readable
+    after the first unlock.
+  - Android: sealed with an AES key that never leaves the phone's key store (`SecretStore.kt`), then kept in the
+    app's preferences.
+  - Beside the copy goes `keyboard-online` (core's `KeyboardOnline`): the servers' addresses, Supabase's public key
+    and the app's own headers. Nothing secret. That file being there is what "on" means.
+- **The keyboard renews its own token** at Supabase Auth, and writes the new one back.
+  - It trusts only this phone's clock for how old the token is: when it was got, and how long it lasts. A phone
+    whose clock is wrong still renews once an hour, never on every search (see `sign-in-renewal-loop` in the
+    project's history).
+  - A 401 from HandsFreeOS renews once and asks again. Never twice within five seconds.
+  - When Supabase says the sign-in is over, the keyboard deletes it and says "Open HandsFreeOS once so the keyboard
+    can search again." The app sees the switch on with no sign-in (`keyboardOnlineState()` is `lost`) and connects
+    again when it's next opened, at most once in ten minutes.
+- **Someone else signs in** on the phone: the app takes the keyboard's sign-in away before anything else
+  (`keepKeyboardConnected`), and the switch is off for them.
+- **Search** is `keyboard.search` (`packages/core/src/queries/keyboard.ts`): `search.everything` itself, as the
+  person, under the same row security, slots and gates, three of each kind. `keyboardSearchRows`
+  (`keyboard/search.ts`) turns the answer into rows with details ready to type, so the keyboards only draw. The API
+  counts it apart from the app's search: 60 a minute a person.
+- **The keyboard asks 350 ms after the typing pauses,** for two letters or more, and drops an answer the typing has
+  moved past. Requests carry the same `x-hfos-client` and `x-hfos-app-version` headers the app sends.
+- **A customer's own link** is minted by the worker with a key the API never holds. So the row says which link, and
+  the keyboard asks the worker on the tap (`POST /v1/money/link`, the route Copy link uses, which asks for
+  `money.bill`). Core leaves the link off a draft or voided document, and off for someone who may not bill.
+- **A HandsFreeOS link** is the row's web path with the web app's address in front (`KeyboardOnline.web`).
+- **Nothing is kept.** No cache, no cookies, no history of searches. Results live in memory until the keyboard closes.
 
 ### The pieces
 
-| Piece                                | Where                                                                                                                        |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| The data and its words               | `packages/core/src/keyboard/data.ts`, `words.ts`; tests in `packages/core/test/keyboard.test.ts`                             |
-| Saving it for the keyboard           | `apps/mobile/modules/hfos-shared` (Swift and Kotlin)                                                                         |
-| Keeping it fresh, the screen's state | `apps/mobile/src/keyboard/` (`keep-fresh.tsx`, `store.ts`, `device.ts`); tests in `src/keyboard/__tests__`                   |
-| The Phone keyboard screen            | `apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx`                                                |
-| The iPhone keyboard                  | `apps/mobile/targets/keyboard` (SwiftUI), built by `@bacons/apple-targets` at prebuild; `hfos-mark.png` is the mark          |
-| The Android keyboard                 | `apps/mobile/modules/hfos-keyboard` (an `InputMethodService`, plain Android views, no Compose); icons in `res/drawable`      |
-| Settings search, the Assistant       | `phone.keyboard` in `settings/catalog.ts`; `SETTINGS_NEVER` in `assistant/coverage.ts`; the keyboard line in `places-map.ts` |
+| Piece                                  | Where                                                                                                                        |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| The data and its words                 | `packages/core/src/keyboard/data.ts`, `words.ts`; tests in `packages/core/test/keyboard.test.ts`                             |
+| Going online: search, other businesses | `packages/core/src/keyboard/search.ts`, `online.ts`; `queries/keyboard.ts`; tests in `test/keyboard-online.test.ts`          |
+| The keyboard's sign-in                 | `apps/worker/src/http/keyboard-sign-in.ts`; `apps/mobile/src/keyboard/online.ts`, `secret.ts`; `SecretStore.kt`              |
+| The keyboards' calls                   | `targets/keyboard/KeyboardOnline.swift`; `modules/hfos-keyboard/.../KeyboardOnline.kt`                                       |
+| Saving it for the keyboard             | `apps/mobile/modules/hfos-shared` (Swift and Kotlin)                                                                         |
+| Keeping it fresh, the screen's state   | `apps/mobile/src/keyboard/` (`keep-fresh.tsx`, `store.ts`, `device.ts`); tests in `src/keyboard/__tests__`                   |
+| The Phone keyboard screen              | `apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/keyboard.tsx`                                                |
+| The iPhone keyboard                    | `apps/mobile/targets/keyboard` (SwiftUI), built by `@bacons/apple-targets` at prebuild; `hfos-mark.png` is the mark          |
+| The Android keyboard                   | `apps/mobile/modules/hfos-keyboard` (an `InputMethodService`, plain Android views, no Compose); icons in `res/drawable`      |
+| Settings search, the Assistant         | `phone.keyboard` in `settings/catalog.ts`; `SETTINGS_NEVER` in `assistant/coverage.ts`; the keyboard line in `places-map.ts` |
 
 ### The keys it uses
 
-| Key                           | Holds                                                                      | Written by           |
-| ----------------------------- | -------------------------------------------------------------------------- | -------------------- |
-| `keyboard`                    | `KeyboardData`, version 1                                                  | the app              |
-| `keyboard-seen`               | `{ at, fullAccess }`, each time the iPhone keyboard opens with Full Access | the iPhone keyboard  |
-| `keyboard-prefs`              | `KeyboardPrefs`: `{ opensOn, sounds, buzz }`; kept when someone signs out  | the app              |
-| `keyboard-pick` (Android)     | the business the keyboard is on (its id)                                   | the Android keyboard |
-| `hfos.keyboard.pick` (iPhone) | the same, in the keyboard's own `UserDefaults`                             | the iPhone keyboard  |
-| `keyboard-tab` (Android)      | the button last used: `templates`, `calendars`, `forms` or `links`         | the Android keyboard |
-| `hfos.keyboard.tab` (iPhone)  | the same, in the keyboard's own `UserDefaults`                             | the iPhone keyboard  |
+| Key                           | Holds                                                                        | Written by                              |
+| ----------------------------- | ---------------------------------------------------------------------------- | --------------------------------------- |
+| `keyboard`                    | `KeyboardData`, version 1                                                    | the app                                 |
+| `keyboard-seen`               | `{ at, fullAccess }`, each time the iPhone keyboard opens with Full Access   | the iPhone keyboard                     |
+| `keyboard-prefs`              | `KeyboardPrefs`: `{ opensOn, sounds, buzz }`; kept when someone signs out    | the app                                 |
+| `keyboard-online`             | `KeyboardOnline`, version 1: where to ask. There only while the switch is on | the app                                 |
+| `keyboard-session` (keychain) | `KeyboardSession`, version 1: the keyboard's own sign-in. Never in the copy  | the app, then the keyboard as it renews |
+| `keyboard-pick` (Android)     | the business the keyboard is on (its id)                                     | the Android keyboard                    |
+| `hfos.keyboard.pick` (iPhone) | the same, in the keyboard's own `UserDefaults`                               | the iPhone keyboard                     |
+| `keyboard-tab` (Android)      | the button last used: `templates`, `calendars`, `forms` or `links`           | the Android keyboard                    |
+| `hfos.keyboard.tab` (iPhone)  | the same, in the keyboard's own `UserDefaults`                               | the iPhone keyboard                     |
 
 ## Privacy and App Review
 
 - **Full Access** is what lets an iPhone keyboard read the App Group, so the keyboard asks for it (`RequestsOpenAccess`
   in `targets/keyboard/Info.plist`). iOS then warns that the keyboard could send what you type. The screen says why
-  it's safe here, and it's true: the keyboard has no network code, saves nothing typed, and writes only its
-  `keyboard-seen` stamp. Full Access is also what iOS requires before a keyboard may buzz, click, or read what was
-  copied, which it does only when Paste is tapped.
+  it's safe here, and it's true: the keyboard saves nothing typed, never sends what's typed in another app, and
+  writes only its `keyboard-seen` stamp and its own renewed sign-in. Full Access is also what iOS requires before a
+  keyboard may buzz, click, go online, or read what was copied, which it does only when Paste is tapped.
+- **It goes online only when Search everything is on,** and then only from two places: its own search box (the words
+  typed there) and a tap on a result's customer link (which link). Its only other request renews its own sign-in.
+  The code that reads the field the person is typing in (`textDocumentProxy`, `InputConnection`) never meets the
+  code that sends (`KeyboardOnline`): keep it that way.
 - **Android** shows a similar warning when any keyboard is switched on. Same answer.
 - **App Review 4.4.1** for keyboards: it must type letters, have a way to the next keyboard, work without Full Access,
   and not open other apps. All four hold: the letters are always there, the globe appears when iOS asks for one
   (`needsInputModeSwitchKey`), and without Full Access the letters work and the panel explains.
-- **Store privacy answers don't change.** Nothing new leaves the phone: the templates and links already come from
-  HandsFreeOS, and the keyboard sends nothing. Paste types what was copied into the field the person is in, and goes
-  nowhere else. Mention the keyboard in the App Review notes for 1.0.1, with the steps to turn it on. Parts 2 and 3
-  (search and Ask, which go online) will change this section and the answers.
+- **Store privacy answers** (`apps/mobile/store/privacy-app-store.md`, `privacy-play.md`): through 1.0.1 nothing new
+  left the phone. From 1.0.2, with Search everything on, the words typed in the keyboard's search box go to
+  HandsFreeOS only to answer that search, and are never kept or logged: the same as the app's own search box, so
+  Search History stays "No" and no data type is added. Both files say so on their search rows. Paste types what was copied into the field the person is
+  in, and goes nowhere else.
+- **App Review notes for 1.0.2** say it plainly: the keyboard goes online only after the person turns on a switch in
+  the app, sends only what's typed in its own search box, and works fully as a keyboard with the switch off and
+  without Full Access. Part 3 (Ask) will add to this section.
 
 ## Releasing it
 
@@ -182,6 +262,19 @@ It's native code, so it ships in a store build, never an over-the-air update. Wi
    it (note whether the iPhone asks "Allow Paste", and how often). Key sounds click once switched on, and stop on
    silent. Key buzz stops once switched off. Opens on Letters opens on the letters. The business stays after the app
    opens another.
+6. **Part 2 ships in 1.0.2, with part 3.** Its Swift is compiled by the pull request's "Build each iPhone extension"
+   check and its Kotlin by hand; the app's own Swift (`HfosSharedKeychain`) is compiled only by the store build.
+   None of it has run on a phone, so check by hand on both:
+   - The switch turns on and says "On…", and the keyboard's search box says "Search everything".
+   - A customer's name finds them; tapping the row lists the details; each one types what it shows.
+   - An invoice's Pay link types a link that opens the invoice, for an owner. Someone without billing sees no Pay link.
+   - Switch the keyboard's business and search again: the results are that business's.
+   - Turn the switch off: the box says "Search templates and links" again and finds only those.
+   - Sign out and back in: the switch is off.
+   - Leave the phone a day, then search: it still works (the keyboard renewed its own sign-in).
+   - On an iPhone, the keychain item is shared through the App Group's id as its access group. If the switch says
+     it couldn't connect, or the keyboard says "Open HandsFreeOS once…" straight after connecting, that sharing is
+     the first thing to look at (`HfosSharedKeychain`, `OnlineKeychain`).
 
 ## Rules worth knowing before changing anything
 
@@ -192,10 +285,18 @@ It's native code, so it ships in a store build, never an over-the-air update. Wi
 - **Changing the data's shape means `KEYBOARD_DATA_VERSION` + 1.** A keyboard that finds a newer version says
   "Update HandsFreeOS" rather than guessing. Adding an optional field doesn't need it; renaming or removing one does.
 - **Never put a customer's details or a sign-in in the copy.** It sits outside the app's encrypted copy of the
-  business, readable by the keyboard. Templates, the business's own details and public links only.
-- **The keyboard never sends anything,** and never keeps what's typed or what's copied. No network code goes in either
-  target. The owner agreed on 1 December 2026 to change this for search and Ask alone (parts 2 and 3): until those
-  are built, it stands as written.
+  business, readable by the keyboard. Templates, the business's own details and public links only. The keyboard's
+  sign-in goes in the keychain or the key store; search results stay in memory.
+- **The keyboard never sends what's typed in another app,** and never keeps what's typed or what's copied. It goes
+  online only for its own search box (and Ask, in part 3), only while the person's switch is on (the owner, 1
+  December 2026). The switch starts off: ask before making it start on.
+- **The keyboard's sign-in is its own.** Never hand it the app's session or refresh token: two holders of one
+  refresh token sign each other out. Never write it anywhere but the keychain (iPhone) or sealed by the key store
+  (Android).
+- **The keyboard's requests only grow.** A shipped keyboard can't change until the person updates the app, so
+  `keyboard.search`, `keyboard.business`, the worker's `/v1/keyboard/sign-in` and `/v1/money/link` keep answering
+  what 1.0.2 asks. Both queries are in the phone's contract test. A new shape for `KeyboardOnline` or
+  `KeyboardSession` means `KEYBOARD_ONLINE_VERSION` + 1, and a keyboard that doesn't know it stays offline.
 - **A choice the person makes goes in `KeyboardPrefs`, with its default in core.** Both keyboards carry the same
   default for the time before the app has saved anything; change all three together.
 - **The App Group is shared with the widgets.** Keys are theirs or ours, never both: `keyboard*` here, `widgets*` there.
@@ -204,12 +305,16 @@ It's native code, so it ships in a store build, never an over-the-air update. Wi
 
 ## Not yet
 
-The owner's second round (1 December 2026) is seven parts, one pull request each. Part 1 is built: the Opens on
-switch, the business that stays put, the sliding space bar, Paste, and key sounds and buzz. Still to come:
+The owner's second round (1 December 2026) is seven parts. Parts 1 to 3 go out together as 1.0.2, in one pull
+request (the owner, 1 December: "Hold for parts 2 and 3"). Built so far:
 
-2. **Going online, and search:** the keyboard's own sign-in in the phone's keychain; searching everything in the
+1. The Opens on switch, the business that stays put, the sliding space bar, Paste, and key sounds and buzz.
+2. Going online, and search: the keyboard's own sign-in in the phone's keychain; searching everything in the
    business as the app's main search does; tapping a result to pick a detail to type; every business the person is
    in on the switcher.
+
+Still to come:
+
 3. **Ask HandsFreeOS:** typed questions and drafts with Insert and Try again, doing things on Confirm cards, "use
    what I copied", one-tap rewrites (friendlier, shorter, more professional, fix spelling) and translate.
 4. **Template shortcuts** that expand as they're typed, and **emoji** with search.

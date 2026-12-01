@@ -1,9 +1,10 @@
 /**
  * The copy of a business's templates and links that the HandsFreeOS keyboard reads (docs/phone-keyboard.md).
  *
- * The keyboard is native code (Swift on iPhone, Kotlin on Android) that never goes online and holds no sign-in, so
- * the app works everything out here and writes the result where the keyboard can read it: the App Group on iPhone,
- * the app's own preferences on Android. Every template is split into parts ahead of time: the business's own details
+ * The keyboard is native code (Swift on iPhone, Kotlin on Android) that only draws, and this copy never holds a
+ * sign-in or a customer's details (what it goes online with, once the person lets it, is `online.ts`'s). So the app
+ * works everything out here and writes the result where the keyboard can read it: the App Group on iPhone, the app's
+ * own preferences on Android. Every template is split into parts ahead of time: the business's own details
  * and links are filled in already, a first name is a part the keyboard asks for (the owner's pick, 27 Nov 2026), and a
  * placeholder nothing on a phone can fill (a lead's title) stays as typed, named in the template's note. All the
  * keyboard does is join the parts.
@@ -12,6 +13,7 @@
  */
 import { formatPhone } from '../crm/phone';
 import { publicFormPath } from '../forms/links';
+import type { KeyboardBusinessGetOutput } from '../schemas/keyboard';
 import { parseTag, render } from '../workflows/templates';
 import {
   KEYBOARD_NAME_FALLBACK,
@@ -311,6 +313,51 @@ export function buildKeyboardData(
     current: business.id,
     businesses: [business, ...others].slice(0, KEYBOARD_LIMITS.businesses),
     words: KEYBOARD_PANEL_WORDS,
+  };
+}
+
+/**
+ * A business the phone hasn't open, from HandsFreeOS's answer (`keyboard.business`): the same rows the phone gathers
+ * for the open one, with the business's own web address once one is serving, else HandsFreeOS's.
+ */
+export function keyboardInputFromAnswer(
+  answer: KeyboardBusinessGetOutput,
+  webUrl: string,
+  now: string,
+): KeyboardBusinessInput {
+  return {
+    id: answer.id,
+    name: answer.name,
+    settings: answer.settings,
+    site: answer.site,
+    origin: answer.domain ? `https://${answer.domain}` : webUrl,
+    phoneE164: answer.phoneE164,
+    email: answer.email,
+    calendars: answer.calendars,
+    forms: answer.forms,
+    templates: answer.templates,
+    now,
+  };
+}
+
+/**
+ * The person's other businesses, put into the copy (the owner, 1 December 2026: the keyboard's switcher has every
+ * business they're in, opened on this phone or not). The open business stays first and as the phone built it; each
+ * other replaces its older copy where it stood, and one the keyboard didn't have goes after the rest.
+ */
+export function withKeyboardBusinesses(
+  data: KeyboardData,
+  others: readonly KeyboardBusiness[],
+): KeyboardData {
+  const fresh = new Map(others.map((b) => [b.id, b]));
+  const kept = data.businesses.map((b, i) => (i === 0 ? b : (fresh.get(b.id) ?? b)));
+  const have = new Set(kept.map((b) => b.id));
+  return {
+    ...data,
+    businesses: [...kept, ...others.filter((b) => !have.has(b.id))].slice(
+      0,
+      KEYBOARD_LIMITS.businesses,
+    ),
   };
 }
 

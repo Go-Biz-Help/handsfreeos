@@ -265,6 +265,13 @@ jest.mock('./modules/hfos-shared', () => {
         return true;
       }),
       read: jest.fn((key: string) => values.get(key) ?? null),
+      // The iPhone's keychain, for the keyboard's own sign-in (tests run as an iPhone).
+      writeSecret: jest.fn((key: string, value: string | null) => {
+        if (value === null) values.delete(`secret:${key}`);
+        else values.set(`secret:${key}`, value);
+        return true;
+      }),
+      readSecret: jest.fn((key: string) => values.get(`secret:${key}`) ?? null),
       __values: values,
     },
   };

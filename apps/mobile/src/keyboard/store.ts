@@ -14,6 +14,8 @@ import { useSyncExternalStore } from 'react';
 
 import HfosShared from '../../modules/hfos-shared';
 
+import { disconnectKeyboard, onKeyboardOnlineChange } from './online';
+
 /**
  * The copy of templates and links the HandsFreeOS keyboard reads (docs/phone-keyboard.md), kept by the app through
  * modules/hfos-shared, and what the Phone keyboard screen shows about it.
@@ -79,8 +81,10 @@ export function storeKeyboard(data: KeyboardData): boolean {
 }
 
 /**
- * Signing out (or another person signing in) leaves nothing of theirs for the keyboard. The choices above stay: they
- * are how this phone's keyboard opens and feels, and hold nothing about anyone.
+ * Signing out (or another person signing in) leaves nothing of theirs for the keyboard: not the copy, and not the
+ * sign-in of its own it holds while Search everything is on, which ends here too (the switch goes off with it; the
+ * next person turns it on for themselves). The choices above stay: they are how this phone's keyboard opens and
+ * feels, and hold nothing about anyone.
  */
 export function forgetKeyboard(): void {
   written = null;
@@ -90,6 +94,7 @@ export function forgetKeyboard(): void {
   } catch {
     // No App Group (a build without the keyboard): there was nothing to forget.
   }
+  disconnectKeyboard();
   publish();
 }
 
@@ -113,6 +118,9 @@ function publish() {
   status = { ...status, version: status.version + 1 };
   for (const listener of listeners) listener();
 }
+
+// Search everything going on or off is something the Phone keyboard screen shows too.
+onKeyboardOnlineChange(publish);
 
 export function setKeyboardStatus(next: Partial<Omit<KeyboardStatus, 'version'>>): void {
   status = { ...status, ...next };

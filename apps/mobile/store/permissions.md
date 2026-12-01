@@ -90,7 +90,11 @@ iOS offer **Allow Full Access** for the HandsFreeOS keyboard in Settings, with i
 in a prompt. The keyboard needs it to read the App Group, and works without it, letters only. Full Access is also what
 iOS requires before a keyboard may buzz or click on a key, or read what was copied: the keyboard reads that only when
 the person taps its Paste button, types it into the field they're in, and keeps none of it. iOS may show its own
-"Allow Paste" question then.
+"Allow Paste" question then. And Full Access is what iOS requires before a keyboard may go online. Ours does only
+after the person turns on **Search everything from the keyboard** in the app (Settings → Phone keyboard), and then
+sends only what's typed in its own search box, never what's typed in another app (docs/phone-keyboard.md, "Going
+online"). Its sign-in for that is one keychain item in the App Group's keychain group, which needs no entitlement
+beyond the App Group itself.
 
 ### What iOS is never asked for
 
@@ -171,7 +175,10 @@ the phone. For App Review, add: "Inbox → Keypad calls customers from the busin
 
 **The HandsFreeOS keyboard** (`modules/hfos-keyboard`) is a service guarded by `android.permission.BIND_INPUT_METHOD`.
 That's a permission the system holds, not one the app asks for: it only lets Android itself start the keyboard. The
-person switches it on in the phone's keyboard settings, which shows Android's own warning about keyboards.
+person switches it on in the phone's keyboard settings, which shows Android's own warning about keyboards. Its
+search box goes online (once the person turns that on in the app) with the app's own `INTERNET` permission, since
+the keyboard is part of the app there: nothing new is asked. Its sign-in is sealed with a key in the Android
+Keystore, which needs no permission.
 
 **The home-screen widgets** (`react-native-android-widget`, docs/phone-widgets.md) are app widget receivers that
 only Android itself starts (`android.appwidget.action.APPWIDGET_UPDATE`). Nothing is asked: the person adds a widget

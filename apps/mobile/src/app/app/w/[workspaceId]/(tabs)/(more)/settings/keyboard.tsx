@@ -12,12 +12,19 @@ import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
+import { ApiError } from '@/lib/api';
 import {
   keyboardState,
   openKeyboardSettings,
   showKeyboardPicker,
   type KeyboardState,
 } from '@/keyboard/device';
+import {
+  canConnectKeyboard,
+  connectKeyboard,
+  disconnectKeyboard,
+  keyboardOnlineState,
+} from '@/keyboard/online';
 import {
   readKeyboardSeenStamp,
   readStoredKeyboard,
@@ -32,8 +39,8 @@ const W = KEYBOARD_SETUP_WORDS;
 /**
  * Settings → Phone keyboard (docs/phone-keyboard.md): whether the HandsFreeOS keyboard is on, the steps to turn it on
  * (iOS's Settings, Android's keyboard list), the person's own choices for it (where it opens, key sounds, key buzz),
- * what's on it, and why the phone's warning about keyboards is safe here. Everything on it is about this phone, so
- * nothing here is a command, and the Assistant can only explain it.
+ * whether it may go online to search everything, what's on it, and why the phone's warning about keyboards is safe
+ * here. Everything on it is about this phone, so nothing here is a command, and the Assistant can only explain it.
  */
 export default function KeyboardSettings() {
   const { business, me } = useBusiness();
@@ -59,6 +66,25 @@ export default function KeyboardSettings() {
     if (!storeKeyboardPrefs(change)) toast.show(W.notSaved);
   };
   const onIt = stored?.businesses.find((b) => b.id === business.id) ?? null;
+
+  // Search everything: the keyboard's own sign-in, given when the switch goes on and taken away when it goes off.
+  const online = React.useMemo(() => keyboardOnlineState(), [status.version]);
+  const [connecting, setConnecting] = React.useState(false);
+  const connect = async () => {
+    setConnecting(true);
+    try {
+      await connectKeyboard();
+    } catch (e) {
+      // The worker's own words when it refused (too many tries, say); else no signal, or this phone couldn't keep it.
+      toast.show(e instanceof ApiError && e.status !== 401 ? e.message : W.onlineFailed);
+    } finally {
+      setConnecting(false);
+    }
+  };
+  const setOnline = (on: boolean) => {
+    if (on) void connect();
+    else disconnectKeyboard();
+  };
 
   const working = ios ? !!seen?.fullAccess : !!state?.enabled;
   const statusLine = ios
@@ -180,6 +206,53 @@ export default function KeyboardSettings() {
             {W.feedbackNeedsAccess}
           </Text>
         ) : null}
+      </Card>
+
+      <Text variant="group" className="mt-2 px-1">
+        {W.onlineTitle}
+      </Text>
+      <Card testID="keyboard-online">
+        {canConnectKeyboard() ? (
+          <>
+            <Choice
+              title={W.online}
+              hint={W.onlineHint}
+              checked={online !== 'off' || connecting}
+              onChange={setOnline}
+              testID="keyboard-search-everything"
+            />
+            <View className="gap-2 px-4 py-3">
+              {online === 'on' ? (
+                <Text className="text-[13px] leading-[18px] text-success-text">{W.onlineOn}</Text>
+              ) : online === 'lost' && !connecting ? (
+                <>
+                  <Text className="text-[13px] leading-[18px] text-warning-text">
+                    {W.onlineLost}
+                  </Text>
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    className="self-start"
+                    onPress={() => void connect()}
+                    testID="keyboard-connect-again"
+                  >
+                    {W.onlineConnect}
+                  </Button>
+                </>
+              ) : null}
+              <Text className="text-[13px] leading-[18px] text-text-2">{W.onlineHow}</Text>
+              {ios ? (
+                <Text className="text-[13px] leading-[18px] text-text-2">
+                  {W.onlineNeedsAccess}
+                </Text>
+              ) : null}
+            </View>
+          </>
+        ) : (
+          <Text className="px-4 py-3.5 text-[14px] leading-[20px] text-text-2">
+            {W.onlineNotHere}
+          </Text>
+        )}
       </Card>
 
       <Text variant="group" className="mt-2 px-1">

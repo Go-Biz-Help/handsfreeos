@@ -2,6 +2,10 @@ import {
   buildKeyboardBusiness,
   buildKeyboardData,
   holds,
+  KEYBOARD_LIMITS,
+  keyboardInputFromAnswer,
+  withKeyboardBusinesses,
+  type KeyboardBusiness,
   type KeyboardBusinessInput,
   type KeyboardTemplateRow,
 } from '@hfos/core';
@@ -15,6 +19,7 @@ import { api, ApiError, unwrap } from '@/lib/api';
 import { config } from '@/lib/config';
 import { useGrants } from '@/lib/grants';
 
+import { keepKeyboardConnected } from './online';
 import {
   onKeyboardRefresh,
   readStoredKeyboard,
@@ -27,11 +32,16 @@ import {
  * Keeps the HandsFreeOS keyboard's copy of the business open now up to date (docs/phone-keyboard.md): its booking
  * pages, live forms, review link and website from this phone's copy of the business, as they change, and its
  * templates from HandsFreeOS when the business opens, when the app comes back after a while, and on Update now.
+ * The person's other businesses come from HandsFreeOS too (`keyboard.business`), since the phone keeps only the open
+ * one's rows, so the keyboard's switcher has every business they're in. And while Search everything is on, it keeps
+ * the keyboard's own sign-in in place (`keepKeyboardConnected`).
  * Draws nothing. Not while viewing as a teammate: the keyboard is the signed-in person's own.
  */
 
 /** How long fetched templates count as fresh when the app comes back to the front. */
 const TEMPLATES_FRESH_MS = 5 * 60_000;
+/** How long the other businesses' copies count as fresh: they change less, and each is a request. */
+const OTHERS_FRESH_MS = 15 * 60_000;
 
 const WORKSPACE_SQL = 'SELECT name, settings FROM workspaces WHERE id = ?';
 const SITE_SQL = 'SELECT slug, name, enabled FROM booking_sites WHERE workspace_id = ? LIMIT 1';
@@ -119,18 +129,58 @@ export function KeepKeyboardFresh() {
     setKeyboardStatus({ refreshing: false, problem: templates.problem });
   }, [canUseInbox, id]);
 
+  // The person's other businesses, from HandsFreeOS: the phone keeps only the open one's rows.
+  const otherIds = React.useMemo(
+    () =>
+      me.businesses
+        .filter((b) => b.id !== id)
+        .slice(0, KEYBOARD_LIMITS.businesses - 1)
+        .map((b) => b.id),
+    [me.businesses, id],
+  );
+  const othersAt = React.useRef(0);
+  const fetchOthers = React.useCallback(async () => {
+    const built: KeyboardBusiness[] = [];
+    for (const workspaceId of otherIds) {
+      try {
+        const answer = await api
+          .POST('/v1/queries/keyboard.business', { body: { workspaceId } })
+          .then(unwrap);
+        built.push(
+          buildKeyboardBusiness(
+            keyboardInputFromAnswer(answer, config.webUrl, new Date().toISOString()),
+          ),
+        );
+      } catch {
+        // No signal, or no longer in it: the keyboard keeps the copy of that business it had.
+      }
+    }
+    const stored = readStoredKeyboard();
+    // Only onto the copy this business built: the person may have opened another meanwhile.
+    if (built.length && stored?.current === id)
+      storeKeyboard(withKeyboardBusinesses(stored, built));
+  }, [otherIds, id]);
+
   // When the business opens, and when Update now asks.
   React.useEffect(() => {
     setFetched(null);
+    othersAt.current = 0;
     void fetchNow();
-    return onKeyboardRefresh(fetchNow);
+    void keepKeyboardConnected();
+    return onKeyboardRefresh(async () => {
+      othersAt.current = 0;
+      await fetchNow();
+    });
   }, [fetchNow]);
 
-  // Back to the front after a while: the templates may have changed on the web.
+  // Back to the front after a while: the templates may have changed on the web, and the keyboard's own sign-in may
+  // have ended while the app was away.
   React.useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
       const last = fetchedRef.current?.at ?? 0;
-      if (state === 'active' && Date.now() - last > TEMPLATES_FRESH_MS) void fetchNow();
+      if (Date.now() - last > TEMPLATES_FRESH_MS) void fetchNow();
+      void keepKeyboardConnected();
     });
     return () => sub.remove();
   }, [fetchNow]);
@@ -175,6 +225,10 @@ export function KeepKeyboardFresh() {
       if (before) built = { ...built, templates: before.templates };
     }
     storeKeyboard(buildKeyboardData(previous, built, members));
+    if (otherIds.length && Date.now() - othersAt.current > OTHERS_FRESH_MS) {
+      othersAt.current = Date.now();
+      void fetchOthers();
+    }
   }, [
     fetched,
     row,
@@ -186,6 +240,8 @@ export function KeepKeyboardFresh() {
     id,
     business.name,
     members,
+    otherIds,
+    fetchOthers,
   ]);
 
   return null;

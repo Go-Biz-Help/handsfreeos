@@ -37,17 +37,29 @@ enum OwnWords {
   static let pasteNothing = "Nothing copied yet. Copy some words, then tap Paste."
   static let pasteBlocked = "The iPhone didn’t allow that paste. Tap Paste again, then Allow Paste."
   static let space = "HandsFreeOS"
+  static let searchAll = "Search everything"
+  static let searchAllHint = "Type to find a template, a link, a customer, an invoice or anything else."
+  static let searching = "Searching…"
+  static let searchNoSignal = "Couldn’t search just now. Check your signal, then keep typing to try again."
+  static let searchSignedOut = "Open HandsFreeOS once so the keyboard can search again."
+  static let pickDetail = "Tap what to type"
+  static let gettingLink = "Getting the link…"
+  static let linkFailed = "Couldn’t get that link just now. Check your signal and tap it again."
+  static let back = "Back"
 }
 
-/// A search result: a template or a link.
+/// A search result: a template or a link from the phone's copy, or anything else in the business that HandsFreeOS
+/// found (while Search everything is on).
 enum SearchHit: Identifiable {
   case template(KbTemplate)
   case link(KbLink)
+  case row(KbSearchRow)
 
   var id: String {
     switch self {
     case .template(let template): return "t|\(template.id)"
     case .link(let link): return "l|\(link.id)"
+    case .row(let row): return "r|\(row.id)"
     }
   }
 }
@@ -86,6 +98,19 @@ final class KeyboardModel: ObservableObject {
   /// Words are copied, so the bar offers Paste. Only whether there are any: they're read when Paste is tapped.
   @Published var canPaste = false
 
+  /// Where to ask HandsFreeOS while Search everything is on (Settings → Phone keyboard in the app); nil while it's
+  /// off, and then the keyboard never goes online.
+  @Published private(set) var online: OnlineConfig?
+  /// What HandsFreeOS found for the words in the search box. Shown, and gone when the keyboard closes.
+  @Published private(set) var found: [KbSearchRow] = []
+  @Published private(set) var searching = false
+  /// Why HandsFreeOS found nothing: its own words, no signal, or the keyboard's sign-in ended.
+  @Published private(set) var searchNote: String?
+  /// The result whose details are showing, to pick what to type.
+  @Published private(set) var picked: KbSearchRow?
+  /// The detail whose link is on its way.
+  @Published private(set) var fetching: String?
+
   /// What a key sounds like going down: a letter, delete, or a key that types nothing (shift, 123, return).
   enum KeySound { case input, delete, modifier }
 
@@ -102,6 +127,8 @@ final class KeyboardModel: ObservableObject {
   private var lastSpaceAt = Date.distantPast
   private var repeatTask: Task<Void, Never>?
   private var noteTask: Task<Void, Never>?
+  private var searchTask: Task<Void, Never>?
+  private var linkTask: Task<Void, Never>?
 
   /// The tab last used, in the keyboard's own defaults (no App Group needed), so it opens where the person left it.
   private static let tabKey = "hfos.keyboard.tab"
@@ -137,6 +164,7 @@ final class KeyboardModel: ObservableObject {
     fullAccess = hasFullAccess
     prefs = SharedStore.prefs(hasFullAccess: hasFullAccess)
     load = SharedStore.load(hasFullAccess: hasFullAccess)
+    online = KeyboardOnline.config(hasFullAccess: hasFullAccess)
     if hasFullAccess { SharedStore.markSeen() }
     if case .ready(let data) = load {
       business = SharedStore.businessToShow(data)
@@ -147,7 +175,7 @@ final class KeyboardModel: ObservableObject {
     asking = nil
     name = ""
     note = nil
-    query = ""
+    clearSearch()
     folder = nil
     // The templates and links first, like a GIF keyboard, unless the person chose the letters (Settings → Phone
     // keyboard → Opens on). With nothing to show (no Full Access, nobody signed in) it opens on the letters too, so it
@@ -168,7 +196,7 @@ final class KeyboardModel: ObservableObject {
     noteTask?.cancel()
     asking = nil
     name = ""
-    query = ""
+    clearSearch()
   }
 
   /// The field changed or the cursor moved: its colours, its return key and whether a capital comes next.
@@ -278,6 +306,7 @@ final class KeyboardModel: ObservableObject {
   /// The button at the top right: the letters from the templates and links, and back.
   func showKeys() {
     buzz()
+    clearSearch()
     mode = .keys
     layer = .letters
     autoCapital()
@@ -348,15 +377,27 @@ final class KeyboardModel: ObservableObject {
       mode = .content
       return
     }
-    query = ""
+    clearSearch()
     layer = .letters
     shift = .off
     mode = .search
   }
 
   func cancelSearch() {
-    query = ""
+    clearSearch()
     mode = .content
+  }
+
+  /// Nothing of a search is kept: not the words, not what HandsFreeOS found, and no request still on its way.
+  private func clearSearch() {
+    searchTask?.cancel()
+    linkTask?.cancel()
+    query = ""
+    found = []
+    searchNote = nil
+    searching = false
+    picked = nil
+    fetching = nil
   }
 
   /// Templates and links with every word typed in them, those named that way first. Case and accents don't matter.
@@ -384,6 +425,111 @@ final class KeyboardModel: ObservableObject {
       }
     }
     return Array((named + rest).prefix(30))
+  }
+
+  /// The templates and links found on the phone, then what HandsFreeOS found. In that order so a card never moves
+  /// from under a finger when HandsFreeOS answers.
+  var hits: [SearchHit] {
+    let fromHandsFreeOS: [SearchHit] = found.map { SearchHit.row($0) }
+    return results + fromHandsFreeOS
+  }
+
+  // MARK: - Search everything
+
+  /// The words in the search box changed. While Search everything is on, ask HandsFreeOS for them once the typing
+  /// pauses, so a word is one search and not one for every letter. Only these words are sent, and only now.
+  private func queryChanged() {
+    searchTask?.cancel()
+    searchNote = nil
+    let wanted = query.trimmingCharacters(in: .whitespaces)
+    guard let online, let business, mode == .search, wanted.count >= 2 else {
+      found = []
+      searching = false
+      return
+    }
+    searching = true
+    let workspaceId = business.id
+    searchTask = Task { @MainActor [weak self] in
+      try? await Task.sleep(nanoseconds: 350_000_000)
+      if Task.isCancelled { return }
+      do {
+        let answer = try await KeyboardOnline.shared.search(online, workspaceId: workspaceId, q: wanted)
+        guard let self, !Task.isCancelled else { return }
+        self.found = answer.rows
+        self.searchNote = answer.rows.isEmpty ? answer.note : nil
+        self.searching = false
+      } catch {
+        guard let self, !Task.isCancelled else { return }
+        self.found = []
+        self.searchNote = self.reason(for: error, else: self.words?.searchNoSignal ?? OwnWords.searchNoSignal)
+        self.searching = false
+      }
+    }
+  }
+
+  /// Why HandsFreeOS didn't answer: its own words when it refused, where to go when the keyboard's sign-in ended.
+  private func reason(for error: Error, else fallback: String) -> String {
+    guard let problem = error as? OnlineError else { return fallback }
+    switch problem {
+    case .refused(let message): return message
+    case .signedOut: return words?.searchSignedOut ?? OwnWords.searchSignedOut
+    case .off, .noSignal: return fallback
+    }
+  }
+
+  /// A result HandsFreeOS found: show its details, to pick what to type.
+  func open(_ row: KbSearchRow) {
+    buzz()
+    linkTask?.cancel()
+    fetching = nil
+    picked = row
+  }
+
+  /// Back to the results.
+  func closePicked() {
+    buzz()
+    linkTask?.cancel()
+    fetching = nil
+    picked = nil
+  }
+
+  /// One detail of a result goes in: a phone number, an address, a link. The details stay up, so a second one can
+  /// follow it. A customer's own pay link is asked for on this tap, as Copy link asks in the app.
+  func use(_ detail: KbDetail) {
+    buzz()
+    if let value = detail.value {
+      insertSpaced(value)
+      return
+    }
+    guard let online else { return }
+    if let path = detail.path {
+      insertSpaced(online.web + path)
+      return
+    }
+    guard let link = detail.link, let business, fetching == nil else { return }
+    fetching = detail.id
+    let workspaceId = business.id
+    linkTask?.cancel()
+    linkTask = Task { @MainActor [weak self] in
+      do {
+        let url = try await KeyboardOnline.shared.moneyLink(
+          online, workspaceId: workspaceId, kind: link.kind, id: link.id)
+        guard let self, !Task.isCancelled else { return }
+        self.fetching = nil
+        self.insertSpaced(url)
+      } catch {
+        guard let self, !Task.isCancelled else { return }
+        self.fetching = nil
+        self.say(self.reason(for: error, else: self.words?.linkFailed ?? OwnWords.linkFailed))
+      }
+    }
+  }
+
+  /// With a space before it when it follows a word, as a link goes in.
+  private func insertSpaced(_ text: String) {
+    let before = proxy?.documentContextBeforeInput ?? ""
+    let spaced = before.last.map { !$0.isWhitespace } ?? false
+    proxy?.insertText(spaced ? " \(text)" : text)
   }
 
   private static func fold(_ text: String) -> String {
@@ -445,6 +591,7 @@ final class KeyboardModel: ObservableObject {
         if name.count < 40 { name += typed }
       } else if query.count < 40 {
         query += typed
+        queryChanged()
       }
       if shift == .once { shift = .off }
       return
@@ -486,7 +633,15 @@ final class KeyboardModel: ObservableObject {
       return
     }
     if mode == .search {
-      if !query.isEmpty { query.removeLast() }
+      // With a result's details up, delete is for the words just typed into the app.
+      if picked != nil {
+        proxy?.deleteBackward()
+        return
+      }
+      if !query.isEmpty {
+        query.removeLast()
+        queryChanged()
+      }
       return
     }
     proxy?.deleteBackward()
@@ -537,7 +692,7 @@ final class KeyboardModel: ObservableObject {
   /// keyboard does.
   private func leaveSearch() {
     if mode == .search {
-      query = ""
+      clearSearch()
       mode = .content
     }
   }
@@ -576,9 +731,7 @@ final class KeyboardModel: ObservableObject {
   func use(_ link: KbLink) {
     buzz()
     leaveSearch()
-    let before = proxy?.documentContextBeforeInput ?? ""
-    let spaced = before.last.map { !$0.isWhitespace } ?? false
-    proxy?.insertText(spaced ? " \(link.url)" : link.url)
+    insertSpaced(link.url)
     autoCapital()
   }
 
@@ -587,6 +740,7 @@ final class KeyboardModel: ObservableObject {
     SharedStore.pick(chosen.id)
     business = chosen
     folder = nil
+    clearSearch()
     mode = .content
   }
 

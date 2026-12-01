@@ -28,6 +28,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.math.abs
@@ -81,6 +82,15 @@ private object Own {
   const val paste = "Paste"
   const val pasteNothing = "Nothing copied yet. Copy some words, then tap Paste."
   const val space = "HandsFreeOS"
+  const val searchAll = "Search everything"
+  const val searchAllHint = "Type to find a template, a link, a customer, an invoice or anything else."
+  const val searching = "Searching…"
+  const val searchNoSignal = "Couldn’t search just now. Check your signal, then keep typing to try again."
+  const val searchSignedOut = "Open HandsFreeOS once so the keyboard can search again."
+  const val pickDetail = "Tap what to type"
+  const val gettingLink = "Getting the link…"
+  const val linkFailed = "Couldn’t get that link just now. Check your signal and tap it again."
+  const val back = "Back"
 }
 
 private enum class Layer { LETTERS, NUMBERS, SYMBOLS }
@@ -127,10 +137,14 @@ private val LETTER_ROWS = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
 private val NUMBER_ROWS = listOf("1234567890", "-/:;()$&@\"", ".,?!'")
 private val SYMBOL_ROWS = listOf("[]{}#%^*+=", "_\\|~<>€£¥•", ".,?!'")
 
-/** A search result: a template or a link. */
+/**
+ * A search result: a template or a link from the phone's copy, or anything else in the business that HandsFreeOS
+ * found (while Search everything is on).
+ */
 private sealed class Hit {
   data class Template(val template: KbTemplate) : Hit()
   data class Link(val link: KbLink) : Hit()
+  data class Row(val row: KbSearchRow) : Hit()
 }
 
 /**
@@ -162,6 +176,25 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
   /** The template folder picked above the templates; null for all of them. */
   private var folder: String? = null
   private val query = StringBuilder()
+
+  /**
+   * Where to ask HandsFreeOS while Search everything is on (Settings → Phone keyboard in the app); null while it's
+   * off, and then the keyboard never goes online.
+   */
+  private var online: OnlineConfig? = null
+  /** What HandsFreeOS found for the words in the search box. Shown, and gone when the keyboard closes. */
+  private var found: List<KbSearchRow> = emptyList()
+  private var searching = false
+  /** Why HandsFreeOS found nothing: its own words, no signal, or the keyboard's sign-in ended. */
+  private var searchNote: String? = null
+  /** The result whose details are showing, to pick what to type. */
+  private var picked: KbSearchRow? = null
+  /** The detail whose link is on its way, by its label. */
+  private var fetching: String? = null
+  /** Each goes up when a search or a link is no longer wanted, so a late answer to it is dropped. */
+  private var searchTurn = 0
+  private var linkTurn = 0
+  private val askSearch = Runnable { searchEverything() }
 
   /** A template waiting for a first name, and what's been typed for it so far. */
   private var asking: KbTemplate? = null
@@ -200,8 +233,9 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
 
   // ---------- opening and closing ----------
 
-  fun open(loaded: KbLoad, shown: KbBusiness?, choices: KbPrefs) {
+  fun open(loaded: KbLoad, shown: KbBusiness?, choices: KbPrefs, goesOnline: OnlineConfig?) {
     prefs = choices
+    online = goesOnline
     palette = Palette(isDark())
     landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     top.layoutParams = top.layoutParams.apply { height = dp(if (landscape) TOP_LANDSCAPE else TOP) }
@@ -211,7 +245,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
     layer = Layer.LETTERS
     asking = null
     name.setLength(0)
-    query.setLength(0)
+    clearSearch()
     folder = null
     note = null
     handler.removeCallbacks(hideNote)
@@ -238,7 +272,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
     handler.removeCallbacks(hideNote)
     asking = null
     name.setLength(0)
-    query.setLength(0)
+    clearSearch()
   }
 
   private val words: KbWords?
@@ -286,6 +320,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
   }
 
   private fun showKeys() {
+    clearSearch()
     mode = Mode.KEYS
     layer = Layer.LETTERS
     shift = if (host.wantsCapital()) Shift.ONCE else Shift.OFF
@@ -302,7 +337,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
       showContent()
       return
     }
-    query.setLength(0)
+    clearSearch()
     layer = Layer.LETTERS
     shift = Shift.OFF
     mode = Mode.SEARCH
@@ -310,9 +345,22 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
   }
 
   private fun cancelSearch() {
-    query.setLength(0)
+    clearSearch()
     mode = Mode.CONTENT
     redraw()
+  }
+
+  /** Nothing of a search is kept: not the words, not what HandsFreeOS found, and no answer still on its way. */
+  private fun clearSearch() {
+    handler.removeCallbacks(askSearch)
+    searchTurn++
+    linkTurn++
+    query.setLength(0)
+    found = emptyList()
+    searchNote = null
+    searching = false
+    picked = null
+    fetching = null
   }
 
   /** Templates and links with every word typed in them, those named that way first. Case and accents don't matter. */
@@ -341,6 +389,111 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
     java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
       .replace(Regex("\\p{Mn}+"), "")
       .lowercase()
+
+  // ---------- search everything ----------
+
+  /**
+   * The words in the search box changed. While Search everything is on, ask HandsFreeOS for them once the typing
+   * pauses, so a word is one search and not one for every letter. Only these words are sent, and only now.
+   */
+  private fun queryChanged() {
+    handler.removeCallbacks(askSearch)
+    searchTurn++
+    searchNote = null
+    if (online == null || business == null || mode != Mode.SEARCH || query.toString().trim().length < 2) {
+      found = emptyList()
+      searching = false
+      return
+    }
+    searching = true
+    handler.postDelayed(askSearch, 350)
+  }
+
+  private fun searchEverything() {
+    val config = online ?: return
+    val current = business ?: return
+    val wanted = query.toString().trim()
+    val turn = searchTurn
+    KeyboardOnline.run({ KeyboardOnline.search(context, config, current.id, wanted) }) { answer, problem ->
+      if (turn == searchTurn) {
+        searching = false
+        found = answer?.rows.orEmpty()
+        searchNote = when {
+          answer == null -> reason(problem, word("searchNoSignal", Own.searchNoSignal))
+          answer.rows.isEmpty() -> answer.note
+          else -> null
+        }
+        drawStrip()
+      }
+    }
+  }
+
+  /** Why HandsFreeOS didn't answer: its own words when it refused, where to go when the keyboard's sign-in ended. */
+  private fun reason(problem: OnlineProblem?, fallback: String): String = when (problem) {
+    is OnlineProblem.Refused -> problem.words
+    is OnlineProblem.SignedOut -> word("searchSignedOut", Own.searchSignedOut)
+    else -> fallback
+  }
+
+  /** A result HandsFreeOS found: show its details, to pick what to type. */
+  private fun openRow(row: KbSearchRow) {
+    linkTurn++
+    fetching = null
+    picked = row
+    redraw()
+  }
+
+  /** Back to the results. */
+  private fun closePicked() {
+    linkTurn++
+    fetching = null
+    picked = null
+    redraw()
+  }
+
+  /**
+   * One detail of a result goes in: a phone number, an address, a link. The details stay up, so a second one can
+   * follow it. A customer's own pay link is asked for on this tap, as Copy link asks in the app.
+   */
+  private fun useDetail(detail: KbDetail) {
+    if (detail.value != null) {
+      typeSpaced(detail.value)
+      return
+    }
+    val config = online ?: return
+    if (detail.path != null) {
+      typeSpaced(config.web + detail.path)
+      return
+    }
+    val current = business ?: return
+    val kind = detail.linkKind ?: return
+    val id = detail.linkId ?: return
+    if (fetching != null) return
+    fetching = detail.label
+    val turn = ++linkTurn
+    drawBody()
+    KeyboardOnline.run({ KeyboardOnline.moneyLink(context, config, current.id, kind, id) }) { url, problem ->
+      if (turn == linkTurn) {
+        fetching = null
+        if (url != null) {
+          typeSpaced(url)
+          drawBody()
+        } else {
+          say(reason(problem, word("linkFailed", Own.linkFailed)))
+        }
+      }
+    }
+  }
+
+  /** With a space before it when it follows a word, as a link goes in. */
+  private fun typeSpaced(text: String) {
+    val before = host.before(1)
+    host.type(if (before.isNotEmpty() && !before[0].isWhitespace()) " $text" else text)
+  }
+
+  /** What the search box says it searches: everything once the person turned that on, else what's on this phone. */
+  private fun searchLabel(): String =
+    if (online != null) word("searchAll", Own.searchAll) else word("search", Own.search)
 
   // ---------- the bar on top ----------
 
@@ -380,6 +533,55 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
         row.addView(barButton(word("skip", Own.skip), filled = false) { finishAsking(skip = true) })
         row.addView(barButton(word("add", Own.add), filled = true) { finishAsking(skip = false) })
       }
+      picked != null -> {
+        // A result's details: back to the results, what the result is, and the letters.
+        val shown = picked
+        row.addView(LinearLayout(context).apply {
+          orientation = LinearLayout.HORIZONTAL
+          gravity = Gravity.CENTER_VERTICAL
+          setPadding(dp(2), 0, dp(8), 0)
+          contentDescription = word("back", Own.back)
+          addView(icon(R.drawable.hfos_kb_back, palette.onBar, 18), LinearLayout.LayoutParams(dp(18), dp(18)))
+          addView(TextView(context).apply {
+            text = word("back", Own.back)
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(palette.onBar)
+            setSingleLine()
+          })
+          setOnClickListener {
+            buzz(it)
+            closePicked()
+          }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        row.addView(LinearLayout(context).apply {
+          orientation = LinearLayout.VERTICAL
+          gravity = Gravity.CENTER_VERTICAL
+          addView(TextView(context).apply {
+            text = shown?.title
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(palette.onBar)
+            setSingleLine()
+            ellipsize = TextUtils.TruncateAt.END
+          })
+          addView(TextView(context).apply {
+            text = shown?.what
+            textSize = 11.5f
+            setTextColor(palette.onBar2)
+            setSingleLine()
+            ellipsize = TextUtils.TruncateAt.END
+          })
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        row.addView(FrameLayout(context).apply {
+          contentDescription = word("toLetters", Own.toLetters)
+          addView(icon(R.drawable.hfos_kb_keyboard, palette.onBar, 26), FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
+          setOnClickListener {
+            buzz(it)
+            showKeys()
+          }
+        }, LinearLayout.LayoutParams(dp(46), ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(8), 0, 0, 0) })
+      }
       mode == Mode.SEARCH -> {
         val box = whiteBox()
         box.addView(icon(R.drawable.hfos_kb_search, palette.placeholder, 18), LinearLayout.LayoutParams(dp(18), dp(18))
@@ -387,7 +589,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
         if (query.isEmpty()) {
           box.addView(caret())
           box.addView(TextView(context).apply {
-            text = word("search", Own.search)
+            text = searchLabel()
             textSize = 16f
             setTextColor(palette.placeholder)
             setSingleLine()
@@ -438,11 +640,11 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
           gravity = Gravity.CENTER_VERTICAL
           setPadding(dp(11), 0, dp(11), 0)
           background = rounded(palette.field, 11f)
-          contentDescription = word("search", Own.search)
+          contentDescription = searchLabel()
           addView(icon(R.drawable.hfos_kb_search, palette.onBar2, 18), LinearLayout.LayoutParams(dp(18), dp(18))
             .apply { setMargins(0, 0, dp(8), 0) })
           addView(TextView(context).apply {
-            text = word("search", Own.search)
+            text = searchLabel()
             textSize = 16f
             setTextColor(palette.onBar2)
             setSingleLine()
@@ -568,8 +770,10 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
   private fun drawBody() {
     body.removeAllViews()
     strip = null
+    val row = picked
     val panel = when {
       asking != null -> keys()
+      row != null -> details(row)
       mode == Mode.KEYS -> keys()
       mode == Mode.CONTENT -> content()
       mode == Mode.SEARCH -> search()
@@ -577,7 +781,8 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
     }
     body.addView(panel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     note?.let { shown ->
-      val above = if (mode == Mode.CONTENT && asking == null) tabHeight() + dp(6) else dp(6)
+      // Over the buttons along the bottom, where there are some: under the templates and links, and a result's details.
+      val above = if (asking == null && (mode == Mode.CONTENT || picked != null)) tabHeight() + dp(6) else dp(6)
       body.addView(TextView(context).apply {
         text = shown
         textSize = 13.5f
@@ -617,16 +822,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
       addView(View(context).apply { setBackgroundColor(palette.divider) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
       addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
     }
-    // The next keyboard: a tap goes back to the one used before, a long press shows the phone's picker.
-    bar.addView(FrameLayout(context).apply {
-      contentDescription = "Next keyboard"
-      addView(icon(R.drawable.hfos_kb_globe, palette.text2, 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
-      setOnClickListener { host.nextKeyboard() }
-      setOnLongClickListener {
-        host.pickKeyboard()
-        true
-      }
-    }, LinearLayout.LayoutParams(dp(44), ViewGroup.LayoutParams.MATCH_PARENT))
+    bar.addView(globeButton(), LinearLayout.LayoutParams(dp(44), ViewGroup.LayoutParams.MATCH_PARENT))
     for (t in Tab.entries) {
       val on = t == tab
       val color = if (on) palette.accentText else palette.text2
@@ -663,32 +859,45 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
         }
       }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
     }
-    // Delete: once on the touch, then again and again while it's held.
-    bar.addView(FrameLayout(context).apply {
-      contentDescription = "Delete"
-      val face = FrameLayout(context)
-      face.addView(icon(R.drawable.hfos_kb_delete, palette.text, 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
-      addView(face, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
-        setMargins(dp(4), dp(6), dp(4), dp(6))
-      })
-      setOnClickListener { deleteBackward() }
-      setOnTouchListener { view, event ->
-        when (event.actionMasked) {
-          MotionEvent.ACTION_DOWN -> {
-            face.background = rounded(palette.keyDown, 8f)
-            buzz(view)
-            deleteBackward()
-            startRepeat { deleteBackward() }
-          }
-          MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-            face.background = null
-            stopRepeat()
-          }
-        }
-        true
-      }
-    }, LinearLayout.LayoutParams(dp(56), ViewGroup.LayoutParams.MATCH_PARENT))
+    bar.addView(deleteButton(), LinearLayout.LayoutParams(dp(56), ViewGroup.LayoutParams.MATCH_PARENT))
     return wrap
+  }
+
+  /** The next keyboard: a tap goes back to the one used before, a long press shows the phone's picker. */
+  private fun globeButton(): View = FrameLayout(context).apply {
+    contentDescription = "Next keyboard"
+    addView(icon(R.drawable.hfos_kb_globe, palette.text2, 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+    setOnClickListener { host.nextKeyboard() }
+    setOnLongClickListener {
+      host.pickKeyboard()
+      true
+    }
+  }
+
+  /** Delete: once on the touch, then again and again while it's held. */
+  private fun deleteButton(): View = FrameLayout(context).apply {
+    contentDescription = "Delete"
+    val face = FrameLayout(context)
+    face.addView(icon(R.drawable.hfos_kb_delete, palette.text, 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+    addView(face, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+      setMargins(dp(4), dp(6), dp(4), dp(6))
+    })
+    setOnClickListener { deleteBackward() }
+    setOnTouchListener { view, event ->
+      when (event.actionMasked) {
+        MotionEvent.ACTION_DOWN -> {
+          face.background = rounded(palette.keyDown, 8f)
+          buzz(view)
+          deleteBackward()
+          startRepeat { deleteBackward() }
+        }
+        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+          face.background = null
+          stopRepeat()
+        }
+      }
+      true
+    }
   }
 
   private fun templates(): View {
@@ -866,6 +1075,99 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
     contentDescription = "${l.name}. $detail"
   }
 
+  /** Something HandsFreeOS found: a customer, an invoice, an appointment. A tap shows what it can type. */
+  private fun rowCard(r: KbSearchRow, width: Int?): View = card(width, 56) { openRow(r) }.apply {
+    orientation = LinearLayout.HORIZONTAL
+    gravity = Gravity.CENTER_VERTICAL
+    setPadding(dp(10), 0, dp(8), 0)
+    // Core names the picture (`KeyboardSearchRow.icon`); a name this keyboard doesn't know gets the plain one.
+    val drawable = when (r.icon) {
+      "person" -> R.drawable.hfos_kb_person
+      "building" -> R.drawable.hfos_kb_building
+      "lead" -> R.drawable.hfos_kb_star
+      "money" -> R.drawable.hfos_kb_money
+      "message" -> R.drawable.hfos_kb_templates
+      "calendar" -> R.drawable.hfos_kb_calendar
+      "task" -> R.drawable.hfos_kb_task
+      "form" -> R.drawable.hfos_kb_forms
+      else -> R.drawable.hfos_kb_file
+    }
+    addView(FrameLayout(context).apply {
+      background = rounded(palette.accentSoft, 9f)
+      addView(icon(drawable, palette.accentText, 18), FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
+    }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { setMargins(0, 0, dp(10), 0) })
+    // "Contact · (512) 555-0134".
+    val detail = if (r.line.isNullOrEmpty()) r.what else "${r.what} · ${r.line}"
+    addView(LinearLayout(context).apply {
+      orientation = LinearLayout.VERTICAL
+      addView(TextView(context).apply {
+        text = r.title
+        textSize = 14.5f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(palette.text)
+        setSingleLine()
+        ellipsize = TextUtils.TruncateAt.END
+      })
+      addView(TextView(context).apply {
+        text = detail
+        textSize = 12.5f
+        setTextColor(palette.text2)
+        setSingleLine()
+        ellipsize = TextUtils.TruncateAt.END
+      })
+    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    addView(icon(R.drawable.hfos_kb_chevron, palette.text2, 14).apply { rotation = -90f }, LinearLayout.LayoutParams(dp(14), dp(14)))
+    contentDescription = "${r.title}. $detail"
+  }
+
+  /** A result's details: tap one to type it. They stay up after a tap, so a phone number can follow a name. */
+  private fun details(r: KbSearchRow): View {
+    val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    val cards = r.details.map { d ->
+      val getting = fetching == d.label
+      card(null, 62) { useDetail(d) }.apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(11), dp(7), dp(9), dp(7))
+        addView(TextView(context).apply {
+          text = d.label
+          textSize = 12f
+          typeface = Typeface.DEFAULT_BOLD
+          setTextColor(palette.accentText)
+          setSingleLine()
+          ellipsize = TextUtils.TruncateAt.END
+        })
+        addView(TextView(context).apply {
+          text = if (getting) word("gettingLink", Own.gettingLink) else d.shown
+          textSize = 14f
+          setTextColor(palette.text)
+          maxLines = 2
+          ellipsize = TextUtils.TruncateAt.END
+        })
+        contentDescription = "${d.label}. ${d.shown}"
+      }
+    }
+    column.addView(grid(cards, padTop = true), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+    // Along the bottom, as under the templates and links: the next keyboard, what to do here, and delete.
+    val bar = LinearLayout(context).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      setPadding(dp(4), 0, dp(4), 0)
+    }
+    bar.addView(globeButton(), LinearLayout.LayoutParams(dp(44), ViewGroup.LayoutParams.MATCH_PARENT))
+    bar.addView(TextView(context).apply {
+      text = word("pickDetail", Own.pickDetail)
+      textSize = 13f
+      setTextColor(palette.text2)
+      gravity = Gravity.CENTER
+      setSingleLine()
+      ellipsize = TextUtils.TruncateAt.END
+    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+    bar.addView(deleteButton(), LinearLayout.LayoutParams(dp(56), ViewGroup.LayoutParams.MATCH_PARENT))
+    column.addView(View(context).apply { setBackgroundColor(palette.divider) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
+    column.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, tabHeight()))
+    return column
+  }
+
   // ---------- search ----------
 
   /** The results above the keys while searching, redrawn as each letter is typed (the keys stay put). */
@@ -884,10 +1186,15 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
   private fun drawStrip() {
     val holder = strip ?: return
     holder.removeAllViews()
-    val hits = results()
+    // The templates and links found on the phone, then what HandsFreeOS found: in that order so a card never moves
+    // from under a finger when HandsFreeOS answers.
+    val hits = results() + found.map { Hit.Row(it) }
     val shown: View = when {
-      query.isBlank() -> hint(word("searchHint", Own.searchHint))
-      hits.isEmpty() -> hint(word("noMatches", Own.noMatches))
+      query.isBlank() ->
+        hint(if (online != null) word("searchAllHint", Own.searchAllHint) else word("searchHint", Own.searchHint))
+      // Still asking HandsFreeOS, then why it found nothing (its own words), else nothing on this phone matches.
+      hits.isEmpty() ->
+        hint(if (searching) word("searching", Own.searching) else searchNote ?: word("noMatches", Own.noMatches))
       else -> {
         val row = LinearLayout(context).apply {
           orientation = LinearLayout.HORIZONTAL
@@ -898,8 +1205,26 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
           val card = when (hit) {
             is Hit.Template -> templateCard(hit.template, 200)
             is Hit.Link -> linkCard(hit.link, 200)
+            is Hit.Row -> rowCard(hit.row, 220)
           }
           row.addView(card, (card.layoutParams as LinearLayout.LayoutParams).apply { setMargins(dp(3), 0, dp(3), 0) })
+        }
+        // After the cards from this phone: HandsFreeOS is still looking, or why it found nothing more.
+        val late = searchNote
+        if (searching) {
+          row.addView(ProgressBar(context).apply {
+            isIndeterminate = true
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(palette.text2)
+            contentDescription = word("searching", Own.searching)
+          }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { setMargins(dp(10), 0, dp(10), 0) })
+        } else if (late != null && found.isEmpty() && online != null) {
+          row.addView(TextView(context).apply {
+            text = late
+            textSize = 12.5f
+            setTextColor(palette.text2)
+            maxLines = 3
+            ellipsize = TextUtils.TruncateAt.END
+          }, LinearLayout.LayoutParams(dp(200), ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(6), 0, dp(6), 0) })
         }
         HorizontalScrollView(context).apply {
           isHorizontalScrollBarEnabled = false
@@ -1204,6 +1529,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
         if (name.length < 40) name.append(typed)
       } else if (query.length < 40) {
         query.append(typed)
+        queryChanged()
       }
       if (shift == Shift.ONCE) shift = Shift.OFF
       updateCase()
@@ -1248,7 +1574,15 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
       return
     }
     if (mode == Mode.SEARCH) {
-      if (query.isNotEmpty()) query.setLength(query.length - 1)
+      // With a result's details up, delete is for the words just typed into the app.
+      if (picked != null) {
+        host.deleteBackward()
+        return
+      }
+      if (query.isNotEmpty()) {
+        query.setLength(query.length - 1)
+        queryChanged()
+      }
       drawTop()
       drawStrip()
       return
@@ -1298,6 +1632,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
         KeyboardStore.pick(context, b.id)
         business = b
         folder = null
+        clearSearch()
         mode = Mode.CONTENT
         redraw()
       }.apply {
@@ -1324,7 +1659,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
   /** After a search result goes in, back to the templates and links; anywhere else it stays, as a GIF keyboard does. */
   private fun leaveSearch() {
     if (mode == Mode.SEARCH) {
-      query.setLength(0)
+      clearSearch()
       mode = Mode.CONTENT
     }
   }
@@ -1364,8 +1699,7 @@ class KeyboardBoard(private val context: Context, private val host: BoardHost) {
   /** A link goes in with a space before it when it follows a word. */
   private fun typeLink(url: String) {
     leaveSearch()
-    val before = host.before(1)
-    host.type(if (before.isNotEmpty() && !before[0].isWhitespace()) " $url" else url)
+    typeSpaced(url)
     autoCapital()
     redraw()
   }
