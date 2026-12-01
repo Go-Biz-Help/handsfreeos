@@ -300,7 +300,7 @@ function ColorSwatch({
       </span>
       <label
         className={cn(
-          'relative inline-flex h-6 w-6 flex-none cursor-pointer rounded-full border border-[color-mix(in_oklab,var(--text)_16%,transparent)] focus-within:ring-[3px] focus-within:ring-ring',
+          'relative inline-flex h-6 w-6 flex-none cursor-pointer overflow-hidden rounded-full border border-[color-mix(in_oklab,var(--text)_16%,transparent)] focus-within:ring-[3px] focus-within:ring-ring',
           !value &&
             'bg-[repeating-linear-gradient(45deg,transparent_0_3px,color-mix(in_oklab,var(--text)_14%,transparent)_3px_4px)]',
           disabled && 'cursor-not-allowed opacity-60',
@@ -313,7 +313,8 @@ function ColorSwatch({
           value={value ?? shown}
           disabled={disabled}
           onChange={(e) => onChange(typedColor(e.target.value))}
-          className="absolute inset-0 cursor-pointer opacity-0"
+          // A colour box keeps its own size unless told, and would cover the buttons beside it.
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           aria-labelledby={id}
           data-testid={`${testId}-input`}
         />
