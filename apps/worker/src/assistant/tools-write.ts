@@ -75,7 +75,12 @@ import { moreSettingsConfirmTools } from './tools-settings-more';
 import { safetyAutoTools, safetyConfirmTools } from './tools-safety';
 import { setupAutoTools, setupConfirmTools } from './tools-setup';
 import { testAiTeammate } from './teammate-test';
-import { filesOutConfirmTools, makeFile, makeQrCode } from './tools-files-out';
+import {
+  filesOutConfirmTools,
+  filesOutServiceTools,
+  makeFile,
+  makeQrCode,
+} from './tools-files-out';
 import { expenseConfirmTools } from './tools-expenses';
 import { errandConfirmTools } from './tools-errand';
 import { readWebsiteBrandKit, searchWeb } from './tools-web';
@@ -85,6 +90,8 @@ const serviceTools = {
   test_ai_teammate: testAiTeammate,
   // A document's PDF read and opened from the file store, as the editor's pages and Open the signed copy do.
   ...documentServiceTools,
+  // Any other file the business keeps, opened from the file store as tapping it on its screen does.
+  ...filesOutServiceTools,
   // The phone account, numbers in Twilio and RCS senders, read through the worker as Texting & calls reads them.
   ...channelReadServiceTools,
 };
@@ -2145,8 +2152,9 @@ export function createToolExecutor(
         tool.name in billingLinkTools ||
         // The carrier's free numbers are looked at, never held or bought.
         tool.name in numberSearchTools ||
-        // A document's PDF is read and opened, never changed.
+        // A document's PDF is read and opened, never changed; and so is any other file.
         tool.name in documentServiceTools ||
+        tool.name in filesOutServiceTools ||
         // The phone account and what's in Twilio are read, never changed.
         tool.name in channelReadServiceTools ||
         tool.name in capabilityTools

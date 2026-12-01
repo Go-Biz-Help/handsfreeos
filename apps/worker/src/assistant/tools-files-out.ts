@@ -10,6 +10,8 @@
  *   pages (a form, the booking page, a listing's page), as the Share tab and the phone show one.
  * - **email_file** sends it on to someone else, from HandsFreeOS in the business's name, replies to the person and a
  *   copy to them, once they press Confirm.
+ * - **open_file** opens a file the business keeps (a deal's document, a photo, a recording), read as the person so only
+ *   one they could open on its screen answers, with the same five-minute link the screen makes.
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -368,7 +370,10 @@ export async function makeQrCode(
   const link = await qrLinkOf(db, ctx, str(args['link']) ?? '', webUrl);
   const title = str(args['title']) ?? 'Scan me';
   const who = await whoAndWhere(db, ctx);
-  const bytes = await qrCodePdf({ title, link, business: who.business });
+  const lines = Array.isArray(args['lines'])
+    ? args['lines'].map(str).filter((l): l is string => !!l)
+    : [];
+  const bytes = await qrCodePdf({ title, link, business: who.business, lines });
   const now = Date.now();
   const { ext, mime } = FILE_FORMATS.pdf;
   const fileKey = fileKeyOf(now, randomUUID(), ext);
@@ -411,6 +416,92 @@ export async function makeQrCode(
     record: { made: name, fileKey, opens: link },
   };
 }
+
+/** How long a link to one of the business's files works, as the screens' own. */
+const OPEN_LINK_SECONDS = 300;
+
+/** Kinds a browser shows rather than saves: pictures, recordings, videos and PDFs. */
+const SHOWN = /^(image|audio|video)\/|^application\/pdf$/;
+
+const sizeWords = (bytes: number | null) =>
+  bytes === null
+    ? null
+    : bytes >= 1024 * 1024
+      ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+/**
+ * open_file: one of the business's files, as tapping it on its screen opens it. Read as the person, so a file on a
+ * deal they aren't on, one in the Deleted bin or another business's never answers; then the five-minute link the
+ * screens make, shown in the browser for a picture, recording or PDF and saved under its name otherwise.
+ */
+async function openFile(
+  db: Db,
+  ctx: ToolContext,
+  args: Args,
+  services: WorkerServices | null,
+): Promise<ToolOutcome> {
+  if (!services)
+    throw HfosError.rule(
+      'files_unavailable',
+      503,
+      'Files can’t be opened from here just now. Open it on its page instead, or try again in a minute.',
+    );
+  const fileId = str(args['fileId']) ?? '';
+  const [file] = await asUser(db, ctx.actor.claims, (tx) =>
+    rows<{
+      bucket: string;
+      object_path: string;
+      name: string;
+      mime_type: string | null;
+      size_bytes: string | number | null;
+      status: string;
+      locked: boolean;
+    }>(
+      tx,
+      sql`select bucket, object_path, name, mime_type, size_bytes, status, locked_at is not null as locked
+          from app.files
+          where workspace_id = ${ctx.workspaceId} and id = ${fileId}
+            and deleted_at is null and bin_item_id is null`,
+    ),
+  );
+  if (!file)
+    throw HfosError.notFound(
+      'That file isn’t one you can open: it may have been deleted, or be on a deal you’re not on. Look it up again on its record (get_record_details, or the deal’s documents) for its id.',
+    );
+  if (file.status !== 'ready')
+    throw HfosError.rule(
+      'file_not_ready',
+      409,
+      `“${file.name}” is still on its way up, so it can’t be opened yet. Try again in a minute.`,
+    );
+  const shown = SHOWN.test(file.mime_type ?? '');
+  const link = await services.store.signedUrl(
+    file.bucket,
+    file.object_path,
+    OPEN_LINK_SECONDS,
+    shown ? undefined : { download: file.name },
+  );
+  const size = sizeWords(file.size_bytes === null ? null : Number(file.size_bytes));
+  return {
+    result: {
+      file: file.name,
+      ...(file.mime_type ? { type: file.mime_type } : {}),
+      ...(size ? { size } : {}),
+      ...(file.locked ? { locked: 'Locked: it can’t be deleted or renamed.' } : {}),
+      link,
+      note: `It works for 5 minutes and ${shown ? 'opens' : 'downloads'} the file for whoever has it, so give it only to the person asking.`,
+    },
+  };
+}
+
+/** Tools that read through the worker's file store. */
+export const filesOutServiceTools: Record<
+  string,
+  (db: Db, ctx: ToolContext, args: Args, services: WorkerServices | null) => Promise<ToolOutcome>
+> = {
+  open_file: openFile,
+};
 
 const extOf = (fileKey: string) => fileKey.slice(fileKey.lastIndexOf('.') + 1);
 
@@ -539,4 +630,5 @@ export const filesOutStepLabels: Record<string, string> = {
   make_file: 'Making the file',
   make_qr_code: 'Making the QR code',
   email_file: 'Getting the email ready',
+  open_file: 'Opening the file',
 };
