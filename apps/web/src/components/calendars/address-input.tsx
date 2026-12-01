@@ -3,6 +3,7 @@ import { MapPin } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { addressSearch, type AddressSuggestion, type LatLngLiteral } from '@/lib/maps/google';
+import { useBlurClose } from '@/lib/use-blur-close';
 import { cn } from '@/lib/utils';
 
 /**
@@ -26,6 +27,7 @@ export function AddressInput({
   const search = useMemo(() => addressSearch(), []);
   const [results, setResults] = useState<AddressSuggestion[]>([]);
   const [open, setOpen] = useState(false);
+  const blur = useBlurClose(setOpen);
   const [active, setActive] = useState(-1);
   // Only what someone typed is searched: not an address a pick, Find or the map's pin filled in, nor the one the
   // area was saved with.
@@ -78,8 +80,8 @@ export function AddressInput({
         aria-expanded={shown}
         aria-controls={listId}
         aria-activedescendant={shown && active >= 0 ? `${listId}-${active}` : undefined}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onFocus={blur.onFocus}
+        onBlur={blur.onBlur}
         onChange={(e) => {
           setTyped(e.target.value);
           setOpen(true);
