@@ -13,6 +13,8 @@
     "apps/web/src/addons/design/editor/props.tsx": "1188c0ba8fbf",
     "apps/web/src/addons/design/editor/rail.tsx": "d06a7dfe724d",
     "apps/web/src/addons/design/editor/stage.ts": "da085b03c211",
+    "apps/web/src/addons/design/email/campaign-email-slot.tsx": "3b611b59e9d1",
+    "apps/web/src/addons/design/email/make-email-dialog.tsx": "acf57500257c",
     "apps/web/src/addons/design/new-design-dialog.tsx": "87fd2a5b9984",
     "apps/web/src/app/app/w/[workspaceId]/a/design/[designId]/page.tsx": "f00f175ee912",
     "apps/web/src/app/app/w/[workspaceId]/a/design/page.tsx": "7602269868d3",
