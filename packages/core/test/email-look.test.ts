@@ -2,11 +2,13 @@
  * How a business's emails look (design tools, part 5; core's look/email.ts and campaigns/email-blocks.ts): a plain
  * email stays plain; an automatic one gets real buttons and its small print; a layout adds the colour band, the logo
  * on the left or in the centre and the footer; a campaign in blocks draws its pictures, buttons, lines and spaces where
- * they were put; and the blocks' plain words are what a mail app that shows text only shows.
+ * they were put; and the blocks' plain words are what a mail app that shows text only shows. A block's own look (words'
+ * size, colour and font, a button's colour, bands of colour, columns) is drawn only where it's set.
  */
 import { describe, expect, it } from 'vitest';
 import {
   EmailBlocks,
+  emailBlockPictures,
   emailBlocksFromText,
   emailBlocksOf,
   emailBlocksText,
@@ -254,6 +256,170 @@ describe('a campaign in blocks', () => {
     expect(emailBlocksOf([blocks[0], { kind: 'nope' }, 'x'])).toEqual([blocks[0]]);
     expect(emailBlocksOf('x')).toBeNull();
     expect(emailBlocksOf([])).toBeNull();
+  });
+});
+
+describe('a block’s own look', () => {
+  const layout = brand({ layout: { band: false, logo: 'left', footer: false } });
+  const draw = (b: EmailBlock[], to: EmailBrand = layout) =>
+    emailHtml(emailBlocksText(b), to, { blocks: b, pictureUrl: (p) => `https://s.example/${p}` });
+
+  it('draws words in their size, boldness, colour and font, and asks for the font in the head', () => {
+    const html = draw([
+      {
+        id: 'b1',
+        kind: 'words',
+        text: 'Spring tune-ups',
+        align: 'center',
+        size: 32,
+        bold: true,
+        color: '#0e7490',
+        font: 'Playfair Display',
+      },
+      { id: 'b2', kind: 'words', text: 'Plain as ever.', align: 'left' },
+    ]);
+    expect(html).toContain(
+      "<p style=\"margin:0 0 14px;font-size:32px;line-height:1.25;font-weight:700;color:#0e7490;font-family:'Playfair Display', Georgia, 'Times New Roman', serif;text-align:center\">Spring tune-ups</p>",
+    );
+    expect(html).toContain(
+      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display',
+    );
+    // Words without a look of their own are exactly as before.
+    expect(html).toContain('<p style="margin:0 0 12px">Plain as ever.</p>');
+  });
+
+  it('keeps a button’s own colour, its words whichever of white or near-black reads', () => {
+    const html = draw([
+      { id: 'b1', kind: 'words', text: 'Hi', align: 'left' },
+      {
+        id: 'b2',
+        kind: 'button',
+        label: 'Book',
+        url: 'https://a.example',
+        align: 'left',
+        color: '#fde047',
+      },
+      {
+        id: 'b3',
+        kind: 'button',
+        label: 'Call',
+        url: 'tel:+15125550134',
+        align: 'left',
+        look: 'filled',
+      },
+    ]);
+    expect(html).toMatch(/background:#fde047" bgcolor="#fde047">.*color:#191d25[^>]*>Book</);
+    // Its own look beats the rule that only the first button is filled.
+    expect(html).toMatch(/bgcolor="#[0-9a-f]{6}"><a [^>]*color:#ffffff[^>]*>Call</);
+  });
+
+  it('draws blocks with the same band of colour in one band across the card, white words on a dark one', () => {
+    const html = draw([
+      { id: 'b1', kind: 'words', text: 'Big news', align: 'left', background: '#0f172a' },
+      {
+        id: 'b2',
+        kind: 'button',
+        label: 'See it',
+        url: 'https://a.example',
+        align: 'left',
+        background: '#0f172a',
+      },
+      { id: 'b3', kind: 'words', text: 'After the band.', align: 'left' },
+    ]);
+    expect(html.match(/bgcolor="#0f172a"/g)).toHaveLength(1);
+    expect(html).toMatch(
+      /<td bgcolor="#0f172a" style="padding:24px 28px 10px;background:#0f172a;[^"]*color:#ffffff"><p [^>]*color:#ffffff[^>]*>Big news<\/p>/,
+    );
+    expect(html).toContain('<p style="margin:0 0 12px">After the band.</p>');
+    // Without a layout, a band is a table of its own.
+    expect(
+      draw(
+        [{ id: 'b1', kind: 'words', text: 'Hi', align: 'left', background: '#fef3c7' }],
+        brand(),
+      ),
+    ).toMatch(
+      /<td bgcolor="#fef3c7" style="padding:20px 16px 8px;background:#fef3c7;color:#191d25">/,
+    );
+  });
+
+  it('draws columns side by side that wrap on a phone, each picture sized to its column', () => {
+    const cols: EmailBlock[] = [
+      {
+        id: 'b1',
+        kind: 'columns',
+        cells: [
+          {
+            blocks: [
+              {
+                id: 'c1',
+                kind: 'picture',
+                picture: { path: PIC, width: 1200, height: 800 },
+                size: 'full',
+                align: 'center',
+                words: '',
+                link: '',
+              },
+            ],
+          },
+          {
+            blocks: [
+              { id: 'c2', kind: 'words', text: 'Hi {first_name}', align: 'left', bold: true },
+              { id: 'c3', kind: 'button', label: 'Book', url: 'https://a.example', align: 'left' },
+            ],
+          },
+        ],
+      },
+    ];
+    const html = draw(cols);
+    expect(html.match(/class="hfos-col"/g)).toHaveLength(2);
+    // 544 across: two columns of 272, each 256 inside.
+    expect(html).toContain('max-width:272px');
+    expect(html).toContain('width="256" height="171"');
+    expect(html).toContain('<!--[if mso]><td width="272" valign="top"><![endif]-->');
+    expect(html).toContain('@media (max-width:480px){.hfos-col{max-width:100%!important}}');
+    expect(emailBlocksText(cols)).toBe('Hi {first_name}\n\nBook: https://a.example');
+    expect(emailBlockPictures(cols)).toEqual([
+      {
+        path: 'blocks.0.cells.0.blocks.0.picture',
+        picture: { path: PIC, width: 1200, height: 800 },
+      },
+    ]);
+    const filled = fillEmailBlocks(cols, (t) => t.replaceAll('{first_name}', 'Sam'));
+    expect(filled[0]).toMatchObject({ cells: [{}, { blocks: [{ text: 'Hi Sam' }, {}] }] });
+    expect(EmailBlocks.safeParse(cols).success).toBe(true);
+    // Columns of only pictures are still an email of only pictures.
+    expect(
+      EmailBlocks.safeParse([
+        {
+          ...cols[0]!,
+          cells: [
+            (cols[0] as Extract<EmailBlock, { kind: 'columns' }>).cells[0],
+            (cols[0] as Extract<EmailBlock, { kind: 'columns' }>).cells[0],
+          ],
+        },
+      ]).success,
+    ).toBe(false);
+  });
+
+  it('draws a space and a picture at their own sizes, and a line in its colour', () => {
+    const html = draw([
+      { id: 'b1', kind: 'words', text: 'Hi', align: 'left' },
+      { id: 'b2', kind: 'space', size: 'medium', height: 56 },
+      {
+        id: 'b3',
+        kind: 'picture',
+        picture: { path: PIC, width: 1200, height: 600 },
+        size: 'full',
+        width: 140,
+        align: 'left',
+        words: '',
+        link: '',
+      },
+      { id: 'b4', kind: 'line', color: '#c2410c' },
+    ]);
+    expect(html).toContain('height:56px');
+    expect(html).toContain('width="140" height="70"');
+    expect(html).toContain('border-top:1px solid #c2410c');
   });
 });
 

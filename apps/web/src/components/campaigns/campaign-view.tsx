@@ -28,7 +28,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { CampaignGet, CampaignRecipient } from '@/lib/api/types';
 import { logoSrc, pictureSrc } from '@/lib/look';
-import { blocksProblem, EmailBlocksEditor, type DraftBlock } from './email-blocks-editor';
+import {
+  blocksProblem,
+  EmailBlocksEditor,
+  keptBlocks,
+  type DraftBlock,
+} from './email-blocks-editor';
 import {
   CAMPAIGN_STATUS_BADGE,
   callWords,
@@ -570,10 +575,6 @@ export interface CampaignBrand {
   readonly look: BusinessLook;
   readonly website: string | null;
 }
-
-/** Blocks as kept, from blocks being written that are ready (every picture picked). */
-const keptBlocks = (blocks: readonly DraftBlock[]): EmailBlock[] =>
-  blocks.filter((b): b is EmailBlock => b.kind !== 'picture' || !!b.picture);
 
 /**
  * An email campaign's one email: its subject, and its words written plainly (saved when a box is left) or in blocks
