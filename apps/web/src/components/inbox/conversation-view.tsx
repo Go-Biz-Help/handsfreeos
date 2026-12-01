@@ -242,6 +242,8 @@ export function ConversationView({
   const typed = useRef<CarriedDraft | null>(null);
   // Bumped when the draft goes to a new window, so the box here starts empty and the message can't go twice.
   const [boxRound, setBoxRound] = useState(0);
+  /** Sent off to a window of its own with what was typed: this tab's box starts empty, not on the kept draft. */
+  const [poppedOut, setPoppedOut] = useState(false);
   // In that new window: what was typed in the tab that opened it goes into the box, once.
   useEffect(() => {
     if (focus !== 'window') return;
@@ -394,6 +396,7 @@ export function ConversationView({
     }
     if (got === 'opened' && draft) {
       setUsedDraft(null);
+      setPoppedOut(true);
       if (handedDraft) dropDraft(c.id);
       setBoxRound((n) => n + 1);
     }
@@ -607,7 +610,7 @@ export function ConversationView({
       onSettled={t.settlePending}
       onDropPending={t.dropPending}
       onEditPerson={person ? () => void editPerson() : undefined}
-      initialText={handedDraft?.text ?? usedDraft?.text}
+      initialText={handedDraft?.text ?? usedDraft?.text ?? (poppedOut ? '' : undefined)}
       initialSubject={handedDraft?.subject}
       onSent={(out) => {
         if (!out.crossChannel && c.status !== 'open') toast.success(SENT_WORDS.reopened);
