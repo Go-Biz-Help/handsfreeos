@@ -13,6 +13,17 @@ struct KeyboardData: Decodable {
   let current: String?
   let businesses: [KbBusiness]
   let words: KbWords?
+  /// The emoji behind the smiley key (core's KEYBOARD_EMOJI). A copy written before app 1.0.2 has none.
+  let emoji: [KbEmojiGroup]?
+}
+
+/// A group of emoji as the app sends it: `list` is one emoji a line, the emoji, a space, then the lower-case words its
+/// search finds it by. It's split only when the emoji open (`KeyboardModel.startEmoji`).
+struct KbEmojiGroup: Decodable {
+  let id: String
+  let name: String?
+  let icon: String
+  let list: String
 }
 
 struct KbBusiness: Decodable, Identifiable {
@@ -31,6 +42,10 @@ struct KbTemplate: Decodable, Identifiable {
   let asks: Bool
   let preview: String
   let note: String?
+  /// What types it from the letters after a slash ("thanks" for /thanks), worked out by the app from its name.
+  let shortcut: String?
+  /// Its name as plain lower-case words: the start of any of them after a slash offers it on the bar.
+  let match: String?
 
   /// The words to type, with `name` in place of each first name (or the fallback when it's blank).
   func fill(_ name: String) -> String {
@@ -106,7 +121,84 @@ struct KbWords: Decodable {
   let skip: String?
   let email: String?
   let switchBusiness: String?
+  let paste: String?
+  let pasteNothing: String?
+  let pasteBlocked: String?
+  let searchAll: String?
+  let searchAllHint: String?
+  let searching: String?
+  let searchNoSignal: String?
+  let searchSignedOut: String?
+  let pickDetail: String?
+  let gettingLink: String?
+  let linkFailed: String?
+  let back: String?
+  let ask: String?
+  let askHint: String?
+  let askGo: String?
+  let askThinking: String?
+  let askStop: String?
+  let askInsert: String?
+  let askAgain: String?
+  let askFollowUp: String?
+  let askUseCopied: String?
+  let askUsingCopied: String?
+  let askNothingCopied: String?
+  let askCopiedBlocked: String?
+  let askNoSignal: String?
+  let askSignedOut: String?
+  let askCancelled: String?
+  let askDone: String?
+  let askWorking: String?
+  let rewrites: [KbChoice]?
+  let languages: [KbChoice]?
+  let rewriting: String?
+  let rewriteNothing: String?
+  let emoji: String?
+  let emojiSearch: String?
+  let emojiNone: String?
+  let emojiRecent: String?
   let kinds: [String: String]?
+}
+
+/// One chip the app names: a rewrite ("Friendlier", by `label`) or a language to translate into ("Spanish", by
+/// `name`). The id is what travels to HandsFreeOS.
+struct KbChoice: Decodable, Identifiable {
+  let id: String
+  let label: String?
+  let name: String?
+
+  init(id: String, label: String) {
+    self.id = id
+    self.label = label
+    self.name = nil
+  }
+
+  var shown: String { label ?? name ?? id }
+}
+
+/// The person's choices on the app's Phone keyboard screen (core's `KeyboardPrefs`, written by the app under the key
+/// "keyboard-prefs"): where the keyboard opens, and whether its keys click and buzz. The defaults are core's
+/// KEYBOARD_PREFS_DEFAULT.
+struct KeyboardPrefs {
+  var opensOnLetters = false
+  var sounds = false
+  var buzz = true
+
+  private struct Saved: Decodable {
+    let opensOn: String?
+    let sounds: Bool?
+    let buzz: Bool?
+  }
+
+  init() {}
+
+  init(json: Data) {
+    guard let saved = try? JSONDecoder().decode(Saved.self, from: json) else { return }
+    opensOnLetters = saved.opensOn == "letters"
+    sounds = saved.sounds ?? false
+    buzz = saved.buzz ?? true
+  }
 }
 
 /// What the keyboard can show.
@@ -160,20 +252,34 @@ enum SharedStore {
     )
   }
 
-  // The business picked on the keyboard, and which business the app had open when it was picked: the keyboard's own,
-  // in its own defaults (no App Group needed).
-  private static let pickKey = "hfos.keyboard.pick"
-
-  /// The pick while the app still has open the business it had then; otherwise the business the app has open now.
-  static func businessToShow(_ data: KeyboardData) -> KbBusiness? {
-    let pick = UserDefaults.standard.string(forKey: pickKey)?.components(separatedBy: "|")
-    let picked = (pick?.count == 2 && pick?[1] == (data.current ?? "")) ? pick?[0] : nil
-    return data.businesses.first { $0.id == picked }
-      ?? data.businesses.first { $0.id == data.current }
-      ?? data.businesses.first
+  /// The person's choices, or the defaults: for any the app hasn't saved, and without Full Access (no App Group).
+  static func prefs(hasFullAccess: Bool) -> KeyboardPrefs {
+    guard hasFullAccess, let file = folder()?.appendingPathComponent("keyboard-prefs.json"),
+      let data = try? Data(contentsOf: file)
+    else { return KeyboardPrefs() }
+    return KeyboardPrefs(json: data)
   }
 
-  static func pick(_ businessId: String, in data: KeyboardData) {
-    UserDefaults.standard.set("\(businessId)|\(data.current ?? "")", forKey: pickKey)
+  // The business the keyboard is on: the keyboard's own, in its own defaults (no App Group needed).
+  private static let pickKey = "hfos.keyboard.pick"
+
+  /// The keyboard's own business, which stays put until the person picks another on the keyboard (the owner's pick,
+  /// 1 December 2026), wherever the app goes. The first time, and when that business is no longer on this phone, it's
+  /// the one the app has open, and the keyboard stays on that.
+  static func businessToShow(_ data: KeyboardData) -> KbBusiness? {
+    let saved = UserDefaults.standard.string(forKey: pickKey)
+    // 1.0.1 saved "<business>|<the app's business then>", and the pick lasted only while the app stayed there.
+    let old = saved?.components(separatedBy: "|") ?? []
+    let picked: String? = old.count == 2 ? (old[1] == (data.current ?? "") ? old[0] : nil) : saved
+    let shown =
+      data.businesses.first { $0.id == picked }
+      ?? data.businesses.first { $0.id == data.current }
+      ?? data.businesses.first
+    if let shown, shown.id != saved { pick(shown.id) }
+    return shown
+  }
+
+  static func pick(_ businessId: String) {
+    UserDefaults.standard.set(businessId, forKey: pickKey)
   }
 }

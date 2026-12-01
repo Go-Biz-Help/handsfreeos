@@ -19,6 +19,8 @@ import { binQueries } from './bin';
 export { binList, binPreview } from './bin';
 import { searchEverything, searchKind } from './search';
 export { searchEverything, searchKind } from './search';
+import { keyboardBusiness, keyboardSearch } from './keyboard';
+export { keyboardBusiness, keyboardSearch } from './keyboard';
 import { safetyQueries } from './safety';
 import { templateQueries } from './template';
 import { platformQueries } from './platform';
@@ -534,6 +536,9 @@ export const queries: readonly QueryDef[] = [
   // Search everything (HANDSFREEOS_SEARCH_IMPLEMENTATION_PLAN.md).
   searchEverything,
   searchKind,
+  // The phone keyboard, once it goes online (docs/phone-keyboard.md).
+  keyboardSearch,
+  keyboardBusiness,
 ] as unknown as readonly QueryDef[];
 
 export {

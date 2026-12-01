@@ -1,14 +1,20 @@
 import {
   KEYBOARD_DATA_KEY,
+  KEYBOARD_PREFS_DEFAULT,
+  KEYBOARD_PREFS_KEY,
   KEYBOARD_SEEN_KEY,
   readKeyboardData,
+  readKeyboardPrefs,
   readKeyboardSeen,
   type KeyboardData,
+  type KeyboardPrefs,
   type KeyboardSeen,
 } from '@hfos/core';
 import { useSyncExternalStore } from 'react';
 
 import HfosShared from '../../modules/hfos-shared';
+
+import { disconnectKeyboard, onKeyboardOnlineChange } from './online';
 
 /**
  * The copy of templates and links the HandsFreeOS keyboard reads (docs/phone-keyboard.md), kept by the app through
@@ -35,6 +41,29 @@ export function readKeyboardSeenStamp(): KeyboardSeen | null {
   }
 }
 
+/** The person's choices for the keyboard on this phone: where it opens, key sounds, key buzz. */
+export function readStoredKeyboardPrefs(): KeyboardPrefs {
+  try {
+    return readKeyboardPrefs(HfosShared.read(KEYBOARD_PREFS_KEY));
+  } catch {
+    return KEYBOARD_PREFS_DEFAULT;
+  }
+}
+
+/** Saves one or more of the choices where the keyboard reads them. False when this phone couldn't save it. */
+export function storeKeyboardPrefs(change: Partial<KeyboardPrefs>): boolean {
+  try {
+    const ok = HfosShared.write(
+      KEYBOARD_PREFS_KEY,
+      JSON.stringify({ ...readStoredKeyboardPrefs(), ...change }),
+    );
+    publish();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 let written: string | null = null;
 
 /** Saves the copy, unless it's what was saved last. */
@@ -51,7 +80,12 @@ export function storeKeyboard(data: KeyboardData): boolean {
   }
 }
 
-/** Signing out (or another person signing in) leaves nothing of theirs for the keyboard. */
+/**
+ * Signing out (or another person signing in) leaves nothing of theirs for the keyboard: not the copy, and not the
+ * sign-in of its own it holds while Search and Ask is on, which ends here too (the switch goes off with it; the
+ * next person turns it on for themselves). The choices above stay: they are how this phone's keyboard opens and
+ * feels, and hold nothing about anyone.
+ */
 export function forgetKeyboard(): void {
   written = null;
   try {
@@ -60,6 +94,7 @@ export function forgetKeyboard(): void {
   } catch {
     // No App Group (a build without the keyboard): there was nothing to forget.
   }
+  disconnectKeyboard();
   publish();
 }
 
@@ -83,6 +118,9 @@ function publish() {
   status = { ...status, version: status.version + 1 };
   for (const listener of listeners) listener();
 }
+
+// Search everything going on or off is something the Phone keyboard screen shows too.
+onKeyboardOnlineChange(publish);
 
 export function setKeyboardStatus(next: Partial<Omit<KeyboardStatus, 'version'>>): void {
   status = { ...status, ...next };

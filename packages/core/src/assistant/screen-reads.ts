@@ -185,6 +185,8 @@ export const NOT_FOR_THE_ASSISTANT: Readonly<Record<string, string>> = {
   'outreach.ticker':
     'the ticker’s light read of what the person’s computer is doing, which the Assistant reads through outreach_live',
   'form.response_export': 'a spreadsheet download',
+  'keyboard.business':
+    'the phone keyboard’s copy of the person’s other businesses, which the app keeps for it; the Assistant reads templates, calendars and forms themselves',
   'design.design.previews':
     'the small pictures on Design Studio’s Designs page, which say nothing in words; design_list_designs and design_get_design say what a design is',
   'design.kit.get':

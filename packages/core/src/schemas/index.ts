@@ -92,4 +92,6 @@ export * from './problem-report';
 export * from './assistant-ledger';
 // Search everything (HANDSFREEOS_SEARCH_IMPLEMENTATION_PLAN.md).
 export * from './search';
+// The phone keyboard, once it goes online (docs/phone-keyboard.md).
+export * from './keyboard';
 export * from './hands';
