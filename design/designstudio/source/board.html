@@ -10,6 +10,6 @@
 <script src="boards.js"></script>
 </head>
 <body>
-<script>(BOARDS[location.hash.slice(1)] || b3)();</script>
+<script>(BOARDS.get(location.hash.slice(1)) || b3)();</script>
 </body>
 </html>

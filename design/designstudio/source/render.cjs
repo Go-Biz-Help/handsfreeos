@@ -1,4 +1,4 @@
-// Renders each board to a PNG. Usage: node render.js [scale] [board numbers...]
+// Renders each board to a PNG. Usage: node render.cjs [scale] [board numbers...]
 const { chromium } = require('playwright');
 const path = require('path');
 

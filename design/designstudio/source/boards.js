@@ -267,4 +267,7 @@ function b8() {
   finish();
 }
 
-const BOARDS = { 1: b1, 2: b2, 3: b3, 4: b4, 5: b5, 6: b6, 7: b7, 8: b8 };
+// A Map, so only these eight names answer: nothing a link's # could name reaches anything else.
+const BOARDS = new Map([
+  ['1', b1], ['2', b2], ['3', b3], ['4', b4], ['5', b5], ['6', b6], ['7', b7], ['8', b8],
+]);
