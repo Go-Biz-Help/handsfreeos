@@ -57,6 +57,7 @@ import {
   HardHat as contractorAddonIcon,
   Settings2 as contractorSettingsIcon,
 } from 'lucide-react';
+import { LayoutTemplate as designTemplatesIcon, Palette as designAddonIcon } from 'lucide-react';
 
 /** Any lucide icon, as the side menu draws its places. */
 export type AddonIcon = ComponentType<{ className?: string; strokeWidth?: number }>;
@@ -305,4 +306,5 @@ export const ADDON_UI: Readonly<Record<string, AddonUi>> = {
     slots: { 'estimate.panels': () => import('./contractor/estimate-panel') },
     settings: () => import('./contractor/settings-link'),
   },
+  design: { icon: designAddonIcon, navIcons: { templates: designTemplatesIcon } },
 };

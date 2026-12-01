@@ -1,0 +1,135 @@
+# Design Studio: the plan
+
+A new add-on, **Design Studio** (id `design`, in Marketing): an editor where a business makes its own flyers, social
+posts, newsletters, business cards, postcards, posters and signs, in its own brand. Asked for by the owner on 1 Dec
+2026:
+
+> Research the features of Canva and a plan on building a replica as an add-on in HandsFreeOS. Come up with some
+> names that we can choose for the add-on as well. It will be a free add-on but not installed by default.
+
+The rules and what's built are in `docs/designstudio.md`. The screen boards the owner reviewed are in
+`design/designstudio`. The research this plan came from (what Canva offers, with its sources) is in the project's
+"Design add-on: Canva research and build plan" document.
+
+## Decisions (the owner, 2026-12-01)
+
+| Question                        | Answer                                                                                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. The name                     | **Design Studio.** Plain, and it matches how the other add-ons are named. "AI" stays out of the name until the AI parts ship.                                                                    |
+| 2. The price                    | **Free, and not added by default.** An owner or admin adds it from the Add-ons page once it's offered. Nothing installs it for a business.                                                       |
+| 3. Screens before code          | **Yes.** Eight boards were drawn and reviewed first (`design/designstudio`).                                                                                                                     |
+| 4. Where to start               | **Part 1, the editor**, as one pull request. The add-on stays hidden from every business until the owner says.                                                                                   |
+| 5. Newsletters and templates    | **It must work for newsletter templates** (a customer asked: "We can use this for templates, right?"). Part 1 carries a Newsletter size, an Email header size, and the business's own templates. |
+| 6. Its own name, look and words | **Nothing of Canva's:** no name close to it, no "Magic" feature names, no templates or screens copied from it. See "Staying clear of Canva".                                                     |
+| 7. Nothing advertised early     | **The website and the Add-ons page name it only when it's built and the owner says.**                                                                                                            |
+
+Picks the build follows until the owner changes them:
+
+| Choice                           | The pick                                                                                                 | The other way                                   |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| When it goes on the Add-ons page | After part 3, when the first version is whole                                                            | After part 1, to get early use                  |
+| Who can use it                   | Everyone in the business makes designs. Owners and admins remove them                                    | Owners and admins only                          |
+| What AI extras cost              | The usual usage price from the business's balance (a photo-style picture is 9¢ in Content Creator today) | A few free each month, paid for by HandsFreeOS  |
+| Stock photos                     | None in the first version. Pick the library at part 5                                                    | Unsplash, or Pexels, which Canva owns           |
+| The phone app                    | See, share and change words, in part 7                                                                   | A full editor on the phone, a much bigger build |
+| Two people in one design at once | Left out. One person changes a design at a time                                                          | Built later, if businesses ask for it           |
+
+## What it is, and what it isn't
+
+- **What it is.** A person picks a ready size or a template, changes the words and pictures, and downloads a file or
+  uses the design in HandsFreeOS. Templates arrive already in the business's logo, color, font and details.
+- **What it isn't.** No video, animation, presentations, documents, whiteboards or websites: each is a product of
+  its own. No ordering prints: the file goes to any print shop. No posting to social networks: that is Content
+  Creator's job. No bringing in Canva files or templates.
+- **Where it can beat Canva for our customers.** No setup, because templates fill themselves from what HandsFreeOS
+  already knows. A design belongs to the business's records, shows in search and can carry a task. A finished
+  design is one press away from a campaign email, a form or a booking page.
+
+## How it fits
+
+- **Started with the generator** (`pnpm addon:new design`), in `development`, offered to nobody.
+  `billing: { model: 'free' }`.
+- **One row in the side menu,** named after the add-on, with Designs and Templates popping out. The editor opens
+  full screen from a design.
+- **A design is a record** of the add-on's kind `design_design`, so search, tasks, files and timelines work on it
+  unchanged. Its drawing sits in the add-on's own table, `addon_design.designs`.
+- **Every change is a command.** Saving as the person works is paced, and its event is told once a sitting, so
+  history isn't flooded.
+- **The drawing engine is Konva** (MIT license, no key). It runs in the browser only.
+- **It builds on what's there:** the brand kit, Your pictures, the brand kit's Google fonts, records, and the
+  Assistant. A finished design reaches emails, forms and booking pages through core's Your pictures.
+- **It never touches another add-on.** Content Creator learns to pick a post's picture from Your pictures in part
+  3, in its own code.
+- **The Assistant** lists and reads designs on its own. Starting, renaming, copying, templates and removing wait
+  on a Confirm card. Removing archives, and never deletes.
+- **AI words and pictures** (parts 4 and 6) count as the add-on's use and come out of the business's balance. A
+  photo library is a provider, so its key lives in the worker.
+
+## The parts
+
+Each part is its own pull request, and carries the usual: the Assistant can do what the screen does (coverage and
+the checklist), tests, the API client refreshed, and `docs/designstudio.md` kept true. Migrations are numbered above
+the newest file and go to the live database before the merge.
+
+1. **The editor (built).** The add-on's shell, the Designs page, New design with the ready sizes and a size of your
+   own, words, pictures and shapes, move, resize, turn, snap, line up, layers, lock, copy, undo and redo, saving as
+   you go, and PNG and JPG download. Brought forward for newsletters: the Newsletter and Email header sizes, Save
+   as a template, the Templates page with Use this template, and Save to Your pictures.
+2. **Templates.** About 40 ready-made starters, sorted by the business's line of work, that fill from the brand kit
+   and the business's details. Layers that follow the brand kit ("brand color", "brand font", "logo"), so changing
+   the kit changes every design that still follows it.
+3. **Files and pages.** PDF with print edges, see-through PNG, more than one page (a two-sided card, a carousel, a
+   newsletter of several pages), earlier versions, and attaching a design to a customer or a job. Content Creator
+   learns to pick a post's picture from Your pictures. The worker draws these files.
+4. **The Assistant and AI words.** Make a design from a sentence, and change what's on one, through operations
+   made for it. Write or rewrite the words in a box.
+5. **More to add.** Cropping, grouping, icons, QR codes for the business's own links, free stock photos, pictures
+   inside shapes, and word effects. Finding a design by the words on it (`manifest.search`).
+6. **AI pictures.** Make a picture, remove a background, and Make it another size.
+7. **Phone.** See and share designs, and change their words.
+8. **Bigger brand kit.** More colors, a heading font and more logos. Built in core, so forms, emails and posts can
+   use them too.
+9. **Many at once.** One design filled from a list of customers or records.
+
+Parts 1 to 3 make the first version a business can use. The owner decides when it goes on the Add-ons page.
+
+## Part 1 as built
+
+- **Where it differs from the first plan.** The browser draws the downloaded file, from the same code that draws
+  the editor, so the file matches the screen with no queue; the worker draws files from part 3. It saves at most
+  every 5 seconds (the plan said 10), with history told once a sitting. The business's own templates and Save to
+  Your pictures came forward from parts 2 and 3.
+- **For a newsletter.** Start from Newsletter (a letter page to print or attach) or Email header (the picture at
+  the top of a campaign email). Save it as a template, and next month press Use this template. Save to Your
+  pictures puts the finished picture where a campaign email can pick it.
+- **What it found in core.** Campaigns has no reusable email templates, so the picture is picked again in each
+  campaign. An email of only a picture often lands in spam, and the screens say to put words and a button under
+  it. Adding to Your pictures is for people who may change how the business's pages look, so other people design
+  with the pictures already there.
+- **Still to come for the Assistant.** It can't put words, pictures or shapes on a page until part 4. Its checklist
+  holds those items as open gaps.
+
+## Staying clear of Canva
+
+The add-on takes the idea of an easy design tool, which nobody owns, and nothing of Canva's own. This is care, not
+legal advice.
+
+| What          | The rule                                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| Name          | Nothing close to Canva or Canvas                                                                     |
+| Feature names | No "Magic" names. Ours stay plain: Write it for me, Remove background, Make it another size          |
+| Look          | HandsFreeOS's own colors, icons and layout. Screens come from our own boards, never from screenshots |
+| Templates     | Drawn by us from scratch. Never traced, exported or adapted. No bringing in Canva files or links     |
+| Fonts         | The Google fonts the app already offers                                                              |
+| Icons         | The icon set the app already uses                                                                    |
+| Photos        | The business's own, AI pictures, or a free library used under its rules                              |
+| Website words | Any "like Canva" line on the website gets a lawyer's look first                                      |
+
+Two facts for part 5's photo library:
+
+- **Pexels and Pixabay belong to Canva.** Pexels' API rules ask for a visible link and credit to the photographer,
+  and forbid copying its core function. Building this on a library Canva owns is a risk.
+- **Unsplash's license forbids compiling its photos into a similar or competing service.** Searching photos inside
+  an editor is a different use, but its API terms need a full read first.
+
+The name got a quick web look, not a trademark search. Do a real one before the website carries it.

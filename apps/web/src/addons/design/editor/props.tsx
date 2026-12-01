@@ -1,0 +1,584 @@
+'use client';
+/**
+ * The editor's right-hand panel (docs/designstudio.md, "The editor"): what's picked, and everything that can be
+ * changed about it. Words get their font, size, weight, lining up, spacing and color; shapes their fill, outline and
+ * corners; pictures their corners; and everything how see-through it is, where it lines up on the page, what it's in
+ * front of, and Lock, Copy and Remove. With nothing picked it's the page's own color.
+ */
+import {
+  DESIGN_FONTS,
+  fontWeightsOf,
+  nearestWeight,
+  TEXT_WEIGHT_NAMES,
+  type DesignLayer,
+  type TextAlign,
+} from '@hfos/core/addons/design/doc';
+import { PAGE_ALIGNS, type PageAlign } from '@hfos/core/addons/design/layout';
+import { ORDERS, type Order } from '@hfos/core/addons/design/things';
+import { DESIGN_WORDS, PAGE_ALIGN_WORDS } from '@hfos/core/addons/design/words';
+import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  ArrowDown,
+  ArrowUp,
+  Bold,
+  BringToFront,
+  Copy,
+  Italic,
+  Lock,
+  LockOpen,
+  SendToBack,
+  TextAlignCenter,
+  TextAlignEnd,
+  TextAlignStart,
+  Trash2,
+  Underline,
+  type LucideIcon,
+} from 'lucide-react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import { ColorPick } from './color';
+
+const W = DESIGN_WORDS.editor;
+const P = W.panel;
+
+const ALIGN_ICONS: Readonly<Record<PageAlign, LucideIcon>> = {
+  left: AlignStartVertical,
+  center: AlignCenterVertical,
+  right: AlignEndVertical,
+  top: AlignStartHorizontal,
+  middle: AlignCenterHorizontal,
+  bottom: AlignEndHorizontal,
+};
+const ORDER_ICONS: Readonly<Record<Order, LucideIcon>> = {
+  front: BringToFront,
+  forward: ArrowUp,
+  back: ArrowDown,
+  toBack: SendToBack,
+};
+const ORDER_WORDS: Readonly<Record<Order, string>> = {
+  front: P.front,
+  forward: P.forward,
+  back: P.back,
+  toBack: P.toBack,
+};
+const TEXT_ALIGN: readonly { value: TextAlign; icon: LucideIcon; label: string }[] = [
+  { value: 'left', icon: TextAlignStart, label: P.alignLeft },
+  { value: 'center', icon: TextAlignCenter, label: P.alignCenter },
+  { value: 'right', icon: TextAlignEnd, label: P.alignRight },
+];
+
+/** What the panel can ask the editor to do. A `key` makes changes in one drag or one burst of typing one undo step. */
+export interface PropsActions {
+  patch(patch: Record<string, unknown>, key?: string): void;
+  background(color: string, key?: string): void;
+  lineUp(how: PageAlign): void;
+  order(how: Order): void;
+  canOrder(how: Order): boolean;
+  copy(): void;
+  remove(): void;
+}
+
+export function PropsPanel({
+  layer,
+  background,
+  brandColor,
+  brandFont,
+  actions,
+}: {
+  layer: DesignLayer | null;
+  background: string;
+  brandColor: string | null;
+  brandFont: string | null;
+  actions: PropsActions;
+}) {
+  if (!layer)
+    return (
+      <aside
+        className="flex w-[272px] flex-none flex-col gap-5 overflow-y-auto border-l border-border bg-card p-4"
+        aria-label={P.page}
+        data-testid="design-props"
+      >
+        <div>
+          <h2 className="text-[13.5px] font-semibold text-text">{P.nothing}</h2>
+          <p className="mt-1 text-[12.5px] leading-snug text-text-3">{P.nothingHint}</p>
+        </div>
+        <Section title={P.page}>
+          <ColorPick
+            label={W.kit.background}
+            value={background}
+            onChange={(c, key) => c && actions.background(c, key)}
+            brand={brandColor}
+            testId="design-page-color"
+          />
+        </Section>
+      </aside>
+    );
+  const line = layer.kind === 'shape' && layer.shape === 'line';
+  const title =
+    layer.kind === 'text'
+      ? P.text
+      : layer.kind === 'image'
+        ? layer.picture.from === 'logo'
+          ? P.logo
+          : P.image
+        : line
+          ? P.line
+          : P.shape;
+  const seeThrough = Math.round((1 - layer.opacity) * 100);
+  return (
+    <aside
+      className="flex w-[272px] flex-none flex-col gap-5 overflow-y-auto border-l border-border bg-card p-4"
+      aria-label={title}
+      data-testid="design-props"
+    >
+      <h2 className="text-[13.5px] font-semibold text-text" data-testid="design-props-title">
+        {title}
+      </h2>
+
+      {layer.kind === 'text' ? (
+        <>
+          <Section>
+            <Labeled label={P.font}>
+              {(id) => (
+                <select
+                  id={id}
+                  value={layer.font}
+                  onChange={(e) =>
+                    actions.patch({
+                      font: e.target.value,
+                      weight: nearestWeight(e.target.value, layer.weight),
+                    })
+                  }
+                  className={selectClass}
+                  data-testid="design-font"
+                >
+                  {brandFont ? (
+                    <option value={brandFont}>
+                      {brandFont} ({P.brandFont})
+                    </option>
+                  ) : null}
+                  {DESIGN_FONTS.filter((f) => f !== brandFont).map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                  {layer.font !== brandFont && !DESIGN_FONTS.includes(layer.font) ? (
+                    <option value={layer.font}>{layer.font}</option>
+                  ) : null}
+                </select>
+              )}
+            </Labeled>
+            <div className="grid grid-cols-2 gap-2.5">
+              <Num
+                label={P.size}
+                value={layer.size}
+                min={4}
+                max={2000}
+                step={1}
+                onChange={(size) => actions.patch({ size }, 'size')}
+                testId="design-size"
+              />
+              <Labeled label={P.weight}>
+                {(id) => (
+                  <select
+                    id={id}
+                    value={layer.weight}
+                    onChange={(e) => actions.patch({ weight: Number(e.target.value) })}
+                    className={selectClass}
+                    data-testid="design-weight"
+                  >
+                    {fontWeightsOf(layer.font).map((w) => (
+                      <option key={w} value={w}>
+                        {TEXT_WEIGHT_NAMES[w]}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Labeled>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Toggle
+                label={P.bold}
+                icon={Bold}
+                on={layer.weight >= 600}
+                onClick={() =>
+                  actions.patch({ weight: nearestWeight(layer.font, layer.weight >= 600 ? 400 : 700) })
+                }
+                testId="design-bold"
+              />
+              <Toggle
+                label={P.italic}
+                icon={Italic}
+                on={layer.italic}
+                onClick={() => actions.patch({ italic: !layer.italic })}
+                testId="design-italic"
+              />
+              <Toggle
+                label={P.underline}
+                icon={Underline}
+                on={layer.underline}
+                onClick={() => actions.patch({ underline: !layer.underline })}
+                testId="design-underline"
+              />
+              <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+              {TEXT_ALIGN.map((a) => (
+                <Toggle
+                  key={a.value}
+                  label={a.label}
+                  icon={a.icon}
+                  on={layer.align === a.value}
+                  onClick={() => actions.patch({ align: a.value })}
+                  testId={`design-align-${a.value}`}
+                />
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <Num
+                label={P.lineHeight}
+                value={layer.lineHeight}
+                min={0.7}
+                max={3}
+                step={0.05}
+                onChange={(lineHeight) => actions.patch({ lineHeight }, 'lineHeight')}
+                testId="design-line-height"
+              />
+              <Num
+                label={P.letterSpacing}
+                value={layer.spacing}
+                min={-0.2}
+                max={1}
+                step={0.01}
+                onChange={(spacing) => actions.patch({ spacing }, 'spacing')}
+                testId="design-letter-spacing"
+              />
+            </div>
+          </Section>
+          <Section>
+            <ColorPick
+              label={P.color}
+              value={layer.color}
+              onChange={(color, key) => color && actions.patch({ color }, key)}
+              brand={brandColor}
+              testId="design-color"
+            />
+            <p className="text-[12px] leading-snug text-text-3">{P.editWords}</p>
+          </Section>
+        </>
+      ) : null}
+
+      {layer.kind === 'shape' && !line ? (
+        <Section>
+          <ColorPick
+            label={P.fill}
+            value={layer.fill}
+            // A shape with neither fill nor outline can't be seen: taking its fill away gives it an outline.
+            onChange={(fill, key) =>
+              actions.patch(
+                fill === null && !(layer.stroke && layer.strokeWidth > 0)
+                  ? {
+                      fill: null,
+                      stroke: layer.stroke ?? layer.fill ?? '#1a1d23',
+                      strokeWidth: Math.max(2, layer.strokeWidth),
+                    }
+                  : { fill },
+                key,
+              )
+            }
+            brand={brandColor}
+            none={P.noFill}
+            testId="design-fill"
+          />
+          <ColorPick
+            label={P.outline}
+            value={layer.stroke && layer.strokeWidth > 0 ? layer.stroke : null}
+            onChange={(stroke, key) =>
+              actions.patch(
+                stroke === null
+                  ? layer.fill
+                    ? { stroke: null, strokeWidth: 0 }
+                    : {}
+                  : { stroke, strokeWidth: Math.max(2, layer.strokeWidth) },
+                key,
+              )
+            }
+            brand={brandColor}
+            none={layer.fill ? P.noOutline : undefined}
+            testId="design-outline"
+          />
+          <div className="grid grid-cols-2 gap-2.5">
+            {layer.stroke && layer.strokeWidth > 0 ? (
+              <Num
+                label={P.thickness}
+                value={layer.strokeWidth}
+                min={1}
+                max={400}
+                step={1}
+                onChange={(strokeWidth) => actions.patch({ strokeWidth }, 'strokeWidth')}
+                testId="design-thickness"
+              />
+            ) : null}
+            {layer.shape === 'rect' ? (
+              <Num
+                label={P.corners}
+                value={layer.radius}
+                min={0}
+                max={Math.round(Math.min(layer.width, layer.height) / 2)}
+                step={1}
+                onChange={(radius) => actions.patch({ radius }, 'radius')}
+                testId="design-corners"
+              />
+            ) : null}
+          </div>
+        </Section>
+      ) : null}
+
+      {layer.kind === 'shape' && line ? (
+        <Section>
+          <ColorPick
+            label={P.color}
+            value={layer.stroke}
+            onChange={(stroke, key) => stroke && actions.patch({ stroke }, key)}
+            brand={brandColor}
+            testId="design-color"
+          />
+          <Num
+            label={P.thickness}
+            value={layer.strokeWidth}
+            min={1}
+            max={400}
+            step={1}
+            onChange={(strokeWidth) => actions.patch({ strokeWidth, height: strokeWidth }, 'strokeWidth')}
+            testId="design-thickness"
+          />
+        </Section>
+      ) : null}
+
+      {layer.kind === 'image' ? (
+        <Section>
+          <Num
+            label={P.corners}
+            value={layer.radius}
+            min={0}
+            max={Math.round(Math.min(layer.width, layer.height) / 2)}
+            step={1}
+            onChange={(radius) => actions.patch({ radius }, 'radius')}
+            testId="design-corners"
+          />
+        </Section>
+      ) : null}
+
+      <Section>
+        <Labeled label={P.opacity} hint={P.opacityValue(seeThrough)}>
+          {(id) => (
+            <input
+              id={id}
+              type="range"
+              min={0}
+              max={95}
+              step={5}
+              value={seeThrough}
+              onChange={(e) =>
+                actions.patch({ opacity: Math.round(100 - Number(e.target.value)) / 100 }, 'opacity')
+              }
+              className="w-full accent-[var(--accent)]"
+              data-testid="design-opacity"
+            />
+          )}
+        </Labeled>
+      </Section>
+
+      <Section title={P.lineUp}>
+        <div className="grid grid-cols-6 gap-1">
+          {PAGE_ALIGNS.map((how) => (
+            <Toggle
+              key={how}
+              label={PAGE_ALIGN_WORDS[how]}
+              icon={ALIGN_ICONS[how]}
+              disabled={layer.locked}
+              onClick={() => actions.lineUp(how)}
+              testId={`design-line-up-${how}`}
+            />
+          ))}
+        </div>
+      </Section>
+
+      <Section title={P.order}>
+        <div className="grid grid-cols-4 gap-1">
+          {ORDERS.map((how) => (
+            <Toggle
+              key={how}
+              label={ORDER_WORDS[how]}
+              icon={ORDER_ICONS[how]}
+              disabled={!actions.canOrder(how)}
+              onClick={() => actions.order(how)}
+              testId={`design-order-${how}`}
+            />
+          ))}
+        </div>
+      </Section>
+
+      <div className="mt-auto grid grid-cols-3 gap-1.5 border-t border-border pt-4">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => actions.patch({ locked: !layer.locked })}
+          data-testid="design-lock"
+        >
+          {layer.locked ? (
+            <LockOpen className="h-3.5 w-3.5" aria-hidden />
+          ) : (
+            <Lock className="h-3.5 w-3.5" aria-hidden />
+          )}
+          {layer.locked ? P.unlock : P.lock}
+        </Button>
+        <Button variant="secondary" size="sm" onClick={actions.copy} data-testid="design-copy">
+          <Copy className="h-3.5 w-3.5" aria-hidden />
+          {P.copy}
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="text-danger-text"
+          onClick={actions.remove}
+          data-testid="design-remove"
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+          {P.remove}
+        </Button>
+      </div>
+    </aside>
+  );
+}
+
+const selectClass =
+  'h-8 w-full min-w-0 rounded-control border border-border-strong bg-card px-2 text-[13px] text-text focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-ring';
+
+function Section({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      {title ? <h3 className="text-[12.5px] font-medium text-text">{title}</h3> : null}
+      {children}
+    </section>
+  );
+}
+
+function Labeled({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: (id: string) => ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className="min-w-0">
+      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+        <label htmlFor={id} className="text-[12.5px] font-medium text-text">
+          {label}
+        </label>
+        {hint ? <span className="text-[12px] text-text-3">{hint}</span> : null}
+      </div>
+      {children(id)}
+    </div>
+  );
+}
+
+/** A number someone types or steps: kept as they type, and sent on once it's a number inside its limits. */
+function Num({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+  testId,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (value: number) => void;
+  testId: string;
+}) {
+  const shown = String(Math.round(value * 100) / 100);
+  const [typed, setTyped] = useState(shown);
+  useEffect(() => setTyped(shown), [shown]);
+  return (
+    <Labeled label={label}>
+      {(id) => (
+        <input
+          id={id}
+          type="number"
+          inputMode="decimal"
+          min={min}
+          max={max}
+          step={step}
+          value={typed}
+          onChange={(e) => {
+            setTyped(e.target.value);
+            const n = Number(e.target.value);
+            if (e.target.value.trim() !== '' && Number.isFinite(n) && n >= min && n <= max)
+              onChange(Math.round(n * 100) / 100);
+          }}
+          onBlur={() => {
+            const n = Number(typed);
+            if (typed.trim() === '' || !Number.isFinite(n)) setTyped(shown);
+            else {
+              const kept = Math.round(Math.min(max, Math.max(min, n)) * 100) / 100;
+              setTyped(String(kept));
+              if (kept !== value) onChange(kept);
+            }
+          }}
+          className={selectClass}
+          data-testid={testId}
+        />
+      )}
+    </Labeled>
+  );
+}
+
+function Toggle({
+  label,
+  icon: Icon,
+  on,
+  disabled,
+  onClick,
+  testId,
+}: {
+  label: string;
+  icon: LucideIcon;
+  /** Left out for a button that does something once (Line up, Bring forward). */
+  on?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  testId: string;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={on}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        'flex h-8 min-w-8 items-center justify-center rounded-control border text-text-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
+        on
+          ? 'border-accent-soft bg-accent-soft text-accent-text'
+          : 'border-border-strong bg-card hover:bg-card-2 hover:text-text',
+      )}
+      data-testid={testId}
+    >
+      <Icon className="h-4 w-4" aria-hidden />
+    </button>
+  );
+}

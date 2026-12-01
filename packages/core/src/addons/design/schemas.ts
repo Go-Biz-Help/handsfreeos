@@ -1,0 +1,162 @@
+/**
+ * Design Studio's shapes (docs/designstudio.md): what its operations take and answer. Browser-safe: the web reads
+ * them, and the phone will.
+ */
+import { z } from 'zod';
+import { DESIGN_LIMITS, DesignDoc } from './doc';
+import { DESIGN_GROUPS, DESIGN_SIZE_KEYS, DESIGN_UNITS } from './sizes';
+
+const uuid = z.uuid();
+
+/** How many designs the Designs page asks for at once, and the most one ask answers. */
+export const DESIGN_LIST = { page: 48, most: 200 } as const;
+
+const Name = z
+  .string()
+  .trim()
+  .min(1, { error: 'Give the design a name.' })
+  .max(DESIGN_LIMITS.name, { error: `Keep the name under ${DESIGN_LIMITS.name} letters.` });
+
+export const DesignInWorkspace = z.object({ workspaceId: uuid });
+export const DesignRef = z.object({ workspaceId: uuid, designId: uuid });
+
+/** A design as the Designs page lists one. */
+export const DesignRow = z.object({
+  id: uuid,
+  name: z.string(),
+  /** One of the business's own templates, on Templates; else a design, on Designs. */
+  template: z.boolean(),
+  /** The ready size it was started in; null for a size typed in. */
+  sizeKey: z.string().nullable(),
+  unit: z.enum(DESIGN_UNITS),
+  width: z.number(),
+  height: z.number(),
+  /** Whether it's going on a screen or on paper. */
+  group: z.enum(DESIGN_GROUPS),
+  /** "Flyer · 8.5 × 11 in". */
+  size: z.string(),
+  revision: z.int(),
+  /** The revision its small picture shows; null when it has none yet. */
+  previewRevision: z.int().nullable(),
+  updatedAt: z.string(),
+  /** Who changed it last, by name; null when they've left the business. */
+  editedBy: z.string().nullable(),
+});
+export type DesignRow = z.infer<typeof DesignRow>;
+
+export const DesignListInput = z.object({
+  workspaceId: uuid,
+  /** The business's designs, or its own templates. */
+  show: z.enum(['designs', 'templates']).default('designs'),
+  /** Words in its name. */
+  search: z.string().trim().max(100).optional(),
+  group: z.enum(DESIGN_GROUPS).optional(),
+  limit: z.int().min(1).max(DESIGN_LIST.most).default(DESIGN_LIST.page),
+});
+export const DesignListOutput = z.object({
+  designs: z.array(DesignRow),
+  /** How many match in all, shown or not. */
+  total: z.int(),
+  /** Whether the person asking may remove one (an owner or admin). */
+  canRemove: z.boolean(),
+});
+
+export const DesignGetOutput = DesignRow.extend({
+  doc: DesignDoc,
+  canRemove: z.boolean(),
+});
+export type DesignGetOutput = z.infer<typeof DesignGetOutput>;
+
+export const DesignPreviewsInput = z.object({
+  workspaceId: uuid,
+  designIds: z.array(uuid).min(1).max(DESIGN_LIST.page),
+});
+export const DesignPreviewsOutput = z.object({
+  previews: z.array(z.object({ designId: uuid, revision: z.int(), picture: z.string() })),
+});
+
+/**
+ * Starting a design: a ready size by its key, or a size of your own (its unit, width and height). Flat, so the
+ * Assistant can fill it in.
+ */
+export const DesignCreateInput = z.object({
+  workspaceId: uuid,
+  /** Left out: named after its size ("Flyer"). */
+  name: Name.optional(),
+  sizeKey: z
+    .enum(DESIGN_SIZE_KEYS)
+    .optional()
+    .describe(
+      'A ready size: post (1080 × 1350), square, story, wide, email (an email header, 1200 × 600), flyer (8.5 × 11 in), newsletter (8.5 × 11 in), card (business card), postcard, poster or sign (yard sign).',
+    ),
+  unit: z
+    .enum(DESIGN_UNITS)
+    .optional()
+    .describe('For a size of your own, with width and height: in (inches) or px (pixels).'),
+  width: z.number().positive().optional(),
+  height: z.number().positive().optional(),
+});
+export const DesignMadeOutput = z.object({
+  designId: uuid,
+  name: z.string(),
+  /** Whether what was made is a template, on Templates. */
+  template: z.boolean(),
+});
+
+export const DesignRenameInput = z.object({ workspaceId: uuid, designId: uuid, name: Name });
+
+/** Starting a design from one of the business's templates. Left out, it's named after the template. */
+export const TemplateUseInput = z.object({
+  workspaceId: uuid,
+  templateId: uuid,
+  name: Name.optional(),
+});
+
+export const DesignSaveInput = z.object({
+  workspaceId: uuid,
+  designId: uuid,
+  /** The revision this change was made on: refused when someone saved since. */
+  revision: z.int().min(1),
+  doc: DesignDoc,
+});
+export const DesignSaveOutput = z.object({
+  designId: uuid,
+  revision: z.int(),
+  savedAt: z.string(),
+});
+
+export const DesignKeepPreviewInput = z.object({
+  workspaceId: uuid,
+  designId: uuid,
+  /** The revision the picture shows. */
+  revision: z.int().min(1),
+  /** A JPEG as a data URL, its longest side 480 pixels. */
+  picture: z
+    .string()
+    .max(DESIGN_LIMITS.previewChars, {
+      error: 'The small picture of this design is too big to keep.',
+    })
+    .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/, {
+      error: 'The small picture of this design isn’t a JPEG.',
+    }),
+});
+export const DesignKeepPreviewOutput = z.object({ kept: z.boolean() });
+
+/** What the editor's Brand kit and Your details offer: the business's own, read once as the editor opens. */
+export const DesignKitOutput = z.object({
+  business: z.object({
+    name: z.string(),
+    phone: z.string().nullable(),
+    website: z.string().nullable(),
+    /** One line: "12 Oak St, Austin, TX 78701". */
+    address: z.string().nullable(),
+    license: z.string().nullable(),
+  }),
+  logo: z.object({ path: z.string(), width: z.int(), height: z.int() }).nullable(),
+  color: z.string().nullable(),
+  font: z.string().nullable(),
+  /** Whether the person may upload to Your pictures and change the brand kit. */
+  canChangeKit: z.boolean(),
+  timeZone: z.string(),
+});
+export type DesignKitOutput = z.infer<typeof DesignKitOutput>;
