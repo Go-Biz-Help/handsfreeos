@@ -1307,6 +1307,21 @@ was reported. From 0.126.2:
 - When that chat ends with the person's own message, the step ends there: no draft, nothing reported, and the read
   takes them off Today's replies (`yoursLast` in `src/hfos/saves.ts`).
 
+### Your own LinkedIn messages read as theirs (0.160.4)
+
+The check of 1 Dec 2026 on 0.160.3 found LinkedIn chats reading the open conversation, but the owner's own messages
+were kept as the other person's, with the name over the run, its pronouns and the quick-reaction emoji in front, so
+the AI drafted replies to the owner's own words. LinkedIn's newer conversations (the owner's outline of 30 Nov 2026)
+put the day ("Oct 3", "Today") right beside the line for screen readers at the top of a run, so the two read as one
+line ("Oct 3 Chris Gee sent the following message at 4:05 PM", as the test pages' you), and the run's sender was "Oct
+3 Chris Gee", never you. From 0.160.4 (`src/networks/linkedin/chat.ts`):
+
+- Who sent a run comes from the line for screen readers read without the times, else the fullest name on the run's
+  links to the sender ("View Dana’ profile" on the picture gives only "Dana").
+- The name over a run is left out of the message with its pronouns, how far they are and the time after it, and so is
+  the menu of quick reactions.
+- Your name and theirs match with pronouns or a nickname in brackets after either.
+
 ### LinkedIn's list of conversations read as the open one (0.160.3)
 
 The owner's screenshot of 30 Nov 2026 showed LinkedIn people on Needs you who "wrote back" with the same words each
