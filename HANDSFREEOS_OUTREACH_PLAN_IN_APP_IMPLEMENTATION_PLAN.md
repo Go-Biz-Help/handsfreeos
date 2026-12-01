@@ -28,7 +28,8 @@ the Assistant change it, and the extension does what it's sent. Decision 195 in 
    plan only shows.
 2. **The app decides, the extension does** (Threads and X built, extension 0.156.0, then Alignable, 0.157.0,
    Instagram, 0.158.0, LinkedIn, 0.159.0, and Facebook, 0.160.0: every network's runner asks now; HandsFreeOS
-   decides for Threads and X, after a day's plan matched a real day on 29 Nov 2026, and not yet for the other four).
+   decides for Threads and X, after a day's plan matched a real day on 29 Nov 2026, then for Alignable, and not yet
+   for the other three).
    Each runner's `go()` asks HandsFreeOS for its next move (`nextMove` on the server, with the list and the day it
    already has) and does it, saying how it went. One network at a time, the smallest first: Threads and X, then
    Alignable, Instagram, LinkedIn, and Facebook last. Each keeps its own pace, warnings and limits. With no
@@ -100,8 +101,8 @@ the Assistant change it, and the extension does what it's sent. Decision 195 in 
 - **Tested** in core (`outreach-plan.test.ts`, `outreach-plan-ops.test.ts`) and in the extension
   (`follows-plan-next.test.ts`): each kind of move done as sent, and 19 situations of a day where the move the rules
   send is compared with the one the runner picks by itself.
-- **Not yet:** switched on (above). The runner's own planning is still there, used when HandsFreeOS can't be
-  reached (step 5 takes it out). Nothing on the Plan is pressed yet (step 3).
+- **Not yet:** the runner's own planning taken out. It's still there, used when HandsFreeOS can't be reached (step 5
+  takes it out).
 
 ## Step 2, Alignable, as built
 
@@ -109,8 +110,11 @@ the Assistant change it, and the extension does what it's sent. Decision 195 in 
   its hours and outside them, then asks (`planNext`) and does the move (`asTold`) with the pieces its own planning
   uses: `beforeGo`, `dailyGo`, `idleGo`, `waitAsTold` and `workNext`. Its own planning follows, unchanged, for a go
   HandsFreeOS doesn't decide. `changeKept` moved to `src/hfos/plan.ts`, as every runner that asks needs it.
-- **Not decided by HandsFreeOS yet** (Alignable isn't in `PLAN_DECIDES`). It goes in by itself, next after Threads
-  and X, once a day with those two decided has gone well.
+- **HandsFreeOS decides for Alignable now** (`'alignable'` is in `PLAN_DECIDES`, a change to HandsFreeOS alone, no
+  new extension), the third network, on the owner's yes of 30 Nov 2026: put in once a full day with Threads and X
+  decided had gone well. Their first day (30 Nov, after an extension update, 2:46 PM to 6 PM in Chicago) had Threads
+  do 23 moves it was sent with none failed. Alignable's told path (`asTold`) hadn't run on a real computer before
+  either, so its first day is watched in `addon_outreach.live_steps` too.
 - **`savesAway`** (`RunnerKit`, `runners.ts`): true only for Threads and X, whose runner never begins a save of the
   person's lists while they're at their computer. Alignable's tab opens away from the front and puts a save off by
   itself, so its save is sent whenever it's due, as its runner tries it, and it never waits for the screen
@@ -267,8 +271,8 @@ Step 3's command already gave the Assistant the change (`outreach_change_plan`) 
 - **A move only some runners do is sent only to those** (`kit.posts` for the helpful post, `kit.refers` for the look
   for a referral), and a runner turns down any move it doesn't know, so a new move never reaches a build that can't
   do it.
-- **Every network's runner asks now, and HandsFreeOS decides for Threads and X.** What's left of step 2 is putting
-  each of the other four in `PLAN_DECIDES` (Alignable, Instagram, LinkedIn, then Facebook), a pull request of its
+- **Every network's runner asks now, and HandsFreeOS decides for Threads, X and Alignable.** What's left of step 2
+  is putting each of the other three in `PLAN_DECIDES` (Instagram, LinkedIn, then Facebook), a pull request of its
   own each, after a day with the ones before it decided has gone well.
 - **Compare when a go wakes next, too,** as Alignable's test does: that's how the idle look's difference was found.
 - **A network joins step 2 by its own pull request:** its runner's `go` split the way `follows.ts` is (its own

@@ -1468,8 +1468,9 @@ before.
 ### Alignable asks HandsFreeOS what to do next (0.157.0)
 
 Step 2 of decision 195 (`docs/outreach.md`) for the next network: Alignable's runner asks as Threads' and X's does
-(0.156.0, below), and does the move it's sent. It's switched on in HandsFreeOS alone (`PLAN_DECIDES`), and isn't yet:
-until it is, the runner asks, is told to plan for itself, and does exactly what it did before.
+(0.156.0, below), and does the move it's sent. HandsFreeOS decides for Alignable by itself (`PLAN_DECIDES` in core's
+`plan-next.ts`), with no new build: where it doesn't decide, the runner asks, is told to plan for itself, and does
+exactly what it did before.
 
 - **Its own checks come first, unchanged** (`go` in `src/auto/alignable.ts`): the computer that works, Alignable on
   and allowed by Chrome, Sending not Off, no warning today, noting on, Stop for today not pressed, and nothing the
