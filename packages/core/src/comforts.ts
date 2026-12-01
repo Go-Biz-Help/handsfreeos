@@ -102,3 +102,56 @@ export function askFirstOf(text: string): AskFirstWords {
     danger: verb?.danger ?? false,
   };
 }
+
+/** How Contacts' people are sorted (person.list's `sort`). */
+export type ContactSort = 'name' | 'newest' | 'activity' | 'recent';
+
+export const CONTACT_SORTS: readonly { readonly value: ContactSort; readonly label: string }[] = [
+  { value: 'name', label: 'Name, A to Z' },
+  { value: 'newest', label: 'Newest added' },
+  { value: 'activity', label: 'Last heard from' },
+  { value: 'recent', label: 'Recently changed' },
+];
+
+/** Reads a sort from an address; anything else is by name. */
+export function contactSortOf(v: string | null | undefined): ContactSort {
+  return CONTACT_SORTS.some((s) => s.value === v) ? (v as ContactSort) : 'name';
+}
+
+/**
+ * Contacts remembers how it was last left, and keeps named views (1 Dec 2026). The filters are an address's query
+ * (`show=clients&tag=…&sort=activity`), so a view is a link too. The search box isn't kept: a search is for now.
+ */
+export const CONTACT_VIEW_WORDS = {
+  sort: 'Sort',
+  views: 'Views',
+  everyone: 'Everyone',
+  save: 'Save this view…',
+  saveTitle: 'Save this view',
+  saveBody: 'Its filters and sort, under a name, in Views. Kept on this computer for you.',
+  nameLabel: 'Name',
+  namePlaceholder: 'e.g. Clients in Austin',
+  saveButton: 'Save view',
+  saved: (name: string) => `Saved “${name}” in Views.`,
+  remove: (name: string) => `Remove “${name}”`,
+  removed: (name: string) => `Removed “${name}” from Views.`,
+  clear: 'Clear filters',
+  nothingToSave: 'Pick a filter or a sort first: this is the whole list as it comes.',
+} as const;
+
+/** The most views one person keeps in one business. */
+export const CONTACT_VIEWS_KEPT = 20;
+
+/** The query words a view keeps: everything but the search box and the tab. */
+const VIEW_PARAMS = ['show', 'tag', 'assigned', 'archived', 'sort'] as const;
+
+/** The part of an address's query a view keeps, in a fixed order, or '' for the whole list as it comes. */
+export function contactViewQuery(query: string): string {
+  const from = new URLSearchParams(query.replace(/^\?/, ''));
+  const out = new URLSearchParams();
+  for (const k of VIEW_PARAMS) {
+    const v = from.get(k);
+    if (v && !(k === 'sort' && v === 'name')) out.set(k, v);
+  }
+  return out.toString();
+}

@@ -1,5 +1,5 @@
 'use client';
-import { Archive, Building2, ChevronRight, Plus, Trash2, Upload } from 'lucide-react';
+import { Archive, Bookmark, Building2, ChevronRight, Plus, Trash2, Upload, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
@@ -9,14 +9,31 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input, Select } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
-import { BIN_WORDS, CONTACTS_WORDS, lowerLabel } from '@hfos/core';
+import {
+  BIN_WORDS,
+  CONTACT_SORTS,
+  CONTACT_VIEW_WORDS,
+  contactSortOf,
+  contactViewQuery,
+  CONTACTS_WORDS,
+  lowerLabel,
+  type ContactSort,
+} from '@hfos/core';
 import { CustomRecordDialog } from '@/components/relationships/custom-record-dialog';
 import { RecordIcon } from '@/components/relationships/record-icon';
-import { useCan } from '@/components/shell/workspace-shell';
+import { useCan, useWorkspaceShell } from '@/components/shell/workspace-shell';
 import type {
   CompanyList,
   CompanySummary,
@@ -29,6 +46,13 @@ import type {
   Tag,
 } from '@/lib/api/types';
 import { addressLine } from '@/lib/format';
+import {
+  rememberContactsView,
+  removeContactView,
+  saveContactView,
+  useContactViews,
+} from '@/lib/contacts-view';
+import { keepRows, keptRows, placeHere, useKeptScroll } from '@/lib/kept-place';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
 import { cn, relativeTime } from '@/lib/utils';
 import { TagChip } from './chips';
@@ -51,6 +75,8 @@ export interface CustomerFilters {
   /** Only the leads, or only the clients; '' for everyone. */
   standing: '' | 'lead' | 'client';
   archived: boolean;
+  /** How the people are sorted (their tab only). */
+  sort: ContactSort;
 }
 
 export function CustomersList({
@@ -160,6 +186,7 @@ export function CustomersList({
     if (merged.assignedUserId) params.set('assigned', merged.assignedUserId);
     if (merged.standing) params.set('show', merged.standing === 'lead' ? 'leads' : 'clients');
     if (merged.archived) params.set('archived', '1');
+    if (merged.tab === 'people' && merged.sort !== 'name') params.set('sort', merged.sort);
     const qs = params.toString();
     return `${pathname}${qs ? `?${qs}` : ''}`;
   }
@@ -168,7 +195,48 @@ export function CustomersList({
     clearTimeout(pause.current);
     asked.current += 1;
     setSearching(false);
-    startTransition(() => router.replace(hrefOf(next)));
+    const href = hrefOf(next);
+    // Kept first: the plain list (all cleared) must not be sent back to the old view by the page.
+    if (tab === 'people')
+      rememberContactsView(workspaceId, contactViewQuery(href.split('?')[1] ?? ''));
+    startTransition(() => router.replace(href));
+  }
+
+  // How the people list is left is how the side menu opens it next time (customers/page.tsx), a link here included.
+  useEffect(() => {
+    if (tab === 'people')
+      rememberContactsView(workspaceId, contactViewQuery(window.location.search));
+  }, [
+    tab,
+    workspaceId,
+    filters.standing,
+    filters.tagId,
+    filters.assignedUserId,
+    filters.archived,
+    filters.sort,
+  ]);
+
+  const { userId } = useWorkspaceShell();
+  const views = useContactViews(userId, workspaceId);
+  const [savingView, setSavingView] = useState(false);
+  const viewNow = contactViewQuery(hrefOf({ q: '' }).split('?')[1] ?? '');
+  const filtered =
+    !!filters.standing ||
+    !!filters.tagId ||
+    !!filters.assignedUserId ||
+    filters.archived ||
+    filters.sort !== 'name';
+  /** A saved view, or the whole list: its filters, keeping what's typed in the box. */
+  function openView(query: string) {
+    const v = new URLSearchParams(query);
+    const show = v.get('show');
+    navigate({
+      standing: show === 'leads' ? 'lead' : show === 'clients' ? 'client' : '',
+      tagId: v.get('tag') ?? '',
+      assignedUserId: v.get('assigned') ?? '',
+      archived: v.get('archived') === '1',
+      sort: contactSortOf(v.get('sort')),
+    });
   }
   /** The one list a search changes, asked by the browser. A search typed since then wins. */
   async function search(typed: string) {
@@ -201,7 +269,9 @@ export function CustomersList({
         limit: 50,
       };
       if (tab === 'people')
-        lists.people = unwrap(await api.POST('/v1/queries/person.list', { body }));
+        lists.people = unwrap(
+          await api.POST('/v1/queries/person.list', { body: { ...body, sort: filters.sort } }),
+        );
       else if (tab === 'companies')
         lists.companies = unwrap(await api.POST('/v1/queries/company.list', { body }));
       else if (kind)
@@ -375,6 +445,22 @@ export function CustomersList({
             </Select>
           </>
         )}
+        {tab === 'people' ? (
+          <Select
+            selectSize="sm"
+            className="w-[170px]"
+            aria-label={CONTACT_VIEW_WORDS.sort}
+            value={filters.sort}
+            onChange={(e) => navigate({ sort: contactSortOf(e.target.value) })}
+            data-testid="customers-sort"
+          >
+            {CONTACT_SORTS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        ) : null}
         <Button
           variant={filters.archived ? 'secondary' : 'ghost'}
           size="sm"
@@ -385,6 +471,63 @@ export function CustomersList({
           <Archive className="h-4 w-4" strokeWidth={1.5} />
           {filters.archived ? 'Showing archived' : 'Show archived'}
         </Button>
+        {tab === 'people' ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" data-testid="customers-views">
+                <Bookmark className="h-4 w-4" strokeWidth={1.5} />
+                {views.find((v) => v.query === viewNow)?.name ?? CONTACT_VIEW_WORDS.views}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="min-w-[220px]">
+              <DropdownMenuItem onSelect={() => openView('')} data-testid="customers-view-everyone">
+                {CONTACT_VIEW_WORDS.everyone}
+              </DropdownMenuItem>
+              {views.map((v) => (
+                <DropdownMenuItem
+                  key={v.name}
+                  onSelect={() => openView(v.query)}
+                  data-testid="customers-view"
+                  className="group justify-between gap-3"
+                >
+                  <span className="truncate">{v.name}</span>
+                  <button
+                    type="button"
+                    aria-label={CONTACT_VIEW_WORDS.remove(v.name)}
+                    className="rounded p-0.5 text-text-3 opacity-60 hover:bg-card-3 hover:text-text group-hover:opacity-100"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      removeContactView(userId, workspaceId, v.name);
+                      toast.success(CONTACT_VIEW_WORDS.removed(v.name));
+                    }}
+                  >
+                    <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  </button>
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={() =>
+                  viewNow ? setSavingView(true) : toast(CONTACT_VIEW_WORDS.nothingToSave)
+                }
+                data-testid="customers-view-save"
+              >
+                {CONTACT_VIEW_WORDS.save}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+        {tab === 'people' && filtered ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => openView('')}
+            data-testid="customers-clear"
+          >
+            {CONTACT_VIEW_WORDS.clear}
+          </Button>
+        ) : null}
         <span className="flex-1" />
         <span className="text-[13px] text-text-3" aria-live="polite">
           {pending || searching ? 'Updating…' : `${count} shown`}
@@ -445,22 +588,94 @@ export function CustomersList({
           onOpenChange={setAdding}
         />
       ) : null}
+      <SaveViewDialog
+        open={savingView}
+        onOpenChange={setSavingView}
+        onSave={(name) => {
+          saveContactView(userId, workspaceId, { name, query: viewNow });
+          toast.success(CONTACT_VIEW_WORDS.saved(name));
+        }}
+      />
     </>
   );
 }
 
+/** Names the filters and sort on the list now, for Views. */
+function SaveViewDialog({
+  open,
+  onOpenChange,
+  onSave,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSave: (name: string) => void;
+}) {
+  const [name, setName] = useState('');
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        onOpenChange(o);
+        if (!o) setName('');
+      }}
+    >
+      <DialogContent title={CONTACT_VIEW_WORDS.saveTitle} description={CONTACT_VIEW_WORDS.saveBody}>
+        <form
+          className="mt-4 flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!name.trim()) return;
+            onSave(name.trim().slice(0, 60));
+            onOpenChange(false);
+            setName('');
+          }}
+        >
+          <Input
+            autoFocus
+            aria-label={CONTACT_VIEW_WORDS.nameLabel}
+            placeholder={CONTACT_VIEW_WORDS.namePlaceholder}
+            value={name}
+            maxLength={60}
+            onChange={(e) => setName(e.target.value)}
+            data-testid="customers-view-name"
+          />
+          <div className="flex justify-end">
+            <Button type="submit" disabled={!name.trim()} data-testid="customers-view-save-go">
+              {CONTACT_VIEW_WORDS.saveButton}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * The rows Show more brought in, on top of the server's first page. Back to the list brings them back (they're kept
+ * for this tab, `lib/kept-place.ts`), so the person lands among the rows they left, with `ready` once they're in.
+ */
 function useMore<T extends { id: string }>(key: string, initialCursor: string | null) {
   const [extra, setExtra] = useState<{ key: string; items: T[]; cursor: string | null }>({
     key,
     items: [],
     cursor: initialCursor,
   });
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const kept = keptRows<T>(placeHere(), key);
+    if (kept && kept.items.length) setExtra({ key, items: [...kept.items], cursor: kept.cursor });
+    setReady(true);
+  }, [key]);
   const current = extra.key === key ? extra : { key, items: [] as T[], cursor: initialCursor };
   return {
     items: current.items,
     cursor: current.cursor,
-    append: (items: T[], cursor: string | null) =>
-      setExtra({ key, items: [...current.items, ...items], cursor }),
+    ready,
+    append: (items: T[], cursor: string | null) => {
+      const all = [...current.items, ...items];
+      setExtra({ key, items: all, cursor });
+      keepRows(placeHere(), key, all, cursor);
+    },
   };
 }
 
@@ -525,6 +740,9 @@ function PeopleTable({
   const router = useRouter();
   const key = JSON.stringify({ filters, first: initial.items[0]?.id, n: initial.items.length });
   const more = useMore<PersonSummary>(key, initial.nextCursor);
+  // Back to the list lands where the person left it.
+  const box = useRef<HTMLDivElement>(null);
+  useKeptScroll(key, box, more.ready);
   const [busy, setBusy] = useState(false);
   const items = [...initial.items, ...more.items];
   // Ticked to delete several at once; only those still shown count.
@@ -552,6 +770,7 @@ function PeopleTable({
             assignedUserId: filters.assignedUserId || undefined,
             standing: filters.standing || undefined,
             includeArchived: filters.archived,
+            sort: filters.sort,
             cursor: more.cursor,
             limit: 50,
           },
@@ -590,7 +809,7 @@ function PeopleTable({
           </Button>
         </div>
       ) : null}
-      <Card className={scrollingCard}>
+      <Card ref={box} className={scrollingCard}>
         <table className="hidden w-full text-sm md:table" data-testid="people-table">
           <thead>
             <tr className="text-left text-xs font-medium text-text-2">
@@ -745,6 +964,9 @@ function CompaniesTable({
 }) {
   const key = JSON.stringify({ filters, first: initial.items[0]?.id, n: initial.items.length });
   const more = useMore<CompanySummary>(key, initial.nextCursor);
+  // Back to the list lands where the person left it.
+  const box = useRef<HTMLDivElement>(null);
+  useKeptScroll(key, box, more.ready);
   const [busy, setBusy] = useState(false);
   const items = [...initial.items, ...more.items];
   async function loadMore() {
@@ -775,7 +997,7 @@ function CompaniesTable({
   if (items.length === 0)
     return <Card>{emptyState(filters, 'companies', onAdd, canImport, workspaceId)}</Card>;
   return (
-    <Card className={scrollingCard}>
+    <Card ref={box} className={scrollingCard}>
       <table className="hidden w-full text-sm md:table" data-testid="companies-table">
         <thead>
           <tr className="text-left text-xs font-medium text-text-2">
@@ -895,6 +1117,9 @@ function RecordsTable({
     n: initial.items.length,
   });
   const more = useMore<CustomRecordSummary>(key, initial.nextCursor);
+  // Back to the list lands where the person left it.
+  const box = useRef<HTMLDivElement>(null);
+  useKeptScroll(key, box, more.ready);
   const [busy, setBusy] = useState(false);
   const items = [...initial.items, ...more.items];
   const href = (id: string) => `/app/w/${workspaceId}/customers/records/${id}`;
@@ -949,7 +1174,7 @@ function RecordsTable({
       </Card>
     );
   return (
-    <Card className={scrollingCard}>
+    <Card ref={box} className={scrollingCard}>
       <table className="hidden w-full text-sm md:table" data-testid="records-table">
         <thead>
           <tr className="text-left text-xs font-medium text-text-2">

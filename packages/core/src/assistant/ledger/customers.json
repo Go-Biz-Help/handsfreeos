@@ -160,6 +160,41 @@
       "by": "find_archived"
     },
     {
+      "path": "Contacts → Sort: name, newest added, last heard from",
+      "kind": "do",
+      "file": "apps/web/src/components/crm/customers-list.tsx:455",
+      "covered": "yes",
+      "by": "list_customers sort (name, newest, activity, recent)"
+    },
+    {
+      "path": "Contacts → opens as it was left (filters and sort kept)",
+      "kind": "see",
+      "file": "apps/web/src/app/app/w/[workspaceId]/customers/page.tsx:60",
+      "covered": "never",
+      "by": "How this browser opens the list; the Assistant asks list_customers with the filters it wants each time"
+    },
+    {
+      "path": "Contacts → Views → Everyone, a saved view",
+      "kind": "do",
+      "file": "apps/web/src/components/crm/customers-list.tsx:477",
+      "covered": "yes",
+      "by": "list_customers with the view's filters (tag, standing, assigned, archived, sort)"
+    },
+    {
+      "path": "Contacts → Views → Save this view…, remove one",
+      "kind": "do",
+      "file": "apps/web/src/components/crm/customers-list.tsx:514",
+      "covered": "never",
+      "by": "Saved views live in this browser only, not the business's data, so there is nothing for the Assistant to save"
+    },
+    {
+      "path": "Contacts → Clear filters",
+      "kind": "do",
+      "file": "apps/web/src/components/crm/customers-list.tsx:526",
+      "covered": "yes",
+      "by": "list_customers with no filters"
+    },
+    {
       "path": "Contacts → n shown of total",
       "kind": "see",
       "file": "apps/web/src/components/crm/customers-list.tsx:280",

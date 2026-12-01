@@ -101,7 +101,7 @@ export const assistantTools = [
   define({
     name: 'list_customers',
     description:
-      'Many people at once, up to 100 a page, as the Contacts list shows them: each one’s id, tags, whether they are a client, open leads, last activity, company and town. Everyone, or the ones matching words (name, phone, email, street), with or without a tag, only leads or only clients, assigned to a teammate, at one company, or with archived ones too; by name or most recently changed. Use it to gather who to tag; pass nextCursor back for the next page. Companies are list_companies.',
+      'Many people at once, up to 100 a page, as the Contacts list shows them: each one’s id, tags, whether they are a client, open leads, last activity, company and town. Everyone, or the ones matching words (name, phone, email, street), with or without a tag, only leads or only clients, assigned to a teammate, at one company, or with archived ones too; by name, newest added, last heard from (their newest message, call or visit; people never heard from come last) or most recently changed, as Contacts’ Sort. Use it to gather who to tag; pass nextCursor back for the next page. Companies are list_companies.',
     input: z.object({
       query: z.string().trim().max(120).optional(),
       tagId: uuid.optional().describe('Only customers with this tag'),
@@ -113,7 +113,7 @@ export const assistantTools = [
       assignedUserId: uuid.optional().describe('Only the ones this teammate looks after'),
       companyId: uuid.optional().describe('Only the people at this company'),
       includeArchived: z.boolean().default(false),
-      sort: z.enum(['name', 'recent']).default('name'),
+      sort: z.enum(['name', 'newest', 'activity', 'recent']).default('name'),
       limit: z.number().int().min(1).max(100).default(50),
       cursor: z.string().max(400).optional().describe('nextCursor from the page before'),
     }),
