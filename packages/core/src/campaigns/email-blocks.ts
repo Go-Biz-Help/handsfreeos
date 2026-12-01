@@ -4,7 +4,7 @@
  * are kept beside the email's plain words (`campaigns.email_body`), which are worked out from them for mail apps that
  * show text only, for the Assistant and for everything that already reads the body. Browser-safe.
  *
- * Each block may also have its own look (docs/campaign-emails.md, "A block's own look"): words their size, boldness,
+ * Each block may also have its own look (docs/forms.md, "A block's own look"): words their size, boldness,
  * colour and font; a button its colour; a band of colour behind any block, shared by the blocks next to it with the
  * same one; and columns side by side, which stack on a phone. Every one of these is optional, and a block without
  * them looks as it always did, so an email written before them is drawn exactly as it was.

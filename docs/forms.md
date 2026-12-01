@@ -514,6 +514,23 @@ campaign's preview draw the same thing in a frame that runs nothing.
   the words into blocks (`emailBlocksFromText`), each block moves by dragging or its arrows, and **Save the email**
   keeps them. When an email is sent, the worker draws the blocks only while their filled words still begin its body
   (`email/campaign-blocks.ts`), so an email changed since goes out as its words say.
+- **A block's own look** (1 Dec 2026, for Design Studio's Make it an email; every field optional, so an email
+  written before draws exactly as it did): words have a `size` in pixels (10 to 64; the editor names Small 13, Normal
+  15, Large 19, Heading 24, Big heading 32 and Huge 44, and shows any other, such as a design's, as "27 px"), `bold`,
+  `italic`, a `color` and a Google `font` (asked for in the email's head: iPhones and Apple Mail show it, Gmail and
+  Outlook a common one of its kind, and the editor says so). A button has its own `color` (kept as picked, its words
+  white or near-black, whichever reads) and `look` (filled or outline; left out, the first is filled and the rest
+  outlined, as before). A line has a `color`, a space its own `height` (4 to 160) and a picture its own `width` (up to
+  600, never wider than it is): the editor shows those as "As designed". Any top-level block may have a `background`:
+  blocks next to each other with the same one share one band of colour across the card (a table row of its own, or
+  a table without a layout), with words in near-black or white, whichever reads, and links in the colour only where
+  it reads too. **Columns** (`kind: 'columns'`) hold two or three columns of words, pictures, buttons and spaces (up
+  to 8 each): boxes side by side that wrap one under the other where there's no room, with a table for Outlook,
+  which can't wrap them, and a rule in the head that lets them fill a phone once wrapped. The plain words read the
+  columns left to right (`flatEmailBlocks`), the first name fills into them, and every picture in them must be the
+  business's own (`emailBlockPictures`). In the editor, **Band** sits on each block's top row and a column's blocks
+  move by their arrows. Design Studio's **Use a design** sits beside **Design it** through the `campaign.email`
+  slot (docs/designstudio.md, "A design as an email").
 - **Pictures are WebP** (Your pictures' web copies). Gmail, Apple Mail and the new Outlook show them; classic Outlook
   on Windows shows the words under the picture instead.
 - The Assistant does the same: `do_look_set` with `email` and `socials`, and `edit_campaign` `change_email` with

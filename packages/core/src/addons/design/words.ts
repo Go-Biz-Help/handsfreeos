@@ -302,6 +302,50 @@ export const DESIGN_WORDS = {
     failed:
       'The file couldn’t be drawn. A picture in it may not have loaded: check your connection, reload the page and download again.',
   },
+  /** Make it an email: the design as a campaign email's blocks, its words still words (./email.ts). */
+  email: {
+    open: 'Make it an email',
+    title: 'Make it an email',
+    sub: (name: string) =>
+      `${name} becomes a campaign email you can still change: its words stay words and its buttons stay buttons.`,
+    rows: 'An email shows things one under the other, so the design comes out in rows. Words laid over a photo stay part of the photo. iPhones and Apple Mail show its fonts; Gmail and Outlook show common ones like them.',
+    which: 'Put it in',
+    none: 'There’s no email campaign being written. Start one in Campaigns, then come back, or use Use a design in its email.',
+    toCampaigns: 'Go to Campaigns',
+    replaces: 'It takes the place of what that email says now. The subject stays.',
+    links: 'Where each button goes',
+    linkHint: 'A web address starting https://, a phone number as tel:, or an email as mailto:.',
+    pictures: (n: number) =>
+      n === 1
+        ? 'One part becomes a picture, kept in Your pictures.'
+        : `${n} parts become pictures, kept in Your pictures.`,
+    noWords:
+      'Nothing on this design can stay as words: it’s all pictures, or words laid over a photo. An email of only pictures often lands in spam. Add some words below the photo, then make it an email again.',
+    cantKeep:
+      'Parts of this design become pictures, and only people who can change the business’s pages can add to Your pictures. Ask an owner or admin to make it an email.',
+    cantChange:
+      'Only people who manage campaigns can change a campaign’s email. Ask an owner or admin of this business.',
+    badLink: (label: string) =>
+      `Type where “${label}” goes: a web address starting https://, tel: and a phone number, or mailto: and an email.`,
+    go: 'Make the email',
+    measuring: 'Reading the design…',
+    drawing: (at: number, of: number) => `Drawing picture ${at} of ${of}…`,
+    saving: 'Putting it in the email…',
+    done: (campaign: string) => `It’s in the email for ${campaign}.`,
+    open2: 'Open the campaign',
+    failed:
+      'The email couldn’t be made. A picture in the design may not have loaded: check your connection, reload the page and try again.',
+    pictureSlow:
+      'A picture is taking a long time to be ready in Your pictures. Try again in a minute.',
+    /** The panel in a campaign's email, from Design Studio. */
+    use: 'Use a design',
+    useTitle: 'Use a design',
+    useSub:
+      'Pick a design from Design Studio. Its words stay words and its buttons stay buttons; it takes the place of the blocks below until you save.',
+    useNone: 'There are no designs yet. Make one in Design Studio first.',
+    using: 'Making it into blocks…',
+    used: (name: string) => `${name} is in the email. Check each button’s web address, then save the email.`,
+  },
 } as const;
 
 /** A downloaded design's file name: its own name, without what a file name can't hold. "Fall flyer.png". */

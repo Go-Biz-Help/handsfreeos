@@ -4,7 +4,7 @@
  * pictures, a button, a line, a space and columns, top to bottom. A block moves by dragging its handle or by its arrows
  * (for a keyboard or a phone), and lines up on the left, in the centre or on the right, like a form's items.
  *
- * Each block has a look of its own if wanted (docs/campaign-emails.md): words their size, boldness, colour and font, a
+ * Each block has a look of its own if wanted (docs/forms.md, "A block's own look"): words their size, boldness, colour and font, a
  * button its colour and whether it's filled, a line its colour, and any block a band of colour behind it. Columns hold
  * words, pictures, buttons and spaces side by side, and stack on a phone.
  */
