@@ -140,12 +140,15 @@ export const IRS_LETTER_WORDS = {
 /**
  * When the business got its EIN: **the date on its IRS letter, typed, or the letter itself** (the owner, 30 Nov 2026:
  * "make that mandatory … or for them to submit their EIN paperwork and have ai check"). One of the two is required, so
- * a new EIN is always found and gets its two choices.
+ * a new EIN is always found and gets its two choices. Or a tick that it's more than 90 days old, for a business that
+ * knows that but not the date (the owner, 1 Dec 2026), so it doesn't have to go looking for the letter.
  */
 export interface EinAge {
   /** The date on the IRS letter, as typed (`YYYY-MM-DD`). */
   readonly einIssuedOn?: string | null;
   readonly irsLetter?: IrsLetterReading | null;
+  /** Ticked: the EIN is more than 90 days old, date unknown. A letter's own date still wins. */
+  readonly einOld?: boolean | null;
 }
 
 /** When the EIN was given, best known: the letter's date, then the one typed. */
@@ -158,6 +161,7 @@ export const einIssuedOnOf = (a: EinAge): string | null =>
 
 /** Whether the EIN is too new for the carriers' databases to be sure to list it. */
 export function einIsNew(a: EinAge, now: Date = new Date()): boolean {
+  if (a.einOld && !dayOf(a.irsLetter?.issuedOn)) return false;
   const on = einIssuedOnOf(a);
   return !!on && on >= newEinSince(now);
 }
@@ -256,13 +260,16 @@ export function letterIssues(draft: LetterDraft, now: Date = new Date()): A2pIss
   const isNew = einIsNew(draft, now);
 
   if (!letter) {
+    // Ticked as more than 90 days old: no date needed, and nothing to check it against.
+    if (draft.einOld) return issues;
     const typed = (draft.einIssuedOn ?? '').trim();
     const day = dayOf(typed);
     if (!typed)
       issues.push({
         field: 'irsLetter',
         severity: 'blocker',
-        message: 'Add the date on your IRS letter, or the letter itself.',
+        message:
+          'Add the date on your IRS letter, or the letter itself. Don’t know the date? Tick that your EIN is more than 90 days old.',
         why: `It’s how we know whether the carriers can find your EIN yet: their databases take up to ${NEW_EIN_DAYS} days to list a new one. With the letter, we also check your name and EIN match it exactly.`,
       });
     else if (!day || typed > isoDay(now))

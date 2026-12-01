@@ -30,7 +30,7 @@
     "apps/web/src/components/phone-setup/editors.tsx": "62fa21c77925",
     "apps/web/src/components/phone-setup/number-picker.tsx": "0c548fbb78a8",
     "apps/web/src/components/phone-setup/phone-setup-flow.tsx": "a9b316019acb",
-    "apps/web/src/components/settings/a2p-wizard.tsx": "62b8caedbbf0",
+    "apps/web/src/components/settings/a2p-wizard.tsx": "9be6b2259004",
     "apps/web/src/components/settings/brand-appeal.tsx": "e63ecebc1c4d",
     "apps/web/src/components/settings/chat-design.tsx": "160cb091cb88",
     "apps/web/src/components/settings/chat-install.tsx": "000b8ddf3f39",
@@ -924,6 +924,13 @@
       "file": "apps/web/src/components/settings/a2p-wizard.tsx:2522",
       "covered": "yes",
       "by": "fill_in_carrier_registration legalName / ein with the letter’s, from read_registration_letter_get"
+    },
+    {
+      "path": "Texting → Registration → Business → I don’t know the date, but my EIN is more than 90 days old (tick)",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/a2p-wizard.tsx:2589",
+      "covered": "yes",
+      "by": "fill_in_carrier_registration einOld"
     },
     {
       "path": "Texting → Registration → Business → Your EIN is new: Send now with your IRS letter, or Wait for free until <date>",

@@ -9090,6 +9090,9 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "einOld": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -9580,6 +9583,9 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "einOld": {
+                        "type": "boolean"
                       }
                     },
                     "required": [

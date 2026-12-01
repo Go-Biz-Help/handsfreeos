@@ -159,6 +159,8 @@ export interface WizardForm {
   einIssuedOn: string;
   /** The IRS letter added for this registration (`registration_letters`), or '' for none. */
   irsLetterId: string;
+  /** Ticked: the EIN is more than 90 days old and they don't know the date, so it stands in for it. */
+  einOld: boolean;
   website: string;
   line1: string;
   city: string;
@@ -274,6 +276,7 @@ export function wizardFormFrom(
     ein?: string | null;
     einIssuedOn?: string | null;
     irsLetterId?: string | null;
+    einOld?: boolean;
     website?: string;
     address?: { line1?: string; city?: string; state?: string; postalCode?: string };
     contact?: { firstName?: string; lastName?: string; email?: string; phone?: string };
@@ -298,6 +301,7 @@ export function wizardFormFrom(
     ein: b.ein ?? '',
     einIssuedOn: b.einIssuedOn ?? '',
     irsLetterId: b.irsLetterId ?? '',
+    einOld: b.einOld ?? false,
     website: b.website ?? businessWebsite ?? '',
     line1:
       b.address?.line1 ??
@@ -402,6 +406,7 @@ const draftOf = (f: WizardForm, letter: IrsLetterReading | null = null): A2pDraf
   businessType: f.businessType,
   ein: f.ein,
   einIssuedOn: f.einIssuedOn || null,
+  einOld: f.einOld,
   irsLetter: letter,
   website: f.website,
   useCase: f.useCase,
@@ -2269,7 +2274,11 @@ export function A2pWizard({
           textingPlan: form.plan,
           einNew:
             form.businessType !== 'sole_proprietor' &&
-            einIsNew({ einIssuedOn: form.einIssuedOn, irsLetter: letterInUse?.reading }),
+            einIsNew({
+              einIssuedOn: form.einIssuedOn,
+              irsLetter: letterInUse?.reading,
+              einOld: form.einOld,
+            }),
         })
       : [];
   const feeTotal = textingFeeTotal(feeLines);
@@ -2314,8 +2323,9 @@ export function A2pWizard({
     ...(form.businessType === 'sole_proprietor'
       ? {}
       : {
-          einIssuedOn: form.einIssuedOn || null,
+          einIssuedOn: form.einOld ? null : form.einIssuedOn || null,
           irsLetterId: letterInUse?.letterId ?? null,
+          ...(form.einOld ? { einOld: true } : {}),
         }),
     website: withScheme(form.website),
     address: {
@@ -2570,11 +2580,22 @@ export function A2pWizard({
                   id="a2p-einIssuedOn"
                   type="date"
                   max={new Date().toISOString().slice(0, 10)}
-                  value={form.einIssuedOn}
+                  value={form.einOld ? '' : form.einIssuedOn}
                   onChange={(e) => set('einIssuedOn', e.target.value)}
+                  disabled={form.einOld}
                   className="max-w-[220px]"
                 />
               </Field>
+              <Checkbox
+                className="text-[13px]"
+                label={`I don’t know the date, but my EIN is more than ${NEW_EIN_DAYS} days old`}
+                checked={form.einOld}
+                onChange={(e) => {
+                  set('einOld', e.target.checked);
+                  if (e.target.checked) set('einIssuedOn', '');
+                }}
+                data-testid="a2p-ein-old"
+              />
               <Why label="Why do they need the date?">
                 <p>
                   It&rsquo;s printed at the top of the letter the IRS sent with your EIN. The
@@ -2582,6 +2603,10 @@ export function A2pWizard({
                   this tells us whether they can find yours yet.
                 </p>
                 <p>Or add the letter itself below: we read the date, name and EIN off it.</p>
+                <p>
+                  Don&rsquo;t know the date, but sure your EIN is more than {NEW_EIN_DAYS} days old?
+                  Tick the box instead, so you don&rsquo;t have to go looking for the letter.
+                </p>
               </Why>
               <IrsLetterBox
                 workspaceId={workspaceId}
@@ -2602,7 +2627,11 @@ export function A2pWizard({
                 </Button>
               ) : null}
               <Issues issues={issuesFor(issues, 'irsLetter')} />
-              {einIsNew({ einIssuedOn: form.einIssuedOn, irsLetter: letterInUse?.reading }) ? (
+              {einIsNew({
+                einIssuedOn: form.einIssuedOn,
+                irsLetter: letterInUse?.reading,
+                einOld: form.einOld,
+              }) ? (
                 <NewEinChoice
                   workspaceId={workspaceId}
                   issuedOn={einIssuedOnOf({
@@ -4178,9 +4207,11 @@ function ReviewStep({
             value={
               letter
                 ? `${IRS_LETTER_KIND_WORDS[letter.reading.kind]} added${letter.reading.issuedOn ? `, dated ${dayWords(letter.reading.issuedOn)}` : ''}`
-                : form.einIssuedOn
-                  ? `Dated ${dayWords(form.einIssuedOn)}`
-                  : ''
+                : form.einOld
+                  ? `Not added: EIN more than ${NEW_EIN_DAYS} days old`
+                  : form.einIssuedOn
+                    ? `Dated ${dayWords(form.einIssuedOn)}`
+                    : ''
             }
             onJump={() => onJump('business')}
           />

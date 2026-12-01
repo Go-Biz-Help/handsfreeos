@@ -68253,6 +68253,7 @@ export interface operations {
                         displayName?: string;
                         ein?: string | null;
                         einIssuedOn?: string | null;
+                        einOld?: boolean;
                         irsLetterId?: string | null;
                         legalName: string;
                         messageSamples: string[];
@@ -68445,6 +68446,7 @@ export interface operations {
                         displayName?: string;
                         ein?: string | null;
                         einIssuedOn?: string | null;
+                        einOld?: boolean;
                         irsLetterId?: string | null;
                         legalName: string;
                         messageSamples: string[];

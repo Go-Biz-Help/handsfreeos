@@ -141,6 +141,7 @@ export async function einNewFor(
     businessType?: string | null;
     einIssuedOn?: string | null;
     irsLetterId?: string | null;
+    einOld?: boolean | null;
   },
 ): Promise<boolean> {
   if (business.businessType === 'sole_proprietor') return false;
@@ -148,7 +149,11 @@ export async function einNewFor(
     ? await letterFor(ctx, workspaceId, business.irsLetterId)
     : null;
   const reading = letter ? readingOf(letter.reading) : null;
-  return einIsNew({ einIssuedOn: business.einIssuedOn ?? null, irsLetter: reading });
+  return einIsNew({
+    einIssuedOn: business.einIssuedOn ?? null,
+    irsLetter: reading,
+    einOld: business.einOld ?? false,
+  });
 }
 
 /**
@@ -441,10 +446,15 @@ export async function afterBrandAnswer(
   if (status !== 'rejected' || open || !taxIdRejection(rejectionReason)) return;
   const letter = await letterFor(ctx, workspaceId);
   const reading = letter ? readingOf(letter.reading) : null;
-  const sent = (brand.submission ?? {}) as { einIssuedOn?: string | null; irsLetterId?: string };
+  const sent = (brand.submission ?? {}) as {
+    einIssuedOn?: string | null;
+    irsLetterId?: string;
+    einOld?: boolean;
+  };
   // Only for the letter the registration was sent with, and a new EIN: an older one turned down is looked at first.
   if (!letter || !reading || !letter.uploadedBy || sent.irsLetterId !== letter.id) return;
-  if (!einIsNew({ einIssuedOn: sent.einIssuedOn ?? null, irsLetter: reading })) return;
+  if (!einIsNew({ einIssuedOn: sent.einIssuedOn ?? null, irsLetter: reading, einOld: sent.einOld }))
+    return;
   if (appealRefusal({ ...brand, status: 'rejected', rejectionReason }, reading)) return;
   try {
     await startAppeal(
