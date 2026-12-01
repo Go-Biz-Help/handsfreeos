@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { DESIGN_LIMITS, DesignDoc } from './doc';
 import { DESIGN_GROUPS, DESIGN_SIZE_KEYS, DESIGN_UNITS } from './sizes';
+import { STARTER_KINDS } from './starters/def';
 
 const uuid = z.uuid();
 
@@ -160,3 +161,46 @@ export const DesignKitOutput = z.object({
   timeZone: z.string(),
 });
 export type DesignKitOutput = z.infer<typeof DesignKitOutput>;
+
+// ------------------------------------------------------------------------------------------------ ready-made templates
+
+/** A ready-made template as the Templates page shows one: filled for this business, ready to draw. */
+export const StarterRow = z.object({
+  /** Never renamed: what `design.starter.use` takes. */
+  key: z.string(),
+  name: z.string(),
+  kind: z.enum(STARTER_KINDS),
+  sizeKey: z.enum(DESIGN_SIZE_KEYS),
+  /** "Flyer", "Square post", "Yard sign". */
+  sizeName: z.string(),
+  /** "Flyer · 8.5 × 11 in". */
+  size: z.string(),
+  /** Its page in the editor's own units, to draw it. */
+  width: z.number(),
+  height: z.number(),
+  /** Made for this business's line of work: shown first. */
+  forYou: z.boolean(),
+  /** Its drawing, in this business's logo, color, font and details. */
+  doc: DesignDoc,
+});
+export type StarterRow = z.infer<typeof StarterRow>;
+
+export const StarterListInput = z.object({
+  workspaceId: uuid,
+  kind: z
+    .enum(STARTER_KINDS)
+    .optional()
+    .describe('Only this kind: flyer, newsletter, social, card, postcard or sign.'),
+});
+export const StarterListOutput = z.object({ starters: z.array(StarterRow) });
+export type StarterListOutput = z.infer<typeof StarterListOutput>;
+
+/** Starting a design from a ready-made template. Left out, it's named after the template. */
+export const StarterUseInput = z.object({
+  workspaceId: uuid,
+  starterKey: z.string().trim().min(1).max(60),
+  name: Name.optional(),
+});
+
+/** What the catch-up after a brand kit change answers: how many designs it brought up to the kit. */
+export const BrandFollowOutput = z.object({ changed: z.int() });

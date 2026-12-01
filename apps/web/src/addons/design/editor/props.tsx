@@ -42,7 +42,7 @@ import {
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { ColorPick } from './color';
+import { ColorPick, Follows } from './color';
 
 const W = DESIGN_WORDS.editor;
 const P = W.panel;
@@ -87,12 +87,15 @@ export interface PropsActions {
 export function PropsPanel({
   layer,
   background,
+  backgroundFollows,
   brandColor,
   brandFont,
   actions,
 }: {
   layer: DesignLayer | null;
   background: string;
+  /** Whether the page's color follows the brand kit. */
+  backgroundFollows: boolean;
   brandColor: string | null;
   brandFont: string | null;
   actions: PropsActions;
@@ -114,6 +117,7 @@ export function PropsPanel({
             value={background}
             onChange={(c, key) => c && actions.background(c, key)}
             brand={brandColor}
+            follows={backgroundFollows}
             testId="design-page-color"
           />
         </Section>
@@ -174,6 +178,7 @@ export function PropsPanel({
                 </select>
               )}
             </Labeled>
+            {layer.fontFrom ? <Follows testId="design-font-follows" /> : null}
             <div className="grid grid-cols-2 gap-2.5">
               <Num
                 label={P.size}
@@ -265,6 +270,7 @@ export function PropsPanel({
               value={layer.color}
               onChange={(color, key) => color && actions.patch({ color }, key)}
               brand={brandColor}
+              follows={!!layer.colorFrom}
               testId="design-color"
             />
             <p className="text-[12px] leading-snug text-text-3">{P.editWords}</p>
@@ -291,6 +297,7 @@ export function PropsPanel({
               )
             }
             brand={brandColor}
+            follows={!!layer.fillFrom && layer.fill !== null}
             none={P.noFill}
             testId="design-fill"
           />
@@ -308,6 +315,7 @@ export function PropsPanel({
               )
             }
             brand={brandColor}
+            follows={!!layer.strokeFrom && !!layer.stroke && layer.strokeWidth > 0}
             none={layer.fill ? P.noOutline : undefined}
             testId="design-outline"
           />
@@ -345,6 +353,7 @@ export function PropsPanel({
             value={layer.stroke}
             onChange={(stroke, key) => stroke && actions.patch({ stroke }, key)}
             brand={brandColor}
+            follows={!!layer.strokeFrom}
             testId="design-color"
           />
           <Num

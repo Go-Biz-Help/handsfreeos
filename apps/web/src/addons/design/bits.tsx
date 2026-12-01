@@ -7,21 +7,31 @@ export const designHref = (workspaceId: string, path = '') =>
   `/app/w/${workspaceId}/a/design${path ? `/${path}` : ''}`;
 export const editorHref = (workspaceId: string, designId: string) =>
   designHref(workspaceId, designId);
-export const templatesHref = (workspaceId: string) => designHref(workspaceId, 'templates');
+/** Templates: the ready-made ones (one kind of them when asked), or the business's own. */
+export const templatesHref = (
+  workspaceId: string,
+  show?: { readonly kind?: string | null; readonly yours?: boolean },
+) => {
+  const base = designHref(workspaceId, 'templates');
+  if (show?.yours) return `${base}?show=yours`;
+  return show?.kind ? `${base}?kind=${show.kind}` : base;
+};
 
 /**
- * A design's small picture, in its own shape inside a square tile; a plain page in that shape until the editor has
- * drawn one.
+ * A design's small picture, in its own shape inside a square tile; a plain page in that shape until there's one,
+ * saying `empty` (that it has none yet, unless told otherwise).
  */
 export function DesignPicture({
   width,
   height,
   picture,
+  empty,
   className,
 }: {
   width: number;
   height: number;
   picture: string | null | undefined;
+  empty?: string;
   className?: string;
 }) {
   const wide = width >= height;
@@ -41,7 +51,7 @@ export function DesignPicture({
           <img src={picture} alt="" className="h-full w-full object-contain" draggable={false} />
         ) : (
           <span className="absolute inset-0 flex items-center justify-center px-2 text-center text-[11.5px] text-[#9aa1ad]">
-            {DESIGN_WORDS.designs.noPicture}
+            {empty ?? DESIGN_WORDS.designs.noPicture}
           </span>
         )}
       </div>

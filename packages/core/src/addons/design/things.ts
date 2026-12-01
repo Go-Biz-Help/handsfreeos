@@ -66,6 +66,8 @@ export function newText(
     readonly font: string;
     readonly color?: string;
     readonly count?: number;
+    /** Whether the words follow the brand kit's font from now on (./brand.ts): `font` is that font as it is today. */
+    readonly brandFont?: boolean;
   },
 ): TextLayer {
   const start = TEXT_START[kind];
@@ -82,6 +84,7 @@ export function newText(
     width,
     text: opts.text,
     font: opts.font,
+    ...(opts.brandFont ? { fontFrom: 'brand' as const } : {}),
     size,
     weight: nearestWeight(opts.font, start.weight),
     italic: false,
@@ -96,8 +99,17 @@ export function newText(
 export const SHAPE_STARTERS = ['rect', 'rounded', 'ellipse', 'line'] as const;
 export type ShapeStarter = (typeof SHAPE_STARTERS)[number];
 
-/** A new shape in the middle of the page, in the color given (the brand's, when it has one). */
-export function newShape(page: PageSize, kind: ShapeStarter, color: string, count = 0): ShapeLayer {
+/**
+ * A new shape in the middle of the page, in the color given. `brand` says that color is the brand kit's, so the shape
+ * follows it from now on (./brand.ts).
+ */
+export function newShape(
+  page: PageSize,
+  kind: ShapeStarter,
+  color: string,
+  count = 0,
+  brand = false,
+): ShapeLayer {
   const short = Math.min(page.width, page.height);
   const base = { id: newLayerId(), kind: 'shape' as const, rotation: 0, opacity: 1, locked: false };
   const down = stagger(page, count) / 2;
@@ -113,6 +125,7 @@ export function newShape(page: PageSize, kind: ShapeStarter, color: string, coun
       height: thick,
       fill: null,
       stroke: color,
+      ...(brand ? { strokeFrom: 'brand' as const } : {}),
       strokeWidth: thick,
       radius: 0,
     };
@@ -126,13 +139,17 @@ export function newShape(page: PageSize, kind: ShapeStarter, color: string, coun
     width: side,
     height: side,
     fill: color,
+    ...(brand ? { fillFrom: 'brand' as const } : {}),
     stroke: null,
     strokeWidth: 0,
     radius: kind === 'rounded' ? Math.round(side * 0.12) : 0,
   };
 }
 
-/** A new picture in the middle of the page, in its own shape: a logo at three tenths of the page, a photo at six. */
+/**
+ * A new picture in the middle of the page, in its own shape: a logo at three tenths of the page, a photo at six. The
+ * logo follows the brand kit (./brand.ts): a new one there takes its place here.
+ */
 export function newImage(page: PageSize, picture: DesignPicture): ImageLayer {
   const box = newPictureBox(picture, page, picture.from === 'logo' ? 0.3 : undefined);
   return {
@@ -143,6 +160,7 @@ export function newImage(page: PageSize, picture: DesignPicture): ImageLayer {
     opacity: 1,
     locked: false,
     picture,
+    ...(picture.from === 'logo' ? { pictureFrom: 'brand' as const } : {}),
     radius: 0,
   };
 }
@@ -174,26 +192,43 @@ const onPage = (
 export const withLayer = (doc: DesignDoc, layer: DesignLayer): DesignDoc =>
   onPage(doc, (layers) => [...layers, layer]);
 
-/** The drawing with one thing changed. What's given must belong to its kind of thing. */
+/**
+ * The drawing with one thing changed. What's given must belong to its kind of thing; something given as undefined is
+ * taken off it (a mark that it follows the brand kit, say).
+ */
 export const withLayerChanged = (
   doc: DesignDoc,
   id: string,
   patch: Readonly<Record<string, unknown>>,
 ): DesignDoc =>
   onPage(doc, (layers) =>
-    layers.map((l) =>
-      l.id === id ? ({ ...l, ...patch, id: l.id, kind: l.kind } as DesignLayer) : l,
-    ),
+    layers.map((l) => {
+      if (l.id !== id) return l;
+      const next: Record<string, unknown> = { ...l, ...patch, id: l.id, kind: l.kind };
+      for (const key of Object.keys(patch)) if (patch[key] === undefined) delete next[key];
+      return next as DesignLayer;
+    }),
   );
 
 /** The drawing without a thing. */
 export const withoutLayer = (doc: DesignDoc, id: string): DesignDoc =>
   onPage(doc, (layers) => layers.filter((l) => l.id !== id));
 
-/** The drawing with the page's own color changed. */
-export const withBackground = (doc: DesignDoc, background: string): DesignDoc => {
+/**
+ * The drawing with the page's own color changed. `follows` marks it as the brand kit's color (./brand.ts); any other
+ * color stops following.
+ */
+export const withBackground = (doc: DesignDoc, background: string, follows = false): DesignDoc => {
   const [first, ...rest] = doc.pages;
-  return first ? { ...doc, pages: [{ ...first, background }, ...rest] } : doc;
+  if (!first) return doc;
+  const { backgroundFrom: _was, ...page } = first;
+  return {
+    ...doc,
+    pages: [
+      { ...page, background, ...(follows ? { backgroundFrom: 'brand' as const } : {}) },
+      ...rest,
+    ],
+  };
 };
 
 export const ORDERS = ['front', 'forward', 'back', 'toBack'] as const;

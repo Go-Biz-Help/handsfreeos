@@ -37,7 +37,7 @@ export const DESIGN_WORDS = {
     title: DESIGN_PAGES.designs,
     sub: (business: string) => `Flyers, posts, cards and signs for ${business}`,
     newDesign: 'New design',
-    templates: 'Your templates',
+    templates: DESIGN_PAGES.templates,
     search: 'Search designs',
     filterLabel: 'Which designs to show',
     all: 'All',
@@ -59,13 +59,43 @@ export const DESIGN_WORDS = {
     remove: 'Remove',
   },
 
-  /** The Templates page: the business's own, each a design saved to start from again. */
+  /**
+   * The Templates page: the ready-made ones, already in the business's logo, color and font, and under Your
+   * templates the business's own, each a design saved to start from again.
+   */
   templates: {
     title: DESIGN_PAGES.templates,
-    sub: 'Designs you saved to start from again: a monthly newsletter, a flyer, a post.',
+    sub: 'Pick one, change the words, and it’s yours.',
+    /** The strip that says whose logo, color and font the ready-made ones are wearing. */
+    kit: 'Shown in your brand kit',
+    kitEmpty:
+      'Shown in HandsFreeOS’s color and font until you add yours. Add your logo, color and font, and every one of these changes to match.',
+    kitFont: (font: string) => `Font: ${font}`,
+    kitColor: (hex: string) => `Color: ${hex.toUpperCase()}`,
+    changeKit: 'Change your brand kit',
+    filterLabel: 'Which templates to show',
+    all: 'All',
+    /** One chip for each kind of ready-made template, then the business's own. */
+    kinds: {
+      flyer: 'Flyers',
+      newsletter: 'Newsletters',
+      social: 'Social posts',
+      card: 'Business cards',
+      postcard: 'Postcards',
+      sign: 'Signs',
+    },
+    yours: 'Your templates',
+    yoursSub: 'Designs you saved to start from again: a monthly newsletter, a flyer, a post.',
+    /** A small mark on the ones made for the business's line of work. */
+    forYou: 'For your line of work',
+    drawing: 'Drawing it…',
+    drawFailed: 'This one’s picture didn’t draw. It still opens: choose Use this template.',
+    loading: 'Getting the templates…',
+    loadFailed: 'The templates didn’t load. Check your connection and reload the page.',
+    starting: 'Starting your design…',
     search: 'Search templates',
     count: (n: number) => count(n, 'template', 'templates'),
-    emptyTitle: 'No templates yet',
+    emptyTitle: 'No templates of your own yet',
     empty:
       'Make a design you’ll want again, like this month’s newsletter. Then open its ⋯ menu on Designs and choose Save as a template.',
     noMatchTitle: 'No templates match',
@@ -249,6 +279,8 @@ export const DESIGN_WORDS = {
       opacityValue: (percent: number) => (percent <= 0 ? 'Solid' : `${percent}% see-through`),
       letterSpacing: 'Letter spacing',
       brandColor: 'Your brand color',
+      /** Said under a color or a font that follows the brand kit. */
+      follows: 'Follows your brand kit: it changes when the kit does.',
       ownColor: 'Another color',
       ownColorHint: 'Like #2d69d8',
       brandFirst: 'Your brand color comes first.',
@@ -372,6 +404,8 @@ export const DESIGN_REFUSALS = {
   sizeNeeded:
     'Pick a size for the design: a ready one, or your own width and height in inches or pixels.',
   notTemplate: 'That isn’t one of your templates. Open Templates in Design Studio and pick one.',
+  starterGone:
+    'That ready-made template isn’t here. Open Templates in Design Studio and pick one from the list.',
   alreadyTemplate: 'That’s already a template. To copy it, choose Make a copy.',
   changedElsewhere: (who: string | null, when: string) =>
     `${who ?? 'Someone'} changed this design ${when}, in another window or on another computer. Reload the page to get that version, then make your change again.`,
