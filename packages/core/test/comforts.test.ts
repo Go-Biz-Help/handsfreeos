@@ -3,7 +3,15 @@
  * address in the maps app.
  */
 import { describe, expect, it } from 'vitest';
-import { askFirstOf, mapsHref } from '../src/index';
+import {
+  askFirstOf,
+  goPathOf,
+  mapsHref,
+  newThingsFor,
+  nextViewed,
+  readViewed,
+  VIEWED_KEPT,
+} from '../src/index';
 
 describe('the ask-first box', () => {
   it('splits the question from the rest and picks the yes button from its verb', () => {
@@ -59,5 +67,44 @@ describe('maps links', () => {
     expect(mapsHref('12 Main St', false)).toBe(
       'https://www.google.com/maps/search/?api=1&query=12%20Main%20St',
     );
+  });
+});
+
+describe('recently viewed', () => {
+  const v = (id: string, at: number) =>
+    ({ kind: 'person', id, name: `P ${id}`, href: `/app/w/x/customers/people/${id}`, at }) as const;
+
+  it('moves the one opened to the top, once, and keeps the newest few', () => {
+    let list = readViewed([]);
+    for (let i = 0; i < VIEWED_KEPT + 3; i++) list = nextViewed(list, v(`${i}`, i));
+    expect(list).toHaveLength(VIEWED_KEPT);
+    expect(list[0]!.id).toBe(`${VIEWED_KEPT + 2}`);
+    list = nextViewed(list, v('5', 100));
+    expect(list[0]).toMatchObject({ id: '5', at: 100 });
+    expect(list.filter((x) => x.id === '5')).toHaveLength(1);
+  });
+
+  it('reads back only whole entries', () => {
+    expect(readViewed('nope')).toEqual([]);
+    expect(
+      readViewed([
+        v('a', 1),
+        { kind: 'deal', id: 'b', name: 'B', href: '/x', at: 1 },
+        { ...v('c', 1), href: 'https://evil' },
+      ]),
+    ).toEqual([v('a', 1)]);
+  });
+});
+
+describe('New and the go-to keys', () => {
+  it('offers only what the person may make or open', () => {
+    expect(newThingsFor([])).toEqual(['task']);
+    expect(
+      newThingsFor(['records.write', 'inbox.use', 'appointments.write', 'money.bill']),
+    ).toEqual(['contact', 'message', 'task', 'appointment', 'invoice', 'estimate']);
+    expect(goPathOf('i', [])).toBeNull();
+    expect(goPathOf('I', ['inbox.use'])).toBe('/inbox');
+    expect(goPathOf('h', [])).toBe('');
+    expect(goPathOf('z', [])).toBeNull();
   });
 });

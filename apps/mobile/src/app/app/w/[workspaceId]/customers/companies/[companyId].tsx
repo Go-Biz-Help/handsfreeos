@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import * as React from 'react';
 import { Pressable } from 'react-native';
 
+import { openMaps } from '@/lib/maps';
 import { saveCompany, type CompanyEdit } from '@/customers/actions';
 import { assignedWords, contactDetails, otherPhoneLines } from '@/customers/contact-lines';
 import { useRecord } from '@/customers/use-record';
@@ -85,7 +86,10 @@ export default function CompanyScreen() {
     // Its other numbers (0103), each a tap from a call.
     ...otherPhoneLines(company),
     company.email ? { key: 'email-line', text: company.email } : null,
-    data.address ? { key: 'address', text: data.address } : null,
+    // The address opens in the phone's maps app (1 Dec 2026), as an appointment's does.
+    data.address
+      ? { key: 'address', text: data.address, onPress: () => void openMaps(data.address!) }
+      : null,
   ].filter((c): c is { key: string; text: string; onPress?: () => void } => c !== null);
 
   const opened: CompanyEdit = {

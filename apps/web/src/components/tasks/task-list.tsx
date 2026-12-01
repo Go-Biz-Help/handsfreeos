@@ -36,6 +36,7 @@ export function TaskList({
   showRelated,
   emptyTitle = TASK_WORDS.emptyTitle,
   emptyHint = TASK_WORDS.emptyBody,
+  pick,
 }: {
   workspaceId: string;
   tasks: Task[];
@@ -47,6 +48,11 @@ export function TaskList({
   showRelated?: boolean;
   emptyTitle?: string;
   emptyHint?: string;
+  /** Select on the Tasks page: a box on each row, Shift-click ticking a run across the page's lists. */
+  pick?: {
+    readonly ticked: ReadonlySet<string>;
+    readonly onTick: (id: string, on: boolean, shift: boolean) => void;
+  };
 }) {
   const router = useRouter();
   // Due words on the business's clock, as the task was set and as "today" and "overdue" are worked out.
@@ -149,6 +155,22 @@ export function TaskList({
                 className="flex items-start gap-3.5 py-3"
                 data-testid={`task-row-${t.id}`}
               >
+                {pick ? (
+                  <input
+                    type="checkbox"
+                    checked={pick.ticked.has(t.id)}
+                    onChange={(e) =>
+                      pick.onTick(
+                        t.id,
+                        e.target.checked,
+                        (e.nativeEvent as MouseEvent).shiftKey === true,
+                      )
+                    }
+                    aria-label={`Select ${t.title}`}
+                    className="mt-[3px] h-[18px] w-[18px] flex-none cursor-pointer accent-accent"
+                    data-testid={`task-pick-${t.id}`}
+                  />
+                ) : null}
                 <button
                   type="button"
                   aria-label={t.doneAt ? TASK_WORDS.reopen : TASK_WORDS.complete}

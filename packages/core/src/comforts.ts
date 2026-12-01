@@ -4,6 +4,7 @@
  * shortcuts, copy buttons, recently opened things, a New button on every page. Their words live here so the web and
  * the phone say the same. Browser-safe.
  */
+import type { WorkspacePermission } from './permissions';
 
 /** Before leaving a page with changes that aren't saved. */
 export const LEAVE_WORDS = {
@@ -155,3 +156,171 @@ export function contactViewQuery(query: string): string {
   }
   return out.toString();
 }
+
+/**
+ * Recently viewed (1 Dec 2026): the customers, companies, invoices and estimates this person opened lately, newest
+ * first, kept on the device. Search everything's box lists them when it's empty, above the recent searches.
+ */
+export type ViewedKind = 'person' | 'company' | 'invoice' | 'estimate';
+
+export interface Viewed {
+  readonly kind: ViewedKind;
+  readonly id: string;
+  /** What the row says: their name, or the invoice's number and who it's for. */
+  readonly name: string;
+  readonly href: string;
+  /** When it was opened, in milliseconds. */
+  readonly at: number;
+}
+
+export const VIEWED_KEPT = 8;
+
+export const VIEWED_WORDS = {
+  title: 'Recently viewed',
+  kinds: { person: 'Contact', company: 'Company', invoice: 'Invoice', estimate: 'Estimate' },
+} as const satisfies { title: string; kinds: Record<ViewedKind, string> };
+
+const VIEWED_KINDS: readonly ViewedKind[] = ['person', 'company', 'invoice', 'estimate'];
+
+/** The kept list as it reads back, dropping anything broken (an old copy, or one edited by hand). */
+export function readViewed(raw: unknown): readonly Viewed[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (v): v is Viewed =>
+        !!v &&
+        typeof v === 'object' &&
+        VIEWED_KINDS.includes(v.kind) &&
+        typeof v.id === 'string' &&
+        typeof v.name === 'string' &&
+        !!v.name.trim() &&
+        typeof v.href === 'string' &&
+        v.href.startsWith('/') &&
+        typeof v.at === 'number',
+    )
+    .slice(0, VIEWED_KEPT);
+}
+
+/** The list after opening one: it moves to the top (once), and the oldest past VIEWED_KEPT go. */
+export function nextViewed(list: readonly Viewed[], opened: Viewed): readonly Viewed[] {
+  const rest = list.filter((v) => !(v.kind === opened.kind && v.id === opened.id));
+  return [opened, ...rest].slice(0, VIEWED_KEPT);
+}
+
+/**
+ * "+ New" from any page (1 Dec 2026): the things a person makes most, each only for who may make it. The web opens
+ * each where it's made (a contact on Contacts, a task on Tasks…); `N` opens the menu from the keyboard.
+ */
+export type NewThing = 'contact' | 'message' | 'task' | 'appointment' | 'invoice' | 'estimate';
+
+export const NEW_THINGS: readonly {
+  readonly key: NewThing;
+  readonly needs: WorkspacePermission | null;
+}[] = [
+  { key: 'contact', needs: 'records.write' },
+  { key: 'message', needs: 'inbox.use' },
+  { key: 'task', needs: null },
+  { key: 'appointment', needs: 'appointments.write' },
+  { key: 'invoice', needs: 'money.bill' },
+  { key: 'estimate', needs: 'money.bill' },
+];
+
+export const NEW_WORDS = {
+  button: 'New',
+  label: 'Make something new',
+  things: {
+    contact: 'Contact',
+    message: 'Message',
+    task: 'Task',
+    appointment: 'Appointment',
+    invoice: 'Invoice',
+    estimate: 'Estimate',
+  },
+} as const satisfies { button: string; label: string; things: Record<NewThing, string> };
+
+/** What this person may make from "+ New", in order. */
+export const newThingsFor = (permissions: readonly string[]): readonly NewThing[] =>
+  NEW_THINGS.filter((t) => !t.needs || permissions.includes(t.needs)).map((t) => t.key);
+
+/**
+ * Keyboard shortcuts on a computer (1 Dec 2026). Single keys, never while typing in a box: `G` then a letter goes to
+ * a place in the menu, `J` and `K` move through a list (conversations in the Inbox, people in Contacts), `/` puts
+ * the cursor in Search everything, `N` opens "+ New", and `?` lists them all.
+ */
+export const GO_KEYS = {
+  h: { path: '', label: 'Home', needs: null },
+  i: { path: '/inbox', label: 'Inbox', needs: 'inbox.use' },
+  c: { path: '/customers', label: 'Contacts', needs: null },
+  p: { path: '/pipeline', label: 'Pipeline', needs: null },
+  a: { path: '/calendar', label: 'Calendar', needs: null },
+  t: { path: '/tasks', label: 'Tasks', needs: null },
+  m: { path: '/money', label: 'Money', needs: 'money.read' },
+  s: { path: '/settings', label: 'Settings', needs: null },
+} as const satisfies Record<
+  string,
+  { path: string; label: string; needs: WorkspacePermission | null }
+>;
+export type GoKey = keyof typeof GO_KEYS;
+
+/** The place `G` then `key` opens for this person, or null (another key, or a place they can't open). */
+export function goPathOf(key: string, permissions: readonly string[]): string | null {
+  const place = (GO_KEYS as Record<string, { path: string; needs: string | null }>)[
+    key.toLowerCase()
+  ];
+  if (!place || (place.needs && !permissions.includes(place.needs))) return null;
+  return place.path;
+}
+
+export const SHORTCUT_WORDS = {
+  title: 'Keyboard shortcuts',
+  body: 'Press a key anywhere in the app, as long as you’re not typing in a box.',
+  then: 'then',
+  or: 'or',
+  groups: [
+    {
+      title: 'Anywhere',
+      rows: [
+        { keys: ['/'], label: 'Search everything' },
+        // `mod` is ⌘ on a Mac and Ctrl elsewhere: each screen draws its own.
+        { keys: ['mod', 'K'], label: 'Search everything, even while typing' },
+        { keys: ['mod', 'J'], label: 'Ask HandsFreeOS' },
+        { keys: ['N'], label: 'New contact, task, appointment…' },
+        { keys: ['?'], label: 'Show these shortcuts' },
+        { keys: ['Esc'], label: 'Close a window or menu' },
+      ],
+    },
+    {
+      title: 'Lists',
+      rows: [
+        { keys: ['J', '↓'], label: 'Next conversation or person' },
+        { keys: ['K', '↑'], label: 'Previous one' },
+        { keys: ['↵'], label: 'Open it' },
+      ],
+    },
+  ],
+  goTitle: 'Go to',
+} as const;
+
+/** Acting on several rows at once (1 Dec 2026): the Inbox's, Tasks' and Invoices' Select. */
+export const BULK_WORDS = {
+  select: 'Select',
+  done: 'Done',
+  selectAll: 'Select all',
+  selected: (n: number) => `${n} selected`,
+  markRead: 'Mark read',
+  markUnread: 'Mark unread',
+  close: 'Close',
+  complete: 'Mark done',
+  markedRead: (n: number) =>
+    n === 1 ? 'Marked 1 conversation read.' : `Marked ${n} conversations read.`,
+  markedUnread: (n: number) =>
+    n === 1 ? 'Marked 1 conversation unread.' : `Marked ${n} conversations unread.`,
+  closed: (n: number) => (n === 1 ? 'Closed 1 conversation.' : `Closed ${n} conversations.`),
+  completed: (n: number) => (n === 1 ? 'Marked 1 task done.' : `Marked ${n} tasks done.`),
+  deleteTasksAsk: (n: number) => (n === 1 ? 'Delete 1 task?' : `Delete ${n} tasks?`),
+  deleteTasksYes: (n: number) => (n === 1 ? 'Delete task' : `Delete ${n} tasks`),
+  deletedTasks: (n: number) => (n === 1 ? 'Deleted 1 task.' : `Deleted ${n} tasks.`),
+  /** Some went through and some didn't: how many, and why the first one didn't. */
+  someFailed: (failed: number, total: number, why: string) =>
+    `${failed} of ${total} didn’t change. ${why}`,
+} as const;

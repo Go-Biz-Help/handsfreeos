@@ -95,7 +95,7 @@ export function ConversationRow({
   /** The person started a reply here and hasn't sent it (kept on this device, `lib/inbox-drafts.ts`). */
   hasDraft?: boolean;
   /** Picking rows to delete: whether this one is ticked, and ticking it. */
-  pick?: { readonly on: boolean; readonly toggle: () => void };
+  pick?: { readonly on: boolean; readonly toggle: (shift: boolean) => void };
 }) {
   const unread = c.unreadTotal > 0;
   const chips = conversationChips(c, { waitThreshold, draftWaiting, timeZone: timezone });
@@ -176,7 +176,7 @@ export function ConversationRow({
           <input
             type="checkbox"
             checked={pick.on}
-            onChange={pick.toggle}
+            onChange={(e) => pick.toggle((e.nativeEvent as MouseEvent).shiftKey === true)}
             aria-label={`Select ${rowName(c)}`}
             className="h-[18px] w-[18px] cursor-pointer accent-accent"
           />
@@ -189,6 +189,8 @@ export function ConversationRow({
       href={href}
       onClick={onOpen}
       aria-current={selected ? 'page' : undefined}
+      // J and K open the next and the one before (keyboard-shortcuts.tsx).
+      data-nav-row="open"
       data-testid={`conversation-row-${c.id}`}
       className={cn(row, selected ? 'bg-accent-soft' : 'hover:bg-card-2')}
     >

@@ -53,6 +53,7 @@ import {
   useContactViews,
 } from '@/lib/contacts-view';
 import { keepRows, keptRows, placeHere, useKeptScroll } from '@/lib/kept-place';
+import { useTicks } from '@/lib/ticks';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
 import { cn, relativeTime } from '@/lib/utils';
 import { TagChip } from './chips';
@@ -745,18 +746,11 @@ function PeopleTable({
   useKeptScroll(key, box, more.ready);
   const [busy, setBusy] = useState(false);
   const items = [...initial.items, ...more.items];
-  // Ticked to delete several at once; only those still shown count.
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
+  // Ticked to delete several at once (Shift-click ticks a run); only those still shown count.
+  const ticks = useTicks(items.map((p) => p.id));
   const [deleting, setDeleting] = useState(false);
-  const picked = items.filter((p) => ticked.has(p.id));
-  const all = picked.length === items.length;
-  const tick = (id: string, on: boolean) =>
-    setTicked((was) => {
-      const next = new Set(was);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+  const picked = items.filter((p) => ticks.ticked.has(p.id));
+  const all = ticks.all;
   async function loadMore() {
     if (!more.cursor) return;
     setBusy(true);
@@ -804,7 +798,7 @@ function PeopleTable({
             {BIN_WORDS.menu}
           </Button>
           <span className="flex-1" />
-          <Button variant="ghost" size="sm" onClick={() => setTicked(new Set())}>
+          <Button variant="ghost" size="sm" onClick={ticks.clear}>
             Clear
           </Button>
         </div>
@@ -820,9 +814,7 @@ function PeopleTable({
                     aria-label="Select everyone shown"
                     className="h-4 w-4 cursor-pointer accent-accent"
                     checked={all}
-                    onChange={(e) =>
-                      setTicked(new Set(e.target.checked ? items.map((p) => p.id) : []))
-                    }
+                    onChange={(e) => ticks.setAll(e.target.checked)}
                     data-testid="people-select-all"
                   />
                 </th>
@@ -847,8 +839,8 @@ function PeopleTable({
                       type="checkbox"
                       aria-label={`Select ${p.fullName}`}
                       className="h-4 w-4 cursor-pointer accent-accent"
-                      checked={ticked.has(p.id)}
-                      onChange={(e) => tick(p.id, e.target.checked)}
+                      checked={ticks.ticked.has(p.id)}
+                      onChange={ticks.onTick(p.id)}
                       data-testid={`person-select-${p.id}`}
                     />
                   </td>
@@ -856,7 +848,8 @@ function PeopleTable({
                 <td className="px-4 py-2.5">
                   <Link
                     href={`/app/w/${workspaceId}/customers/people/${p.id}`}
-                    className="flex items-center gap-3"
+                    className="flex items-center gap-3 rounded-control focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                    data-nav-row
                   >
                     <Avatar name={p.fullName} seed={p.id} />
                     <span className="flex min-w-0 flex-col">
@@ -908,6 +901,7 @@ function PeopleTable({
               <Link
                 href={`/app/w/${workspaceId}/customers/people/${p.id}`}
                 className="flex min-h-[64px] items-center gap-3 px-4 py-3 active:bg-card-2"
+                data-nav-row
               >
                 <Avatar name={p.fullName} seed={p.id} />
                 <span className="flex min-w-0 flex-1 flex-col">
@@ -940,7 +934,7 @@ function PeopleTable({
           open={deleting}
           onOpenChange={setDeleting}
           onDeleted={() => {
-            setTicked(new Set());
+            ticks.clear();
             router.refresh();
           }}
         />
@@ -1018,7 +1012,8 @@ function CompaniesTable({
               <td className="px-4 py-2.5">
                 <Link
                   href={`/app/w/${workspaceId}/customers/companies/${c.id}`}
-                  className="flex items-center gap-3"
+                  className="flex items-center gap-3 rounded-control focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                  data-nav-row
                 >
                   <span className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-control bg-card-3 text-text">
                     <Building2 className="h-4 w-4" strokeWidth={1.5} />

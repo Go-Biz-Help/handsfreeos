@@ -1,6 +1,7 @@
 'use client';
 import {
   BIN_WORDS,
+  BULK_WORDS,
   boxLabel,
   can,
   composerDraftKey,
@@ -16,7 +17,8 @@ import {
   type InboxBoxKey,
   type InboxShowKey,
 } from '@hfos/core';
-import { Search, SquarePen, Trash2 } from 'lucide-react';
+import { CheckCheck, CircleCheck, Mail, Search, SquarePen, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   createContext,
@@ -38,10 +40,12 @@ import {
   useTeammateBrief,
   type TeammateBrief,
 } from '@/lib/ai-team/use-inbox';
+import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { ConversationStatus, ConversationSummary } from '@/lib/api/types';
 import { useConversationFocus } from '@/lib/conversation-focus';
 import { useDraftScopes } from '@/lib/inbox-drafts';
 import { useUnread } from '@/lib/realtime/unread-provider';
+import { useTicks } from '@/lib/ticks';
 import { cn } from '@/lib/utils';
 import { TeammateBoxes } from './ai-bits';
 import { ConversationRow } from './conversation-row';
@@ -137,28 +141,55 @@ export function InboxShell({
     ...(q ? { q } : {}),
     ...(unread ? { unread } : {}),
   });
-  const { summary } = useUnread();
+  const { summary, refresh: refreshUnread } = useUnread();
   const counts = summary?.open ?? { mine: 0, unassigned: 0, all: 0 };
   const waitThreshold = summary?.waitingThresholdMinutes ?? 10;
   const teammate = useTeammateBrief(workspaceId);
-  // Deleting for good (records.delete): pick rows, then delete each with every lane it carries, as it shows them.
+  // Select: pick rows (Shift-click picks a run), then mark them read or unread, close them, or delete them for good
+  // (records.delete), each with every lane it carries, as it shows them.
   const canDelete = can(permissions, 'records.delete');
   const [picking, setPicking] = useState(false);
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
+  const ticks = useTicks(list.items.map((c) => c.id));
   const [deleting, setDeleting] = useState(false);
-  const picked = list.items.filter((c) => ticked.has(c.id));
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const picked = list.items.filter((c) => ticks.ticked.has(c.id));
   const laneIds = (c: ConversationSummary) => (c.lanes?.length ? c.lanes.map((l) => l.id) : [c.id]);
   const stopPicking = () => {
     setPicking(false);
-    setTicked(new Set());
+    ticks.clear();
   };
-  const tick = (id: string) =>
-    setTicked((was) => {
-      const next = new Set(was);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  /** One change to every picked conversation: each its own command, so one refused leaves the rest done. */
+  async function bulk(what: 'read' | 'unread' | 'close') {
+    const rows = picked;
+    const ids = rows.flatMap(laneIds);
+    const one = async (conversationId: string) => {
+      const body = { workspaceId, conversationId };
+      if (what === 'read')
+        return unwrap(await apiBrowser().POST('/v1/commands/conversation.mark_read', { body }));
+      if (what === 'unread')
+        return unwrap(await apiBrowser().POST('/v1/commands/conversation.mark_unread', { body }));
+      return unwrap(await apiBrowser().POST('/v1/commands/conversation.close', { body }));
+    };
+    setBulkBusy(true);
+    const out = await Promise.allSettled(ids.map(one));
+    setBulkBusy(false);
+    const failed = out.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed.length === 0)
+      toast.success(
+        what === 'read'
+          ? BULK_WORDS.markedRead(rows.length)
+          : what === 'unread'
+            ? BULK_WORDS.markedUnread(rows.length)
+            : BULK_WORDS.closed(rows.length),
+      );
+    else
+      toast.error(
+        BULK_WORDS.someFailed(failed.length, ids.length, errorMessage(failed[0]!.reason)),
+      );
+    refreshUnread();
+    list.reload();
+    stopPicking();
+  }
   const withDrafts = useConversationsWithDrafts(workspaceId, !!teammate);
   const needsPerson = summary?.needsPerson ?? 0;
   const aiCount = summary?.ai ?? 0;
@@ -338,18 +369,16 @@ export function InboxShell({
                 onPick={pickShow}
                 className="col-start-2 row-start-1 justify-self-start md:col-start-3 md:row-start-2"
               />
-              {canDelete ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-pressed={picking}
-                  onClick={() => (picking ? stopPicking() : setPicking(true))}
-                  className="col-start-3 row-start-1 justify-self-end"
-                  data-testid="inbox-pick"
-                >
-                  {picking ? 'Done' : 'Select'}
-                </Button>
-              ) : null}
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-pressed={picking}
+                onClick={() => (picking ? stopPicking() : setPicking(true))}
+                className="col-start-3 row-start-1 justify-self-end"
+                data-testid="inbox-pick"
+              >
+                {picking ? BULK_WORDS.done : BULK_WORDS.select}
+              </Button>
               <div className="relative col-span-2 col-start-1 row-start-2 hidden md:block">
                 <Search
                   className="pointer-events-none absolute left-2.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-text-3"
@@ -407,19 +436,65 @@ export function InboxShell({
                 className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-card px-3.5 py-2 text-[13px] md:px-4"
                 data-testid="inbox-picked"
               >
-                <span className="font-medium">{picked.length} selected</span>
+                <input
+                  type="checkbox"
+                  checked={ticks.all}
+                  onChange={(e) => ticks.setAll(e.target.checked)}
+                  aria-label={BULK_WORDS.selectAll}
+                  className="h-[18px] w-[18px] cursor-pointer accent-accent"
+                  data-testid="inbox-pick-all"
+                />
+                <span className="font-medium">{BULK_WORDS.selected(picked.length)}</span>
                 <span className="flex-1" />
                 <Button
-                  variant="secondary"
+                  variant="ghost"
                   size="sm"
-                  className="text-danger-text hover:text-danger-text"
-                  disabled={picked.length === 0}
-                  onClick={() => setDeleting(true)}
-                  data-testid="inbox-delete"
+                  disabled={picked.length === 0 || bulkBusy}
+                  onClick={() => void bulk('read')}
+                  title={BULK_WORDS.markRead}
+                  aria-label={BULK_WORDS.markRead}
+                  data-testid="inbox-mark-read"
                 >
-                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  {BIN_WORDS.menu}
+                  <CheckCheck className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <span className="hidden lg:inline">{BULK_WORDS.markRead}</span>
                 </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={picked.length === 0 || bulkBusy}
+                  onClick={() => void bulk('unread')}
+                  title={BULK_WORDS.markUnread}
+                  aria-label={BULK_WORDS.markUnread}
+                  data-testid="inbox-mark-unread"
+                >
+                  <Mail className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <span className="hidden lg:inline">{BULK_WORDS.markUnread}</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={picked.length === 0 || bulkBusy}
+                  onClick={() => void bulk('close')}
+                  title={BULK_WORDS.close}
+                  aria-label={BULK_WORDS.close}
+                  data-testid="inbox-close-picked"
+                >
+                  <CircleCheck className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <span className="hidden lg:inline">{BULK_WORDS.close}</span>
+                </Button>
+                {canDelete ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="text-danger-text hover:text-danger-text"
+                    disabled={picked.length === 0 || bulkBusy}
+                    onClick={() => setDeleting(true)}
+                    data-testid="inbox-delete"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    {BIN_WORDS.menu}
+                  </Button>
+                ) : null}
               </div>
             ) : null}
             {list.items.length === 0 ? (
@@ -447,7 +522,14 @@ export function InboxShell({
                   hasDraft={
                     c.id !== selectedId && draftScopes.has(composerDraftKey.conversation(c.id))
                   }
-                  pick={picking ? { on: ticked.has(c.id), toggle: () => tick(c.id) } : undefined}
+                  pick={
+                    picking
+                      ? {
+                          on: ticks.ticked.has(c.id),
+                          toggle: (shift) => ticks.tick(c.id, !ticks.ticked.has(c.id), shift),
+                        }
+                      : undefined
+                  }
                 />
               ))
             )}
