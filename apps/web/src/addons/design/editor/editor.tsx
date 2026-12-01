@@ -51,7 +51,7 @@ import {
   type TextStarter,
 } from '@hfos/core/addons/design/things';
 import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
-import { ChevronLeft, Download, Maximize, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
+import { ChevronLeft, Download, Mail, Maximize, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
   useCallback,
@@ -69,6 +69,7 @@ import { ApiError, apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 import { designHref, templatesHref } from '../bits';
 import type { DesignDetail, DesignKit } from '../types';
+import { MakeEmailDialog } from '../email/make-email-dialog';
 import { DownloadDialog } from './download-dialog';
 import { fontsReady } from './fonts';
 import { PropsPanel, type PropsActions } from './props';
@@ -181,6 +182,7 @@ export default function DesignEditor({
   const [panel, setPanel] = useState<RailKey | null>('words');
   const [lined, setLined] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [emailing, setEmailing] = useState(false);
   const [name, setName] = useState(design.name);
   const savedName = useRef(design.name);
 
@@ -752,6 +754,19 @@ export default function DesignEditor({
           <span className="mx-1.5 h-5 w-px bg-border" aria-hidden />
           <Button
             size="sm"
+            variant="secondary"
+            className="mr-1.5"
+            onClick={() => {
+              setEditingId(null);
+              setEmailing(true);
+            }}
+            data-testid="design-make-email"
+          >
+            <Mail className="h-3.5 w-3.5" aria-hidden />
+            {DESIGN_WORDS.email.open}
+          </Button>
+          <Button
+            size="sm"
             onClick={() => {
               setEditingId(null);
               setDownloading(true);
@@ -847,6 +862,15 @@ export default function DesignEditor({
         page={page}
         doc={doc}
         canKeep={kit.canChangeKit}
+      />
+      <MakeEmailDialog
+        open={emailing}
+        onOpenChange={setEmailing}
+        workspaceId={workspaceId}
+        name={name.trim() || savedName.current}
+        doc={doc}
+        page={page}
+        website={kit.business.website}
       />
     </div>
   );

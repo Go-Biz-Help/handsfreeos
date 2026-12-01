@@ -90,6 +90,8 @@ export const designAddon = defineAddon({
         path: 'templates',
       },
     ],
+    // Use a design, in a campaign's email while it's written: the design made into the email's blocks.
+    slots: [{ slot: 'campaign.email', permission: 'design.use' }],
   },
   ai: {
     directory:

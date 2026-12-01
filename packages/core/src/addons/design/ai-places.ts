@@ -13,6 +13,7 @@ const T = W.templates;
 const N = W.newDesign;
 const E = W.editor;
 const L = W.download;
+const M = W.email;
 
 const sizes = DESIGN_SIZES.map((s) => s.name).join(', ');
 const kinds = Object.values(T.kinds).join(', ');
@@ -76,7 +77,7 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
     where: [NAME, P.designs],
     then: 'press the design',
     onScreen: [
-      `Along the top: ${E.back}, the design’s name (press it to rename), whether it’s ${E.saved.toLowerCase()}, ${E.undo}, ${E.redo}, the zoom, and ${E.download}`,
+      `Along the top: ${E.back}, the design’s name (press it to rename), whether it’s ${E.saved.toLowerCase()}, ${E.undo}, ${E.redo}, the zoom, ${M.open} and ${E.download}`,
       `On the left: ${rail}. ${E.rail.words} adds a heading, a subheading or body words, and the business’s own details (name, phone, website, address, license number); ${E.rail.pictures} adds one from Your pictures or uploads more; ${E.rail.shapes} adds a box, a rounded box, a circle or a line; ${E.rail.kit} has the logo, the brand color, the brand font and the page’s color; ${E.rail.layers} lists what’s on the page, the front first`,
       `In the middle: the page. Click a thing to pick it, drag to move it (it snaps to the page’s middle and edges and to other things), drag a corner to resize, the round handle to turn it, and double-click words, or press Enter, to type over them`,
       `On the right, for what’s picked: font, size, weight, bold, italic, underline, lining up, line spacing and color for words; fill, outline and rounded corners for shapes; rounded corners for pictures; and for everything ${E.panel.opacity.toLowerCase()}, ${E.panel.lineUp.toLowerCase()}, ${E.panel.order.toLowerCase()}, ${E.panel.lock}, ${E.panel.copy} and ${E.panel.remove}`,
@@ -87,13 +88,17 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
       `Put the brand color on something: pick it on the page, then ${E.rail.kit} → ${E.kit.useColor}; or its color on the right, where the brand color comes first`,
       `Why a color or font says “${E.panel.follows}”: it’s the brand kit’s own, and a design started from a ready-made template has many. Change the kit in Settings → Workspace → Brand kit and it changes here too; pick any other color or font and that thing stops following`,
       `Get a file to post or print: ${E.download} → ${L.png} (sharpest) or ${L.jpg} (smaller). A design to print comes out at 300 dots an inch`,
-      `Send it in an email: ${E.download} → ${L.keep}, then add it to a campaign email as a picture, above some words and a button (an email of only a picture often lands in spam)`,
+      `Send it as an email whose words stay words: ${M.open} along the top → pick an email campaign that’s still being written → say where each button goes → ${M.go}. Or from the campaign’s own email: ${M.use}, then save the email. It takes the place of what the email says, and the subject stays`,
+      `How a design comes out as an email: in rows, one under the other. Words stay words and a filled box with a few words on it becomes a button; words laid over a photo, the logo and turned things become pictures, kept in Your pictures. iPhones and Apple Mail show its fonts; Gmail and Outlook show common ones like them`,
+      `Why ${M.open} says it can’t: nothing on the design can stay as words (an email of only pictures often lands in spam, so add words below the photo); or parts become pictures and the person can’t add to Your pictures (an owner or admin can); or they don’t manage campaigns; or no email campaign is being written yet (start one in Campaigns)`,
+      `Send it as one picture instead: ${E.download} → ${L.keep}, then add it to a campaign email above some words and a button`,
       `Undo a change: ${E.undo} along the top, or Ctrl+Z (⌘Z on a Mac)`,
     ],
     notHere: [
       'more than one page, PDF files, cropping a picture, icons, QR codes, stock photos and AI pictures: none of these yet',
       'two people changing one design at once: the second to save is asked to reload first',
       'the Assistant can’t change what’s on the page: it can open it, rename it, copy it and read its words',
+      `the Assistant can’t run ${M.open} or ${M.use}: the person’s browser measures and draws the design. It can read a design’s words and write a campaign’s email in blocks itself`,
     ],
     path: '[designId]',
   },

@@ -236,6 +236,60 @@ export async function drawFile(
   }
 }
 
+/** A design laid out off-screen: where each thing really sits, and pictures of parts of it. */
+export interface MeasuredDesign {
+  /** Each thing's straight box on the page: a box of words as tall as its words, a turned thing as far as it reaches. */
+  readonly boxes: Record<string, Box>;
+  /** A part of the page as a PNG, `scale` times its size: everything on the page there, the page's colour too. */
+  slice(box: Box, scale: number): Promise<Blob>;
+  destroy(): void;
+}
+
+/**
+ * Lays a design out off-screen, as the editor draws it, for Make it an email (../email/make-email.ts): it needs the
+ * real height of each box of words, which only the drawing engine knows, and pictures of the parts that can't be
+ * words or buttons in an email. Pictures are waited for first, as for a file.
+ */
+export async function measureDesign(
+  doc: DesignDoc,
+  page: PageSize,
+  srcOf: SrcOf,
+): Promise<MeasuredDesign> {
+  const first = doc.pages[0]!;
+  await Promise.all(
+    first.layers.flatMap((l) => (l.kind === 'image' ? [loadPicture(srcOf(l.picture))] : [])),
+  );
+  const holder = document.createElement('div');
+  const stage = new Konva.Stage({ container: holder, width: page.width, height: page.height });
+  const layer = new Konva.Layer({ listening: false });
+  stage.add(layer);
+  layer.add(new Konva.Rect({ width: page.width, height: page.height, fill: first.background }));
+  const boxes: Record<string, Box> = {};
+  for (const l of first.layers) {
+    const node = make(l);
+    dress(node, l, srcOf, () => undefined);
+    layer.add(node);
+    boxes[l.id] = boxOf(node);
+  }
+  layer.draw();
+  return {
+    boxes,
+    async slice(box, scale) {
+      const blob = (await stage.toBlob({
+        x: box.x,
+        y: box.y,
+        width: box.width,
+        height: box.height,
+        pixelRatio: scale,
+        mimeType: 'image/png',
+      })) as Blob | null;
+      if (!blob) throw new Error('nothing was drawn');
+      return blob;
+    },
+    destroy: () => stage.destroy(),
+  };
+}
+
 // ------------------------------------------------------------------------------------------------ the page
 
 export interface StageSays {

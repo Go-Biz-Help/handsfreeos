@@ -13,15 +13,16 @@ The rules and what's built are in `docs/designstudio.md`. The screen boards the 
 
 ## Decisions (the owner, 2026-12-01)
 
-| Question                        | Answer                                                                                                                                                                                           |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1. The name                     | **Design Studio.** Plain, and it matches how the other add-ons are named. "AI" stays out of the name until the AI parts ship.                                                                    |
-| 2. The price                    | **Free, and not added by default.** An owner or admin adds it from the Add-ons page once it's offered. Nothing installs it for a business.                                                       |
-| 3. Screens before code          | **Yes.** Eight boards were drawn and reviewed first (`design/designstudio`).                                                                                                                     |
-| 4. Where to start               | **Part 1, the editor**, as one pull request. The add-on stays hidden from every business until the owner says.                                                                                   |
-| 5. Newsletters and templates    | **It must work for newsletter templates** (a customer asked: "We can use this for templates, right?"). Part 1 carries a Newsletter size, an Email header size, and the business's own templates. |
-| 6. Its own name, look and words | **Nothing of Canva's:** no name close to it, no "Magic" feature names, no templates or screens copied from it. See "Staying clear of Canva".                                                     |
-| 7. Nothing advertised early     | **The website and the Add-ons page name it only when it's built and the owner says.**                                                                                                            |
+| Question                        | Answer                                                                                                                                                                                                                                       |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. The name                     | **Design Studio.** Plain, and it matches how the other add-ons are named. "AI" stays out of the name until the AI parts ship.                                                                                                                |
+| 2. The price                    | **Free, and not added by default.** An owner or admin adds it from the Add-ons page once it's offered. Nothing installs it for a business.                                                                                                   |
+| 3. Screens before code          | **Yes.** Eight boards were drawn and reviewed first (`design/designstudio`).                                                                                                                                                                 |
+| 4. Where to start               | **Part 1, the editor**, as one pull request. The add-on stays hidden from every business until the owner says.                                                                                                                               |
+| 5. Newsletters and templates    | **It must work for newsletter templates** (a customer asked: "We can use this for templates, right?"). Part 1 carries a Newsletter size, an Email header size, and the business's own templates.                                             |
+| 6. Its own name, look and words | **Nothing of Canva's:** no name close to it, no "Magic" feature names, no templates or screens copied from it. See "Staying clear of Canva".                                                                                                 |
+| 7. Nothing advertised early     | **The website and the Add-ons page name it only when it's built and the owner says.**                                                                                                                                                        |
+| 8. A design as an email         | **"Turn any design into an email"** (picked on a card, 1 Dec): Make it an email turns a design into a campaign email whose words stay words and buttons stay buttons, stacked in rows. See "A design as an email" in `docs/designstudio.md`. |
 
 Picks the build follows until the owner changes them:
 
@@ -108,6 +109,11 @@ Parts 1 to 3 make the first version a business can use. The owner decides when i
   with the pictures already there.
 - **Still to come for the Assistant.** It can't put words, pictures or shapes on a page until part 4. Its checklist
   holds those items as open gaps.
+- **A design as an email (after part 1, the owner's pick of 1 Dec).** The owner asked whether "the picture could be
+  converted to an html template for email so it's not picture only". Make it an email (in the editor) and Use a
+  design (in a campaign's email) read a design into a campaign email's blocks; campaign emails gained words' size,
+  colour and font, button colours, bands of colour and columns so the email keeps the design's look. Words over a
+  photo stay part of the photo, because Outlook can't show words on a picture.
 
 ## Part 2 as built
 

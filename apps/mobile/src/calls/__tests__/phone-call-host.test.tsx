@@ -62,6 +62,8 @@ it('shows the call, mutes, types keys, opens the customer’s page and hangs up'
   await render(<PhoneCallHost />);
   expect(screen.queryByTestId('phone-call')).toBeNull();
 
+  // The clock held still while the call is shown, so a slow run can't tick it past 0:42 between reads.
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(1_764_620_000_000);
   const call = new FakeCall();
   await act(async () => {
     activeCalls.follow(call, {
@@ -96,6 +98,7 @@ it('shows the call, mutes, types keys, opens the customer’s page and hangs up'
   expect(screen.queryByTestId('phone-call')).toBeNull();
   const bar = screen.getByTestId('phone-call-bar');
   expect(bar).toHaveTextContent('Jane Smith · 0:42', { exact: false });
+  clock.mockRestore();
   await fireEvent.press(bar);
 
   await fireEvent.press(await screen.findByTestId('phone-call-hang-up'));
