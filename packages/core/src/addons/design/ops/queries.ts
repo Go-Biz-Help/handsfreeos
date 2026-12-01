@@ -1,16 +1,15 @@
 /**
  * What Design Studio's pages read (docs/designstudio.md): the Designs and Templates lists, one design with its
- * drawing, the small pictures of the ones on screen, and the business's brand kit and details for the editor.
+ * drawing, the small pictures of the ones on screen, the business's brand kit and details for the editor, and the
+ * ready-made templates filled for this business.
  * Everything is read as the person asking, under row security.
  */
 import { rows, sql } from '@hfos/db/client';
 import { canAddPictures } from '../../../commands/picture';
-import { formatPhone } from '../../../crm/phone';
 import { scopeCan } from '../../../kernel/execute';
-import { lookOf } from '../../../look/look';
-import { businessAddressOf } from '../../../onboarding-setup/address';
 import { defineAddonQuery } from '../../server';
-import { designColorOf, wordsIn } from '../doc';
+import { followsBrand, withBrand } from '../brand';
+import { wordsIn } from '../doc';
 import { designAddon } from '../manifest';
 import {
   DesignGetOutput,
@@ -21,14 +20,20 @@ import {
   DesignPreviewsInput,
   DesignPreviewsOutput,
   DesignRef,
+  StarterListInput,
+  StarterListOutput,
 } from '../schemas';
-import { DESIGN_SIZES } from '../sizes';
+import { DESIGN_SIZES, pageSizeOf, sizeWords } from '../sizes';
+import { starterDoc, startersFor, starterSize } from '../starters';
 import {
+  brandKitOf,
   DESIGN_COLUMNS,
   DESIGN_JOINS,
   designPath,
+  fillOf,
   inWorkspace,
   loadDesign,
+  loadKit,
   rowOut,
   type DesignSqlRow,
 } from './common';
@@ -110,7 +115,11 @@ export const designGet = defineAddonQuery(designAddon, {
   },
   async handler(ctx, input) {
     const d = await loadDesign(ctx, input.designId);
-    return { ...rowOut(d), doc: d.doc, canRemove: scopeCan(ctx.scope, 'records.archive') };
+    // What follows the brand kit is answered as the kit is now, even where the catch-up hasn't reached it yet.
+    const doc = followsBrand(d.doc)
+      ? withBrand(d.doc, brandKitOf(await loadKit(ctx)), pageSizeOf(d))
+      : d.doc;
+    return { ...rowOut(d), doc, canRemove: scopeCan(ctx.scope, 'records.archive') };
   },
 });
 
@@ -146,49 +155,58 @@ export const designKit = defineAddonQuery(designAddon, {
   permission: 'design.use',
   scope: inWorkspace,
   async handler(ctx) {
-    const ws = ctx.scope.workspaceId!;
-    const [w] = await rows<{
-      name: string;
-      timezone: string;
-      settings: Record<string, unknown> | null;
-      phone: string | null;
-    }>(
-      ctx.tx,
-      sql`select w.name, w.timezone, w.settings,
-            (select n.e164 from app.phone_numbers n
-              where n.workspace_id = w.id and n.status in ('provisioning', 'active')
-              order by n.is_default desc, n.created_at desc limit 1) as phone
-          from app.workspaces w where w.id = ${ws}`,
-    );
-    const settings = w?.settings ?? {};
-    const look = lookOf(settings);
-    const address = businessAddressOf(settings);
-    const website = typeof settings.website === 'string' ? settings.website.trim() : '';
+    const { industry: _industry, ...kit } = await loadKit(ctx);
+    return { ...kit, canChangeKit: canAddPictures(ctx.scope) };
+  },
+});
+
+export const starterList = defineAddonQuery(designAddon, {
+  name: 'design.starter.list',
+  description:
+    'The ready-made templates, each already in the business’s logo, color, font and details, with words for its line of work: the ones made for that line of work first. Narrowed to one kind when asked.',
+  input: StarterListInput,
+  output: StarterListOutput,
+  permission: 'design.use',
+  scope: inWorkspace,
+  ai: {
+    tool: 'design_list_ready_made',
+    description:
+      'List Design Studio’s ready-made templates (flyers, newsletters and email headers, social posts, business cards, postcards, a poster and yard signs), optionally one kind. Each with its key, name, kind and size. They arrive in the business’s own logo, color and font. Start a design from one with design_use_ready_made.',
+    keywords: ['templates', 'ready-made', 'flyer', 'newsletter', 'social post', 'business card', 'postcard', 'yard sign'],
+    // The model reads what there is to pick from, not forty drawings.
+    answer: (output) => ({
+      templates: (output as StarterListOutput).starters.map((s) => ({
+        starterKey: s.key,
+        name: s.name,
+        kind: s.kind,
+        size: s.size,
+        forThisLineOfWork: s.forYou,
+      })),
+      where: 'a/design/templates',
+    }),
+  },
+  async handler(ctx, input) {
+    const kit = await loadKit(ctx);
+    const fill = fillOf(kit);
     return {
-      business: {
-        name: w?.name ?? '',
-        phone: w?.phone ? formatPhone(w.phone) : null,
-        website: website ? website.replace(/^https?:\/\//i, '').replace(/\/$/, '') : null,
-        address: address
-          ? [
-              address.line1,
-              address.line2,
-              `${address.city}, ${address.state} ${address.postalCode}`,
-            ]
-              .filter(Boolean)
-              .join(', ')
-          : null,
-        license: look.license?.text ?? null,
-      },
-      logo: look.logo
-        ? { path: look.logo.path, width: look.logo.width, height: look.logo.height }
-        : null,
-      color: look.color ? designColorOf(look.color.hex) : null,
-      font: look.font?.name ?? null,
-      canChangeKit: canAddPictures(ctx.scope),
-      timeZone: w?.timezone ?? 'America/Chicago',
+      starters: startersFor(kit.industry, input.kind).map((def) => {
+        const size = starterSize(def);
+        const page = pageSizeOf(size);
+        return {
+          key: def.key,
+          name: def.name,
+          kind: def.kind,
+          sizeKey: def.sizeKey,
+          sizeName: size.name,
+          size: sizeWords({ sizeKey: size.key, unit: size.unit, width: size.width, height: size.height }),
+          width: page.width,
+          height: page.height,
+          forYou: def.forYou,
+          doc: starterDoc(def, fill),
+        };
+      }),
     };
   },
 });
 
-export const designQueries = [designList, designGet, designPreviews, designKit];
+export const designQueries = [designList, designGet, designPreviews, designKit, starterList];

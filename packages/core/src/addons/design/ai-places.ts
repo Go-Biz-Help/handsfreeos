@@ -15,6 +15,7 @@ const E = W.editor;
 const L = W.download;
 
 const sizes = DESIGN_SIZES.map((s) => s.name).join(', ');
+const kinds = Object.values(T.kinds).join(', ');
 const rail = Object.values(E.rail).join(', ');
 
 export const DESIGN_PLACES: readonly AppPlace[] = [
@@ -29,15 +30,16 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
     ],
     howTo: [
       `Start a design: ${NAME} → ${P.designs} → ${D.newDesign}, pick a size, then ${N.start}. It opens in the editor`,
-      `Make a newsletter: ${NAME} → ${P.designs} → ${D.newDesign} → Newsletter (a letter page) or Email header (the picture at the top of a campaign email)`,
-      `Use a design again next month: its ⋯ menu → ${D.saveTemplate}. It’s then on ${NAME} → ${P.templates}, where ${T.use} starts a new design from it`,
+      `Start from a ready-made template instead of a blank page: ${D.templates} (or ${N.fromTemplate} in ${N.title}), then ${T.use} on one`,
+      `Make a newsletter: ${NAME} → ${P.templates} → ${T.kinds.newsletter} has ready-made ones; or ${NAME} → ${P.designs} → ${D.newDesign} → Newsletter (a letter page) or Email header (the picture at the top of a campaign email) for a blank one`,
+      `Use a design again next month: its ⋯ menu → ${D.saveTemplate}. It’s then on ${NAME} → ${P.templates} → ${T.yours}, where ${T.use} starts a new design from it`,
+      `A design’s picture is blank for a moment: its small picture is being drawn again, after the brand kit changed or the Assistant made it`,
       `Bring back a removed design: an owner or admin finds it in Search everything, under Archived, and presses Restore`,
     ],
     canChange: [
       'start a blank design in a ready size or a size of your own, rename one, copy one, save one as a template, and remove one (owners and admins)',
     ],
     notHere: [
-      'ready-made templates to pick from: the only templates are the ones the business saved itself',
       'the Assistant can’t put words, pictures or shapes on a design yet: that’s done in the editor',
       'designs aren’t on the phone app yet: open HandsFreeOS on the web',
     ],
@@ -45,19 +47,27 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
   },
   {
     label: P.templates,
-    what: 'the business’s own templates: designs saved to start new ones from',
+    what: 'ready-made templates from HandsFreeOS, already in the business’s logo, color, font and details, and the business’s own saved ones',
     where: [NAME, P.templates],
     onScreen: [
-      `${T.search}, and each template with its small picture, name and size`,
-      `Each one’s ${T.use}, and its ⋯ menu with ${T.change}, ${D.rename}, ${D.copy} and ${D.remove}`,
+      `A strip saying whose brand kit the templates are shown in (the logo, the color and the font), with ${T.changeKit} for people who may`,
+      `${T.all}, ${kinds}, and ${T.yours}`,
+      `Each ready-made template as its picture, name and size, the ones made for the business’s line of work first, marked ${T.forYou}; pressing one is ${T.use}`,
+      `Under ${T.yours}: ${T.search}, and each of the business’s own with ${T.use} and a ⋯ menu with ${T.change}, ${D.rename}, ${D.copy} and ${D.remove}`,
     ],
     howTo: [
-      `Start from a template: ${NAME} → ${P.templates} → ${T.use}. A copy opens in the editor, and the template stays as it is`,
-      `Make a template: on ${NAME} → ${P.designs}, a design’s ⋯ menu → ${D.saveTemplate}`,
-      `Change a template: its ⋯ menu → ${T.change}. Designs already started from it stay as they are`,
+      `Start from a ready-made template: ${NAME} → ${P.templates}, pick a kind, then press one (${T.use}). A new design opens in the editor with the business’s logo, color, font, phone, website and address already on it; change the words to your own`,
+      `Change the logo, color or font on all of them: ${T.changeKit} (Settings → Workspace → Brand kit). The templates, and every design that still follows the brand kit, change to match`,
+      `Make a template of your own: on ${NAME} → ${P.designs}, a design’s ⋯ menu → ${D.saveTemplate}. It’s then under ${T.yours}`,
+      `Change one of your own templates: ${T.yours}, its ⋯ menu → ${T.change}. Designs already started from it stay as they are`,
     ],
-    canChange: ['start a new design from a template, rename, copy or remove a template'],
-    notHere: ['ready-made templates from HandsFreeOS: only the ones saved here'],
+    canChange: [
+      'start a new design from a ready-made template or one of the business’s own; rename, copy or remove one of the business’s own',
+    ],
+    notHere: [
+      'the ready-made templates themselves can’t be changed, renamed or removed: use one, change the design it makes, and save that as a template of your own',
+      'templates with stock photos, and templates with more than one page: not yet',
+    ],
     path: 'templates',
   },
   {
@@ -75,6 +85,7 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
     howTo: [
       `Add the logo: ${E.rail.kit} → ${E.kit.addLogo}. The logo itself is set in Settings → Workspace → Brand kit`,
       `Put the brand color on something: pick it on the page, then ${E.rail.kit} → ${E.kit.useColor}; or its color on the right, where the brand color comes first`,
+      `Why a color or font says “${E.panel.follows}”: it’s the brand kit’s own, and a design started from a ready-made template has many. Change the kit in Settings → Workspace → Brand kit and it changes here too; pick any other color or font and that thing stops following`,
       `Get a file to post or print: ${E.download} → ${L.png} (sharpest) or ${L.jpg} (smaller). A design to print comes out at 300 dots an inch`,
       `Send it in an email: ${E.download} → ${L.keep}, then add it to a campaign email as a picture, above some words and a button (an email of only a picture often lands in spam)`,
       `Undo a change: ${E.undo} along the top, or Ctrl+Z (⌘Z on a Mac)`,

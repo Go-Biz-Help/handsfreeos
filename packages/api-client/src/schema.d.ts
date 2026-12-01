@@ -4577,6 +4577,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/design.starter.use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a new design from a ready-made template: it arrives in the business’s logo, color and font, with its phone number, website and address, and words for its line of work, ready to change. Named after the template unless a name is given.
+         * @description Risk level 1. Requires design.use. Emits design.starter.used.
+         */
+        post: operations["command_design_starter_use"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/design.template.save": {
         parameters: {
             query?: never;
@@ -22237,6 +22257,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/queries/design.starter.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The ready-made templates, each already in the business’s logo, color, font and details, with words for its line of work: the ones made for that line of work first. Narrowed to one kind when asked.
+         * @description Requires design.use.
+         */
+        post: operations["query_design_starter_list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/queries/document_template.get": {
         parameters: {
             query?: never;
@@ -39366,6 +39406,8 @@ export interface operations {
                              * @default #ffffff
                              */
                             background?: string;
+                            /** @enum {string} */
+                            backgroundFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                             id: string;
                             layers: ({
                                 /**
@@ -39375,7 +39417,11 @@ export interface operations {
                                 align?: "left" | "center" | "right";
                                 /** @description A color as six hex digits, lower case, like #2d69d8. */
                                 color: string;
+                                /** @enum {string} */
+                                colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                 font: string;
+                                /** @enum {string} */
+                                fontFrom?: "brand";
                                 id: string;
                                 /** @default false */
                                 italic?: boolean;
@@ -39422,6 +39468,8 @@ export interface operations {
                                     path: string;
                                     width: number;
                                 };
+                                /** @enum {string} */
+                                pictureFrom?: "brand";
                                 /** @default 0 */
                                 radius?: number;
                                 /** @default 0 */
@@ -39431,6 +39479,8 @@ export interface operations {
                                 y: number;
                             } | {
                                 fill: string | null;
+                                /** @enum {string} */
+                                fillFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                 height: number;
                                 id: string;
                                 /** @enum {string} */
@@ -39447,6 +39497,8 @@ export interface operations {
                                 shape: "rect" | "ellipse" | "line";
                                 /** @default null */
                                 stroke?: string | null;
+                                /** @enum {string} */
+                                strokeFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                 /** @default 0 */
                                 strokeWidth?: number;
                                 width: number;
@@ -39475,6 +39527,40 @@ export interface operations {
                         designId: string;
                         revision: number;
                         savedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    command_design_starter_use: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    starterKey: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        designId: string;
+                        name: string;
+                        template: boolean;
                     };
                 };
             };
@@ -86753,6 +86839,8 @@ export interface operations {
                                  * @default #ffffff
                                  */
                                 background: string;
+                                /** @enum {string} */
+                                backgroundFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                 id: string;
                                 layers: ({
                                     /**
@@ -86762,7 +86850,11 @@ export interface operations {
                                     align: "left" | "center" | "right";
                                     /** @description A color as six hex digits, lower case, like #2d69d8. */
                                     color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                     font: string;
+                                    /** @enum {string} */
+                                    fontFrom?: "brand";
                                     id: string;
                                     /** @default false */
                                     italic: boolean;
@@ -86809,6 +86901,8 @@ export interface operations {
                                         path: string;
                                         width: number;
                                     };
+                                    /** @enum {string} */
+                                    pictureFrom?: "brand";
                                     /** @default 0 */
                                     radius: number;
                                     /** @default 0 */
@@ -86818,6 +86912,8 @@ export interface operations {
                                     y: number;
                                 } | {
                                     fill: string | null;
+                                    /** @enum {string} */
+                                    fillFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                     height: number;
                                     id: string;
                                     /** @enum {string} */
@@ -86834,6 +86930,8 @@ export interface operations {
                                     shape: "rect" | "ellipse" | "line";
                                     /** @default null */
                                     stroke: string | null;
+                                    /** @enum {string} */
+                                    strokeFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                     /** @default 0 */
                                     strokeWidth: number;
                                     width: number;
@@ -86997,6 +87095,162 @@ export interface operations {
                             width: number;
                         } | null;
                         timeZone: string;
+                    };
+                };
+            };
+        };
+    };
+    query_design_starter_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Only this kind: flyer, newsletter, social, card, postcard or sign.
+                     * @enum {string}
+                     */
+                    kind?: "flyer" | "newsletter" | "social" | "card" | "postcard" | "sign";
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        starters: {
+                            doc: {
+                                pages: {
+                                    /**
+                                     * @description A color as six hex digits, lower case, like #2d69d8.
+                                     * @default #ffffff
+                                     */
+                                    background: string;
+                                    /** @enum {string} */
+                                    backgroundFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    id: string;
+                                    layers: ({
+                                        /**
+                                         * @default left
+                                         * @enum {string}
+                                         */
+                                        align: "left" | "center" | "right";
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color: string;
+                                        /** @enum {string} */
+                                        colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                        font: string;
+                                        /** @enum {string} */
+                                        fontFrom?: "brand";
+                                        id: string;
+                                        /** @default false */
+                                        italic: boolean;
+                                        /** @enum {string} */
+                                        kind: "text";
+                                        /** @default 1.2 */
+                                        lineHeight: number;
+                                        /** @default false */
+                                        locked: boolean;
+                                        /** @default 1 */
+                                        opacity: number;
+                                        /** @default 0 */
+                                        rotation: number;
+                                        size: number;
+                                        /** @default 0 */
+                                        spacing: number;
+                                        text: string;
+                                        /** @default false */
+                                        underline: boolean;
+                                        /** @enum {number} */
+                                        weight: 400 | 500 | 600 | 700;
+                                        width: number;
+                                        x: number;
+                                        y: number;
+                                    } | {
+                                        height: number;
+                                        id: string;
+                                        /** @enum {string} */
+                                        kind: "image";
+                                        /** @default false */
+                                        locked: boolean;
+                                        /** @default 1 */
+                                        opacity: number;
+                                        picture: {
+                                            /** @enum {string} */
+                                            from: "pictures";
+                                            height: number;
+                                            path: string;
+                                            width: number;
+                                        } | {
+                                            /** @enum {string} */
+                                            from: "logo";
+                                            height: number;
+                                            path: string;
+                                            width: number;
+                                        };
+                                        /** @enum {string} */
+                                        pictureFrom?: "brand";
+                                        /** @default 0 */
+                                        radius: number;
+                                        /** @default 0 */
+                                        rotation: number;
+                                        width: number;
+                                        x: number;
+                                        y: number;
+                                    } | {
+                                        fill: string | null;
+                                        /** @enum {string} */
+                                        fillFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                        height: number;
+                                        id: string;
+                                        /** @enum {string} */
+                                        kind: "shape";
+                                        /** @default false */
+                                        locked: boolean;
+                                        /** @default 1 */
+                                        opacity: number;
+                                        /** @default 0 */
+                                        radius: number;
+                                        /** @default 0 */
+                                        rotation: number;
+                                        /** @enum {string} */
+                                        shape: "rect" | "ellipse" | "line";
+                                        /** @default null */
+                                        stroke: string | null;
+                                        /** @enum {string} */
+                                        strokeFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                        /** @default 0 */
+                                        strokeWidth: number;
+                                        width: number;
+                                        x: number;
+                                        y: number;
+                                    })[];
+                                }[];
+                                /** @enum {number} */
+                                v: 1;
+                            };
+                            forYou: boolean;
+                            height: number;
+                            key: string;
+                            /** @enum {string} */
+                            kind: "flyer" | "newsletter" | "social" | "card" | "postcard" | "sign";
+                            name: string;
+                            size: string;
+                            /** @enum {string} */
+                            sizeKey: "post" | "square" | "story" | "wide" | "email" | "flyer" | "newsletter" | "card" | "postcard" | "poster" | "sign";
+                            sizeName: string;
+                            width: number;
+                        }[];
                     };
                 };
             };

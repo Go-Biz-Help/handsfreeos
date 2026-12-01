@@ -75,9 +75,9 @@ the newest file and go to the live database before the merge.
    own, words, pictures and shapes, move, resize, turn, snap, line up, layers, lock, copy, undo and redo, saving as
    you go, and PNG and JPG download. Brought forward for newsletters: the Newsletter and Email header sizes, Save
    as a template, the Templates page with Use this template, and Save to Your pictures.
-2. **Templates.** About 40 ready-made starters, sorted by the business's line of work, that fill from the brand kit
-   and the business's details. Layers that follow the brand kit ("brand color", "brand font", "logo"), so changing
-   the kit changes every design that still follows it.
+2. **Templates (built).** About 40 ready-made starters, sorted by the business's line of work, that fill from the
+   brand kit and the business's details. Layers that follow the brand kit ("brand color", "brand font", "logo"), so
+   changing the kit changes every design that still follows it.
 3. **Files and pages.** PDF with print edges, see-through PNG, more than one page (a two-sided card, a carousel, a
    newsletter of several pages), earlier versions, and attaching a design to a customer or a job. Content Creator
    learns to pick a post's picture from Your pictures. The worker draws these files.
@@ -108,6 +108,20 @@ Parts 1 to 3 make the first version a business can use. The owner decides when i
   with the pictures already there.
 - **Still to come for the Assistant.** It can't put words, pictures or shapes on a page until part 4. Its checklist
   holds those items as open gaps.
+
+## Part 2 as built
+
+- **42 ready-made templates,** drawn by us as code: 8 flyers, 7 newsletters and email headers, 18 social posts, 3
+  business cards, 3 postcards, and a poster and 2 yard signs. Each arrives in the business's logo, color and font,
+  with its phone, website and address, and words for its line of work.
+- **Following the brand kit.** Everything on a template in the brand's color or font follows the kit, and so does
+  anything a person sets to the brand color or font in the editor. Change the kit, and those designs change with
+  it. A design from part 1 follows nothing until a thing on it is set to the brand color again.
+- **Where it differs from the first plan.** The templates are code, not rows: no migration, and every business
+  gets a new one the day it ships. Their pictures are drawn in the browser. Nobody marks a layer by hand: the kit's
+  own color or font follows, any other doesn't.
+- **What's left for later parts.** Templates with photos (part 5's photo library), more templates made for one
+  line of work, and following a shade of the brand color from the editor.
 
 ## Staying clear of Canva
 

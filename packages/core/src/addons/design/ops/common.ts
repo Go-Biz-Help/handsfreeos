@@ -1,13 +1,18 @@
 /**
  * What Design Studio's commands and queries share (docs/designstudio.md): its kind of record here, loading a design,
- * and a design as its pages list one. Server-only.
+ * a design as its pages list one, and the business's brand kit and details as they are now. Server-only.
  */
 import { rows, sql } from '@hfos/db/client';
+import { formatPhone } from '../../../crm/phone';
 import { HfosError } from '../../../errors';
 import type { CommandContext, QueryContext } from '../../../kernel/types';
-import { DESIGN_LIMITS, picturesIn, type DesignDoc } from '../doc';
+import { lookOf } from '../../../look/look';
+import { businessAddressOf } from '../../../onboarding-setup/address';
+import type { BrandKit } from '../brand';
+import { DESIGN_LIMITS, designColorOf, picturesIn, type DesignDoc } from '../doc';
 import type { DesignRow } from '../schemas';
 import { groupOf, sizeWords, type DesignUnit } from '../sizes';
+import type { StarterFill } from '../starters/sketch';
 import { DESIGN_REFUSALS } from '../words';
 
 export type Ctx = CommandContext | QueryContext;
@@ -117,3 +122,75 @@ export function checkDoc(ctx: Ctx, doc: DesignDoc): void {
         DESIGN_REFUSALS.notYourPicture(p.from === 'logo' ? 'logo' : 'picture'),
       );
 }
+
+// ------------------------------------------------------------------------------------------------ the brand kit
+
+/** The business's own details, brand kit and line of work, as its settings hold them now. */
+export interface KitNow {
+  readonly business: {
+    readonly name: string;
+    readonly phone: string | null;
+    readonly website: string | null;
+    /** One line: "12 Oak St, Austin, TX 78701". */
+    readonly address: string | null;
+    readonly license: string | null;
+  };
+  readonly logo: { readonly path: string; readonly width: number; readonly height: number } | null;
+  readonly color: string | null;
+  readonly font: string | null;
+  readonly timeZone: string;
+  /** Core's id for its line of work (industries.ts). */
+  readonly industry: string | null;
+}
+
+/** Reads the business's details and brand kit: what the editor offers, what a design follows, what a template wears. */
+export async function loadKit(ctx: Ctx): Promise<KitNow> {
+  const [w] = await rows<{
+    name: string;
+    timezone: string;
+    industry: string | null;
+    settings: Record<string, unknown> | null;
+    phone: string | null;
+  }>(
+    ctx.tx,
+    sql`select w.name, w.timezone, w.industry, w.settings,
+          (select n.e164 from app.phone_numbers n
+            where n.workspace_id = w.id and n.status in ('provisioning', 'active')
+            order by n.is_default desc, n.created_at desc limit 1) as phone
+        from app.workspaces w where w.id = ${ctx.scope.workspaceId!}`,
+  );
+  const settings = w?.settings ?? {};
+  const look = lookOf(settings);
+  const address = businessAddressOf(settings);
+  const website = typeof settings.website === 'string' ? settings.website.trim() : '';
+  return {
+    business: {
+      name: w?.name ?? '',
+      phone: w?.phone ? formatPhone(w.phone) : null,
+      website: website ? website.replace(/^https?:\/\//i, '').replace(/\/$/, '') : null,
+      address: address
+        ? [address.line1, address.line2, `${address.city}, ${address.state} ${address.postalCode}`]
+            .filter(Boolean)
+            .join(', ')
+        : null,
+      license: look.license?.text ?? null,
+    },
+    logo: look.logo
+      ? { path: look.logo.path, width: look.logo.width, height: look.logo.height }
+      : null,
+    color: look.color ? designColorOf(look.color.hex) : null,
+    font: look.font?.name ?? null,
+    timeZone: w?.timezone ?? 'America/Chicago',
+    industry: w?.industry ?? null,
+  };
+}
+
+/** The part of it a design follows: the logo, the color and the font. */
+export const brandKitOf = (k: KitNow): BrandKit => ({ color: k.color, font: k.font, logo: k.logo });
+
+/** What a ready-made template is filled with for this business. */
+export const fillOf = (k: KitNow): StarterFill => ({
+  business: k.business,
+  kit: brandKitOf(k),
+  industry: k.industry,
+});

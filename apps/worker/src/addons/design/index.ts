@@ -7,12 +7,28 @@
  * succeeds. Declare in the manifest what's here: `events.consumes` for each subscriber, `jobs` for each job,
  * `resources` for what it makes at a provider (and then `releaseResource`).
  */
-import { catalogAddon } from '@hfos/core/server';
-import type { AddonWorkerModule } from '../types';
+import { brandFollow } from '@hfos/core/addons/design/ops/commands';
+import { catalogAddon, executeCommand } from '@hfos/core/server';
+import type { AddonScopeContext, AddonWorkerModule } from '../types';
+
+/**
+ * Brings every design that follows the brand kit up to the kit as it is now (docs/designstudio.md, "Following the
+ * brand kit"). Safe to run again: a design already up to date is left exactly as it is.
+ */
+async function followBrand(ctx: AddonScopeContext): Promise<void> {
+  await executeCommand(
+    ctx.db,
+    brandFollow,
+    { workspaceId: ctx.scope.workspaceId },
+    ctx.actor,
+    ctx.meta,
+  );
+}
 
 export const designAddonWorker: AddonWorkerModule = {
   manifest: catalogAddon('design'),
-  // subscribers: { 'person.updated': async (ctx) => { … } },
-  // jobs: { 'design.daily': async (ctx) => { … } },
-  // onEnable: arm recurring jobs with scheduleAddonJob, from now: nothing that came due while it was off runs late.
+  // The brand kit changed: a new logo, color or font.
+  subscribers: { 'look.changed': followBrand },
+  // Nothing is heard while it's off, so the kit may have changed since: catch up as it comes back on.
+  onEnable: followBrand,
 };

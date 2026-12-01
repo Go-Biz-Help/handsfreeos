@@ -11,18 +11,30 @@ import { getTableColumns, getTableName } from 'drizzle-orm';
 import { rows, sql } from '@hfos/db/client';
 import { closeTestDbs, createTestUser, testDbs, type TestUser } from '@hfos/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { blankDoc, DESIGN_LIMITS, newLayerId, type DesignDoc } from '../../src/addons/design/doc';
+import { brandColor } from '../../src/addons/design/brand';
+import {
+  blankDoc,
+  DESIGN_LIMITS,
+  DesignDoc as DesignDocSchema,
+  newLayerId,
+  wordsIn,
+  type DesignDoc,
+} from '../../src/addons/design/doc';
 import { designAddon } from '../../src/addons/design/manifest';
 import { designAddonServer } from '../../src/addons/design/server';
+import { STARTERS, STARTER_KINDS } from '../../src/addons/design/starters';
 import { DESIGN_TABLES } from '../../src/addons/design/tables';
-import { newShape, newText, withLayer } from '../../src/addons/design/things';
+import { DESIGN_BLUE, newShape, newText, withLayer } from '../../src/addons/design/things';
 import {
+  addonRef,
   executeCommand,
   executeQuery,
+  lookSet,
   organizationCreate,
   type CommandDef,
   type HumanActor,
   type QueryDef,
+  type SystemActor,
 } from '../../src/server';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -56,6 +68,22 @@ function as(u: TestUser, name: string, input: Record<string, unknown> = {}): Pro
       ).then((r) => r.output)
     : executeQuery(api(), found as QueryDef, { workspaceId: ws, ...input }, human(u), meta());
 }
+/** As the worker, acting for the add-on on its own: after the brand kit changes, or as the add-on turns on. */
+function worker(name: string, input: Record<string, unknown> = {}): Promise<Any> {
+  const actor: SystemActor = {
+    type: 'system',
+    workspaceId: ws,
+    organizationId: orgId,
+    addon: addonRef(designAddon),
+  };
+  return executeCommand(
+    testDbs().worker.db,
+    op(name) as CommandDef,
+    { workspaceId: ws, ...input },
+    actor,
+    meta(),
+  ).then((r) => r.output);
+}
 const refused = (p: Promise<unknown>) =>
   p.then(
     () => 'went through',
@@ -66,6 +94,7 @@ let owner: TestUser;
 let member: TestUser;
 let stranger: TestUser;
 let ws: string;
+let orgId: string;
 let otherWs: string;
 
 /** The add-on on, set up the way the worker sets it up when it arrives: its kind of record. */
@@ -106,6 +135,7 @@ beforeAll(async () => {
     meta(),
   );
   ws = made.output.workspaceId;
+  orgId = made.output.organizationId;
   const other = await executeCommand(
     api(),
     organizationCreate,
@@ -467,6 +497,200 @@ describe('the editor’s brand kit', () => {
     expect(typeof kit.timeZone).toBe('string');
     // A member uses what's there; uploading to Your pictures is for people who can change the business's pages.
     expect((await as(member, 'design.kit.get')).canChangeKit).toBe(false);
+  });
+});
+
+describe('the ready-made templates', () => {
+  /** The brand kit's color, changed the way Settings → Workspace → Brand kit changes it. */
+  const setColor = (color: string) =>
+    executeCommand(api(), lookSet, { workspaceId: ws, color }, human(owner), meta());
+  const stored = async (designId: string) => {
+    const [d] = await rows<{
+      doc: DesignDoc;
+      revision: number;
+      preview: string | null;
+      previewRevision: number | null;
+      updatedAt: string;
+      editedBy: string | null;
+    }>(
+      admin(),
+      sql`select doc, revision, preview, preview_revision as "previewRevision",
+            updated_at::text as "updatedAt", edited_by as "editedBy"
+          from addon_design.designs where record_id = ${designId}`,
+    );
+    return d!;
+  };
+  const colorsOf = (doc: DesignDoc) =>
+    JSON.stringify(doc).match(/#[0-9a-f]{6}/g) ?? ([] as string[]);
+
+  it('arrive filled for the business: its details and its line of work, its own first', async () => {
+    await rows(
+      admin(),
+      sql`update app.workspaces
+          set industry = 'plumbing',
+              settings = settings || ${JSON.stringify({ website: 'https://bayouplumbing.example/' })}::jsonb
+          where id = ${ws}`,
+    );
+    const { starters } = await as(member, 'design.starter.list');
+    expect(starters).toHaveLength(STARTERS.length);
+    expect(new Set(starters.map((s: Any) => s.key)).size).toBe(STARTERS.length);
+    // A plumber's own come first, marked; then the ones for everyone.
+    expect(starters[0]).toMatchObject({ key: 'sign-job-site', kind: 'sign', forYou: true });
+    expect(
+      starters.filter((s: Any) => s.forYou).every((s: Any, i: number) => starters[i] === s),
+    ).toBe(true);
+    const flyer = starters.find((s: Any) => s.key === 'flyer-special');
+    expect(flyer).toMatchObject({
+      name: 'Seasonal special',
+      kind: 'flyer',
+      sizeKey: 'flyer',
+      sizeName: 'Flyer',
+      size: 'Flyer · 8.5 × 11 in',
+      width: 816,
+      height: 1056,
+      forYou: false,
+    });
+    // Each is a whole drawing the editor could open as it is, with the business on it.
+    for (const s of starters) expect(DesignDocSchema.safeParse(s.doc).success, s.key).toBe(true);
+    const said = wordsIn(flyer.doc).join(' | ');
+    expect(said).toContain('Bayou Plumbing');
+    expect(said).toContain('bayouplumbing.example');
+    expect(said).not.toContain('https://');
+    // No phone number yet: a place to type one.
+    expect(said).toContain('Your phone number');
+    // No brand color yet: HandsFreeOS's own.
+    expect(colorsOf(flyer.doc)).toContain(DESIGN_BLUE);
+
+    // One kind at a time.
+    for (const kind of STARTER_KINDS) {
+      const of = await as(member, 'design.starter.list', { kind });
+      expect(of.starters.length, kind).toBe(STARTERS.filter((s) => s.kind === kind).length);
+      expect(of.starters.every((s: Any) => s.kind === kind)).toBe(true);
+    }
+    expect(await refused(as(member, 'design.starter.list', { kind: 'banner' }))).toBe('validation');
+    // What the Assistant is told is the list to pick from, not forty drawings.
+    const told = op('design.starter.list').ai!.answer!({ starters }, { workspaceId: ws }) as Any;
+    expect(told.templates).toHaveLength(STARTERS.length);
+    expect(told.templates[0]).toEqual({
+      starterKey: 'sign-job-site',
+      name: starters[0].name,
+      kind: 'sign',
+      size: starters[0].size,
+      forThisLineOfWork: true,
+    });
+    expect(JSON.stringify(told).length).toBeLessThan(8000);
+  });
+
+  it('start a design in the business’s own color and font, which then keeps up with the brand kit', async () => {
+    await executeCommand(
+      api(),
+      lookSet,
+      { workspaceId: ws, color: '#e2572b', font: 'Poppins' },
+      human(owner),
+      meta(),
+    );
+    const made = await as(member, 'design.starter.use', { starterKey: 'flyer-special' });
+    expect(made).toMatchObject({ name: 'Seasonal special', template: false });
+    const d = await as(member, 'design.design.get', { designId: made.designId });
+    expect(d).toMatchObject({
+      name: 'Seasonal special',
+      sizeKey: 'flyer',
+      unit: 'in',
+      width: 8.5,
+      height: 11,
+      revision: 1,
+      template: false,
+      previewRevision: null,
+      editedBy: 'Mel Member',
+    });
+    expect(colorsOf(d.doc)).toContain('#e2572b');
+    expect(colorsOf(d.doc)).not.toContain(DESIGN_BLUE);
+    expect(
+      d.doc.pages[0].layers
+        .filter((l: Any) => l.kind === 'text')
+        .every((l: Any) => l.font === 'Poppins'),
+    ).toBe(true);
+    // It's a design like any other: on Designs, and the editor saves over it.
+    const list = await as(member, 'design.design.list', { search: 'seasonal special' });
+    expect(list.designs.map((x: Any) => x.id)).toContain(made.designId);
+    // The business's history says which template it came from.
+    const events = await rows<{ payload: Any }>(
+      admin(),
+      sql`select payload from app.events
+          where workspace_id = ${ws} and event_type = 'design.starter.used' and entity_id = ${made.designId}`,
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0]!.payload).toMatchObject({ starterKey: 'flyer-special', sizeKey: 'flyer' });
+
+    // With a name of its own; and one that isn't a template says so.
+    expect(
+      await as(member, 'design.starter.use', { starterKey: 'card-clean', name: 'My card' }),
+    ).toMatchObject({ name: 'My card', template: false });
+    await expect(
+      as(member, 'design.starter.use', { starterKey: 'flyer-of-the-future' }),
+    ).rejects.toMatchObject({
+      rule: 'design_starter_gone',
+      message: expect.stringContaining('Templates'),
+    });
+
+    // The editor drew its small picture. Then the brand color changes.
+    await as(member, 'design.design.keep_preview', {
+      designId: made.designId,
+      revision: 1,
+      picture: PICTURE,
+    });
+    const before = await stored(made.designId);
+    expect(before.previewRevision).toBe(1);
+    await setColor('#2f9e44');
+    // Reading it answers in the new color at once, before the catch-up has run.
+    const read = await as(member, 'design.design.get', { designId: made.designId });
+    expect(colorsOf(read.doc)).toContain('#2f9e44');
+    expect(colorsOf(read.doc)).not.toContain('#e2572b');
+    expect(colorsOf((await stored(made.designId)).doc)).toContain('#e2572b');
+
+    // The catch-up (the worker's, on look.changed) keeps it that way, and asks for a new small picture.
+    const caught = await worker('design.brand.follow');
+    expect(caught.changed).toBeGreaterThanOrEqual(2);
+    const after = await stored(made.designId);
+    expect(after.doc).toEqual(read.doc);
+    expect(colorsOf(after.doc)).toContain(brandColor('text', { color: '#2f9e44' }));
+    expect(after).toMatchObject({
+      revision: before.revision,
+      updatedAt: before.updatedAt,
+      editedBy: before.editedBy,
+      preview: null,
+      previewRevision: null,
+    });
+    // Nothing left to catch up; and a design with nothing of the kit's on it was never touched.
+    expect(await worker('design.brand.follow')).toEqual({ changed: 0 });
+    // It's the add-on's own work: nobody runs it by hand.
+    expect(await refused(as(owner, 'design.brand.follow'))).not.toBe('went through');
+
+    // A thing the person recolored themselves stops following: the editor saves it without its mark.
+    const mine = read.doc as DesignDoc;
+    const band = mine.pages[0]!.layers.find((l) => l.kind === 'shape' && l.fillFrom === 'brand')!;
+    const { fillFrom: _was, ...plain } = band as Any;
+    await as(member, 'design.design.save', {
+      designId: made.designId,
+      revision: 1,
+      doc: {
+        ...mine,
+        pages: [
+          {
+            ...mine.pages[0]!,
+            layers: mine.pages[0]!.layers.map((l) =>
+              l.id === band.id ? { ...plain, fill: '#111111' } : l,
+            ),
+          },
+        ],
+      },
+    });
+    await setColor('#14325c');
+    await worker('design.brand.follow');
+    const last = await as(member, 'design.design.get', { designId: made.designId });
+    expect(last.doc.pages[0].layers.find((l: Any) => l.id === band.id).fill).toBe('#111111');
+    expect(colorsOf(last.doc)).toContain('#14325c');
+    expect(colorsOf(last.doc)).not.toContain('#2f9e44');
   });
 });
 

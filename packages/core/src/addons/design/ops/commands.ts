@@ -1,6 +1,7 @@
 /**
  * A design's life (docs/designstudio.md): starting one, naming it, saving its drawing, copying it, saving it as a
- * template, starting a new one from a template, keeping its small picture, and removing it.
+ * template, starting a new one from a template (the business's own, or a ready-made one), keeping its small picture,
+ * catching up with the brand kit, and removing it.
  *
  * A design is a record of the add-on's kind `design_design`, so its name, timeline, tasks, files and search are
  * core's; its row in `addon_design.designs` holds the rest. A template is a design with `template` set: it lives on
@@ -19,10 +20,13 @@ import { executeCommandWithin, scopeCan } from '../../../kernel/execute';
 import { changeMoment } from '../../../kernel/moment';
 import type { CommandContext } from '../../../kernel/types';
 import { defineAddonCommand } from '../../server';
-import { blankDoc } from '../doc';
+import { withBrand } from '../brand';
+import { blankDoc, DesignDoc } from '../doc';
 import { designAddon } from '../manifest';
 import {
+  BrandFollowOutput,
   DesignCreateInput,
+  DesignInWorkspace,
   DesignKeepPreviewInput,
   DesignKeepPreviewOutput,
   DesignMadeOutput,
@@ -30,12 +34,32 @@ import {
   DesignRenameInput,
   DesignSaveInput,
   DesignSaveOutput,
+  StarterUseInput,
   TemplateUseInput,
 } from '../schemas';
-import { designSizeOf, ownSizeProblem, sizeWords, tidyMeasure, type DesignMeasure } from '../sizes';
+import {
+  designSizeOf,
+  ownSizeProblem,
+  pageSizeOf,
+  sizeWords,
+  tidyMeasure,
+  type DesignMeasure,
+  type DesignUnit,
+} from '../sizes';
+import { starterDoc, starterOf, starterSize } from '../starters';
 import { designs } from '../tables';
 import { agoWords, DESIGN_REFUSALS, DESIGN_WORDS as W } from '../words';
-import { checkDoc, designPath, inWorkspace, kindId, loadDesign, type Design } from './common';
+import {
+  brandKitOf,
+  checkDoc,
+  designPath,
+  fillOf,
+  inWorkspace,
+  kindId,
+  loadDesign,
+  loadKit,
+  type Design,
+} from './common';
 
 const PATHS = { designs: 'a/design', templates: 'a/design/templates' } as const;
 const str = (v: unknown, key: string) => String((v as Record<string, unknown>)?.[key] ?? '');
@@ -413,6 +437,112 @@ export const designRemove = defineAddonCommand(designAddon, {
   },
 });
 
+// ------------------------------------------------------------------------------------------------ ready-made templates
+
+export const starterUse = defineAddonCommand(designAddon, {
+  name: 'design.starter.use',
+  description:
+    'Start a new design from a ready-made template: it arrives in the business’s logo, color and font, with its phone number, website and address, and words for its line of work, ready to change. Named after the template unless a name is given.',
+  risk: 1,
+  input: StarterUseInput,
+  output: DesignMadeOutput,
+  permission: 'design.use',
+  scope: inWorkspace,
+  ai: {
+    tool: 'design_use_ready_made',
+    description:
+      'Start a new design from one of Design Studio’s ready-made templates (starterKey from design_list_ready_made), with a name of its own if given (“Spring special flyer”). It arrives in the business’s logo, color and font, with its own details on it, and the person changes the words in the editor at the link in the answer. Asks the person first.',
+    autonomy: 'confirm',
+    keywords: ['template', 'ready-made', 'flyer', 'newsletter', 'social post', 'business card', 'postcard', 'yard sign'],
+    what: (input) => {
+      const name = str(input, 'name');
+      const from = starterOf(str(input, 'starterKey'))?.name;
+      const of = from ? `the ${from} template` : 'a ready-made template';
+      return name ? `Start “${name}” from ${of}` : `Start a design from ${of}`;
+    },
+    outcome: (output) => ({
+      words: W.templates.used(str(output, 'name')),
+      path: designPath(str(output, 'designId')),
+    }),
+  },
+  emits: ['design.starter.used'],
+  async handler(ctx, input) {
+    const def = starterOf(input.starterKey);
+    if (!def) throw HfosError.rule('design_starter_gone', 404, DESIGN_REFUSALS.starterGone);
+    const size = starterSize(def);
+    const doc = starterDoc(def, fillOf(await loadKit(ctx)));
+    checkDoc(ctx, doc);
+    const name = input.name ?? def.name;
+    const designId = await newRecord(ctx, name);
+    const me = userIdOf(ctx.actor);
+    await ctx.tx.insert(designs).values({
+      recordId: designId,
+      workspaceId: ctx.scope.workspaceId!,
+      sizeKey: size.key,
+      unit: size.unit,
+      width: size.width,
+      height: size.height,
+      doc,
+      createdBy: me,
+      editedBy: me,
+    });
+    await ctx.emit({
+      type: 'design.starter.used',
+      entityType: 'custom_record',
+      entityId: designId,
+      payload: { designId, starterKey: def.key, sizeKey: size.key },
+      after: { name, template: def.name },
+    });
+    return { designId, name, template: false };
+  },
+});
+
+// ------------------------------------------------------------------------------------------------ following the brand kit
+
+export const brandFollow = defineAddonCommand(designAddon, {
+  name: 'design.brand.follow',
+  description:
+    'Design Studio’s own catch-up, after the brand kit changes and whenever the add-on turns back on: every design and template with something that follows the kit’s logo, color or font is brought up to the kit. Its small picture is drawn again the next time it’s on screen. Nothing else about it changes: not its revision, and not who changed it last or when.',
+  risk: 0,
+  input: DesignInWorkspace,
+  output: BrandFollowOutput,
+  permission: null,
+  scope: inWorkspace,
+  emits: [],
+  actors: ['system'],
+  async handler(ctx) {
+    const kit = brandKitOf(await loadKit(ctx));
+    // Only a drawing with a mark on it can follow anything: every mark's key ends in "From".
+    const list = await rows<{
+      id: string;
+      doc: unknown;
+      unit: DesignUnit;
+      width: number;
+      height: number;
+    }>(
+      ctx.tx,
+      sql`select d.record_id as id, d.doc, d.unit, d.width::float8 as width, d.height::float8 as height
+          from addon_design.designs d
+          where d.workspace_id = ${ctx.scope.workspaceId!} and d.doc::text like '%From"%'
+          order by d.record_id
+          for update of d`,
+    );
+    let changed = 0;
+    for (const d of list) {
+      const read = DesignDoc.safeParse(d.doc);
+      if (!read.success) continue;
+      const doc = withBrand(read.data, kit, pageSizeOf(d));
+      if (doc === read.data) continue;
+      await ctx.tx
+        .update(designs)
+        .set({ doc, preview: null, previewRevision: null })
+        .where(eq(designs.recordId, d.id));
+      changed += 1;
+    }
+    return { changed };
+  },
+});
+
 export const designCommands = [
   designCreate,
   designRename,
@@ -421,5 +551,7 @@ export const designCommands = [
   designDuplicate,
   templateSave,
   templateUse,
+  starterUse,
+  brandFollow,
   designRemove,
 ];

@@ -13,9 +13,9 @@ export const designAddon = defineAddon({
   name: 'Design Studio',
   summary: 'Make flyers, posts, newsletters, business cards and signs in your own brand.',
   description:
-    'Design your own flyers, social posts, newsletters, business cards and signs, with your logo, color and font already there. Start from a ready size, add words, pictures and shapes, and download a picture to post or print. Save any design as a template and start the next one from it.',
+    'Design your own flyers, social posts, newsletters, business cards and signs, with your logo, color and font already there. Start from a ready-made template or a blank page, change the words, pictures and shapes, and download a picture to post or print. Save any design as a template and start the next one from it.',
   category: 'marketing',
-  version: '0.1.0',
+  version: '0.2.0',
   // One more whenever its data changes shape; the worker brings each business's data up a step at a time
   // (apps/worker/src/addons/design/index.ts, `dataMigrations`).
   dataVersion: 1,
@@ -73,7 +73,10 @@ export const designAddon = defineAddon({
       'design.design.copied',
       'design.template.saved',
       'design.template.used',
+      'design.starter.used',
     ],
+    // The brand kit changed: every design that follows it catches up (design.brand.follow).
+    consumes: ['look.changed'],
   },
   // Its pages. The side menu shows the add-on as one row, named after it, that these pop out from, only while it
   // runs and to people who may open them.
@@ -90,6 +93,6 @@ export const designAddon = defineAddon({
   },
   ai: {
     directory:
-      'make flyers, social posts, newsletters, business cards and signs in the business’s own brand, and keep templates to start the next one from',
+      'make flyers, social posts, newsletters, business cards and signs in the business’s own brand, from ready-made templates or a blank page, and keep templates to start the next one from',
   },
 });

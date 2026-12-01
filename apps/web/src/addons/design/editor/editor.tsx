@@ -10,9 +10,16 @@
  * windows can't overwrite each other.
  */
 import {
+  brandColorOf,
+  brandFontOf,
+  followsBrandColor,
+  patchWithMarks,
+} from '@hfos/core/addons/design/brand';
+import {
   DESIGN_LIMITS,
   fontsIn,
   PREVIEW_SIDE,
+  nearestWeight,
   startingFont,
   tidy,
   type DesignDoc,
@@ -390,31 +397,42 @@ export default function DesignEditor({
           return box ? [box.y + box.height] : [];
         }),
       );
-      const made = newText(page, kind, { text, font: startingFont(kit.font), count });
+      const made = newText(page, kind, {
+        text,
+        font: brandFontOf(kit),
+        count,
+        brandFont: !!kit.font,
+      });
       const y = lowest + made.size * 0.5;
       const fits = lowest > 0 && y + made.size * made.lineHeight <= page.height;
       add(fits ? { ...made, y: tidy(y) } : made);
     },
-    addShape: (kind: ShapeStarter) => add(newShape(page, kind, kit.color ?? DESIGN_BLUE, count)),
+    addShape: (kind: ShapeStarter) => {
+      const color = brandColorOf(kit);
+      add(newShape(page, kind, color, count, followsBrandColor(color, kit)));
+    },
     addPicture: (picture: DesignPicture) => add(newImage(page, picture)),
     useBrandColor: () => {
       if (!picked || !kit.color || picked.kind === 'image') return;
       const color = kit.color;
+      const patch =
+        picked.kind === 'text'
+          ? { color }
+          : picked.shape === 'line' || picked.fill === null
+            ? { stroke: color }
+            : { fill: color };
+      change((d) => withLayerChanged(d, picked.id, patchWithMarks(patch, kit)));
+    },
+    useBrandFont: () => {
+      if (picked?.kind !== 'text') return;
+      const font = brandFontOf(kit);
       change((d) =>
         withLayerChanged(
           d,
           picked.id,
-          picked.kind === 'text'
-            ? { color }
-            : picked.shape === 'line' || picked.fill === null
-              ? { stroke: color }
-              : { fill: color },
+          patchWithMarks({ font, weight: nearestWeight(font, picked.weight) }, kit),
         ),
       );
-    },
-    useBrandFont: () => {
-      if (picked?.kind !== 'text') return;
-      change((d) => withLayerChanged(d, picked.id, { font: startingFont(kit.font) }));
     },
     pick: (id: string) => {
       setEditingId(null);
@@ -434,9 +452,15 @@ export default function DesignEditor({
 
   const props: PropsActions = {
     patch: (patch, key) => {
-      if (pickedId) change((d) => withLayerChanged(d, pickedId, patch), key && `${pickedId}:${key}`);
+      // A color or a font set to the brand kit's own follows the kit from now on; any other stops following.
+      if (pickedId)
+        change(
+          (d) => withLayerChanged(d, pickedId, patchWithMarks(patch, kit)),
+          key && `${pickedId}:${key}`,
+        );
     },
-    background: (color, key) => change((d) => withBackground(d, color), key && `page:${key}`),
+    background: (color, key) =>
+      change((d) => withBackground(d, color, followsBrandColor(color, kit)), key && `page:${key}`),
     lineUp: (how: PageAlign) => {
       const box = pickedId ? stage.current?.boxOf(pickedId) : null;
       if (!picked || !box) return;
@@ -600,7 +624,9 @@ export default function DesignEditor({
     }
   };
 
-  const backHref = design.template ? templatesHref(workspaceId) : designHref(workspaceId);
+  const backHref = design.template
+    ? templatesHref(workspaceId, { yours: true })
+    : designHref(workspaceId);
   const leave = async () => {
     await flush();
     router.push(backHref);
@@ -804,6 +830,7 @@ export default function DesignEditor({
         <PropsPanel
           layer={picked}
           background={first.background}
+          backgroundFollows={!!first.backgroundFrom}
           brandColor={kit.color}
           brandFont={brandFont}
           actions={props}

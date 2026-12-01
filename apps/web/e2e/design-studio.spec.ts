@@ -10,6 +10,9 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  * - Back on Designs the design has its small picture. Saved as a template, it's on Templates, and Use this template
  *   starts the next issue from it, with the same words, while the template stays.
  * - A design can be renamed and copied from its menu, and an owner can remove one.
+ * - Templates opens on the ready-made ones, each drawn with the business's own details. One kind at a time narrows
+ *   them. Use this template opens a design with the business's name already on it, in words that follow the brand
+ *   kit until their font is changed to another.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -96,7 +99,12 @@ test('an owner designs a newsletter that saves itself, downloads it, and starts 
   await expect(page.getByText('November newsletter is in Templates now')).toBeVisible();
   await page.getByTestId('design-to-templates').click();
   const templates = page.getByTestId('design-templates');
+  // Templates opens on the ready-made ones; the business's own are under Your templates.
+  await expect(templates.getByTestId('design-starter').first()).toBeVisible();
+  await templates.getByTestId('design-templates-yours').click();
+  await expect(page).toHaveURL(/\/templates\?show=yours/);
   await expect(templates.getByTestId('design-card')).toHaveCount(1);
+  await expect(templates.getByTestId('design-count')).toHaveText('1 template');
 
   // Use this template starts the next issue: a design of its own, with the same words.
   await templates.getByTestId('design-use-template').click();
@@ -121,4 +129,62 @@ test('an owner designs a newsletter that saves itself, downloads it, and starts 
   await page.getByTestId('design-remove-confirm').click();
   await expect(designs.getByTestId('design-card')).toHaveCount(2);
   await expect(page.getByTestId('design-count')).toHaveText('2 designs');
+});
+
+test('an owner starts a flyer from a ready-made template, already in the business’s name', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-ready');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  // Templates opens on the ready-made ones, under whose brand kit they're shown in.
+  await page.goto(`/app/w/${workspaceId}/a/design/templates`);
+  const templates = page.getByTestId('design-templates');
+  await expect(templates.getByTestId('design-templates-kit')).toBeVisible();
+  const starters = templates.getByTestId('design-starter');
+  await expect(templates.getByTestId('design-count')).toHaveText('42 templates');
+  await expect(starters).toHaveCount(42);
+
+  // One kind at a time, kept in the address.
+  await templates.getByTestId('design-templates-flyer').click();
+  await expect(page).toHaveURL(/\/templates\?kind=flyer/);
+  await expect(templates.getByTestId('design-count')).toHaveText('8 templates');
+  await expect(starters).toHaveCount(8);
+  await expect(templates.getByTestId('design-templates-flyer')).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+
+  // Each one's picture is drawn here, in the browser, from the business's own details.
+  const special = templates.locator('[data-starter="flyer-special"]');
+  await expect(special).toContainText('Seasonal special');
+  await expect(special).toContainText('Flyer');
+  await expect(special.locator('[data-drawn="yes"] img')).toBeVisible({ timeout: 60_000 });
+
+  // Use this template opens a design of its own, with the business's name already on it.
+  await special.getByTestId('design-use-starter').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  await expect(editor.getByTestId('design-name')).toHaveValue('Seasonal special');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers.filter({ hasText: 'Bayou Plumbing' })).toHaveCount(1);
+  expect(await layers.count()).toBeGreaterThan(10);
+
+  // Its words follow the brand kit's font, until they're set in another.
+  await layers.filter({ hasText: 'Bayou Plumbing' }).click();
+  await expect(editor.getByTestId('design-font-follows')).toBeVisible();
+  await editor.getByTestId('design-font').selectOption('Lato');
+  await expect(editor.getByTestId('design-font-follows')).toHaveCount(0);
+  await saved(page);
+
+  // It's a design like any other: on Designs, with its small picture.
+  await editor.getByTestId('design-back').click();
+  const card = page.getByTestId('design-designs').getByTestId('design-card');
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText('Seasonal special');
+  await expect(card).toContainText('Flyer · 8.5 × 11 in');
+  await expect(card.locator('img')).toBeVisible();
 });
