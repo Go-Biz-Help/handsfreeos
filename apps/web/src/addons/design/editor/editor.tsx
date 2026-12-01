@@ -1,0 +1,860 @@
+'use client';
+/**
+ * Design Studio's editor (docs/designstudio.md, "The editor"): one design, full screen. Along the top its name,
+ * whether it's saved, undo and redo, the zoom and Download; on the left what can go on the page; in the middle the
+ * page; on the right what's picked and what can be changed about it.
+ *
+ * The drawing lives here, as plain data: every change makes a new one and remembers the last, which is undo. The
+ * page (./stage.ts) draws whatever it's handed and says what the person did to it. Saving is on its own: a little
+ * after the last change and never more than every five seconds, carrying the revision the change was made from, so two
+ * windows can't overwrite each other.
+ */
+import {
+  DESIGN_LIMITS,
+  fontsIn,
+  PREVIEW_SIDE,
+  startingFont,
+  tidy,
+  type DesignDoc,
+  type DesignLayer,
+  type DesignPicture,
+  type TextLayer,
+} from '@hfos/core/addons/design/doc';
+import {
+  alignOnPage,
+  zoomStep,
+  type PageAlign,
+  type SnapGuide,
+} from '@hfos/core/addons/design/layout';
+import { pageSizeOf } from '@hfos/core/addons/design/sizes';
+import {
+  canMove,
+  copyOfLayer,
+  DESIGN_BLUE,
+  newImage,
+  newShape,
+  newText,
+  withBackground,
+  withLayer,
+  withLayerChanged,
+  withLayerMoved,
+  withoutLayer,
+  type Order,
+  type ShapeStarter,
+  type TextStarter,
+} from '@hfos/core/addons/design/things';
+import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
+import { ChevronLeft, Download, Maximize, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { ApiError, apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
+import { cn } from '@/lib/utils';
+import { designHref, templatesHref } from '../bits';
+import type { DesignDetail, DesignKit } from '../types';
+import { DownloadDialog } from './download-dialog';
+import { fontsReady } from './fonts';
+import { PropsPanel, type PropsActions } from './props';
+import { Rail, type RailActions, type RailKey } from './rail';
+import { srcOf } from './src';
+import { DesignStage, drawFile } from './stage';
+
+const W = DESIGN_WORDS.editor;
+
+/** How soon after the last change a save goes, and the least time between two saves. */
+const SAVE_AFTER_MS = 1500;
+const SAVE_EVERY_MS = 5000;
+/** Changes with the same key this close together are one undo step (a dragged slider, a typed number). */
+const ONE_STEP_MS = 1200;
+const UNDO_STEPS = 100;
+
+// ------------------------------------------------------------------------------------------------ the drawing, and undo
+
+interface History {
+  readonly doc: DesignDoc;
+  readonly past: readonly DesignDoc[];
+  readonly future: readonly DesignDoc[];
+  readonly key: string | null;
+  readonly at: number;
+}
+type Step =
+  | { type: 'change'; fn: (doc: DesignDoc) => DesignDoc; key?: string | undefined; at: number }
+  | { type: 'undo' }
+  | { type: 'redo' };
+
+function history(s: History, a: Step): History {
+  if (a.type === 'undo') {
+    const last = s.past[s.past.length - 1];
+    if (!last) return s;
+    return { doc: last, past: s.past.slice(0, -1), future: [s.doc, ...s.future], key: null, at: 0 };
+  }
+  if (a.type === 'redo') {
+    const [next, ...rest] = s.future;
+    if (!next) return s;
+    return { doc: next, past: [...s.past, s.doc], future: rest, key: null, at: 0 };
+  }
+  const doc = a.fn(s.doc);
+  if (doc === s.doc) return s;
+  if (a.key && a.key === s.key && a.at - s.at < ONE_STEP_MS) return { ...s, doc, at: a.at };
+  return {
+    doc,
+    past: [...s.past, s.doc].slice(-UNDO_STEPS),
+    future: [],
+    key: a.key ?? null,
+    at: a.at,
+  };
+}
+
+type SaveState = 'saved' | 'unsaved' | 'saving' | 'failed' | 'conflict';
+
+const guideWords = (guides: readonly SnapGuide[]): string | null => {
+  const across = guides.some((g) => g.axis === 'x' && g.pageCenter);
+  const down = guides.some((g) => g.axis === 'y' && g.pageCenter);
+  return across && down
+    ? W.guide.centered
+    : across
+      ? W.guide.centeredAcross
+      : down
+        ? W.guide.centeredDown
+        : null;
+};
+
+const dataUrlOf = (blob: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error('unreadable'));
+    reader.readAsDataURL(blob);
+  });
+
+const typingIn = (target: EventTarget | null): boolean => {
+  const el = target as HTMLElement | null;
+  return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
+};
+
+export default function DesignEditor({
+  workspaceId,
+  design,
+  kit,
+}: {
+  workspaceId: string;
+  design: DesignDetail;
+  kit: DesignKit;
+}) {
+  const router = useRouter();
+  const designId = design.id;
+  const page = useMemo(
+    () => pageSizeOf({ unit: design.unit, width: design.width, height: design.height }),
+    [design.unit, design.width, design.height],
+  );
+  const [state, step] = useReducer(history, null, () => ({
+    doc: design.doc as unknown as DesignDoc,
+    past: [],
+    future: [],
+    key: null,
+    at: 0,
+  }));
+  const doc = state.doc;
+  const first = doc.pages[0]!;
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [fit, setFit] = useState(true);
+  const [, setPlaced] = useState(0);
+  const [panel, setPanel] = useState<RailKey | null>('words');
+  const [lined, setLined] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [name, setName] = useState(design.name);
+  const savedName = useRef(design.name);
+
+  const picked = first.layers.find((l) => l.id === pickedId) ?? null;
+  const editing =
+    first.layers.find((l): l is TextLayer => l.id === editingId && l.kind === 'text') ?? null;
+
+  const change = useCallback(
+    (fn: (doc: DesignDoc) => DesignDoc, key?: string) =>
+      step({ type: 'change', fn, key, at: Date.now() }),
+    [],
+  );
+
+  // ---------------------------------------------------------------- the page
+
+  const holder = useRef<HTMLDivElement>(null);
+  const stage = useRef<DesignStage | null>(null);
+  const says = useRef({
+    picked: (id: string | null) => setPickedId(id),
+    changed: (id: string, patch: Record<string, number>) =>
+      change((d) => withLayerChanged(d, id, patch)),
+    editWords: (id: string) => setEditingId(id),
+    guides: (guides: readonly SnapGuide[]) => setLined(guideWords(guides)),
+    zoomed: (z: number, f: boolean) => {
+      setZoom(z);
+      setFit(f);
+    },
+    placed: () => setPlaced((n) => n + 1),
+  });
+
+  useEffect(() => {
+    const el = holder.current;
+    if (!el) return;
+    const accent =
+      getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || DESIGN_BLUE;
+    const made = new DesignStage(
+      el,
+      page,
+      srcOf,
+      {
+        picked: (id) => says.current.picked(id),
+        changed: (id, patch) => says.current.changed(id, patch),
+        editWords: (id) => says.current.editWords(id),
+        guides: (g) => says.current.guides(g),
+        zoomed: (z, f) => says.current.zoomed(z, f),
+        placed: () => says.current.placed(),
+      },
+      accent,
+    );
+    stage.current = made;
+    return () => {
+      made.destroy();
+      stage.current = null;
+    };
+  }, [page]);
+
+  useEffect(() => {
+    stage.current?.render(first, pickedId, editingId);
+  }, [first, pickedId, editingId]);
+
+  // Its fonts: asked for as they come into use, and its words drawn again as each arrives.
+  const fontKey = useMemo(
+    () =>
+      fontsIn(doc)
+        .map((f) => `${f.font}|${f.weight}|${f.italic}`)
+        .sort()
+        .join(','),
+    [doc],
+  );
+  const docNow = useRef(doc);
+  docNow.current = doc;
+  useEffect(() => {
+    let on = true;
+    const kitFont = startingFont(kit.font);
+    void fontsReady([
+      ...fontsIn(docNow.current),
+      { font: kitFont, weight: 400, italic: false },
+      { font: kitFont, weight: 700, italic: false },
+    ]).then(() => {
+      if (on) stage.current?.fontsArrived();
+    });
+    return () => {
+      on = false;
+    };
+  }, [fontKey, kit.font]);
+
+  // ---------------------------------------------------------------- saving
+
+  const saved = useRef({ doc, revision: design.revision });
+  const [save, setSave] = useState<SaveState>('saved');
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const saving = useRef(false);
+  const lastTry = useRef(0);
+  /** A drawing the server refused as it is (too big, say): not sent again until it changes. */
+  const refused = useRef<DesignDoc | null>(null);
+
+  const keepPicture = useCallback(
+    async (of: DesignDoc, revision: number) => {
+      try {
+        await fontsReady(fontsIn(of));
+        const scale = PREVIEW_SIDE / Math.max(page.width, page.height);
+        let picture = '';
+        for (const quality of [0.82, 0.6, 0.4]) {
+          const file = await drawFile(of, page, srcOf, { scale, type: 'image/jpeg', quality });
+          picture = await dataUrlOf(file.blob);
+          if (picture.length <= DESIGN_LIMITS.previewChars) break;
+        }
+        if (!picture || picture.length > DESIGN_LIMITS.previewChars) return;
+        await apiBrowser().POST('/v1/commands/design.design.keep_preview', {
+          body: { workspaceId, designId, revision, picture },
+        });
+      } catch {
+        // The Designs page shows a plain page for it until the next save draws one.
+      }
+    },
+    [designId, page, workspaceId],
+  );
+
+  const saveNow = useCallback(async (): Promise<boolean> => {
+    const sending = docNow.current;
+    if (sending === saved.current.doc) return true;
+    if (saving.current) return false;
+    saving.current = true;
+    lastTry.current = Date.now();
+    setSave('saving');
+    try {
+      const out = unwrap(
+        await apiBrowser().POST('/v1/commands/design.design.save', {
+          body: {
+            workspaceId,
+            designId,
+            revision: saved.current.revision,
+            doc: sending as never,
+          },
+        }),
+      );
+      saved.current = { doc: sending, revision: out.revision };
+      refused.current = null;
+      setRefusal(null);
+      setSave(docNow.current === sending ? 'saved' : 'unsaved');
+      void keepPicture(sending, out.revision);
+      return true;
+    } catch (e) {
+      const settled = e instanceof ApiError && e.status >= 400 && e.status < 500;
+      if (e instanceof ApiError && e.rule === 'design_changed_elsewhere') setSave('conflict');
+      else {
+        if (settled) refused.current = sending;
+        setSave('failed');
+      }
+      setRefusal(errorMessage(e));
+      return false;
+    } finally {
+      saving.current = false;
+    }
+  }, [designId, keepPicture, workspaceId]);
+
+  useEffect(() => {
+    if (doc === saved.current.doc || save === 'conflict' || save === 'saving') return;
+    if (doc === refused.current) return;
+    if (save === 'saved') setSave('unsaved');
+    const wait = Math.max(SAVE_AFTER_MS, lastTry.current + SAVE_EVERY_MS - Date.now());
+    const t = window.setTimeout(() => void saveNow(), wait);
+    return () => window.clearTimeout(t);
+  }, [doc, save, saveNow]);
+
+  /** Saves what isn't saved yet, waiting out a save already under way. False when it couldn't be. */
+  const flush = useCallback(async (): Promise<boolean> => {
+    for (let i = 0; i < 100 && saving.current; i++) await new Promise((r) => setTimeout(r, 100));
+    return saveNow();
+  }, [saveNow]);
+
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (docNow.current !== saved.current.doc) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      // Leaving by the browser's Back: what isn't saved yet is sent on the way out.
+      void saveNow();
+    };
+  }, [saveNow]);
+
+  // A design nobody has drawn a small picture of yet (made by the Assistant, or just started) gets one now.
+  useEffect(() => {
+    if (design.previewRevision !== design.revision)
+      void keepPicture(design.doc as unknown as DesignDoc, design.revision);
+  }, [design, keepPicture]);
+
+  // ---------------------------------------------------------------- what the panels do
+
+  const add = useCallback(
+    (layer: DesignLayer) => {
+      if ((docNow.current.pages[0]?.layers.length ?? 0) >= DESIGN_LIMITS.layers) {
+        toast.error(W.full(DESIGN_LIMITS.layers));
+        return;
+      }
+      change((d) => withLayer(d, layer));
+      setEditingId(null);
+      setPickedId(layer.id);
+    },
+    [change],
+  );
+  const count = first.layers.length;
+  const brandFont = kit.font ? startingFont(kit.font) : null;
+
+  const rail: RailActions = {
+    addText: (kind: TextStarter, text: string) => {
+      // Under the words already on the page, with a little air, while there's room: never on top of them.
+      const lowest = Math.max(
+        0,
+        ...first.layers.flatMap((l) => {
+          const box = l.kind === 'text' ? stage.current?.boxOf(l.id) : null;
+          return box ? [box.y + box.height] : [];
+        }),
+      );
+      const made = newText(page, kind, { text, font: startingFont(kit.font), count });
+      const y = lowest + made.size * 0.5;
+      const fits = lowest > 0 && y + made.size * made.lineHeight <= page.height;
+      add(fits ? { ...made, y: tidy(y) } : made);
+    },
+    addShape: (kind: ShapeStarter) => add(newShape(page, kind, kit.color ?? DESIGN_BLUE, count)),
+    addPicture: (picture: DesignPicture) => add(newImage(page, picture)),
+    useBrandColor: () => {
+      if (!picked || !kit.color || picked.kind === 'image') return;
+      const color = kit.color;
+      change((d) =>
+        withLayerChanged(
+          d,
+          picked.id,
+          picked.kind === 'text'
+            ? { color }
+            : picked.shape === 'line' || picked.fill === null
+              ? { stroke: color }
+              : { fill: color },
+        ),
+      );
+    },
+    useBrandFont: () => {
+      if (picked?.kind !== 'text') return;
+      change((d) => withLayerChanged(d, picked.id, { font: startingFont(kit.font) }));
+    },
+    pick: (id: string) => {
+      setEditingId(null);
+      setPickedId(id);
+    },
+  };
+
+  const removePicked = useCallback(() => {
+    if (!pickedId) return;
+    change((d) => withoutLayer(d, pickedId));
+    setPickedId(null);
+  }, [change, pickedId]);
+  const copyPicked = useCallback(() => {
+    const from = docNow.current.pages[0]?.layers.find((l) => l.id === pickedId);
+    if (from) add(copyOfLayer(from, page));
+  }, [add, page, pickedId]);
+
+  const props: PropsActions = {
+    patch: (patch, key) => {
+      if (pickedId) change((d) => withLayerChanged(d, pickedId, patch), key && `${pickedId}:${key}`);
+    },
+    background: (color, key) => change((d) => withBackground(d, color), key && `page:${key}`),
+    lineUp: (how: PageAlign) => {
+      const box = pickedId ? stage.current?.boxOf(pickedId) : null;
+      if (!picked || !box) return;
+      const { dx, dy } = alignOnPage(box, page, how);
+      change((d) =>
+        withLayerChanged(d, picked.id, { x: tidy(picked.x + dx), y: tidy(picked.y + dy) }),
+      );
+    },
+    order: (how: Order) => pickedId && change((d) => withLayerMoved(d, pickedId, how)),
+    canOrder: (how: Order) => !!pickedId && canMove(doc, pickedId, how),
+    copy: copyPicked,
+    remove: removePicked,
+  };
+
+  // ---------------------------------------------------------------- keys
+
+  const clipboard = useRef<DesignLayer | null>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (typingIn(e.target) || downloading) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+      if (mod && key === 'z') {
+        e.preventDefault();
+        step({ type: e.shiftKey ? 'redo' : 'undo' });
+        return;
+      }
+      if (mod && key === 'y') {
+        e.preventDefault();
+        step({ type: 'redo' });
+        return;
+      }
+      if (mod && key === 'v' && clipboard.current) {
+        e.preventDefault();
+        add(copyOfLayer(clipboard.current, page));
+        return;
+      }
+      const now = docNow.current.pages[0]?.layers.find((l) => l.id === pickedId);
+      if (!now) return;
+      if (mod && key === 'c') {
+        clipboard.current = now;
+        return;
+      }
+      if (mod && key === 'd') {
+        e.preventDefault();
+        copyPicked();
+        return;
+      }
+      if (e.key === 'Escape') {
+        setPickedId(null);
+        return;
+      }
+      if (now.locked) return;
+      // Enter types over the words that are picked: from the page itself, never from a button it would press.
+      if (e.key === 'Enter' && !mod && now.kind === 'text') {
+        const on = e.target as Node | null;
+        if (on === document.body || (on && holder.current?.contains(on))) {
+          e.preventDefault();
+          setEditingId(now.id);
+        }
+        return;
+      }
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        removePicked();
+        return;
+      }
+      const by = e.shiftKey ? 10 : 1;
+      const move: Record<string, [number, number]> = {
+        ArrowLeft: [-by, 0],
+        ArrowRight: [by, 0],
+        ArrowUp: [0, -by],
+        ArrowDown: [0, by],
+      };
+      const d = move[e.key];
+      if (d) {
+        e.preventDefault();
+        change(
+          (was) => {
+            const l = was.pages[0]?.layers.find((x) => x.id === now.id);
+            return l
+              ? withLayerChanged(was, l.id, { x: tidy(l.x + d[0]), y: tidy(l.y + d[1]) })
+              : was;
+          },
+          `${now.id}:nudge`,
+        );
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [add, change, copyPicked, downloading, page, pickedId, removePicked]);
+
+  // ---------------------------------------------------------------- typing over words
+
+  const typing = useRef<HTMLTextAreaElement>(null);
+  const [typed, setTyped] = useState('');
+  useEffect(() => {
+    if (!editing) return;
+    setTyped(editing.text);
+    const el = typing.current;
+    if (!el) return;
+    el.focus();
+    el.select();
+    // Only as words start being typed over: not again with every letter.
+  }, [editingId]);
+  useEffect(() => {
+    const el = typing.current;
+    if (!el || !editing) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [typed, editing, zoom]);
+  const doneTyping = useCallback(() => {
+    const id = editingId;
+    if (!id) return;
+    setEditingId(null);
+    if (!typed.trim()) {
+      change((d) => withoutLayer(d, id));
+      setPickedId(null);
+    } else change((d) => withLayerChanged(d, id, { text: typed.slice(0, DESIGN_LIMITS.text) }));
+  }, [change, editingId, typed]);
+  const at = editing ? stage.current?.screenOf(editing.id) : null;
+  const typingStyle: CSSProperties | undefined =
+    editing && at
+      ? {
+          left: at.left,
+          top: at.top,
+          width: editing.width * at.zoom,
+          transform: `rotate(${editing.rotation}deg)`,
+          fontFamily: `"${editing.font}", sans-serif`,
+          fontSize: editing.size * at.zoom,
+          fontWeight: editing.weight,
+          fontStyle: editing.italic ? 'italic' : 'normal',
+          textDecoration: editing.underline ? 'underline' : 'none',
+          lineHeight: editing.lineHeight,
+          letterSpacing: `${editing.spacing}em`,
+          textAlign: editing.align,
+          color: editing.color,
+        }
+      : undefined;
+
+  // ---------------------------------------------------------------- the name, and leaving
+
+  const rename = async () => {
+    const next = name.trim();
+    if (!next) {
+      setName(savedName.current);
+      return;
+    }
+    if (next === savedName.current) return;
+    try {
+      unwrap(
+        await apiBrowser().POST('/v1/commands/design.design.rename', {
+          body: { workspaceId, designId, name: next },
+        }),
+      );
+      savedName.current = next;
+      setName(next);
+    } catch (e) {
+      setName(savedName.current);
+      toast.error(e instanceof ApiError ? errorMessage(e) : W.renameFailed);
+    }
+  };
+
+  const backHref = design.template ? templatesHref(workspaceId) : designHref(workspaceId);
+  const leave = async () => {
+    await flush();
+    router.push(backHref);
+    router.refresh();
+  };
+
+  const status =
+    save === 'saving'
+      ? W.saving
+      : save === 'saved'
+        ? W.saved
+        : save === 'unsaved'
+          ? W.unsaved
+          : W.saveFailed;
+
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col bg-bg text-text" data-testid="design-editor">
+      <p className="m-auto max-w-[340px] px-6 text-center text-[15px] text-text-2 md:hidden">
+        {W.tooNarrow}
+      </p>
+      <header className="hidden h-14 flex-none items-center gap-2 border-b border-border bg-card px-3 md:flex">
+        <button
+          type="button"
+          onClick={() => void leave()}
+          className="flex h-8 items-center gap-1 rounded-control px-2 text-[13.5px] font-medium text-text-2 hover:bg-card-2 hover:text-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          data-testid="design-back"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden />
+          {design.template ? DESIGN_WORDS.templates.title : W.back}
+        </button>
+        <span className="h-5 w-px bg-border" aria-hidden />
+        <input
+          aria-label={W.nameLabel}
+          value={name}
+          maxLength={DESIGN_LIMITS.name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => void rename()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Escape') {
+              setName(savedName.current);
+              e.currentTarget.blur();
+            }
+          }}
+          className="h-8 w-[min(280px,26vw)] min-w-0 rounded-control border border-transparent bg-transparent px-2 text-[14px] font-semibold text-text hover:border-border-strong focus:border-accent focus:bg-card focus:outline-none focus:ring-[3px] focus:ring-ring"
+          data-testid="design-name"
+        />
+        {design.template ? (
+          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11.5px] font-medium text-accent-text">
+            {DESIGN_WORDS.templates.badge}
+          </span>
+        ) : null}
+        <span
+          className={cn(
+            'text-[12.5px]',
+            save === 'failed' ? 'text-danger-text' : 'text-text-3',
+          )}
+          role="status"
+          data-testid="design-save-state"
+          data-state={save}
+        >
+          {save === 'conflict' ? '' : status}
+        </span>
+        {save === 'failed' ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              refused.current = null;
+              void saveNow();
+            }}
+            data-testid="design-save-again"
+          >
+            {W.tryAgain}
+          </Button>
+        ) : null}
+        <div className="ml-auto flex items-center gap-1">
+          <IconButton
+            label={W.undo}
+            disabled={!state.past.length}
+            onClick={() => step({ type: 'undo' })}
+            testId="design-undo"
+          >
+            <Undo2 className="h-4 w-4" aria-hidden />
+          </IconButton>
+          <IconButton
+            label={W.redo}
+            disabled={!state.future.length}
+            onClick={() => step({ type: 'redo' })}
+            testId="design-redo"
+          >
+            <Redo2 className="h-4 w-4" aria-hidden />
+          </IconButton>
+          <span className="mx-1.5 h-5 w-px bg-border" aria-hidden />
+          <IconButton
+            label={W.zoomOut}
+            onClick={() => stage.current?.setZoom(zoomStep(zoom, 'out'))}
+            testId="design-zoom-out"
+          >
+            <Minus className="h-4 w-4" aria-hidden />
+          </IconButton>
+          <span
+            className="w-11 text-center text-[12.5px] tabular-nums text-text-2"
+            data-testid="design-zoom"
+          >
+            {Math.round(zoom * 100)}%
+          </span>
+          <IconButton
+            label={W.zoomIn}
+            onClick={() => stage.current?.setZoom(zoomStep(zoom, 'in'))}
+            testId="design-zoom-in"
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+          </IconButton>
+          <IconButton
+            label={W.zoomFit}
+            pressed={fit}
+            onClick={() => stage.current?.zoomToFit()}
+            testId="design-zoom-fit"
+          >
+            <Maximize className="h-4 w-4" aria-hidden />
+          </IconButton>
+          <span className="mx-1.5 h-5 w-px bg-border" aria-hidden />
+          <Button
+            size="sm"
+            onClick={() => {
+              setEditingId(null);
+              setDownloading(true);
+            }}
+            data-testid="design-download"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden />
+            {W.download}
+          </Button>
+        </div>
+      </header>
+
+      {save === 'conflict' || (save === 'failed' && refusal) ? (
+        <div
+          className="hidden flex-none items-center justify-between gap-3 border-b border-border bg-danger-soft px-4 py-2 text-[13px] text-danger-text md:flex"
+          role="alert"
+          data-testid="design-save-refusal"
+        >
+          <span>{refusal}</span>
+          {save === 'conflict' ? (
+            <Button variant="secondary" size="sm" onClick={() => window.location.reload()}>
+              {W.reload}
+            </Button>
+          ) : null}
+        </div>
+      ) : design.template ? (
+        <p className="hidden flex-none border-b border-border bg-accent-soft px-4 py-1.5 text-[12.5px] text-accent-text md:block">
+          {DESIGN_WORDS.templates.changing}
+        </p>
+      ) : null}
+
+      <div className="hidden min-h-0 flex-1 md:flex">
+        <Rail
+          workspaceId={workspaceId}
+          open={panel}
+          onOpen={setPanel}
+          kit={kit}
+          layers={first.layers}
+          picked={picked}
+          actions={rail}
+        />
+        <div className="relative min-w-0 flex-1 overflow-hidden bg-card-2">
+          <div
+            ref={holder}
+            tabIndex={0}
+            className="absolute inset-0 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring"
+            role="application"
+            aria-label={W.pageLabel}
+            data-testid="design-page"
+          />
+          {editing && typingStyle ? (
+            <textarea
+              ref={typing}
+              value={typed}
+              aria-label={W.typeHere}
+              placeholder={W.typeHere}
+              spellCheck
+              rows={1}
+              maxLength={DESIGN_LIMITS.text}
+              onChange={(e) => setTyped(e.target.value)}
+              onBlur={doneTyping}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') e.currentTarget.blur();
+              }}
+              className="absolute m-0 origin-top-left resize-none overflow-hidden whitespace-pre-wrap break-words border-0 bg-transparent p-0 outline outline-[1.5px] outline-accent"
+              style={typingStyle}
+              data-testid="design-typing"
+            />
+          ) : null}
+          {lined ? (
+            <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-toast-bg px-3 py-1 text-[12.5px] text-toast-text shadow-2">
+              {lined}
+            </span>
+          ) : null}
+        </div>
+        <PropsPanel
+          layer={picked}
+          background={first.background}
+          brandColor={kit.color}
+          brandFont={brandFont}
+          actions={props}
+        />
+      </div>
+
+      <DownloadDialog
+        open={downloading}
+        onOpenChange={setDownloading}
+        workspaceId={workspaceId}
+        name={name.trim() || savedName.current}
+        size={{ unit: design.unit, width: design.width, height: design.height }}
+        sizeWords={design.size}
+        page={page}
+        doc={doc}
+        canKeep={kit.canChangeKit}
+      />
+    </div>
+  );
+}
+
+function IconButton({
+  label,
+  disabled,
+  pressed,
+  onClick,
+  testId,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  pressed?: boolean;
+  onClick: () => void;
+  testId: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        'flex h-8 w-8 items-center justify-center rounded-control text-text-2 hover:bg-card-2 hover:text-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
+        pressed && 'bg-card-2 text-text',
+      )}
+      data-testid={testId}
+    >
+      {children}
+    </button>
+  );
+}

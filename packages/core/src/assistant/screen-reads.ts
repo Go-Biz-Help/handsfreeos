@@ -187,6 +187,10 @@ export const NOT_FOR_THE_ASSISTANT: Readonly<Record<string, string>> = {
   'form.response_export': 'a spreadsheet download',
   'keyboard.business':
     'the phone keyboard’s copy of the person’s other businesses, which the app keeps for it; the Assistant reads templates, calendars and forms themselves',
+  'design.design.previews':
+    'the small pictures on Design Studio’s Designs page, which say nothing in words; design_list_designs and design_get_design say what a design is',
+  'design.kit.get':
+    'the editor’s copy of the brand kit and the business’s details, which get_settings reads',
   'pm.lease.list': 'an add-on’s, which reaches the Assistant through its own `ai`',
   'platform.view_as.current':
     'which business a staff member is looking at, which this screen shows',

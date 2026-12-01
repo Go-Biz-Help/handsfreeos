@@ -4457,6 +4457,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/design.design.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a design on a blank page: in a ready size (a post, a flyer, a newsletter, a business card and more) or a size of your own, with a name.
+         * @description Risk level 1. Requires design.use. Emits design.design.created.
+         */
+        post: operations["command_design_design_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/design.design.duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a copy of a design, or of a template, beside it: “Copy of” and its name, with the same drawing.
+         * @description Risk level 1. Requires design.use. Emits design.design.copied.
+         */
+        post: operations["command_design_design_duplicate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/design.design.keep_preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep the small picture of a design that the editor drew after a save, for the Designs page. One of a drawing that has changed since is left.
+         * @description Risk level 0. Requires design.use. Emits .
+         */
+        post: operations["command_design_design_keep_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/design.design.remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove a design or a template from Design Studio. Its record is archived, as an add-on’s records are never deleted: an owner or admin can restore it from Search everything, under Archived. Owners and admins.
+         * @description Risk level 2. Requires design.use. Emits .
+         */
+        post: operations["command_design_design_remove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/design.design.rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rename a design or a template.
+         * @description Risk level 1. Requires design.use. Emits .
+         */
+        post: operations["command_design_design_rename"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/design.design.save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a design’s drawing from the editor: its page, and the words, pictures and shapes on it. Carries the revision it was changed from, and is refused when someone saved a newer one since.
+         * @description Risk level 1. Requires design.use. Emits design.design.saved.
+         */
+        post: operations["command_design_design_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/design.template.save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a design as one of the business’s templates: a copy of it goes on Templates, to start new designs from (next month’s newsletter, the next flyer). The design itself stays as it is.
+         * @description Risk level 1. Requires design.use. Emits design.template.saved.
+         */
+        post: operations["command_design_template_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/design.template.use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a new design from one of the business’s templates: a copy of the template goes on Designs, ready to change, named after it unless a name is given. The template stays as it is.
+         * @description Risk level 1. Requires design.use. Emits design.template.used.
+         */
+        post: operations["command_design_template_use"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/document_template.archive": {
         parameters: {
             query?: never;
@@ -21997,6 +22157,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/queries/design.design.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One design or template whole: its name, size, and its drawing (the page, and the words, pictures and shapes on it).
+         * @description Requires design.use.
+         */
+        post: operations["query_design_design_get"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/design.design.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The business’s designs, or its own templates, the last changed first: each one’s name, size, and when and by whom it was last changed.
+         * @description Requires design.use.
+         */
+        post: operations["query_design_design_list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/design.design.previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The small pictures of the designs on screen, each with the revision it shows. A design the editor hasn’t drawn yet has none.
+         * @description Requires design.use.
+         */
+        post: operations["query_design_design_previews"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/design.kit.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What the editor offers from the business’s own settings: its name, phone number, website, address and license number, and its brand kit’s logo, color and font.
+         * @description Requires design.use.
+         */
+        post: operations["query_design_kit_get"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/queries/document_template.get": {
         parameters: {
             query?: never;
@@ -38921,6 +39161,389 @@ export interface operations {
                         businessAddress: string | null;
                         /** Format: uuid */
                         userId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_design_design_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    height?: number;
+                    name?: string;
+                    /**
+                     * @description A ready size: post (1080 × 1350), square, story, wide, email (an email header, 1200 × 600), flyer (8.5 × 11 in), newsletter (8.5 × 11 in), card (business card), postcard, poster or sign (yard sign).
+                     * @enum {string}
+                     */
+                    sizeKey?: "post" | "square" | "story" | "wide" | "email" | "flyer" | "newsletter" | "card" | "postcard" | "poster" | "sign";
+                    /**
+                     * @description For a size of your own, with width and height: in (inches) or px (pixels).
+                     * @enum {string}
+                     */
+                    unit?: "px" | "in";
+                    width?: number;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        designId: string;
+                        name: string;
+                        template: boolean;
+                    };
+                };
+            };
+        };
+    };
+    command_design_design_duplicate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    designId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        designId: string;
+                        name: string;
+                        template: boolean;
+                    };
+                };
+            };
+        };
+    };
+    command_design_design_keep_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    designId: string;
+                    picture: string;
+                    revision: number;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        kept: boolean;
+                    };
+                };
+            };
+        };
+    };
+    command_design_design_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    designId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        designId: string;
+                        name: string;
+                        template: boolean;
+                    };
+                };
+            };
+        };
+    };
+    command_design_design_rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    designId: string;
+                    name: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        designId: string;
+                        name: string;
+                        template: boolean;
+                    };
+                };
+            };
+        };
+    };
+    command_design_design_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    designId: string;
+                    doc: {
+                        pages: {
+                            /**
+                             * @description A color as six hex digits, lower case, like #2d69d8.
+                             * @default #ffffff
+                             */
+                            background?: string;
+                            id: string;
+                            layers: ({
+                                /**
+                                 * @default left
+                                 * @enum {string}
+                                 */
+                                align?: "left" | "center" | "right";
+                                /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                color: string;
+                                font: string;
+                                id: string;
+                                /** @default false */
+                                italic?: boolean;
+                                /** @enum {string} */
+                                kind: "text";
+                                /** @default 1.2 */
+                                lineHeight?: number;
+                                /** @default false */
+                                locked?: boolean;
+                                /** @default 1 */
+                                opacity?: number;
+                                /** @default 0 */
+                                rotation?: number;
+                                size: number;
+                                /** @default 0 */
+                                spacing?: number;
+                                text: string;
+                                /** @default false */
+                                underline?: boolean;
+                                /** @enum {number} */
+                                weight: 400 | 500 | 600 | 700;
+                                width: number;
+                                x: number;
+                                y: number;
+                            } | {
+                                height: number;
+                                id: string;
+                                /** @enum {string} */
+                                kind: "image";
+                                /** @default false */
+                                locked?: boolean;
+                                /** @default 1 */
+                                opacity?: number;
+                                picture: {
+                                    /** @enum {string} */
+                                    from: "pictures";
+                                    height: number;
+                                    path: string;
+                                    width: number;
+                                } | {
+                                    /** @enum {string} */
+                                    from: "logo";
+                                    height: number;
+                                    path: string;
+                                    width: number;
+                                };
+                                /** @default 0 */
+                                radius?: number;
+                                /** @default 0 */
+                                rotation?: number;
+                                width: number;
+                                x: number;
+                                y: number;
+                            } | {
+                                fill: string | null;
+                                height: number;
+                                id: string;
+                                /** @enum {string} */
+                                kind: "shape";
+                                /** @default false */
+                                locked?: boolean;
+                                /** @default 1 */
+                                opacity?: number;
+                                /** @default 0 */
+                                radius?: number;
+                                /** @default 0 */
+                                rotation?: number;
+                                /** @enum {string} */
+                                shape: "rect" | "ellipse" | "line";
+                                /** @default null */
+                                stroke?: string | null;
+                                /** @default 0 */
+                                strokeWidth?: number;
+                                width: number;
+                                x: number;
+                                y: number;
+                            })[];
+                        }[];
+                        /** @enum {number} */
+                        v: 1;
+                    };
+                    revision: number;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        designId: string;
+                        revision: number;
+                        savedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    command_design_template_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    designId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        designId: string;
+                        name: string;
+                        template: boolean;
+                    };
+                };
+            };
+        };
+    };
+    command_design_template_use: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    /** Format: uuid */
+                    templateId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        designId: string;
+                        name: string;
+                        template: boolean;
                     };
                 };
             };
@@ -86092,6 +86715,288 @@ export interface operations {
                         businessAddress: string | null;
                         /** Format: uuid */
                         userId: string;
+                    };
+                };
+            };
+        };
+    };
+    query_design_design_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    designId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        canRemove: boolean;
+                        doc: {
+                            pages: {
+                                /**
+                                 * @description A color as six hex digits, lower case, like #2d69d8.
+                                 * @default #ffffff
+                                 */
+                                background: string;
+                                id: string;
+                                layers: ({
+                                    /**
+                                     * @default left
+                                     * @enum {string}
+                                     */
+                                    align: "left" | "center" | "right";
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    font: string;
+                                    id: string;
+                                    /** @default false */
+                                    italic: boolean;
+                                    /** @enum {string} */
+                                    kind: "text";
+                                    /** @default 1.2 */
+                                    lineHeight: number;
+                                    /** @default false */
+                                    locked: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    size: number;
+                                    /** @default 0 */
+                                    spacing: number;
+                                    text: string;
+                                    /** @default false */
+                                    underline: boolean;
+                                    /** @enum {number} */
+                                    weight: 400 | 500 | 600 | 700;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    height: number;
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "image";
+                                    /** @default false */
+                                    locked: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    picture: {
+                                        /** @enum {string} */
+                                        from: "pictures";
+                                        height: number;
+                                        path: string;
+                                        width: number;
+                                    } | {
+                                        /** @enum {string} */
+                                        from: "logo";
+                                        height: number;
+                                        path: string;
+                                        width: number;
+                                    };
+                                    /** @default 0 */
+                                    radius: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    fill: string | null;
+                                    height: number;
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "shape";
+                                    /** @default false */
+                                    locked: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    radius: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    /** @enum {string} */
+                                    shape: "rect" | "ellipse" | "line";
+                                    /** @default null */
+                                    stroke: string | null;
+                                    /** @default 0 */
+                                    strokeWidth: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                })[];
+                            }[];
+                            /** @enum {number} */
+                            v: 1;
+                        };
+                        editedBy: string | null;
+                        /** @enum {string} */
+                        group: "post" | "print";
+                        height: number;
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        previewRevision: number | null;
+                        revision: number;
+                        size: string;
+                        sizeKey: string | null;
+                        template: boolean;
+                        /** @enum {string} */
+                        unit: "px" | "in";
+                        updatedAt: string;
+                        width: number;
+                    };
+                };
+            };
+        };
+    };
+    query_design_design_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    group?: "post" | "print";
+                    /** @default 48 */
+                    limit?: number;
+                    search?: string;
+                    /**
+                     * @default designs
+                     * @enum {string}
+                     */
+                    show?: "designs" | "templates";
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        canRemove: boolean;
+                        designs: {
+                            editedBy: string | null;
+                            /** @enum {string} */
+                            group: "post" | "print";
+                            height: number;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            previewRevision: number | null;
+                            revision: number;
+                            size: string;
+                            sizeKey: string | null;
+                            template: boolean;
+                            /** @enum {string} */
+                            unit: "px" | "in";
+                            updatedAt: string;
+                            width: number;
+                        }[];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    query_design_design_previews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    designIds: string[];
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        previews: {
+                            /** Format: uuid */
+                            designId: string;
+                            picture: string;
+                            revision: number;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    query_design_kit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        business: {
+                            address: string | null;
+                            license: string | null;
+                            name: string;
+                            phone: string | null;
+                            website: string | null;
+                        };
+                        canChangeKit: boolean;
+                        color: string | null;
+                        font: string | null;
+                        logo: {
+                            height: number;
+                            path: string;
+                            width: number;
+                        } | null;
+                        timeZone: string;
                     };
                 };
             };

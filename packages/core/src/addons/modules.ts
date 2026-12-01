@@ -9,6 +9,7 @@ import { outreachAddonServer } from './outreach/server';
 import { salescoachAddonServer } from './salescoach/server';
 import { socialcontentAddonServer } from './socialcontent/server';
 import { contractorAddonServer } from './contractor/server';
+import { designAddonServer } from './design/server';
 
 export const ADDON_SERVER_MODULES: readonly AddonServerModule[] = [
   realestateAddonServer,
@@ -16,4 +17,5 @@ export const ADDON_SERVER_MODULES: readonly AddonServerModule[] = [
   salescoachAddonServer,
   socialcontentAddonServer,
   contractorAddonServer,
+  designAddonServer,
 ];
