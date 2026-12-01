@@ -362,11 +362,11 @@ describe('the chat itself', () => {
     await render(
       row(
         answer({
-          text: `Turn them off in [Notifications](/app/w/${WS}/settings#x) or [Calendar](/app/w/${WS}/calendar).`,
+          text: `It’s in your [agency area](/app/org/${WS}/templates), and visits are on [Calendar](/app/w/${WS}/calendar).`,
         }),
       ),
     );
-    // Only a page of a business is one to press: the first isn't, so its words show as they are.
+    // Only a page of a business is one to press: the agency area isn't, so its words show as they are.
     expect(screen.getAllByTestId('assistant-app-link')).toHaveLength(1);
     fireEvent.press(screen.getByTestId('assistant-app-link'));
     expect(router.push).toHaveBeenCalledWith(`/app/w/${WS}/calendar`);
