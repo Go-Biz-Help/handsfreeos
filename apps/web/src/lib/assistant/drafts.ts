@@ -1,12 +1,17 @@
 'use client';
 import { useSyncExternalStore } from 'react';
 
-/** A draft the Assistant hands to a conversation's own composer (Edit on a text or email card). */
+/**
+ * A draft handed to a conversation's own composer: the Assistant's (Edit on a text or email card), or what was typed
+ * in the tab that opened the conversation in a new window.
+ */
 export interface ComposerDraft {
   /** New with each hand-off, so the composer starts over with it. */
   readonly id: string;
   readonly text: string;
   readonly subject?: string;
+  /** Text or email, when the box should start on the other one (a draft carried into a new window). */
+  readonly mode?: 'sms' | 'email';
   /** Once the person sends their version. */
   readonly onSent?: () => void;
 }

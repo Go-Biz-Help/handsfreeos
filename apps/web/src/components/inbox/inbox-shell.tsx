@@ -37,6 +37,7 @@ import {
   type TeammateBrief,
 } from '@/lib/ai-team/use-inbox';
 import type { ConversationStatus, ConversationSummary } from '@/lib/api/types';
+import { useConversationFocus } from '@/lib/conversation-focus';
 import { useUnread } from '@/lib/realtime/unread-provider';
 import { cn } from '@/lib/utils';
 import { TeammateBoxes } from './ai-bits';
@@ -122,6 +123,8 @@ export function InboxShell({
   const archivedView = statusParam === 'archived';
   const [search, setSearch] = useState(q);
   const [newOpen, setNewOpen] = useState(false);
+  // The open conversation full screen, or in a window of its own: the list steps aside (lib/conversation-focus.ts).
+  const focus = useConversationFocus();
   // `status` still goes with it: the archived box ignores it server-side, since a thread keeps the status it had.
   const list = useInboxList(workspaceId, {
     box: archivedView ? ('archived' as InboxBoxKey) : box,
@@ -270,6 +273,7 @@ export function InboxShell({
           className={cn(
             'min-h-0 w-full flex-col border-r border-border bg-card md:flex md:w-[340px] md:flex-none',
             selectedId ? 'hidden' : 'flex',
+            focus && 'md:hidden',
           )}
         >
           <div className="flex flex-col gap-3 border-b border-border px-3.5 py-3 md:px-4 md:pb-3 md:pt-[18px]">
