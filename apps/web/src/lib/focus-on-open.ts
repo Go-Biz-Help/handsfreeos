@@ -15,16 +15,21 @@ import { useEffect, type RefObject } from 'react';
  *   Reply): `focusOnOpen` on its first `<Input>` or `<Textarea>`, or `useFocusOnOpen(ref)` for a plain `<input>` or a
  *   part of the page.
  *
- * Phones and tablets are left alone: a cursor in a box pops their keyboard up over the page, unasked. Wrap a part of
- * a popup in `data-no-autofocus` to leave its boxes out (a box far down, a box that opens something else on focus).
+ * Phones and tablets are left alone: a cursor in a box pops their keyboard up over the page, unasked. So is the demo
+ * player, whose Space would type a space instead of playing the next step. Wrap a part of a popup in
+ * `data-no-autofocus` to leave its boxes out (a box far down, a box that opens something else on focus).
  */
 
 /** The kinds of `<input>` you type words into. Dates, colours, ticks and files aren't "click, then type". */
 const TYPED = new Set(['text', 'search', 'email', 'tel', 'url', 'number', 'password']);
 
-/** A mouse or trackpad, so a keyboard. Phones and tablets (a finger) say coarse. */
-export function hasKeyboard(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
+/**
+ * Whether a box may take the cursor by itself: with a mouse or trackpad, so a keyboard (phones and tablets, a finger,
+ * say coarse), and not while the demo player is open, whose Space plays the next step (components/demo).
+ */
+export function mayFocus(): boolean {
+  if (typeof window === 'undefined' || document.documentElement.dataset.demo) return false;
+  return window.matchMedia('(pointer: fine)').matches;
 }
 
 /** A box someone can type into now. */
@@ -89,7 +94,7 @@ export function focusField(el: HTMLElement) {
  * person hasn't moved on. A box that says `autoFocus` has the cursor already, and Radix doesn't ask.
  */
 export function focusMainField(event: Event) {
-  if (!hasKeyboard() || !(event.target instanceof HTMLElement)) return;
+  if (!mayFocus() || !(event.target instanceof HTMLElement)) return;
   const popup = event.target;
   const box = mainField(popup);
   if (box) {
@@ -141,7 +146,7 @@ export function useFocusOnOpen(
   again?: unknown,
 ) {
   useEffect(() => {
-    if (!on || !hasKeyboard()) return;
+    if (!on || !mayFocus()) return;
     const el = ref.current;
     const box = el && (isTypeable(el) ? el : mainField(el));
     if (!box || hidden(box) || !inView(box)) return;
