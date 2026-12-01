@@ -56,7 +56,15 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { toast } from 'sonner';
 import { Callout } from '@/components/crm/chips';
 import { uploadFile } from '@/components/files/upload-zone';
@@ -233,6 +241,22 @@ function textNote(
   );
 }
 
+/**
+ * The mode a composer starts on: the thread's own, or the one a carried draft was written as, when this composer
+ * offers the Text / Email switch and the customer has what that one needs (as the switch itself would ask).
+ */
+function startMode(
+  channel: Mode,
+  wanted: 'sms' | 'email' | undefined,
+  canSwitch: boolean,
+  target: ComposerTarget,
+): Mode {
+  if (!wanted || wanted === channel || !canSwitch) return channel;
+  if (channel !== 'sms' && channel !== 'email') return channel;
+  if (wanted === 'email') return target.email ? 'email' : channel;
+  return target.phoneDisplay ? 'sms' : channel;
+}
+
 /** Why email to this customer can't go out: no address, or the address is stopped (bounced, spam, by hand). */
 function emailNote(
   opts: EmailComposeOptions | null,
@@ -261,6 +285,8 @@ function emailNote(
 export function Composer({
   target,
   variant,
+  roomy = false,
+  typedRef,
   onPending,
   onSettled,
   onDropPending,
@@ -268,9 +294,14 @@ export function Composer({
   onEditPerson,
   initialText,
   initialSubject,
+  initialMode,
 }: {
   target: ComposerTarget;
   variant: 'desktop' | 'phone' | 'sheet';
+  /** The conversation full screen or in a window of its own: the box grows to half the window, and an email's starts taller. */
+  roomy?: boolean;
+  /** Kept up to date with what's typed, so Open in a new window can take it along. */
+  typedRef?: RefObject<{ text: string; subject?: string; mode?: 'sms' | 'email' } | null>;
   onPending?: (p: Omit<PendingText, 'messageId' | 'error'>) => void;
   onSettled?: (clientId: string, result: { messageId?: string }) => void;
   onDropPending?: (clientId: string) => void;
@@ -278,12 +309,16 @@ export function Composer({
   onSent?: (out: { messageId: string; conversationId: string; crossChannel: boolean }) => void;
   /** Opens the customer's edit dialog (the bounced-email note offers it). */
   onEditPerson?: () => void;
-  /** A draft to start from (the Assistant's Edit). */
+  /** A draft to start from (the Assistant's Edit, or what was typed before opening a new window). */
   initialText?: string;
   initialSubject?: string;
+  /** Text or email to start on, when the draft was written as the other one; only where the switch is offered. */
+  initialMode?: 'sms' | 'email';
 }) {
   const channel: Mode = target.channel ?? 'sms';
-  const [mode, setMode] = useState<Mode>(channel);
+  const [mode, setMode] = useState<Mode>(() =>
+    startMode(channel, initialMode, variant === 'desktop', target),
+  );
   const [text, setText] = useState(initialText ?? '');
   const [files, setFiles] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -371,13 +406,24 @@ export function Composer({
     return () => all.forEach((u) => URL.revokeObjectURL(u));
   }, []);
 
-  // The textarea grows with the draft, up to about six lines.
+  // The textarea grows with the draft, up to about six lines; full screen or in its own window, up to half the window.
   useEffect(() => {
     const el = area.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
-  }, [text]);
+    const most = roomy ? Math.max(160, Math.round(window.innerHeight * 0.5)) : 160;
+    el.style.height = `${Math.min(el.scrollHeight, most)}px`;
+  }, [text, roomy, mode]);
+
+  // What's typed, for the conversation's Open in a new window. Only a text or an email: a chat's reply stays put.
+  useEffect(() => {
+    if (!typedRef) return;
+    typedRef.current = {
+      text,
+      ...(subject ? { subject } : {}),
+      ...(mode === 'sms' || mode === 'email' ? { mode } : {}),
+    };
+  }, [typedRef, text, subject, mode]);
 
   const choices: FromChoice[] = opts
     ? [
@@ -1170,7 +1216,7 @@ export function Composer({
         {hidden}
         <textarea
           ref={area}
-          rows={variant === 'sheet' ? 3 : 2}
+          rows={roomy && email ? 8 : variant === 'sheet' ? 3 : 2}
           value={text}
           disabled={off}
           onChange={(e) => setText(e.target.value)}

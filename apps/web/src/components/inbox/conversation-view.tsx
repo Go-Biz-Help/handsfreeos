@@ -42,12 +42,15 @@ import {
   ChevronDown,
   CircleCheck,
   Copy,
+  ExternalLink,
   Inbox,
   Info,
   Link as LinkIcon,
   Loader2,
   Lock,
   Mail,
+  Maximize2,
+  Minimize2,
   MoreHorizontal,
   Phone,
   Share2,
@@ -95,8 +98,16 @@ import type {
   Tag,
   ThreadItem,
 } from '@/lib/api/types';
-import { dropDraft, useComposerDraft } from '@/lib/assistant/drafts';
+import { dropDraft, handDraft, useComposerDraft } from '@/lib/assistant/drafts';
 import { useCalls } from '@/lib/calls/call-provider';
+import {
+  openConversationWindow,
+  setFullScreen,
+  takeCarriedDraft,
+  useConversationFocus,
+  withFocus,
+  type CarriedDraft,
+} from '@/lib/conversation-focus';
 import { formatMoney } from '@/lib/format';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
 import { useMediaQuery } from '@/lib/use-media';
@@ -223,6 +234,19 @@ export function ConversationView({
   const assistantDocked = useAssistant().docked;
   // Edit on an Assistant text or email card for a number that isn't in Contacts lands here.
   const handedDraft = useComposerDraft(c.id);
+  // Full screen in this tab, or alone in a window of its own (lib/conversation-focus.ts): the menu and the list step
+  // aside, emails show wider and the message box grows taller.
+  const focus = useConversationFocus();
+  // What's in the message box now, so Open in a new window can take it along.
+  const typed = useRef<CarriedDraft | null>(null);
+  // Bumped when the draft goes to a new window, so the box here starts empty and the message can't go twice.
+  const [boxRound, setBoxRound] = useState(0);
+  // In that new window: what was typed in the tab that opened it goes into the box, once.
+  useEffect(() => {
+    if (focus !== 'window') return;
+    const carried = takeCarriedDraft(c.id);
+    if (carried) handDraft(c.id, carried);
+  }, [focus, c.id]);
   const t = useThread(workspaceId, c.id, thread, allLanes);
   // A search result's message (`?message=…&at=…`): the thread opens at it and rings it.
   useOpenedMessage(t);
@@ -356,6 +380,23 @@ export function ConversationView({
   const close = () => actions.close(CONVERSATION_DONE.closed(who));
   const tomorrow = snoozeOptions(timezone).find((o) => o.key === 'tomorrow')!;
   const tomorrowTime = zonedClock(tomorrow.until, timezone);
+
+  /** More → Open in a new window: this conversation alone in a window of its own, with what was typed. */
+  function popOut() {
+    const now = typed.current;
+    const draft = now && (now.text.trim() || now.subject?.trim()) ? now : null;
+    const path = `/app/w/${workspaceId}/inbox/${c.id}${withFocus(allLanes ? '?lanes=all' : '', 'window')}`;
+    const got = openConversationWindow(c.id, path, draft);
+    if (got === 'blocked') {
+      toast.error(CONVERSATION_ACTIONS.newWindowBlocked);
+      return;
+    }
+    if (got === 'opened' && draft) {
+      setUsedDraft(null);
+      if (handedDraft) dropDraft(c.id);
+      setBoxRound((n) => n + 1);
+    }
+  }
 
   async function copyCounterpart() {
     const value = email ? c.counterpart : c.counterpartDisplay;
@@ -548,15 +589,18 @@ export function ConversationView({
     </div>
   ) : (
     <Composer
-      key={
+      key={`${
         handedDraft
           ? `${c.id}:${handedDraft.id}`
           : usedDraft
             ? `${c.id}:own:${usedDraft.forMessageId}`
             : c.id
-      }
+      }:${boxRound}`}
       target={target}
       variant={phone ? 'phone' : 'desktop'}
+      roomy={!!focus}
+      typedRef={typed}
+      initialMode={handedDraft?.mode}
       onPending={t.addPending}
       onSettled={t.settlePending}
       onDropPending={t.dropPending}
@@ -720,7 +764,7 @@ export function ConversationView({
                 lanes={data.conversation.lanes}
                 currentId={c.id}
                 all={allLanes}
-                listQuery={listQuery}
+                listQuery={withFocus(listQuery, focus)}
               />
               {chat ? <WebsiteIcon className="h-3 w-3" /> : null}
               {social ? <SocialMark channel={social} className="h-3 w-3" /> : null}
@@ -833,6 +877,25 @@ export function ConversationView({
               {CONVERSATION_ACTIONS.reopen}
             </Button>
           )}
+          {focus === 'window' ? null : (
+            <Button
+              variant="ghost"
+              size="icon"
+              title={focus ? CONVERSATION_ACTIONS.exitFullScreen : CONVERSATION_ACTIONS.fullScreen}
+              aria-label={
+                focus ? CONVERSATION_ACTIONS.exitFullScreen : CONVERSATION_ACTIONS.fullScreen
+              }
+              aria-pressed={!!focus}
+              onClick={() => setFullScreen(!focus)}
+              data-testid="thread-full-screen"
+            >
+              {focus ? (
+                <Minimize2 className="h-[18px] w-[18px]" strokeWidth={1.5} />
+              ) : (
+                <Maximize2 className="h-[18px] w-[18px]" strokeWidth={1.5} />
+              )}
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -856,6 +919,15 @@ export function ConversationView({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="min-w-[220px]">
+              {focus === 'window' ? null : (
+                <>
+                  <DropdownMenuItem onSelect={popOut} data-testid="thread-new-window">
+                    <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    {CONVERSATION_ACTIONS.newWindow}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
               {canCall ? (
                 <DropdownMenuItem
                   onSelect={() => calls.openDialer(callTarget)}
@@ -1008,7 +1080,7 @@ export function ConversationView({
                 lanes={data.conversation.lanes}
                 currentId={c.id}
                 all={allLanes}
-                listQuery={listQuery}
+                listQuery={withFocus(listQuery, focus)}
               />
             ) : (
               <div className="truncate text-xs text-text-3">
@@ -1177,6 +1249,7 @@ export function ConversationView({
               onCancelScheduled={(id) => void cancelHeld(id)}
               tail={tail}
               timeZone={timezone}
+              wide={!!focus}
               aiFeedback={(item) => (
                 <ReplyFeedback
                   workspaceId={workspaceId}

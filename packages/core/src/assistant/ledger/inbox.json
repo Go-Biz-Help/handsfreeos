@@ -108,7 +108,7 @@
     {
       "path": "Inbox → New message → button",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/inbox-shell.tsx:279",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:283",
       "covered": "yes",
       "by": "do_conversation_open"
     },
@@ -150,28 +150,28 @@
     {
       "path": "Inbox → Whose: Mine / Unassigned / All",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/inbox-shell.tsx:292",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:296",
       "covered": "yes",
       "by": "find_conversations box"
     },
     {
       "path": "Inbox → Whose → counts",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/inbox-shell.tsx:292",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:296",
       "covered": "yes",
       "by": "read_inbox_summary"
     },
     {
       "path": "Inbox → Needs a person box",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/inbox-shell.tsx:306",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:310",
       "covered": "yes",
       "by": "find_conversations box needs_person"
     },
     {
       "path": "Inbox → AI is answering box",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/inbox-shell.tsx:306",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:310",
       "covered": "yes",
       "by": "find_conversations box ai"
     },
@@ -199,35 +199,35 @@
     {
       "path": "Inbox → Other mail / Spam → what's in it, Back to Open",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/inbox-shell.tsx:373",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:377",
       "covered": "yes",
       "by": "find_conversations box other, spam; status open"
     },
     {
       "path": "Inbox → Unread only",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/inbox-shell.tsx:317",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:321",
       "covered": "yes",
       "by": "find_conversations unread"
     },
     {
       "path": "Inbox → Search",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/inbox-shell.tsx:353",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:357",
       "covered": "yes",
       "by": "find_conversations query"
     },
     {
       "path": "Inbox → Show menu (phone: Show chip): Open / Snoozed / Closed / Archived",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/inbox-shell.tsx:323",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:327",
       "covered": "yes",
       "by": "find_conversations status, box archived"
     },
     {
       "path": "Inbox → Select → Delete (several)",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/inbox-shell.tsx:336",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:340",
       "covered": "yes",
       "by": "move_to_bin conversation, each"
     },
@@ -241,21 +241,21 @@
     {
       "path": "Inbox → Show more",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/inbox-shell.tsx:447",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:451",
       "covered": "yes",
       "by": "find_conversations cursor"
     },
     {
       "path": "Inbox → empty words",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/inbox-shell.tsx:421",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:425",
       "covered": "yes",
       "by": "find_conversations empty"
     },
     {
       "path": "Inbox → didn't load, Try again",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/inbox-shell.tsx:419",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:423",
       "covered": "yes",
       "by": "tool error text"
     },
@@ -430,7 +430,7 @@
     {
       "path": "Conversation → header → name",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:724",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:768",
       "covered": "yes",
       "by": "get_conversation"
     },
@@ -451,105 +451,126 @@
     {
       "path": "Conversation → All lines view",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:542",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:583",
       "covered": "yes",
       "by": "get_conversation allLines (every lane woven together)"
     },
     {
       "path": "Conversation → channel line (number, address)",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:724",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:768",
       "covered": "yes",
       "by": "get_conversation counterpart, line"
     },
     {
       "path": "Conversation → On Home chip",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:730",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:774",
       "covered": "yes",
       "by": "read_attention_for_record"
     },
     {
       "path": "Conversation → On the site tag",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:732",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:776",
       "covered": "yes",
       "by": "get_conversation visitor.onTheSiteNow"
     },
     {
       "path": "Conversation → Private badge",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:736",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:780",
       "covered": "yes",
       "by": "get_conversation private, find_conversations private"
     },
     {
       "path": "Conversation → Assign menu (people, Nobody)",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:749",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:793",
       "covered": "yes",
       "by": "manage_conversation assign"
     },
     {
       "path": "Conversation → Snooze options",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:804",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:848",
       "covered": "yes",
       "by": "manage_conversation snooze until"
     },
     {
       "path": "Conversation → Close",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:816",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:860",
       "covered": "yes",
       "by": "manage_conversation close"
     },
     {
       "path": "Conversation → Reopen",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:827",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:871",
       "covered": "yes",
       "by": "manage_conversation reopen"
     },
     {
       "path": "Conversation → Customer details",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:837",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:900",
       "covered": "yes",
       "by": "get_customer"
     },
     {
+      "path": "Conversation → Full screen / Exit full screen (the side menu and the list step aside; emails show wider and the message box grows taller)",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:880",
+      "covered": "person",
+      "by": "how big the conversation shows in this person’s own browser; nothing changes, and the Assistant reads and answers it with get_conversation and send_email"
+    },
+    {
+      "path": "Conversation → More → Open in a new window (the conversation alone in a window of its own, taking what was typed)",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:924",
+      "covered": "person",
+      "by": "opens a window in this person’s own browser; nothing changes"
+    },
+    {
+      "path": "Conversation → More → Open in a new window → the browser blocked it (allow pop-ups, then try again)",
+      "kind": "see",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:391",
+      "covered": "person",
+      "by": "browser permission"
+    },
+    {
       "path": "Conversation → More → Call",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:859",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:931",
       "covered": "never",
       "by": "call.start on NEVER list"
     },
     {
       "path": "Conversation → More → Video call",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:869",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:941",
       "covered": "yes",
       "by": "start_video_call"
     },
     {
       "path": "Conversation → More → Open customer",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:878",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:950",
       "covered": "yes",
       "by": "get_customer href"
     },
     {
       "path": "Conversation → More → Share with a teammate",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:882",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:954",
       "covered": "yes",
       "by": "do_conversation_share"
     },
     {
       "path": "Conversation → More → Add as a new person",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:890",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:962",
       "covered": "partly",
       "by": "create_customer + link_customer"
     },
@@ -563,84 +584,84 @@
     {
       "path": "Conversation → More → Hand to the AI",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:905",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:977",
       "covered": "yes",
       "by": "manage_conversation hand_to_ai"
     },
     {
       "path": "Conversation → More → Mark unread",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:912",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:984",
       "covered": "yes",
       "by": "manage_conversation mark_unread"
     },
     {
       "path": "Conversation → More → Close every line",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:923",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:995",
       "covered": "yes",
       "by": "do_conversation_close_all"
     },
     {
       "path": "Conversation → More → Copy phone / email",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:930",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1002",
       "covered": "yes",
       "by": "get_customer phone, email"
     },
     {
       "path": "Conversation → More → Move to Inbox / Other / Spam, Not spam",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:941",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1013",
       "covered": "yes",
       "by": "do_conversation_move folder"
     },
     {
       "path": "Conversation → More → Always put their mail there",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:941",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1013",
       "covered": "yes",
       "by": "do_conversation_move remember"
     },
     {
       "path": "Conversation → More → Archive",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:965",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1037",
       "covered": "yes",
       "by": "archive_or_restore"
     },
     {
       "path": "Conversation → More → Bring it back",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:956",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1028",
       "covered": "yes",
       "by": "archive_or_restore"
     },
     {
       "path": "Conversation → More → Delete (to the bin) + dialog",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:975",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1047",
       "covered": "yes",
       "by": "move_to_bin conversation"
     },
     {
       "path": "Conversation → details sheet (name, since, lead)",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:1221",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1294",
       "covered": "yes",
       "by": "get_customer added, badge, openLeads"
     },
     {
       "path": "Conversation → details sheet → assign / snooze / close",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:1301",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1374",
       "covered": "yes",
       "by": "manage_conversation"
     },
     {
       "path": "Conversation → Assign sheet",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:1377",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1450",
       "covered": "yes",
       "by": "manage_conversation assign"
     },
@@ -682,21 +703,21 @@
     {
       "path": "Conversation → not-a-customer / add-person banners",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:1079",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1151",
       "covered": "yes",
       "by": "get_conversation personId null; find_conversations looksLike; create_customer, link_customer"
     },
     {
       "path": "Conversation → known sender link",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:441",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:482",
       "covered": "yes",
       "by": "find_conversations looksLike"
     },
     {
       "path": "Conversation → shared-with-you banner",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:1059",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1131",
       "covered": "partly",
       "by": "assignee only, share not read back"
     },
@@ -766,126 +787,126 @@
     {
       "path": "Conversation → snoozed banner",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:1112",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1184",
       "covered": "yes",
       "by": "snoozedUntil; reopen"
     },
     {
       "path": "Conversation → closed banner",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:1127",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1199",
       "covered": "yes",
       "by": "status; reopen"
     },
     {
       "path": "Conversation → quiet hours strip",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:1138",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1210",
       "covered": "yes",
       "by": "send_text quiet hours refusal"
     },
     {
       "path": "Conversation → no texting number notice",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:1144",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1216",
       "covered": "yes",
       "by": "get_settings texting, manage_phone_number"
     },
     {
       "path": "Thread → Show earlier",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/message-log.tsx:112",
+      "file": "apps/web/src/components/inbox/message-log.tsx:115",
       "covered": "yes",
       "by": "get_conversation before"
     },
     {
       "path": "Thread → empty",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/message-log.tsx:117",
+      "file": "apps/web/src/components/inbox/message-log.tsx:120",
       "covered": "yes",
       "by": "get_conversation"
     },
     {
       "path": "Thread → customer and business messages",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/message-log.tsx:200",
+      "file": "apps/web/src/components/inbox/message-log.tsx:207",
       "covered": "yes",
       "by": "get_conversation at, from, text"
     },
     {
       "path": "Thread → which line it came on (all lines)",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/message-log.tsx:200",
+      "file": "apps/web/src/components/inbox/message-log.tsx:207",
       "covered": "yes",
       "by": "get_conversation allLines: each message says its line"
     },
     {
       "path": "Thread → team notes",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/message-log.tsx:236",
+      "file": "apps/web/src/components/inbox/message-log.tsx:244",
       "covered": "yes",
       "by": "read_timeline_list"
     },
     {
       "path": "Thread → sending bubble",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/message-log.tsx:157",
+      "file": "apps/web/src/components/inbox/message-log.tsx:162",
       "covered": "partly",
       "by": "outbound status"
     },
     {
       "path": "Thread → AI-written label",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/message-log.tsx:442",
+      "file": "apps/web/src/components/inbox/message-log.tsx:450",
       "covered": "yes",
       "by": "get_conversation from (AI teammate), approvedBy"
     },
     {
       "path": "Thread → delivery status",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/message-log.tsx:455",
+      "file": "apps/web/src/components/inbox/message-log.tsx:463",
       "covered": "yes",
       "by": "get_conversation status"
     },
     {
       "path": "Thread → transport tag (SMS, RCS, iMessage)",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/message-log.tsx:454",
+      "file": "apps/web/src/components/inbox/message-log.tsx:462",
       "covered": "yes",
       "by": "get_conversation went"
     },
     {
       "path": "Thread → failure help",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/message-log.tsx:482",
+      "file": "apps/web/src/components/inbox/message-log.tsx:490",
       "covered": "yes",
       "by": "unsent_messages why"
     },
     {
       "path": "Thread → Retry a failed message",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/message-log.tsx:466",
+      "file": "apps/web/src/components/inbox/message-log.tsx:474",
       "covered": "yes",
       "by": "manage_conversation send_again"
     },
     {
       "path": "Thread → held message line",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/message-log.tsx:281",
+      "file": "apps/web/src/components/inbox/message-log.tsx:289",
       "covered": "yes",
       "by": "unsent_messages"
     },
     {
       "path": "Thread → held → Cancel",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/message-log.tsx:287",
+      "file": "apps/web/src/components/inbox/message-log.tsx:295",
       "covered": "yes",
       "by": "manage_conversation cancel_held_text"
     },
     {
       "path": "Thread → photos and videos",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/message-log.tsx:266",
+      "file": "apps/web/src/components/inbox/message-log.tsx:274",
       "covered": "partly",
       "by": "get_conversation files (names and kinds; the pictures themselves aren’t read)"
     },
@@ -913,28 +934,28 @@
     {
       "path": "Thread → reply-to quote",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/message-log.tsx:343",
+      "file": "apps/web/src/components/inbox/message-log.tsx:351",
       "covered": "yes",
       "by": "get_conversation answers"
     },
     {
       "path": "Thread → edited mark",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/message-log.tsx:475",
+      "file": "apps/web/src/components/inbox/message-log.tsx:483",
       "covered": "yes",
       "by": "get_conversation editedAt"
     },
     {
       "path": "Thread → came by video link",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/message-log.tsx:372",
+      "file": "apps/web/src/components/inbox/message-log.tsx:380",
       "covered": "yes",
       "by": "get_conversation files cameBy"
     },
     {
       "path": "Thread → STOP / START keyword line",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/message-log.tsx:488",
+      "file": "apps/web/src/components/inbox/message-log.tsx:496",
       "covered": "partly",
       "by": "send_text opt-out refusal"
     },
@@ -1025,14 +1046,14 @@
     {
       "path": "Thread → email → subject and body",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/mail-card.tsx:74",
+      "file": "apps/web/src/components/inbox/mail-card.tsx:81",
       "covered": "yes",
       "by": "get_conversation subject, text"
     },
     {
       "path": "Thread → email → from / to line",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/mail-card.tsx:77",
+      "file": "apps/web/src/components/inbox/mail-card.tsx:84",
       "covered": "yes",
       "by": "get_conversation fromAddress, toAddresses, cc, through"
     },
@@ -1046,14 +1067,14 @@
     {
       "path": "Thread → email → attachments",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/mail-card.tsx:106",
+      "file": "apps/web/src/components/inbox/mail-card.tsx:113",
       "covered": "yes",
       "by": "get_conversation files"
     },
     {
       "path": "Thread → email → status, Retry",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/mail-card.tsx:132",
+      "file": "apps/web/src/components/inbox/mail-card.tsx:139",
       "covered": "yes",
       "by": "unsent_messages, send_again"
     },
@@ -1165,7 +1186,7 @@
     {
       "path": "Draft card → expired / dropped notes",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:683",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:727",
       "covered": "yes",
       "by": "get_conversation aiTeammateDraft expired, dropped, rejected"
     },
@@ -1193,7 +1214,7 @@
     {
       "path": "Thread → your own mail → Ava’s draft is in your message box",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/conversation-view.tsx:626",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:670",
       "covered": "person",
       "by": "the message box on this screen; the Assistant sends with send_email"
     },
@@ -1228,119 +1249,119 @@
     {
       "path": "Composer → Text / Email switch",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:916",
+      "file": "apps/web/src/components/inbox/composer.tsx:962",
       "covered": "yes",
       "by": "send_text or send_email"
     },
     {
       "path": "Composer → Send as (texting number)",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:1043",
+      "file": "apps/web/src/components/inbox/composer.tsx:1089",
       "covered": "yes",
       "by": "send_text from line"
     },
     {
       "path": "Composer → text from another line",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:1063",
+      "file": "apps/web/src/components/inbox/composer.tsx:1109",
       "covered": "yes",
       "by": "send_text"
     },
     {
       "path": "Composer → email From picker",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:970",
+      "file": "apps/web/src/components/inbox/composer.tsx:1016",
       "covered": "yes",
       "by": "send_email from"
     },
     {
       "path": "Composer → To",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:1084",
+      "file": "apps/web/src/components/inbox/composer.tsx:1130",
       "covered": "yes",
       "by": "send_email to customer"
     },
     {
       "path": "Composer → Add cc, cc field",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:1092",
+      "file": "apps/web/src/components/inbox/composer.tsx:1138",
       "covered": "yes",
       "by": "send_email cc"
     },
     {
       "path": "Composer → Subject",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:991",
+      "file": "apps/web/src/components/inbox/composer.tsx:1037",
       "covered": "yes",
       "by": "send_email subject"
     },
     {
       "path": "Composer → message and Send",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:924",
+      "file": "apps/web/src/components/inbox/composer.tsx:970",
       "covered": "yes",
       "by": "send_text, send_email"
     },
     {
       "path": "Composer → reply in website chat",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:916",
+      "file": "apps/web/src/components/inbox/composer.tsx:962",
       "covered": "yes",
       "by": "reply_in_conversation"
     },
     {
       "path": "Composer → reply in customer portal",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:916",
+      "file": "apps/web/src/components/inbox/composer.tsx:962",
       "covered": "yes",
       "by": "reply_in_conversation"
     },
     {
       "path": "Composer → reply on Messenger / Instagram",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:1026",
+      "file": "apps/web/src/components/inbox/composer.tsx:1072",
       "covered": "yes",
       "by": "reply_in_conversation"
     },
     {
       "path": "Composer → social reply window and counter",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/composer.tsx:1234",
+      "file": "apps/web/src/components/inbox/composer.tsx:1280",
       "covered": "yes",
       "by": "get_conversation social canReplyNow, replyBy; reply_in_conversation card"
     },
     {
       "path": "Composer → can't text / can't email notes",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/composer.tsx:1069",
+      "file": "apps/web/src/components/inbox/composer.tsx:1115",
       "covered": "yes",
       "by": "send refusals"
     },
     {
       "path": "Composer → handover note",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/composer.tsx:772",
+      "file": "apps/web/src/components/inbox/composer.tsx:818",
       "covered": "yes",
       "by": "get_conversation handoff.note"
     },
     {
       "path": "Composer → Sales Coach suggestions",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/composer.tsx:800",
+      "file": "apps/web/src/components/inbox/composer.tsx:846",
       "covered": "yes",
       "by": "salescoach_suggestions"
     },
     {
       "path": "Composer → Note",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:851",
+      "file": "apps/web/src/components/inbox/composer.tsx:897",
       "covered": "yes",
       "by": "add_note"
     },
     {
       "path": "Composer → Attach file or photo (web, phone camera, library)",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:882",
+      "file": "apps/web/src/components/inbox/composer.tsx:928",
       "covered": "never",
       "by": "file.begin_upload on NEVER list"
     },
@@ -1361,7 +1382,7 @@
     {
       "path": "Composer → Ask for a video",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:903",
+      "file": "apps/web/src/components/inbox/composer.tsx:949",
       "covered": "yes",
       "by": "do_video_link_create: the whole link shows on its card once, after Confirm (texting it in the same step is inbox-3)"
     },
@@ -1382,21 +1403,21 @@
     {
       "path": "Composer → segment counter",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/composer.tsx:1241",
+      "file": "apps/web/src/components/inbox/composer.tsx:1287",
       "covered": "yes",
       "by": "send_text card Length, result length"
     },
     {
       "path": "Composer → quiet hours → Send now / Keep",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:1272",
+      "file": "apps/web/src/components/inbox/composer.tsx:1318",
       "covered": "yes",
       "by": "send_text acknowledgeQuietHours"
     },
     {
       "path": "Composer → quiet hours → Send later",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:942",
+      "file": "apps/web/src/components/inbox/composer.tsx:988",
       "covered": "yes",
       "by": "send_text whenQuiet send_later"
     },
@@ -2075,14 +2096,14 @@
     {
       "path": "Composer → email Signature button (leave it off this one, or put it on): the From address's team signature, or theirs on their own address",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/composer.tsx:1260",
+      "file": "apps/web/src/components/inbox/composer.tsx:1306",
       "covered": "yes",
       "by": "send_email signature (the card says the team’s or theirs)"
     },
     {
       "path": "Thread → a sent email → the signature it went with",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/mail-card.tsx:106",
+      "file": "apps/web/src/components/inbox/mail-card.tsx:113",
       "covered": "yes",
       "by": "read_conversation_thread items signature"
     },
