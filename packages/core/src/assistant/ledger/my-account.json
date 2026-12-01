@@ -2745,7 +2745,7 @@
       "gap": "The Assistant could only name the way (“Settings → Account”), never link it. Answers draw `[words](/app/w/…)` as a link that opens the page in the web app, but the instructions allowed only links starting https://, where_is and get_settings gave no link, and the phone showed an in-app link’s words only. So every “path only” and “path, not a link” item was as far as it could go.",
       "fix": "Fixed: where_is gives each place with a screen of its own its link in this business (core screenLink: none for one thing of many or a page outside the business’s own), and get_settings and settings_help give their area’s. The instructions say to write a screen’s name as a link to it, exactly as a tool gave it. The phone’s answers open such a link on the phone’s own screen for it (the route map), or the web for desk work. Tests: packages/core/test/where-is.test.ts, apps/worker/test/assistant-prompt.test.ts and the phone’s assistant-screens.test.tsx.",
       "status": "fixed",
-      "pr": null
+      "pr": 843
     }
   ]
 }
