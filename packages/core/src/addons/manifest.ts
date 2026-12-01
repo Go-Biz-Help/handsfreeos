@@ -190,6 +190,9 @@ export const ADDON_SLOTS = [
   'main_offer.panels',
   // An estimate's page in Money: what the add-on that built it knows (Contractor Operations: its builder and margin).
   'estimate.panels',
+  // A campaign's email, while it's written: what an add-on can fill it with (Design Studio: a design made into
+  // blocks). It may fill the email's blocks; the person still saves them.
+  'campaign.email',
 ] as const;
 export type AddonSlotName = (typeof ADDON_SLOTS)[number];
 

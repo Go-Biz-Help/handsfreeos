@@ -8,11 +8,13 @@
     "apps/web/src/addons/design/designs-home.tsx": "23f3e8c3a563",
     "apps/web/src/addons/design/editor/color.tsx": "f884f15b1ac8",
     "apps/web/src/addons/design/editor/download-dialog.tsx": "31afafc8faa0",
-    "apps/web/src/addons/design/editor/editor.tsx": "f1e160d2e993",
+    "apps/web/src/addons/design/editor/editor.tsx": "b17ae46b1646",
     "apps/web/src/addons/design/editor/open.tsx": "177cc1395b84",
     "apps/web/src/addons/design/editor/props.tsx": "1188c0ba8fbf",
     "apps/web/src/addons/design/editor/rail.tsx": "d06a7dfe724d",
-    "apps/web/src/addons/design/editor/stage.ts": "b3f94a450b3d",
+    "apps/web/src/addons/design/editor/stage.ts": "da085b03c211",
+    "apps/web/src/addons/design/email/campaign-email-slot.tsx": "3b611b59e9d1",
+    "apps/web/src/addons/design/email/make-email-dialog.tsx": "acf57500257c",
     "apps/web/src/addons/design/new-design-dialog.tsx": "87fd2a5b9984",
     "apps/web/src/app/app/w/[workspaceId]/a/design/[designId]/page.tsx": "f00f175ee912",
     "apps/web/src/app/app/w/[workspaceId]/a/design/page.tsx": "7602269868d3",
@@ -344,7 +346,7 @@
     {
       "path": "Editor → Download (opens the Download box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:733",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:748",
       "covered": "person",
       "by": "a file drawn in the person’s browser and saved to their computer; the Assistant says where the button is"
     },
@@ -620,6 +622,90 @@
       "file": "apps/web/src/addons/design/editor/download-dialog.tsx:158",
       "covered": "yes",
       "by": "the editor place says both, and why an email of only a picture often lands in spam"
+    },
+    {
+      "path": "Editor → Make it an email (opens the Make it an email box)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:737",
+      "covered": "no",
+      "by": "no tool yet: a design becomes an email only in the person’s browser, which measures its words and draws the parts that become pictures (gap design-3). The Assistant can read a design’s words (design_get_design) and write an email in blocks itself (edit_campaign change_email)"
+    },
+    {
+      "path": "Make it an email → what comes out: rows, words over a photo stay part of the photo, fonts in Gmail and Outlook",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/email/make-email-dialog.tsx:157",
+      "covered": "yes",
+      "by": "the Design Studio places say how a design comes out as an email"
+    },
+    {
+      "path": "Make it an email → why it can’t: nothing stays as words, parts become pictures and they can’t add to Your pictures, or they don’t manage campaigns",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/email/make-email-dialog.tsx:181",
+      "covered": "yes",
+      "by": "the Design Studio places say each, and who can"
+    },
+    {
+      "path": "Make it an email → Put it in: each email campaign still being written, and that it takes the place of what the email says (the subject stays)",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/email/make-email-dialog.tsx:189",
+      "covered": "yes",
+      "by": "list_campaigns, get_campaign"
+    },
+    {
+      "path": "Make it an email → no email campaign being written: Go to Campaigns",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/email/make-email-dialog.tsx:212",
+      "covered": "yes",
+      "by": "list_campaigns; the place says to start one in Campaigns"
+    },
+    {
+      "path": "Make it an email → Where each button goes: a web address, tel: or mailto: for each button found, guessed from its words and the website",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/email/make-email-dialog.tsx:224",
+      "covered": "no",
+      "by": "part of Make the email (gap design-3); edit_campaign change_email sets a button’s address in an email already in blocks"
+    },
+    {
+      "path": "Make it an email → how many parts become pictures, kept in Your pictures",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/email/make-email-dialog.tsx:246",
+      "covered": "no",
+      "by": "worked out in the person’s browser (gap design-3)"
+    },
+    {
+      "path": "Make it an email → Make the email (reading, drawing each picture, putting it in the email; “It’s in the email for <campaign>.”)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/email/make-email-dialog.tsx:256",
+      "covered": "no",
+      "by": "no tool yet (gap design-3)"
+    },
+    {
+      "path": "Make it an email → Open the campaign",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/email/make-email-dialog.tsx:166",
+      "covered": "yes",
+      "by": "get_campaign, and the campaign’s link"
+    },
+    {
+      "path": "A campaign’s email → Use a design (opens the list of designs)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/email/campaign-email-slot.tsx:93",
+      "covered": "partly",
+      "by": "list_designs; the design becomes blocks only in the person’s browser (gap design-3)"
+    },
+    {
+      "path": "A campaign’s email → Use a design → each design, its name and size; “There are no designs yet”",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/email/campaign-email-slot.tsx:115",
+      "covered": "yes",
+      "by": "design_list_designs"
+    },
+    {
+      "path": "A campaign’s email → Use a design → why a design can’t be used (no words left, or they can’t add to Your pictures)",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/email/campaign-email-slot.tsx:105",
+      "covered": "yes",
+      "by": "the Design Studio places say both"
     }
   ],
   "gaps": [
@@ -640,6 +726,16 @@
       "where": "Design Studio → a design → Download → Save to Your pictures",
       "gap": "A design becomes a picture only in the person’s browser, which draws it and uploads it to Your pictures. The Assistant has no way to turn a design into a picture.",
       "fix": "Part 3 of the plan draws files in the worker (PDF, see-through PNG). With that, a command can keep a design in Your pictures and the Assistant can run it.",
+      "status": "open",
+      "pr": null
+    },
+    {
+      "id": "design-3",
+      "severity": "low",
+      "kind": "do",
+      "where": "Design Studio → a design → Make it an email; and a campaign’s email → Use a design",
+      "gap": "A design becomes a campaign email only in the person’s browser: it measures each box of words and draws the parts that can’t be words or buttons, then keeps them in Your pictures. The Assistant can read a design’s words and write an email in blocks itself, but it can’t make a design into one.",
+      "fix": "Part 3 of the plan draws files in the worker. With that, a command can make a design into an email’s blocks (core’s emailFromDesign already decides what each part becomes) and the Assistant can run it on a Confirm card.",
       "status": "open",
       "pr": null
     }

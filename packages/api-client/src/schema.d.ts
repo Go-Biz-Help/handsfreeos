@@ -2507,7 +2507,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Change the one email an email campaign sends (its subject and words, or its blocks: words, pictures, buttons, lines and spaces, each lined up left, centre or right), before it’s approved. {first_name} becomes each person’s first name.
+         * Change the one email an email campaign sends (its subject and words, or its blocks: words, pictures, buttons, lines, spaces and columns, each lined up left, centre or right, with words’ size, boldness, colour and font, a button’s colour, and a band of colour behind any block), before it’s approved. {first_name} becomes each person’s first name.
          * @description Risk level 1. Requires workflows.manage. Emits campaign.email_edited.
          */
         post: operations["command_campaign_update_email"];
@@ -35147,9 +35147,15 @@ export interface operations {
                          * @enum {string}
                          */
                         align?: "left" | "center" | "right";
+                        background?: string | null;
+                        bold?: boolean;
+                        color?: string | null;
+                        font?: string | null;
                         id: string;
+                        italic?: boolean;
                         /** @enum {string} */
                         kind: "words";
+                        size?: number;
                         text: string;
                     } | {
                         /**
@@ -35157,6 +35163,8 @@ export interface operations {
                          * @enum {string}
                          */
                         align?: "left" | "center" | "right";
+                        alt?: string;
+                        background?: string | null;
                         id: string;
                         /** @enum {string} */
                         kind: "picture";
@@ -35172,6 +35180,7 @@ export interface operations {
                          * @enum {string}
                          */
                         size?: "small" | "medium" | "large" | "full";
+                        width?: number;
                         /** @default  */
                         words?: string;
                     } | {
@@ -35180,16 +35189,24 @@ export interface operations {
                          * @enum {string}
                          */
                         align?: "left" | "center" | "right";
+                        background?: string | null;
+                        color?: string | null;
                         id: string;
                         /** @enum {string} */
                         kind: "button";
                         label: string;
+                        /** @enum {string} */
+                        look?: "filled" | "outline";
                         url: string;
                     } | {
+                        background?: string | null;
+                        color?: string | null;
                         id: string;
                         /** @enum {string} */
                         kind: "line";
                     } | {
+                        background?: string | null;
+                        height?: number;
                         id: string;
                         /** @enum {string} */
                         kind: "space";
@@ -35198,6 +35215,78 @@ export interface operations {
                          * @enum {string}
                          */
                         size?: "small" | "medium" | "large";
+                    } | {
+                        background?: string | null;
+                        cells: {
+                            blocks: ({
+                                /**
+                                 * @default left
+                                 * @enum {string}
+                                 */
+                                align?: "left" | "center" | "right";
+                                bold?: boolean;
+                                color?: string | null;
+                                font?: string | null;
+                                id: string;
+                                italic?: boolean;
+                                /** @enum {string} */
+                                kind: "words";
+                                size?: number;
+                                text: string;
+                            } | {
+                                /**
+                                 * @default center
+                                 * @enum {string}
+                                 */
+                                align?: "left" | "center" | "right";
+                                alt?: string;
+                                id: string;
+                                /** @enum {string} */
+                                kind: "picture";
+                                /** @default  */
+                                link?: string | "";
+                                picture: {
+                                    height: number;
+                                    path: string;
+                                    width: number;
+                                };
+                                /**
+                                 * @default full
+                                 * @enum {string}
+                                 */
+                                size?: "small" | "medium" | "large" | "full";
+                                width?: number;
+                                /** @default  */
+                                words?: string;
+                            } | {
+                                /**
+                                 * @default left
+                                 * @enum {string}
+                                 */
+                                align?: "left" | "center" | "right";
+                                color?: string | null;
+                                id: string;
+                                /** @enum {string} */
+                                kind: "button";
+                                label: string;
+                                /** @enum {string} */
+                                look?: "filled" | "outline";
+                                url: string;
+                            } | {
+                                height?: number;
+                                id: string;
+                                /** @enum {string} */
+                                kind: "space";
+                                /**
+                                 * @default medium
+                                 * @enum {string}
+                                 */
+                                size?: "small" | "medium" | "large";
+                            })[];
+                        }[];
+                        id: string;
+                        /** @enum {string} */
+                        kind: "columns";
                     })[] | null;
                     body?: string;
                     /** Format: uuid */
@@ -83586,9 +83675,15 @@ export interface operations {
                                      * @enum {string}
                                      */
                                     align: "left" | "center" | "right";
+                                    background?: string | null;
+                                    bold?: boolean;
+                                    color?: string | null;
+                                    font?: string | null;
                                     id: string;
+                                    italic?: boolean;
                                     /** @enum {string} */
                                     kind: "words";
+                                    size?: number;
                                     text: string;
                                 } | {
                                     /**
@@ -83596,6 +83691,8 @@ export interface operations {
                                      * @enum {string}
                                      */
                                     align: "left" | "center" | "right";
+                                    alt?: string;
+                                    background?: string | null;
                                     id: string;
                                     /** @enum {string} */
                                     kind: "picture";
@@ -83611,6 +83708,7 @@ export interface operations {
                                      * @enum {string}
                                      */
                                     size: "small" | "medium" | "large" | "full";
+                                    width?: number;
                                     /** @default  */
                                     words: string;
                                 } | {
@@ -83619,16 +83717,24 @@ export interface operations {
                                      * @enum {string}
                                      */
                                     align: "left" | "center" | "right";
+                                    background?: string | null;
+                                    color?: string | null;
                                     id: string;
                                     /** @enum {string} */
                                     kind: "button";
                                     label: string;
+                                    /** @enum {string} */
+                                    look?: "filled" | "outline";
                                     url: string;
                                 } | {
+                                    background?: string | null;
+                                    color?: string | null;
                                     id: string;
                                     /** @enum {string} */
                                     kind: "line";
                                 } | {
+                                    background?: string | null;
+                                    height?: number;
                                     id: string;
                                     /** @enum {string} */
                                     kind: "space";
@@ -83637,6 +83743,78 @@ export interface operations {
                                      * @enum {string}
                                      */
                                     size: "small" | "medium" | "large";
+                                } | {
+                                    background?: string | null;
+                                    cells: {
+                                        blocks: ({
+                                            /**
+                                             * @default left
+                                             * @enum {string}
+                                             */
+                                            align: "left" | "center" | "right";
+                                            bold?: boolean;
+                                            color?: string | null;
+                                            font?: string | null;
+                                            id: string;
+                                            italic?: boolean;
+                                            /** @enum {string} */
+                                            kind: "words";
+                                            size?: number;
+                                            text: string;
+                                        } | {
+                                            /**
+                                             * @default center
+                                             * @enum {string}
+                                             */
+                                            align: "left" | "center" | "right";
+                                            alt?: string;
+                                            id: string;
+                                            /** @enum {string} */
+                                            kind: "picture";
+                                            /** @default  */
+                                            link: string | "";
+                                            picture: {
+                                                height: number;
+                                                path: string;
+                                                width: number;
+                                            };
+                                            /**
+                                             * @default full
+                                             * @enum {string}
+                                             */
+                                            size: "small" | "medium" | "large" | "full";
+                                            width?: number;
+                                            /** @default  */
+                                            words: string;
+                                        } | {
+                                            /**
+                                             * @default left
+                                             * @enum {string}
+                                             */
+                                            align: "left" | "center" | "right";
+                                            color?: string | null;
+                                            id: string;
+                                            /** @enum {string} */
+                                            kind: "button";
+                                            label: string;
+                                            /** @enum {string} */
+                                            look?: "filled" | "outline";
+                                            url: string;
+                                        } | {
+                                            height?: number;
+                                            id: string;
+                                            /** @enum {string} */
+                                            kind: "space";
+                                            /**
+                                             * @default medium
+                                             * @enum {string}
+                                             */
+                                            size: "small" | "medium" | "large";
+                                        })[];
+                                    }[];
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "columns";
                                 })[] | null;
                                 body: string | null;
                                 edited: boolean;

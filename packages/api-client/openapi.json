@@ -42949,7 +42949,7 @@
     "/v1/commands/campaign.update_email": {
       "post": {
         "operationId": "command_campaign_update_email",
-        "summary": "Change the one email an email campaign sends (its subject and words, or its blocks: words, pictures, buttons, lines and spaces, each lined up left, centre or right), before it’s approved. {first_name} becomes each person’s first name.",
+        "summary": "Change the one email an email campaign sends (its subject and words, or its blocks: words, pictures, buttons, lines, spaces and columns, each lined up left, centre or right, with words’ size, boldness, colour and font, a button’s colour, and a band of colour behind any block), before it’s approved. {first_name} becomes each person’s first name.",
         "tags": [
           "commands"
         ],
@@ -43016,6 +43016,45 @@
                                     "center",
                                     "right"
                                   ]
+                                },
+                                "size": {
+                                  "type": "integer",
+                                  "minimum": 10,
+                                  "maximum": 64
+                                },
+                                "bold": {
+                                  "type": "boolean"
+                                },
+                                "italic": {
+                                  "type": "boolean"
+                                },
+                                "color": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-f]{6}$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "font": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "background": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-f]{6}$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 }
                               },
                               "required": [
@@ -43072,6 +43111,11 @@
                                     "full"
                                   ]
                                 },
+                                "width": {
+                                  "type": "integer",
+                                  "minimum": 16,
+                                  "maximum": 600
+                                },
                                 "align": {
                                   "default": "center",
                                   "type": "string",
@@ -43083,6 +43127,10 @@
                                 },
                                 "words": {
                                   "default": "",
+                                  "type": "string",
+                                  "maxLength": 200
+                                },
+                                "alt": {
                                   "type": "string",
                                   "maxLength": 200
                                 },
@@ -43099,6 +43147,17 @@
                                       "enum": [
                                         ""
                                       ]
+                                    }
+                                  ]
+                                },
+                                "background": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-f]{6}$"
+                                    },
+                                    {
+                                      "type": "null"
                                     }
                                   ]
                                 }
@@ -43141,6 +43200,35 @@
                                     "center",
                                     "right"
                                   ]
+                                },
+                                "color": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-f]{6}$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "look": {
+                                  "type": "string",
+                                  "enum": [
+                                    "filled",
+                                    "outline"
+                                  ]
+                                },
+                                "background": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-f]{6}$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 }
                               },
                               "required": [
@@ -43162,6 +43250,28 @@
                                   "type": "string",
                                   "enum": [
                                     "line"
+                                  ]
+                                },
+                                "color": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-f]{6}$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "background": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-f]{6}$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
                                   ]
                                 }
                               },
@@ -43192,11 +43302,331 @@
                                     "medium",
                                     "large"
                                   ]
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "minimum": 4,
+                                  "maximum": 160
+                                },
+                                "background": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-f]{6}$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 }
                               },
                               "required": [
                                 "id",
                                 "kind"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "columns"
+                                  ]
+                                },
+                                "cells": {
+                                  "minItems": 2,
+                                  "maxItems": 3,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "blocks": {
+                                        "minItems": 1,
+                                        "maxItems": 8,
+                                        "type": "array",
+                                        "items": {
+                                          "oneOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 40
+                                                },
+                                                "kind": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "words"
+                                                  ]
+                                                },
+                                                "text": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 4000
+                                                },
+                                                "align": {
+                                                  "default": "left",
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "left",
+                                                    "center",
+                                                    "right"
+                                                  ]
+                                                },
+                                                "size": {
+                                                  "type": "integer",
+                                                  "minimum": 10,
+                                                  "maximum": 64
+                                                },
+                                                "bold": {
+                                                  "type": "boolean"
+                                                },
+                                                "italic": {
+                                                  "type": "boolean"
+                                                },
+                                                "color": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "string",
+                                                      "pattern": "^#[0-9a-f]{6}$"
+                                                    },
+                                                    {
+                                                      "type": "null"
+                                                    }
+                                                  ]
+                                                },
+                                                "font": {
+                                                  "type": [
+                                                    "string",
+                                                    "null"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "kind",
+                                                "text"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 40
+                                                },
+                                                "kind": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "picture"
+                                                  ]
+                                                },
+                                                "picture": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "path": {
+                                                      "type": "string",
+                                                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.webp$"
+                                                    },
+                                                    "width": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 10000
+                                                    },
+                                                    "height": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 10000
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "path",
+                                                    "width",
+                                                    "height"
+                                                  ]
+                                                },
+                                                "size": {
+                                                  "default": "full",
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "small",
+                                                    "medium",
+                                                    "large",
+                                                    "full"
+                                                  ]
+                                                },
+                                                "width": {
+                                                  "type": "integer",
+                                                  "minimum": 16,
+                                                  "maximum": 600
+                                                },
+                                                "align": {
+                                                  "default": "center",
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "left",
+                                                    "center",
+                                                    "right"
+                                                  ]
+                                                },
+                                                "words": {
+                                                  "default": "",
+                                                  "type": "string",
+                                                  "maxLength": 200
+                                                },
+                                                "alt": {
+                                                  "type": "string",
+                                                  "maxLength": 200
+                                                },
+                                                "link": {
+                                                  "default": "",
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "string",
+                                                      "maxLength": 500,
+                                                      "pattern": "^(https?:\\/\\/[^\\s<>\"]+|mailto:[^\\s<>\"]+|tel:\\+?[0-9-]+)$"
+                                                    },
+                                                    {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        ""
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "kind",
+                                                "picture"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 40
+                                                },
+                                                "kind": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "button"
+                                                  ]
+                                                },
+                                                "label": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 40
+                                                },
+                                                "url": {
+                                                  "type": "string",
+                                                  "maxLength": 500,
+                                                  "pattern": "^(https?:\\/\\/[^\\s<>\"]+|mailto:[^\\s<>\"]+|tel:\\+?[0-9-]+)$"
+                                                },
+                                                "align": {
+                                                  "default": "left",
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "left",
+                                                    "center",
+                                                    "right"
+                                                  ]
+                                                },
+                                                "color": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "string",
+                                                      "pattern": "^#[0-9a-f]{6}$"
+                                                    },
+                                                    {
+                                                      "type": "null"
+                                                    }
+                                                  ]
+                                                },
+                                                "look": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "filled",
+                                                    "outline"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "kind",
+                                                "label",
+                                                "url"
+                                              ]
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 40
+                                                },
+                                                "kind": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "space"
+                                                  ]
+                                                },
+                                                "size": {
+                                                  "default": "medium",
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "small",
+                                                    "medium",
+                                                    "large"
+                                                  ]
+                                                },
+                                                "height": {
+                                                  "type": "integer",
+                                                  "minimum": 4,
+                                                  "maximum": 160
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "kind"
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "blocks"
+                                    ]
+                                  }
+                                },
+                                "background": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-f]{6}$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "kind",
+                                "cells"
                               ]
                             }
                           ]
@@ -220582,6 +221012,45 @@
                                                   "center",
                                                   "right"
                                                 ]
+                                              },
+                                              "size": {
+                                                "type": "integer",
+                                                "minimum": 10,
+                                                "maximum": 64
+                                              },
+                                              "bold": {
+                                                "type": "boolean"
+                                              },
+                                              "italic": {
+                                                "type": "boolean"
+                                              },
+                                              "color": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "pattern": "^#[0-9a-f]{6}$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              },
+                                              "font": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ]
+                                              },
+                                              "background": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "pattern": "^#[0-9a-f]{6}$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
                                               }
                                             },
                                             "required": [
@@ -220641,6 +221110,11 @@
                                                   "full"
                                                 ]
                                               },
+                                              "width": {
+                                                "type": "integer",
+                                                "minimum": 16,
+                                                "maximum": 600
+                                              },
                                               "align": {
                                                 "default": "center",
                                                 "type": "string",
@@ -220652,6 +221126,10 @@
                                               },
                                               "words": {
                                                 "default": "",
+                                                "type": "string",
+                                                "maxLength": 200
+                                              },
+                                              "alt": {
                                                 "type": "string",
                                                 "maxLength": 200
                                               },
@@ -220668,6 +221146,17 @@
                                                     "enum": [
                                                       ""
                                                     ]
+                                                  }
+                                                ]
+                                              },
+                                              "background": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "pattern": "^#[0-9a-f]{6}$"
+                                                  },
+                                                  {
+                                                    "type": "null"
                                                   }
                                                 ]
                                               }
@@ -220715,6 +221204,35 @@
                                                   "center",
                                                   "right"
                                                 ]
+                                              },
+                                              "color": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "pattern": "^#[0-9a-f]{6}$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              },
+                                              "look": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "filled",
+                                                  "outline"
+                                                ]
+                                              },
+                                              "background": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "pattern": "^#[0-9a-f]{6}$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
                                               }
                                             },
                                             "required": [
@@ -220738,6 +221256,28 @@
                                                 "type": "string",
                                                 "enum": [
                                                   "line"
+                                                ]
+                                              },
+                                              "color": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "pattern": "^#[0-9a-f]{6}$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              },
+                                              "background": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "pattern": "^#[0-9a-f]{6}$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
                                                 ]
                                               }
                                             },
@@ -220769,12 +221309,346 @@
                                                   "medium",
                                                   "large"
                                                 ]
+                                              },
+                                              "height": {
+                                                "type": "integer",
+                                                "minimum": 4,
+                                                "maximum": 160
+                                              },
+                                              "background": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "pattern": "^#[0-9a-f]{6}$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
                                               }
                                             },
                                             "required": [
                                               "id",
                                               "kind",
                                               "size"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "id": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 40
+                                              },
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "columns"
+                                                ]
+                                              },
+                                              "cells": {
+                                                "minItems": 2,
+                                                "maxItems": 3,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "blocks": {
+                                                      "minItems": 1,
+                                                      "maxItems": 8,
+                                                      "type": "array",
+                                                      "items": {
+                                                        "oneOf": [
+                                                          {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "id": {
+                                                                "type": "string",
+                                                                "minLength": 1,
+                                                                "maxLength": 40
+                                                              },
+                                                              "kind": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                  "words"
+                                                                ]
+                                                              },
+                                                              "text": {
+                                                                "type": "string",
+                                                                "minLength": 1,
+                                                                "maxLength": 4000
+                                                              },
+                                                              "align": {
+                                                                "default": "left",
+                                                                "type": "string",
+                                                                "enum": [
+                                                                  "left",
+                                                                  "center",
+                                                                  "right"
+                                                                ]
+                                                              },
+                                                              "size": {
+                                                                "type": "integer",
+                                                                "minimum": 10,
+                                                                "maximum": 64
+                                                              },
+                                                              "bold": {
+                                                                "type": "boolean"
+                                                              },
+                                                              "italic": {
+                                                                "type": "boolean"
+                                                              },
+                                                              "color": {
+                                                                "anyOf": [
+                                                                  {
+                                                                    "type": "string",
+                                                                    "pattern": "^#[0-9a-f]{6}$"
+                                                                  },
+                                                                  {
+                                                                    "type": "null"
+                                                                  }
+                                                                ]
+                                                              },
+                                                              "font": {
+                                                                "type": [
+                                                                  "string",
+                                                                  "null"
+                                                                ]
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "id",
+                                                              "kind",
+                                                              "text",
+                                                              "align"
+                                                            ],
+                                                            "additionalProperties": false
+                                                          },
+                                                          {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "id": {
+                                                                "type": "string",
+                                                                "minLength": 1,
+                                                                "maxLength": 40
+                                                              },
+                                                              "kind": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                  "picture"
+                                                                ]
+                                                              },
+                                                              "picture": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                  "path": {
+                                                                    "type": "string",
+                                                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.webp$"
+                                                                  },
+                                                                  "width": {
+                                                                    "type": "integer",
+                                                                    "minimum": 1,
+                                                                    "maximum": 10000
+                                                                  },
+                                                                  "height": {
+                                                                    "type": "integer",
+                                                                    "minimum": 1,
+                                                                    "maximum": 10000
+                                                                  }
+                                                                },
+                                                                "required": [
+                                                                  "path",
+                                                                  "width",
+                                                                  "height"
+                                                                ],
+                                                                "additionalProperties": false
+                                                              },
+                                                              "size": {
+                                                                "default": "full",
+                                                                "type": "string",
+                                                                "enum": [
+                                                                  "small",
+                                                                  "medium",
+                                                                  "large",
+                                                                  "full"
+                                                                ]
+                                                              },
+                                                              "width": {
+                                                                "type": "integer",
+                                                                "minimum": 16,
+                                                                "maximum": 600
+                                                              },
+                                                              "align": {
+                                                                "default": "center",
+                                                                "type": "string",
+                                                                "enum": [
+                                                                  "left",
+                                                                  "center",
+                                                                  "right"
+                                                                ]
+                                                              },
+                                                              "words": {
+                                                                "default": "",
+                                                                "type": "string",
+                                                                "maxLength": 200
+                                                              },
+                                                              "alt": {
+                                                                "type": "string",
+                                                                "maxLength": 200
+                                                              },
+                                                              "link": {
+                                                                "default": "",
+                                                                "anyOf": [
+                                                                  {
+                                                                    "type": "string",
+                                                                    "maxLength": 500,
+                                                                    "pattern": "^(https?:\\/\\/[^\\s<>\"]+|mailto:[^\\s<>\"]+|tel:\\+?[0-9-]+)$"
+                                                                  },
+                                                                  {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                      ""
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "id",
+                                                              "kind",
+                                                              "picture",
+                                                              "size",
+                                                              "align",
+                                                              "words",
+                                                              "link"
+                                                            ],
+                                                            "additionalProperties": false
+                                                          },
+                                                          {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "id": {
+                                                                "type": "string",
+                                                                "minLength": 1,
+                                                                "maxLength": 40
+                                                              },
+                                                              "kind": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                  "button"
+                                                                ]
+                                                              },
+                                                              "label": {
+                                                                "type": "string",
+                                                                "minLength": 1,
+                                                                "maxLength": 40
+                                                              },
+                                                              "url": {
+                                                                "type": "string",
+                                                                "maxLength": 500,
+                                                                "pattern": "^(https?:\\/\\/[^\\s<>\"]+|mailto:[^\\s<>\"]+|tel:\\+?[0-9-]+)$"
+                                                              },
+                                                              "align": {
+                                                                "default": "left",
+                                                                "type": "string",
+                                                                "enum": [
+                                                                  "left",
+                                                                  "center",
+                                                                  "right"
+                                                                ]
+                                                              },
+                                                              "color": {
+                                                                "anyOf": [
+                                                                  {
+                                                                    "type": "string",
+                                                                    "pattern": "^#[0-9a-f]{6}$"
+                                                                  },
+                                                                  {
+                                                                    "type": "null"
+                                                                  }
+                                                                ]
+                                                              },
+                                                              "look": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                  "filled",
+                                                                  "outline"
+                                                                ]
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "id",
+                                                              "kind",
+                                                              "label",
+                                                              "url",
+                                                              "align"
+                                                            ],
+                                                            "additionalProperties": false
+                                                          },
+                                                          {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "id": {
+                                                                "type": "string",
+                                                                "minLength": 1,
+                                                                "maxLength": 40
+                                                              },
+                                                              "kind": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                  "space"
+                                                                ]
+                                                              },
+                                                              "size": {
+                                                                "default": "medium",
+                                                                "type": "string",
+                                                                "enum": [
+                                                                  "small",
+                                                                  "medium",
+                                                                  "large"
+                                                                ]
+                                                              },
+                                                              "height": {
+                                                                "type": "integer",
+                                                                "minimum": 4,
+                                                                "maximum": 160
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "id",
+                                                              "kind",
+                                                              "size"
+                                                            ],
+                                                            "additionalProperties": false
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "blocks"
+                                                  ],
+                                                  "additionalProperties": false
+                                                }
+                                              },
+                                              "background": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "pattern": "^#[0-9a-f]{6}$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "id",
+                                              "kind",
+                                              "cells"
                                             ],
                                             "additionalProperties": false
                                           }

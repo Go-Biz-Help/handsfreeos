@@ -29,7 +29,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { CampaignGet, CampaignRecipient } from '@/lib/api/types';
 import { logoSrc, pictureSrc } from '@/lib/look';
-import { blocksProblem, EmailBlocksEditor, type DraftBlock } from './email-blocks-editor';
+import { AddonSlot } from '@/components/addons/slot';
+import {
+  blocksProblem,
+  EmailBlocksEditor,
+  keptBlocks,
+  type DraftBlock,
+} from './email-blocks-editor';
 import {
   CAMPAIGN_STATUS_BADGE,
   callWords,
@@ -572,10 +578,6 @@ export interface CampaignBrand {
   readonly website: string | null;
 }
 
-/** Blocks as kept, from blocks being written that are ready (every picture picked). */
-const keptBlocks = (blocks: readonly DraftBlock[]): EmailBlock[] =>
-  blocks.filter((b): b is EmailBlock => b.kind !== 'picture' || !!b.picture);
-
 /**
  * An email campaign's one email: its subject, and its words written plainly (saved when a box is left) or in blocks
  * (words, pictures, buttons, lines and spaces, saved with Save the email); a preview as people get it; and the footer
@@ -709,6 +711,19 @@ function EmailCard({
     );
   }, [blocks, body, brand, email.postalAddress]);
 
+  // What an add-on can fill the email with (Design Studio's Use a design); saving is still Save the email.
+  const useDesign = (
+    <AddonSlot
+      name="campaign.email"
+      workspaceId={workspaceId}
+      campaignId={campaignId}
+      onUse={(next) => {
+        setBlocks(next as DraftBlock[]);
+        setProblem(null);
+      }}
+    />
+  );
+
   return (
     <section className="flex flex-col gap-2" data-testid="campaign-email">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -785,6 +800,7 @@ function EmailCard({
                   >
                     Back to plain words
                   </Button>
+                  {useDesign}
                   {blocksDirty ? (
                     <span className="text-[12.5px] text-text-3">Not saved yet.</span>
                   ) : null}
@@ -803,7 +819,7 @@ function EmailCard({
                   aria-label="Email"
                   data-testid="campaign-email-body"
                 />
-                <div>
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
                     variant="secondary"
@@ -814,6 +830,7 @@ function EmailCard({
                     <LayoutList className="h-4 w-4" strokeWidth={1.75} aria-hidden />
                     Design it: add pictures and buttons
                   </Button>
+                  {useDesign}
                 </div>
               </>
             )}
