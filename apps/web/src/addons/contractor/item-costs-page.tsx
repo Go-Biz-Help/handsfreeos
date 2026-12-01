@@ -57,6 +57,7 @@ export function ItemCostsPage({
         <div className="relative mb-4 max-w-[320px]">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3" />
           <Input
+            focusOnOpen
             value={q}
             inputSize="sm"
             className="pl-8"

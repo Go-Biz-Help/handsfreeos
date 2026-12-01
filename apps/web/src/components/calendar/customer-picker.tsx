@@ -6,6 +6,7 @@ import { AddContactOption, useNewContact } from '@/components/crm/new-contact';
 import { Avatar } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
 import { apiBrowser, unwrap } from '@/lib/api/client';
+import { useBlurClose } from '@/lib/use-blur-close';
 import { cn } from '@/lib/utils';
 
 export interface PickedCustomer {
@@ -44,6 +45,7 @@ export function CustomerPicker({
   /** The search `results` answer, so nobody is said to be missing before the search has come back. */
   const [searched, setSearched] = useState('');
   const [open, setOpen] = useState(false);
+  const blur = useBlurClose(setOpen);
 
   const reset = () => {
     setQ('');
@@ -139,8 +141,8 @@ export function CustomerPicker({
         className="pl-[34px]"
         placeholder="Search by name or phone"
         autoComplete="off"
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onFocus={blur.onFocus}
+        onBlur={blur.onBlur}
         onChange={(e) => {
           setQ(e.target.value);
           setOpen(true);

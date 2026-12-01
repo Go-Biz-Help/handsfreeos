@@ -4,6 +4,7 @@ import { MapPin } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { addressSearch, type AddressSuggestion } from '@/lib/maps/google';
+import { useBlurClose } from '@/lib/use-blur-close';
 import { cn } from '@/lib/utils';
 
 type Address = Record<string, string>;
@@ -69,6 +70,7 @@ function StreetSearch({
   const search = useMemo(() => addressSearch(), []);
   const [results, setResults] = useState<AddressSuggestion[]>([]);
   const [open, setOpen] = useState(false);
+  const blur = useBlurClose(setOpen);
   const [active, setActive] = useState(-1);
   // Only what they typed is searched, never the street a pick filled in.
   const [typed, setTyped] = useState<string | null>(null);
@@ -132,8 +134,8 @@ function StreetSearch({
         aria-expanded={shown}
         aria-controls={listId}
         aria-activedescendant={shown && active >= 0 ? `${listId}-${active}` : undefined}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onFocus={blur.onFocus}
+        onBlur={blur.onBlur}
         onChange={(e) => {
           setTyped(e.target.value);
           setOpen(true);

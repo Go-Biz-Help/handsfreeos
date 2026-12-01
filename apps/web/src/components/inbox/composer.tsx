@@ -76,6 +76,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { apiBrowser, ApiError, errorMessage, unwrap } from '@/lib/api/client';
 import type { ConversationGet, EmailComposeOptions, PhoneSetupStatus } from '@/lib/api/types';
+import { useFocusOnOpen } from '@/lib/focus-on-open';
 import { formatDate } from '@/lib/format';
 import { readDraft, writeDraft } from '@/lib/inbox-drafts';
 import { useLiveVersion } from '@/lib/realtime/live-provider';
@@ -550,6 +551,9 @@ export function Composer({
   const richCheck = rich && richOn ? checkRich(rich, text, files.length) : null;
   const carousel = richOn && rich?.kind === 'carousel';
   const sendDisabled = off || busy || !text.trim() || (email && (!opts || !from));
+  // Open a conversation, then type: the reply box has the cursor, on a computer. The message sheet's box gets it
+  // from the sheet, and phones keep the keyboard down until the box is tapped.
+  useFocusOnOpen(area, variant === 'desktop' && !off, target.conversationId);
 
   function switchMode(next: Mode) {
     if (next === mode) return;

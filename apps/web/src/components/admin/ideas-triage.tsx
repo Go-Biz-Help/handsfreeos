@@ -84,6 +84,7 @@ export function IdeasTriage({
             strokeWidth={1.5}
           />
           <Input
+            focusOnOpen
             value={term}
             onChange={(e) => setTerm(e.target.value)}
             placeholder={IDEAS_WORDS.search}

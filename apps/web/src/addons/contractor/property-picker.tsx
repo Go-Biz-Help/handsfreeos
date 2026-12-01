@@ -8,6 +8,7 @@ import { MapPin, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { apiBrowser, unwrap } from '@/lib/api/client';
+import { useBlurClose } from '@/lib/use-blur-close';
 import type { PropertyItem } from './types';
 
 export type PickedProperty =
@@ -31,6 +32,7 @@ export function PropertyPicker({
 }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
+  const blur = useBlurClose(setOpen);
   const [results, setResults] = useState<readonly PropertyItem[]>([]);
 
   useEffect(() => {
@@ -95,8 +97,8 @@ export function PropertyPicker({
         maxLength={200}
         autoComplete="off"
         placeholder={placeholder}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onFocus={blur.onFocus}
+        onBlur={blur.onBlur}
         onChange={(e) => {
           setQ(e.target.value);
           setOpen(true);

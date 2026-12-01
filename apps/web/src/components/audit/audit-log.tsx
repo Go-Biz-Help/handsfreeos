@@ -253,6 +253,7 @@ export function AuditLog({
             strokeWidth={1.5}
           />
           <Input
+            focusOnOpen
             inputSize="sm"
             className="pl-[34px]"
             placeholder="Search names, emails, actions"

@@ -400,6 +400,7 @@ export function PresetPicker({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_150px_auto]">
               <Field label="Resource name" htmlFor="preset-resource-name">
                 <Input
+                  focusOnOpen
                   id="preset-resource-name"
                   value={draftResource.name}
                   maxLength={120}

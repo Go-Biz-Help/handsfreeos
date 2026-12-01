@@ -81,6 +81,7 @@ import type { RunOutcome } from '@/lib/ai-team/types';
 import { errorMessage } from '@/lib/api/client';
 import { useCalls } from '@/lib/calls/call-provider';
 import { toLocalInputValue } from '@/lib/format';
+import { focusMainField } from '@/lib/focus-on-open';
 import { cn } from '@/lib/utils';
 import { useVoice } from '@/lib/voice/use-voice';
 import { clockSeconds } from '@/lib/workflows/run-words';
@@ -815,6 +816,8 @@ export function TestConsole({
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 hidden bg-[var(--scrim)] lg:block" />
         <DialogPrimitive.Content
           data-testid="test-console"
+          // Open it, then type: the cursor starts in the message box.
+          onOpenAutoFocus={focusMainField}
           className="fixed inset-0 z-50 flex flex-col bg-card focus:outline-none lg:left-auto lg:w-[960px] lg:max-w-[calc(100vw-48px)] lg:border-l lg:border-border lg:shadow-3"
         >
           <div className="flex flex-none items-start gap-3 border-b border-border px-4 pb-3.5 pt-4 lg:px-[22px] lg:pt-5">
@@ -1293,6 +1296,7 @@ export function TestConsole({
                         className="rounded-xl border border-border-strong bg-card transition-[border-color,box-shadow] focus-within:border-accent focus-within:ring-[3px] focus-within:ring-ring"
                       >
                         <textarea
+                          data-autofocus
                           value={text}
                           rows={2}
                           placeholder={phone ? `Say as ${who}…` : `Write as ${who}…`}

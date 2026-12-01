@@ -186,6 +186,7 @@ export function AssistantLedger() {
           </Select>
         ) : null}
         <Input
+          focusOnOpen
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={W.search}

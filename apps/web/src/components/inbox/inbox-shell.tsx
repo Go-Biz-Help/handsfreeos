@@ -445,6 +445,8 @@ export function InboxShell({
                   strokeWidth={1.5}
                 />
                 <Input
+                  // A conversation that's open has its own message box for the cursor.
+                  focusOnOpen={!selectedId}
                   inputSize="sm"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}

@@ -437,6 +437,7 @@ export function SearchBox({ search, onSearch }: { search: string; onSearch: (s: 
       }}
     >
       <Input
+        focusOnOpen
         type="search"
         inputSize="sm"
         aria-label="Search by name"

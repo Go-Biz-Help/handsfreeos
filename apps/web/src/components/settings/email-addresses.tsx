@@ -289,6 +289,7 @@ export function YourAddresses({
             <Label htmlFor="email-display-name">Name customers see</Label>
             <div className="flex gap-2">
               <Input
+                focusOnOpen
                 id="email-display-name"
                 value={name}
                 maxLength={120}
