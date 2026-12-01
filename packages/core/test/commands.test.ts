@@ -210,6 +210,11 @@ describe('registry', () => {
       'registration.email_web_person',
       // 2026-11-22: the contact form every business has, for its texting approval.
       'registration.ensure_contact_form',
+      // 2026-11-30: the IRS letter, and appealing a brand turned down over a new EIN.
+      'registration.record_letter',
+      'registration.appeal.request',
+      'registration.appeal.mark_sent',
+      'registration.appeal.turn_down',
       'conversation.open',
       'conversation.mark_read',
       'conversation.mark_unread',
@@ -1118,6 +1123,9 @@ describe('registry', () => {
       'registration.last_check',
       'registration.review.get',
       'registration.review.for_staff',
+      'registration.letter.get',
+      'registration.appeal.get',
+      'registration.appeal.for_staff',
       'number_import.list',
       'twilio_connection.list',
       'branded_domain.get',

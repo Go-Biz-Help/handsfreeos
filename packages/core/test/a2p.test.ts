@@ -36,6 +36,7 @@ const good: A2pDraft = {
   legalName: 'Lone Star HVAC LLC',
   businessType: 'llc',
   ein: '12-3456789',
+  einIssuedOn: '2019-04-02',
   website: 'https://lonestarhvac.com',
   useCase: 'customer_care',
   messageSamples: [

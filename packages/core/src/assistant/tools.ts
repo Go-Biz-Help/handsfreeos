@@ -23,6 +23,7 @@ import { RichInput } from '../schemas/rcs';
 import { IntakeChannelKind } from '../schemas/intake';
 import { BusinessAddress } from '../onboarding-setup/address';
 import { SENSITIVE_TOPIC_IDS, SENSITIVE_TOPICS } from '../messaging/a2p';
+import { NEW_EIN_DAYS } from '../messaging/irs-letter';
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from '../permissions';
 import { SETTINGS_AREAS } from './settings-map';
 import {
@@ -1028,6 +1029,13 @@ export const assistantTools = [
         .optional()
         .describe(
           'The 9-digit EIN on the IRS letter. A sole proprietor has none, and the carriers allow them far less texting: with an EIN, pick the kind of company it belongs to instead',
+        ),
+      einIssuedOn: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .optional()
+        .describe(
+          `The date printed at the top of the IRS letter that gave the EIN (CP 575 or 147C), as YYYY-MM-DD. Needed before it can go unless they add the letter itself on the screen. An EIN under ${NEW_EIN_DAYS} days old isn’t in the carriers’ records yet: the screen then offers sending now with the letter (Twilio’s $10 hand check is near certain) or waiting until it’s ${NEW_EIN_DAYS} days old`,
         ),
       website: z.url().max(200).optional(),
       line1: text(200)

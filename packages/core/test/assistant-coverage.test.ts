@@ -66,6 +66,8 @@ const NOT_A_LINK: Readonly<Record<string, string>> = {
     'connects the person’s own Zoom account once they have signed in to Zoom, which only they can do',
   '/v1/assistant/files/link':
     'the Download button on a file the Assistant made, opened by the person it’s for; email_file sends the file itself',
+  '/v1/telephony/irs-letter/link':
+    'opens the business’s own IRS letter for ten minutes, to look at; it holds the EIN, so it’s never one to pass on, and read_registration_letter_get gives what the AI read off it',
 };
 
 /**

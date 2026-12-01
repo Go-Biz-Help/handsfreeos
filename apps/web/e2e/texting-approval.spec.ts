@@ -40,6 +40,7 @@ test('guided texting approval: what’s coming, four parts, example texts by kin
 
   // Part 1, your business: who the carriers look up, where to find them, who to write to.
   await page.getByLabel('Your EIN').fill('12-3456789');
+  await page.getByLabel('The date on your IRS letter').fill('2019-04-02');
   const legalName = await page.getByLabel('The name on your IRS letter').inputValue();
   await next.click();
   await expect(card).toHaveAttribute('data-screen', 'where');

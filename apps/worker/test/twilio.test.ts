@@ -912,7 +912,7 @@ describe('sending a turned-down registration again', () => {
     expect(seen.map((x) => x.method)).toEqual(['GET']);
   });
 
-  it('replaces a failed campaign, resubmits a failed brand, and only looks at the Trust Hub bundles', async () => {
+  it('replaces a failed campaign, resubmits a failed brand, and only looks at Trust Hub bundles still in review', async () => {
     const seen = mockTwilio([
       [
         /^DELETE messaging\.twilio\.com\/v1\/Services\/MGservicetest\/Compliance\/Usa2p\/QEoldtest$/,
@@ -932,13 +932,7 @@ describe('sending a turned-down registration again', () => {
       ],
       [
         /^GET trusthub\.twilio\.com\/v1\/TrustProducts\/BUproducttest$/,
-        () => ({
-          json: {
-            sid: 'BUproducttest',
-            status: 'twilio-rejected',
-            errors: [{ description: 'The business type does not match.' }],
-          },
-        }),
+        () => ({ json: { sid: 'BUproducttest', status: 'in-review' } }),
       ],
     ]);
     const t = createTwilioTelephony({ ...MASTER, primaryProfileSid: 'BUprimarytest' });
@@ -974,7 +968,7 @@ describe('sending a turned-down registration again', () => {
         ...request('a2p_trust_product'),
         replaces: 'BUproducttest',
       }),
-    ).toMatchObject({ status: 'rejected', rejectionReason: 'The business type does not match.' });
+    ).toMatchObject({ providerSid: 'BUproducttest', status: 'in_review' });
     expect(seen.map((x) => `${x.method} ${x.path}`)).toEqual([
       'DELETE /v1/Services/MGservicetest/Compliance/Usa2p/QEoldtest',
       'POST /v1/Services/MGservicetest/Compliance/Usa2p',
@@ -984,6 +978,89 @@ describe('sending a turned-down registration again', () => {
     ]);
     // The brand resubmission names only the brand.
     expect(seen[2]!.body.toString()).toBe('');
+  });
+
+  it('sends a turned-down profile again with the legal name and EIN as sent now, then its trust product', async () => {
+    const hub = 'trusthub\\.twilio\\.com\\/v1';
+    const types: Record<string, string> = {
+      ITreptest: 'authorized_representative_1',
+      ITinfotest: 'customer_profile_business_information',
+    };
+    const seen = mockTwilio([
+      [
+        new RegExp(`^GET ${hub}\\/CustomerProfiles\\/BUclienttest$`),
+        () => ({ json: { sid: 'BUclienttest', status: 'twilio-rejected' } }),
+      ],
+      [
+        new RegExp(`^GET ${hub}\\/CustomerProfiles\\/BUclienttest\\/EntityAssignments$`),
+        () => ({
+          json: {
+            results: [
+              { object_sid: 'ITreptest' },
+              { object_sid: 'RDaddresstest' },
+              { object_sid: 'ITinfotest' },
+              { object_sid: 'BUprimarytest' },
+            ],
+          },
+        }),
+      ],
+      [
+        new RegExp(`^GET ${hub}\\/EndUsers\\/IT\\w+$`),
+        (x) => {
+          const sid = x.path.split('/').pop()!;
+          return { json: { sid, type: types[sid] } };
+        },
+      ],
+      [
+        new RegExp(`^POST ${hub}\\/EndUsers\\/ITinfotest$`),
+        () => ({ json: { sid: 'ITinfotest' } }),
+      ],
+      [
+        new RegExp(`^POST ${hub}\\/(CustomerProfiles|TrustProducts)\\/BU\\w+\\/Evaluations$`),
+        () => ({ status: 201, json: { status: 'compliant' } }),
+      ],
+      [
+        new RegExp(`^POST ${hub}\\/(CustomerProfiles|TrustProducts)\\/BU\\w+$`),
+        (x) => ({ json: { sid: x.path.split('/').pop(), status: 'pending-review' } }),
+      ],
+      [
+        new RegExp(`^GET ${hub}\\/TrustProducts\\/BUproducttest$`),
+        () => ({ json: { sid: 'BUproducttest', status: 'twilio-rejected' } }),
+      ],
+    ]);
+    const t = createTwilioTelephony({ ...MASTER, primaryProfileSid: 'BUprimarytest' });
+    const fixed = { ...business, legalName: 'Lone Star HVAC, LLC', ein: '12-3456780' };
+    expect(
+      await t.submitRegistration(account, {
+        ...request('a2p_customer_profile', {}, fixed),
+        replaces: 'BUclienttest',
+      }),
+    ).toMatchObject({ providerSid: 'BUclienttest', status: 'in_review' });
+    expect(
+      await t.submitRegistration(account, {
+        ...request('a2p_trust_product', { a2p_customer_profile: 'BUclienttest' }, fixed),
+        replaces: 'BUproducttest',
+      }),
+    ).toMatchObject({ providerSid: 'BUproducttest', status: 'in_review' });
+    expect(seen.map((x) => `${x.method} ${x.path}`)).toEqual([
+      'GET /v1/CustomerProfiles/BUclienttest',
+      'GET /v1/CustomerProfiles/BUclienttest/EntityAssignments',
+      'GET /v1/EndUsers/ITreptest',
+      'GET /v1/EndUsers/ITinfotest',
+      'POST /v1/EndUsers/ITinfotest',
+      'POST /v1/CustomerProfiles/BUclienttest/Evaluations',
+      'POST /v1/CustomerProfiles/BUclienttest',
+      'GET /v1/TrustProducts/BUproducttest',
+      'POST /v1/TrustProducts/BUproducttest/Evaluations',
+      'POST /v1/TrustProducts/BUproducttest',
+    ]);
+    const info = JSON.parse(seen[4]!.body.get('Attributes') ?? '{}') as Record<string, string>;
+    expect(info).toMatchObject({
+      business_name: 'Lone Star HVAC, LLC',
+      business_registration_number: '123456780',
+      business_registration_identifier: 'EIN',
+    });
+    expect(seen[6]!.body.get('Status')).toBe('pending-review');
   });
 });
 

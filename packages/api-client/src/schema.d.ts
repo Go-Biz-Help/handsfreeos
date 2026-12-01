@@ -16097,6 +16097,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/registration.appeal.mark_sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Support: say a business’s brand appeal is filed with Twilio support, with its IRS letter. The business is told on the ticket, and HandsFreeOS checks the brand every few hours until Twilio answers.
+         * @description Risk level 2. Requires support.reply. Emits support_ticket.replied, platform.registration_appeal_decided.
+         */
+        post: operations["command_registration_appeal_mark_sent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/registration.appeal.request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Twilio to check the business’s IRS letter by hand, when the carriers turned its texting brand down over its legal name or EIN and the name and EIN match the letter: the EIN is too new for their databases. Costs $10 (a texting fee, paid before HandsFreeOS sends it to Twilio; Twilio keeps it even if it says no) and takes 5 to 7 business days. Opens a support ticket; owners and admins are emailed when Twilio answers.
+         * @description Risk level 2. Requires channels.manage. Emits texting_fee.due, support_ticket.opened, registration_appeal.requested.
+         */
+        post: operations["command_registration_appeal_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/registration.appeal.turn_down": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Support: say Twilio turned down a business’s brand appeal, with what Twilio answered. The business is told on the ticket, with when it can send again for free.
+         * @description Risk level 2. Requires support.reply. Emits support_ticket.replied, platform.registration_appeal_decided.
+         */
+        post: operations["command_registration_appeal_turn_down"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/registration.email_web_person": {
         parameters: {
             query?: never;
@@ -26837,6 +26897,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/queries/registration.appeal.for_staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Support: the texting brand appeal a ticket is about: the business, its legal name and EIN as sent, the brand and subaccount ids Twilio needs, the IRS letter as the AI read it, whether its fee is paid, and the words to paste into the Twilio support ticket.
+         * @description Requires support.read.
+         */
+        post: operations["query_registration_appeal_for_staff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/registration.appeal.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Where the business’s ask for Twilio to check its IRS letter by hand stands (a texting brand turned down over a new EIN): waiting for its fee and HandsFreeOS, sent to Twilio, approved, or turned down with Twilio’s answer. Null when it never asked.
+         * @description Requires channels.manage.
+         */
+        post: operations["query_registration_appeal_get"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/queries/registration.get_draft": {
         parameters: {
             query?: never;
@@ -26891,6 +26991,26 @@ export interface paths {
          * @description Requires channels.manage.
          */
         post: operations["query_registration_last_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/registration.letter.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The latest IRS letter (CP 575 or 147C) the business added for its texting registration, with what the AI read off it: which letter, the legal name, the EIN and its date. Null when none was added.
+         * @description Requires channels.manage.
+         */
+        post: operations["query_registration_letter_get"];
         delete?: never;
         options?: never;
         head?: never;
@@ -67922,6 +68042,110 @@ export interface operations {
             };
         };
     };
+    command_registration_appeal_mark_sent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    appealId: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        appealId: string;
+                        /** @enum {string} */
+                        status: "waiting" | "sent" | "approved" | "turned_down" | "withdrawn";
+                    };
+                };
+            };
+        };
+    };
+    command_registration_appeal_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    letterId?: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        appealId: string;
+                        fee: {
+                            amountCents: number;
+                            /** Format: uuid */
+                            id: string;
+                        } | null;
+                        ticketNumber: number;
+                    };
+                };
+            };
+        };
+    };
+    command_registration_appeal_turn_down: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    appealId: string;
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        appealId: string;
+                        /** @enum {string} */
+                        status: "waiting" | "sent" | "approved" | "turned_down" | "withdrawn";
+                    };
+                };
+            };
+        };
+    };
     command_registration_email_web_person: {
         parameters: {
             query?: never;
@@ -68028,6 +68252,8 @@ export interface operations {
                         };
                         displayName?: string;
                         ein?: string | null;
+                        einIssuedOn?: string | null;
+                        irsLetterId?: string | null;
                         legalName: string;
                         messageSamples: string[];
                         /** @enum {string} */
@@ -68218,6 +68444,8 @@ export interface operations {
                         };
                         displayName?: string;
                         ein?: string | null;
+                        einIssuedOn?: string | null;
+                        irsLetterId?: string | null;
                         legalName: string;
                         messageSamples: string[];
                         /** @enum {string} */
@@ -107663,6 +107891,111 @@ export interface operations {
             };
         };
     };
+    query_registration_appeal_for_staff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    appealId?: string;
+                    /** Format: uuid */
+                    ticketId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        appeal: {
+                            accountSid: string | null;
+                            /** Format: uuid */
+                            appealId: string;
+                            automatic: boolean;
+                            brandSid: string | null;
+                            businessName: string;
+                            decidedAt: string | null;
+                            ein: string | null;
+                            feeStatus: string | null;
+                            forTwilio: string;
+                            legalName: string;
+                            /** Format: uuid */
+                            letterId: string;
+                            letterName: string;
+                            note: string | null;
+                            reading: {
+                                ein: string | null;
+                                issuedOn: string | null;
+                                /** @enum {string} */
+                                kind: "cp575" | "147c" | "other_irs" | "state" | "other";
+                                legalName: string | null;
+                            };
+                            rejectionReason: string | null;
+                            /** Format: date-time */
+                            requestedAt: string;
+                            sentAt: string | null;
+                            /** @enum {string} */
+                            status: "waiting" | "sent" | "approved" | "turned_down" | "withdrawn";
+                            ticketNumber: number | null;
+                            /** Format: uuid */
+                            workspaceId: string;
+                        } | null;
+                    };
+                };
+            };
+        };
+    };
+    query_registration_appeal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        appeal: {
+                            /** Format: uuid */
+                            appealId: string;
+                            automatic: boolean;
+                            decidedAt: string | null;
+                            feeDue: boolean;
+                            note: string | null;
+                            /** Format: date-time */
+                            requestedAt: string;
+                            sentAt: string | null;
+                            /** @enum {string} */
+                            status: "waiting" | "sent" | "approved" | "turned_down" | "withdrawn";
+                            ticketNumber: number | null;
+                        } | null;
+                    };
+                };
+            };
+        };
+    };
     query_registration_get_draft: {
         parameters: {
             query?: never;
@@ -107796,6 +108129,48 @@ export interface operations {
                             }[];
                             notGreen: string[];
                             sentSince: boolean;
+                        } | null;
+                    };
+                };
+            };
+        };
+    };
+    query_registration_letter_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        letter: {
+                            /** Format: uuid */
+                            letterId: string;
+                            name: string;
+                            reading: {
+                                ein: string | null;
+                                issuedOn: string | null;
+                                /** @enum {string} */
+                                kind: "cp575" | "147c" | "other_irs" | "state" | "other";
+                                legalName: string | null;
+                            };
+                            /** Format: date-time */
+                            uploadedAt: string;
                         } | null;
                     };
                 };

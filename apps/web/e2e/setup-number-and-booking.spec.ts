@@ -62,6 +62,7 @@ test('setup: a local number on what we host, its fees paid, and the booking page
   const next = page.getByTestId('a2p-next');
 
   await page.getByLabel('Your EIN').fill('12-3456789');
+  await page.getByLabel('The date on your IRS letter').fill('2019-04-02');
   const legalName = await page.getByLabel('The name on your IRS letter').inputValue();
   await next.click();
   // The website and the address are the ones already given.

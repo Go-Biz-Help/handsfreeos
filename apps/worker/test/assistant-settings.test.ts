@@ -1651,6 +1651,7 @@ describe('the carrier registration', () => {
       legalName: 'Settings HVAC LLC',
       businessType: 'llc',
       ein: '12-3456789',
+      einIssuedOn: '2019-04-02',
       samples: [sample],
     });
     expect(first.result.sent).toBe(false);
@@ -1658,6 +1659,7 @@ describe('the carrier registration', () => {
       'Legal name': 'Settings HVAC LLC',
       'Kind of business': 'llc',
       EIN: '12-3456789',
+      'Date on the IRS letter': 'April 2, 2019',
     });
     // No way customers agree yet, so the screen opens on that step.
     expect(first.result.opensAt).toBe('How will customers agree to get texts?');
@@ -1669,6 +1671,7 @@ describe('the carrier registration', () => {
       ]),
     );
     expect(first.result.stillToAnswer).not.toContain('Legal name');
+    expect(first.result.stillToAnswer).not.toContain('Date on the IRS letter');
     expect(first.card).toMatchObject({
       type: 'done',
       title: 'Filled in your texting registration',
@@ -1680,6 +1683,7 @@ describe('the carrier registration', () => {
       legalName: 'Settings HVAC LLC',
       businessType: 'llc',
       ein: '12-3456789',
+      einIssuedOn: '2019-04-02',
       samples: [sample, ''],
     });
     expect(saved.answers!.form).not.toHaveProperty('policyLooked');

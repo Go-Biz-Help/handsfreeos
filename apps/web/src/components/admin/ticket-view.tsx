@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 import { CHANNEL_WORD, PRIORITY_WORD, STATUS_WORD, whenWords, type TicketRow } from './ticket-bits';
+import { RegistrationAppealPanel, type RegistrationAppealView } from './registration-appeal-panel';
 import { RegistrationReviewPanel, type RegistrationReviewView } from './registration-review-panel';
 import { ViewAsButton } from './view-as';
 
@@ -50,6 +51,8 @@ export interface TicketViewProps {
   readonly meUserId: string;
   /** The texting registration this ticket asks HandsFreeOS to check, when it's one. */
   readonly registrationReview?: RegistrationReviewView | null;
+  /** The ask for Twilio to check a business's IRS letter by hand this ticket is about, when it's one. */
+  readonly registrationAppeal?: RegistrationAppealView | null;
 }
 
 export function TicketView(props: TicketViewProps) {
@@ -119,6 +122,9 @@ export function TicketView(props: TicketViewProps) {
               review={props.registrationReview}
               founder={props.can.founder}
             />
+          ) : null}
+          {props.registrationAppeal ? (
+            <RegistrationAppealPanel appeal={props.registrationAppeal} />
           ) : null}
 
           <ol className="mt-5 flex flex-col gap-3">

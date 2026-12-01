@@ -1,15 +1,26 @@
 import { and, desc, eq, gt, ne } from 'drizzle-orm';
 import { rows, sql } from '@hfos/db/client';
 import {
+  registrationAppeals,
   registrationChecks,
   registrationDrafts,
+  registrationLetters,
   registrationPolicies,
   registrationReviews,
   telephonyRegistrations,
+  textingFees,
 } from '@hfos/db/schema';
+import { readingOf, staffAppeal } from '../commands/registration-appeal';
+import { appealTicketText, formatEin } from '../messaging/irs-letter';
 import { HfosError } from '../errors';
 import { defineQuery } from '../kernel/define';
 import {
+  RegistrationAppealForStaffInput,
+  RegistrationAppealForStaffOutput,
+  RegistrationAppealGetInput,
+  RegistrationAppealGetOutput,
+  RegistrationLetterGetInput,
+  RegistrationLetterGetOutput,
   RegistrationGetDraftInput,
   RegistrationGetDraftOutput,
   RegistrationGetPoliciesInput,
@@ -235,6 +246,131 @@ export const registrationReviewForStaff = defineQuery({
         note: r.note,
         notGreen: r.not_green,
         submission: r.submission,
+      },
+    };
+  },
+});
+
+/** The latest IRS letter the business added for its texting registration, with what the AI read off it. */
+export const registrationLetterGet = defineQuery({
+  name: 'registration.letter.get',
+  description:
+    'The latest IRS letter (CP 575 or 147C) the business added for its texting registration, with what the AI read off it: which letter, the legal name, the EIN and its date. Null when none was added.',
+  input: RegistrationLetterGetInput,
+  output: RegistrationLetterGetOutput,
+  permission: 'channels.manage',
+  scope: (i) => ({ kind: 'workspace', workspaceId: i.workspaceId }),
+  async handler(ctx, input) {
+    const [row] = await ctx.tx
+      .select()
+      .from(registrationLetters)
+      .where(eq(registrationLetters.workspaceId, input.workspaceId))
+      .orderBy(desc(registrationLetters.createdAt))
+      .limit(1);
+    const reading = row ? readingOf(row.reading) : null;
+    return {
+      letter:
+        row && reading
+          ? {
+              letterId: row.id,
+              name: row.name,
+              uploadedAt: row.createdAt.toISOString(),
+              reading,
+            }
+          : null,
+    };
+  },
+});
+
+/** A business's latest appeal of its texting brand, as its Texting page and the Assistant say where it stands. */
+export const registrationAppealGet = defineQuery({
+  name: 'registration.appeal.get',
+  description:
+    'Where the business’s ask for Twilio to check its IRS letter by hand stands (a texting brand turned down over a new EIN): waiting for its fee and HandsFreeOS, sent to Twilio, approved, or turned down with Twilio’s answer. Null when it never asked.',
+  input: RegistrationAppealGetInput,
+  output: RegistrationAppealGetOutput,
+  permission: 'channels.manage',
+  scope: (i) => ({ kind: 'workspace', workspaceId: i.workspaceId }),
+  async handler(ctx, input) {
+    const [row] = await ctx.tx
+      .select({ appeal: registrationAppeals, feeStatus: textingFees.status })
+      .from(registrationAppeals)
+      .leftJoin(textingFees, eq(textingFees.id, registrationAppeals.feeId))
+      .where(eq(registrationAppeals.workspaceId, input.workspaceId))
+      .orderBy(desc(registrationAppeals.requestedAt))
+      .limit(1);
+    if (!row) return { appeal: null };
+    const a = row.appeal;
+    return {
+      appeal: {
+        appealId: a.id,
+        status: a.status,
+        automatic: a.automatic,
+        requestedAt: a.requestedAt.toISOString(),
+        sentAt: a.sentAt?.toISOString() ?? null,
+        decidedAt: a.decidedAt?.toISOString() ?? null,
+        note: a.status === 'turned_down' ? a.note : null,
+        ticketNumber: a.ticketNumber,
+        feeDue: !!row.feeStatus && !['paid', 'waived', 'cancelled'].includes(row.feeStatus),
+      },
+    };
+  },
+});
+
+/** Staff: the appeal a ticket is about, with everything Twilio needs and what to paste. */
+export const registrationAppealForStaff = defineQuery({
+  name: 'registration.appeal.for_staff',
+  description:
+    'Support: the texting brand appeal a ticket is about: the business, its legal name and EIN as sent, the brand and subaccount ids Twilio needs, the IRS letter as the AI read it, whether its fee is paid, and the words to paste into the Twilio support ticket.',
+  input: RegistrationAppealForStaffInput,
+  output: RegistrationAppealForStaffOutput,
+  permission: 'support.read',
+  scope: () => ({ kind: 'platform' }),
+  async handler(ctx, input) {
+    const r = await staffAppeal(ctx, input);
+    if (!r) {
+      if (input.ticketId) return { appeal: null };
+      throw HfosError.notFound('That appeal isn’t there anymore.');
+    }
+    const reading = readingOf(r.letter_reading) ?? {
+      kind: 'other' as const,
+      legalName: null,
+      ein: null,
+      issuedOn: null,
+    };
+    const at = (v: Date | string | null) => (v ? new Date(v).toISOString() : null);
+    const legalName = r.legal_name ?? reading.legalName ?? r.business_name;
+    return {
+      appeal: {
+        appealId: r.id,
+        status: r.status,
+        automatic: r.automatic,
+        requestedAt: at(r.requested_at)!,
+        sentAt: at(r.sent_at),
+        decidedAt: at(r.decided_at),
+        note: r.note,
+        ticketNumber: r.ticket_number === null ? null : Number(r.ticket_number),
+        workspaceId: r.workspace_id,
+        businessName: r.business_name,
+        legalName,
+        ein: r.ein,
+        brandSid: r.brand_sid,
+        accountSid: r.account_sid,
+        rejectionReason: r.rejection_reason,
+        letterId: r.letter_id,
+        letterName: r.letter_name,
+        reading,
+        feeStatus: r.fee_status,
+        forTwilio: appealTicketText({
+          businessName: r.business_name,
+          legalName,
+          ein: formatEin(r.ein) ?? reading.ein,
+          brandSid: r.brand_sid,
+          accountSid: r.account_sid,
+          letterKind: reading.kind,
+          issuedOn: reading.issuedOn,
+          automatic: r.automatic,
+        }).forTwilio,
       },
     };
   },

@@ -99,6 +99,7 @@ const business = {
   legalName: LEGAL,
   businessType: 'llc',
   ein: '12-3456789',
+  einIssuedOn: '2019-04-02',
   website: `${SITE}/`,
   address: { line1: '4410 Westpark Dr', city: 'Houston', state: 'TX', postalCode: '77027' },
   contact: {

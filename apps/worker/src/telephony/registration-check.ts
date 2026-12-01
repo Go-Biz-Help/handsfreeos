@@ -15,6 +15,11 @@
  * business's stand-ins, at the job runner's door). It walks the chain again (`advanceRegistrations`, safe at any
  * time: it starts a poll that stopped and sends a step that is ready), and asks Twilio about each approved step.
  * One the carriers took back is marked turned down, which emails owners and admins and shows on the texting page.
+ *
+ * A brand turned down over its EIN, whose appeal HandsFreeOS has sent to Twilio (core's `registration-appeal.ts`), is
+ * asked about too: Twilio's support checks the IRS letter by hand and approves the brand itself, with no word to us.
+ * Once it reads approved, it is marked approved (which closes the appeal and the steps before it) and the chain walks
+ * on, so the campaign goes.
  */
 import {
   executeCommand,
@@ -22,7 +27,7 @@ import {
   loadRegistrations,
   registrationUpdateStatus,
 } from '@hfos/core/server';
-import { asWorker, sql } from '@hfos/db/client';
+import { asWorker, rows, sql } from '@hfos/db/client';
 import { telephonyAccounts } from '@hfos/db/schema';
 import { eq } from 'drizzle-orm';
 import { advanceRegistrations } from '../handlers/telephony';
@@ -96,6 +101,7 @@ export const checkRegistrations: JobHandler = async (ctx) => {
   }
 
   if (!account) return;
+  await checkAppealedBrand(ctx, scope, latest, account);
   for (const reg of latest) {
     if (reg.status !== 'approved' || !RECHECKED.has(reg.kind) || !reg.providerSid) continue;
     let state;
@@ -135,6 +141,62 @@ export const checkRegistrations: JobHandler = async (ctx) => {
     );
   }
 };
+
+/** The brand whose appeal is with Twilio, asked about again: approved, it's marked so and the chain goes on. */
+async function checkAppealedBrand(
+  ctx: Parameters<JobHandler>[0],
+  scope: ReturnType<typeof tenantOf>,
+  latest: readonly Awaited<ReturnType<typeof loadRegistrations>>[number][],
+  account: NonNullable<Awaited<ReturnType<typeof loadAccount>>>,
+): Promise<void> {
+  const brand = latest.find((r) => r.kind === 'a2p_brand');
+  if (!brand?.providerSid || brand.status === 'approved') return;
+  const [appeal] = await asWorker(ctx.db, scope, (tx) =>
+    rows<{ id: string }>(
+      tx,
+      sql`select id from app.registration_appeals
+          where workspace_id = ${scope.workspaceId} and status = 'sent' and brand_sid = ${brand.providerSid}
+          limit 1`,
+    ),
+  );
+  if (!appeal) return;
+  let state;
+  try {
+    state = await ctx.telephony.fetchRegistration(account, {
+      kind: 'a2p_brand',
+      providerSid: brand.providerSid,
+    });
+  } catch (e) {
+    ctx.log.warn(
+      { registrationId: brand.id, err: errorMessage(e) },
+      'could not ask Twilio about a brand under appeal',
+    );
+    return;
+  }
+  if (state.status !== 'approved') return;
+  await executeCommand(
+    ctx.db,
+    registrationUpdateStatus,
+    {
+      workspaceId: scope.workspaceId,
+      registrationId: brand.id,
+      status: 'approved',
+      providerStatus: state.providerStatus,
+      rejectionReason: null,
+      nextPollAt: null,
+    },
+    systemActor(scope),
+    workerMeta(),
+  );
+  try {
+    await advanceRegistrations(ctx, scope);
+  } catch (e) {
+    ctx.log.warn(
+      { err: errorMessage(e) },
+      'could not walk the texting registration on after an appeal',
+    );
+  }
+}
 
 export const registrationCheckJobs = {
   [REGISTRATION_CHECK_JOBS.sweep]: sweepRegistrations,

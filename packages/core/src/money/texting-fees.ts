@@ -10,6 +10,7 @@
  *   secondary vetting     $41.50  once, with the brand, for the Standard plan only
  *   campaign vetting      $15     each time the campaign goes to the carriers, a resubmission included
  *   campaign              $1.50 (Low volume) or $10 (Standard) a month, from the month the carriers approve it
+ *   hand check of the EIN $10     only when a brand turned down over a new EIN is appealed (irs-letter.ts)
  *
  * **The business picks its plan (owner, 30 Nov 2026).** Low volume is a Low-Volume Standard brand (no secondary
  * vetting) with Twilio's Low Volume Mixed campaign (`LOW_VOLUME`): about 6,000 texts a day, 2,000 of them to T-Mobile,
@@ -22,7 +23,8 @@
  * campaign's month is charged to the card that paid them, on the day each month starts.
  */
 
-export type TextingFeeKey = 'brand' | 'secondary_vetting' | 'campaign_vetting' | 'campaign_month';
+export type TextingFeeKey =
+  'brand' | 'secondary_vetting' | 'campaign_vetting' | 'campaign_month' | 'brand_appeal';
 
 export interface TextingFeeLine {
   readonly key: TextingFeeKey;
@@ -54,6 +56,14 @@ export const TEXTING_FEES: Readonly<Record<TextingFeeKey, TextingFeeLine>> = {
     key: 'campaign_month',
     name: 'Texting campaign',
     detail: 'Every month from approval, while your campaign is registered.',
+    cents: 1_000,
+  },
+  // Twilio's hand check of a brand turned down over a new EIN (30 Nov 2026, core's irs-letter.ts): only when asked for.
+  brand_appeal: {
+    key: 'brand_appeal',
+    name: 'Twilio’s hand check of your EIN',
+    detail:
+      'Once, when you ask Twilio to check your IRS letter by hand. Twilio keeps it even if it says no.',
     cents: 1_000,
   },
 };

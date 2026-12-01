@@ -75,6 +75,11 @@ import {
   RegistrationEnsureContactFormInput,
   RegistrationEnsureContactFormOutput,
 } from '../schemas/telephony';
+import {
+  afterBrandAnswer,
+  refuseWhileAppealing,
+  withdrawWaitingAppeal,
+} from './registration-appeal';
 import { replyOnTicket } from './support';
 
 const inWorkspace = (i: { workspaceId: string }) => ({
@@ -117,6 +122,8 @@ async function refuseUnsendable(ctx: CommandContext, workspaceId: string, kind: 
       400,
       `${formatPhone(coming.e164)} is a toll-free number, so it needs toll-free verification, which can only be sent once the number is here. Nothing needs sending until then.`,
     );
+  // While Twilio checks the IRS letter by hand (registration-appeal.ts), sending the brand again would cut across it.
+  if (kind === 'a2p_10dlc') await refuseWhileAppealing(ctx, workspaceId);
   const kinds = FAMILY_KINDS[kind];
   const latest = latestByKind(
     (await loadRegistrations(ctx.tx, workspaceId)).filter((r) => kinds.includes(r.kind)),
@@ -203,6 +210,8 @@ async function sendRegistration(
   createdBy: string | null,
 ): Promise<{ registrationIds: string[]; fee: { id: string; amountCents: number } | null }> {
   const { number, coming, kinds, latest } = await refuseUnsendable(ctx, workspaceId, kind);
+  // Sending again instead of waiting on an appeal HandsFreeOS hasn't sent Twilio yet: the appeal is put aside.
+  if (kind === 'a2p_10dlc') await withdrawWaitingAppeal(ctx, workspaceId);
   const forNumber = number?.e164 ?? coming?.e164 ?? null;
   const input = { kind, business };
   /*
@@ -788,7 +797,14 @@ export const registrationUpdateStatus = defineCommand({
   output: RegistrationUpdateStatusOutput,
   permission: 'channels.manage',
   scope: inWorkspace,
-  emits: ['registration.status_changed'],
+  emits: [
+    'registration.status_changed',
+    // A brand turned down over a new EIN with its IRS letter there opens its appeal; one approved closes it.
+    'texting_fee.due',
+    'support_ticket.opened',
+    'registration_appeal.requested',
+    'registration_appeal.approved',
+  ],
   actors: ['system'],
   async handler(ctx, input) {
     const [reg] = await ctx.tx
@@ -834,6 +850,13 @@ export const registrationUpdateStatus = defineCommand({
           rejectionReason: patch.rejectionReason ?? null,
         },
       });
+    if (reg.kind === 'a2p_brand' && changed)
+      await afterBrandAnswer(
+        ctx,
+        reg,
+        input.status,
+        patch.rejectionReason === undefined ? reg.rejectionReason : patch.rejectionReason,
+      );
     return { registrationId: reg.id, status: input.status, changed };
   },
 });
