@@ -1,4 +1,4 @@
-import { DESK_WORDS } from '@hfos/core';
+import { APPEAL_DESK_WORDS, DESK_WORDS, twilioTicketLink } from '@hfos/core';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
@@ -35,6 +35,10 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/components/shell/status-strip', () => ({ StatusStrip: () => null }));
 jest.mock('@/lib/open-web', () => ({ openWeb: jest.fn(async () => true) }));
+jest.mock('@/lib/worker', () => ({
+  workerPost: jest.fn(async () => ({ url: 'https://files.handsfreeos.test/letter.pdf?token=t' })),
+}));
+jest.mock('@/lib/clipboard', () => ({ copyText: jest.fn(async () => undefined) }));
 jest.mock('@/lib/api', () => ({
   api: { POST: jest.fn() },
   errorMessage: (e: unknown) =>
@@ -362,5 +366,133 @@ describe('one ticket', () => {
     expect(router.push).toHaveBeenCalledWith(`/app/admin/businesses/${LONE_STAR}`);
     await fireEvent.press(screen.getByTestId('ticket-look-on-web'));
     expect(openWeb).toHaveBeenCalledWith(`/admin/tickets/${TICKET}`);
+  });
+});
+
+describe('a business’s ask for Twilio to check its IRS letter by hand', () => {
+  const APPEAL = '99999999-9999-4999-8999-999999999999';
+  const LETTER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const appeal = (over: Record<string, unknown> = {}) => ({
+    appeal: {
+      appealId: APPEAL,
+      status: 'waiting',
+      automatic: false,
+      requestedAt: minutesAgo(30),
+      sentAt: null,
+      decidedAt: null,
+      note: null,
+      workspaceId: LONE_STAR,
+      businessName: 'Lone Star HVAC',
+      legalName: 'Lone Star HVAC LLC',
+      ein: '12-3456789',
+      brandSid: 'BN0000000000000000000000000000000a',
+      accountSid: 'AC0000000000000000000000000000000a',
+      rejectionReason: 'The submitted legal company name does not match with US EIN.',
+      letterId: LETTER,
+      letterName: 'cp575.pdf',
+      reading: {
+        kind: 'cp575',
+        legalName: 'LONE STAR HVAC LLC',
+        ein: '12-3456789',
+        issuedOn: '2026-11-29',
+      },
+      feeStatus: 'paid',
+      ticketNumber: 1042,
+      forTwilio:
+        'Hello, please manually verify this A2P 10DLC brand through an identity status appeal.',
+      ...over,
+    },
+  });
+
+  it('shows nothing extra on any other ticket', async () => {
+    await showDesk(<Ticket />, () => answers);
+    expect(await screen.findByTestId('ticket-subject')).toBeTruthy();
+    expect(lastBody('/v1/queries/registration.appeal.for_staff')).toEqual({ ticketId: TICKET });
+    expect(screen.queryByTestId('ticket-appeal')).toBeNull();
+  });
+
+  it('shows how to file it, opens Twilio Help and the letter, and copies the words', async () => {
+    answers['/v1/queries/registration.appeal.for_staff'] = appeal();
+    const { openWeb } = jest.requireMock('@/lib/open-web') as { openWeb: jest.Mock };
+    const { workerPost } = jest.requireMock('@/lib/worker') as { workerPost: jest.Mock };
+    const { copyText } = jest.requireMock('@/lib/clipboard') as { copyText: jest.Mock };
+    await showDesk(<Ticket />, () => answers);
+    expect(await screen.findByTestId('ticket-appeal-status')).toHaveTextContent(
+      APPEAL_DESK_WORDS.status.waiting,
+    );
+    expect(screen.getByTestId('ticket-appeal-steps')).toHaveTextContent(
+      'pick subaccount AC0000000000000000000000000000000a',
+      { exact: false },
+    );
+    expect(screen.getByTestId('ticket-appeal-fee')).toHaveTextContent('Paid.', { exact: false });
+
+    await fireEvent.press(screen.getByTestId('appeal-open-twilio'));
+    expect(openWeb).toHaveBeenCalledWith(
+      twilioTicketLink('Lone Star HVAC LLC', appeal().appeal.forTwilio),
+    );
+
+    await fireEvent.press(screen.getByTestId('appeal-open-letter'));
+    await waitFor(() =>
+      expect(workerPost).toHaveBeenCalledWith('/v1/telephony/irs-letter/link', {
+        workspaceId: LONE_STAR,
+        letterId: LETTER,
+        appealId: APPEAL,
+      }),
+    );
+    await waitFor(() =>
+      expect(openWeb).toHaveBeenCalledWith('https://files.handsfreeos.test/letter.pdf?token=t'),
+    );
+
+    await fireEvent.press(screen.getByTestId('appeal-copy'));
+    expect(copyText).toHaveBeenCalledWith(appeal().appeal.forTwilio, APPEAL_DESK_WORDS.copiedToast);
+  });
+
+  it('marks it sent to Twilio with the case number, then asks for it again', async () => {
+    answers['/v1/queries/registration.appeal.for_staff'] = appeal();
+    answers['/v1/commands/registration.appeal.mark_sent'] = { appealId: APPEAL, status: 'sent' };
+    await showDesk(<Ticket />, () => answers);
+    await fireEvent.changeText(await screen.findByTestId('appeal-note'), 'Case 12345678');
+    await fireEvent.press(screen.getByTestId('appeal-mark-sent'));
+    await waitFor(() =>
+      expect(lastBody('/v1/commands/registration.appeal.mark_sent')).toEqual({
+        appealId: APPEAL,
+        note: 'Case 12345678',
+      }),
+    );
+    expect(toast.show).toHaveBeenCalledWith(APPEAL_DESK_WORDS.markedSent);
+    await waitFor(() => expect(sent('/v1/queries/registration.appeal.for_staff')).toHaveLength(2));
+  });
+
+  it('won’t send Twilio said no without Twilio’s answer, and waits for the $10 before Sent to Twilio', async () => {
+    answers['/v1/queries/registration.appeal.for_staff'] = appeal({ feeStatus: 'pending' });
+    await showDesk(<Ticket />, () => answers);
+    expect(await screen.findByText(APPEAL_DESK_WORDS.waitsForFee)).toBeTruthy();
+    expect(screen.getByTestId('appeal-mark-sent')).toBeDisabled();
+    await fireEvent.press(screen.getByTestId('appeal-turn-down'));
+    expect(await screen.findByText(APPEAL_DESK_WORDS.needsAnswer)).toBeTruthy();
+    expect(sent('/v1/commands/registration.appeal.turn_down')).toHaveLength(0);
+  });
+
+  it('passes on what Twilio said when it turns one down', async () => {
+    answers['/v1/queries/registration.appeal.for_staff'] = appeal({ status: 'sent' });
+    answers['/v1/commands/registration.appeal.turn_down'] = {
+      appealId: APPEAL,
+      status: 'turned_down',
+    };
+    await showDesk(<Ticket />, () => answers);
+    expect(await screen.findByTestId('ticket-appeal-status')).toHaveTextContent(
+      APPEAL_DESK_WORDS.status.sent,
+    );
+    expect(screen.queryByTestId('appeal-mark-sent')).toBeNull();
+    expect(screen.queryByTestId('ticket-appeal-steps')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('appeal-note'), 'The EIN isn’t listed yet.');
+    await fireEvent.press(screen.getByTestId('appeal-turn-down'));
+    await waitFor(() =>
+      expect(lastBody('/v1/commands/registration.appeal.turn_down')).toEqual({
+        appealId: APPEAL,
+        note: 'The EIN isn’t listed yet.',
+      }),
+    );
+    expect(toast.show).toHaveBeenCalledWith(APPEAL_DESK_WORDS.markedNo);
   });
 });

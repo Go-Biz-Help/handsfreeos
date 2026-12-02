@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  APPEAL_DESK_WORDS,
+  appealFeeSettled,
   appealTicketText,
   checkDraft,
   compareLegalName,
@@ -13,6 +15,8 @@ import {
   newEinSince,
   readingFromAnswer,
   taxIdRejection,
+  TWILIO_HELP_ASK,
+  twilioTicketLink,
   type A2pDraft,
   type IrsLetterReading,
 } from '../src';
@@ -202,5 +206,34 @@ describe('the whole check', () => {
     expect(
       issuesFor(checkDraft({ ...good, legalName: 'Lone Star HVAC Inc' }, 'X'), 'businessType'),
     ).toMatchObject([{ severity: 'warning' }]);
+  });
+});
+
+describe('filing an appeal with Twilio (staff)', () => {
+  it('opens Twilio’s ticket form with the subject and the words already in it', () => {
+    const words =
+      'Hello, please manually verify this brand.\n\nLegal name: Lone Star HVAC LLC\nWe understand the $10 fee.';
+    const link = new URL(twilioTicketLink('Lone Star HVAC LLC', words));
+    expect(link.origin + link.pathname).toBe('https://help.twilio.com/submit');
+    expect(link.searchParams.get('subject')).toBe(
+      'Manual identity status appeal for A2P 10DLC brand (30795): Lone Star HVAC LLC',
+    );
+    // Line breaks, the dollar sign and the apostrophes come through as written.
+    expect(link.searchParams.get('description')).toBe(words);
+  });
+
+  it('names the subaccount and what to ask Twilio’s Assistant in the steps', () => {
+    const steps = APPEAL_DESK_WORDS.steps('AC123');
+    expect(steps.join(' ')).toContain('pick subaccount AC123');
+    expect(steps.join(' ')).toContain(TWILIO_HELP_ASK);
+    expect(APPEAL_DESK_WORDS.steps(null).join(' ')).toContain('(not set up)');
+  });
+
+  it('lets staff file it once the $10 is paid, waived, or there was none', () => {
+    expect(appealFeeSettled('paid')).toBe(true);
+    expect(appealFeeSettled('waived')).toBe(true);
+    expect(appealFeeSettled(null)).toBe(true);
+    expect(appealFeeSettled('pending')).toBe(false);
+    expect(appealFeeSettled('failed')).toBe(false);
   });
 });

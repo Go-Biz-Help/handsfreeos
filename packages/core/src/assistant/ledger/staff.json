@@ -1,7 +1,7 @@
 {
   "area": "staff",
   "title": "HandsFreeOS staff only: the Admin area and the affiliate page (tools here must be offered to staff only)",
-  "checkedOn": "2026-12-01",
+  "checkedOn": "2026-12-02",
   "files": {
     "apps/mobile/src/app/app/admin/_layout.tsx": "970799f7fc45",
     "apps/mobile/src/app/app/admin/add-ons.tsx": "a6c29ff249f8",
@@ -23,8 +23,9 @@
     "apps/mobile/src/app/app/admin/rates.tsx": "b047afe87e5f",
     "apps/mobile/src/app/app/admin/replies.tsx": "1051503fb5dc",
     "apps/mobile/src/app/app/admin/staff.tsx": "d4436f186de0",
-    "apps/mobile/src/app/app/admin/tickets/[ticketId].tsx": "c8b4e574af3b",
+    "apps/mobile/src/app/app/admin/tickets/[ticketId].tsx": "da25eb01fdf9",
     "apps/mobile/src/app/app/admin/tickets/index.tsx": "d01205da8528",
+    "apps/mobile/src/components/admin/appeal-card.tsx": "30e418d1d08b",
     "apps/mobile/src/components/admin/assistant-ledger.tsx": "713733dc6460",
     "apps/mobile/src/components/admin/bits.tsx": "734d8e7cc76d",
     "apps/mobile/src/components/admin/business-glance.tsx": "fa846a758af9",
@@ -91,7 +92,7 @@
     "apps/web/src/components/admin/plan-billing-block.tsx": "4a3644a58a86",
     "apps/web/src/components/admin/problem-reports.tsx": "8b5e82405ba2",
     "apps/web/src/components/admin/rates-table.tsx": "f0fe4af5db43",
-    "apps/web/src/components/admin/registration-appeal-panel.tsx": "859130c0cd08",
+    "apps/web/src/components/admin/registration-appeal-panel.tsx": "32b5f9564f54",
     "apps/web/src/components/admin/registration-review-panel.tsx": "ccd4cc349c00",
     "apps/web/src/components/admin/saved-replies.tsx": "982fbbfd6749",
     "apps/web/src/components/admin/staff-page.tsx": "135ba8336d76",
@@ -2510,7 +2511,7 @@
     {
       "path": "Phone desk → ticket → Look on the web / Open as owner on the web",
       "kind": "do",
-      "file": "apps/mobile/src/app/app/admin/tickets/[ticketId].tsx:248",
+      "file": "apps/mobile/src/app/app/admin/tickets/[ticketId].tsx:271",
       "covered": "never",
       "by": "view-as is NEVER"
     },
@@ -3280,56 +3281,126 @@
     {
       "path": "Ticket → IRS letter hand check → title, status",
       "kind": "see",
-      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:142",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:124",
       "covered": "yes",
       "by": "read_registration_appeal_for_staff"
     },
     {
       "path": "Ticket → IRS letter hand check → how to file it with Twilio",
       "kind": "see",
-      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:147",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:139",
       "covered": "yes",
-      "by": "read_registration_appeal_for_staff forTwilio, accountSid"
+      "by": "read_registration_appeal_for_staff forTwilio, accountSid (steps say what to ask Twilio's Help Center Assistant)"
     },
     {
       "path": "Ticket → IRS letter hand check → the letter as read, name and EIN sent, brand, subaccount, reason, the $10",
       "kind": "see",
-      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:158",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:156",
       "covered": "yes",
       "by": "read_registration_appeal_for_staff"
     },
     {
       "path": "Ticket → IRS letter hand check → Open the letter",
       "kind": "do",
-      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:186",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:176",
       "covered": "person",
       "by": "the letter opens from a short link on the screen"
     },
     {
       "path": "Ticket → IRS letter hand check → For the Twilio ticket, Copy",
       "kind": "do",
-      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:190",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:188",
       "covered": "yes",
       "by": "read_registration_appeal_for_staff forTwilio"
     },
     {
       "path": "Ticket → IRS letter hand check → note (case number or Twilio’s answer)",
       "kind": "do",
-      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:202",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:204",
       "covered": "yes",
       "by": "note on mark_sent / turn_down"
     },
     {
       "path": "Ticket → IRS letter hand check → Sent to Twilio",
       "kind": "do",
-      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:222",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:213",
       "covered": "yes",
       "by": "do_registration_appeal_mark_sent"
     },
     {
       "path": "Ticket → IRS letter hand check → Twilio said no",
       "kind": "do",
-      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:232",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:223",
+      "covered": "yes",
+      "by": "do_registration_appeal_turn_down"
+    },
+    {
+      "path": "Ticket → IRS letter hand check → Open Twilio Help (Twilio’s ticket form, with the subject and words filled in)",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/registration-appeal-panel.tsx:148",
+      "covered": "person",
+      "by": "Twilio’s Help Center needs the support person signed in to the business’s subaccount; read_registration_appeal_for_staff gives the words to paste"
+    },
+    {
+      "path": "Phone desk → ticket → IRS letter hand check → title, status",
+      "kind": "see",
+      "file": "apps/mobile/src/components/admin/appeal-card.tsx:82",
+      "covered": "yes",
+      "by": "read_registration_appeal_for_staff"
+    },
+    {
+      "path": "Phone desk → ticket → IRS letter hand check → how to file it with Twilio",
+      "kind": "see",
+      "file": "apps/mobile/src/components/admin/appeal-card.tsx:94",
+      "covered": "yes",
+      "by": "read_registration_appeal_for_staff forTwilio, accountSid"
+    },
+    {
+      "path": "Phone desk → ticket → IRS letter hand check → Open Twilio Help (Twilio’s ticket form, with the subject and words filled in)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/admin/appeal-card.tsx:105",
+      "covered": "person",
+      "by": "Twilio’s Help Center needs the support person signed in to the business’s subaccount; read_registration_appeal_for_staff gives the words to paste"
+    },
+    {
+      "path": "Phone desk → ticket → IRS letter hand check → the letter as read, name and EIN sent, brand, subaccount, reason, the $10",
+      "kind": "see",
+      "file": "apps/mobile/src/components/admin/appeal-card.tsx:113",
+      "covered": "yes",
+      "by": "read_registration_appeal_for_staff"
+    },
+    {
+      "path": "Phone desk → ticket → IRS letter hand check → Open the letter",
+      "kind": "do",
+      "file": "apps/mobile/src/components/admin/appeal-card.tsx:135",
+      "covered": "person",
+      "by": "the letter opens from a short link on the screen"
+    },
+    {
+      "path": "Phone desk → ticket → IRS letter hand check → For the Twilio ticket, Copy",
+      "kind": "do",
+      "file": "apps/mobile/src/components/admin/appeal-card.tsx:149",
+      "covered": "yes",
+      "by": "read_registration_appeal_for_staff forTwilio"
+    },
+    {
+      "path": "Phone desk → ticket → IRS letter hand check → note (case number or Twilio’s answer)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/admin/appeal-card.tsx:173",
+      "covered": "yes",
+      "by": "note on mark_sent / turn_down"
+    },
+    {
+      "path": "Phone desk → ticket → IRS letter hand check → Sent to Twilio",
+      "kind": "do",
+      "file": "apps/mobile/src/components/admin/appeal-card.tsx:184",
+      "covered": "yes",
+      "by": "do_registration_appeal_mark_sent"
+    },
+    {
+      "path": "Phone desk → ticket → IRS letter hand check → Twilio said no",
+      "kind": "do",
+      "file": "apps/mobile/src/components/admin/appeal-card.tsx:196",
       "covered": "yes",
       "by": "do_registration_appeal_turn_down"
     },

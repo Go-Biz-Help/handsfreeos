@@ -399,6 +399,98 @@ export function appealTicketText(a: {
   return { subject: `Appeal the texting brand: ${a.legalName}`, body, forTwilio };
 }
 
+/**
+ * Twilio's Help Center, where staff file an appeal. Twilio has no API for it and opens no ticket from an email (an
+ * email only answers a ticket already open), so a person signed in to the business's subaccount files it there (the
+ * owner asked for both, 2 Dec 2026; Twilio's "Contacting Twilio Support" says so).
+ */
+export const TWILIO_HELP_URL = 'https://help.twilio.com';
+
+/** What staff ask the Help Center Assistant: on Twilio's free support plan, the ticket form opens only through it. */
+export const TWILIO_HELP_ASK = 'I need an identity status appeal for my A2P 10DLC brand.';
+
+/**
+ * Twilio's ticket form with the subject and the words already in it, the way its Help Center Assistant opens it (the
+ * owner found the address, 2 Dec 2026). Signed out, or on the free support plan, Twilio shows its sign-in or its
+ * Assistant instead, and the words are still a Copy away.
+ */
+export function twilioTicketLink(legalName: string, words: string): string {
+  const q = new URLSearchParams({
+    subject: `Manual identity status appeal for A2P 10DLC brand (30795): ${legalName}`,
+    description: words,
+  });
+  return `${TWILIO_HELP_URL}/submit?${q.toString()}`;
+}
+
+/** Staff's words for an appeal ticket, on the web's Support desk and the phone's. */
+export const APPEAL_DESK_WORDS = {
+  title: 'Ask Twilio to check an IRS letter by hand',
+  about: (businessName: string, automatic: boolean) =>
+    `${businessName} · brand turned down over its EIN${automatic ? ' · opened on its own' : ''}`,
+  status: {
+    waiting: 'Waiting to go to Twilio.',
+    sent: 'Sent to Twilio. The brand is checked every three hours, and it goes on by itself once approved.',
+    approved: 'Twilio approved the brand. The registration went on by itself.',
+    turned_down: 'Twilio said no. The business was told why.',
+    withdrawn:
+      'The business fixed its details and sent it again instead, so there’s nothing to file.',
+  } satisfies Record<BrandAppealStatus, string>,
+  note: (note: string) => `Note: ${note}`,
+  /** How to file it. Twilio has no API and takes no ticket by email, so these steps are the whole job. */
+  steps: (accountSid: string | null) => [
+    'Check the letter below matches the legal name and EIN sent.',
+    `Press Open Twilio Help: Twilio’s ticket form, with the words filled in. Sign in, and pick subaccount ${accountSid ?? '(not set up)'} in the account switcher.`,
+    `If Twilio shows its Help Center Assistant instead (its free support plan), ask it “${TWILIO_HELP_ASK}”, press Submit a ticket, and paste the words below.`,
+    'Attach the letter and submit.',
+    'Press Sent to Twilio, with Twilio’s case number.',
+  ],
+  openTwilio: 'Open Twilio Help',
+  twilioDidntOpen: `Couldn’t open Twilio. Go to ${TWILIO_HELP_URL.replace('https://', '')} yourself.`,
+  letterHeading: 'The IRS letter',
+  rows: {
+    letter: 'Letter',
+    nameOnIt: 'Name on it',
+    einOnIt: 'EIN on it',
+    nameSent: 'Legal name sent',
+    einSent: 'EIN sent',
+    brand: 'Brand',
+    subaccount: 'Subaccount',
+    reason: 'The carriers’ reason',
+    fee: 'The $10',
+  },
+  letterWords: (kind: IrsLetterKind, issuedOn: string | null) =>
+    `${IRS_LETTER_KIND_WORDS[kind]}${issuedOn ? `, dated ${dayWords(issuedOn)}` : ''}`,
+  notFound: 'Not found',
+  fee: {
+    pending: 'Not paid yet. File it once it’s paid.',
+    paid: 'Paid.',
+    waived: 'Waived (HandsFreeOS’s own business).',
+    failed: 'The card was declined. Wait for the business to pay.',
+    cancelled: 'Cancelled.',
+  } as Readonly<Record<string, string>>,
+  noFee: 'None',
+  openLetter: (name: string) => `Open ${name}`,
+  forTwilio: 'For the Twilio ticket',
+  copy: 'Copy',
+  copied: 'Copied',
+  copiedToast: 'Copied. Paste it into the Twilio ticket.',
+  copyFailed: 'Couldn’t copy. Select the words and copy them yourself.',
+  notePlaceholder: (status: 'waiting' | 'sent') =>
+    status === 'waiting'
+      ? 'Twilio’s case number (for us), or Twilio’s answer if it said no (goes to the business)'
+      : 'Twilio’s answer, if it said no (goes to the business)',
+  needsAnswer: 'Say what Twilio answered: it goes to the business on this ticket.',
+  markSent: 'Sent to Twilio',
+  turnDown: 'Twilio said no',
+  markedSent: 'Marked as sent to Twilio. The business was told.',
+  markedNo: 'The business was told what Twilio said.',
+  waitsForFee: 'Sent to Twilio waits for the $10: Twilio charges it when the ticket is filed.',
+} as const;
+
+/** Whether an appeal's $10 lets staff file it: paid, waived, or none to pay. */
+export const appealFeeSettled = (feeStatus: string | null): boolean =>
+  feeStatus === null || feeStatus === 'paid' || feeStatus === 'waived';
+
 // ---------- what the AI is asked ----------
 
 export const IRS_LETTER_SYSTEM = [
