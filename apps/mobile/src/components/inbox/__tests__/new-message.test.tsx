@@ -8,6 +8,7 @@ import { PEOPLE_SQL } from '@/calendar/queries';
 import { NewMessageSheet, REACH_SQL } from '@/components/inbox/new-message-sheet';
 import { BusinessProvider } from '@/components/shell/business-context';
 import { startConversation } from '@/inbox/start';
+import { useComposeFrom } from '@/inbox/use-compose-from';
 import type { Me } from '@/lib/businesses';
 
 /**
@@ -25,6 +26,7 @@ jest.mock('@/components/shell/status-strip', () => ({ StatusStrip: () => null })
 jest.mock('@/changes', () => ({ change: jest.fn(), changes: {}, newId: () => 'new-1' }));
 jest.mock('@/lib/network', () => ({ useNetwork: () => ({ online: true }) }));
 jest.mock('@/inbox/start', () => ({ startConversation: jest.fn() }));
+jest.mock('@/inbox/use-compose-from', () => ({ useComposeFrom: jest.fn(() => null) }));
 
 const DALE = '11111111-1111-4111-8111-111111111111';
 const LONE_STAR = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -68,6 +70,8 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.mocked(startConversation).mockReset();
   jest.mocked(router.push).mockReset();
+  jest.mocked(useComposeFrom).mockReset();
+  jest.mocked(useComposeFrom).mockReturnValue(null);
   jest.mocked(useQuery).mockImplementation(((sql: string, params: unknown[] = []) => ({
     data:
       sql === PEOPLE_SQL
@@ -172,6 +176,60 @@ describe('the New message sheet', () => {
     await fireEvent.press(screen.getByTestId('new-message-sms'));
     expect(screen.getByTestId('new-message-problem')).toHaveTextContent(/You’re offline/);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('asks which address an email is from, their own among them (2026-12-02)', async () => {
+    jest.mocked(useComposeFrom).mockReturnValue({
+      choices: [
+        { id: 'a-office', label: 'office@lonestarhvac.com', mine: false },
+        { id: 'a-dale', label: 'dale@lonestarhvac.com (yours)', mine: true },
+      ],
+      usual: 'a-office',
+    });
+    jest.mocked(startConversation).mockResolvedValue({ ok: true, conversationId: 'c-amy' });
+    await show();
+    // Someone with no email: no From.
+    await fireEvent.press(screen.getByTestId('new-message-person-p-greg'));
+    expect(screen.queryByTestId('new-message-from')).toBeNull();
+    await fireEvent.press(screen.getByTestId('new-message-change'));
+    await fireEvent.press(screen.getByTestId('new-message-person-p-amy'));
+    expect(screen.getByTestId('new-message-from-a-office')).toBeChecked();
+    expect(screen.queryByTestId('new-message-from-own')).toBeNull();
+    await fireEvent.press(screen.getByTestId('new-message-from-a-dale'));
+    expect(screen.getByTestId('new-message-from-a-dale')).toBeChecked();
+    expect(screen.getByTestId('new-message-from-own')).toHaveTextContent(/only you see/);
+    await fireEvent.press(screen.getByTestId('new-message-email'));
+    expect(startConversation).toHaveBeenCalledWith({
+      workspaceId: LONE_STAR,
+      personId: 'p-amy',
+      name: 'Amy Adams',
+      channel: 'email',
+      counterpart: 'amy@example.com',
+      emailAddressId: 'a-dale',
+      own: true,
+    });
+  });
+
+  it('opens the thread they’re on when From is left as it was, and a text never names one', async () => {
+    jest.mocked(useComposeFrom).mockReturnValue({
+      choices: [
+        { id: 'a-office', label: 'office@lonestarhvac.com', mine: false },
+        { id: 'a-dale', label: 'dale@lonestarhvac.com (yours)', mine: true },
+      ],
+      usual: 'a-office',
+    });
+    jest.mocked(startConversation).mockResolvedValue({ ok: false, message: 'Not now.' });
+    await show();
+    await fireEvent.press(screen.getByTestId('new-message-person-p-amy'));
+    await fireEvent.press(screen.getByTestId('new-message-email'));
+    expect(jest.mocked(startConversation).mock.calls.at(-1)![0]).not.toHaveProperty(
+      'emailAddressId',
+    );
+    await fireEvent.press(screen.getByTestId('new-message-from-a-dale'));
+    await fireEvent.press(screen.getByTestId('new-message-sms'));
+    expect(jest.mocked(startConversation).mock.calls.at(-1)![0]).not.toHaveProperty(
+      'emailAddressId',
+    );
   });
 
   it('offers to add whoever was typed when nobody matches', async () => {

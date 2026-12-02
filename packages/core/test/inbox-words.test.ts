@@ -12,6 +12,7 @@ import {
   COMPOSE_WORDS,
   composeDefault,
   composeFromChoices,
+  composeFromPick,
   composeMissing,
   composerPlaceholder,
   composeTargets,
@@ -848,5 +849,13 @@ describe('New message', () => {
       { id: 'old', label: 'help@lonestarhvac.com', mine: false },
     ]);
     expect(COMPOSE_WORDS.fromOwn).toContain('only you see');
+  });
+
+  it('names the address to start from only when it was changed, or is their own', () => {
+    const team = { id: 'team', mine: false };
+    expect(composeFromPick(team, 'team')).toBeNull();
+    expect(composeFromPick({ id: 'office', mine: false }, 'team')).toBe('office');
+    expect(composeFromPick({ id: 'own', mine: true }, 'own')).toBe('own');
+    expect(composeFromPick(null, 'team')).toBeNull();
   });
 });

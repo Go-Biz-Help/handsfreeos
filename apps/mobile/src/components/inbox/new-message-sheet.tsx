@@ -1,6 +1,7 @@
 import {
   COMPOSE_CHANNELS,
   COMPOSE_WORDS as W,
+  composeFromPick,
   composeTargets,
   contactFromSearch,
   formatPhone,
@@ -22,9 +23,12 @@ import { useBusiness } from '@/components/shell/business-context';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Sheet } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { startConversation } from '@/inbox/start';
+import { useComposeFrom } from '@/inbox/use-compose-from';
+import { cn } from '@/lib/utils';
 
 /** How many customers the sheet lists at once: a search narrows it, as Link to a contact's does. */
 const SHOWN = 8;
@@ -39,6 +43,10 @@ const ICONS = { sms: MessageCircle, email: Mail } as const;
  * first): a search over the business's customers on this phone, or a new contact added on the spot, then Text or
  * Email. Their conversation opens with the message box ready; one they don't have yet is started, which needs signal
  * (`startConversation`). What can't reach them says why, and where to fix it.
+ *
+ * An email asks which address it's from when there's more than one, the person's own among them (M19; the owner,
+ * 2026-12-02, as on the web): their own opens their own mail with this customer. The list is asked of HandsFreeOS, so
+ * with no signal there's no choice and it opens on the thread they're already on.
  */
 export function NewMessageSheet({
   open,
@@ -57,6 +65,8 @@ export function NewMessageSheet({
   /** The New contact form, open, with what's in its boxes. */
   const [contact, setContact] = React.useState<ContactStart | null>(null);
   const [busy, setBusy] = React.useState<ComposeChannel | null>(null);
+  /** The From picked for an email; null is the one it would go from anyway. */
+  const [fromId, setFromId] = React.useState<string | null>(null);
   const [problem, setProblem] = React.useState<string | null>(null);
   /** The conversation to open once the sheet has gone: iOS shows nothing new while a sheet is still closing. */
   const opening = React.useRef<string | null>(null);
@@ -68,6 +78,7 @@ export function NewMessageSheet({
     setContact(null);
     setBusy(null);
     setProblem(null);
+    setFromId(null);
     opening.current = null;
   }, [open]);
 
@@ -78,6 +89,11 @@ export function NewMessageSheet({
     phoneE164: reach[0]?.phone_e164 ?? null,
     email: reach[0]?.email ?? null,
   });
+  const composeFrom = useComposeFrom(business.id, chosen?.id ?? null, open && !!to.email);
+  const fromChoices = composeFrom?.choices ?? [];
+  const usual = composeFrom?.usual ?? null;
+  const from =
+    fromChoices.find((c) => c.id === fromId) ?? fromChoices.find((c) => c.id === usual) ?? null;
 
   const found = React.useMemo(() => {
     const wanted = typed.trim();
@@ -93,6 +109,7 @@ export function NewMessageSheet({
     setTyped('');
     setContact(null);
     setProblem(null);
+    setFromId(null);
   };
 
   const start = async (channel: ComposeChannel) => {
@@ -100,6 +117,7 @@ export function NewMessageSheet({
     if (!chosen || !counterpart || busy) return;
     setBusy(channel);
     setProblem(null);
+    const emailAddressId = channel === 'email' ? composeFromPick(from, usual) : null;
     try {
       const started = await startConversation({
         workspaceId: business.id,
@@ -107,6 +125,7 @@ export function NewMessageSheet({
         name: chosen.name,
         channel,
         counterpart,
+        ...(emailAddressId ? { emailAddressId, own: !!from?.mine } : {}),
       });
       if (!started.ok) return setProblem(started.message);
       opening.current = started.conversationId;
@@ -146,6 +165,7 @@ export function NewMessageSheet({
               onPress={() => {
                 setChosen(null);
                 setProblem(null);
+                setFromId(null);
               }}
               testID="new-message-change"
             >
@@ -153,21 +173,75 @@ export function NewMessageSheet({
             </Button>
           </View>
           {COMPOSE_CHANNELS.map((channel, i) => (
-            <Button
-              key={channel}
-              variant={i === 0 ? 'primary' : 'secondary'}
-              icon={ICONS[channel]}
-              loading={busy === channel}
-              disabled={!to[channel] || (!!busy && busy !== channel)}
-              onPress={() => void start(channel)}
-              testID={`new-message-${channel}`}
-            >
-              <Text numberOfLines={1} className="shrink">
-                {to[channel]
-                  ? `${W.channel[channel]} ${channel === 'sms' ? formatPhone(to.sms!) : to.email}`
-                  : W.channel[channel]}
-              </Text>
-            </Button>
+            <React.Fragment key={channel}>
+              {channel === 'email' && to.email && from && fromChoices.length > 1 ? (
+                <View className="gap-1.5" testID="new-message-from">
+                  <Label>{W.from}</Label>
+                  <View
+                    role="radiogroup"
+                    accessibilityLabel={W.from}
+                    className="overflow-hidden rounded-menu border border-border bg-card"
+                  >
+                    {fromChoices.map((c, n) => {
+                      const on = c.id === from.id;
+                      return (
+                        <Pressable
+                          key={c.id}
+                          role="radio"
+                          aria-checked={on}
+                          accessibilityLabel={c.label}
+                          disabled={!!busy}
+                          onPress={() => {
+                            setFromId(c.id);
+                            setProblem(null);
+                          }}
+                          className={cn(
+                            'min-h-12 flex-row items-center gap-3 px-4 py-3',
+                            n > 0 && 'border-t border-border',
+                            on ? 'bg-accent-soft' : 'active:bg-card-2',
+                          )}
+                          testID={`new-message-from-${c.id}`}
+                        >
+                          <View
+                            className={cn(
+                              'size-[18px] items-center justify-center rounded-full border-[1.5px]',
+                              on ? 'border-accent' : 'border-border-strong',
+                            )}
+                          >
+                            {on ? <View className="size-2.5 rounded-full bg-accent" /> : null}
+                          </View>
+                          <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px]">
+                            {c.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {from.mine ? (
+                    <Text
+                      className="text-[13px] leading-[19px] text-text-3"
+                      testID="new-message-from-own"
+                    >
+                      {W.fromOwn}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+              <Button
+                variant={i === 0 ? 'primary' : 'secondary'}
+                icon={ICONS[channel]}
+                loading={busy === channel}
+                disabled={!to[channel] || (!!busy && busy !== channel)}
+                onPress={() => void start(channel)}
+                testID={`new-message-${channel}`}
+              >
+                <Text numberOfLines={1} className="shrink">
+                  {to[channel]
+                    ? `${W.channel[channel]} ${channel === 'sms' ? formatPhone(to.sms!) : to.email}`
+                    : W.channel[channel]}
+                </Text>
+              </Button>
+            </React.Fragment>
           ))}
           {COMPOSE_CHANNELS.filter((channel) => !to[channel]).map((channel) => (
             <Text

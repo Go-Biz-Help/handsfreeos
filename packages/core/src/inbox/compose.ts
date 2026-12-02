@@ -74,6 +74,17 @@ export function composeFromChoices(
     }));
 }
 
+/**
+ * The address `conversation.open` is told to start from: only one the person changed, or their own. Left alone, it
+ * opens the thread the customer is already on, as before there was a choice.
+ */
+export function composeFromPick(
+  picked: { readonly id: string; readonly mine: boolean } | null,
+  usual: string | null,
+): string | null {
+  return picked && (picked.mine || picked.id !== usual) ? picked.id : null;
+}
+
 export const COMPOSE_WORDS = {
   /** The Inbox's button, and the title of what it opens. */
   button: 'New message',

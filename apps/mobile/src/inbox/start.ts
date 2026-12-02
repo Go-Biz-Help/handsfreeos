@@ -22,6 +22,13 @@ export interface StartConversationInput {
   readonly channel: ComposeChannel;
   /** The number (E.164) or email (lower case) the conversation is kept under: core's `composeTargets`. */
   readonly counterpart: string;
+  /**
+   * For an email, the business address picked in From (core's `composeFromPick`: only one they changed, or their
+   * own). Left out, it's the thread they're already on.
+   */
+  readonly emailAddressId?: string | null;
+  /** That address is the person's own (M19): their own mail with this customer, never a team thread. */
+  readonly own?: boolean;
 }
 
 export type StartedConversation =
@@ -33,6 +40,20 @@ export const LATEST_THREAD_SQL = `
   SELECT id, person_id FROM conversations
   WHERE workspace_id = ? AND channel = ? AND counterpart = ? AND private_to IS NULL
   ORDER BY last_message_at IS NULL, last_message_at DESC, created_at DESC LIMIT 1`;
+
+/** Someone's own mail with an address, on their own address (M19): the phone only has their own. */
+export const OWN_THREAD_SQL = `
+  SELECT id, person_id FROM conversations
+  WHERE workspace_id = ? AND channel = 'email' AND counterpart = ? AND email_address_id = ?
+    AND private_to IS NOT NULL
+  LIMIT 1`;
+
+/** The team's thread with an address on one of the business's addresses (0089). */
+export const LINE_THREAD_SQL = `
+  SELECT id, person_id FROM conversations
+  WHERE workspace_id = ? AND channel = 'email' AND counterpart = ? AND email_address_id = ?
+    AND private_to IS NULL
+  LIMIT 1`;
 
 const HERE_SQL = `SELECT id FROM conversations WHERE id = ?`;
 
@@ -57,17 +78,28 @@ export async function startConversation(
 ): Promise<StartedConversation> {
   const db = changes.open?.db;
   if (!db) return { ok: false, message: 'This phone’s copy of your business isn’t open yet.' };
-  const open = { workspaceId: input.workspaceId, personId: input.personId, channel: input.channel };
+  const from = input.channel === 'email' ? (input.emailAddressId ?? null) : null;
+  const open = {
+    workspaceId: input.workspaceId,
+    personId: input.personId,
+    channel: input.channel,
+    ...(from ? { emailAddressId: from } : {}),
+  };
 
-  const here = await db.getOptional<{ id: string; person_id: string | null }>(LATEST_THREAD_SQL, [
-    input.workspaceId,
-    input.channel,
-    input.counterpart,
-  ]);
+  // A From picked: the thread on that address (their own mail, on their own). One the server would take over, a
+  // thread with no address yet, isn't looked for here: HandsFreeOS opens it with signal.
+  const here = await db.getOptional<{ id: string; person_id: string | null }>(
+    from ? (input.own ? OWN_THREAD_SQL : LINE_THREAD_SQL) : LATEST_THREAD_SQL,
+    from
+      ? [input.workspaceId, input.counterpart, from]
+      : [input.workspaceId, input.channel, input.counterpart],
+  );
   if (here) {
     // A thread with their number or address that nobody has linked to them yet: opening it links it, as on the web.
-    // That can wait for signal, and it isn't what the person asked for, so it never stops the thread opening.
-    if (!here.person_id) void change('conversation.open', open).catch(() => undefined);
+    // That can wait for signal, and it isn't what the person asked for, so it never stops the thread opening. Their
+    // own mail is never linked to a customer.
+    if (!here.person_id && !input.own)
+      void change('conversation.open', open).catch(() => undefined);
     return { ok: true, conversationId: here.id };
   }
 

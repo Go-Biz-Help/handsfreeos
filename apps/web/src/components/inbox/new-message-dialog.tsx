@@ -4,6 +4,7 @@ import {
   COMPOSE_WORDS as W,
   composeDefault,
   composeFromChoices,
+  composeFromPick,
   type ComposeChannel,
 } from '@hfos/core';
 import { Mail, MessageCircle } from 'lucide-react';
@@ -88,6 +89,7 @@ export function NewMessageDialog({
 
   async function start() {
     if (!person || !to[channel]) return;
+    const emailAddressId = channel === 'email' ? composeFromPick(from, usual) : null;
     setBusy(true);
     setError(null);
     try {
@@ -97,10 +99,7 @@ export function NewMessageDialog({
             workspaceId,
             personId: person.id,
             channel,
-            // Only a From they changed, or their own: left out, it's the thread the customer is already on.
-            ...(channel === 'email' && from && (from.mine || from.id !== usual)
-              ? { emailAddressId: from.id }
-              : {}),
+            ...(emailAddressId ? { emailAddressId } : {}),
           },
         }),
       );

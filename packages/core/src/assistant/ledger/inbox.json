@@ -11,7 +11,7 @@
     "apps/mobile/src/components/inbox/conversation-parts.tsx": "ecc181d39b8f",
     "apps/mobile/src/components/inbox/conversation-row.tsx": "9d0f97cb0413",
     "apps/mobile/src/components/inbox/my-cell-card.tsx": "292ae0ecad2a",
-    "apps/mobile/src/components/inbox/new-message-sheet.tsx": "ade3961be7d2",
+    "apps/mobile/src/components/inbox/new-message-sheet.tsx": "39ebf33013ab",
     "apps/mobile/src/components/inbox/own-mail-draft.tsx": "35d7eda8bc1d",
     "apps/mobile/src/components/inbox/pending-reply.tsx": "aaf7f03fba24",
     "apps/mobile/src/components/inbox/show-picker.tsx": "7884770e88af",
@@ -75,7 +75,7 @@
     "apps/web/src/components/inbox/media-viewer.tsx": "eea9b3e6a2d4",
     "apps/web/src/components/inbox/message-log.tsx": "dc5c93220d39",
     "apps/web/src/components/inbox/message-sheet.tsx": "f9e856bbbf1c",
-    "apps/web/src/components/inbox/new-message-dialog.tsx": "0dd014aae0fd",
+    "apps/web/src/components/inbox/new-message-dialog.tsx": "647454687caa",
     "apps/web/src/components/inbox/rich-editor.tsx": "c594a4e0ed14",
     "apps/web/src/components/inbox/rich-message.tsx": "2197f796284c",
     "apps/web/src/components/inbox/show-menu.tsx": "17cfe3903344",
@@ -116,42 +116,42 @@
     {
       "path": "Inbox → New message → To (pick a person)",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:120",
+      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:119",
       "covered": "yes",
       "by": "search_customers, personId"
     },
     {
       "path": "Inbox → New message → a company was picked (pick a person)",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:134",
+      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:133",
       "covered": "yes",
       "by": "do_conversation_open refusal"
     },
     {
       "path": "Inbox → New message → Open conversation",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:200",
+      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:199",
       "covered": "yes",
       "by": "do_conversation_open (personId, channel)"
     },
     {
       "path": "Inbox → New message → How: Text or Email, with the number or address it goes to",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:138",
+      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:137",
       "covered": "yes",
       "by": "do_conversation_open channel (sms or email); search_customers gives the number and email"
     },
     {
       "path": "Inbox → New message → no mobile number or no email address yet (what to add)",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:161",
+      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:160",
       "covered": "yes",
       "by": "do_conversation_open refusal (no_phone, no_email)"
     },
     {
       "path": "Inbox → New message → From, for an email: the team’s addresses and your own (yours starts your own mail with them)",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:169",
+      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:168",
       "covered": "yes",
       "by": "email_compose_options (personId) lists the addresses; do_conversation_open emailAddressId"
     },
@@ -291,42 +291,49 @@
     {
       "path": "Phone Inbox → New message → search customers by name, number or email, and pick one",
       "kind": "do",
-      "file": "apps/mobile/src/components/inbox/new-message-sheet.tsx:217",
+      "file": "apps/mobile/src/components/inbox/new-message-sheet.tsx:291",
       "covered": "yes",
       "by": "search_customers, personId"
     },
     {
       "path": "Phone Inbox → New message → Add “…” as a new contact under the search (the New contact form; sent at once, then picked)",
       "kind": "do",
-      "file": "apps/mobile/src/components/inbox/new-message-sheet.tsx:247",
+      "file": "apps/mobile/src/components/inbox/new-message-sheet.tsx:321",
       "covered": "yes",
       "by": "create_customer"
     },
     {
       "path": "Phone Inbox → New message → Text or Email, each with where it goes (opens their conversation, started if they have none)",
       "kind": "do",
-      "file": "apps/mobile/src/components/inbox/new-message-sheet.tsx:163",
+      "file": "apps/mobile/src/components/inbox/new-message-sheet.tsx:236",
       "covered": "yes",
       "by": "do_conversation_open channel (sms or email)"
     },
     {
+      "path": "Phone Inbox → New message → From, for an email with signal: the team’s addresses and your own (yours starts your own mail with them)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/new-message-sheet.tsx:178",
+      "covered": "yes",
+      "by": "email_compose_options (personId) lists the addresses; do_conversation_open emailAddressId"
+    },
+    {
       "path": "Phone Inbox → New message → Choose someone else",
       "kind": "do",
-      "file": "apps/mobile/src/components/inbox/new-message-sheet.tsx:150",
+      "file": "apps/mobile/src/components/inbox/new-message-sheet.tsx:170",
       "covered": "yes",
       "by": "search_customers again"
     },
     {
       "path": "Phone Inbox → New message → no mobile number or no email address yet (what to add)",
       "kind": "see",
-      "file": "apps/mobile/src/components/inbox/new-message-sheet.tsx:176",
+      "file": "apps/mobile/src/components/inbox/new-message-sheet.tsx:250",
       "covered": "yes",
       "by": "do_conversation_open refusal (no_phone, no_email)"
     },
     {
       "path": "Phone Inbox → New message → why it couldn’t start (offline with no conversation on this phone, HandsFreeOS not reached, not on this phone yet)",
       "kind": "see",
-      "file": "apps/mobile/src/components/inbox/new-message-sheet.tsx:185",
+      "file": "apps/mobile/src/components/inbox/new-message-sheet.tsx:259",
       "covered": "person",
       "by": "the phone’s own signal and copy; the Assistant runs on the server"
     },
