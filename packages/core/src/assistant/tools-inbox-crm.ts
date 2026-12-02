@@ -48,9 +48,11 @@ export const inboxCrmTools: readonly AssistantTool[] = [
       unread: z.boolean().optional().describe('Only ones with something unread'),
       cursor: z.string().max(400).optional().describe('The next page: the cursor an answer gave'),
       status: z
-        .enum(['open', 'snoozed', 'closed'])
+        .enum(['open', 'snoozed', 'closed', 'all'])
         .default('open')
-        .describe('Ignored for the archived box, which lists them all'),
+        .describe(
+          'all: open, snoozed and closed together, as the Inbox starts. Ignored for the archived box, which lists them all',
+        ),
       query: z.string().trim().max(100).optional().describe('A name, number, email or words'),
       personId: uuid.optional().describe('Only this customer’s, open, snoozed or closed'),
       channel: z.enum(['sms', 'email', 'chat', 'portal', 'messenger', 'instagram']).optional(),

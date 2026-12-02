@@ -15,7 +15,7 @@ import {
   storedTelephonySettings,
   type TelephonySettings as TelephonySettingsType,
 } from '../schemas/telephony';
-import type { InboxBoxKey, InboxMailbox, ConversationStatus, RowFacts } from './list';
+import type { InboxBoxKey, InboxMailbox, InboxStatus, ConversationStatus, RowFacts } from './list';
 import {
   MONEY_ACTION_KINDS,
   type DraftActionFacts,
@@ -346,9 +346,32 @@ export function groupByCustomer<T extends { readonly conversation: ConversationS
   });
 }
 
+/**
+ * A search's second part, with one status picked (Chris, 2026-12-02): the customers whose matches are all in the other
+ * statuses, one row each. A customer with a match in the picked status is in `first` already, and `inbox.list` leaves
+ * them out of its `otherStatuses` answer the same way.
+ */
+export function otherStatusRows<T extends { readonly conversation: ConversationShape }>(
+  items: readonly T[],
+  filter: InboxFilter,
+  myUserId: string,
+  first: readonly T[],
+): T[] {
+  const shown = new Set(first.map((i) => customerKeyOf(i.conversation)));
+  return groupByCustomer(items, { ...filter, otherStatuses: true }, myUserId).filter(
+    (i) => !shown.has(customerKeyOf(i.conversation)),
+  );
+}
+
 export interface InboxFilter {
   readonly box: InboxBoxKey;
-  readonly status: ConversationStatus;
+  /** One status, or all three together (All, where the Inbox starts). */
+  readonly status: InboxStatus;
+  /**
+   * The other statuses instead of `status`: a search's second part, under its line (Chris, 2026-12-02), as
+   * `inbox.list` takes `otherStatuses`.
+   */
+  readonly otherStatuses?: boolean;
   /**
    * The team's threads with the viewer's own mail among them (the default), or the viewer's own mail alone (M19's
    * "My mail"): the same boxes over either.
@@ -369,7 +392,12 @@ export interface InboxFilter {
  * latest message; three digits or more match inside the number).
  */
 export function inInbox(c: ConversationShape, filter: InboxFilter, myUserId: string): boolean {
-  if (!c.lastMessageAt || c.status !== filter.status) return false;
+  if (!c.lastMessageAt) return false;
+  if (
+    filter.status !== 'all' &&
+    (filter.otherStatuses ? c.status === filter.status : c.status !== filter.status)
+  )
+    return false;
   if (filter.channel && c.channel !== filter.channel) return false;
   if (filter.unread && c.unreadCount <= 0) return false;
   if (filter.box === 'other' || filter.box === 'spam') {

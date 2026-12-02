@@ -24,10 +24,10 @@ const ICONS: Partial<Record<InboxShowKey, typeof Inbox>> = {
 };
 
 /**
- * What the Inbox shows, in one menu beside the search (Chris, 2026-11-11): Open, Snoozed and Closed, then Archived,
- * Other mail and Spam. The person's own mail is in each beside the team's, marked "Only you", so nothing here opens a
- * page of its own. Other mail says how many are unread, Spam how many are in it; a dot on the menu means something
- * unread waits in Other mail.
+ * What the Inbox shows, in one menu beside the search (Chris, 2026-11-11): All (where it starts, 2026-12-02), Open,
+ * Snoozed and Closed, then Archived, Other mail and Spam. The person's own mail is in each beside the team's, marked
+ * "Only you", so nothing here opens a page of its own. Other mail says how many are unread, Spam how many are in it; a
+ * dot on the menu means something unread waits in Other mail.
  */
 export function ShowMenu({
   value,

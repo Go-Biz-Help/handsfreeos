@@ -206,7 +206,7 @@ test('email: a bounce blocks the address, and mail from a stranger waits in Othe
   // Not in the team's Inbox.
   await page.getByTestId('inbox-show-back').click();
   await expect(page).toHaveURL(/\/inbox$/);
-  await expect(page.getByTestId('inbox-show')).toContainText('Open');
+  await expect(page.getByTestId('inbox-show')).toContainText('All');
   await expect(list).not.toContainText(karen);
 
   // Adding her as a customer puts the email in the Inbox, under her. Other mail is back in the same menu.

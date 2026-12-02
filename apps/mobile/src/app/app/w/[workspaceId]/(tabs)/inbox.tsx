@@ -6,16 +6,19 @@ import {
   COMPOSE_WORDS,
   holds,
   INBOX_SHOW_NOTES,
+  INBOX_STATUS_HOME,
   inboxEmptyWords,
   inboxShowOf,
   inboxShowPick,
   NEEDS_PERSON,
+  OTHER_STATUSES_WORDS,
   ROW_MENU_WORDS,
   rowName,
+  searchesOtherStatuses,
   unreadFilterLabel,
-  type ConversationStatus,
   type InboxBoxKey,
   type InboxShowKey,
+  type InboxStatus,
 } from '@hfos/core';
 import { router, type Href } from 'expo-router';
 import * as React from 'react';
@@ -62,11 +65,16 @@ import { SearchEverythingRow } from '@/search/rows';
 /** An Inbox that can't draw shows why, and the other tabs still work. */
 export { ScreenError as ErrorBoundary } from '@/components/shell/screen-error';
 
+/** A row of the list: a customer, or the line before a search's other statuses, or what's above it when nothing came first. */
+type Entry = InboxItem | { readonly kind: 'heading' | 'none' };
+
 /**
- * Inbox (the canvas's "The list"): Mine, Unassigned and All with their counts; one chip for what it shows (Open,
- * Snoozed, Closed, Other mail or Spam, M19); Unread; the AI teammate's boxes; and the conversations, newest first,
- * read from the phone's copy with this phone's own changes over them. The list is virtualized: only the rows on
- * screen are drawn. Its box filters conversations, and ends the list with Search everything for what was typed.
+ * Inbox (the canvas's "The list"): Mine, Unassigned and All with their counts; one chip for what it shows (All, where
+ * it starts, Open, Snoozed, Closed, Other mail or Spam, M19); Unread; the AI teammate's boxes; and the conversations,
+ * newest first, read from the phone's copy with this phone's own changes over them. A search on one status lists that
+ * status's matches, then the other statuses' under a line (Chris, 2026-12-02), as the web does. The list is
+ * virtualized: only the rows on screen are drawn. Its box filters conversations, and ends the list with Search
+ * everything for what was typed.
  *
  * The person's own mail is in the list beside the team's, each thread of theirs marked "Only you" (in Mine and All,
  * Other mail and Spam). It has no page of its own (Chris, 2026-11-11), as on the web.
@@ -80,7 +88,7 @@ export default function Inbox() {
   const mayCompose = !viewing && holds(business, 'inbox.use');
   const [composing, setComposing] = React.useState(false);
   const [box, setBox] = React.useState<InboxBoxKey>('all');
-  const [status, setStatus] = React.useState<ConversationStatus>('open');
+  const [status, setStatus] = React.useState<InboxStatus>(INBOX_STATUS_HOME);
   const [unread, setUnread] = React.useState(false);
   const [typed, setTyped] = React.useState('');
   const [q, setQ] = React.useState('');
@@ -89,7 +97,19 @@ export default function Inbox() {
     return () => clearTimeout(timer);
   }, [typed]);
   const filter = React.useMemo(() => ({ box, status, q, unread }), [box, status, q, unread]);
-  const { items, counts, loading } = useInboxList(filter);
+  const { items, others, counts, loading } = useInboxList(filter);
+  // The first part, then the other statuses under their line; a line above that when nothing came first.
+  const entries = React.useMemo<readonly Entry[]>(
+    () =>
+      others.length && searchesOtherStatuses(box, status, q)
+        ? [
+            ...(items.length ? items : [{ kind: 'none' as const }]),
+            { kind: 'heading' as const },
+            ...others,
+          ]
+        : items,
+    [items, others, box, status, q],
+  );
   const { timeZone } = useBusinessSettings();
   const teammate = useTeammate();
   const now = useNow();
@@ -101,9 +121,10 @@ export default function Inbox() {
   const showTeammateBoxes = !!teammate || counts.needsPerson > 0 || counts.ai > 0;
   const empty = inboxEmptyWords(box, status, q, teammate?.name ?? 'The AI teammate', unread);
   const segmentBox = box === 'mine' || box === 'unassigned' ? box : 'all';
-  // The counts are open conversations in the three boxes and Other mail; anywhere else the chip has no number.
+  // The counts are open conversations in the three boxes and Other mail; anywhere else the chip has no number. All
+  // shows them too: new mail opens a snoozed or closed conversation again, so what's unread is nearly always open.
   const unreadCount =
-    status !== 'open'
+    status !== 'open' && status !== 'all'
       ? null
       : box === 'mine' || box === 'unassigned' || box === 'all'
         ? counts.unread[box]
@@ -187,7 +208,26 @@ export default function Inbox() {
   );
 
   const renderItem = React.useCallback(
-    ({ item }: { item: InboxItem }) => {
+    ({ item }: { item: Entry }) => {
+      if (!('conversation' in item)) {
+        if (status === 'all') return null;
+        return item.kind === 'heading' ? (
+          <View
+            className="flex-row items-center gap-3 px-3.5 pb-1.5 pt-4"
+            accessibilityRole="header"
+            testID="inbox-other-statuses"
+          >
+            <Text className="text-[12px] font-semibold uppercase tracking-[0.5px] text-text-3">
+              {OTHER_STATUSES_WORDS.heading(status)}
+            </Text>
+            <View className="h-px flex-1 bg-border" />
+          </View>
+        ) : (
+          <Text className="px-3.5 pb-1 pt-3 text-[14px] text-text-2" testID="inbox-none-in-status">
+            {OTHER_STATUSES_WORDS.none(status, q)}
+          </Text>
+        );
+      }
       const row = (
         <ConversationRow
           c={item.conversation}
@@ -219,6 +259,8 @@ export default function Inbox() {
       canAct,
       rowActions,
       longPress,
+      status,
+      q,
     ],
   );
 
@@ -339,7 +381,7 @@ export default function Inbox() {
           </Text>
           <Pressable
             role="button"
-            onPress={() => pickShow('open')}
+            onPress={() => pickShow(INBOX_STATUS_HOME)}
             hitSlop={10}
             testID="inbox-show-back"
           >
@@ -350,8 +392,8 @@ export default function Inbox() {
         </View>
       ) : null}
       <FlatList
-        data={items as InboxItem[]}
-        keyExtractor={(item) => item.conversation.id}
+        data={entries as Entry[]}
+        keyExtractor={(item) => ('conversation' in item ? item.conversation.id : item.kind)}
         renderItem={renderItem}
         testID="conversation-list"
         initialNumToRender={12}

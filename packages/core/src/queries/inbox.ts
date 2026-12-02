@@ -479,7 +479,7 @@ async function chatOf(
 export const inboxList = defineQuery({
   name: 'inbox.list',
   description:
-    'Conversations newest first: mine, unassigned or everyone’s, those waiting for a person (oldest first) or the AI teammate’s, or email in Other mail or Spam; open, snoozed or closed; texts or email; with search. The person’s own mail shows beside the team’s (in Mine, All, Other mail, Spam and Archived), or alone with mailbox mine.',
+    'Conversations newest first: mine, unassigned or everyone’s, those waiting for a person (oldest first) or the AI teammate’s, or email in Other mail or Spam; open, snoozed, closed or all three; texts or email; with search, and a search’s matches in the other statuses (otherStatuses). The person’s own mail shows beside the team’s (in Mine, All, Other mail, Spam and Archived), or alone with mailbox mine.',
   input: InboxListInput,
   output: InboxListOutput,
   permission: 'inbox.use',
@@ -491,9 +491,17 @@ export const inboxList = defineQuery({
     const digits = input.q?.replace(/[^0-9]/g, '') ?? '';
     // "Needs a person" lists whoever has waited longest first.
     const oldestFirst = input.box === 'needs_person';
+    // Which statuses: one, all three (All), or a search's second part, the two besides it (otherStatuses). `picked`
+    // is the status alone, for the customers a second part leaves out because the first shows them.
+    const statusIs = (c: ReturnType<typeof sql.raw>, which: 'list' | 'picked') =>
+      input.status === 'all'
+        ? sql``
+        : input.otherStatuses && which === 'list'
+          ? sql`and ${c}.status <> ${input.status}::app.conversation_status`
+          : sql`and ${c}.status = ${input.status}::app.conversation_status`;
     // The filters over a thread `t`: the list's own (`c`), and, with the same meaning, the newer lane of the same
-    // customer the grouped list looks for (`c2`).
-    const filters = (t: 'c' | 'c2') => {
+    // customer the grouped list looks for (`c2`), and a lane of theirs in the picked status (`c3`, `picked`).
+    const filters = (t: 'c' | 'c2' | 'c3', which: 'list' | 'picked' = 'list') => {
       const c = sql.raw(t);
       // The person's own mail is theirs, so it is in Mine; it is nobody's to pick up, so never in Unassigned; and the
       // AI teammate never touches it, so never in its two boxes either.
@@ -535,7 +543,7 @@ export const inboxList = defineQuery({
                   // hiding every closed one behind a status nobody chose.
                   input.box === 'archived'
                   ? sql`and ${c}.last_message_at is not null`
-                  : sql`and ${c}.status = ${input.status}::app.conversation_status and ${c}.last_message_at is not null`
+                  : sql`${statusIs(c, which)} and ${c}.last_message_at is not null`
             }
             ${box}
             ${folder}
@@ -623,6 +631,23 @@ export const inboxList = defineQuery({
           ? sql`${at(t)} desc nulls last, ${id} desc`
           : sql`${at(t)} desc, ${id} desc`;
     };
+    /**
+     * A search's second part leaves out the customers its first part shows: those with a lane in the picked status that
+     * the filters keep. Asked in two halves, as the newer lane is, so each is a look-up down its own index.
+     */
+    const otherStatusesOnly = (same: ReturnType<typeof sql>) => sql`and not exists (
+                    select 1 from app.conversations c3
+                    where c3.workspace_id = c.workspace_id
+                      and ${same}
+                      and c3.private_to is not distinct from c.private_to
+                      ${filters('c3', 'picked')}
+                    offset 0)`;
+    const splitOff =
+      input.otherStatuses && input.status !== 'all' && !input.personId && input.box !== 'archived'
+        ? sql`${otherStatusesOnly(sql`c3.person_id = c.person_id`)}
+              ${otherStatusesOnly(sql`c.person_id is null and c3.person_id is null
+                and c3.counterpart = c.counterpart and c3.channel = c.channel`)}`
+        : sql``;
     const after = !cursor
       ? sql``
       : sql`and (${at('c')}, c.id) ${oldestFirst ? sql`>` : sql`<`}
@@ -649,6 +674,7 @@ export const inboxList = defineQuery({
                         and c2.counterpart = c.counterpart and c2.channel = c.channel`)}`
                 : sql``
             }
+            ${splitOff}
             ${after}
           order by ${order('c')}
           limit ${input.limit + 1}`;
