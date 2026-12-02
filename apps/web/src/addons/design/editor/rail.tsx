@@ -101,7 +101,10 @@ export function Rail({
 }) {
   return (
     <div className="flex flex-none border-r border-border bg-card">
-      <nav className="flex w-[72px] flex-none flex-col gap-1 border-r border-border p-2" aria-label="Add to the page">
+      <nav
+        className="flex w-[72px] flex-none flex-col gap-1 border-r border-border p-2"
+        aria-label="Add to the page"
+      >
         {RAIL.map((key) => {
           const Icon = RAIL_ICONS[key];
           return (
@@ -222,7 +225,10 @@ function ShapesPanel({ actions }: { actions: RailActions }) {
               key={kind}
               type="button"
               onClick={() => actions.addShape(kind)}
-              className={cn(tile, 'flex flex-col items-center gap-1.5 px-2 py-3 text-[12.5px] text-text-2')}
+              className={cn(
+                tile,
+                'flex flex-col items-center gap-1.5 px-2 py-3 text-[12.5px] text-text-2',
+              )}
               data-testid={`design-add-${kind}`}
             >
               <Icon className="h-7 w-7 text-text" strokeWidth={1.5} aria-hidden />
@@ -499,7 +505,10 @@ function LayersPanel({
                 <Icon className="h-3.5 w-3.5 flex-none text-text-3" aria-hidden />
                 <span className="min-w-0 flex-1 truncate">{layerName(l)}</span>
                 {l.locked ? (
-                  <Lock className="h-3.5 w-3.5 flex-none text-text-3" aria-label={W.layers.locked} />
+                  <Lock
+                    className="h-3.5 w-3.5 flex-none text-text-3"
+                    aria-label={W.layers.locked}
+                  />
                 ) : null}
               </button>
             </li>

@@ -92,7 +92,8 @@ export function ColorPick({
           onChange={(e) => {
             setTyped(e.target.value);
             const color = designColorOf(e.target.value);
-            if (color && e.target.value.replace(/^#/, '').length === 6) onChange(color, `${id}-type`);
+            if (color && e.target.value.replace(/^#/, '').length === 6)
+              onChange(color, `${id}-type`);
           }}
           onBlur={() => {
             const color = designColorOf(typed);
@@ -111,7 +112,10 @@ export function ColorPick({
 /** Said under a color or a font that follows the brand kit. */
 export function Follows({ testId }: { testId: string }) {
   return (
-    <p className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-snug text-text-3" data-testid={testId}>
+    <p
+      className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-snug text-text-3"
+      data-testid={testId}
+    >
       <Link2 className="mt-px h-3.5 w-3.5 flex-none" aria-hidden />
       {W.follows}
     </p>

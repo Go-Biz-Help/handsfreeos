@@ -50,6 +50,8 @@ export const DESIGN_WORDS = {
     showAll: 'Show all designs',
     showMore: 'Show more',
     changed: (when: string) => `Changed ${when}`,
+    /** On a design with more than one page. */
+    pages: (n: number) => count(n, 'page', 'pages'),
     noPicture: 'No picture yet',
     menuLabel: (name: string) => `More for ${name}`,
     open: 'Open',
@@ -133,6 +135,46 @@ export const DESIGN_WORDS = {
     created: (name: string) => `${name} is ready. Open it to add words, pictures and shapes.`,
   },
 
+  /** A design made from words (./compose.ts), by the Assistant. */
+  make: {
+    cardTitle: (name: string) => `Make ${name}?`,
+    size: 'Size',
+    look: 'Look',
+    looks: {
+      band: 'A band of your brand color, with the headline on it',
+      clean: 'A white page, with your brand color as an accent',
+      bold: 'The whole page in your brand color',
+    },
+    says: (page: number, of: number) => (of > 1 ? `Page ${page} says` : 'It says'),
+    more: (n: number) => `and ${n} more ${n === 1 ? 'page' : 'pages'}`,
+    with: 'With',
+    withLogo: 'your logo',
+    withName: 'your business’s name',
+    withDetails: 'your phone and website',
+    withPicture: (n: number) => (n === 1 ? 'your picture' : `${n} of your pictures`),
+    /** What one is called until someone names it: its headline, kept short. */
+    untitled: (headline: string) => {
+      const flat = headline.trim().replace(/\s+/g, ' ');
+      return flat.length > 60 ? `${flat.slice(0, 59).trimEnd()}…` : flat;
+    },
+    small: 'There’s a lot to fit, so the words come out small. Saying less makes them bigger.',
+    leftOut:
+      'Not everything fits on a page this size, so some of it is left off: the points first, then the line under the headline, then the picture.',
+    done: (name: string, pages: number) =>
+      pages > 1
+        ? `${name} is ready, with ${pages} pages. Open it to change anything.`
+        : `${name} is ready. Open it to change anything.`,
+  },
+  /** A design changed a step at a time (./steps.ts), by the Assistant. */
+  change: {
+    cardTitle: (name: string) => `Change ${name}?`,
+    step: (n: number) => `${n}`,
+    more: (n: number) => `and ${n} more ${n === 1 ? 'change' : 'changes'}`,
+    undo: 'What it is now is kept in Earlier versions, so it can be brought back.',
+    done: (name: string, steps: number) =>
+      `${name} is changed${steps > 1 ? `: ${steps} things` : ''}. What it was is in Earlier versions.`,
+  },
+
   rename: {
     title: 'Rename design',
     label: 'Name',
@@ -166,6 +208,7 @@ export const DESIGN_WORDS = {
     zoomIn: 'Zoom in',
     zoomFit: 'Fit the page',
     download: 'Download',
+    more: 'More for this design',
     leaveUnsaved: 'Your last changes aren’t saved yet.',
     reload: 'Reload the page',
     closePanel: 'Close this panel',
@@ -176,6 +219,37 @@ export const DESIGN_WORDS = {
     /** Said when another thing won't fit. */
     full: (most: number) => `A page holds up to ${most} things. Remove some to add more.`,
     renameFailed: 'The name couldn’t be saved. Check your connection and type it again.',
+
+    /** AI words, at the top of the panel for a box of words (docs/designstudio.md, "AI words"). */
+    aiWords: {
+      title: 'AI words',
+      ask: 'What should it say?',
+      askHint: 'Like “a headline for our spring special”',
+      write: 'Write',
+      hows: {
+        shorter: 'Shorter',
+        longer: 'Longer',
+        friendlier: 'Friendlier',
+        punchier: 'Punchier',
+        fix: 'Fix spelling',
+      },
+      going: 'Writing…',
+      pick: 'Press one to put it in the box.',
+      used: 'In the box now. Undo brings the old words back.',
+      nothingToFix: 'Nothing to fix: the spelling and grammar are right.',
+      close: 'Close these',
+      /** Read out for one of the ways: "Way 2 of 3". */
+      option: (n: number, of: number) => `Way ${n} of ${of}`,
+      failed: 'The AI couldn’t be reached. Check your connection and try again.',
+    },
+
+    /** The Assistant, beside the editor (docs/designstudio.md, "The Assistant changes a design"). */
+    assistant: {
+      open: 'Ask HandsFreeOS',
+      changed: 'The Assistant changed this design. Undo takes it back.',
+      renamed: (name: string) => `The Assistant renamed this design to ${name}.`,
+      gone: 'This design was removed. An owner or admin can bring it back from Search everything, under Archived.',
+    },
 
     /** The rail on the left, and each panel it opens. */
     rail: {
@@ -304,6 +378,20 @@ export const DESIGN_WORDS = {
     pageLabel:
       'The page. Click a thing to pick it and drag to move it, or nudge it with the arrow keys. Double-click words, or press Enter, to type over them.',
     typeHere: 'Type your words',
+
+    /** The strip of pages under the page: both sides of a card, a carousel's slides, a newsletter's pages. */
+    pages: {
+      label: 'Pages',
+      page: (n: number) => `Page ${n}`,
+      of: (n: number, of: number) => `Page ${n} of ${of}`,
+      add: 'Add a page',
+      copy: 'Copy this page',
+      remove: 'Remove this page',
+      earlier: 'Move this page earlier',
+      later: 'Move this page later',
+      full: (most: number) => `A design holds up to ${most} pages. Remove one to add another.`,
+      removed: (n: number) => `Page ${n} was removed. Undo brings it back.`,
+    },
   },
 
   /** The Download box. */
@@ -312,15 +400,32 @@ export const DESIGN_WORDS = {
     sub: (name: string, size: string) => `${name} · ${size}`,
     kind: 'File type',
     png: 'PNG',
-    pngHint: 'Sharpest. Best for posting and for print.',
+    pngHint: 'Sharpest. Best for posting.',
     jpg: 'JPG',
     jpgHint: 'A smaller file. Best for email.',
+    pdf: 'PDF',
+    pdfHint: 'Every page in one file. Best for a print shop.',
+    /** Which pages, on a design with more than one. */
+    which: 'Pages',
+    allPages: (n: number) => `All ${n} pages`,
+    thisPage: (n: number) => `Page ${n} only`,
+    /** Said when several pictures come down together. */
+    zipped: (n: number) => `${n} pictures, one for each page, in one zip file.`,
+    clear: 'See-through background',
+    clearHint:
+      'Leaves the page’s own color out, so the design sits on whatever is behind it: a logo on a photo, say.',
+    edges: 'Print edges',
+    edgesHint:
+      'Carries the picture an eighth of an inch past the cut on every side, with marks where to cut. Ask your print shop whether they want them.',
+    /** "2 pages, 300 dots an inch" */
+    pdfComesOut: (pages: number, dpi: number | null) =>
+      `${count(pages, 'page', 'pages')}${dpi ? `, ${dpi} dots an inch` : ''}`,
     /** "2550 × 3300 pixels, 300 dots an inch" or "1080 × 1350 pixels". */
     comesOut: (width: number, height: number, dpi: number | null) =>
       `${width.toLocaleString('en-US')} × ${height.toLocaleString('en-US')} pixels${dpi ? `, ${dpi} dots an inch` : ''}`,
     lessSharp: (dpi: number) =>
       `A design this big downloads at ${dpi} dots an inch, not ${DOWNLOAD_DPI}, so the file opens everywhere. That’s still sharp from a few steps back.`,
-    go: (kind: 'png' | 'jpg') => `Download ${kind === 'png' ? 'PNG' : 'JPG'}`,
+    go: (kind: 'png' | 'jpg' | 'pdf') => `Download ${kind.toUpperCase()}`,
     working: 'Drawing it…',
     done: (file: string) => `${file} is in your downloads.`,
     /** Keeping it in Your pictures, so it can go in a campaign email, a form or a booking page. */
@@ -329,12 +434,66 @@ export const DESIGN_WORDS = {
       'Then add it to a campaign email as a picture, above some words and a button: an email of only a picture often lands in spam.',
     keeping: 'Saving it…',
     kept: (name: string) => `${name} is in Your pictures.`,
+    /** Said when HandsFreeOS is asked to draw it (the Assistant): it's there in about a minute. */
+    keepAsked: (name: string) => `${name} will be in Your pictures in about a minute.`,
     keepFailed: 'It couldn’t be saved to Your pictures. Check your connection and save it again.',
     keepNotYours:
       'Only people who can change the business’s pages can add to Your pictures. Download it, or ask an owner or admin to save it.',
     failed:
       'The file couldn’t be drawn. A picture in it may not have loaded: check your connection, reload the page and download again.',
   },
+  /** Earlier versions: a design as it was, to look at and bring back. */
+  versions: {
+    open: 'Earlier versions',
+    title: 'Earlier versions',
+    sub: (name: string) =>
+      `${name} as it was. Bring one back and it takes the place of what’s there now, which is kept here too.`,
+    loading: 'Getting its earlier versions…',
+    loadFailed: 'Its earlier versions didn’t load. Check your connection and open this again.',
+    emptyTitle: 'No earlier versions yet',
+    empty:
+      'One is kept each time you come back to a design after a break, and before an earlier one is brought back.',
+    listLabel: 'Earlier versions, the newest first',
+    by: (who: string | null) => who ?? 'Someone who has left the business',
+    whys: {
+      sitting: 'As it was left',
+      restore: 'Before an earlier version came back',
+    },
+    pages: (n: number) => count(n, 'page', 'pages'),
+    drawing: 'Drawing it…',
+    drawFailed: 'This version’s picture didn’t draw. It can still be brought back.',
+    restore: 'Bring this version back',
+    restoring: 'Bringing it back…',
+    restored: (name: string) =>
+      `${name} is back to that version. The one it replaced is in Earlier versions.`,
+    failed: 'It couldn’t be brought back. Check your connection and try again.',
+    kept: (n: number) => `A design keeps its newest ${n} versions.`,
+    unsaved:
+      'Your last changes couldn’t be saved, so nothing was brought back. Try again in a moment.',
+  },
+
+  /** Put on a customer: the design as a file on a customer's or a company's page. */
+  attach: {
+    open: 'Put on a customer',
+    title: 'Put on a customer',
+    sub: (name: string) =>
+      `${name} goes on their page as a file, under Files and on their timeline. Changing the design later doesn’t change the file.`,
+    who: 'Customer or company',
+    kind: 'As',
+    pdf: 'PDF',
+    pdfHint: (pages: number) =>
+      pages > 1 ? `All ${pages} pages, in one file.` : 'One file that opens anywhere.',
+    png: 'PNG',
+    pngHint: (pages: number) => (pages > 1 ? 'The first page only, as a picture.' : 'A picture.'),
+    pickFirst: 'Pick a customer or a company first.',
+    go: 'Put it there',
+    working: 'Asking for it…',
+    asked: (file: string, on: string) => `${file} will be on ${on}’s page in about a minute.`,
+    see: 'Open their page',
+    failed: 'It couldn’t be put there. Check your connection and try again.',
+    unsaved: 'Your last changes couldn’t be saved, so nothing was sent. Try again in a moment.',
+  },
+
   /** Make it an email: the design as a campaign email's blocks, its words still words (./email.ts). */
   email: {
     open: 'Make it an email',
@@ -377,18 +536,25 @@ export const DESIGN_WORDS = {
       'Pick a design from Design Studio. Its words stay words and its buttons stay buttons; it takes the place of the blocks below until you save.',
     useNone: 'There are no designs yet. Make one in Design Studio first.',
     using: 'Making it into blocks…',
-    used: (name: string) => `${name} is in the email. Check each button’s web address, then save the email.`,
+    used: (name: string) =>
+      `${name} is in the email. Check each button’s web address, then save the email.`,
   },
 } as const;
 
 /** A downloaded design's file name: its own name, without what a file name can't hold. "Fall flyer.png". */
-export function designFileName(name: string, kind: 'png' | 'jpg'): string {
+export function designFileName(name: string, kind: 'png' | 'jpg' | 'pdf' | 'zip'): string {
   const base = name
     .replace(/[\\/:*?"<>|]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80);
   return `${base || 'Design'}.${kind}`;
+}
+
+/** One page of a design kept as a picture: "Fall flyer.png", or "Fall flyer page 2.png" past the first. */
+export function designPictureName(name: string, page: number): string {
+  const file = designFileName(name, 'png');
+  return page > 1 ? file.replace(/\.png$/, ` page ${page}.png`) : file;
 }
 
 const mb = (bytes: number) => Math.round(bytes / 1000);
@@ -418,6 +584,119 @@ export const DESIGN_REFUSALS = {
     'The small picture of this design is too big to keep. The design itself is saved: nothing to do.',
   removeNotYours:
     'Only an owner or admin can remove a design. Ask one of them to remove it for you.',
+  versionGone:
+    'That earlier version isn’t kept anymore: a design keeps its newest ones. Open Earlier versions again and pick another.',
+  keepPageGone: (page: number, pages: number) =>
+    pages === 1
+      ? `This design has one page, so there’s no page ${page} to keep. Keep page 1.`
+      : `This design has ${pages} pages, so there’s no page ${page} to keep. Pick one from 1 to ${pages}.`,
+  attachTemplate:
+    'A template can’t go on a customer. Start a design from it first, then put that design on their page.',
+  attachNotYours: (what: string) =>
+    `You can’t add files to that ${what}. Ask an owner or admin of this business to put the design there.`,
+  attachGone: (what: string) =>
+    `That ${what} isn’t there anymore. It may have been deleted or archived. Pick another, and try again.`,
+  changeWontKeep:
+    'That change would put something too far off the page, or make it too big or too small to keep. Give places and sizes in the page’s own units, inside the page, and try again.',
+  makePictureGone: (page: number, of: number) =>
+    `The picture${of > 1 ? ` for page ${page}` : ''} isn’t in Your pictures, or isn’t ready yet. Pick one that’s there (Settings → Workspace → Your pictures), or leave the picture out.`,
+} as const;
+
+/** A few words of a box, for a line that names it: “Spring special…”. */
+const quoted = (text: string, most = 48): string => {
+  const flat = text.trim().replace(/\s+/g, ' ');
+  return `“${flat.length > most ? `${flat.slice(0, most - 1)}…` : flat}”`;
+};
+
+/**
+ * A change to a drawing a step at a time (./steps.ts): what each step is said to do, on the card that waits for the
+ * person's OK, and why one can't be done. A refusal names the step it's about, since a change holds several.
+ */
+export const DESIGN_STEP_WORDS = {
+  /** " on page 2", on a design with more than one page. */
+  onPage: (page: number, of: number) => (of > 1 ? ` on page ${page}` : ''),
+  addWords: (style: 'heading' | 'subheading' | 'body', text: string) =>
+    `Add ${style === 'heading' ? 'a heading' : style === 'subheading' ? 'a subheading' : 'words'}: ${quoted(text)}`,
+  addShape: (shape: 'rect' | 'rounded' | 'ellipse' | 'line') =>
+    `Add a ${shape === 'rect' ? 'box' : shape === 'rounded' ? 'rounded box' : shape === 'ellipse' ? 'circle' : 'line'}`,
+  addPicture: 'Add a picture',
+  addLogo: 'Add the logo',
+  /** "Change “Spring special”: its words and color". */
+  change: (name: string, what: readonly string[]) =>
+    `Change ${quoted(name, 36)}: ${what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what[what.length - 1]}` : (what[0] ?? 'it')}`,
+  newWords: (text: string) => `its words, to ${quoted(text)}`,
+  copy: (name: string) => `Copy ${quoted(name, 36)}`,
+  remove: (name: string) => `Remove ${quoted(name, 36)}`,
+  addPage: 'Add a page',
+  copyPage: (page: number) => `Copy page ${page}`,
+  pageColor: (page: number, of: number) =>
+    of > 1 ? `Change page ${page}’s color` : 'Change the page’s color',
+  movePage: (page: number, to: 'earlier' | 'later') => `Move page ${page} ${to}`,
+  removePage: (page: number) => `Remove page ${page} and everything on it`,
+  /** What a change is called, for "Change “…”: its words and color". */
+  parts: {
+    place: 'where it sits',
+    size: 'its size',
+    turn: 'how far it’s turned',
+    opacity: 'how see-through it is',
+    lock: 'whether it’s locked',
+    order: 'what it’s in front of',
+    font: 'its font',
+    type: 'how its words look',
+    color: 'its color',
+    fill: 'its fill',
+    outline: 'its outline',
+    corners: 'its corners',
+    picture: 'its picture',
+  },
+
+  // A design read with a great deal on it.
+  outlineWordsCut: 'This design has a lot on it, so long boxes of words are cut short here.',
+  outlineCut: (n: number) =>
+    `This design has a lot on it: ${n} more ${n === 1 ? 'thing isn’t' : 'things aren’t'} listed here, and long boxes of words are cut short.`,
+
+  // Why a step can't be done. Each starts with which step, as the model counts them.
+  step: (n: number, why: string) => `Step ${n}: ${why}`,
+  noThing: (id: string) =>
+    `Nothing on this design has the id “${id}”. Read the design again for the ids of what’s on it.`,
+  thingNeeded: 'Say which thing, by its id. Read the design for the ids of what’s on it.',
+  noPage: (page: number, of: number) =>
+    of === 1
+      ? `This design has one page, so there’s no page ${page}. Add a page first.`
+      : `This design has ${of} pages, so there’s no page ${page}.`,
+  pageNeeded: 'Say which page, counted from 1.',
+  wordsNeeded: 'Say the words to put there.',
+  pictureNeeded: 'Say which picture, by its id from Your pictures.',
+  noPicture:
+    'That picture isn’t in Your pictures, or isn’t ready yet. List the business’s pictures and pick one that’s there.',
+  noLogo:
+    'The brand kit has no logo yet. Someone adds one in Settings → Workspace → Brand kit, and then it can go on a design.',
+  notAColor: (said: string) =>
+    `“${said}” isn’t a color here. Give six hex digits like #2d69d8, or say brand for the brand color, white or black.`,
+  notAFont: (said: string, some: readonly string[]) =>
+    `“${said}” isn’t one of the fonts here. Say brand for the brand font, or pick one like ${some.join(', ')}.`,
+  nothingToChange: 'Say what to change about it: its words, its color, its size or where it sits.',
+  notForWords: (what: string) =>
+    `That’s a box of words, so it has no ${what}. Its words, font, size, color and place can change.`,
+  notForShape: (what: string) =>
+    `That’s a shape, so it has no ${what}. Its fill, outline, corners, size and place can change.`,
+  notForPicture: (what: string) =>
+    `That’s a picture, so it has no ${what}. Its size, corners and place can change, or it can be swapped for another picture.`,
+  colorNeeded: 'Say the page’s new color.',
+  toNeeded: 'Say which way to move the page: earlier or later.',
+  cantMove: (page: number, to: 'earlier' | 'later') =>
+    `Page ${page} is already the ${to === 'earlier' ? 'first' : 'last'}, so it can’t move ${to}.`,
+  lastPage: 'A design keeps at least one page. To start over, remove what’s on it instead.',
+  pagesFull: (most: number) => `A design holds up to ${most} pages. Remove one to add another.`,
+  pageFull: (most: number) => `A page holds up to ${most} things. Remove some to add more.`,
+} as const;
+
+/** What each kind of thing a design can go on is called in a sentence. */
+export const DESIGN_ON_WORDS = {
+  person: 'customer',
+  company: 'company',
+  lead: 'lead',
+  custom_record: 'record',
 } as const;
 
 /** How long ago something changed, for the Designs page and a refusal: "just now", "5 minutes ago", "on Nov 24". */

@@ -1,12 +1,13 @@
 /**
  * Design Studio's sums and words (docs/designstudio.md), with no database: the sizes a design can be and how big its
  * download comes out; what a drawing may hold; where things sit, line up and snap on the page; what new words,
- * shapes and pictures start as; putting things in front of and behind each other; and what a file and a time are
- * called.
+ * shapes and pictures start as; putting things in front of and behind each other; a design's pages, added, copied,
+ * moved and removed; how its PDF is laid out, with a print shop's edges; and what a file and a time are called.
  */
 import { describe, expect, it } from 'vitest';
 import {
   blankDoc,
+  DESIGN_LIMITS,
   designColorOf,
   DesignDoc,
   designFontHref,
@@ -27,7 +28,9 @@ import {
   ZOOM_MAX,
   ZOOM_MIN,
 } from '../../src/addons/design/layout';
+import { designPdf, type PdfWriter } from '../../src/addons/design/pdf';
 import {
+  BLEED_UNITS,
   DESIGN_SIZES,
   designSizeOf,
   downloadSizeOf,
@@ -36,20 +39,32 @@ import {
   measureWords,
   ownSizeProblem,
   pageSizeOf,
+  pdfPageOf,
   sizeWords,
   tidyMeasure,
+  WORKER_MAX_PIXELS,
+  workerSizeOf,
 } from '../../src/addons/design/sizes';
 import {
+  canAddPage,
   canMove,
   copyOfLayer,
+  copyOfPage,
   newImage,
+  newPage,
   newShape,
   newText,
+  onePage,
+  pageAt,
+  pageIndexOf,
   withBackground,
   withLayer,
   withLayerChanged,
   withLayerMoved,
   withoutLayer,
+  withoutPage,
+  withPage,
+  withPageMoved,
 } from '../../src/addons/design/things';
 import { agoWords, designFileName, DESIGN_WORDS } from '../../src/addons/design/words';
 
@@ -196,7 +211,7 @@ describe('a drawing', () => {
       { ...heading(), id: 'emptyempty12', text: '   ' },
       newImage(LETTER, picture),
       newShape(LETTER, 'ellipse', '#2d69d8'),
-    ].reduce(withLayer, blankDoc());
+    ].reduce((d, l) => withLayer(d, l), blankDoc());
     // Front first, a box to a line, empty boxes left out.
     expect(wordsIn(doc)).toEqual(['Call us today', 'Hello']);
     expect(picturesIn(doc)).toEqual([picture]);
@@ -329,7 +344,7 @@ describe('changing a drawing', () => {
   const a = { ...newShape(LETTER, 'rect', '#111111'), id: 'aaaaaaaaaaaa' };
   const b = { ...newShape(LETTER, 'rect', '#222222'), id: 'bbbbbbbbbbbb' };
   const c = { ...newShape(LETTER, 'rect', '#333333'), id: 'cccccccccccc' };
-  const doc = [a, b, c].reduce(withLayer, blankDoc());
+  const doc = [a, b, c].reduce((d, l) => withLayer(d, l), blankDoc());
 
   it('never changes the drawing it was handed, which is what undo keeps', () => {
     const before = JSON.stringify(doc);
@@ -363,9 +378,205 @@ describe('changing a drawing', () => {
   });
 });
 
+describe('pages', () => {
+  const a = { ...newShape(LETTER, 'rect', '#111111'), id: 'aaaaaaaaaaaa' };
+  const b = { ...newShape(LETTER, 'rect', '#222222'), id: 'bbbbbbbbbbbb' };
+  const front = withBackground(withLayer(blankDoc(), a), '#2d69d8', true);
+  const p1 = front.pages[0]!;
+  const p2 = newPage(p1);
+  const two = withLayer(withPage(front, p2), b, p2.id);
+  const pageIds = (doc: DesignDoc) => doc.pages.map((p) => p.id);
+
+  it('adds a blank page on the same paper, after the one showing', () => {
+    expect(p2).toMatchObject({ background: '#2d69d8', backgroundFrom: 'brand', layers: [] });
+    expect(p2.id).not.toBe(p1.id);
+    expect(pageIds(two)).toEqual([p1.id, p2.id]);
+    const p3 = newPage();
+    expect(p3.background).toBe('#ffffff');
+    expect(pageIds(withPage(two, p3, p1.id))).toEqual([p1.id, p3.id, p2.id]);
+    expect(pageIds(withPage(two, p3))).toEqual([p1.id, p2.id, p3.id]);
+    // The drawing still passes: every page and thing has an id of its own.
+    expect(DesignDoc.safeParse(withPage(two, p3)).success).toBe(true);
+  });
+
+  it('puts a thing on the page that’s showing, and finds it there', () => {
+    expect(two.pages[0]!.layers.map((l) => l.id)).toEqual([a.id]);
+    expect(two.pages[1]!.layers.map((l) => l.id)).toEqual([b.id]);
+    expect(pageIndexOf(two, b.id)).toBe(1);
+    expect(pageIndexOf(two, 'nothere12345')).toBe(-1);
+    expect(pageAt(two, p2.id)).toBe(1);
+    // A page that's gone, or none named, is the first.
+    expect(pageAt(two, 'nothere12345')).toBe(0);
+    expect(pageAt(two, null)).toBe(0);
+    // Changing, moving and removing a thing find its page on their own.
+    expect(withLayerChanged(two, b.id, { x: 7 }).pages[1]!.layers[0]).toMatchObject({ x: 7 });
+    expect(withoutLayer(two, b.id).pages[1]!.layers).toEqual([]);
+    expect(withoutLayer(two, b.id).pages[0]!.layers).toHaveLength(1);
+    expect(canMove(two, b.id, 'front')).toBe(false);
+    // A page's color changes on that page alone, and stops following the brand kit.
+    const dark = withBackground(two, '#101010', false, p2.id);
+    expect(dark.pages.map((p) => p.background)).toEqual(['#2d69d8', '#101010']);
+    expect(dark.pages[0]!.backgroundFrom).toBe('brand');
+    expect(dark.pages[1]!.backgroundFrom).toBeUndefined();
+  });
+
+  it('copies a page with ids of its own, moves one, and removes one but never the last', () => {
+    const copy = copyOfPage(two.pages[1]!);
+    expect(copy.id).not.toBe(p2.id);
+    expect(copy.layers[0]).toMatchObject({ kind: 'shape', fill: '#222222' });
+    expect(copy.layers[0]!.id).not.toBe(b.id);
+    const three = withPage(two, copy, p2.id);
+    expect(DesignDoc.safeParse(three).success).toBe(true);
+    expect(pageIds(withPageMoved(three, copy.id, -1))).toEqual([p1.id, copy.id, p2.id]);
+    expect(pageIds(withPageMoved(three, p1.id, 1))).toEqual([p2.id, p1.id, copy.id]);
+    // The first can't go earlier, nor the last later.
+    expect(withPageMoved(three, p1.id, -1)).toBe(three);
+    expect(withPageMoved(three, copy.id, 1)).toBe(three);
+    expect(pageIds(withoutPage(three, p2.id))).toEqual([p1.id, copy.id]);
+    expect(withoutPage(front, p1.id)).toBe(front);
+    expect(withoutPage(three, 'nothere12345')).toBe(three);
+    // One page of it on its own, for a picture of that page or an email made from it.
+    expect(pageIds(onePage(three, 1))).toEqual([p2.id]);
+    expect(pageIds(onePage(three, 9))).toEqual([p1.id]);
+  });
+
+  it('holds twelve pages and no more', () => {
+    let full = front;
+    for (let i = 1; i < DESIGN_LIMITS.pages; i++) full = withPage(full, newPage());
+    expect(full.pages).toHaveLength(DESIGN_LIMITS.pages);
+    expect(canAddPage(full)).toBe(false);
+    expect(withPage(full, newPage())).toBe(full);
+    expect(DesignDoc.safeParse(full).success).toBe(true);
+    const over = DesignDoc.safeParse({ ...full, pages: [...full.pages, newPage()] });
+    expect(over.success).toBe(false);
+    expect(over.error?.issues[0]?.message).toBe(
+      'A design holds up to 12 pages. Remove one to add another.',
+    );
+    expect(DESIGN_WORDS.editor.pages.full(DESIGN_LIMITS.pages)).toBe(
+      over.error?.issues[0]?.message,
+    );
+    // What's written on every page is what search and the Assistant read.
+    expect(
+      wordsIn(withLayer(two, newText(LETTER, 'heading', { text: 'Back', font: 'Poppins' }), p2.id)),
+    ).toEqual(['Back']);
+  });
+});
+
+describe('a design as a PDF', () => {
+  /** A stand-in for the PDF library: what was asked of it, to check the layout without drawing anything. */
+  function fakeWriter() {
+    const pages: {
+      size: [number, number];
+      images: Record<string, number>[];
+      lines: Record<string, unknown>[];
+      trim?: number[];
+      bleed?: number[];
+    }[] = [];
+    const info: Record<string, string> = {};
+    const writer: PdfWriter = {
+      rgb: (r, g, b) => ({ r, g, b }),
+      PDFDocument: {
+        create: async () => ({
+          setTitle: (t: string) => void (info['title'] = t),
+          setCreator: (t: string) => void (info['creator'] = t),
+          setProducer: (t: string) => void (info['producer'] = t),
+          embedJpg: async (bytes: Uint8Array) => ({ type: 'jpg', bytes }),
+          embedPng: async (bytes: Uint8Array) => ({ type: 'png', bytes }),
+          addPage: (size: [number, number]) => {
+            const page = { size, images: [], lines: [] } as (typeof pages)[number];
+            pages.push(page);
+            return {
+              drawImage: (_image: unknown, at: Record<string, number>) => void page.images.push(at),
+              drawLine: (line: Record<string, unknown>) => void page.lines.push(line),
+              setTrimBox: (...box: number[]) => void (page.trim = box),
+              setBleedBox: (...box: number[]) => void (page.bleed = box),
+            };
+          },
+          save: async () => new Uint8Array([1, 2, 3]),
+        }),
+      } as unknown as PdfWriter['PDFDocument'],
+    };
+    return { writer, pages, info };
+  }
+  const picture = { bytes: new Uint8Array([9]), type: 'image/jpeg' as const };
+
+  it('is measured in points: inches as they are, pixels at 96 an inch', () => {
+    expect(pdfPageOf({ unit: 'in', width: 8.5, height: 11 })).toEqual({ width: 612, height: 792 });
+    expect(pdfPageOf({ unit: 'px', width: 1080, height: 1350 })).toEqual({
+      width: 810,
+      height: 1012.5,
+    });
+    expect(BLEED_UNITS).toBe(12);
+  });
+
+  it('has a page for each page, at the design’s real size, named after it', async () => {
+    const { writer, pages, info } = fakeWriter();
+    const out = await designPdf(writer, {
+      name: 'Fall flyer',
+      size: { unit: 'in', width: 3.5, height: 2 },
+      pages: [picture, picture],
+    });
+    expect(out).toEqual(new Uint8Array([1, 2, 3]));
+    expect(info['title']).toBe('Fall flyer');
+    expect(pages.map((p) => p.size)).toEqual([
+      [252, 144],
+      [252, 144],
+    ]);
+    expect(pages[0]!.images).toEqual([{ x: 0, y: 0, width: 252, height: 144 }]);
+    expect(pages[0]!.lines).toEqual([]);
+    expect(pages[0]!.trim).toBeUndefined();
+  });
+
+  it('with a print shop’s edges, runs past the cut by an eighth of an inch and marks every corner', async () => {
+    const { writer, pages } = fakeWriter();
+    await designPdf(writer, {
+      name: 'Card',
+      size: { unit: 'in', width: 3.5, height: 2 },
+      pages: [picture],
+      edges: true,
+    });
+    const [page] = pages;
+    // A quarter inch of marks, then an eighth of picture past the cut, on every side.
+    expect(page!.size).toEqual([252 + 2 * 27, 144 + 2 * 27]);
+    expect(page!.images).toEqual([{ x: 18, y: 18, width: 252 + 18, height: 144 + 18 }]);
+    expect(page!.trim).toEqual([27, 27, 252, 144]);
+    expect(page!.bleed).toEqual([18, 18, 270, 162]);
+    // Two marks at each corner, none of them touching what's kept after the cut.
+    expect(page!.lines).toHaveLength(8);
+    for (const line of page!.lines as {
+      start: { x: number; y: number };
+      end: { x: number; y: number };
+    }[])
+      for (const at of [line.start, line.end])
+        expect(at.x < 27 - 2 || at.x > 279 + 2 || at.y < 27 - 2 || at.y > 171 + 2).toBe(true);
+  });
+});
+
+describe('a file the worker draws', () => {
+  it('comes out like a download, held to fewer pixels', () => {
+    expect(workerSizeOf({ unit: 'px', width: 1080, height: 1080 })).toEqual({
+      scale: 1,
+      width: 1080,
+      height: 1080,
+    });
+    const flyer = workerSizeOf({ unit: 'in', width: 8.5, height: 11 });
+    expect(flyer.width * flyer.height).toBeLessThanOrEqual(WORKER_MAX_PIXELS * 1.001);
+    expect(flyer.width / flyer.height).toBeCloseTo(8.5 / 11, 2);
+    // A card is small enough to come out at a print shop's 300 dots an inch.
+    expect(workerSizeOf({ unit: 'in', width: 3.5, height: 2 })).toMatchObject({
+      width: 1050,
+      height: 600,
+    });
+    const poster = workerSizeOf({ unit: 'in', width: 48, height: 48 });
+    expect(poster.width * poster.height).toBeLessThanOrEqual(WORKER_MAX_PIXELS * 1.001);
+  });
+});
+
 describe('words', () => {
   it('names a downloaded file after the design, without what a file name can’t hold', () => {
     expect(designFileName('Fall flyer', 'png')).toBe('Fall flyer.png');
+    expect(designFileName('Fall flyer', 'pdf')).toBe('Fall flyer.pdf');
+    expect(designFileName('Fall flyer', 'zip')).toBe('Fall flyer.zip');
     expect(designFileName('50% off: "today" / tomorrow?', 'jpg')).toBe(
       '50% off today tomorrow.jpg',
     );

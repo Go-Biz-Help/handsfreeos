@@ -10,6 +10,8 @@
 import { brandFollow } from '@hfos/core/addons/design/ops/commands';
 import { catalogAddon, executeCommand } from '@hfos/core/server';
 import type { AddonScopeContext, AddonWorkerModule } from '../types';
+import { DRAW_JOB, drawFileJob, fileAsked, pictureAsked } from './files';
+import { WORDS_ACTION, writeWordsNow } from './words';
 
 /**
  * Brings every design that follows the brand kit up to the kit as it is now (docs/designstudio.md, "Following the
@@ -27,8 +29,19 @@ async function followBrand(ctx: AddonScopeContext): Promise<void> {
 
 export const designAddonWorker: AddonWorkerModule = {
   manifest: catalogAddon('design'),
-  // The brand kit changed: a new logo, color or font.
-  subscribers: { 'look.changed': followBrand },
+  subscribers: {
+    // The brand kit changed: a new logo, color or font.
+    'look.changed': followBrand,
+    // Someone put a design on a customer: its file is drawn in a job of its own.
+    'design.file.asked': fileAsked,
+    // Someone asked for a design in Your pictures: the page is drawn in a job of its own.
+    'design.picture.asked': pictureAsked,
+  },
+  jobs: { [DRAW_JOB]: drawFileJob },
+  // Drawing is done in the worker's own process: one at a time, beside the other heavy kinds.
+  heavyJobs: [DRAW_JOB],
   // Nothing is heard while it's off, so the kit may have changed since: catch up as it comes back on.
   onEnable: followBrand,
+  // What a person asks of the AI from the editor, answered while they wait.
+  actions: { [WORDS_ACTION]: writeWordsNow },
 };

@@ -79,10 +79,10 @@ the newest file and go to the live database before the merge.
 2. **Templates (built).** About 40 ready-made starters, sorted by the business's line of work, that fill from the
    brand kit and the business's details. Layers that follow the brand kit ("brand color", "brand font", "logo"), so
    changing the kit changes every design that still follows it.
-3. **Files and pages.** PDF with print edges, see-through PNG, more than one page (a two-sided card, a carousel, a
+3. **Files and pages (built).** PDF with print edges, see-through PNG, more than one page (a two-sided card, a carousel, a
    newsletter of several pages), earlier versions, and attaching a design to a customer or a job. Content Creator
    learns to pick a post's picture from Your pictures. The worker draws these files.
-4. **The Assistant and AI words.** Make a design from a sentence, and change what's on one, through operations
+4. **The Assistant and AI words (built).** Make a design from a sentence, and change what's on one, through operations
    made for it. Write or rewrite the words in a box.
 5. **More to add.** Cropping, grouping, icons, QR codes for the business's own links, free stock photos, pictures
    inside shapes, and word effects. Finding a design by the words on it (`manifest.search`).
@@ -128,6 +128,49 @@ Parts 1 to 3 make the first version a business can use. The owner decides when i
   own color or font follows, any other doesn't.
 - **What's left for later parts.** Templates with photos (part 5's photo library), more templates made for one
   line of work, and following a shade of the brand color from the editor.
+
+## Part 3 as built
+
+- **Pages.** A design holds up to 12, all its own size, in a strip under the page: add, copy, move and remove.
+  Designs says how many a design has.
+- **Files.** Download has PNG, JPG and PDF, every page or the one showing (several pictures come as one zip), a
+  see-through background for a PNG, and print edges for a PDF of a design in inches: an eighth of an inch past the
+  cut, with marks at each corner.
+- **Earlier versions.** The drawing each sitting left is kept, the newest 30. ⋯ → Earlier versions shows one and
+  brings it back, keeping what was there first.
+- **On a customer.** ⋯ → Put on a customer keeps the design as a PDF or a PNG on a customer or a company (and,
+  through the Assistant, a lead or a record such as a job). The worker draws it, and it's under their Files and on
+  their timeline in about a minute.
+- **The worker draws.** The same drawing code as the editor, handed the same engine on the worker's own canvas,
+  with fonts from Google as files. Core holds the one copy; the web and the worker each hand it their engine.
+- **Content Creator** has From Your pictures in a post's sheet, in its own code.
+- **Where it differs from the first plan.** The browser still draws a download; the worker draws what nobody is at
+  a browser for. The Changed time is a new column (`changed_at`) rather than a dropped trigger. Attaching is asked
+  from the editor, since core's customer pages have no slot for it. A PDF's pages are pictures.
+- **For the Assistant.** It lists a design's earlier versions on its own, and brings one back or puts a design on a
+  customer on a Confirm card. Changing a drawing, pages included, is part 4, which also closes keeping a design in
+  Your pictures. Making one an email stays in the browser (see "Part 4 as built").
+
+## Part 4 as built
+
+- **A design from words.** The Assistant says a size and what each page says: a headline and, as wanted, a small
+  line above it, a line under it, up to six points, an offer, what to do next and a picture from Your pictures. It
+  comes out in one of three looks, in the brand kit's logo, color and font, with the phone and website along the
+  bottom. What won't fit is left out and said. It opens in the editor to finish by eye.
+- **Changing a design in steps.** The Assistant reads what's on each page by id, then adds, changes, copies or
+  removes words, shapes, pictures, the logo and pages, up to 40 steps at a time, all or none. The design as it was
+  is kept in Earlier versions every time.
+- **AI words.** A box of words starts its panel with AI words: say what it should say and press Write, or Shorter,
+  Longer, Friendlier, Punchier or Fix spelling. Up to three ways come back, and pressing one puts it in the box.
+  It counts toward the business's daily AI limit and its balance.
+- **The Assistant beside the editor.** Ask HandsFreeOS along the top opens it, the editor moves over, and what the
+  Assistant changes shows on the page at once. Undo takes it back.
+- **In Your pictures.** The Assistant keeps a page of a design in Your pictures. The worker draws it, and core has
+  a new command (`picture.store`) for a picture the system made.
+- **Where it differs from the first plan.** The model never places anything: we lay a made design out, and a
+  change is steps with numbers. AI words is in the right-hand panel. Making a design an email stays in the
+  browser: the worker can draw one only in a queued job, which can't yet tell the person how it ended.
+- **Every change waits on a Confirm card.** Writing words a few ways runs on its own, since nothing is saved.
 
 ## Staying clear of Canva
 

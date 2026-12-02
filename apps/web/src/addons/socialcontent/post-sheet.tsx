@@ -6,7 +6,7 @@
  * photo-style, decision 14), adds their own photo, OKs it (decision 15) or skips it. Changing an OK'd post takes the
  * OK back. An owner or admin removes it from the calendar for good (records.archive), which opens its day.
  */
-import { localDateOf, localInstant } from '@hfos/core';
+import { localDateOf, localInstant, type PictureRow } from '@hfos/core';
 import {
   canPostNow,
   CONTENT_FORMATS,
@@ -48,6 +48,7 @@ import {
   Copy,
   ExternalLink,
   ImagePlus,
+  Images,
   Trash2,
   Video,
   X,
@@ -55,6 +56,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { uploadFile } from '@/components/files/upload-zone';
+import { PictureLibrary } from '@/components/look/picture-library';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -67,6 +69,7 @@ import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
 import { apiBrowser, unwrap } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/errors';
+import { pictureSrc } from '@/lib/look';
 import { workerPost } from '@/lib/api/worker';
 import { fileLink } from '@/lib/supabase/file-links';
 import { cn } from '@/lib/utils';
@@ -361,6 +364,7 @@ export function PostSheet({
   const [viewing, setViewing] = useState<number | null>(null);
   const [changingWords, setChangingWords] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [picking, setPicking] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
   const changeable = p.state !== 'posted' && p.state !== 'posting';
@@ -520,7 +524,7 @@ export function PostSheet({
       done,
     );
   /** Adds the person's photos to its pictures, or puts their video in place of the one it had (part 10). */
-  const upload = async (files: FileList | null, video = false) => {
+  const upload = async (files: FileList | readonly File[] | null, video = false) => {
     if (!files?.length) return;
     setUploading(true);
     try {
@@ -538,6 +542,27 @@ export function PostSheet({
       if (fileInput.current) fileInput.current.value = '';
       if (videoInput.current) videoInput.current.value = '';
     }
+  };
+
+  /** One of Your pictures as the post's picture: a copy of it is kept on the post, like a photo they added. */
+  const fromPictures = async (row: PictureRow) => {
+    setPicking(false);
+    if (!row.path) return;
+    setUploading(true);
+    let copy: File;
+    try {
+      const got = await fetch(pictureSrc(row.path));
+      if (!got.ok) throw new Error(W.post.fromPicturesUnread);
+      const blob = await got.blob();
+      copy = new File([blob], `${row.name.replace(/\.[a-z0-9]+$/i, '') || 'picture'}.webp`, {
+        type: blob.type || 'image/webp',
+      });
+    } catch {
+      toast.error(W.post.fromPicturesUnread);
+      setUploading(false);
+      return;
+    }
+    await upload([copy]);
   };
 
   const making = p.pictureState === 'waiting' || p.pictureState === 'making';
@@ -1111,6 +1136,16 @@ export function PostSheet({
                       <ImagePlus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
                       {uploading ? W.post.uploading : W.post.upload}
                     </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy !== null || uploading}
+                      onClick={() => setPicking(true)}
+                      data-testid="socialcontent-from-pictures"
+                    >
+                      <Images className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
+                      {W.post.fromPictures}
+                    </Button>
                     <input
                       ref={fileInput}
                       type="file"
@@ -1265,6 +1300,25 @@ export function PostSheet({
           onClose={() => setRemoving(false)}
           onRemoved={onClose}
         />
+        {picking ? (
+          <Dialog open onOpenChange={(open) => (open ? null : setPicking(false))}>
+            <DialogContent
+              title={W.post.fromPicturesPick}
+              className="w-[min(720px,calc(100vw-32px))]"
+            >
+              <div
+                className="max-h-[70vh] overflow-y-auto p-1"
+                data-testid="socialcontent-pictures"
+              >
+                <PictureLibrary
+                  workspaceId={workspaceId}
+                  canChange={false}
+                  onPick={(row) => void fromPictures(row)}
+                />
+              </div>
+            </DialogContent>
+          </Dialog>
+        ) : null}
       </SheetContent>
     </Sheet>
   );

@@ -15,6 +15,7 @@ import {
   type BrandColorRole,
   type DesignDoc,
   type DesignLayer,
+  type DesignPicture,
   type TextAlign,
 } from '../doc';
 import type { PageSize } from '../layout';
@@ -102,7 +103,7 @@ const UNKNOWN_RUN: readonly [number, number] = [1.15, 1.2];
 
 const letterWidth = (c: string): number => {
   if (c === ' ') return 0.28;
-  if ('iljI.,:;\'’‘!|'.includes(c)) return 0.3;
+  if ("iljI.,:;'’‘!|".includes(c)) return 0.3;
   if ('ftr()-·“”"'.includes(c)) return 0.38;
   if ('mwMW@%'.includes(c)) return 0.88;
   if (c >= '0' && c <= '9') return 0.6;
@@ -117,7 +118,8 @@ export function wordsWidth(
   o: { size: number; font: string; weight?: number; spacing?: number },
 ): number {
   const [regular, bold] = RUNS[o.font] ?? UNKNOWN_RUN;
-  const run = (o.weight ?? 400) >= 600 ? bold : (o.weight ?? 400) >= 500 ? (regular + bold) / 2 : regular;
+  const run =
+    (o.weight ?? 400) >= 600 ? bold : (o.weight ?? 400) >= 500 ? (regular + bold) / 2 : regular;
   let em = 0;
   for (const c of text) em += letterWidth(c) * run + (o.spacing ?? 0);
   return em * o.size;
@@ -209,7 +211,9 @@ export class Sketch {
   }
 
   private paint(p: Paint): { color: string; from?: BrandColorRole } {
-    return typeof p === 'string' ? { color: p } : { color: brandColor(p.from, this.fill.kit), from: p.from };
+    return typeof p === 'string'
+      ? { color: p }
+      : { color: brandColor(p.from, this.fill.kit), from: p.from };
   }
 
   private place(x: number, y: number, look: ShapeLook = {}) {
@@ -240,7 +244,15 @@ export class Sketch {
   }
 
   /** A box with an outline and nothing inside. */
-  frame(x: number, y: number, w: number, h: number, stroke: Paint, thick: number, look: ShapeLook = {}): void {
+  frame(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    stroke: Paint,
+    thick: number,
+    look: ShapeLook = {},
+  ): void {
     const p = this.paint(stroke);
     this.layers.push({
       ...this.place(x, y, look),
@@ -306,7 +318,8 @@ export class Sketch {
     // A little room is kept back: a guess that fits to the last letter comes out a letter too wide.
     const room = w * 0.95;
     const tooBig = () =>
-      (look.lines != null && wordsLines(said, room, { size, font, weight, spacing }) > look.lines) ||
+      (look.lines != null &&
+        wordsLines(said, room, { size, font, weight, spacing }) > look.lines) ||
       wordsWidth(longest, { size, font, weight, spacing }) > room;
     while (size > least && tooBig()) size *= 0.96;
     size = tidy(Math.max(4, size));
@@ -414,6 +427,38 @@ export class Sketch {
       radius: 0,
     });
     return { x, y, w: boxW, h: boxH };
+  }
+
+  /**
+   * One of the business's own pictures, fitted whole inside a slot in its own shape, and lined up in it. Answers the
+   * box it fills.
+   */
+  picture(
+    slot: Slot,
+    picture: DesignPicture,
+    o: { align?: TextAlign; radius?: number; opacity?: number } = {},
+  ): Slot {
+    const by = Math.min(slot.w / picture.width, slot.h / picture.height);
+    const w = Math.max(1, picture.width * by);
+    const h = Math.max(1, picture.height * by);
+    const align = o.align ?? 'center';
+    const x =
+      align === 'center'
+        ? slot.x + (slot.w - w) / 2
+        : align === 'right'
+          ? slot.x + slot.w - w
+          : slot.x;
+    const y = slot.y + (slot.h - h) / 2;
+    this.layers.push({
+      ...this.place(x, y, { ...(o.opacity != null ? { opacity: o.opacity } : {}) }),
+      kind: 'image',
+      width: tidy(w),
+      height: tidy(h),
+      picture,
+      ...(picture.from === 'logo' ? { pictureFrom: 'brand' as const } : {}),
+      radius: tidy(o.radius ?? 0),
+    });
+    return { x, y, w, h };
   }
 
   /** The finished drawing, on a page of the color given. */

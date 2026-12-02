@@ -1,0 +1,606 @@
+/**
+ * Changing a drawing a step at a time (docs/designstudio.md, "The Assistant changes a design"): what the Assistant
+ * does in place of dragging things about the page. A change is a short list of steps, done in order, all or none:
+ * add words, a shape, a picture or the logo; change, copy or remove a thing; add, copy, recolor, move or remove a
+ * page. And a design read as a list of what's on each page, each thing with its id, so a step can name one.
+ *
+ * Pure: it answers a new drawing and what each step did, in words for the card that waits for the person's OK. A
+ * step that can't be done refuses the whole change, saying which step and why. Read only by the server: a guess at
+ * how tall words come out comes from the ready-made templates' own (./starters/sketch.ts).
+ */
+import { brandColorOf, brandFontOf, type BrandKit } from './brand';
+import {
+  DESIGN_FONTS,
+  DESIGN_LIMITS,
+  designColorOf,
+  isDesignColor,
+  layerName,
+  nearestWeight,
+  tidy,
+  type DesignDoc,
+  type DesignLayer,
+  type DesignPicture,
+} from './doc';
+import { isFontName } from '../../look/fonts';
+import { alignOnPage, turnedBox, type PageSize } from './layout';
+import type { DesignStep } from './schemas';
+import { wordsLines } from './starters/sketch';
+import {
+  copyOfLayer,
+  copyOfPage,
+  newImage,
+  newPage,
+  newShape,
+  newText,
+  pageIndexOf,
+  withBackground,
+  withLayer,
+  withLayerChanged,
+  withLayerMoved,
+  withoutLayer,
+  withoutPage,
+  withPage,
+  withPageMoved,
+} from './things';
+import { DESIGN_STEP_WORDS as W } from './words';
+
+export interface StepsContext {
+  readonly page: PageSize;
+  readonly kit: BrandKit;
+  /** The business's pictures the steps name, by id: looked up by whoever runs them. */
+  readonly pictures: ReadonlyMap<string, DesignPicture>;
+}
+
+/** A step that can't be done: which one, counted from 1, and why in words for the person. */
+export class StepRefused extends Error {
+  constructor(
+    readonly step: number,
+    readonly why: string,
+  ) {
+    super(W.step(step, why));
+  }
+}
+
+export interface StepsDone {
+  readonly doc: DesignDoc;
+  /** What each step did, in order, a line each. */
+  readonly said: string[];
+  /** What the steps put on the design: the step, the new thing's id (null for a page), and the page it's on. */
+  readonly added: { step: number; thingId: string | null; page: number }[];
+}
+
+/** The picture ids a list of steps names, once each: what to look up before running them. */
+export const pictureIdsIn = (steps: readonly DesignStep[]): string[] => [
+  ...new Set(steps.flatMap((s) => (s.pictureId ? [s.pictureId] : []))),
+];
+
+type Patch = Record<string, unknown>;
+
+const NAMED_COLORS: Readonly<Record<string, string>> = { white: '#ffffff', black: '#000000' };
+
+/** A color as a step says it: the brand kit's (followed from then on, once the kit has one), a name, or hex. */
+function colorOf(
+  said: string,
+  kit: BrandKit,
+  refuse: (why: string) => never,
+): { color: string; from?: 'brand' } {
+  const t = said.trim().toLowerCase();
+  if (t === 'brand') return { color: brandColorOf(kit), ...(kit.color ? { from: 'brand' } : {}) };
+  const hex = NAMED_COLORS[t] ?? designColorOf(t);
+  if (!hex || !isDesignColor(hex)) return refuse(W.notAColor(said.trim()));
+  // The kit's own color, said as hex, follows the kit too: as the editor's color picker has it.
+  return { color: hex, ...(kit.color && hex === kit.color ? { from: 'brand' } : {}) };
+}
+
+const isNone = (said: string): boolean =>
+  ['none', 'no', 'clear', ''].includes(said.trim().toLowerCase());
+
+/** A font as a step says it: the brand kit's (followed, once the kit has one), or one of the list's by name. */
+function fontOf(
+  said: string,
+  kit: BrandKit,
+  refuse: (why: string) => never,
+): { font: string; from?: 'brand' } {
+  const t = said.trim();
+  if (t.toLowerCase() === 'brand')
+    return { font: brandFontOf(kit), ...(kit.font ? { from: 'brand' } : {}) };
+  const known =
+    DESIGN_FONTS.find((f) => f.toLowerCase() === t.toLowerCase()) ??
+    (kit.font && kit.font.toLowerCase() === t.toLowerCase() && isFontName(kit.font)
+      ? kit.font
+      : null);
+  if (!known) return refuse(W.notAFont(t, DESIGN_FONTS.slice(0, 8)));
+  return { font: known, ...(kit.font && known === brandFontOf(kit) ? { from: 'brand' } : {}) };
+}
+
+/** About how tall a box of words comes out, in the page's units. */
+export function wordsTall(l: Extract<DesignLayer, { kind: 'text' }>): number {
+  const lines = wordsLines(l.text || ' ', l.width, {
+    size: l.size,
+    font: l.font,
+    weight: l.weight,
+    spacing: l.spacing,
+  });
+  return tidy(lines * l.size * l.lineHeight);
+}
+
+const tallOf = (l: DesignLayer): number => (l.kind === 'text' ? wordsTall(l) : l.height);
+
+/** The parts of a step that say how words look. */
+const TYPE_KEYS = [
+  'size',
+  'bold',
+  'italic',
+  'underline',
+  'align',
+  'lineHeight',
+  'spacing',
+] as const;
+
+/**
+ * What a step asks of one thing, as a change to it, and what that change is called. A part that doesn't belong to
+ * its kind of thing refuses the step: a picture has no font.
+ */
+function patchFor(
+  l: DesignLayer,
+  s: DesignStep,
+  ctx: StepsContext,
+  refuse: (why: string) => never,
+): { patch: Patch; parts: string[] } {
+  const patch: Patch = {};
+  const parts: string[] = [];
+  const not = (what: string): never =>
+    refuse(
+      l.kind === 'text'
+        ? W.notForWords(what)
+        : l.kind === 'shape'
+          ? W.notForShape(what)
+          : W.notForPicture(what),
+    );
+
+  if (s.text !== undefined) {
+    if (l.kind !== 'text') not('words');
+    patch.text = s.text;
+    parts.push(W.newWords(s.text));
+  }
+  if (s.font !== undefined) {
+    if (l.kind !== 'text') not('font');
+    const f = fontOf(s.font, ctx.kit, refuse);
+    patch.font = f.font;
+    patch.fontFrom = f.from;
+    parts.push(W.parts.font);
+  }
+  if (TYPE_KEYS.some((k) => s[k] !== undefined)) {
+    if (l.kind !== 'text') not('words to set in bold, line up or resize');
+    if (s.size !== undefined) patch.size = tidy(s.size);
+    if (s.italic !== undefined) patch.italic = s.italic;
+    if (s.underline !== undefined) patch.underline = s.underline;
+    if (s.align !== undefined) patch.align = s.align;
+    if (s.lineHeight !== undefined) patch.lineHeight = s.lineHeight;
+    if (s.spacing !== undefined) patch.spacing = s.spacing;
+    parts.push(W.parts.type);
+  }
+  if (l.kind === 'text' && (s.bold !== undefined || patch.font !== undefined)) {
+    // A font is never left in a weight it lacks.
+    const font = (patch.font as string | undefined) ?? l.font;
+    patch.weight = nearestWeight(font, s.bold === undefined ? l.weight : s.bold ? 700 : 400);
+  }
+  if (s.color !== undefined) {
+    if (l.kind === 'image') not('color');
+    const c = colorOf(s.color, ctx.kit, refuse);
+    if (l.kind === 'text') {
+      patch.color = c.color;
+      patch.colorFrom = c.from;
+    } else if (l.kind === 'shape' && l.shape === 'line') {
+      patch.stroke = c.color;
+      patch.strokeFrom = c.from;
+    } else {
+      patch.fill = c.color;
+      patch.fillFrom = c.from;
+    }
+    parts.push(W.parts.color);
+  }
+  if (s.fill !== undefined) {
+    if (l.kind !== 'shape') not('fill');
+    const c = isNone(s.fill) ? null : colorOf(s.fill, ctx.kit, refuse);
+    patch.fill = c?.color ?? null;
+    patch.fillFrom = c?.from;
+    parts.push(W.parts.fill);
+  }
+  if (s.outline !== undefined || s.outlineWidth !== undefined) {
+    if (l.kind !== 'shape') not('outline');
+    if (s.outline !== undefined) {
+      const c = isNone(s.outline) ? null : colorOf(s.outline, ctx.kit, refuse);
+      patch.stroke = c?.color ?? null;
+      patch.strokeFrom = c?.from;
+      // An outline asked for by its color alone gets a width that shows.
+      if (c && s.outlineWidth === undefined && l.kind === 'shape' && l.strokeWidth <= 0)
+        patch.strokeWidth = Math.max(
+          2,
+          Math.round(Math.min(ctx.page.width, ctx.page.height) * 0.006),
+        );
+      if (!c) patch.strokeWidth = 0;
+    }
+    if (s.outlineWidth !== undefined) patch.strokeWidth = tidy(s.outlineWidth);
+    parts.push(W.parts.outline);
+  }
+  if (s.radius !== undefined) {
+    if (l.kind === 'text') not('corners');
+    patch.radius = tidy(s.radius);
+    parts.push(W.parts.corners);
+  }
+  if (s.pictureId !== undefined) {
+    if (l.kind !== 'image') not('picture to swap');
+    const picture = ctx.pictures.get(s.pictureId) ?? refuse(W.noPicture);
+    // The new picture in the old one's place: as wide, in its own shape.
+    patch.picture = picture;
+    patch.pictureFrom = undefined;
+    if (s.width === undefined && s.height === undefined && l.kind === 'image')
+      patch.height = tidy(Math.max(1, (l.width * picture.height) / picture.width));
+    parts.push(W.parts.picture);
+  }
+  if (s.width !== undefined || s.height !== undefined) {
+    if (l.kind === 'text') {
+      if (s.height !== undefined && s.width === undefined)
+        not('height to set: it’s as tall as its words need');
+      patch.width = tidy(s.width!);
+    } else if (l.kind === 'image') {
+      // A picture keeps its own shape: the side given decides, the width when both are.
+      const picture = (patch.picture as DesignPicture | undefined) ?? l.picture;
+      const shape = picture.width / picture.height;
+      const width = s.width ?? s.height! * shape;
+      patch.width = tidy(Math.max(1, width));
+      patch.height = tidy(Math.max(1, width / shape));
+    } else {
+      if (s.width !== undefined) patch.width = tidy(s.width);
+      if (s.height !== undefined) {
+        patch.height = tidy(s.height);
+        if (l.shape === 'line') patch.strokeWidth = tidy(s.height);
+      }
+    }
+    parts.push(W.parts.size);
+  }
+  if (s.rotation !== undefined) {
+    patch.rotation = s.rotation;
+    parts.push(W.parts.turn);
+  }
+  if (s.opacity !== undefined) {
+    patch.opacity = s.opacity;
+    parts.push(W.parts.opacity);
+  }
+  if (s.locked !== undefined) {
+    patch.locked = s.locked;
+    parts.push(W.parts.lock);
+  }
+  if (s.x !== undefined) patch.x = tidy(s.x);
+  if (s.y !== undefined) patch.y = tidy(s.y);
+  if (s.x !== undefined || s.y !== undefined || s.lineUp !== undefined) parts.push(W.parts.place);
+  return { patch, parts };
+}
+
+/** A thing lined up on the page, as it is after its other changes. */
+function linedUp(l: DesignLayer, how: NonNullable<DesignStep['lineUp']>, page: PageSize): Patch {
+  const box = turnedBox(l.x, l.y, l.width, tallOf(l), l.rotation);
+  const { dx, dy } = alignOnPage(box, page, how);
+  return { x: tidy(l.x + dx), y: tidy(l.y + dy) };
+}
+
+const thingOf = (doc: DesignDoc, id: string): DesignLayer | null => {
+  for (const p of doc.pages) for (const l of p.layers) if (l.id === id) return l;
+  return null;
+};
+
+/**
+ * Does the steps in order and answers the drawing they leave, what each did, and what they added. Throws
+ * `StepRefused` at the first step that can't be done; the drawing given is never changed.
+ */
+export function applySteps(
+  start: DesignDoc,
+  ctx: StepsContext,
+  steps: readonly DesignStep[],
+): StepsDone {
+  let doc = start;
+  const said: string[] = [];
+  const added: StepsDone['added'] = [];
+
+  steps.forEach((s, i) => {
+    const n = i + 1;
+    const refuse = (why: string): never => {
+      throw new StepRefused(n, why);
+    };
+    const many = () => doc.pages.length;
+    /** The page a step is about: the one it names, else the first. */
+    const pageAtStep = (fallback = 1): { index: number; no: number } => {
+      const no = s.page ?? fallback;
+      if (!doc.pages[no - 1]) refuse(W.noPage(no, many()));
+      return { index: no - 1, no };
+    };
+    const thing = (): DesignLayer => {
+      if (!s.thingId) refuse(W.thingNeeded);
+      return thingOf(doc, s.thingId!) ?? refuse(W.noThing(s.thingId!));
+    };
+    const roomOn = (index: number): void => {
+      if ((doc.pages[index]?.layers.length ?? 0) >= DESIGN_LIMITS.layers)
+        refuse(W.pageFull(DESIGN_LIMITS.layers));
+    };
+    /** Puts a new thing on a page, with whatever else the step says about it, and lines it up when asked. */
+    const put = (layer: DesignLayer, index: number, no: number, line: string): void => {
+      roomOn(index);
+      doc = withLayer(doc, layer, doc.pages[index]!.id);
+      const { patch } = patchFor(
+        layer,
+        { ...s, text: undefined, pictureId: undefined },
+        ctx,
+        refuse,
+      );
+      if (Object.keys(patch).length) doc = withLayerChanged(doc, layer.id, patch);
+      if (s.lineUp)
+        doc = withLayerChanged(doc, layer.id, linedUp(thingOf(doc, layer.id)!, s.lineUp, ctx.page));
+      if (s.order) doc = withLayerMoved(doc, layer.id, s.order);
+      said.push(`${line}${W.onPage(no, many())}`);
+      added.push({ step: n, thingId: layer.id, page: no });
+    };
+
+    switch (s.do) {
+      case 'add_words': {
+        if (!s.text?.trim()) refuse(W.wordsNeeded);
+        const { index, no } = pageAtStep();
+        const style = s.style ?? 'body';
+        const layer = newText(ctx.page, style, {
+          text: s.text!,
+          font: brandFontOf(ctx.kit),
+          brandFont: !!ctx.kit.font,
+          count: doc.pages[index]!.layers.length,
+        });
+        put(layer, index, no, W.addWords(style, s.text!));
+        break;
+      }
+      case 'add_shape': {
+        const { index, no } = pageAtStep();
+        const shape = s.shape ?? 'rect';
+        const said1 = s.color ?? (shape === 'line' ? s.outline : s.fill);
+        const c =
+          said1 && !isNone(said1)
+            ? colorOf(said1, ctx.kit, refuse)
+            : colorOf('brand', ctx.kit, refuse);
+        const layer = newShape(ctx.page, shape, c.color, doc.pages[index]!.layers.length, !!c.from);
+        put(layer, index, no, W.addShape(shape));
+        break;
+      }
+      case 'add_picture': {
+        if (!s.pictureId) refuse(W.pictureNeeded);
+        const picture = ctx.pictures.get(s.pictureId!) ?? refuse(W.noPicture);
+        const { index, no } = pageAtStep();
+        put(newImage(ctx.page, picture), index, no, W.addPicture);
+        break;
+      }
+      case 'add_logo': {
+        const logo = ctx.kit.logo ?? refuse(W.noLogo);
+        const { index, no } = pageAtStep();
+        put(
+          newImage(ctx.page, {
+            from: 'logo',
+            path: logo.path,
+            width: logo.width,
+            height: logo.height,
+          }),
+          index,
+          no,
+          W.addLogo,
+        );
+        break;
+      }
+      case 'change': {
+        const l = thing();
+        const no = pageIndexOf(doc, l.id) + 1;
+        const { patch, parts } = patchFor(l, s, ctx, refuse);
+        if (!parts.length && !s.order) refuse(W.nothingToChange);
+        if (Object.keys(patch).length) doc = withLayerChanged(doc, l.id, patch);
+        if (s.lineUp)
+          doc = withLayerChanged(doc, l.id, linedUp(thingOf(doc, l.id)!, s.lineUp, ctx.page));
+        if (s.order) {
+          doc = withLayerMoved(doc, l.id, s.order);
+          parts.push(W.parts.order);
+        }
+        said.push(`${W.change(layerName(l), parts)}${W.onPage(no, many())}`);
+        break;
+      }
+      case 'copy': {
+        const l = thing();
+        const index = pageIndexOf(doc, l.id);
+        roomOn(index);
+        const copy = copyOfLayer(l, ctx.page);
+        doc = withLayer(doc, copy, doc.pages[index]!.id);
+        const { patch } = patchFor(copy, { ...s, thingId: undefined }, ctx, refuse);
+        if (Object.keys(patch).length) doc = withLayerChanged(doc, copy.id, patch);
+        said.push(`${W.copy(layerName(l))}${W.onPage(index + 1, many())}`);
+        added.push({ step: n, thingId: copy.id, page: index + 1 });
+        break;
+      }
+      case 'remove': {
+        const l = thing();
+        const no = pageIndexOf(doc, l.id) + 1;
+        doc = withoutLayer(doc, l.id);
+        said.push(`${W.remove(layerName(l))}${W.onPage(no, many())}`);
+        break;
+      }
+      case 'add_page': {
+        if (many() >= DESIGN_LIMITS.pages) refuse(W.pagesFull(DESIGN_LIMITS.pages));
+        const { index } = pageAtStep(many());
+        const after = doc.pages[index]!;
+        let page = newPage(after);
+        if (s.background !== undefined) {
+          const c = colorOf(s.background, ctx.kit, refuse);
+          const { backgroundFrom: _was, ...plain } = page;
+          page = { ...plain, background: c.color, ...(c.from ? { backgroundFrom: c.from } : {}) };
+        }
+        doc = withPage(doc, page, after.id);
+        said.push(W.addPage);
+        added.push({ step: n, thingId: null, page: index + 2 });
+        break;
+      }
+      case 'copy_page': {
+        if (s.page === undefined) refuse(W.pageNeeded);
+        if (many() >= DESIGN_LIMITS.pages) refuse(W.pagesFull(DESIGN_LIMITS.pages));
+        const { index, no } = pageAtStep();
+        const from = doc.pages[index]!;
+        doc = withPage(doc, copyOfPage(from), from.id);
+        said.push(W.copyPage(no));
+        added.push({ step: n, thingId: null, page: no + 1 });
+        break;
+      }
+      case 'change_page': {
+        const said1 = s.background ?? s.color;
+        if (said1 === undefined) refuse(W.colorNeeded);
+        const { index, no } = pageAtStep();
+        const c = colorOf(said1!, ctx.kit, refuse);
+        doc = withBackground(doc, c.color, !!c.from, doc.pages[index]!.id);
+        said.push(W.pageColor(no, many()));
+        break;
+      }
+      case 'move_page': {
+        if (s.page === undefined) refuse(W.pageNeeded);
+        if (!s.to) refuse(W.toNeeded);
+        const { index, no } = pageAtStep();
+        const by = s.to === 'earlier' ? -1 : 1;
+        if (!doc.pages[index + by]) refuse(W.cantMove(no, s.to!));
+        doc = withPageMoved(doc, doc.pages[index]!.id, by);
+        said.push(W.movePage(no, s.to!));
+        break;
+      }
+      case 'remove_page': {
+        if (s.page === undefined) refuse(W.pageNeeded);
+        const { index, no } = pageAtStep();
+        if (many() < 2) refuse(W.lastPage);
+        doc = withoutPage(doc, doc.pages[index]!.id);
+        said.push(W.removePage(no));
+        break;
+      }
+    }
+  });
+  return { doc, said, added };
+}
+
+// ------------------------------------------------------------------------------------------------ reading one
+
+/** A thing as the Assistant reads it: what it is, its id, where it sits and how big it is, in the page's units. */
+export interface OutlineThing {
+  readonly id: string;
+  readonly is: 'words' | 'picture' | 'logo' | 'box' | 'circle' | 'line';
+  readonly words?: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  /** For words, a guess: they're as tall as they need. */
+  readonly height: number;
+  readonly font?: string;
+  readonly size?: number;
+  readonly bold?: boolean;
+  readonly align?: string;
+  readonly color?: string | null;
+  readonly outline?: string;
+  /** Set when its color, font or logo follows the brand kit. */
+  readonly followsBrand?: true;
+  readonly turned?: number;
+  readonly opacity?: number;
+  readonly locked?: true;
+}
+
+export interface OutlinePage {
+  readonly page: number;
+  readonly color: string;
+  /** Back to front: the last is on top. */
+  readonly things: OutlineThing[];
+}
+
+const whole = (n: number) => Math.round(n);
+
+/**
+ * A design as the Assistant reads it: each page's color and the things on it, back to front, each with its id, so
+ * a step can name one. Numbers are in the page's own units, rounded.
+ */
+export function outlineOf(doc: DesignDoc): OutlinePage[] {
+  return doc.pages.map((p, i) => ({
+    page: i + 1,
+    color: p.background,
+    things: p.layers.map((l): OutlineThing => {
+      const rest = {
+        ...(l.rotation ? { turned: whole(l.rotation) } : {}),
+        ...(l.opacity < 1 ? { opacity: l.opacity } : {}),
+        ...(l.locked ? { locked: true as const } : {}),
+      };
+      const at = { id: l.id, x: whole(l.x), y: whole(l.y), width: whole(l.width) };
+      if (l.kind === 'text')
+        return {
+          ...at,
+          is: 'words',
+          words: l.text,
+          height: whole(wordsTall(l)),
+          font: l.font,
+          size: whole(l.size),
+          ...(l.weight >= 600 ? { bold: true } : {}),
+          align: l.align,
+          color: l.color,
+          ...(l.colorFrom || l.fontFrom ? { followsBrand: true as const } : {}),
+          ...rest,
+        };
+      if (l.kind === 'image')
+        return {
+          ...at,
+          is: l.picture.from === 'logo' ? 'logo' : 'picture',
+          height: whole(l.height),
+          ...(l.pictureFrom ? { followsBrand: true as const } : {}),
+          ...rest,
+        };
+      return {
+        ...at,
+        is: l.shape === 'rect' ? 'box' : l.shape === 'ellipse' ? 'circle' : 'line',
+        height: whole(l.height),
+        color: l.shape === 'line' ? l.stroke : l.fill,
+        ...(l.shape !== 'line' && l.stroke && l.strokeWidth > 0 ? { outline: l.stroke } : {}),
+        ...(l.fillFrom || l.strokeFrom ? { followsBrand: true as const } : {}),
+        ...rest,
+      };
+    }),
+  }));
+}
+
+/** The most of an outline read at once, in letters as it's written out: well under what one answer holds. */
+export const OUTLINE_MOST = 11_000;
+
+const lettersOf = (v: unknown): number => JSON.stringify(v).length;
+
+/**
+ * The outline, short enough to read at once. A design with a great deal on it has its long words cut short first;
+ * then the things that still don't fit are left off the end, and how many is said.
+ */
+export function outlineToRead(
+  doc: DesignDoc,
+  most = OUTLINE_MOST,
+): { on: OutlinePage[]; note?: string } {
+  const all = outlineOf(doc);
+  if (lettersOf(all) <= most) return { on: all };
+  const short = all.map((p) => ({
+    ...p,
+    things: p.things.map((t) =>
+      t.words && t.words.length > 80 ? { ...t, words: `${t.words.slice(0, 79)}…` } : t,
+    ),
+  }));
+  if (lettersOf(short) <= most) return { on: short, note: W.outlineWordsCut };
+  const on: OutlinePage[] = [];
+  let used = 0;
+  let left = 0;
+  for (const p of short) {
+    const things: OutlineThing[] = [];
+    for (const t of p.things) {
+      const n = lettersOf(t) + 1;
+      if (used + n > most) left += 1;
+      else {
+        things.push(t);
+        used += n;
+      }
+    }
+    on.push({ ...p, things });
+  }
+  return { on, note: W.outlineCut(left) };
+}

@@ -1,15 +1,16 @@
 /**
  * What Design Studio's pages read (docs/designstudio.md): the Designs and Templates lists, one design with its
- * drawing, the small pictures of the ones on screen, the business's brand kit and details for the editor, and the
- * ready-made templates filled for this business.
+ * drawing, the small pictures of the ones on screen, the business's brand kit and details for the editor, the
+ * ready-made templates filled for this business, and a design's earlier versions.
  * Everything is read as the person asking, under row security.
  */
 import { rows, sql } from '@hfos/db/client';
 import { canAddPictures } from '../../../commands/picture';
+import { HfosError } from '../../../errors';
 import { scopeCan } from '../../../kernel/execute';
 import { defineAddonQuery } from '../../server';
 import { followsBrand, withBrand } from '../brand';
-import { wordsIn } from '../doc';
+import { DesignDoc } from '../doc';
 import { designAddon } from '../manifest';
 import {
   DesignGetOutput,
@@ -20,11 +21,17 @@ import {
   DesignPreviewsInput,
   DesignPreviewsOutput,
   DesignRef,
+  DesignVersionGetOutput,
+  DesignVersionListOutput,
+  DesignVersionRef,
   StarterListInput,
   StarterListOutput,
+  type DesignVersionRow,
 } from '../schemas';
 import { DESIGN_SIZES, pageSizeOf, sizeWords } from '../sizes';
 import { starterDoc, startersFor, starterSize } from '../starters';
+import { outlineToRead } from '../steps';
+import { DESIGN_REFUSALS } from '../words';
 import {
   brandKitOf,
   DESIGN_COLUMNS,
@@ -70,7 +77,7 @@ export const designList = defineAddonQuery(designAddon, {
       ctx.tx,
       sql`select ${DESIGN_COLUMNS} from ${DESIGN_JOINS}
           where ${where}
-          order by d.updated_at desc, d.record_id
+          order by d.changed_at desc, d.record_id
           limit ${input.limit}`,
     );
     const [n] = await rows<{ total: number }>(
@@ -96,19 +103,24 @@ export const designGet = defineAddonQuery(designAddon, {
   ai: {
     tool: 'design_get_design',
     description:
-      'Read one design or template: its name, size, when it was last changed, the words written on it, and the link to open it in the editor.',
-    // The model reads what's written on it, not the drawing's coordinates.
+      'Read one design or template: its name, size, when it was last changed, the link to open it in the editor, and what’s on each page, back to front: every box of words, picture and shape with its id, its place and its size, in the page’s own units from its top left corner. Read it before design_change_design, which names things by these ids.',
+    // The model reads what's on each page as a list it can name things from, not the drawing as it's kept.
     answer: (output, input) => {
       const d = output as DesignGetOutput;
+      const page = pageSizeOf(d);
+      const read = outlineToRead(d.doc);
       return {
         id: d.id,
         name: d.name,
         template: d.template,
         size: d.size,
+        page: { width: page.width, height: page.height },
+        pages: d.doc.pages.length,
         updatedAt: d.updatedAt,
         editedBy: d.editedBy,
-        words: wordsIn(d.doc),
         things: d.doc.pages.reduce((n, p) => n + p.layers.length, 0),
+        on: read.on,
+        ...(read.note ? { note: read.note } : {}),
         link: designPath(String((input as { designId?: unknown }).designId ?? d.id)),
       };
     },
@@ -172,7 +184,16 @@ export const starterList = defineAddonQuery(designAddon, {
     tool: 'design_list_ready_made',
     description:
       'List Design Studio’s ready-made templates (flyers, newsletters and email headers, social posts, business cards, postcards, a poster and yard signs), optionally one kind. Each with its key, name, kind and size. They arrive in the business’s own logo, color and font. Start a design from one with design_use_ready_made.',
-    keywords: ['templates', 'ready-made', 'flyer', 'newsletter', 'social post', 'business card', 'postcard', 'yard sign'],
+    keywords: [
+      'templates',
+      'ready-made',
+      'flyer',
+      'newsletter',
+      'social post',
+      'business card',
+      'postcard',
+      'yard sign',
+    ],
     // The model reads what there is to pick from, not forty drawings.
     answer: (output) => ({
       templates: (output as StarterListOutput).starters.map((s) => ({
@@ -198,7 +219,12 @@ export const starterList = defineAddonQuery(designAddon, {
           kind: def.kind,
           sizeKey: def.sizeKey,
           sizeName: size.name,
-          size: sizeWords({ sizeKey: size.key, unit: size.unit, width: size.width, height: size.height }),
+          size: sizeWords({
+            sizeKey: size.key,
+            unit: size.unit,
+            width: size.width,
+            height: size.height,
+          }),
           width: page.width,
           height: page.height,
           forYou: def.forYou,
@@ -209,4 +235,87 @@ export const starterList = defineAddonQuery(designAddon, {
   },
 });
 
-export const designQueries = [designList, designGet, designPreviews, designKit, starterList];
+// ------------------------------------------------------------------------------------------------ earlier versions
+
+type VersionSqlRow = {
+  id: string;
+  revision: number;
+  saved_at: string;
+  saved_by: string | null;
+  why: DesignVersionRow['why'];
+  pages: number;
+};
+
+const VERSION_COLUMNS = sql`v.id, v.revision, v.saved_at::text as saved_at, v.why,
+  coalesce(nullif(btrim(u.full_name), ''), u.email::text) as saved_by,
+  case when jsonb_typeof(v.doc -> 'pages') = 'array' then jsonb_array_length(v.doc -> 'pages') else 1 end as pages`;
+
+const versionOut = (v: VersionSqlRow): DesignVersionRow => ({
+  id: v.id,
+  revision: v.revision,
+  savedAt: new Date(v.saved_at).toISOString(),
+  savedBy: v.saved_by,
+  why: v.why,
+  pages: v.pages,
+});
+
+export const versionList = defineAddonQuery(designAddon, {
+  name: 'design.version.list',
+  description:
+    'A design’s earlier versions, the newest first: when each was last changed and by whom. One is kept as a sitting ends, and before an earlier one is brought back.',
+  input: DesignRef,
+  output: DesignVersionListOutput,
+  permission: 'design.use',
+  scope: inWorkspace,
+  ai: {
+    tool: 'design_list_versions',
+    description:
+      'List a design’s earlier versions, the newest first: each one’s id, when it was last changed and by whom. Bring one back with design_bring_back_version.',
+    keywords: ['earlier version', 'history', 'undo', 'go back'],
+  },
+  async handler(ctx, input) {
+    const d = await loadDesign(ctx, input.designId);
+    const list = await rows<VersionSqlRow>(
+      ctx.tx,
+      sql`select ${VERSION_COLUMNS}
+          from addon_design.design_versions v left join app.users u on u.id = v.saved_by
+          where v.record_id = ${d.id} and v.workspace_id = ${ctx.scope.workspaceId!}
+          order by v.saved_at desc, v.revision desc`,
+    );
+    return { versions: list.map(versionOut) };
+  },
+});
+
+export const versionGet = defineAddonQuery(designAddon, {
+  name: 'design.version.get',
+  description:
+    'One earlier version of a design with its drawing, as it was kept, for the editor to show before it’s brought back.',
+  input: DesignVersionRef,
+  output: DesignVersionGetOutput,
+  permission: 'design.use',
+  scope: inWorkspace,
+  async handler(ctx, input) {
+    const d = await loadDesign(ctx, input.designId);
+    const [v] = await rows<VersionSqlRow & { doc: unknown }>(
+      ctx.tx,
+      sql`select ${VERSION_COLUMNS}, v.doc
+          from addon_design.design_versions v left join app.users u on u.id = v.saved_by
+          where v.id = ${input.versionId} and v.record_id = ${d.id}
+            and v.workspace_id = ${ctx.scope.workspaceId!}`,
+    );
+    const read = v ? DesignDoc.safeParse(v.doc) : null;
+    if (!v || !read?.success)
+      throw HfosError.rule('design_version_gone', 404, DESIGN_REFUSALS.versionGone);
+    return { ...versionOut(v), doc: read.data };
+  },
+});
+
+export const designQueries = [
+  designList,
+  designGet,
+  designPreviews,
+  designKit,
+  starterList,
+  versionList,
+  versionGet,
+];

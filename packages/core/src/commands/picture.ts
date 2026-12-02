@@ -6,6 +6,8 @@
  *   `picture-uploads` bucket (a row, `uploading`; the database admits only that place, for that person), and
  *   `picture.use_upload` hands it to the worker (`picture.upload_ready`), which makes the copy everyone sees and keeps
  *   it with `picture.note_made`.
+ * - The worker keeps a picture it made itself (a design drawn as a picture, say) with `picture.store`: already the
+ *   copy everyone sees, so it's ready at once.
  * - Anyone in the business sees the library. Adding, renaming and removing are for whoever may change how its pages
  *   look: the business, its forms, its calendars or its channels (`canAddPictures`), as the database's
  *   `private.can_add_pictures` says.
@@ -22,6 +24,7 @@ import { scopeCan } from '../kernel/execute';
 import type { CommandContext, ResolvedScope } from '../kernel/types';
 import {
   isAppleHeic,
+  PICTURE_BUCKET,
   PICTURE_LIBRARY_MAX,
   PICTURE_PROBLEMS,
   PICTURE_UPLOAD_BUCKET,
@@ -37,6 +40,8 @@ import {
   PictureNoteMadeOutput,
   PictureRemoveInput,
   PictureRemoveOutput,
+  PictureStoreInput,
+  PictureStoreOutput,
   PictureUpdateInput,
   PictureUpdateOutput,
   PictureUseUploadInput,
@@ -124,21 +129,7 @@ export const pictureBeginUpload = defineCommand({
         422,
         `${input.name} is over ${PICTURE_UPLOAD_MAX_BYTES / (1024 * 1024)} MB. Upload a smaller copy of it.`,
       );
-    const [kept] = await ctx.tx
-      .select({ n: count() })
-      .from(designPictures)
-      .where(
-        and(
-          eq(designPictures.workspaceId, ctx.scope.workspaceId!),
-          isNull(designPictures.removedAt),
-        ),
-      );
-    if ((kept?.n ?? 0) >= PICTURE_LIBRARY_MAX)
-      throw HfosError.rule(
-        'picture_library_full',
-        409,
-        `Your pictures has ${PICTURE_LIBRARY_MAX}, the most it keeps. Remove some you don’t use, then upload ${input.name} again.`,
-      );
+    if ((await picturesKept(ctx)) >= PICTURE_LIBRARY_MAX) throw pictureLibraryFull(input.name);
     const id = randomUUID();
     const objectPath = `${ctx.scope.workspaceId}/${id}.${ending}`;
     await ctx.tx.insert(designPictures).values({
@@ -319,6 +310,83 @@ export const pictureNoteMade = defineCommand({
       entityId: row.id,
       payload: { pictureId: row.id, path: input.made.path },
       after: { name: row.name },
+    });
+    return { kept: true };
+  },
+});
+
+/** Said when the library has no room for one more. */
+export const pictureLibraryFull = (name: string, how = 'upload') =>
+  HfosError.rule(
+    'picture_library_full',
+    409,
+    `Your pictures has ${PICTURE_LIBRARY_MAX}, the most it keeps. Remove some you don’t use, then ${how} ${name} again.`,
+  );
+
+/** How many pictures the business's library holds now. */
+export async function picturesKept(ctx: Pick<CommandContext, 'tx' | 'scope'>): Promise<number> {
+  const [kept] = await ctx.tx
+    .select({ n: count() })
+    .from(designPictures)
+    .where(
+      and(eq(designPictures.workspaceId, ctx.scope.workspaceId!), isNull(designPictures.removedAt)),
+    );
+  return kept?.n ?? 0;
+}
+
+export const pictureStore = defineCommand({
+  name: 'picture.store',
+  description:
+    'Worker: a picture it made for the business (a design drawn as a picture, say), already uploaded to its place in the pictures bucket. Kept in Your pictures, ready to use.',
+  risk: 1,
+  input: PictureStoreInput,
+  output: PictureStoreOutput,
+  permission: null,
+  scope: inWorkspace,
+  actors: ['system'],
+  emits: ['picture.ready'],
+  async handler(ctx, input) {
+    const workspaceId = ctx.scope.workspaceId!;
+    const [earlier] = await ctx.tx
+      .select({ workspaceId: designPictures.workspaceId })
+      .from(designPictures)
+      .where(eq(designPictures.id, input.pictureId));
+    if (earlier) {
+      if (earlier.workspaceId !== workspaceId) throw HfosError.forbidden();
+      return { kept: false };
+    }
+    // Only ever the business's own folder, at the place named for this picture.
+    if (input.made.path !== `${workspaceId}/${input.pictureId}.webp`) throw HfosError.forbidden();
+    if ((await picturesKept(ctx)) >= PICTURE_LIBRARY_MAX)
+      throw pictureLibraryFull(input.name, 'keep');
+    const [info] = await rows<{ size_bytes: number | null }>(
+      ctx.tx,
+      sql`select size_bytes from private.storage_object_info(${PICTURE_BUCKET}, ${input.made.path})`,
+    );
+    if (!info)
+      throw HfosError.rule(
+        'picture_not_uploaded',
+        409,
+        `${input.name} isn’t in storage yet, so it can’t be kept. It’s tried again on its own.`,
+      );
+    await ctx.tx.insert(designPictures).values({
+      id: input.pictureId,
+      workspaceId,
+      name: input.name,
+      words: input.words,
+      status: 'ready',
+      path: input.made.path,
+      width: input.made.width,
+      height: input.made.height,
+      bytes: input.made.bytes,
+      createdBy: input.by,
+    });
+    await ctx.emit({
+      type: 'picture.ready',
+      entityType: 'design_picture',
+      entityId: input.pictureId,
+      payload: { pictureId: input.pictureId, path: input.made.path },
+      after: { name: input.name },
     });
     return { kept: true };
   },

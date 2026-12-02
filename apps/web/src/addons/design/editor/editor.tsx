@@ -1,13 +1,17 @@
 'use client';
 /**
  * Design Studio's editor (docs/designstudio.md, "The editor"): one design, full screen. Along the top its name,
- * whether it's saved, undo and redo, the zoom and Download; on the left what can go on the page; in the middle the
- * page; on the right what's picked and what can be changed about it.
+ * whether it's saved, undo and redo, the zoom, Download and what else can be done with it; on the left what can go on
+ * the page; in the middle the page, with the design's pages in a strip under it; on the right what's picked and what
+ * can be changed about it.
  *
  * The drawing lives here, as plain data: every change makes a new one and remembers the last, which is undo. The
  * page (./stage.ts) draws whatever it's handed and says what the person did to it. Saving is on its own: a little
  * after the last change and never more than every five seconds, carrying the revision the change was made from, so two
  * windows can't overwrite each other.
+ *
+ * The Assistant sits beside it (⌘J, or Ask HandsFreeOS along the top): the editor moves over for its panel, and when
+ * the Assistant changes this design the page shows it at once, as one change that Undo takes back.
  */
 import {
   brandColorOf,
@@ -35,23 +39,44 @@ import {
 } from '@hfos/core/addons/design/layout';
 import { pageSizeOf } from '@hfos/core/addons/design/sizes';
 import {
+  canAddPage,
   canMove,
   copyOfLayer,
+  copyOfPage,
   DESIGN_BLUE,
   newImage,
+  newPage,
   newShape,
   newText,
+  onePage,
+  pageAt,
   withBackground,
   withLayer,
   withLayerChanged,
   withLayerMoved,
   withoutLayer,
+  withoutPage,
+  withPage,
+  withPageMoved,
   type Order,
   type ShapeStarter,
   type TextStarter,
 } from '@hfos/core/addons/design/things';
 import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
-import { ChevronLeft, Download, Mail, Maximize, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
+import { wordsAround, wordsKindOf } from '@hfos/core/addons/design/write';
+import {
+  ChevronLeft,
+  Download,
+  History as HistoryIcon,
+  Mail,
+  Maximize,
+  Minus,
+  MoreHorizontal,
+  Plus,
+  Redo2,
+  Undo2,
+  UserPlus,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
   useCallback,
@@ -64,18 +89,29 @@ import {
   type ReactNode,
 } from 'react';
 import { toast } from 'sonner';
+import { useAssistant } from '@/components/assistant/assistant-provider';
+import { AssistantMark } from '@/components/assistant/mark';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { ApiError, apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 import { designHref, templatesHref } from '../bits';
 import type { DesignDetail, DesignKit } from '../types';
 import { MakeEmailDialog } from '../email/make-email-dialog';
+import { AttachDialog } from './attach-dialog';
 import { DownloadDialog } from './download-dialog';
 import { fontsReady } from './fonts';
+import { PagesStrip, type PagesActions } from './pages-strip';
 import { PropsPanel, type PropsActions } from './props';
 import { Rail, type RailActions, type RailKey } from './rail';
 import { srcOf } from './src';
 import { DesignStage, drawFile } from './stage';
+import { VersionsDialog } from './versions-dialog';
 
 const W = DESIGN_WORDS.editor;
 
@@ -98,9 +134,22 @@ interface History {
 type Step =
   | { type: 'change'; fn: (doc: DesignDoc) => DesignDoc; key?: string | undefined; at: number }
   | { type: 'undo' }
-  | { type: 'redo' };
+  | { type: 'redo' }
+  /** The drawing was replaced whole from outside (an earlier version came back): nothing before it to undo to. */
+  | { type: 'replace'; doc: DesignDoc }
+  /** The Assistant changed the drawing: shown as one change, which Undo takes back. */
+  | { type: 'take'; doc: DesignDoc };
 
 function history(s: History, a: Step): History {
+  if (a.type === 'replace') return { doc: a.doc, past: [], future: [], key: null, at: 0 };
+  if (a.type === 'take')
+    return {
+      doc: a.doc,
+      past: [...s.past, s.doc].slice(-UNDO_STEPS),
+      future: [],
+      key: null,
+      at: 0,
+    };
   if (a.type === 'undo') {
     const last = s.past[s.past.length - 1];
     if (!last) return s;
@@ -145,6 +194,16 @@ const dataUrlOf = (blob: Blob): Promise<string> =>
     reader.readAsDataURL(blob);
   });
 
+/** A thing by its id, whichever page it's on. */
+const thingIn = (doc: DesignDoc, id: string | null): DesignLayer | null => {
+  if (!id) return null;
+  for (const p of doc.pages) {
+    const found = p.layers.find((l) => l.id === id);
+    if (found) return found;
+  }
+  return null;
+};
+
 const typingIn = (target: EventTarget | null): boolean => {
   const el = target as HTMLElement | null;
   return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
@@ -173,7 +232,10 @@ export default function DesignEditor({
     at: 0,
   }));
   const doc = state.doc;
-  const first = doc.pages[0]!;
+  // The page that's showing. A page that's gone (undone, say) falls back to the first.
+  const [pageId, setPageId] = useState<string>(doc.pages[0]!.id);
+  const pageNo = pageAt(doc, pageId);
+  const first = doc.pages[pageNo]!;
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -183,6 +245,10 @@ export default function DesignEditor({
   const [lined, setLined] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [emailing, setEmailing] = useState(false);
+  const [versions, setVersions] = useState(false);
+  const [attaching, setAttaching] = useState(false);
+  /** One more whenever fonts arrive, so the pages' small pictures are drawn again in them. */
+  const [fontsTick, setFontsTick] = useState(0);
   const [name, setName] = useState(design.name);
   const savedName = useRef(design.name);
 
@@ -262,7 +328,9 @@ export default function DesignEditor({
       { font: kitFont, weight: 400, italic: false },
       { font: kitFont, weight: 700, italic: false },
     ]).then(() => {
-      if (on) stage.current?.fontsArrived();
+      if (!on) return;
+      stage.current?.fontsArrived();
+      setFontsTick((n) => n + 1);
     });
     return () => {
       on = false;
@@ -374,13 +442,16 @@ export default function DesignEditor({
 
   // ---------------------------------------------------------------- what the panels do
 
+  const pageIdNow = useRef(first.id);
+  pageIdNow.current = first.id;
   const add = useCallback(
     (layer: DesignLayer) => {
-      if ((docNow.current.pages[0]?.layers.length ?? 0) >= DESIGN_LIMITS.layers) {
+      const on = docNow.current.pages[pageAt(docNow.current, pageIdNow.current)];
+      if ((on?.layers.length ?? 0) >= DESIGN_LIMITS.layers) {
         toast.error(W.full(DESIGN_LIMITS.layers));
         return;
       }
-      change((d) => withLayer(d, layer));
+      change((d) => withLayer(d, layer, pageIdNow.current));
       setEditingId(null);
       setPickedId(layer.id);
     },
@@ -388,6 +459,18 @@ export default function DesignEditor({
   );
   const count = first.layers.length;
   const brandFont = kit.font ? startingFont(kit.font) : null;
+  // AI words, for a box of words: what kind of box it is by its size, and what else this page says.
+  const ai = useMemo(
+    () =>
+      picked?.kind === 'text'
+        ? {
+            workspaceId,
+            kind: wordsKindOf(picked.size, page),
+            around: wordsAround(first.layers, picked.id),
+          }
+        : null,
+    [first.layers, page, picked, workspaceId],
+  );
 
   const rail: RailActions = {
     addText: (kind: TextStarter, text: string) => {
@@ -448,7 +531,7 @@ export default function DesignEditor({
     setPickedId(null);
   }, [change, pickedId]);
   const copyPicked = useCallback(() => {
-    const from = docNow.current.pages[0]?.layers.find((l) => l.id === pickedId);
+    const from = thingIn(docNow.current, pickedId);
     if (from) add(copyOfLayer(from, page));
   }, [add, page, pickedId]);
 
@@ -462,7 +545,10 @@ export default function DesignEditor({
         );
     },
     background: (color, key) =>
-      change((d) => withBackground(d, color, followsBrandColor(color, kit)), key && `page:${key}`),
+      change(
+        (d) => withBackground(d, color, followsBrandColor(color, kit), first.id),
+        key && `page:${first.id}:${key}`,
+      ),
     lineUp: (how: PageAlign) => {
       const box = pickedId ? stage.current?.boxOf(pickedId) : null;
       if (!picked || !box) return;
@@ -477,12 +563,53 @@ export default function DesignEditor({
     remove: removePicked,
   };
 
+  // ---------------------------------------------------------------- its pages
+
+  const showPage = useCallback((id: string) => {
+    setEditingId(null);
+    setPickedId(null);
+    setPageId(id);
+  }, []);
+  const pages: PagesActions = {
+    show: showPage,
+    add: () => {
+      if (!canAddPage(doc)) {
+        toast.error(W.pages.full(DESIGN_LIMITS.pages));
+        return;
+      }
+      const made = newPage(first);
+      change((d) => withPage(d, made, first.id));
+      showPage(made.id);
+    },
+    copy: () => {
+      if (!canAddPage(doc)) {
+        toast.error(W.pages.full(DESIGN_LIMITS.pages));
+        return;
+      }
+      const made = copyOfPage(first);
+      change((d) => withPage(d, made, first.id));
+      showPage(made.id);
+    },
+    remove: () => {
+      if (doc.pages.length < 2) return;
+      const next = doc.pages[pageNo + 1] ?? doc.pages[pageNo - 1]!;
+      change((d) => withoutPage(d, first.id));
+      showPage(next.id);
+      toast.success(W.pages.removed(pageNo + 1));
+    },
+    move: (by) => change((d) => withPageMoved(d, first.id, by)),
+  };
+
   // ---------------------------------------------------------------- keys
 
+  const root = useRef<HTMLDivElement>(null);
   const clipboard = useRef<DesignLayer | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (typingIn(e.target) || downloading) return;
+      if (typingIn(e.target) || downloading || emailing || versions || attaching) return;
+      // Keys pressed in the Assistant's panel or an open menu are theirs, not the page's.
+      const from = e.target as Node | null;
+      if (from && from !== document.body && !root.current?.contains(from)) return;
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
       if (mod && key === 'z') {
@@ -500,7 +627,7 @@ export default function DesignEditor({
         add(copyOfLayer(clipboard.current, page));
         return;
       }
-      const now = docNow.current.pages[0]?.layers.find((l) => l.id === pickedId);
+      const now = thingIn(docNow.current, pickedId);
       if (!now) return;
       if (mod && key === 'c') {
         clipboard.current = now;
@@ -540,20 +667,28 @@ export default function DesignEditor({
       const d = move[e.key];
       if (d) {
         e.preventDefault();
-        change(
-          (was) => {
-            const l = was.pages[0]?.layers.find((x) => x.id === now.id);
-            return l
-              ? withLayerChanged(was, l.id, { x: tidy(l.x + d[0]), y: tidy(l.y + d[1]) })
-              : was;
-          },
-          `${now.id}:nudge`,
-        );
+        change((was) => {
+          const l = thingIn(was, now.id);
+          return l
+            ? withLayerChanged(was, l.id, { x: tidy(l.x + d[0]), y: tidy(l.y + d[1]) })
+            : was;
+        }, `${now.id}:nudge`);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [add, change, copyPicked, downloading, page, pickedId, removePicked]);
+  }, [
+    add,
+    attaching,
+    change,
+    copyPicked,
+    downloading,
+    emailing,
+    page,
+    pickedId,
+    removePicked,
+    versions,
+  ]);
 
   // ---------------------------------------------------------------- typing over words
 
@@ -635,6 +770,98 @@ export default function DesignEditor({
     router.refresh();
   };
 
+  // ---------------------------------------------------------------- the Assistant, beside the editor
+
+  const a = useAssistant();
+  const beside = a.open && a.docked;
+  // Its panel takes 400 px: on a smaller screen the left panel folds away, to leave the page room.
+  useEffect(() => {
+    if (beside && window.innerWidth < 1500) setPanel(null);
+  }, [beside]);
+
+  // What isn't saved yet is saved as the Assistant starts on a question, so its change is made to the page as it is.
+  useEffect(() => {
+    if (a.running) void saveNow();
+  }, [a.running, saveNow]);
+
+  /** A drawing saved from outside this window, shown in place of the one here. */
+  const take = useCallback(
+    (back: { doc: DesignDoc; revision: number }, how: 'replace' | 'take') => {
+      saved.current = { doc: back.doc, revision: back.revision };
+      refused.current = null;
+      setRefusal(null);
+      setSave('saved');
+      setEditingId(null);
+      step({ type: how, doc: back.doc });
+      void keepPicture(back.doc, back.revision);
+    },
+    [keepPicture],
+  );
+
+  /**
+   * Reads the design again after the Assistant did something, and shows what changed: its drawing, its name, or that
+   * it's gone. With changes here not saved yet the drawing is left alone: the save says it changed elsewhere, and
+   * offers a reload.
+   */
+  const catching = useRef<'no' | 'yes' | 'again'>('no');
+  const catchUp = useCallback(async () => {
+    if (catching.current !== 'no') {
+      catching.current = 'again';
+      return;
+    }
+    do {
+      catching.current = 'yes';
+      try {
+        const now = unwrap(
+          await apiBrowser().POST('/v1/queries/design.design.get', {
+            body: { workspaceId, designId },
+          }),
+        );
+        if (now.name !== savedName.current) {
+          savedName.current = now.name;
+          setName(now.name);
+          toast.success(W.assistant.renamed(now.name));
+        }
+        if (
+          now.revision !== saved.current.revision &&
+          docNow.current === saved.current.doc &&
+          !saving.current
+        ) {
+          take({ doc: now.doc as unknown as DesignDoc, revision: now.revision }, 'take');
+          toast.success(W.assistant.changed);
+        }
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) {
+          toast.message(W.assistant.gone);
+          router.push(backHref);
+          router.refresh();
+        }
+        // Anything else: the next save says so if the design moved on.
+      }
+    } while ((catching.current as string) === 'again');
+    catching.current = 'no';
+  }, [backHref, designId, router, take, workspaceId]);
+
+  // Each thing the Assistant finishes while the editor is open: the ones done before it opened are left alone.
+  const seen = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const done = Object.entries(a.calls)
+      .filter(
+        ([, c]) =>
+          (c.status === 'done' || c.status === 'confirmed') &&
+          (!c.tool || c.tool.startsWith('design_')),
+      )
+      .map(([id]) => id);
+    if (!seen.current) {
+      seen.current = new Set(done);
+      return;
+    }
+    const fresh = done.filter((id) => !seen.current!.has(id));
+    if (!fresh.length) return;
+    for (const id of fresh) seen.current.add(id);
+    void catchUp();
+  }, [a.calls, catchUp]);
+
   const status =
     save === 'saving'
       ? W.saving
@@ -645,11 +872,20 @@ export default function DesignEditor({
           : W.saveFailed;
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-bg text-text" data-testid="design-editor">
+    <div
+      ref={root}
+      className={cn(
+        'fixed inset-y-0 left-0 z-40 flex flex-col bg-bg text-text',
+        // The Assistant's panel, docked, keeps its 400 px beside the editor.
+        beside ? 'right-[400px]' : 'right-0',
+      )}
+      data-testid="design-editor"
+      data-beside-assistant={beside || undefined}
+    >
       <p className="m-auto max-w-[340px] px-6 text-center text-[15px] text-text-2 md:hidden">
         {W.tooNarrow}
       </p>
-      <header className="hidden h-14 flex-none items-center gap-2 border-b border-border bg-card px-3 md:flex">
+      <header className="@container hidden h-14 flex-none items-center gap-2 border-b border-border bg-card px-3 md:flex">
         <button
           type="button"
           onClick={() => void leave()}
@@ -682,10 +918,7 @@ export default function DesignEditor({
           </span>
         ) : null}
         <span
-          className={cn(
-            'text-[12.5px]',
-            save === 'failed' ? 'text-danger-text' : 'text-text-3',
-          )}
+          className={cn('text-[12.5px]', save === 'failed' ? 'text-danger-text' : 'text-text-3')}
           role="status"
           data-testid="design-save-state"
           data-state={save}
@@ -752,10 +985,32 @@ export default function DesignEditor({
             <Maximize className="h-4 w-4" aria-hidden />
           </IconButton>
           <span className="mx-1.5 h-5 w-px bg-border" aria-hidden />
+          {a.enabled ? (
+            <button
+              type="button"
+              onClick={a.toggle}
+              aria-pressed={a.open}
+              aria-keyshortcuts={a.shortcut?.aria}
+              aria-label={W.assistant.open}
+              title={a.shortcut ? `${W.assistant.open} (${a.shortcut.title})` : W.assistant.open}
+              className={cn(
+                'mr-1.5 flex h-8 flex-none items-center gap-1.5 rounded-control border px-2 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+                a.open
+                  ? 'border-transparent bg-accent-soft text-accent-text'
+                  : 'border-border bg-card text-text-2 hover:bg-card-2 hover:text-text',
+              )}
+              data-testid="design-ask"
+            >
+              <AssistantMark size={18} />
+              <span className="hidden @[1180px]:inline">{W.assistant.open}</span>
+            </button>
+          ) : null}
           <Button
             size="sm"
             variant="secondary"
             className="mr-1.5"
+            aria-label={DESIGN_WORDS.email.open}
+            title={DESIGN_WORDS.email.open}
             onClick={() => {
               setEditingId(null);
               setEmailing(true);
@@ -763,10 +1018,12 @@ export default function DesignEditor({
             data-testid="design-make-email"
           >
             <Mail className="h-3.5 w-3.5" aria-hidden />
-            {DESIGN_WORDS.email.open}
+            <span className="hidden @[900px]:inline">{DESIGN_WORDS.email.open}</span>
           </Button>
           <Button
             size="sm"
+            aria-label={W.download}
+            title={W.download}
             onClick={() => {
               setEditingId(null);
               setDownloading(true);
@@ -774,8 +1031,42 @@ export default function DesignEditor({
             data-testid="design-download"
           >
             <Download className="h-3.5 w-3.5" aria-hidden />
-            {W.download}
+            <span className="hidden @[900px]:inline">{W.download}</span>
           </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={W.more}
+              title={W.more}
+              className="ml-0.5 flex h-8 w-8 items-center justify-center rounded-control text-text-2 hover:bg-card-2 hover:text-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+              data-testid="design-editor-more"
+            >
+              <MoreHorizontal className="h-[18px] w-[18px]" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onSelect={() => {
+                  setEditingId(null);
+                  setVersions(true);
+                }}
+                data-testid="design-versions"
+              >
+                <HistoryIcon className="h-4 w-4" aria-hidden />
+                {DESIGN_WORDS.versions.open}
+              </DropdownMenuItem>
+              {design.template ? null : (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setEditingId(null);
+                    setAttaching(true);
+                  }}
+                  data-testid="design-attach"
+                >
+                  <UserPlus className="h-4 w-4" aria-hidden />
+                  {DESIGN_WORDS.attach.open}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 
@@ -808,39 +1099,48 @@ export default function DesignEditor({
           picked={picked}
           actions={rail}
         />
-        <div className="relative min-w-0 flex-1 overflow-hidden bg-card-2">
-          <div
-            ref={holder}
-            tabIndex={0}
-            className="absolute inset-0 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring"
-            role="application"
-            aria-label={W.pageLabel}
-            data-testid="design-page"
-          />
-          {editing && typingStyle ? (
-            <textarea
-              ref={typing}
-              value={typed}
-              aria-label={W.typeHere}
-              placeholder={W.typeHere}
-              spellCheck
-              rows={1}
-              maxLength={DESIGN_LIMITS.text}
-              onChange={(e) => setTyped(e.target.value)}
-              onBlur={doneTyping}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') e.currentTarget.blur();
-              }}
-              className="absolute m-0 origin-top-left resize-none overflow-hidden whitespace-pre-wrap break-words border-0 bg-transparent p-0 outline outline-[1.5px] outline-accent"
-              style={typingStyle}
-              data-testid="design-typing"
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-card-2">
+            <div
+              ref={holder}
+              tabIndex={0}
+              className="absolute inset-0 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring"
+              role="application"
+              aria-label={W.pageLabel}
+              data-testid="design-page"
             />
-          ) : null}
-          {lined ? (
-            <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-toast-bg px-3 py-1 text-[12.5px] text-toast-text shadow-2">
-              {lined}
-            </span>
-          ) : null}
+            {editing && typingStyle ? (
+              <textarea
+                ref={typing}
+                value={typed}
+                aria-label={W.typeHere}
+                placeholder={W.typeHere}
+                spellCheck
+                rows={1}
+                maxLength={DESIGN_LIMITS.text}
+                onChange={(e) => setTyped(e.target.value)}
+                onBlur={doneTyping}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') e.currentTarget.blur();
+                }}
+                className="absolute m-0 origin-top-left resize-none overflow-hidden whitespace-pre-wrap break-words border-0 bg-transparent p-0 outline outline-[1.5px] outline-accent"
+                style={typingStyle}
+                data-testid="design-typing"
+              />
+            ) : null}
+            {lined ? (
+              <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-toast-bg px-3 py-1 text-[12.5px] text-toast-text shadow-2">
+                {lined}
+              </span>
+            ) : null}
+          </div>
+          <PagesStrip
+            doc={doc}
+            page={page}
+            showing={pageNo}
+            fontsTick={fontsTick}
+            actions={pages}
+          />
         </div>
         <PropsPanel
           layer={picked}
@@ -848,6 +1148,7 @@ export default function DesignEditor({
           backgroundFollows={!!first.backgroundFrom}
           brandColor={kit.color}
           brandFont={brandFont}
+          ai={ai}
           actions={props}
         />
       </div>
@@ -861,6 +1162,7 @@ export default function DesignEditor({
         sizeWords={design.size}
         page={page}
         doc={doc}
+        showing={pageNo}
         canKeep={kit.canChangeKit}
       />
       <MakeEmailDialog
@@ -868,9 +1170,33 @@ export default function DesignEditor({
         onOpenChange={setEmailing}
         workspaceId={workspaceId}
         name={name.trim() || savedName.current}
-        doc={doc}
+        doc={onePage(doc, pageNo)}
         page={page}
         website={kit.business.website}
+      />
+      <VersionsDialog
+        open={versions}
+        onOpenChange={setVersions}
+        workspaceId={workspaceId}
+        designId={designId}
+        name={name.trim() || savedName.current}
+        page={page}
+        timeZone={kit.timeZone}
+        flush={flush}
+        onRestored={(back) => {
+          setPickedId(null);
+          setPageId(back.doc.pages[0]!.id);
+          take(back, 'replace');
+        }}
+      />
+      <AttachDialog
+        open={attaching}
+        onOpenChange={setAttaching}
+        workspaceId={workspaceId}
+        designId={designId}
+        name={name.trim() || savedName.current}
+        pages={doc.pages.length}
+        flush={flush}
       />
     </div>
   );

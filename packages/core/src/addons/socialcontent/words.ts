@@ -1159,6 +1159,11 @@ export const SOCIALCONTENT_WORDS = {
     switchTo: (way: string) => `Switch to ${way.toLowerCase()}`,
     upload: 'Add your photo',
     uploading: 'Adding…',
+    /** One of the business's own pictures (Settings → Your pictures) as the post's picture. */
+    fromPictures: 'From Your pictures',
+    fromPicturesPick: 'Pick one of your pictures',
+    fromPicturesUnread:
+      'That picture couldn’t be read just now. Try again in a minute, or add the photo from your computer.',
     remove: 'Remove',
     video: 'Your video',
     addVideo: 'Add your video',
