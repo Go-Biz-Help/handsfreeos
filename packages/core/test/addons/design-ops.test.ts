@@ -1136,7 +1136,10 @@ describe('made and changed in words', () => {
     expect(kept.doc.pages).toHaveLength(2);
     expect(
       kept.doc.pages[0]!.layers.some(
-        (l) => l.kind === 'image' && l.picture.path === `${ws}/${photo}.webp`,
+        (l) =>
+          l.kind === 'image' &&
+          l.picture.from === 'pictures' &&
+          l.picture.path === `${ws}/${photo}.webp`,
       ),
     ).toBe(true);
     // It's a design like any other: on Designs, opened in the editor, and in the business's history.

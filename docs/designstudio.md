@@ -1,16 +1,16 @@
 # Design Studio
 
 An add-on (`design`) where a business makes its own flyers, social posts, newsletters, business cards, postcards,
-posters and signs, in its own brand. A person picks a size, puts words, pictures and shapes on the page, and downloads
-a picture or a PDF to post or print. Or they start from a ready-made template that already wears their logo, color,
+posters and signs, in its own brand. A person picks a size, puts words, pictures, shapes, icons, QR codes and free
+photos on the page, and downloads a picture or a PDF to post or print. Or they start from a ready-made template that already wears their logo, color,
 font and details. A design holds up to 12 pages, keeps its earlier versions, and goes on a customer's page as a
 file. Any design can be saved as a template of their own, and the next one started from it.
 
 The owner's decisions and the build order are in `HANDSFREEOS_DESIGN_STUDIO_IMPLEMENTATION_PLAN.md`. Built: part 1,
 the editor; part 2, the ready-made templates and following the brand kit; part 3, pages, PDF, earlier versions
-and files the worker draws; and part 4, the Assistant making and changing designs, and AI words. The add-on is in
-`development`,
-offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
+and files the worker draws; part 4, the Assistant making and changing designs, and AI words; and part 5, icons,
+QR codes, cropping, groups, word effects, free photos and finding a design by its words. The add-on is in
+`development`, offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
 business.
 
 ## Where things are
@@ -24,6 +24,8 @@ business.
 | Lining up, snapping, where a new picture goes, and zoom         | `layout.ts` (pure)                                                                   |
 | New words, pictures, shapes and pages, and changing a drawing   | `things.ts` (pure)                                                                   |
 | Drawing a thing, and laying a page out off-screen               | `nodes.ts` (pure; whoever draws hands the engine in)                                 |
+| The icons, and finding one by a word                            | `icons.ts` (pure; written by `scripts/design-icons.mjs`, never by hand)              |
+| Free photos: the library's addresses, credits and search shapes | `photos.ts` (pure)                                                                   |
 | A design as a PDF, with a print shop's edges                    | `pdf.ts` (pure; whoever makes the file hands the writer in)                          |
 | Following the brand kit: its colors, and catching a drawing up  | `brand.ts` (pure)                                                                    |
 | The ready-made templates, and their words by line of work       | `starters/` (pure; read only by the server)                                          |
@@ -34,14 +36,17 @@ business.
 | Bringing an earlier version back, and putting one on a record   | `ops/commands.ts`                                                                    |
 | Reading: the lists, one design, its versions, the kit           | `ops/queries.ts`                                                                     |
 | What they share (loading a design, the kit, checking)           | `ops/common.ts`                                                                      |
+| Its answer to Search everything                                 | `ops/search.ts`                                                                      |
 | A design made from words: the three looks, and what fits        | `compose.ts` (pure; read only by the server)                                         |
 | Changing a drawing a step at a time, and reading it as a list   | `steps.ts` (pure; read only by the server)                                           |
 | AI words: what's asked of the model, and what's offered back    | `write.ts` (pure)                                                                    |
 | Where the Assistant finds each page                             | `ai-places.ts`                                                                       |
 | The worker's half: the kit's catch-up, drawing, and AI words    | `apps/worker/src/addons/design/` (`draw.ts`, `files.ts`, `words.ts`)                 |
+| The worker's free photo search, and telling the library         | `apps/worker/src/addons/design/photos.ts`                                            |
 | The Designs and Templates pages, and New design                 | `apps/web/src/addons/design/`, routes under `a/design/`                              |
 | Drawing a small picture outside the editor                      | `apps/web/src/addons/design/draw.ts`                                                 |
 | The editor, its pages strip, AI words, Download and its dialogs | `apps/web/src/addons/design/editor/`                                                 |
+| The Crop box, and where a picture is shown from                 | `editor/crop-dialog.tsx`, `editor/src.ts`                                            |
 | The Assistant's checklist for its screens                       | `packages/core/src/assistant/ledger/design.json`                                     |
 | The screen boards the owner reviewed                            | `design/designstudio/`                                                               |
 
@@ -62,13 +67,15 @@ business.
 - **Remove archives.** An add-on's records are never deleted. Remove archives the design's record, and an owner or
   admin restores it from Search everything, under Archived.
 - **The drawing.** `doc` is `{ v, pages: [{ id, background, layers }] }`, one to twelve pages. A layer is words, a
-  picture or a shape, each with a place, a size, a turn, how see-through it is and whether it's locked. The first
+  picture, a shape, an icon or a QR code (`kind`: `text`, `image`, `shape`, `icon`, `qr`), each with a place, a
+  size, a turn, how see-through it is, whether it's locked, and the group it's in when it's in one. The first
   layer is at the back. Every page and every thing has an id of its own across the whole drawing. `DesignDoc` (zod)
   is the only shape a save accepts, and it's checked again on the server.
 - **Units.** A design to post is measured in pixels, and the page is exactly that many units. A design to print is
   measured in inches, and the page is 96 units an inch, so type sizes read like a document's.
 - **Pictures.** A picture layer points at a picture in Your pictures, or at the brand kit's logo, by its path in
-  Storage. A save refuses a path that isn't under the business's own id (`design_picture_not_yours`). Uploading a
+  Storage, or at a free photo by its address at the photo library (see "Free photos"). A save refuses a path that
+  isn't under the business's own id (`design_picture_not_yours`), and an address that isn't the library's own. Uploading a
   new one in the editor is core's Your pictures upload, shown only to people who may add pictures there.
 - **Fonts.** The brand kit's Google fonts. The editor asks Google for a font once, and draws the words again when
   it arrives.
@@ -160,15 +167,18 @@ the drawing engine (Konva) needs the browser.
   Where there's little room the buttons keep only their pictures.
 - **Under the page:** the pages strip (see "Pages").
 - **On the left:** Words (a heading, a subheading, body words, and the business's own details: name, phone,
-  website, address, license number), Pictures (Your pictures, and upload), Shapes (a box, a rounded box, a circle, a
-  line), Brand kit (the logo, the brand color, the brand font, the page's color) and Layers.
+  website, address, license number), Pictures (Your pictures, upload, and Free photos where they're set up), Shapes
+  (a box, a rounded box, a circle, a line), Icons, QR code, Brand kit (the logo, the brand color, the brand font,
+  the page's color) and Layers.
 - **In the middle:** the page. Click a thing to pick it. Drag to move it; it snaps to the page's middle and edges
   and to other things. Drag a corner to resize, and the round handle to turn. Double-click words, or press Enter,
-  to type over them.
+  to type over them. Double-click a picture to crop it. Shift and a click picks several things (see "Picking
+  several things, and groups").
 - **On the right:** what can change about the thing picked, or the page's color when nothing is. A box of words
   starts with AI words (see "AI words").
 - **Keys:** arrows nudge (Shift for a bigger step), Delete removes, Ctrl or ⌘ with Z, Y, C, V and D undo, redo,
-  copy, paste and copy in place, Escape lets go.
+  copy, paste and copy in place, with A pick everything on the page, with G group and with Shift and G ungroup,
+  Escape lets go. They act on everything picked.
 - **New words go under the lowest words already on the page**, so a heading, a subheading and body words added one
   after another don't land on top of each other.
 - **Undo is the drawing before.** Every change answers a new drawing (`things.ts`), and the editor keeps the last 100. Changes to one thing within 1.2 seconds are one step, so dragging a slider is one undo.
@@ -198,6 +208,132 @@ newsletter's pages.
 - **Undo covers pages too.** Removing a page says so, and Undo brings it back.
 - **The small picture on Designs is the first page.** The card says how many pages when there's more than one.
 - **The ready-made templates are one page each.**
+
+## Picking several things, and groups
+
+- **Shift and a click adds a thing to what's picked,** or takes it out. Ctrl or ⌘ with A picks everything on the
+  page that isn't locked. Clicking empty paper lets go, unless Shift is held.
+- **Several things move, resize and turn as one.** They resize by their corners only, keeping their shape, so a
+  turned thing never skews. Every thing's change lands as one step, so one Undo takes the whole move back.
+- **The right-hand panel says how many are picked,** with Group, Ungroup, Line up on the page (the block of them
+  moves as one), Copy and Remove.
+- **A group is a mark on each thing,** not a thing of its own: `group`, an id the things share, all on one page
+  (`withGroup`, `withoutGroup`). So layers, saving, drawing and the Assistant's steps need nothing new for it.
+- **One click picks the whole group. A second click picks the one thing inside it,** to change its words or its
+  color. Layers picks a thing alone too, and marks each grouped thing.
+- **A copy of a group is a group of its own.** Removing things leaves the rest of their group together; a group
+  left with one thing is no group.
+- **A locked thing stays put.** It's left out when several are picked on the page, and a move of its group leaves
+  it where it is.
+
+## Icons
+
+206 simple line drawings in seven kinds (Contact, Marks and arrows, Business, Home and trades, Food and fun, Nature
+and weather, People and health), found by a plain word: "phone", "star", "house".
+
+- **They're from Lucide,** the set the app's own buttons use, under its ISC license (kept in `icons.ts`).
+  `scripts/design-icons.mjs` picks them, names them in our words and flattens each to one outline of moves, lines
+  and curves on a 24 by 24 grid. `icons.ts` is written by it and never by hand: core's lint runs its `--check`.
+- **An icon layer holds the icon's key and a color.** It's drawn as a round-ended line a twelfth of its box thick
+  (`drawIcon` in `nodes.ts`), by the editor and the worker alike, with no SVG reader.
+- **A new icon comes in the brand color when there is one,** and then follows the brand kit like words in the
+  brand color do.
+- **It's picked anywhere in its box,** not only on its thin lines, and resizes by its corners so it keeps its shape.
+- **An icon's key is kept in saved drawings.** Never rename, reuse or remove one: a drawing that holds a key the
+  list has lost can't be saved again.
+
+## QR codes
+
+A square code that opens a link when a phone's camera reads it: a booking page on a yard sign, a review page on a
+receipt, the phone number on a truck.
+
+- **A QR layer holds the link, a color and what's behind it** (a color, or nothing). The squares are worked out
+  from the link wherever it's drawn (the `qrcode` package, medium error correction), by the editor (`stage.ts`)
+  and the worker (`draw.ts`), and handed to core's `drawQr`. Nothing is stored but the link.
+- **The link is plain.** The code opens it directly, for as long as the link itself works. Nothing goes through
+  HandsFreeOS, so nothing breaks if the add-on is turned off, and nothing is counted.
+- **A bare web address gets `https://` put on it** (`qrLinkOf`); `tel:`, `mailto:` and `sms:` links stay as typed.
+  A link holds up to 300 letters, so the code stays easy to scan.
+- **The panel offers the business's website and its phone number** (as a `tel:` link) with one click. Any other
+  link is pasted: a booking page's, a form's, a review page's.
+- **With a color behind it the code keeps a quiet edge** four squares wide, as the standard asks. With nothing
+  behind it the page is its quiet edge, and the panel says it only scans on a pale page.
+- **A code that can't be made** (no link yet) is drawn as an empty box, so the page still shows where it goes.
+
+## Cropping a picture
+
+- **A picture layer can show part of its picture:** `crop`, the part as shares of the whole (`x`, `y`, `width`,
+  `height`, each 0 to 1). Left out, all of it shows.
+- **Crop opens a box** (the right-hand panel, or a double-click on the picture) with the whole picture and a
+  frame over the part that shows. Drag the frame, drag a corner, or pick a shape: Any shape, Its own shape, Square,
+  Tall 4:5, Wide 16:9, Story 9:16. The arrow keys move it, and with Shift they change its size.
+- **Cropping never zooms.** The picture stays as big on the page and where it was; only its box changes to the
+  part that shows (`cropped` in `things.ts`). That holds for a turned picture too. Show all of it brings the rest
+  back.
+- **Cut to: Its box, or A circle.** `frame: 'oval'` cuts the picture to an oval as big as its box, a circle when
+  the box is square. Rounded corners are for a box only.
+- **A new picture swapped in shows whole.** The old crop was of the old picture.
+- **In an email, a cropped picture or one in a circle is a picture of what the page shows,** drawn like any other
+  part that can't be a row of its own.
+
+## Word effects
+
+Shadow, Glow, Outline, Hollow (the letters' edges alone) and Highlight (a band of color behind each line), each
+with a color and how much.
+
+- **A box of words holds one effect or none:** `effect: { kind, color, amount }`, with `amount` from 0 to 1.
+- **Each starts in a color that suits the words** (`newEffect`): a pale outline on dark words, a dark one on pale.
+- **They're sized from the words' own size** (`effectAttrs` in `nodes.ts`), so an effect looks the same on a
+  business card and a banner, and a file matches the screen.
+- **An outline is drawn behind the letters,** so a thick one never eats into them.
+- **Words with an effect become a picture in an email.** An email's own words can't carry one.
+
+## Free photos
+
+Photos from Unsplash, searched inside the editor: Pictures → Free photos. A business may use them free, on anything
+it makes, with no credit needed on the design.
+
+- **Off until HandsFreeOS has a key.** The worker reads HandsFreeOS's own Unsplash key from `ADDON_PLATFORM_KEYS`
+  under `design.unsplash` (`accessKey`); setting `UNSPLASH_ACCESS_KEY` alone fills it. Without it the search
+  answers `on: false` and the editor shows Your pictures alone. The API refuses to start with the key in its
+  environment.
+- **The worker asks Unsplash** (`design.photos.search`, an action; the Assistant's `design_search_photos`): a few
+  words, a shape (any, wide, tall, square) and a page of 24, up to ten pages. Only when the person presses Search,
+  never as they type. Unsplash's strictest content filter is on.
+- **An answer is kept for an hour** in the worker's memory, and asked for once. A new app at Unsplash may ask 50
+  times an hour for everyone together, until Unsplash approves it for more.
+- **A photo on a design is its address, not a copy:** `picture: { from: 'stock', id, url, width, height, by,
+byLink }`. It is always shown from Unsplash's own address (`images.unsplash.com`), as its rules ask, sized on the
+  way (`stockPhotoSrc`). A drawing with any other address is refused, and so is one of Unsplash's paid photos,
+  which live at another address.
+- **Unsplash is told when a photo is chosen.** A save or a change that adds a photo the design didn't hold emits
+  `design.photo.used`, and the worker asks the photo's `download_location`, as the rules ask. Three tries, then
+  it's left: it's a count for the photographer.
+- **Who took it is said.** The right-hand panel shows "Photo by Ana Lima on Unsplash", both linked with
+  `utm_source=handsfreeos&utm_medium=referral`. The Assistant says who took a photo when it offers one.
+- **The worker draws it from the same address,** and from nowhere else: only `https://images.unsplash.com/…`, with
+  no redirect followed (`libraryPhoto` in `draw.ts`). A photo that can't be had fails the file.
+- **Refusals a person reads:** `photos_busy` (Unsplash's asks for the hour are used up) and `photos_failed`.
+- **Development and the browser tests use a stand-in library:** three made-up photos, whatever is asked for.
+- **Save to Your pictures** still keeps a whole page as one picture, photo and all: a finished design, never the
+  photo by itself. Nothing copies a free photo alone into Your pictures.
+
+## Finding a design
+
+Search everything finds a design or one of the business's templates by its name, and by the words written on it.
+
+- **The add-on answers the search** (`design.search`, `manifest.search`; see "Search" in
+  `docs/addon-architecture.md`): one kind, Designs. Core runs it inside `search.everything` and `search.kind` and
+  nowhere else (`route: false`).
+- **The words are read out of each drawing as the search runs,** one statement, with no column of their own. A
+  business holds tens of designs, not thousands.
+- **A name match comes first.** A design found only by its words says "Words on it", with the box of words that
+  found it, marked. Words on any page count.
+- **A template says it's one,** before its size. A removed design shows only with Include archived. Only mine
+  keeps to the designs the person started.
+- **Core's own group of designs is left out when the add-on answered** (`covers`), so a design never shows twice.
+  Someone without Use Design Studio still finds designs by name there, as records.
+- **A hit opens the editor.**
 
 ## Saving
 
@@ -378,10 +514,13 @@ dragging things about the page.
 - **It reads first.** `design_get_design` lists what's on every page, front first: each thing's id, what it is,
   its words or its shape, and where it is and how big, in the page's own units, with the page's size. A long
   design is cut to fit, saying how much was left off (`outlineToRead`).
-- **A step does one thing** (`DESIGN_STEP_KINDS`): add words, a shape, a picture from Your pictures or the logo;
-  change a thing (its words, font, size, bold, italic, underline, lining up, spacing, color, fill, outline,
-  corners, place, size, turn, how see-through, lock, what it's in front of, where it lines up on the page); copy or
-  remove a thing; add, copy, recolor, move or remove a page. A color or a font said as `brand` follows the brand kit.
+- **A step does one thing** (`DESIGN_STEP_KINDS`): add words, a shape, a picture from Your pictures, the logo, an
+  icon (by what it shows: "phone"), a QR code for a link, or a free photo exactly as `design_search_photos`
+  answered it; change a thing (its words, font, size, bold, italic, underline, lining up, spacing, color, fill,
+  outline, corners, place, size, turn, how see-through, lock, what it's in front of, where it lines up on the
+  page; an effect on words; a picture's crop, to a square, tall, wide or story shape around its middle, and its
+  cut, a box or an oval; which icon; a QR code's link); group things or take their group apart; copy or remove a
+  thing; add, copy, recolor, move or remove a page. A color or a font said as `brand` follows the brand kit.
 - **Up to 40 steps in one change** (`DESIGN_STEPS_MOST`), done in order, **all or none.** A step that can't be done
   refuses the whole change with which step and why (`design_step_refused`): "Step 3: there's no thing with that id
   on this design…". A change that would leave something too far off the page is refused too
@@ -420,7 +559,8 @@ A box of words written, or written again, for the person, a few ways to pick fro
 
 - **Runs on its own:** listing designs and templates, listing the ready-made templates (their keys, names, kinds
   and sizes, not the drawings), reading one design (its size, its pages, and everything on each page by id),
-  listing its earlier versions, and writing a box's words a few ways (`design_write_words`).
+  listing its earlier versions, writing a box's words a few ways (`design_write_words`), and looking for free
+  photos (`design_search_photos`), which changes nothing.
 - **Waits on a Confirm card:** starting a blank design, starting from a ready-made template or one of the
   business's own, making a whole design from words, changing one in steps, renaming, copying, saving as a
   template, bringing an earlier version back, putting a design on a customer as a PDF or a PNG, keeping one in
@@ -457,7 +597,14 @@ A box of words written, or written again, for the person, a few ways to pick fro
   data from `design.starter.list`, never as code.
 - **The server never trusts a drawing.** Every save is parsed by `DesignDoc` and checked by `checkDoc`: its size,
   its count, and every picture's path.
-- **A size's key, a layer's `kind` and the drawing's `v` are kept in saved data,** in designs and in their earlier
+- **Unsplash's rules are the price of free photos.** Show a photo from its own address, never a copy. Tell it when
+  one is chosen. Say who took it, with the links. Search only when asked, and keep answers. Keep "Unsplash" out of
+  any name of ours. Its key lives in the worker alone. `photos.ts` in core has them all.
+- **Pexels and Pixabay belong to Canva.** Don't build on them.
+- **A QR code's link is never rewritten.** No redirect through HandsFreeOS, so a printed code works for as long as
+  its link does.
+- **The icons file is written by its script.** Add an icon in `scripts/design-icons.mjs` and run it.
+- **A size's key, a layer's `kind`, an icon's key, an effect's `kind` and the drawing's `v` are kept in saved data,** in designs and in their earlier
   versions alike. Never rename or reuse one. When the drawing changes shape, add a `dataMigrations` step and bump `dataVersion`; those run only on
   install, so a change to live drawings must also bring an old one up when it's read.
 - **One copy of the drawing code.** Sizes, the drawing's shape, layout, what a new thing starts as, how a thing is
@@ -487,7 +634,7 @@ A box of words written, or written again, for the person, a few ways to pick fro
   `design_already_template`, `design_remove_forbidden`, `design_starter_gone`, `design_version_gone`,
   `design_attach_forbidden`, `design_attach_gone`, `design_attach_template`, `design_picture_gone`,
   `design_step_refused`, `design_change_wont_keep`, `design_keep_forbidden`, `design_page_gone`,
-  `design_words_ask_needed`, `design_words_needed`.
+  `design_words_ask_needed`, `design_words_needed`, `photos_busy`, `photos_failed`.
 - **Removing is for people who may archive records,** and the Assistant asks first. Nothing deletes a design for
   good.
 - **Saves stay quiet.** Don't emit an event on every save, and don't make the editor save more often than every 5
@@ -540,6 +687,16 @@ A box of words written, or written again, for the person, a few ways to pick fro
   measure and draw one, but only in a queued job, and a job can't yet tell the person how it ended. It waits for
   that (gap `design-3`).
 
+## Where part 5 differs from the plan
+
+- **Unsplash,** picked by the owner on 2 Dec 2026. Its photos stay at its own address, so nothing of them is
+  stored here.
+- **A picture inside a shape is a circle or an oval.** Other shapes (a star, a letter) wait until someone asks.
+- **A QR code takes any link,** with the website and the phone number one click away. Picking a booking page or a
+  form from a list waits: an add-on can't read core's pages of links yet, and a pasted link does the job.
+- **Grouping came with picking several things,** which the plan didn't name and grouping needs.
+- **No migration.** Everything new is inside the drawing, and old drawings read as they are.
+
 ## Not yet
 
 - The Assistant making a design into an email. It reads a design's words and writes a campaign's email in blocks
@@ -557,12 +714,14 @@ A box of words written, or written again, for the person, a few ways to pick fro
 - Searching the ready-made templates by a word. There are 42, sorted by kind.
 - Following one of the kit's shades from the editor. A person can set a thing to the brand color itself; the soft
   and deep shades come only on a ready-made template.
-- Cropping a picture, grouping, icons, QR codes, stock photos, pictures inside shapes and word effects: part 5.
+- Pictures inside shapes other than a circle or an oval.
+- A QR code picked from a list of the business's booking pages, forms and review page, and counting its scans.
+- Free photos in the ready-made templates, and searching them by color.
+- Cropping by eye for the Assistant: it crops to a shape around the picture's middle.
+- More than one effect on a box of words, and a curve to them.
 - AI pictures, removing a background, and Make it another size: part 6.
 - The phone app: part 7. Designs are on the web only, and the Assistant says so.
 - A bigger brand kit, and many designs from a list: parts 8 and 9.
-- Finding a design by the words on it. Designs are found by name, as records, in Search everything. The add-on
-  doesn't answer `manifest.search` yet.
 - Everyone uploading pictures. Adding to Your pictures is for people who may change how the business's pages look
   (core's `canAddPictures`), and so is Save to Your pictures. Anyone else designs with the pictures already there
   and downloads the file.

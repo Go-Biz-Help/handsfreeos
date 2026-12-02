@@ -6,12 +6,18 @@
  *
  * Everything is measured in the page's own units (./sizes.ts), from its top left corner. A thing turns about its own
  * top left corner, as the drawing engine does it. A picture is one from Your pictures or the brand kit's logo, kept
- * as where its copy is and its size, so it still shows if it's later taken out of the library.
+ * as where its copy is and its size, so it still shows if it's later taken out of the library; or a free stock photo,
+ * kept as its address at the photo library (./photos.ts), which asks that it's shown from there.
+ *
+ * Part 5 added icons, QR codes, a picture's crop and frame, word effects and groups. Each is something a thing may
+ * carry and an older drawing simply lacks, so the drawing's shape (`v`) is the same.
  */
 import { z } from 'zod';
 import { FORM_DEFAULT_FONT, FORM_FONTS, isFontName } from '../../look/fonts';
 import { LOOK_LOGO_PATH } from '../../look/look';
 import { PICTURE_PATH } from '../../look/pictures';
+import { designIconName, isDesignIcon } from './icons';
+import { STOCK_PHOTO_BY_LINK, STOCK_PHOTO_ID, STOCK_PHOTO_URL } from './photos';
 
 /** The most a design holds, so one always opens quickly and saves in one go. */
 export const DESIGN_LIMITS = {
@@ -115,6 +121,8 @@ const base = {
   opacity: z.number().min(0).max(1).default(1),
   /** Locked: it can't be picked on the page, only from Layers, so it isn't moved by mistake. */
   locked: z.boolean().default(false),
+  /** Set on things grouped together: they share one, and are picked, moved and resized as one. */
+  group: LayerId.optional(),
 };
 
 export const TEXT_WEIGHTS = [400, 500, 600, 700] as const;
@@ -127,6 +135,23 @@ export const TEXT_WEIGHT_NAMES: Readonly<Record<TextWeight, string>> = {
 };
 export const TEXT_ALIGNS = ['left', 'center', 'right'] as const;
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
+
+/**
+ * What can be done to words beyond their color: a shadow behind them, a glow around them, an outline, hollow letters
+ * (the outline alone, in the words' own color), or a band of color behind them. One at a time.
+ */
+export const TEXT_EFFECTS = ['shadow', 'glow', 'outline', 'hollow', 'highlight'] as const;
+export type TextEffectKind = (typeof TEXT_EFFECTS)[number];
+
+export const TextEffect = z.object({
+  kind: z.enum(TEXT_EFFECTS),
+  /** The shadow's, glow's, outline's or band's color. Hollow letters are in the words' own, so it isn't read there. */
+  color: DesignColor,
+  colorFrom: ColorFrom,
+  /** How much of it: 0 is barely there, 1 is a lot. */
+  amount: z.number().min(0).max(1).default(0.5),
+});
+export type TextEffect = z.infer<typeof TextEffect>;
 
 /** A box of words: as wide as it's set, and as tall as its words need. */
 export const TextLayer = z.object({
@@ -149,10 +174,12 @@ export const TextLayer = z.object({
   lineHeight: z.number().min(0.7).max(3).default(1.2),
   /** Space between letters, as a share of the size (0.05 is a little airy). */
   spacing: z.number().min(-0.2).max(1).default(0),
+  /** Left out: plain words. */
+  effect: TextEffect.optional(),
 });
 export type TextLayer = z.infer<typeof TextLayer>;
 
-/** A picture a design holds: one from Your pictures, or the brand kit's logo. */
+/** A picture a design holds: one from Your pictures, the brand kit's logo, or a free stock photo (./photos.ts). */
 export const DesignPicture = z.discriminatedUnion('from', [
   z.object({
     from: z.literal('pictures'),
@@ -166,10 +193,41 @@ export const DesignPicture = z.discriminatedUnion('from', [
     width: z.int().min(1).max(4000),
     height: z.int().min(1).max(4000),
   }),
+  z.object({
+    from: z.literal('stock'),
+    /** What the library knows it by: how the library is told it was chosen. */
+    id: z.string().regex(STOCK_PHOTO_ID, { error: 'Pick a photo from the free photos.' }),
+    /** The photo at the library: its address there, which is where it's shown from, and never a copy of ours. */
+    url: z.string().max(600).regex(STOCK_PHOTO_URL, { error: 'Pick a photo from the free photos.' }),
+    width: z.int().min(1).max(20_000),
+    height: z.int().min(1).max(20_000),
+    /** Who took it, and their page at the library: said wherever the photo is offered or picked. */
+    by: z.string().trim().min(1).max(120),
+    byLink: z.string().max(300).regex(STOCK_PHOTO_BY_LINK, { error: 'That isn’t a photographer’s page.' }),
+  }),
 ]);
 export type DesignPicture = z.infer<typeof DesignPicture>;
 
-/** A picture on the page: stretched to its box, which keeps the picture's own shape as it's resized. */
+const share = z.number().min(0).max(1);
+/**
+ * The part of a picture that shows in its box: a box inside the picture, in shares of the picture's own width and
+ * height from its top left corner. `{ x: 0.25, y: 0, width: 0.5, height: 1 }` is the middle half.
+ */
+export const PictureCrop = z
+  .object({ x: share, y: share, width: share.min(0.01), height: share.min(0.01) })
+  .refine((c) => c.x + c.width <= 1.0001 && c.y + c.height <= 1.0001, {
+    error: 'A crop stays inside its picture.',
+  });
+export type PictureCrop = z.infer<typeof PictureCrop>;
+
+/** The shape a picture is cut to: its own box (with rounded corners, if set), or a circle or oval as big as the box. */
+export const PICTURE_FRAMES = ['box', 'oval'] as const;
+export type PictureFrame = (typeof PICTURE_FRAMES)[number];
+
+/**
+ * A picture on the page: the part of it that shows (all of it, unless cropped) stretched to its box, which keeps that
+ * part's own shape as it's resized.
+ */
 export const ImageLayer = z.object({
   ...base,
   kind: z.literal('image'),
@@ -180,6 +238,10 @@ export const ImageLayer = z.object({
   pictureFrom: FromBrand,
   /** Rounded corners, in the page's units. */
   radius: z.number().min(0).max(10_000).default(0),
+  /** Left out: the whole picture shows. */
+  crop: PictureCrop.optional(),
+  /** Left out: its own box. */
+  frame: z.enum(PICTURE_FRAMES).optional(),
 });
 export type ImageLayer = z.infer<typeof ImageLayer>;
 
@@ -208,7 +270,48 @@ export const ShapeLayer = z.object({
 });
 export type ShapeLayer = z.infer<typeof ShapeLayer>;
 
-export const DesignLayer = z.discriminatedUnion('kind', [TextLayer, ImageLayer, ShapeLayer]);
+/** An icon: one of the set's line drawings (./icons.ts), in one color, stretched to its box. */
+export const IconLayer = z.object({
+  ...base,
+  kind: z.literal('icon'),
+  icon: z.string().refine(isDesignIcon, { error: 'Pick an icon from the list.' }),
+  width: length,
+  height: length,
+  color: DesignColor,
+  colorFrom: ColorFrom,
+});
+export type IconLayer = z.infer<typeof IconLayer>;
+
+/** The longest link a QR code holds here: a longer one makes a code too fine to print small. */
+export const QR_LINK_MOST = 300;
+
+/**
+ * A QR code for a link: a phone's camera opens it. Square. Its squares are in `color`, on `background` (null leaves
+ * the page showing through, which only reads on a pale page).
+ */
+export const QrLayer = z.object({
+  ...base,
+  kind: z.literal('qr'),
+  link: z
+    .string()
+    .trim()
+    .min(1, { error: 'A QR code needs a link to open.' })
+    .max(QR_LINK_MOST, { error: `Keep a QR code’s link under ${QR_LINK_MOST} letters.` }),
+  width: length,
+  height: length,
+  color: DesignColor,
+  colorFrom: ColorFrom,
+  background: DesignColor.nullable().default('#ffffff'),
+});
+export type QrLayer = z.infer<typeof QrLayer>;
+
+export const DesignLayer = z.discriminatedUnion('kind', [
+  TextLayer,
+  ImageLayer,
+  ShapeLayer,
+  IconLayer,
+  QrLayer,
+]);
 export type DesignLayer = z.infer<typeof DesignLayer>;
 export type DesignLayerKind = DesignLayer['kind'];
 
@@ -314,13 +417,23 @@ export function picturesIn(doc: DesignDoc): DesignPicture[] {
   return doc.pages.flatMap((p) => p.layers.flatMap((l) => (l.kind === 'image' ? [l.picture] : [])));
 }
 
+/** The free stock photos a drawing holds, once each. */
+export function stockPhotosIn(doc: DesignDoc): Extract<DesignPicture, { from: 'stock' }>[] {
+  const seen = new Map<string, Extract<DesignPicture, { from: 'stock' }>>();
+  for (const p of picturesIn(doc)) if (p.from === 'stock') seen.set(p.id, p);
+  return [...seen.values()];
+}
+
 /** What a thing is called in Layers and to a screen reader: its words, or what kind of thing it is. */
 export function layerName(layer: DesignLayer): string {
   if (layer.kind === 'text') {
     const words = layer.text.trim().replace(/\s+/g, ' ');
     return words ? (words.length > 40 ? `${words.slice(0, 39)}…` : words) : 'Empty words';
   }
-  if (layer.kind === 'image') return layer.picture.from === 'logo' ? 'Logo' : 'Picture';
+  if (layer.kind === 'image')
+    return layer.picture.from === 'logo' ? 'Logo' : layer.picture.from === 'stock' ? 'Photo' : 'Picture';
+  if (layer.kind === 'icon') return `${designIconName(layer.icon)} icon`;
+  if (layer.kind === 'qr') return 'QR code';
   return layer.shape === 'rect' ? 'Box' : layer.shape === 'ellipse' ? 'Circle' : 'Line';
 }
 

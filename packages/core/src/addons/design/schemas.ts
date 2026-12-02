@@ -12,9 +12,13 @@ import {
   DESIGN_VERSION_WHYS,
   DesignDoc,
   MAKE_LIMITS,
+  PICTURE_FRAMES,
+  QR_LINK_MOST,
   TEXT_ALIGNS,
+  TEXT_EFFECTS,
 } from './doc';
 import { PAGE_ALIGNS } from './layout';
+import { StockPhotoFound } from './photos';
 import { DESIGN_GROUPS, DESIGN_SIZE_KEYS, DESIGN_UNITS } from './sizes';
 import { STARTER_KINDS } from './starters/def';
 import { ORDERS, SHAPE_STARTERS, TEXT_STARTERS } from './things';
@@ -382,9 +386,14 @@ export const DESIGN_STEP_KINDS = [
   'add_shape',
   'add_picture',
   'add_logo',
+  'add_icon',
+  'add_qr',
+  'add_photo',
   'change',
   'copy',
   'remove',
+  'group',
+  'ungroup',
   'add_page',
   'copy_page',
   'change_page',
@@ -404,7 +413,7 @@ export const DesignStep = z.object({
   do: z
     .enum(DESIGN_STEP_KINDS)
     .describe(
-      'add_words, add_shape, add_picture, add_logo: put a new thing on a page. change, copy, remove: one thing, by its thingId. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.',
+      'add_words, add_shape, add_picture, add_logo, add_icon, add_qr (a QR code for a link), add_photo (a free photo from design_search_photos): put a new thing on a page. change, copy, remove: one thing, by its thingId. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.',
     ),
   thingId: z
     .string()
@@ -441,10 +450,12 @@ export const DesignStep = z.object({
   lineHeight: z.number().min(0.7).max(3).optional(),
   spacing: z.number().min(-0.2).max(1).optional().describe('Space between letters: 0 to 0.2.'),
   color: ColorSaid.optional().describe(
-    'The color of words, of a shape, or of a line: "brand", "white", "black", or hex like #1c7ed6.',
+    'The color of words, of a shape, of a line, of an icon, or of a QR code’s squares: "brand", "white", "black", or hex like #1c7ed6.',
   ),
   shape: z.enum(SHAPE_STARTERS).optional().describe('For add_shape. Left out: rect.'),
-  fill: ColorSaid.optional().describe('A shape’s fill: a color, or "none" for an outline only.'),
+  fill: ColorSaid.optional().describe(
+    'A shape’s fill: a color, or "none" for an outline only. For a QR code, the color behind its squares, or "none".',
+  ),
   outline: ColorSaid.optional().describe('A shape’s outline: a color, or "none".'),
   outlineWidth: z.number().min(0).max(400).optional(),
   radius: z
@@ -458,6 +469,55 @@ export const DesignStep = z.object({
     .describe(
       'One of Your pictures, by its id from read_picture_list: for add_picture, or to swap a picture.',
     ),
+  icon: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .describe(
+      'For add_icon, or to swap an icon: what it shows, in a word or two, like phone, check, star, house, wrench, calendar or heart.',
+    ),
+  link: z
+    .string()
+    .trim()
+    .max(QR_LINK_MOST, { error: `Keep a QR code’s link under ${QR_LINK_MOST} letters.` })
+    .optional()
+    .describe(
+      'For add_qr, or a QR code’s new link: the web address a phone opens when its camera reads the code.',
+    ),
+  photo: StockPhotoFound.partial({ alt: true })
+    .optional()
+    .describe('For add_photo: one photo from design_search_photos, exactly as it answered it.'),
+  effect: z
+    .enum(['none', ...TEXT_EFFECTS])
+    .optional()
+    .describe(
+      'An effect on words: shadow, glow, outline, hollow (the letters’ outline alone) or highlight (a band of color behind them); none takes it off.',
+    ),
+  effectColor: ColorSaid.optional().describe(
+    'The effect’s color. Left out, one that suits the words’ own color.',
+  ),
+  effectAmount: z
+    .number()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe('How much of the effect: 0 is barely there, 1 is a lot. Left out: about half.'),
+  frame: z
+    .enum(PICTURE_FRAMES)
+    .optional()
+    .describe('A picture cut to an oval as big as its box (a circle when it’s square), or box.'),
+  crop: z
+    .enum(['whole', 'square', 'tall', 'wide', 'story'])
+    .optional()
+    .describe(
+      'The part of a picture that shows, around its middle: square, tall (4:5), wide (16:9), story (9:16), or whole for all of it.',
+    ),
+  thingIds: z
+    .array(z.string().trim().max(40))
+    .max(50)
+    .optional()
+    .describe('For group and ungroup: the things, by their ids.'),
   x: z.number().min(-20_000).max(20_000).optional().describe('Its left edge.'),
   y: z.number().min(-20_000).max(20_000).optional().describe('Its top edge.'),
   width: z.number().min(1).max(20_000).optional(),

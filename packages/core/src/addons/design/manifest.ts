@@ -13,9 +13,9 @@ export const designAddon = defineAddon({
   name: 'Design Studio',
   summary: 'Make flyers, posts, newsletters, business cards and signs in your own brand.',
   description:
-    'Design your own flyers, social posts, newsletters, business cards and signs, with your logo, color and font already there. Start from a ready-made template or a blank page, change the words, pictures and shapes, add pages, and download a picture to post or a PDF to print. Save any design as a template and start the next one from it.',
+    'Design your own flyers, social posts, newsletters, business cards and signs, with your logo, color and font already there. Start from a ready-made template or a blank page, change the words, pictures and shapes, add free photos, icons and QR codes, add pages, and download a picture to post or a PDF to print. Save any design as a template and start the next one from it.',
   category: 'marketing',
-  version: '0.4.0',
+  version: '0.5.0',
   // One more whenever its data changes shape; the worker brings each business's data up a step at a time
   // (apps/worker/src/addons/design/index.ts, `dataMigrations`).
   dataVersion: 1,
@@ -33,6 +33,8 @@ export const designAddon = defineAddon({
       'yard sign',
       'graphic',
       'canva',
+      'qr code',
+      'free photos',
     ],
   },
   capabilities: [
@@ -66,6 +68,14 @@ export const designAddon = defineAddon({
     },
   ],
   tables: ['designs', 'design_versions'],
+  // Search everything finds a design by its name or by the words written on it (ops/search.ts). Core leaves its own
+  // group of designs out when this answered, and keeps it for anyone this doesn't run for.
+  search: {
+    query: 'design.search',
+    kinds: [{ key: 'designs', singular: 'Design', plural: 'Designs', icon: 'file' }],
+    covers: ['design_design'],
+    permission: 'design.use',
+  },
   events: {
     emits: [
       'design.design.created',
@@ -79,6 +89,7 @@ export const designAddon = defineAddon({
       'design.version.restored',
       'design.file.asked',
       'design.picture.asked',
+      'design.photo.used',
     ],
     consumes: [
       // The brand kit changed: every design that follows it catches up (design.brand.follow).
@@ -87,6 +98,8 @@ export const designAddon = defineAddon({
       'design.file.asked',
       // Someone asked for a design in Your pictures: the worker draws the page and keeps it there.
       'design.picture.asked',
+      // A design gained a free stock photo: the worker tells the photo library, as its rules ask.
+      'design.photo.used',
     ],
   },
   // Drawing a design's file or picture, one at a time (the worker module's `heavyJobs`).
@@ -108,6 +121,6 @@ export const designAddon = defineAddon({
   },
   ai: {
     directory:
-      'make flyers, social posts, newsletters, business cards and signs in the business’s own brand, from ready-made templates or a blank page, and keep templates to start the next one from',
+      'make flyers, social posts, newsletters, business cards and signs in the business’s own brand, from ready-made templates or a blank page, with free photos, icons and QR codes, and keep templates to start the next one from',
   },
 });

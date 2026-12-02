@@ -32,6 +32,7 @@ import {
   DESIGN_LIMITS,
   DESIGN_LOOKS,
   DesignDoc,
+  stockPhotosIn,
   type DesignLook,
   type DesignPicture,
   type DesignVersionWhy,
@@ -270,6 +271,28 @@ async function keepVersion(ctx: CommandContext, d: Design, why: DesignVersionWhy
   );
 }
 
+/**
+ * Says which free photos a drawing has gained (docs/designstudio.md, "Free photos"): the photo library asks to be
+ * told when one of its photos is chosen, and the worker tells it. One a design already held isn't told again.
+ */
+async function tellPhotosUsed(
+  ctx: CommandContext,
+  designId: string,
+  before: DesignDoc,
+  after: DesignDoc,
+): Promise<void> {
+  // A drawing kept before pages has none to read.
+  const had = new Set((before.pages ? stockPhotosIn(before) : []).map((p) => p.id));
+  for (const photo of stockPhotosIn(after))
+    if (!had.has(photo.id))
+      await ctx.emit({
+        type: 'design.photo.used',
+        entityType: 'custom_record',
+        entityId: designId,
+        payload: { designId, photoId: photo.id, url: photo.url },
+      });
+}
+
 export const designSave = defineAddonCommand(designAddon, {
   name: 'design.design.save',
   description:
@@ -279,7 +302,7 @@ export const designSave = defineAddonCommand(designAddon, {
   output: DesignSaveOutput,
   permission: 'design.use',
   scope: inWorkspace,
-  emits: ['design.design.saved'],
+  emits: ['design.design.saved', 'design.photo.used'],
   async handler(ctx, input) {
     const d = await loadDesign(ctx, input.designId, { lock: true });
     const me = userIdOf(ctx.actor);
@@ -316,6 +339,7 @@ export const designSave = defineAddonCommand(designAddon, {
         entityId: d.id,
         payload: { designId: d.id, revision, template: d.template },
       });
+    await tellPhotosUsed(ctx, d.id, d.doc, input.doc);
     return { designId: d.id, revision, savedAt: at.toISOString() };
   },
 });
@@ -1032,7 +1056,7 @@ export const designChange = defineAddonCommand(designAddon, {
       link: designPath(str(output, 'designId')),
     }),
   },
-  emits: ['design.design.changed'],
+  emits: ['design.design.changed', 'design.photo.used'],
   async handler(ctx, input) {
     const d = await loadDesign(ctx, input.designId, { lock: true });
     const kit = brandKitOf(await loadKit(ctx));
@@ -1071,6 +1095,7 @@ export const designChange = defineAddonCommand(designAddon, {
       payload: { designId: d.id, revision, steps: input.steps.length, template: d.template },
       after: { changes: done.said.slice(0, 12) },
     });
+    await tellPhotosUsed(ctx, d.id, d.doc, read.data);
     return {
       designId: d.id,
       name: d.name,

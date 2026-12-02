@@ -9,11 +9,12 @@ import { DESIGN_LOOK_ALIKES, DESIGN_PLACES } from './ai-places';
 import { designAddon } from './manifest';
 import { designCommands } from './ops/commands';
 import { designQueries } from './ops/queries';
+import { designSearchQueries } from './ops/search';
 
 export const designAddonServer: AddonServerModule = {
   manifest: designAddon,
   commands: designCommands,
-  queries: designQueries,
+  queries: [...designQueries, ...designSearchQueries],
   ai: { places: DESIGN_PLACES, lookAlikes: DESIGN_LOOK_ALIKES },
   // A person's operations the Assistant never runs, with why (every other one declares `ai`).
   notForTheAssistant: {

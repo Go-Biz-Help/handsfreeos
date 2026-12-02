@@ -1,8 +1,8 @@
 /**
  * The page in Design Studio's editor (docs/designstudio.md, "The editor"): the drawing engine's side of it. It draws a
- * page of a design's drawing, lets a thing be picked, moved, resized and turned, snaps a dragged thing to the page and
- * to the others, and draws the same drawing off-screen for a download or a small picture, so a file always matches the
- * screen. How each thing is drawn is core's (`@hfos/core/addons/design/nodes`), which this file hands the engine to:
+ * page of a design's drawing, lets one thing or several be picked, moved, resized and turned (things in a group go
+ * together), snaps a dragged thing to the page and to the others, and draws the same drawing off-screen for a download
+ * or a small picture, so a file always matches the screen. How each thing is drawn is core's (`@hfos/core/addons/design/nodes`), which this file hands the engine to:
  * the worker draws from the same code. Everything it's told and everything it says is in the page's own units; React
  * owns the drawing itself (./editor.tsx) and hands it here to draw.
  */
@@ -29,9 +29,11 @@ import {
   nodeBox,
   picturesReady,
   type PictureSource,
+  type QrSquares,
   type StageKit,
 } from '@hfos/core/addons/design/nodes';
 import Konva from 'konva';
+import QRCode from 'qrcode';
 
 type Shape = Konva.Shape;
 
@@ -77,11 +79,33 @@ export function loadPicture(src: string): Promise<HTMLImageElement> {
 
 export type SrcOf = (picture: DesignPicture) => string;
 
-/** A design's pictures as the drawing code asks for them: each from Storage, by its address. */
+const codes = new Map<string, QrSquares | null>();
+
+/** A QR code's squares, made once for each link; null when the link can't be made into one. */
+function qrSquaresOf(link: string): QrSquares | null {
+  if (!codes.has(link)) {
+    let made: QrSquares | null = null;
+    try {
+      const { size, data } = QRCode.create(link, { errorCorrectionLevel: 'M' }).modules;
+      made = { size, data };
+    } catch {
+      made = null;
+    }
+    if (codes.size > 200) codes.clear();
+    codes.set(link, made);
+  }
+  return codes.get(link) ?? null;
+}
+
+/**
+ * A design's pictures as the drawing code asks for them: each by its address (Storage's, or the photo library's for
+ * a free photo), and a QR code's squares.
+ */
 const picturesFrom = (srcOf: SrcOf): PictureSource => ({
   srcOf,
   have: (src) => loaded.get(src),
   load: loadPicture,
+  qr: qrSquaresOf,
 });
 
 const turn = (deg: number): number => {
@@ -215,12 +239,14 @@ export async function measureDesign(
 // ------------------------------------------------------------------------------------------------ the page
 
 export interface StageSays {
-  /** A thing was picked, or nothing was (null). */
-  picked(id: string | null): void;
-  /** A thing was moved, resized or turned: what to change about it. */
-  changed(id: string, patch: Record<string, number>): void;
+  /** What's picked now: nothing, one thing, or several. */
+  picked(ids: readonly string[]): void;
+  /** Things were moved, resized or turned: what to change about each, all as one change. */
+  changed(patches: Readonly<Record<string, Record<string, number>>>): void;
   /** Words were double-clicked, to type over them. */
   editWords(id: string): void;
+  /** A picture was double-clicked, to choose the part of it that shows. */
+  cropPicture(id: string): void;
   /** What a dragged thing is lined up with, for the words under the page ("Centered on the page"). */
   guides(guides: readonly SnapGuide[]): void;
   /** The zoom changed from the page itself (pinch, or Ctrl and the wheel). */
@@ -246,8 +272,12 @@ export class DesignStage {
   private readonly lines = new Konva.Group({ listening: false });
   private readonly nodes = new Map<string, Shape>();
   private layers: readonly DesignLayer[] = [];
-  private pickedId: string | null = null;
+  private pickedIds: readonly string[] = [];
   private hiddenId: string | null = null;
+  /** A picked thing that was pressed: let go without a drag, it alone (with its group) stays picked. */
+  private narrowTo: string | null = null;
+  /** What moved or changed size in this one drag, until it's all said together. */
+  private pending: Record<string, Record<string, number>> | null = null;
   private zoom = 1;
   private fit = true;
   private panX = PAGE_PAD;
@@ -293,7 +323,12 @@ export class DesignStage {
     this.lines.setAttr('accent', accent);
 
     this.stage.on('mousedown touchstart', (e) => {
-      if (e.target === this.stage || e.target === this.paper) this.says.picked(null);
+      if (e.target !== this.stage && e.target !== this.paper) return;
+      // Shift held: someone is adding to what's picked, and missed. Nothing is dropped.
+      if ((e.evt as MouseEvent).shiftKey) return;
+      this.pickedIds = [];
+      this.pick();
+      this.says.picked([]);
     });
     this.stage.on('wheel', (e) => this.wheel(e.evt));
     this.watch = new ResizeObserver(() => this.resize());
@@ -403,7 +438,7 @@ export class DesignStage {
   /** Draws the drawing as it is now: the page's color, each thing in order, what's picked, and what's being typed. */
   render(
     page: { background: string; layers: readonly DesignLayer[] },
-    pickedId: string | null,
+    pickedIds: readonly string[],
     editingId: string | null,
   ): void {
     if (this.gone) return;
@@ -434,7 +469,7 @@ export class DesignStage {
         node.destroy();
         this.nodes.delete(id);
       }
-    this.pickedId = pickedId && seen.has(pickedId) ? pickedId : null;
+    this.pickedIds = pickedIds.filter((id) => seen.has(id));
     this.hiddenId = editingId;
     this.place();
     this.pick();
@@ -454,54 +489,131 @@ export class DesignStage {
     this.stage.batchDraw();
   }
 
+  /** A thing with whatever it's grouped with on this page. */
+  private withItsGroup(id: string): string[] {
+    const thing = this.layers.find((l) => l.id === id);
+    if (!thing) return [];
+    return thing.group ? this.layers.filter((l) => l.group === thing.group).map((l) => l.id) : [id];
+  }
+
+  /**
+   * A thing was pressed. On its own it's picked with its group, in place of what was; with Shift it joins what's
+   * picked, or leaves it. Pressing something already picked keeps everything picked, so several can be dragged
+   * together. Done here, at once, so a drag that starts on the press already carries everything picked.
+   */
+  private press(id: string, more: boolean): void {
+    const mine = this.withItsGroup(id);
+    const had = this.pickedIds.includes(id);
+    this.narrowTo = null;
+    if (more)
+      this.pickedIds = had
+        ? this.pickedIds.filter((p) => !mine.includes(p))
+        : [...this.pickedIds, ...mine.filter((m) => !this.pickedIds.includes(m))];
+    else if (!had) this.pickedIds = mine;
+    else if (this.pickedIds.length > mine.length) this.narrowTo = id;
+    // Kept bottom to top, as the page holds them.
+    const picked = new Set(this.pickedIds);
+    this.pickedIds = this.layers.filter((l) => picked.has(l.id)).map((l) => l.id);
+    this.pick();
+    this.says.picked(this.pickedIds);
+  }
+
   /** Shows the frame around what's picked, with the handles its kind of thing has. */
   private pick(): void {
-    const node =
-      this.pickedId && this.pickedId !== this.hiddenId ? this.nodes.get(this.pickedId) : null;
-    const layer = this.layers.find((l) => l.id === this.pickedId);
-    if (!node || !layer) {
-      this.frame.nodes([]);
-      this.ui.batchDraw();
-      return;
-    }
-    const line = layer.kind === 'shape' && layer.shape === 'line';
+    const layers = this.layers.filter(
+      (l) => this.pickedIds.includes(l.id) && l.id !== this.hiddenId && this.nodes.has(l.id),
+    );
     const sides = ['middle-left', 'middle-right'];
     const corners = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
-    this.frame.setAttrs({
-      resizeEnabled: !layer.locked,
-      rotateEnabled: !layer.locked,
-      keepRatio: layer.kind !== 'shape',
-      ignoreStroke: !line,
-      enabledAnchors: line
-        ? sides
-        : layer.kind === 'text'
-          ? [...corners, ...sides]
-          : layer.kind === 'image'
-            ? corners
-            : [...corners, ...sides, 'top-center', 'bottom-center'],
-    });
-    this.frame.nodes([node]);
+    let framed: Shape[] = [];
+    if (layers.length === 1) {
+      const layer = layers[0]!;
+      const line = layer.kind === 'shape' && layer.shape === 'line';
+      this.frame.setAttrs({
+        resizeEnabled: !layer.locked,
+        rotateEnabled: !layer.locked,
+        keepRatio: layer.kind !== 'shape',
+        ignoreStroke: !line,
+        enabledAnchors: line
+          ? sides
+          : layer.kind === 'text'
+            ? [...corners, ...sides]
+            : layer.kind === 'shape'
+              ? [...corners, ...sides, 'top-center', 'bottom-center']
+              : // A picture, an icon and a QR code keep their shape.
+                corners,
+      });
+      framed = [this.nodes.get(layer.id)!];
+    } else if (layers.length > 1) {
+      // Several: they grow and shrink together from a corner, keeping their shapes. A locked one stays where it is.
+      const free = layers.filter((l) => !l.locked);
+      this.frame.setAttrs({
+        resizeEnabled: free.length > 0,
+        rotateEnabled: free.length > 0,
+        keepRatio: true,
+        ignoreStroke: true,
+        enabledAnchors: corners,
+      });
+      framed = (free.length ? free : layers).map((l) => this.nodes.get(l.id)!);
+    }
+    const now = this.frame.nodes();
+    if (now.length !== framed.length || now.some((n, i) => n !== framed[i]))
+      this.frame.nodes(framed);
+    else this.frame.forceUpdate();
     this.frame.moveToTop();
     this.ui.batchDraw();
   }
 
   private listen(node: Shape): void {
     const id = node.id();
-    node.on('mousedown touchstart', () => this.says.picked(id));
-    node.on('dblclick dbltap', () => {
-      if (node.getClassName() === 'Text') this.says.editWords(id);
+    node.on('mousedown touchstart', (e) => this.press(id, !!(e.evt as MouseEvent).shiftKey));
+    node.on('click tap', () => {
+      // Let go without a drag on one of several picked: that one is what's wanted.
+      if (this.narrowTo !== id) return;
+      this.narrowTo = null;
+      this.pickedIds = this.withItsGroup(id);
+      this.pick();
+      this.says.picked(this.pickedIds);
     });
-    node.on('dragstart', () => this.says.picked(id));
-    node.on('dragmove', () => this.snap(node));
+    node.on('dblclick dbltap', () => {
+      const layer = this.layers.find((l) => l.id === id);
+      if (!layer || layer.locked) return;
+      if (layer.kind === 'text') this.says.editWords(id);
+      else if (layer.kind === 'image') this.says.cropPicture(id);
+    });
+    node.on('dragstart', () => {
+      this.narrowTo = null;
+    });
+    node.on('dragmove', () => {
+      // Several dragged together keep their places among themselves: only one thing on its own snaps.
+      if (this.frame.nodes().length > 1) return;
+      this.snap(node);
+    });
     node.on('dragend', () => {
       this.showGuides([]);
-      this.says.changed(id, { x: tidy(node.x()), y: tidy(node.y()) });
+      this.note(id, { x: tidy(node.x()), y: tidy(node.y()) });
     });
     node.on('transform', () => this.reshape(node));
     node.on('transformend', () => {
       this.reshape(node);
-      this.says.changed(id, this.shapeOf(node));
+      this.note(id, this.shapeOf(node));
     });
+  }
+
+  /**
+   * Keeps what one thing became in a drag until everything in that drag has said its part, then says it all at
+   * once: several things moved together are one change, and one step back for Undo.
+   */
+  private note(id: string, patch: Record<string, number>): void {
+    if (!this.pending) {
+      this.pending = {};
+      queueMicrotask(() => {
+        const all = this.pending;
+        this.pending = null;
+        if (all && !this.gone) this.says.changed(all);
+      });
+    }
+    this.pending[id] = { ...this.pending[id], ...patch };
   }
 
   /** As a handle is dragged, turns the engine's stretching into a real size, so outlines and corners don't stretch. */
@@ -590,6 +702,23 @@ export class DesignStage {
   boxOf(id: string): Box | null {
     const node = this.nodes.get(id);
     return node ? nodeBox(node) : null;
+  }
+
+  /** The straight box several things fill together; null when none of them is on the page. */
+  boxOfAll(ids: readonly string[]): Box | null {
+    const boxes = ids.flatMap((id) => {
+      const box = this.boxOf(id);
+      return box ? [box] : [];
+    });
+    if (!boxes.length) return null;
+    const x = Math.min(...boxes.map((b) => b.x));
+    const y = Math.min(...boxes.map((b) => b.y));
+    return {
+      x,
+      y,
+      width: Math.max(...boxes.map((b) => b.x + b.width)) - x,
+      height: Math.max(...boxes.map((b) => b.y + b.height)) - y,
+    };
   }
 
   /** Where a thing's corner is on screen, inside the page's holder, and the zoom: for typing over its words. */

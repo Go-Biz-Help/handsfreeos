@@ -31,7 +31,7 @@ Picks the build follows until the owner changes them:
 | When it goes on the Add-ons page | After part 3, when the first version is whole                                                            | After part 1, to get early use                  |
 | Who can use it                   | Everyone in the business makes designs. Owners and admins remove them                                    | Owners and admins only                          |
 | What AI extras cost              | The usual usage price from the business's balance (a photo-style picture is 9¢ in Content Creator today) | A few free each month, paid for by HandsFreeOS  |
-| Stock photos                     | None in the first version. Pick the library at part 5                                                    | Unsplash, or Pexels, which Canva owns           |
+| Stock photos                     | Unsplash, from part 5 (picked 2 Dec 2026). Pexels and Pixabay belong to Canva, so not those              | None, or Pexels                                 |
 | The phone app                    | See, share and change words, in part 7                                                                   | A full editor on the phone, a much bigger build |
 | Two people in one design at once | Left out. One person changes a design at a time                                                          | Built later, if businesses ask for it           |
 
@@ -84,8 +84,8 @@ the newest file and go to the live database before the merge.
    learns to pick a post's picture from Your pictures. The worker draws these files.
 4. **The Assistant and AI words (built).** Make a design from a sentence, and change what's on one, through operations
    made for it. Write or rewrite the words in a box.
-5. **More to add.** Cropping, grouping, icons, QR codes for the business's own links, free stock photos, pictures
-   inside shapes, and word effects. Finding a design by the words on it (`manifest.search`).
+5. **More to add (built).** Cropping, grouping, icons, QR codes for the business's own links, free stock photos,
+   pictures inside shapes, and word effects. Finding a design by the words on it (`manifest.search`).
 6. **AI pictures.** Make a picture, remove a background, and Make it another size.
 7. **Phone.** See and share designs, and change their words.
 8. **Bigger brand kit.** More colors, a heading font and more logos. Built in core, so forms, emails and posts can
@@ -172,6 +172,28 @@ Parts 1 to 3 make the first version a business can use. The owner decides when i
   browser: the worker can draw one only in a queued job, which can't yet tell the person how it ended.
 - **Every change waits on a Confirm card.** Writing words a few ways runs on its own, since nothing is saved.
 
+## Part 5 as built
+
+- **Free photos, from Unsplash** (the owner's pick on a card, 2 Dec 2026). Pictures → Free photos searches them
+  inside the editor. A photo stays at Unsplash's own address and is never copied; Unsplash is told when one is
+  chosen; and who took it shows beside it. Off until HandsFreeOS's key is set in the worker (`UNSPLASH_ACCESS_KEY`).
+  A new key may search 50 times an hour for everyone together until Unsplash approves it for more.
+- **Icons.** 206 line icons from the set the app's own buttons use (Lucide, ISC license), found by a plain word,
+  in the brand color.
+- **QR codes.** For any link, with the business's website and phone number one click away. The code opens the
+  link itself, so a printed one keeps working.
+- **Cropping, and a circle.** Crop shows part of a picture without resizing it, free or held to a shape. Cut to →
+  A circle is the first "picture inside a shape".
+- **Picking several things, and groups.** Shift and a click, then move, resize, line up, copy or remove them as
+  one. Group keeps them together.
+- **Word effects.** Shadow, Glow, Outline, Hollow and Highlight, each with a color and how much.
+- **Search everything finds a design by the words on it,** on any page, and says which words.
+- **The Assistant does each of these** in its steps, and looks for free photos itself (`design_search_photos`).
+  It crops to a shape around a picture's middle, since it can't see the page.
+- **Where it differs from the first plan.** Other shapes to put a picture in wait until asked for. A QR code's
+  link is pasted, not picked from a list of booking pages and forms: an add-on can't read those yet. No migration:
+  everything new lives inside the drawing.
+
 ## Staying clear of Canva
 
 The add-on takes the idea of an easy design tool, which nobody owns, and nothing of Canva's own. This is care, not
@@ -188,11 +210,13 @@ legal advice.
 | Photos        | The business's own, AI pictures, or a free library used under its rules                              |
 | Website words | Any "like Canva" line on the website gets a lawyer's look first                                      |
 
-Two facts for part 5's photo library:
+Two facts about the photo library:
 
 - **Pexels and Pixabay belong to Canva.** Pexels' API rules ask for a visible link and credit to the photographer,
-  and forbid copying its core function. Building this on a library Canva owns is a risk.
+  and forbid copying its core function. Building this on a library Canva owns is a risk, so part 5 doesn't.
 - **Unsplash's license forbids compiling its photos into a similar or competing service.** Searching photos inside
-  an editor is a different use, but its API terms need a full read first.
+  an editor is a different use. Its API rules were read for part 5 and are kept in
+  `packages/core/src/addons/design/photos.ts`: show a photo from its own address, tell it when one is chosen, say
+  who took it, and keep its name out of ours.
 
 The name got a quick web look, not a trademark search. Do a real one before the website carries it.

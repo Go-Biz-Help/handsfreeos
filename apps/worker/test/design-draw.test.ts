@@ -2,26 +2,48 @@
  * Drawing a design in the worker (apps/worker/src/addons/design/draw.ts): the same drawing code as the editor, on the
  * worker's own canvas. Each page comes out as a picture of the right size, in its own colors, with its words drawn; a
  * see-through PNG leaves the page's color out; a PDF has a page for each page, at its real size, and says where a
- * print shop cuts; and a picture that isn't the business's own is never read. No database, and no network: fonts come from the files the worker ships.
+ * print shop cuts; and a picture that isn't the business's own is never read. So are an icon, a QR code a phone can
+ * read, a cropped picture, one cut to a circle, words with an effect, and a free photo from the photo library's own
+ * address and nowhere else. No database, and no network: fonts come from the files the worker ships.
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
-import { blankDoc, type DesignDoc } from '@hfos/core/addons/design/doc';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  blankDoc,
+  TEXT_EFFECTS,
+  type DesignDoc,
+  type DesignPicture,
+  type ImageLayer,
+  type TextEffect,
+} from '@hfos/core/addons/design/doc';
 import { designPdf, type PdfWriter } from '@hfos/core/addons/design/pdf';
+import { STOCK_PHOTO_WIDEST, stockPhotoSrc } from '@hfos/core/addons/design/photos';
 import { downloadSizeOf, pageSizeOf, workerSizeOf } from '@hfos/core/addons/design/sizes';
 import { STARTERS, starterDoc, starterSize } from '@hfos/core/addons/design/starters/index';
 import {
+  cropped,
+  newEffect,
+  newIcon,
+  newImage,
   newPage,
+  newQr,
   newShape,
   newText,
   withBackground,
   withLayer,
   withPage,
 } from '@hfos/core/addons/design/things';
-import { drawPages, drawPdf, type DrawDeps, type FontSource } from '../src/addons/design/draw';
+import {
+  drawPages,
+  drawPdf,
+  libraryPhoto,
+  qrSquaresOf,
+  type DrawDeps,
+  type FontSource,
+} from '../src/addons/design/draw';
 
 const WS = '11111111-1111-4111-8111-111111111111';
 const req = createRequire(import.meta.url);
@@ -34,7 +56,7 @@ const shipped: FontSource = async (face) => {
   );
 };
 
-const deps = (download?: DrawDeps['store']['download']): DrawDeps => ({
+const deps = (download?: DrawDeps['store']['download'], photos?: DrawDeps['photos']): DrawDeps => ({
   workspaceId: WS,
   fonts: shipped,
   store: {
@@ -44,6 +66,11 @@ const deps = (download?: DrawDeps['store']['download']): DrawDeps => ({
         throw new Error('no picture was expected');
       }),
   },
+  photos:
+    photos ??
+    (async () => {
+      throw new Error('no free photo was expected');
+    }),
 });
 
 const CARD = { unit: 'in', width: 3.5, height: 2 } as const;
@@ -57,6 +84,29 @@ async function pixel(bytes: Buffer, x: number, y: number): Promise<number[]> {
     .toBuffer({ resolveWithObject: true });
   const at = (y * info.width + x) * 4;
   return [...data.subarray(at, at + 4)];
+}
+
+/** How many pixels of a part of a picture are one color, near enough. */
+async function count(
+  bytes: Buffer,
+  part: { left: number; top: number; width: number; height: number },
+  [r, g, b]: readonly [number, number, number],
+  within = 6,
+): Promise<number> {
+  const { data, info } = await sharp(bytes)
+    .extract(part)
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  let n = 0;
+  for (let i = 0; i < data.length; i += info.channels)
+    if (
+      Math.abs(data[i]! - r) <= within &&
+      Math.abs(data[i + 1]! - g) <= within &&
+      Math.abs(data[i + 2]! - b) <= within
+    )
+      n += 1;
+  return n;
 }
 
 /** A square post: an orange page, a blue box in its middle, and a heading. */
@@ -208,6 +258,303 @@ describe('a design’s pictures', () => {
       ),
     ).rejects.toThrow(/outside workspace/);
     expect(asked).toBe(0);
+  });
+
+  /** A picture with its left half green and its right half blue. */
+  const halves = () =>
+    sharp({ create: { width: 400, height: 400, channels: 3, background: '#2f9e44' } })
+      .composite([
+        {
+          input: { create: { width: 200, height: 400, channels: 3, background: '#1c7ed6' } },
+          left: 200,
+          top: 0,
+        },
+      ])
+      .png()
+      .toBuffer();
+  const whole = (more: Partial<ImageLayer> = {}): ImageLayer => ({
+    ...newImage(pageSizeOf(POST), { from: 'pictures', path: picture, width: 400, height: 400 }),
+    x: 0,
+    y: 0,
+    width: 1080,
+    height: 1080,
+    ...more,
+  });
+
+  it('draws only the part of a cropped picture that shows, as big as its box', async () => {
+    const bytes = await halves();
+    const one = async (layer: ImageLayer) =>
+      (
+        await drawPages(
+          {
+            doc: withLayer(blankDoc(), layer),
+            page: pageSizeOf(POST),
+            scale: 0.25,
+            type: 'image/png',
+          },
+          deps(async () => bytes),
+        )
+      )[0]!.bytes;
+    const uncut = await one(whole());
+    expect(await pixel(uncut, 40, 135)).toEqual([47, 158, 68, 255]);
+    expect(await pixel(uncut, 230, 135)).toEqual([28, 126, 214, 255]);
+    // Its right half alone: blue from edge to edge of the same box.
+    const right = await one(whole({ crop: { x: 0.5, y: 0, width: 0.5, height: 1 } }));
+    expect(await pixel(right, 10, 135)).toEqual([28, 126, 214, 255]);
+    expect(await pixel(right, 260, 135)).toEqual([28, 126, 214, 255]);
+    // Cropped on the page as the editor does it: the box shrinks to the part, and the picture stays as big.
+    const layer = whole();
+    const cut = await one({ ...layer, ...cropped(layer, { x: 0, y: 0, width: 0.5, height: 1 }) });
+    expect(await pixel(cut, 130, 135)).toEqual([47, 158, 68, 255]);
+    expect(await pixel(cut, 140, 135)).toEqual([255, 255, 255, 255]);
+  });
+
+  it('cuts a picture to a circle: its middle shows, and the page shows at its corners', async () => {
+    const green = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: '#2f9e44' },
+    })
+      .png()
+      .toBuffer();
+    const [drawn] = await drawPages(
+      {
+        doc: withLayer(withBackground(blankDoc(), '#e2572b'), whole({ frame: 'oval' })),
+        page: pageSizeOf(POST),
+        scale: 0.25,
+        type: 'image/png',
+      },
+      deps(async () => green),
+    );
+    expect(await pixel(drawn!.bytes, 135, 135)).toEqual([47, 158, 68, 255]);
+    expect(await pixel(drawn!.bytes, 135, 6)).toEqual([47, 158, 68, 255]);
+    for (const [x, y] of [
+      [8, 8],
+      [262, 8],
+      [8, 262],
+      [262, 262],
+    ] as const)
+      expect(await pixel(drawn!.bytes, x, y), `${x},${y}`).toEqual([226, 87, 43, 255]);
+  });
+});
+
+describe('a free photo', () => {
+  const photo: DesignPicture = {
+    from: 'stock',
+    id: 'abcd1',
+    url: 'https://images.unsplash.com/photo-abcd1?ixid=mark-abcd1&ixlib=rb-4.1.0',
+    width: 4000,
+    height: 3000,
+    by: 'Ana Lima',
+    byLink: 'https://unsplash.com/@analima',
+  };
+  const withPhoto = (): DesignDoc =>
+    withLayer(blankDoc(), {
+      ...newImage(pageSizeOf(POST), photo),
+      x: 0,
+      y: 0,
+      width: 1080,
+      height: 1080,
+    });
+  const blue = () =>
+    sharp({ create: { width: 8, height: 6, channels: 3, background: '#1c7ed6' } })
+      .jpeg()
+      .toBuffer();
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('comes from the photo library’s own address, sized for a page, and never from Storage', async () => {
+    const asked: string[] = [];
+    const bytes = await blue();
+    const [drawn] = await drawPages(
+      { doc: withPhoto(), page: pageSizeOf(POST), scale: 0.1, type: 'image/png' },
+      deps(undefined, async (url) => {
+        asked.push(url);
+        return bytes;
+      }),
+    );
+    expect(asked).toEqual([stockPhotoSrc(photo.url, STOCK_PHOTO_WIDEST)]);
+    expect(asked[0]).toContain('ixid=mark-abcd1');
+    expect(asked[0]).toContain(`w=${STOCK_PHOTO_WIDEST}`);
+    const [r, g, b] = await pixel(drawn!.bytes, 50, 50);
+    expect(Math.abs(r! - 28) + Math.abs(g! - 126) + Math.abs(b! - 214)).toBeLessThan(12);
+  });
+
+  it('is asked of the library alone: no other address, and no following it somewhere else', async () => {
+    const asked: { url: string; init: RequestInit | undefined }[] = [];
+    const bytes = await blue();
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      asked.push({ url: String(url), init });
+      return new Response(new Uint8Array(bytes));
+    });
+    for (const elsewhere of [
+      'https://example.com/photo.jpg',
+      'http://images.unsplash.com/photo-abcd1',
+      'https://images.unsplash.com.example.com/photo-abcd1',
+      'https://plus.unsplash.com/premium_photo-abcd1',
+    ])
+      await expect(libraryPhoto(elsewhere), elsewhere).rejects.toThrow(/photo library/);
+    expect(asked).toHaveLength(0);
+    expect((await libraryPhoto(stockPhotoSrc(photo.url, 1200))).equals(bytes)).toBe(true);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]!.init?.redirect).toBe('error');
+  });
+
+  it('fails the file when the library doesn’t hand the photo over', async () => {
+    vi.stubGlobal('fetch', async () => new Response('gone', { status: 404 }));
+    await expect(libraryPhoto(stockPhotoSrc(photo.url, 1200))).rejects.toThrow(/404/);
+    await expect(
+      drawPages(
+        { doc: withPhoto(), page: pageSizeOf(POST), scale: 0.1, type: 'image/png' },
+        { ...deps(), photos: libraryPhoto },
+      ),
+    ).rejects.toThrow(/404/);
+  });
+});
+
+describe('icons and QR codes', () => {
+  const page = pageSizeOf(POST);
+
+  it('draws an icon as lines of its own color, inside its box', async () => {
+    const doc = withLayer(blankDoc(), {
+      ...newIcon(page, 'phone', '#e2572b'),
+      x: 340,
+      y: 340,
+      width: 400,
+      height: 400,
+    });
+    const [drawn] = await drawPages({ doc, page, scale: 1, type: 'image/png' }, deps());
+    const orange = [226, 87, 43] as const;
+    const inside = await count(
+      drawn!.bytes,
+      { left: 330, top: 330, width: 420, height: 420 },
+      orange,
+    );
+    // Lines, not a filled box: a good many pixels, and nowhere near all of them.
+    expect(inside).toBeGreaterThan(4000);
+    expect(inside).toBeLessThan(400 * 400 * 0.5);
+    const all = await count(drawn!.bytes, { left: 0, top: 0, width: 1080, height: 1080 }, orange);
+    expect(all).toBe(inside);
+  });
+
+  it('draws a QR code square for square, with a quiet edge on its own paper', async () => {
+    const link = 'https://bayouplumbing.example/book';
+    const doc = withLayer(withBackground(blankDoc(), '#e2572b'), {
+      ...newQr(page, link),
+      x: 100,
+      y: 100,
+      width: 656,
+      height: 656,
+    });
+    const [drawn] = await drawPages({ doc, page, scale: 1, type: 'image/png' }, deps());
+    const squares = qrSquaresOf(link)!;
+    const { data, info } = await sharp(drawn!.bytes)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const at = (x: number, y: number) => {
+      const i = (Math.round(y) * info.width + Math.round(x)) * info.channels;
+      return [data[i], data[i + 1], data[i + 2]];
+    };
+    // Four squares of quiet edge on every side, then the code.
+    const side = 656 / (squares.size + 8);
+    let wrong = 0;
+    for (let row = 0; row < squares.size; row++)
+      for (let col = 0; col < squares.size; col++) {
+        const [r, g, b] = at(100 + (col + 4.5) * side, 100 + (row + 4.5) * side);
+        const dark = r! < 60 && g! < 60 && b! < 60;
+        if (dark !== !!squares.data[row * squares.size + col]) wrong += 1;
+      }
+    expect(wrong).toBe(0);
+    // The quiet edge is its paper, and the page shows past it.
+    expect(at(100 + 2 * side, 100 + 2 * side)).toEqual([255, 255, 255]);
+    expect(at(100 + 656 - 2 * side, 100 + 656 - 2 * side)).toEqual([255, 255, 255]);
+    expect(at(50, 50)).toEqual([226, 87, 43]);
+  });
+
+  it('with nothing behind it, draws the code to the edges of its box on the page’s own color', async () => {
+    const link = 'tel:+15045550142';
+    const doc = withLayer(withBackground(blankDoc(), '#ffe8cc'), {
+      ...newQr(page, link),
+      x: 200,
+      y: 200,
+      width: 500,
+      height: 500,
+      color: '#1c7ed6',
+      background: null,
+    });
+    const [drawn] = await drawPages({ doc, page, scale: 1, type: 'image/png' }, deps());
+    const squares = qrSquaresOf(link)!;
+    const side = 500 / squares.size;
+    // The corner square of a code is always dark; the one inside its ring is always light.
+    expect(
+      await pixel(drawn!.bytes, Math.round(200 + side / 2), Math.round(200 + side / 2)),
+    ).toEqual([28, 126, 214, 255]);
+    expect(
+      await pixel(drawn!.bytes, Math.round(200 + side * 1.5), Math.round(200 + side * 1.5)),
+    ).toEqual([255, 232, 204, 255]);
+  });
+
+  it('makes no code of a link too long for one', () => {
+    expect(qrSquaresOf(`https://example.com/${'a'.repeat(4000)}`)).toBeNull();
+    expect(qrSquaresOf('https://bayouplumbing.example')?.size).toBeGreaterThan(20);
+  });
+});
+
+describe('words with an effect', () => {
+  const page = pageSizeOf(POST);
+  const band = { left: 40, top: 40, width: 1000, height: 220 };
+  const heading = (effect?: TextEffect): DesignDoc =>
+    withLayer(withBackground(blankDoc(), '#2f9e44'), {
+      ...newText(page, 'heading', { text: 'Spring special', font: 'Poppins', color: '#ffffff' }),
+      y: 100,
+      ...(effect ? { effect } : {}),
+    });
+  const draw = async (effect?: TextEffect) =>
+    (await drawPages({ doc: heading(effect), page, scale: 1, type: 'image/png' }, deps()))[0]!
+      .bytes;
+
+  it('draws an outline around the letters, and leaves the letters whole', async () => {
+    const plain = await draw();
+    const outlined = await draw({ kind: 'outline', color: '#1c7ed6', amount: 0.5 });
+    expect(await count(plain, band, [28, 126, 214])).toBe(0);
+    expect(await count(outlined, band, [28, 126, 214])).toBeGreaterThan(3000);
+    // The outline goes behind the letters: as much white as before, near enough.
+    const white = await count(plain, band, [255, 255, 255]);
+    expect(await count(outlined, band, [255, 255, 255])).toBeGreaterThan(white * 0.9);
+  });
+
+  it('draws a highlight as a band of color behind the line', async () => {
+    const lit = await draw({ kind: 'highlight', color: '#f2c200', amount: 0.5 });
+    const yellow = await count(lit, band, [242, 194, 0]);
+    expect(yellow).toBeGreaterThan(20_000);
+    // The words are still on it.
+    expect(await count(lit, band, [255, 255, 255])).toBeGreaterThan(2000);
+  });
+
+  it('draws hollow letters as their edges only', async () => {
+    const white = await count(await draw(), band, [255, 255, 255]);
+    const hollow = await count(
+      await draw({ kind: 'hollow', color: '#ffffff', amount: 0.3 }),
+      band,
+      [255, 255, 255],
+    );
+    expect(hollow).toBeGreaterThan(500);
+    expect(hollow).toBeLessThan(white * 0.8);
+  });
+
+  it('draws a shadow and a glow in their own color, around the letters', async () => {
+    const plain = await draw();
+    const green = await count(plain, band, [47, 158, 68]);
+    for (const kind of ['shadow', 'glow'] as const) {
+      const drawn = await draw({ kind, color: '#1a1d23', amount: 0.8 });
+      // Some of the page around the letters is darker than it was.
+      expect(await count(drawn, band, [47, 158, 68]), kind).toBeLessThan(green - 2000);
+    }
+  });
+
+  it('draws every effect as it first comes', async () => {
+    for (const kind of TEXT_EFFECTS) {
+      const drawn = await draw(newEffect(kind, '#ffffff'));
+      expect((await sharp(drawn).metadata()).width, kind).toBe(1080);
+    }
   });
 });
 

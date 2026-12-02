@@ -6,9 +6,11 @@
  * It's the same drawing code the editor uses (`@hfos/core/addons/design/nodes`), handed the same engine, Konva, on
  * the worker's own canvas (@napi-rs/canvas) instead of the browser's. So a file drawn here is laid out the way the
  * screen shows it. What differs is only where things come from: fonts from Google as files (the browser gets them as
- * a stylesheet), and pictures read from Storage with the worker's own key, after checking each is the business's.
+ * a stylesheet), pictures read from Storage with the worker's own key, after checking each is the business's, and a
+ * free stock photo from the photo library's own address, where the screen shows it from too.
  */
 import type * as CanvasLib from '@napi-rs/canvas';
+import QRCode from 'qrcode';
 import { fontsIn, type DesignDoc, type DesignPicture } from '@hfos/core/addons/design/doc';
 import type { PageSize } from '@hfos/core/addons/design/layout';
 import {
@@ -19,6 +21,11 @@ import {
   type StageKit,
 } from '@hfos/core/addons/design/nodes';
 import { designPdf, type PdfWriter } from '@hfos/core/addons/design/pdf';
+import {
+  STOCK_PHOTO_URL,
+  STOCK_PHOTO_WIDEST,
+  stockPhotoSrc,
+} from '@hfos/core/addons/design/photos';
 import type { DesignMeasure } from '@hfos/core/addons/design/sizes';
 import { LOOK_BUCKET, PICTURE_BUCKET } from '@hfos/core';
 import { assertInWorkspace } from '../../handlers/file-removed';
@@ -123,27 +130,70 @@ async function fontsReady(canvas: Canvas, doc: DesignDoc, source: FontSource): P
 
 // ------------------------------------------------------------------------------------------------ pictures
 
-/** A design's pictures as the drawing code asks for them: each read from Storage, once, and only the business's own. */
+/** A free stock photo's bytes, from the photo library's own address. */
+export type PhotoSource = (url: string) => Promise<Buffer>;
+
+const PHOTO_WAIT_MS = 30_000;
+/** The most a stock photo may weigh as it comes: one sized for a page is a megabyte or two. */
+const PHOTO_MOST_BYTES = 30_000_000;
+
+/** The photo library's own copy, sized on the way. Only its own address is ever asked. */
+export const libraryPhoto: PhotoSource = async (url) => {
+  if (!STOCK_PHOTO_URL.test(url)) throw new Error('That isn’t a photo at the photo library.');
+  const got = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(PHOTO_WAIT_MS) });
+  if (!got.ok) throw new Error(`The photo library answered ${got.status} for a photo`);
+  const bytes = Buffer.from(await got.arrayBuffer());
+  if (bytes.length > PHOTO_MOST_BYTES) throw new Error('A photo from the photo library was too big');
+  return bytes;
+};
+
+/** A QR code's squares, as the web and the phone make them; null when the link can't be made into one. */
+export function qrSquaresOf(link: string): { size: number; data: Uint8Array } | null {
+  try {
+    const { size, data } = QRCode.create(link, { errorCorrectionLevel: 'M' }).modules;
+    return { size, data };
+  } catch {
+    return null;
+  }
+}
+
+/** A stock photo is known by its address at the library, marked so it's never read as a place in Storage. */
+const STOCK = 'stock:';
+
+/**
+ * A design's pictures as the drawing code asks for them: each read from Storage, once, and only the business's own;
+ * a free stock photo from the library; and a QR code's squares.
+ */
 function picturesFrom(
   canvas: Canvas,
   store: Pick<ObjectStore, 'download'>,
   workspaceId: string,
+  photos: PhotoSource,
 ): PictureSource {
   const have = new Map<string, unknown>();
-  const bucketOf = (p: DesignPicture) => (p.from === 'logo' ? LOOK_BUCKET : PICTURE_BUCKET);
+  const srcOf = (p: DesignPicture): string =>
+    p.from === 'stock'
+      ? `${STOCK}${stockPhotoSrc(p.url, STOCK_PHOTO_WIDEST)}`
+      : `${p.from === 'logo' ? LOOK_BUCKET : PICTURE_BUCKET}/${p.path}`;
   return {
-    srcOf: (p) => `${bucketOf(p)}/${p.path}`,
+    srcOf,
     have: (src) => have.get(src),
     async load(src) {
       const had = have.get(src);
       if (had) return had;
-      const cut = src.indexOf('/');
-      const path = src.slice(cut + 1);
-      assertInWorkspace(path, workspaceId);
-      const image = await canvas.loadImage(await store.download(src.slice(0, cut), path));
+      let bytes: Buffer;
+      if (src.startsWith(STOCK)) bytes = await photos(src.slice(STOCK.length));
+      else {
+        const cut = src.indexOf('/');
+        const path = src.slice(cut + 1);
+        assertInWorkspace(path, workspaceId);
+        bytes = await store.download(src.slice(0, cut), path);
+      }
+      const image = await canvas.loadImage(bytes);
       have.set(src, image);
       return image;
     },
+    qr: qrSquaresOf,
   };
 }
 
@@ -154,6 +204,8 @@ export interface DrawDeps {
   readonly workspaceId: string;
   /** Where fonts come from. Left out: Google. */
   readonly fonts?: FontSource;
+  /** Where free stock photos come from. Left out: the photo library. */
+  readonly photos?: PhotoSource;
 }
 
 export interface DrawnPage {
@@ -183,7 +235,7 @@ export async function drawPages(
 ): Promise<DrawnPage[]> {
   const { canvas, kit } = await loadEngine();
   await fontsReady(canvas, input.doc, deps.fonts ?? googleFont);
-  const pictures = picturesFrom(canvas, deps.store, deps.workspaceId);
+  const pictures = picturesFrom(canvas, deps.store, deps.workspaceId, deps.photos ?? libraryPhoto);
   const out: DrawnPage[] = [];
   for (const i of input.pages ?? input.doc.pages.map((_, n) => n)) {
     const page = input.doc.pages[i];

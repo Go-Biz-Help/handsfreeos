@@ -1,7 +1,8 @@
 /**
  * Putting things on a design's page and changing the drawing (docs/designstudio.md, "The editor"): what a new box of
- * words, picture or shape starts as, a copy of a thing, changing one, removing one, moving one in front of or behind
- * the others, and adding, copying, moving and removing its pages. Browser-safe and pure: every change answers a new
+ * words, picture, shape, icon or QR code starts as, a copy of a thing, changing one, cropping a picture, grouping
+ * things, removing one, moving one in front of or behind the others, and adding, copying, moving and removing its
+ * pages. Browser-safe and pure: every change answers a new
  * drawing and leaves the old one as it was, so undo is the drawing before.
  */
 import {
@@ -13,8 +14,13 @@ import {
   type DesignLayer,
   type DesignPage,
   type DesignPicture,
+  type IconLayer,
   type ImageLayer,
+  type PictureCrop,
+  type QrLayer,
   type ShapeLayer,
+  type TextEffect,
+  type TextEffectKind,
   type TextLayer,
   type TextWeight,
 } from './doc';
@@ -167,16 +173,233 @@ export function newImage(page: PageSize, picture: DesignPicture): ImageLayer {
   };
 }
 
-/** A copy of a thing, a little down and to the right of it, unlocked. */
+/**
+ * A new icon in the middle of the page, a sixth of its shorter side, in the color given. `brand` says that color is
+ * the brand kit's, so the icon follows it from now on (./brand.ts).
+ */
+export function newIcon(
+  page: PageSize,
+  icon: string,
+  color: string,
+  count = 0,
+  brand = false,
+): IconLayer {
+  const side = Math.max(8, Math.round(Math.min(page.width, page.height) * 0.16));
+  return {
+    id: newLayerId(),
+    kind: 'icon',
+    x: Math.round((page.width - side) / 2),
+    y: tidy((page.height - side) / 2 + stagger(page, count) / 2),
+    rotation: 0,
+    opacity: 1,
+    locked: false,
+    icon,
+    width: side,
+    height: side,
+    color,
+    ...(brand ? { colorFrom: 'brand' as const } : {}),
+  };
+}
+
+/** A new QR code for a link, in the bottom right of the page where one usually sits: dark squares on white. */
+export function newQr(page: PageSize, link: string, count = 0): QrLayer {
+  const short = Math.min(page.width, page.height);
+  const side = Math.max(8, Math.round(short * 0.22));
+  const edge = Math.round(short * 0.06);
+  const step = ((count % 4) * side) / 6;
+  return {
+    id: newLayerId(),
+    kind: 'qr',
+    x: tidy(page.width - side - edge - step),
+    y: tidy(page.height - side - edge - step),
+    rotation: 0,
+    opacity: 1,
+    locked: false,
+    link: link.trim(),
+    width: side,
+    height: side,
+    color: DESIGN_INK,
+    background: '#ffffff',
+  };
+}
+
+/**
+ * A link as a QR code keeps it: what someone typed, with "https://" put on a bare web address so a phone opens it.
+ * "tel:", "mailto:" and "sms:" links are kept as they are. '' when nothing was typed.
+ */
+export function qrLinkOf(typed: string): string {
+  const t = typed.trim();
+  if (!t) return '';
+  if (/^[a-z][a-z0-9+.-]*:/i.test(t)) return t;
+  return `https://${t}`;
+}
+
+/** What each effect starts as on words of a given color: the look it's known by, before anyone tunes it. */
+export function newEffect(kind: TextEffectKind, words: string): TextEffect {
+  const dark = isDark(words);
+  const color =
+    kind === 'highlight'
+      ? dark
+        ? '#f2c200'
+        : DESIGN_INK
+      : kind === 'glow'
+        ? dark
+          ? '#f2c200'
+          : '#ffffff'
+        : kind === 'outline'
+          ? dark
+            ? '#ffffff'
+            : DESIGN_INK
+          : DESIGN_INK;
+  return { kind, color, amount: kind === 'outline' ? 0.3 : 0.5 };
+}
+
+/** Whether a color is a dark one: what goes with it should then be pale. */
+function isDark(color: string): boolean {
+  const n = Number.parseInt(color.slice(1), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b < 140;
+}
+
+export const TEXT_EFFECT_NAMES: Readonly<Record<TextEffectKind, string>> = {
+  shadow: 'Shadow',
+  glow: 'Glow',
+  outline: 'Outline',
+  hollow: 'Hollow',
+  highlight: 'Highlight',
+};
+
+/** A copy of a thing, a little down and to the right of it, unlocked and on its own (in no group). */
 export function copyOfLayer(layer: DesignLayer, page: PageSize): DesignLayer {
   const step = Math.max(8, Math.round(Math.min(page.width, page.height) * 0.03));
+  const { group: _group, ...alone } = layer;
   return {
-    ...layer,
+    ...alone,
     id: newLayerId(),
     x: tidy(layer.x + step),
     y: tidy(layer.y + step),
     locked: false,
   };
+}
+
+/**
+ * Copies of several things, each a little down and to the right of its own, unlocked. Things grouped together stay
+ * grouped in the copies, as a group of their own.
+ */
+export function copiesOfLayers(layers: readonly DesignLayer[], page: PageSize): DesignLayer[] {
+  const groups = new Map<string, string>();
+  return layers.map((l) => {
+    const copy = copyOfLayer(l, page);
+    if (!l.group) return copy;
+    if (!groups.has(l.group)) groups.set(l.group, newLayerId());
+    return { ...copy, group: groups.get(l.group)! };
+  });
+}
+
+// ------------------------------------------------------------------------------------------------ a picture's crop
+
+const WHOLE: PictureCrop = { x: 0, y: 0, width: 1, height: 1 };
+const isWhole = (c: PictureCrop): boolean =>
+  c.x < 0.001 && c.y < 0.001 && c.width > 0.999 && c.height > 0.999;
+
+/** The part of a picture that shows: all of it, unless it's cropped. */
+export const cropOf = (l: ImageLayer): PictureCrop => l.crop ?? WHOLE;
+
+/**
+ * A picture with another part of it showing (null for all of it). The picture stays as big on the page and where it
+ * was: only its box changes, to the part that shows now. So cropping never zooms, and a turned picture's part stays
+ * exactly where it was drawn.
+ */
+export function cropped(
+  l: ImageLayer,
+  to: PictureCrop | null,
+): Pick<ImageLayer, 'x' | 'y' | 'width' | 'height'> & { crop: PictureCrop | undefined } {
+  const was = cropOf(l);
+  const share = (n: number) => Math.min(1, Math.max(0, n));
+  const next: PictureCrop = to
+    ? {
+        x: share(to.x),
+        y: share(to.y),
+        width: Math.max(0.01, Math.min(to.width, 1 - share(to.x))),
+        height: Math.max(0.01, Math.min(to.height, 1 - share(to.y))),
+      }
+    : WHOLE;
+  // The whole picture's size on the page, and how far the box's corner moves in the picture's own un-turned space.
+  const wide = l.width / was.width;
+  const tall = l.height / was.height;
+  const dx = (next.x - was.x) * wide;
+  const dy = (next.y - was.y) * tall;
+  const turn = (l.rotation * Math.PI) / 180;
+  return {
+    x: tidy(l.x + dx * Math.cos(turn) - dy * Math.sin(turn)),
+    y: tidy(l.y + dx * Math.sin(turn) + dy * Math.cos(turn)),
+    width: tidy(Math.max(1, next.width * wide)),
+    height: tidy(Math.max(1, next.height * tall)),
+    crop: isWhole(next)
+      ? undefined
+      : {
+          x: Math.round(next.x * 10_000) / 10_000,
+          y: Math.round(next.y * 10_000) / 10_000,
+          width: Math.round(next.width * 10_000) / 10_000,
+          height: Math.round(next.height * 10_000) / 10_000,
+        },
+  };
+}
+
+/** The shapes a crop can be held to. `own` is the picture's own shape, `free` any. */
+export const CROP_SHAPES = ['free', 'own', 'square', 'tall', 'wide', 'story'] as const;
+export type CropShape = (typeof CROP_SHAPES)[number];
+export const CROP_SHAPE_NAMES: Readonly<Record<CropShape, string>> = {
+  free: 'Any shape',
+  own: 'Its own shape',
+  square: 'Square',
+  tall: 'Tall 4:5',
+  wide: 'Wide 16:9',
+  story: 'Story 9:16',
+};
+
+/** A crop shape as width over height, for a picture that many pixels wide and tall; null when any shape will do. */
+export function cropShapeRatio(shape: CropShape, picture: PageSize): number | null {
+  switch (shape) {
+    case 'free':
+      return null;
+    case 'own':
+      return picture.width / picture.height;
+    case 'square':
+      return 1;
+    case 'tall':
+      return 4 / 5;
+    case 'wide':
+      return 16 / 9;
+    case 'story':
+      return 9 / 16;
+  }
+}
+
+/**
+ * The biggest part of a picture in a shape (width over height), around the middle of the part that shows now: what a
+ * crop starts as when a shape is picked.
+ */
+export function cropInShape(
+  picture: PageSize,
+  ratio: number,
+  around: PictureCrop = WHOLE,
+): PictureCrop {
+  // In shares, a part's shape is its shares' ratio times the picture's own.
+  const own = picture.width / picture.height;
+  let width = 1;
+  let height = (width * own) / ratio;
+  if (height > 1) {
+    height = 1;
+    width = (height * ratio) / own;
+  }
+  const cx = around.x + around.width / 2;
+  const cy = around.y + around.height / 2;
+  const x = Math.min(1 - width, Math.max(0, cx - width / 2));
+  const y = Math.min(1 - height, Math.max(0, cy - height / 2));
+  return { x, y, width, height };
 }
 
 // ------------------------------------------------------------------------------------------------ changing the drawing
@@ -226,9 +449,114 @@ export const withLayerChanged = (
     }),
   );
 
+/** The drawing with several things changed at once, each by its own patch: one step back for undo. */
+export const withLayersChanged = (
+  doc: DesignDoc,
+  patches: Readonly<Record<string, Readonly<Record<string, unknown>>>>,
+): DesignDoc =>
+  Object.entries(patches).reduce((d, [id, patch]) => withLayerChanged(d, id, patch), doc);
+
 /** The drawing without a thing. */
+/** A page's things with no group of one: a thing left alone by its group stands on its own again. */
+function withoutLoneGroups(layers: readonly DesignLayer[]): DesignLayer[] {
+  const size = new Map<string, number>();
+  for (const l of layers) if (l.group) size.set(l.group, (size.get(l.group) ?? 0) + 1);
+  return layers.map((l) => {
+    if (!l.group || size.get(l.group)! > 1) return l;
+    const { group: _group, ...alone } = l;
+    return alone as DesignLayer;
+  });
+}
+
 export const withoutLayer = (doc: DesignDoc, id: string): DesignDoc =>
-  onPage(doc, pageIndexOf(doc, id), (layers) => layers.filter((l) => l.id !== id));
+  onPage(doc, pageIndexOf(doc, id), (layers) =>
+    withoutLoneGroups(layers.filter((l) => l.id !== id)),
+  );
+
+/** The drawing without several things. What's left of a group they were in stays a group, unless it's one thing. */
+export const withoutLayers = (doc: DesignDoc, ids: readonly string[]): DesignDoc => {
+  const gone = new Set(ids);
+  return {
+    ...doc,
+    pages: doc.pages.map((p) =>
+      p.layers.some((l) => gone.has(l.id))
+        ? { ...p, layers: withoutLoneGroups(p.layers.filter((l) => !gone.has(l.id))) }
+        : p,
+    ),
+  };
+};
+
+/** The drawing with several things put on top of the others, on the page named (the first when none is). */
+export const withLayers = (
+  doc: DesignDoc,
+  added: readonly DesignLayer[],
+  pageId?: string | null,
+): DesignDoc => onPage(doc, pageAt(doc, pageId), (layers) => [...layers, ...added]);
+
+// ------------------------------------------------------------------------------------------------ groups
+
+/**
+ * Everything picked along with a thing: the thing, and whatever is grouped with it on its page, bottom to top. Just
+ * the thing when it's in no group; nothing when it isn't in the drawing.
+ */
+export function withItsGroup(doc: DesignDoc, id: string): string[] {
+  const layers = doc.pages[pageIndexOf(doc, id)]?.layers ?? [];
+  const thing = layers.find((l) => l.id === id);
+  if (!thing) return [];
+  if (!thing.group) return [id];
+  return layers.filter((l) => l.group === thing.group).map((l) => l.id);
+}
+
+/** Several picked things, each with whatever it's grouped with, once each, bottom to top as they sit on their page. */
+export function withTheirGroups(doc: DesignDoc, ids: readonly string[]): string[] {
+  const all = new Set(ids.flatMap((id) => withItsGroup(doc, id)));
+  return doc.pages.flatMap((p) => p.layers.filter((l) => all.has(l.id)).map((l) => l.id));
+}
+
+/** Whether these things can be made a group: two or more, all on one page, and not one group already. */
+export function canGroup(doc: DesignDoc, ids: readonly string[]): boolean {
+  if (ids.length < 2) return false;
+  const at = pageIndexOf(doc, ids[0]!);
+  const layers = doc.pages[at]?.layers ?? [];
+  const picked = layers.filter((l) => ids.includes(l.id));
+  if (picked.length !== ids.length) return false;
+  const first = picked[0]!.group;
+  return !(first && picked.every((l) => l.group === first));
+}
+
+/** Whether any of these things is in a group. */
+export const canUngroup = (doc: DesignDoc, ids: readonly string[]): boolean =>
+  doc.pages.some((p) => p.layers.some((l) => l.group && ids.includes(l.id)));
+
+/** The drawing with these things made one group: picked, moved and resized as one from now on. */
+export function withGroup(doc: DesignDoc, ids: readonly string[]): DesignDoc {
+  if (!canGroup(doc, ids)) return doc;
+  const group = newLayerId();
+  return onPage(doc, pageIndexOf(doc, ids[0]!), (layers) =>
+    layers.map((l) => (ids.includes(l.id) ? { ...l, group } : l)),
+  );
+}
+
+/** The drawing with these things' groups taken apart: each is on its own again. */
+export function withoutGroup(doc: DesignDoc, ids: readonly string[]): DesignDoc {
+  const groups = new Set(
+    doc.pages.flatMap((p) =>
+      p.layers.flatMap((l) => (l.group && ids.includes(l.id) ? [l.group] : [])),
+    ),
+  );
+  if (!groups.size) return doc;
+  return {
+    ...doc,
+    pages: doc.pages.map((p) => ({
+      ...p,
+      layers: p.layers.map((l) => {
+        if (!l.group || !groups.has(l.group)) return l;
+        const { group: _group, ...alone } = l;
+        return alone as DesignLayer;
+      }),
+    })),
+  };
+}
 
 /**
  * The drawing with a page's own color changed (the first page when none is named). `follows` marks it as the brand
@@ -299,11 +627,18 @@ export const newPage = (like?: DesignPage): DesignPage => ({
 });
 
 /** A copy of a page and everything on it, each thing with an id of its own. */
-export const copyOfPage = (page: DesignPage): DesignPage => ({
-  ...page,
-  id: newLayerId(),
-  layers: page.layers.map((l) => ({ ...l, id: newLayerId() })),
-});
+export const copyOfPage = (page: DesignPage): DesignPage => {
+  const groups = new Map<string, string>();
+  return {
+    ...page,
+    id: newLayerId(),
+    layers: page.layers.map((l) => {
+      if (!l.group) return { ...l, id: newLayerId() };
+      if (!groups.has(l.group)) groups.set(l.group, newLayerId());
+      return { ...l, id: newLayerId(), group: groups.get(l.group)! };
+    }),
+  };
+};
 
 /** The drawing with a page put in after the one named (at the end when none is). Unchanged when it's full. */
 export const withPage = (doc: DesignDoc, page: DesignPage, afterId?: string | null): DesignDoc => {

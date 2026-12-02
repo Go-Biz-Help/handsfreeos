@@ -22,6 +22,10 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   goes in the box and Undo brings the old words back; Write offers three from what was asked for.
  * - Ask HandsFreeOS opens the Assistant beside the editor, which moves over for it. A line the Assistant adds, once
  *   OK'd, shows on the page without a reload, and Undo takes it back off.
+ * - More to add: an icon found by its name, a QR code for a link (none without one), and a free photo from the search
+ *   (the worker's stand-in library), each saying who took it. The photo is cropped to a square and shown whole again,
+ *   and cut to a circle. Words get an effect. Ctrl+A picks everything, Group keeps it together and Ungroup takes it
+ *   apart. It all saves, and Search everything finds the design by the words on it.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -395,4 +399,147 @@ test('an owner has the AI write a heading’s words, and the Assistant beside th
   await editor.getByTestId('design-undo').click();
   await expect(layers).toHaveCount(1);
   await expect(layers.first()).toContainText('We fix leaks fast');
+});
+
+/** A photo for the stand-in library's addresses: the browser tests never reach the real one. */
+const STAND_IN_PHOTO =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200"><rect width="1600" height="1200" fill="#0ea5e9"/><circle cx="500" cy="400" r="260" fill="#ffffff"/></svg>';
+
+test('an owner adds an icon, a QR code and a free photo, crops it, groups things, and finds the design by its words', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const { email } = await signUpAndConfirm(page, 'design-more');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+  await page.route('https://images.unsplash.com/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      headers: { 'access-control-allow-origin': '*' },
+      body: STAND_IN_PHOTO,
+    }),
+  );
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-new-name').fill('Spring flyer');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const title = editor.getByTestId('design-props-title');
+
+  // Words, typed over, with an effect.
+  await editor.getByTestId('design-add-heading').click();
+  await editor.getByTestId('design-page').focus();
+  await page.keyboard.press('Enter');
+  await editor.getByTestId('design-typing').fill('Zinnia tune-up special');
+  await page.keyboard.press('Escape');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await layers.first().click();
+  await expect(title).toHaveText('Words');
+  await expect(editor.getByTestId('design-effect-none')).toHaveAttribute('aria-pressed', 'true');
+  await editor.getByTestId('design-effect-outline').click();
+  await expect(editor.getByTestId('design-effect-outline')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-effect-amount')).toBeVisible();
+
+  // An icon, found by its name.
+  await editor.getByTestId('design-rail-icons').click();
+  await editor.getByTestId('design-icon-search').fill('star');
+  await editor.getByTestId('design-add-icon-star').click();
+  await expect(title).toHaveText('Icon');
+  await editor.getByTestId('design-icon-search').fill('zzzz');
+  await expect(editor.getByTestId('design-panel-icons')).toContainText('No icon matches “zzzz”');
+
+  // A QR code needs a link; a bare address gets https so a phone opens it.
+  await editor.getByTestId('design-rail-qr').click();
+  await editor.getByTestId('design-add-qr').click();
+  await expect(editor.getByTestId('design-panel-qr').getByRole('alert')).toHaveText(
+    'Type or paste the link the code should open.',
+  );
+  await editor.getByTestId('design-qr-link').fill('bayouplumbing.example/book');
+  await editor.getByTestId('design-add-qr').click();
+  await expect(title).toHaveText('QR code');
+  await expect(editor.getByTestId('design-qr-link-now')).toHaveValue(
+    'https://bayouplumbing.example/book',
+  );
+
+  // A free photo, from the search: each says who took it, with a link that says where the visitor came from.
+  await editor.getByTestId('design-rail-pictures').click();
+  await editor.getByTestId('design-pictures-free').click();
+  await editor.getByTestId('design-photo-search').fill('kitchen');
+  await editor.getByTestId('design-photo-go').click();
+  const photos = editor.getByTestId('design-add-photo');
+  await expect(photos).toHaveCount(3);
+  const credit = editor.getByTestId('design-photos').getByTestId('design-photo-credit').first();
+  await expect(credit).toHaveText('Photo by Ana Lima on Unsplash');
+  await expect(credit.getByRole('link', { name: 'Ana Lima' })).toHaveAttribute(
+    'href',
+    'https://unsplash.com/@analima?utm_source=handsfreeos&utm_medium=referral',
+  );
+  await photos.first().click();
+  await expect(title).toHaveText('Photo');
+  await expect(editor.getByTestId('design-props').getByTestId('design-photo-credit')).toHaveText(
+    'Photo by Ana Lima on Unsplash',
+  );
+
+  // Cropped to a square, shown whole again, and cut to a circle.
+  await expect(editor.getByTestId('design-show-all')).toBeDisabled();
+  await editor.getByTestId('design-crop').click();
+  const crop = page.getByRole('dialog', { name: 'Crop the picture' });
+  await expect(crop.getByTestId('design-crop-box')).toBeVisible();
+  await crop.getByTestId('design-crop-shape-square').click();
+  await crop.getByTestId('design-crop-done').click();
+  await expect(crop).toHaveCount(0);
+  await expect(editor.getByTestId('design-show-all')).toBeEnabled();
+  await editor.getByTestId('design-show-all').click();
+  await expect(editor.getByTestId('design-show-all')).toBeDisabled();
+  await editor.getByTestId('design-undo').click();
+  await expect(editor.getByTestId('design-show-all')).toBeEnabled();
+  await editor.getByTestId('design-frame-oval').click();
+  await expect(editor.getByTestId('design-frame-oval')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-corners')).toHaveCount(0);
+
+  // Everything picked at once, grouped, and taken apart again.
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(layers).toHaveCount(4);
+  await editor.getByTestId('design-page').focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect(title).toHaveText('4 things picked');
+  await expect(editor.getByTestId('design-ungroup')).toBeDisabled();
+  await editor.getByTestId('design-group').click();
+  await expect(editor.getByTestId('design-group')).toBeDisabled();
+  await expect(editor.getByTestId('design-layers').getByLabel('In a group')).toHaveCount(4);
+  // From Layers a thing is picked on its own, and says it's part of a group.
+  await layers.first().click();
+  await expect(title).not.toHaveText('4 things picked');
+  await expect(editor.getByTestId('design-props')).toContainText('Part of a group');
+  await editor.getByTestId('design-ungroup').click();
+  await expect(editor.getByTestId('design-layers').getByLabel('In a group')).toHaveCount(0);
+  await editor.getByTestId('design-undo').click();
+  await expect(editor.getByTestId('design-layers').getByLabel('In a group')).toHaveCount(4);
+
+  // It all saves: after a reload everything is still there, the photo and the code among it.
+  await saved(page);
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(layers).toHaveCount(4);
+  await expect(layers.filter({ hasText: 'QR code' })).toHaveCount(1);
+  await expect(layers.filter({ hasText: 'Photo' })).toHaveCount(1);
+  await expect(layers.filter({ hasText: 'Star icon' })).toHaveCount(1);
+
+  // Search everything finds the design by the words on it.
+  await editor.getByTestId('design-back').click();
+  await expect(page.getByTestId('design-new')).toBeVisible();
+  const box = page.getByTestId('shell-search');
+  await expect(async () => {
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(box).toBeFocused({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+  await page.keyboard.type('zinnia');
+  const panel = page.getByTestId('search-panel');
+  await expect(panel).toContainText('Spring flyer');
+  await expect(panel).toContainText('Words on it');
 });
