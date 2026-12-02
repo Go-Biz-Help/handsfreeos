@@ -13,7 +13,8 @@
  * (`lockX`, `lockY`, `lockTurn`) and a shape that keeps its shape (`lockRatio`). Each is something a thing may carry
  * and an older drawing simply lacks, so the drawing's shape (`v`) is the same. Part 11 added the drawn shapes
  * (./shapes.ts): more values a shape's `shape` may hold, which no older drawing has. Part 13 added eight word
- * effects the same way: more values an effect's `kind` may hold.
+ * effects the same way: more values an effect's `kind` may hold. Part 13b added curved and wavy words (`curve`, or
+ * `wave` and `waves`, on a box of words: ./curve.ts), which an older drawing lacks too.
  */
 import { z } from 'zod';
 import { FORM_DEFAULT_FONT, FORM_FONTS, isFontName } from '../../look/fonts';
@@ -199,7 +200,7 @@ export const TextEffect = z.object({
 });
 export type TextEffect = z.infer<typeof TextEffect>;
 
-/** A box of words: as wide as it's set, and as tall as its words need. */
+/** A box of words: as wide as it's set, and as tall as its words need. Bent, as tall as its arc. */
 export const TextLayer = z.object({
   ...base,
   kind: z.literal('text'),
@@ -222,6 +223,18 @@ export const TextLayer = z.object({
   spacing: z.number().min(-0.2).max(1).default(0),
   /** Left out: plain words. */
   effect: TextEffect.optional(),
+  /**
+   * How far the words bend (./curve.ts): above 0 they arch, below 0 they dip, and at 1 or -1 a full line goes all
+   * the way round. Left out: straight. The box's `width` is then the width of the arc's frame on the page.
+   */
+  curve: z.number().min(-1).max(1).optional(),
+  /**
+   * How wavy the words are (./curve.ts): above 0 the first wave rises, below 0 it falls, and at 1 or -1 the waves
+   * are as high as they go. Left out: not wavy. Words that curve aren't wavy as well: `curve` wins.
+   */
+  wave: z.number().min(-1).max(1).optional(),
+  /** How many waves cross a wavy box, 1 to 8. Left out: two. */
+  waves: z.number().int().min(1).max(8).optional(),
 });
 export type TextLayer = z.infer<typeof TextLayer>;
 

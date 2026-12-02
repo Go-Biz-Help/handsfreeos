@@ -92,6 +92,11 @@ export const DesignGetOutput = DesignRow.extend({
    * than the API it reached, in the minutes of a deploy, doesn't change a size that the save would then drop.
    */
   pageSizes: z.literal(true),
+  /**
+   * The same for curved and wavy words (docs/designstudio.md, "Curved words"): this API keeps a box of words'
+   * `curve`, `wave` and `waves`.
+   */
+  curvedWords: z.literal(true),
 });
 export type DesignGetOutput = z.infer<typeof DesignGetOutput>;
 
@@ -597,6 +602,31 @@ export const DesignStep = z.object({
   align: z.enum(TEXT_ALIGNS).optional().describe('How the words line up inside their box.'),
   lineHeight: z.number().min(0.7).max(3).optional(),
   spacing: z.number().min(-0.2).max(1).optional().describe('Space between letters: 0 to 0.2.'),
+  curve: z
+    .number()
+    .min(-1)
+    .max(1)
+    .optional()
+    .describe(
+      'How far words bend round a circle: 0 is straight, 0.25 a gentle arch (a quarter of the way round), 0.5 half way round, 1 a full ring; below 0 they dip instead, their middle lowest. The box keeps its place and stays as wide as its words need. A short line reads best: a badge, a stamp, words round a logo. Curved words stop being wavy.',
+    ),
+  wave: z
+    .number()
+    .min(-1)
+    .max(1)
+    .optional()
+    .describe(
+      'How wavy words are: 0 is not at all, 0.5 gently, 1 as high as the waves go; below 0 the first wave falls instead of rising. Wavy words stop being curved, so say `wave` or `curve`, never both.',
+    ),
+  waves: z
+    .number()
+    .int()
+    .min(1)
+    .max(8)
+    .optional()
+    .describe(
+      'How many waves cross a wavy box of words: 1 to 8, two when it’s left out. More waves are lower ones. Said with `wave`, or for words that are wavy already.',
+    ),
   color: ColorSaid.optional().describe(
     'The color of words, of a shape, of a line, of an icon, or of a QR code’s squares: "brand", "white", "black", or hex like #1c7ed6.',
   ),

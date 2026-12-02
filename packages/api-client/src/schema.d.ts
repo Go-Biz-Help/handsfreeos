@@ -39856,6 +39856,8 @@ export interface operations {
                          * @enum {string}
                          */
                         crop?: "whole" | "square" | "tall" | "wide" | "story";
+                        /** @description How far words bend round a circle: 0 is straight, 0.25 a gentle arch (a quarter of the way round), 0.5 half way round, 1 a full ring; below 0 they dip instead, their middle lowest. The box keeps its place and stays as wide as its words need. A short line reads best: a badge, a stamp, words round a logo. Curved words stop being wavy. */
+                        curve?: number;
                         /**
                          * @description add_words, add_shape, add_picture, add_logo, add_icon, add_qr (a QR code for a link), add_photo (a free photo from design_search_photos): put a new thing on a page. change, copy, remove: one thing, by its thingId. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.
                          * @enum {string}
@@ -39965,6 +39967,10 @@ export interface operations {
                          */
                         to?: "earlier" | "later";
                         underline?: boolean;
+                        /** @description How wavy words are: 0 is not at all, 0.5 gently, 1 as high as the waves go; below 0 the first wave falls instead of rising. Wavy words stop being curved, so say `wave` or `curve`, never both. */
+                        wave?: number;
+                        /** @description How many waves cross a wavy box of words: 1 to 8, two when it’s left out. More waves are lower ones. Said with `wave`, or for words that are wavy already. */
+                        waves?: number;
                         width?: number;
                         /** @description Its left edge. */
                         x?: number;
@@ -40403,6 +40409,7 @@ export interface operations {
                                 color: string;
                                 /** @enum {string} */
                                 colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                curve?: number;
                                 effect?: {
                                     /** @default 0.5 */
                                     amount?: number;
@@ -40439,6 +40446,8 @@ export interface operations {
                                 text: string;
                                 /** @default false */
                                 underline?: boolean;
+                                wave?: number;
+                                waves?: number;
                                 /** @enum {number} */
                                 weight: 400 | 500 | 600 | 700;
                                 width: number;
@@ -40848,6 +40857,7 @@ export interface operations {
                                     color: string;
                                     /** @enum {string} */
                                     colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    curve?: number;
                                     effect?: {
                                         /** @default 0.5 */
                                         amount: number;
@@ -40884,6 +40894,8 @@ export interface operations {
                                     text: string;
                                     /** @default false */
                                     underline: boolean;
+                                    wave?: number;
+                                    waves?: number;
                                     /** @enum {number} */
                                     weight: 400 | 500 | 600 | 700;
                                     width: number;
@@ -88600,6 +88612,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         canRemove: boolean;
+                        /** @enum {boolean} */
+                        curvedWords: true;
                         doc: {
                             pages: {
                                 /**
@@ -88620,6 +88634,7 @@ export interface operations {
                                     color: string;
                                     /** @enum {string} */
                                     colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    curve?: number;
                                     effect?: {
                                         /** @default 0.5 */
                                         amount: number;
@@ -88656,6 +88671,8 @@ export interface operations {
                                     text: string;
                                     /** @default false */
                                     underline: boolean;
+                                    wave?: number;
+                                    waves?: number;
                                     /** @enum {number} */
                                     weight: 400 | 500 | 600 | 700;
                                     width: number;
@@ -89116,6 +89133,7 @@ export interface operations {
                                         color: string;
                                         /** @enum {string} */
                                         colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                        curve?: number;
                                         effect?: {
                                             /** @default 0.5 */
                                             amount: number;
@@ -89152,6 +89170,8 @@ export interface operations {
                                         text: string;
                                         /** @default false */
                                         underline: boolean;
+                                        wave?: number;
+                                        waves?: number;
                                         /** @enum {number} */
                                         weight: 400 | 500 | 600 | 700;
                                         width: number;
@@ -89365,6 +89385,7 @@ export interface operations {
                                     color: string;
                                     /** @enum {string} */
                                     colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    curve?: number;
                                     effect?: {
                                         /** @default 0.5 */
                                         amount: number;
@@ -89401,6 +89422,8 @@ export interface operations {
                                     text: string;
                                     /** @default false */
                                     underline: boolean;
+                                    wave?: number;
+                                    waves?: number;
                                     /** @enum {number} */
                                     weight: 400 | 500 | 600 | 700;
                                     width: number;

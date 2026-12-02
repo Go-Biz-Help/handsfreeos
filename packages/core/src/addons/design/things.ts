@@ -25,7 +25,8 @@ import {
   type TextLayer,
   type TextWeight,
 } from './doc';
-import { newPictureBox, type PageSize } from './layout';
+import { fitWideOf, isBent } from './curve';
+import { newPictureBox, widthInPlace, type PageSize } from './layout';
 import { DRAWN_SHAPE_KEYS, drawnShape } from './shapes';
 
 /** The color new words start in, and new shapes when the brand kit has no color. */
@@ -444,6 +445,19 @@ export const heldMove = (
  */
 export const fitWidthOf = (widestLine: number): number =>
   tidy(clamp(Math.ceil(widestLine) + 1, MIN_TEXT_WIDTH, 20_000));
+
+/**
+ * A box of words made to fit its words, as a change to it, with the words left where they are on the page. A bent
+ * box is made just wide enough for its widest line to go round or ride its waves, and keeps its middle.
+ */
+export function fitToWords(
+  l: TextLayer,
+  widestLine: number,
+): { x: number; y: number; width: number } {
+  return isBent(l)
+    ? widthInPlace(l, 'center', fitWidthOf(fitWideOf(widestLine, l)))
+    : widthInPlace(l, l.align, fitWidthOf(widestLine));
+}
 
 // ------------------------------------------------------------------------------------------------ a picture's crop
 

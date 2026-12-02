@@ -3,8 +3,8 @@
  * worker's own canvas. Each page comes out as a picture of the right size, in its own colors, with its words drawn; a
  * see-through PNG leaves the page's color out; a PDF has a page for each page, at its real size, and says where a
  * print shop cuts; and a picture that isn't the business's own is never read. So are an icon, a QR code a phone can
- * read, a cropped picture, one cut to a circle, words with an effect, and a free photo from the photo library's own
- * address and nowhere else. No database, and no network: fonts come from the files the worker ships.
+ * read, a cropped picture, one cut to a circle, words with an effect, curved and wavy words, and a free photo from the
+ * photo library's own address and nowhere else. No database, and no network: fonts come from the files the worker ships.
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -20,6 +20,7 @@ import {
   type TextEffect,
   type TextLayer,
 } from '@hfos/core/addons/design/doc';
+import { bendOf, bentTall, curvedTo, wavyTo } from '@hfos/core/addons/design/curve';
 import { designPdf, type PdfWriter } from '@hfos/core/addons/design/pdf';
 import { STOCK_PHOTO_WIDEST, stockPhotoSrc } from '@hfos/core/addons/design/photos';
 import { DRAWN_SHAPE_KEYS } from '@hfos/core/addons/design/shapes';
@@ -701,6 +702,177 @@ describe('words with an effect', () => {
       const drawn = await draw(newEffect(kind, '#ffffff'));
       expect((await sharp(drawn).metadata()).width, kind).toBe(1080);
     }
+  });
+});
+
+describe('curved and wavy words', () => {
+  const page = pageSizeOf(POST);
+  const WHITE = [255, 255, 255] as const;
+  /** White words on green, 800 wide in the middle of the page, their top at 400. */
+  const straight = (over: Partial<TextLayer> = {}): TextLayer => ({
+    ...newText(page, 'heading', { text: 'Spring special', font: 'Poppins', color: '#ffffff' }),
+    x: 140,
+    y: 400,
+    width: 800,
+    size: 90,
+    lineHeight: 1.2,
+    align: 'center',
+    ...over,
+  });
+  const draw = async (l: TextLayer) =>
+    (
+      await drawPages(
+        {
+          doc: withLayer(withBackground(blankDoc(), '#2f9e44'), l),
+          page,
+          scale: 1,
+          type: 'image/png',
+        },
+        deps(),
+      )
+    )[0]!.bytes;
+  const all = { left: 0, top: 0, width: 1080, height: 1080 };
+
+  /** How much of a part of a picture is one color, and how far down the page that ink sits on average. */
+  async function ink(
+    bytes: Buffer,
+    part: { left: number; top: number; width: number; height: number },
+    [r, g, b]: readonly [number, number, number] = WHITE,
+  ): Promise<{ n: number; y: number }> {
+    const { data, info } = await sharp(bytes)
+      .extract(part)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    let n = 0;
+    let down = 0;
+    for (let i = 0; i < data.length; i += info.channels)
+      if (
+        Math.abs(data[i]! - r) <= 6 &&
+        Math.abs(data[i + 1]! - g) <= 6 &&
+        Math.abs(data[i + 2]! - b) <= 6
+      ) {
+        n += 1;
+        down += Math.floor(i / info.channels / info.width);
+      }
+    return { n, y: n ? part.top + down / n : Number.NaN };
+  }
+  /** A strip of the page from top to bottom, this far across. */
+  const strip = (left: number, width: number) => ({
+    left: Math.round(left),
+    top: 0,
+    width: Math.round(width),
+    height: 1080,
+  });
+
+  it('bends words into an arch: every letter still there, the middle highest', async () => {
+    const plain = await ink(await draw(straight()), all);
+    const l = { ...straight(), ...curvedTo(straight(), 0.3) };
+    const arch = await draw(l);
+    const bent = await ink(arch, all);
+    // The letters are turned, not stretched: as much ink as before, near enough.
+    expect(bent.n).toBeGreaterThan(plain.n * 0.9);
+    expect(bent.n).toBeLessThan(plain.n * 1.1);
+    // The middle of the words sits higher than their ends, by a good part of a letter.
+    const middle = await ink(arch, strip(500, 80));
+    // The words are a little shorter than their arc: their ends are a little way in from the frame's.
+    const left = await ink(arch, strip(l.x + 80, 100));
+    const right = await ink(arch, strip(l.x + l.width - 180, 100));
+    expect(left.n).toBeGreaterThan(300);
+    expect(right.n).toBeGreaterThan(300);
+    expect(left.y - middle.y).toBeGreaterThan(40);
+    expect(right.y - middle.y).toBeGreaterThan(40);
+    // And inside the frame the box says it fills: nothing above its top, nothing below its bottom.
+    const tall = bentTall(bendOf(l.width, l)!, 90 * 1.2);
+    expect((await ink(arch, { left: 0, top: 0, width: 1080, height: 396 })).n).toBe(0);
+    expect(
+      (await ink(arch, { left: 0, top: Math.ceil(400 + tall + 12), width: 1080, height: 300 })).n,
+    ).toBe(0);
+  });
+
+  it('dips them the other way: the middle lowest', async () => {
+    const l = { ...straight(), ...curvedTo(straight(), -0.3) };
+    const dip = await draw(l);
+    const middle = await ink(dip, strip(500, 80));
+    const left = await ink(dip, strip(l.x + 80, 100));
+    expect(left.n).toBeGreaterThan(300);
+    expect(middle.y - left.y).toBeGreaterThan(40);
+  });
+
+  it('takes words all the way round a ring, and leaves its middle to the page', async () => {
+    const l = {
+      ...straight({ text: 'Bayou Plumbing · since 1998 · open late · ', size: 44 }),
+      x: 340,
+      y: 300,
+      width: 400,
+      curve: 1,
+    };
+    const ring = await draw(l);
+    // Ink in every quarter of the ring's frame, which is as tall as it is wide.
+    for (const [left, top] of [
+      [340, 300],
+      [540, 300],
+      [340, 500],
+      [540, 500],
+    ] as const)
+      expect(
+        (await ink(ring, { left, top, width: 200, height: 200 })).n,
+        `${left},${top}`,
+      ).toBeGreaterThan(400);
+    // None in its middle, and none outside it.
+    expect((await ink(ring, { left: 460, top: 420, width: 160, height: 160 })).n).toBe(0);
+    expect((await ink(ring, { left: 0, top: 0, width: 1080, height: 290 })).n).toBe(0);
+    expect((await ink(ring, { left: 0, top: 712, width: 1080, height: 368 })).n).toBe(0);
+  });
+
+  it('sets wavy words along their waves: rising first, or falling first', async () => {
+    const plain = await ink(await draw(straight()), all);
+    const up = { ...straight(), ...wavyTo(straight(), 1, 1) };
+    const wavy = await draw(up);
+    expect((await ink(wavy, all)).n).toBeGreaterThan(plain.n * 0.9);
+    // One wave across the box: its first half rides the crest, its second the trough.
+    const first = await ink(wavy, strip(up.x + up.width * 0.15, up.width * 0.2));
+    const second = await ink(wavy, strip(up.x + up.width * 0.65, up.width * 0.2));
+    expect(first.n).toBeGreaterThan(300);
+    expect(second.n).toBeGreaterThan(300);
+    expect(second.y - first.y).toBeGreaterThan(40);
+    const down = await draw({ ...straight(), ...wavyTo(straight(), -1, 1) });
+    const firstDown = await ink(down, strip(up.x + up.width * 0.15, up.width * 0.2));
+    const secondDown = await ink(down, strip(up.x + up.width * 0.65, up.width * 0.2));
+    expect(firstDown.y - secondDown.y).toBeGreaterThan(40);
+  });
+
+  it('keeps an effect and an underline on bent words, each going round with them', async () => {
+    const l = { ...straight(), ...curvedTo(straight(), 0.3) };
+    const plain = await ink(await draw(l), all);
+    const outlined = await draw({
+      ...l,
+      effect: { kind: 'outline', color: '#1c7ed6', amount: 0.5 },
+    });
+    expect((await ink(outlined, all, [28, 126, 214])).n).toBeGreaterThan(3000);
+    // The outline goes behind every letter: as much white as before, near enough.
+    expect((await ink(outlined, all)).n).toBeGreaterThan(plain.n * 0.9);
+    const lit = await draw({
+      ...{ ...straight(), ...wavyTo(straight(), 0.8, 2) },
+      effect: { kind: 'highlight', color: '#f2c200', amount: 0.5 },
+    });
+    expect((await ink(lit, all, [242, 194, 0])).n).toBeGreaterThan(20_000);
+    expect((await ink(lit, all)).n).toBeGreaterThan(plain.n * 0.9);
+    // An underline is more ink, under the middle of the arch and not straight across.
+    const under = await draw({ ...l, underline: true });
+    expect((await ink(under, all)).n).toBeGreaterThan(plain.n + 1500);
+    const middle = await ink(under, strip(520, 40));
+    const side = await ink(under, strip(l.x + 110, 40));
+    expect(side.y - middle.y).toBeGreaterThan(30);
+  });
+
+  it('fades see-through bent words as one thing: letters never show through each other', async () => {
+    const l = { ...straight({ spacing: -0.08 }), ...curvedTo(straight({ spacing: -0.08 }), 0.4) };
+    const solid = await ink(await draw(l), all);
+    // What white letters half see-through come out as on this page: one shade, never a lighter one where two meet.
+    const faint = await draw({ ...l, opacity: 0.5 });
+    expect((await ink(faint, all, [151, 207, 162])).n).toBeGreaterThan(solid.n * 0.9);
+    expect((await ink(faint, all, [203, 231, 209])).n).toBe(0);
   });
 });
 

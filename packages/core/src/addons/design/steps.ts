@@ -9,6 +9,7 @@
  * how tall words come out comes from the ready-made templates' own (./starters/sketch.ts).
  */
 import { brandColorOf, brandFontOf, brandHeadingFontOf, wordsStart, type BrandKit } from './brand';
+import { bendOf, bentTall, curvedTo, curveOf, waveOf, wavesOf, wavyTo, wrapAt } from './curve';
 import {
   DESIGN_FONTS,
   DESIGN_LIMITS,
@@ -37,6 +38,7 @@ import {
   cropInShape,
   cropped,
   cropShapeRatio,
+  MIN_TEXT_WIDTH,
   newEffect,
   newIcon,
   newImage,
@@ -153,15 +155,17 @@ function iconOf(said: string, refuse: (why: string) => never): string {
   );
 }
 
-/** About how tall a box of words comes out, in the page's units. */
+/** About how tall a box of words comes out, in the page's units: a bent one as tall as its arc's frame. */
 export function wordsTall(l: Extract<DesignLayer, { kind: 'text' }>): number {
-  const lines = wordsLines(l.text || ' ', l.width, {
+  const bend = bendOf(l.width, l);
+  const lines = wordsLines(l.text || ' ', bend ? wrapAt(bend) : l.width, {
     size: l.size,
     font: l.font,
     weight: l.weight,
     spacing: l.spacing,
   });
-  return tidy(lines * l.size * l.lineHeight);
+  const tall = lines * l.size * l.lineHeight;
+  return tidy(bend ? bentTall(bend, tall) : tall);
 }
 
 const tallOf = (l: DesignLayer): number => (l.kind === 'text' ? wordsTall(l) : l.height);
@@ -366,6 +370,33 @@ function patchFor(
       }
     }
     parts.push(W.parts.size);
+  }
+  if (s.curve !== undefined && (s.wave !== undefined || s.waves !== undefined))
+    refuse(W.curveOrWave);
+  if (s.curve !== undefined) {
+    if (l.kind !== 'text') not('words to curve');
+    const now = { ...l, ...patch } as Extract<DesignLayer, { kind: 'text' }>;
+    // Bent as the editor's slider bends it: its lines keep their room and it keeps its place. A width said in the
+    // same step is the bent box's own, so it stands.
+    const bent = curvedTo(now, s.curve, MIN_TEXT_WIDTH);
+    Object.assign(
+      patch,
+      s.width === undefined ? bent : { curve: bent.curve, wave: bent.wave, waves: bent.waves },
+    );
+    parts.push(W.parts.curve);
+  }
+  if (s.wave !== undefined || s.waves !== undefined) {
+    if (l.kind !== 'text') not('words to make wavy');
+    const now = { ...l, ...patch } as Extract<DesignLayer, { kind: 'text' }>;
+    // How many waves, said alone, is for words that are wavy already.
+    const wave = s.wave ?? waveOf(now.wave);
+    if (!wave && s.wave === undefined) refuse(W.notWavy);
+    const bent = wavyTo(now, wave, s.waves, MIN_TEXT_WIDTH);
+    Object.assign(
+      patch,
+      s.width === undefined ? bent : { curve: bent.curve, wave: bent.wave, waves: bent.waves },
+    );
+    parts.push(W.parts.wave);
   }
   if (s.rotation !== undefined) {
     // Turned about its middle, as the editor's handle and its Angle box turn it, so it stays where it is on the
@@ -803,6 +834,11 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
           align: l.align,
           color: l.color,
           ...(l.effect ? { effect: l.effect.kind } : {}),
+          ...(curveOf(l.curve)
+            ? { curve: curveOf(l.curve) }
+            : waveOf(l.wave)
+              ? { wave: waveOf(l.wave), waves: wavesOf(l.waves) }
+              : {}),
           ...(l.colorFrom || l.fontFrom ? { followsBrand: true as const } : {}),
           ...rest,
         };

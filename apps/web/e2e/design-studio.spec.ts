@@ -59,6 +59,9 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   words on the page in its font, color and effect, already picked. Every effect is on a tile showing it on the
  *   picked words; one that is in the words' own color (Neon, Hollow) has no color of its own to set, and the rest
  *   do. No effect takes it off. A second look lands under the first, and it's all kept after a reload.
+ * - Curved and wavy words: Curve bends a heading into an arch, a full ring and a dip, its box keeping its middle.
+ *   Wavy takes the curve off and offers how many waves; both are kept after a reload. Curving again takes the waves
+ *   off, and Straighten gives back the box the words started in.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -1292,4 +1295,93 @@ test('an owner starts words from a ready-made look, and tries the other effects 
   await expect(title).toHaveText('Words');
   await expect(editor.getByTestId('design-effect-split')).toHaveAttribute('aria-pressed', 'true');
   await expect(editor.getByTestId('design-effect-color-hex')).toBeVisible();
+});
+
+test('an owner curves a heading into an arch and a full ring, makes it wavy, and straightens it', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-curve');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-new-name').fill('Round logo');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+
+  // A heading, its box made as wide as its words.
+  await editor.getByTestId('design-add-heading').click();
+  await expect(editor.getByTestId('design-props-title')).toHaveText('Words');
+  await editor.getByTestId('design-fit-words').click();
+  const width = editor.getByTestId('design-width');
+  const wide = async () => Number(await width.inputValue());
+  const middle = async () =>
+    Number(await editor.getByTestId('design-x').inputValue()) + (await wide()) / 2;
+  const straight = await wide();
+  const middleWas = await middle();
+
+  // Straight words: both sliders in the middle, no count of waves, and nothing to straighten.
+  const curve = editor.getByTestId('design-curve');
+  const wave = editor.getByTestId('design-wave');
+  const waves = editor.getByTestId('design-waves');
+  const straighten = editor.getByTestId('design-curve-straight');
+  await expect(curve).toHaveValue('0');
+  await expect(wave).toHaveValue('0');
+  await expect(waves).toHaveCount(0);
+  await expect(straighten).toHaveCount(0);
+
+  // An arch. The box is the arc's frame now, and it keeps its middle on the page.
+  await curve.fill('25');
+  await expect(editor.getByText('Arches 25%', { exact: true })).toBeVisible();
+  await expect(straighten).toBeVisible();
+  await expect.poll(wide).not.toBe(straight);
+  expect(Math.abs((await middle()) - middleWas)).toBeLessThan(1.5);
+
+  // All the way round: a ring, far narrower than the words are long.
+  await curve.fill('100');
+  await expect(editor.getByText('A full ring', { exact: true })).toBeVisible();
+  await expect.poll(wide).toBeLessThan(straight * 0.75);
+  expect(Math.abs((await middle()) - middleWas)).toBeLessThan(1.5);
+
+  // The other way: a dip.
+  await curve.fill('-30');
+  await expect(editor.getByText('Dips 30%', { exact: true })).toBeVisible();
+
+  // Wavy words aren't curved as well: the curve comes off, and there's how many waves to choose.
+  await wave.fill('60');
+  await expect(editor.getByText('Wavy 60%', { exact: true })).toBeVisible();
+  await expect(curve).toHaveValue('0');
+  await expect(waves).toHaveValue('2');
+  await waves.fill('3');
+  await expect(editor.getByText('3 waves', { exact: true })).toBeVisible();
+  await wave.fill('-60');
+  await expect(editor.getByText('Wavy 60%, down first', { exact: true })).toBeVisible();
+  await expect(waves).toHaveValue('3');
+  await saved(page);
+
+  // It's kept: after a reload the words are as wavy as they were left.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  await editor.getByTestId('design-layer').first().click();
+  await expect(wave).toHaveValue('-60');
+  await expect(waves).toHaveValue('3');
+  await expect(curve).toHaveValue('0');
+
+  // Curving them takes the waves off again.
+  await curve.fill('40');
+  await expect(editor.getByText('Arches 40%', { exact: true })).toBeVisible();
+  await expect(wave).toHaveValue('0');
+  await expect(waves).toHaveCount(0);
+
+  // Straighten gives back the box the words started in, where it was.
+  await straighten.click();
+  await expect(curve).toHaveValue('0');
+  await expect(straighten).toHaveCount(0);
+  await expect.poll(async () => Math.abs((await wide()) - straight)).toBeLessThan(1.5);
+  expect(Math.abs((await middle()) - middleWas)).toBeLessThan(1.5);
+  await saved(page);
 });

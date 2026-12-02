@@ -3710,6 +3710,24 @@
                   "minimum": -0.2,
                   "maximum": 1
                 },
+                "curve": {
+                  "description": "How far words bend round a circle: 0 is straight, 0.25 a gentle arch (a quarter of the way round), 0.5 half way round, 1 a full ring; below 0 they dip instead, their middle lowest. The box keeps its place and stays as wide as its words need. A short line reads best: a badge, a stamp, words round a logo. Curved words stop being wavy.",
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "wave": {
+                  "description": "How wavy words are: 0 is not at all, 0.5 gently, 1 as high as the waves go; below 0 the first wave falls instead of rising. Wavy words stop being curved, so say `wave` or `curve`, never both.",
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "waves": {
+                  "description": "How many waves cross a wavy box of words: 1 to 8, two when it’s left out. More waves are lower ones. Said with `wave`, or for words that are wavy already.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 8
+                },
                 "color": {
                   "description": "The color of words, of a shape, of a line, of an icon, or of a QR code’s squares: \"brand\", \"white\", \"black\", or hex like #1c7ed6.",
                   "type": "string",

@@ -31,6 +31,7 @@ import {
 import type { ItemAlign } from '../../forms/questions';
 import type { PictureRef } from '../../look/pictures';
 import { blanksIn, fillWords, wordsForEmail } from './blanks';
+import { isBent } from './curve';
 import { wordsIn, type DesignDoc, type DesignLayer } from './doc';
 import type { Box, PageSize } from './layout';
 
@@ -249,8 +250,14 @@ export function emailFromDesign(input: {
     const place = placeOf(box, area);
     if (group.length === 1) {
       const l = group[0]!.layer;
-      // Words with an effect are kept as a picture: an email's own words can't have one.
-      if (l.kind === 'text' && !turned(l) && !l.effect && l.text.length <= EMAIL_BLOCK_WORDS_MAX) {
+      // Words with an effect, or bent, are kept as a picture: an email's own words can't be either.
+      if (
+        l.kind === 'text' &&
+        !turned(l) &&
+        !l.effect &&
+        !isBent(l) &&
+        l.text.length <= EMAIL_BLOCK_WORDS_MAX
+      ) {
         // Words as wide as most of their space keep their own lining up; a narrow box goes by where it sits.
         const align = group[0]!.box.width >= area.width * 0.6 ? l.align : place;
         return {
@@ -301,6 +308,7 @@ export function emailFromDesign(input: {
         text.kind === 'text' &&
         !turned(text) &&
         !text.effect &&
+        !isBent(text) &&
         buttonWords(wordsForEmail(text.text)) &&
         inside(b!.box, a!.box)
       ) {

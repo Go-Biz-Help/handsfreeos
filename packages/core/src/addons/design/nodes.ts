@@ -12,10 +12,23 @@
  * ./shapes.ts) are drawn by hand here, with the engine's pen (`Pen`): each is one of the engine's five shapes given
  * its own drawing, so the worker still loads only those five. Words drawn more than once (a solid shadow, depth,
  * a trail, a color split, a shifted fill) are the engine's own drawing of them, asked for once for each copy
- * (`drawWords`).
+ * (`drawWords`). Curved and wavy words (./curve.ts) are the engine's own drawing too: it draws them a letter at a
+ * time, and each letter is moved onto the arc or the wave and turned as it goes (`bendLetters`).
  */
 import type { DesignLayer, DesignPage, DesignPicture, PictureCrop, TextLayer } from './doc';
 import { mixColors } from '../../look/colour';
+import {
+  bendMiddle,
+  bendOf,
+  bentArc,
+  bentSpot,
+  bentTall,
+  isBent,
+  lineRadius,
+  wrapAt,
+  type Bend,
+  type BentWords,
+} from './curve';
 import { ICON_GRID, ICON_LINE, iconStrokes } from './icons';
 import { turnedBox, type Box, type PageSize } from './layout';
 import { drawnShape } from './shapes';
@@ -118,6 +131,8 @@ interface Pen {
   save(): void;
   restore(): void;
   translate(x: number, y: number): void;
+  rotate(angle: number): void;
+  arc(x: number, y: number, radius: number, from: number, to: number, back?: boolean): void;
   /** How see-through the pen is drawing now. */
   readonly globalAlpha?: number;
   /** What it draws on: how many of its pixels make one of the page's. */
@@ -235,28 +250,218 @@ const drawOval: Draw = (pen, shape) => {
   else pen.drawImage(image, 0, 0, width, height);
 };
 
+/** A line of words as the engine laid it out. */
+interface DrawnLine {
+  readonly width: number;
+}
+/** A box of words, as far as this file reads the engine's own: its lines, and its own drawing of them. */
+type DrawnWords = DrawnNode & {
+  readonly textArr?: readonly DrawnLine[];
+  _sceneFunc?(pen: Pen): void;
+  _fillFunc?(pen: Pen): void;
+  _strokeFunc?(pen: Pen): void;
+  measureSize?(text: string): {
+    readonly fontBoundingBoxAscent?: number;
+    readonly fontBoundingBoxDescent?: number;
+  };
+};
+
+/** Where a line starts in the room its box gives it, lined up as the box says. */
+const lineStart = (shape: DrawnNode, room: number, wide: number): number => {
+  const align = String(shape.getAttr('align') ?? 'left');
+  return align === 'right' ? room - wide : align === 'center' ? (room - wide) / 2 : 0;
+};
+
+// ------------------------------------------------------------------------------------------------ curved words
+
+/** Bent words as they're drawn now: their arc or their waves, their lines, and how tall they'd be straight. */
+interface BentNow {
+  readonly bend: Bend;
+  readonly lines: readonly DrawnLine[];
+  readonly count: number;
+  readonly tall: number;
+}
+
+/** What a box of words' bend is worked out from, as it stands on its shape. */
+const wordsOn = (node: DrawnNode): BentWords => ({
+  size: num(node, 'fontSize'),
+  lineHeight: num(node, 'lineHeight'),
+  curve: num(node, 'curve'),
+  wave: num(node, 'wave'),
+  waves: num(node, 'waves') || undefined,
+});
+
+/**
+ * Where a bent line's words start along its room, and how far they're drawn together. A line may be a little longer
+ * than its room before it wraps (`wrapAt`); one that is, is drawn together to fit, so words never run past the ends
+ * of their arc or their waves.
+ */
+function lineFit(shape: DrawnNode, bend: Bend, wide: number): { start: number; squeeze: number } {
+  const squeeze = wide > bend.room ? bend.room / wide : 1;
+  return { start: lineStart(shape, bend.room, wide * squeeze), squeeze };
+}
+
+/** A box of words' bend as it stands on its shape; null for straight words, and for anything else. */
+function bentNow(node: DrawnNode): BentNow | null {
+  if (!node.getAttr('curve') && !node.getAttr('wave')) return null;
+  const bend = bendOf(num(node, 'frameWide'), wordsOn(node));
+  if (!bend) return null;
+  const lines = (node as DrawnWords).textArr ?? [];
+  const count = Math.max(1, lines.length);
+  return { bend, lines, count, tall: count * bend.lineTall };
+}
+
+/** What the engine says of a letter it's about to draw: where on its straight line, and with which pen. */
+interface DrawnLetter {
+  readonly x: number;
+  readonly width: number;
+  readonly lineIndex: number;
+  readonly context: Pen;
+}
+
+/**
+ * Moves the pen so the letter the engine is about to draw lands on the arc or the wave, standing on it. The engine asks before
+ * each letter and puts the pen back after it, so the letter is its own drawing: its font, its fill and edge, its
+ * spacing. Only where it lands changes.
+ */
+const bendLetters =
+  (node: DrawnNode) =>
+  (letter: DrawnLetter): void => {
+    const now = bentNow(node);
+    if (!now) return;
+    const wide = now.lines[letter.lineIndex]?.width ?? 0;
+    const fit = lineFit(node, now.bend, wide);
+    const drawn = letter.x + letter.width / 2;
+    // The engine lined the words up in the room it was told of; here they're lined up along their arc's.
+    const along = fit.start + (drawn - lineStart(node, node.width(), wide)) * fit.squeeze;
+    const spot = bentSpot(now.bend, now.tall, letter.lineIndex, now.count, along);
+    letter.context.translate(spot.x, spot.y);
+    letter.context.rotate(spot.turn);
+    // The engine draws from the letter's place on the straight line: the middle of that line is now on the arc.
+    letter.context.translate(-drawn, -(letter.lineIndex + 0.5) * now.bend.lineTall);
+  };
+
+/** The box bent words fill, for the engine: the frame of their arc or their waves, from the shape's own corner. */
+const bentFrame = (node: DrawnNode): { x: number; y: number; width: number; height: number } => {
+  const now = bentNow(node);
+  return now
+    ? { x: 0, y: 0, width: now.bend.wide, height: bentTall(now.bend, now.tall) }
+    : { x: 0, y: 0, width: node.width(), height: node.height() };
+};
+
+/**
+ * Curved words are picked on their arc, not anywhere in its frame: a ring of words round a logo lets a click through
+ * to the logo. Wavy words are picked anywhere in their frame.
+ */
+const hitBent: Draw = (pen, shape) => {
+  const now = bentNow(shape);
+  if (!now) return hitBox(pen, shape);
+  if (now.bend.kind === 'waves') {
+    pen.beginPath();
+    pen.rect(0, 0, now.bend.wide, bentTall(now.bend, now.tall));
+    pen.closePath();
+    return pen.fillStrokeShape(shape);
+  }
+  const middle = bendMiddle(now.bend, now.tall);
+  const inner = Math.max(0, now.bend.outer - now.tall);
+  const top = now.bend.up ? -Math.PI / 2 : Math.PI / 2;
+  const half = now.bend.sweep / 2;
+  pen.beginPath();
+  pen.arc(middle.x, middle.y, now.bend.outer, top - half, top + half, false);
+  if (inner > 0) pen.arc(middle.x, middle.y, inner, top + half, top - half, true);
+  else pen.lineTo(middle.x, middle.y);
+  pen.closePath();
+  pen.fillStrokeShape(shape);
+};
+
+/**
+ * A stroke along every bent line: as far along as its words go and `reach` more each end, `down` from its middle.
+ * Round an arc it's one arc; along waves, short straight pieces too many to see.
+ */
+function strokeLines(
+  pen: Pen,
+  shape: DrawnNode,
+  now: BentNow,
+  ink: string,
+  thick: number,
+  reach: number,
+  down: number,
+): void {
+  const { bend } = now;
+  pen.setAttr('strokeStyle', ink);
+  pen.setAttr('lineWidth', thick);
+  pen.setAttr('lineCap', 'butt');
+  pen.setAttr('lineJoin', 'round');
+  now.lines.forEach((l, i) => {
+    if (l.width <= 0) return;
+    const fit = lineFit(shape, bend, l.width);
+    const from = fit.start - reach;
+    const to = fit.start + l.width * fit.squeeze + reach;
+    if (bend.kind === 'waves') {
+      const pieces = Math.max(2, Math.ceil((to - from) / Math.max(1, bend.lineTall / 16)));
+      pen.beginPath();
+      for (let p = 0; p <= pieces; p++) {
+        const along = from + ((to - from) * p) / pieces;
+        const spot = bentSpot(bend, now.tall, i, now.count, along, down);
+        if (p) pen.lineTo(spot.x, spot.y);
+        else pen.moveTo(spot.x, spot.y);
+      }
+      pen.stroke();
+      return;
+    }
+    const middle = bendMiddle(bend, now.tall);
+    const arc = bentArc(bend, i, now.count, from, to);
+    const radius = lineRadius(bend, i, now.count) + (bend.up ? -down : down);
+    if (radius <= 0) return;
+    pen.beginPath();
+    pen.arc(middle.x, middle.y, radius, arc.start, arc.end, arc.back);
+    pen.stroke();
+  });
+}
+
+/**
+ * Bent words' underline: the engine's would be straight, so it's switched off for them and drawn here, where the
+ * engine puts a straight one (a quarter of the size under where the letters stand, a fifteenth of it thick).
+ */
+function underlineBent(pen: Pen, shape: DrawnWords, now: BentNow, ink: string): void {
+  const size = num(shape, 'fontSize');
+  const letter = shape.measureSize?.('M');
+  const stands =
+    ((letter?.fontBoundingBoxAscent ?? size * 0.91) -
+      (letter?.fontBoundingBoxDescent ?? size * 0.21)) /
+    2;
+  strokeLines(pen, shape, now, ink, size / 15, 0, stands + Math.round(size / 4));
+}
+
 /**
  * Highlighted words: a band of color behind each line, as wide as the line's words and a little more, then the words
  * as the engine draws them. Reads the engine's own lines (`textArr`); without them, one band behind the whole box.
+ * Bent, each band goes round with its line.
  */
 const drawHighlight: Draw = (pen, shape) => {
-  const own = shape as DrawnNode & {
-    readonly textArr?: readonly { readonly width: number }[];
-    _sceneFunc?(pen: Pen): void;
-  };
+  const own = shape as DrawnWords;
   const size = num(shape, 'fontSize');
   const line = num(shape, 'lineHeight') * size;
   const width = shape.width();
   const reach = num(shape, 'bandReach');
-  const align = String(shape.getAttr('align') ?? 'left');
-  pen.setAttr('fillStyle', String(shape.getAttr('band') ?? '#ffff00'));
+  const band = String(shape.getAttr('band') ?? '#ffff00');
+  const now = bentNow(shape);
+  if (now) {
+    strokeLines(pen, shape, now, band, line + 1, reach, 0);
+    return drawWords(pen, shape, [{ fill: String(shape.getAttr('ink') ?? '#000000') }]);
+  }
+  pen.setAttr('fillStyle', band);
   const lines = own.textArr ?? [];
   if (!lines.length) pen.fillRect(-reach, 0, width + 2 * reach, shape.height());
   lines.forEach((l, i) => {
     if (l.width <= 0) return;
-    const x = align === 'right' ? width - l.width : align === 'center' ? (width - l.width) / 2 : 0;
     // A hair taller than the line, so two lines' bands meet.
-    pen.fillRect(x - reach, i * line - 0.5, l.width + 2 * reach, line + 1);
+    pen.fillRect(
+      lineStart(shape, width, l.width) - reach,
+      i * line - 0.5,
+      l.width + 2 * reach,
+      line + 1,
+    );
   });
   own._sceneFunc?.(pen);
 };
@@ -280,15 +485,14 @@ interface WordsPass {
  *
  * The engine draws words by setting each line down and asking the pen to fill and outline it (`fillStrokeShape`),
  * and its underline in whatever the pen says words are drawn in (`_applyDecorationStyle`). So each pass hands it a
- * pen that answers those two its own way, and is the same pen in everything else.
+ * pen that answers those two its own way, and is the same pen in everything else. Bent words' underline is drawn
+ * here, in each pass's ink (`underlineBent`).
  */
 function drawWords(pen: Pen, shape: DrawnNode, passes: readonly WordsPass[]): void {
-  const own = shape as DrawnNode & {
-    _sceneFunc?(pen: Pen): void;
-    _fillFunc?(pen: Pen): void;
-    _strokeFunc?(pen: Pen): void;
-  };
+  const own = shape as DrawnWords;
   const shows = pen.globalAlpha ?? 1;
+  const now = bentNow(shape);
+  const under = now && shape.getAttr('under') ? now : null;
   for (const pass of passes) {
     const inked = Object.create(pen, {
       fillStrokeShape: {
@@ -314,6 +518,7 @@ function drawWords(pen: Pen, shape: DrawnNode, passes: readonly WordsPass[]): vo
     pen.save();
     if (pass.dx || pass.dy) pen.translate(pass.dx ?? 0, pass.dy ?? 0);
     if (pass.alpha !== undefined) pen.setAttr('globalAlpha', shows * pass.alpha);
+    if (under) underlineBent(pen, own, under, pass.fill ?? pass.edge ?? '#000000');
     own._sceneFunc?.(inked);
     pen.restore();
   }
@@ -376,6 +581,20 @@ const drawEffect: Draw = (pen, shape) => {
   drawWords(pen, shape, [words]);
 };
 
+/**
+ * Bent words with an edge, a fill, or both (`edgeInk`, `fillInk`): every letter's edge, then every letter's fill,
+ * or the other way round (`edgeFirst`). The engine draws bent words a letter at a time, and left to itself it would
+ * finish each letter before the next: a thick edge would then cover the letter before it.
+ */
+const drawPlain: Draw = (pen, shape) => {
+  const edgeInk = shape.getAttr('edgeInk') as string | undefined;
+  const fillInk = shape.getAttr('fillInk') as string | undefined;
+  const wide = num(shape, 'edgeWide');
+  const edge: WordsPass[] = edgeInk && wide > 0 ? [{ edge: edgeInk, edgeWidth: wide }] : [];
+  const fill: WordsPass[] = fillInk ? [{ fill: fillInk }] : [];
+  drawWords(pen, shape, shape.getAttr('edgeFirst') ? [...edge, ...fill] : [...fill, ...edge]);
+};
+
 /** The part of a picture that shows, in the picture's own pixels as it came: every part of it when it isn't cropped. */
 function cropAttrs(crop: PictureCrop | null | undefined, image: unknown): Record<string, unknown> {
   const none = { cropX: undefined, cropY: undefined, cropWidth: undefined, cropHeight: undefined };
@@ -401,6 +620,34 @@ const HAIR = 0.001;
  * an effect looks the same on a business card and a banner.
  */
 function effectAttrs(l: TextLayer): Record<string, unknown> {
+  const straight = straightEffectAttrs(l);
+  if (!isBent(l)) return straight;
+  /**
+   * Bent words are drawn a letter at a time, so they're always drawn in passes (`drawWords`): each pass is every
+   * letter, inked one way. They carry the edge too thin to see (see `again`), so a shadow or a glow is the whole
+   * word's and never falls on the letter before, and see-through words fade as one.
+   */
+  const passes = {
+    ink: l.color,
+    stroke: l.color,
+    strokeWidth: HAIR,
+    fillAfterStrokeEnabled: false,
+  };
+  if (straight['sceneFunc']) return { ...straight, ...passes };
+  return {
+    ...straight,
+    ...passes,
+    sceneFunc: drawPlain,
+    edgeInk: straight['stroke'],
+    edgeWide: straight['strokeWidth'],
+    edgeFirst: straight['fillAfterStrokeEnabled'] === true,
+    // Hollow letters have no fill to draw: theirs is see-through, kept only so they're still picked.
+    fillInk: l.effect?.kind === 'hollow' ? undefined : straight['fill'],
+  };
+}
+
+/** What an effect puts on straight words, and on bent ones before their passes are worked out (`effectAttrs`). */
+function straightEffectAttrs(l: TextLayer): Record<string, unknown> {
   const fx = l.effect;
   const much = fx?.amount ?? 0.5;
   const off = {
@@ -423,6 +670,10 @@ function effectAttrs(l: TextLayer): Record<string, unknown> {
     fxReach: 0,
     fxEdge: 0,
     ink: undefined,
+    edgeInk: undefined,
+    edgeWide: 0,
+    edgeFirst: false,
+    fillInk: undefined,
   };
   if (!fx) return off;
   /**
@@ -571,17 +822,33 @@ export function dressNode(
     scaleY: 1,
   });
   if (l.kind === 'text') {
+    const bend = bendOf(l.width, l);
+    // Before the words are laid out: the engine measures a line the way it will draw it, and bent words are drawn a
+    // letter at a time.
     node.setAttrs({
-      width: l.width,
+      charRenderFunc: bend ? (node.getAttr('charRenderFunc') ?? bendLetters(node)) : undefined,
+    });
+    node.setAttrs({
+      // Bent, the engine's own width is where a line wraps on its arc or its waves; the box's is kept beside it
+      // (`frameWide`).
+      width: bend ? wrapAt(bend) : l.width,
       text: l.text,
       fontFamily: l.font,
       fontSize: l.size,
       fontStyle: `${l.italic ? 'italic ' : ''}${l.weight}`,
-      textDecoration: l.underline ? 'underline' : '',
+      // The engine's underline is straight: bent words' is drawn with them (`underlineBent`).
+      textDecoration: l.underline && !bend ? 'underline' : '',
       align: l.align,
       lineHeight: l.lineHeight,
       letterSpacing: l.spacing * l.size,
       ...effectAttrs(l),
+      curve: bend?.kind === 'arc' ? l.curve : undefined,
+      wave: bend?.kind === 'waves' ? l.wave : undefined,
+      waves: bend?.kind === 'waves' ? bend.count : undefined,
+      frameWide: bend ? l.width : undefined,
+      under: bend ? l.underline : undefined,
+      selfRectFunc: bend ? bentFrame : undefined,
+      hitFunc: bend ? hitBent : undefined,
     });
     return;
   }
@@ -665,12 +932,26 @@ export function dressNode(
   });
 }
 
+/** How wide a box of words is on the page, as its drawing keeps it: a bent one's frame, not the room its lines have. */
+export const wordsWide = (node: DrawnNode): number => bentNow(node)?.bend.wide ?? node.width();
+
+/** How tall a box of words came out on the page: a bent one's frame. */
+export const wordsTallOf = (node: DrawnNode): number => bentFrame(node).height;
+
+/** Makes a box of words this wide on the page, as a handle is dragged: a bent one's arc or waves go with it. */
+export function setWordsWide(node: DrawnNode, wide: number): void {
+  const bend = bentNow(node) ? bendOf(wide, wordsOn(node)) : null;
+  node.setAttrs(bend ? { frameWide: wide, width: wrapAt(bend) } : { width: wide });
+}
+
 /** The straight box a drawn thing fills on the page, turned as it is: a box of words as tall as its words came out. */
 export function nodeBox(node: DrawnNode): Box {
-  const line = node.getClassName() === 'Line';
+  const kind = node.getClassName();
+  const line = kind === 'Line';
+  const words = kind === 'Text';
   const reach = line ? Number((node.getAttr('points') as number[] | undefined)?.[2] ?? 0) : 0;
-  const width = line ? reach * node.scaleX() : node.width() * node.scaleX();
-  const height = line ? 0 : node.height() * node.scaleY();
+  const width = (line ? reach : words ? wordsWide(node) : node.width()) * node.scaleX();
+  const height = line ? 0 : (words ? wordsTallOf(node) : node.height()) * node.scaleY();
   return turnedBox(node.x(), node.y(), width, height, node.rotation());
 }
 

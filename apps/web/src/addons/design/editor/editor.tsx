@@ -44,7 +44,6 @@ import {
   alignOnPage,
   turnedAbout,
   turnedAboutMiddle,
-  widthInPlace,
   zoomStep,
   type Box,
   type PageAlign,
@@ -69,7 +68,7 @@ import {
   copyOfPage,
   cropped,
   DESIGN_BLUE,
-  fitWidthOf,
+  fitToWords,
   heldMove,
   newIcon,
   newImage,
@@ -957,10 +956,8 @@ export default function DesignEditor({
         const fits = pickedAll.flatMap((l) => {
           if (l.kind !== 'text' || l.locked) return [];
           const widest = stage.current?.wordsWidthOf(l.id);
-          const width = widest ? fitWidthOf(widest) : l.width;
-          return Math.abs(width - l.width) < 0.5
-            ? []
-            : [[l.id, widthInPlace(l, l.align, width)] as const];
+          const fit = widest ? fitToWords(l, widest) : null;
+          return !fit || Math.abs(fit.width - l.width) < 0.5 ? [] : [[l.id, fit] as const];
         });
         if (fits.length) change((d) => withLayersChanged(d, Object.fromEntries(fits)));
         return;
@@ -968,11 +965,10 @@ export default function DesignEditor({
       if (picked?.kind !== 'text') return;
       const widest = stage.current?.wordsWidthOf(picked.id);
       if (!widest) return;
-      const width = fitWidthOf(widest);
-      if (Math.abs(width - picked.width) < 0.5) return;
+      if (Math.abs(fitToWords(picked, widest).width - picked.width) < 0.5) return;
       change((d) => {
         const l = thingIn(d, picked.id);
-        return l?.kind === 'text' ? withLayerChanged(d, l.id, widthInPlace(l, l.align, width)) : d;
+        return l?.kind === 'text' ? withLayerChanged(d, l.id, fitToWords(l, widest)) : d;
       });
     },
     tryFont: (font) => setFontTry(font && picked?.kind === 'text' ? { id: picked.id, font } : null),
@@ -1693,6 +1689,7 @@ export default function DesignEditor({
               ? { busy: aiPictures.cutting(pickedId), stopped: aiPictures.can.stopped }
               : null
           }
+          canCurve={design.curvedWords === true}
           actions={props}
         />
       </div>
