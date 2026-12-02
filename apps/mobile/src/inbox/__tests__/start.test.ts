@@ -2,7 +2,7 @@ import { COMPOSE_WORDS } from '@hfos/core';
 
 import { change, changes } from '@/changes';
 
-import { LATEST_THREAD_SQL, startConversation } from '../start';
+import { LATEST_THREAD_SQL, LINE_THREAD_SQL, OWN_THREAD_SQL, startConversation } from '../start';
 
 /**
  * Starting a conversation from the phone (the Inbox's New message; Text and Email on a customer's page): one they
@@ -108,4 +108,52 @@ it('doesn’t leave it waiting when HandsFreeOS can’t be reached', async () =>
   jest.mocked(changes.sendQueuedNow).mockResolvedValue(row('waiting'));
   expect(await startConversation(text)).toEqual({ ok: false, message: COMPOSE_WORDS.notReached });
   expect(changes.discard).toHaveBeenCalledWith(['open-1']);
+});
+
+describe('from an address picked in From (2026-12-02)', () => {
+  const OWN = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const OFFICE = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const email = { ...text, channel: 'email' as const, counterpart: 'mike@example.com' };
+
+  it('opens their own mail with them from the phone’s copy, never linking it to the customer', async () => {
+    mockOnline = false;
+    mockDb.getOptional.mockResolvedValue({ id: CONV, person_id: null });
+    expect(await startConversation({ ...email, emailAddressId: OWN, own: true })).toEqual({
+      ok: true,
+      conversationId: CONV,
+    });
+    expect(mockDb.getOptional).toHaveBeenCalledWith(OWN_THREAD_SQL, [WS, 'mike@example.com', OWN]);
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it('asks HandsFreeOS to start it on that address when the phone has none', async () => {
+    mockDb.getOptional.mockResolvedValueOnce(null).mockResolvedValue({ id: CONV });
+    jest
+      .mocked(changes.sendQueuedNow)
+      .mockResolvedValue(
+        row('sent', { answer: JSON.stringify({ conversationId: CONV, created: true }) }),
+      );
+    expect(await startConversation({ ...email, emailAddressId: OFFICE })).toEqual({
+      ok: true,
+      conversationId: CONV,
+    });
+    expect(mockDb.getOptional).toHaveBeenCalledWith(LINE_THREAD_SQL, [
+      WS,
+      'mike@example.com',
+      OFFICE,
+    ]);
+    expect(change).toHaveBeenCalledWith('conversation.open', {
+      workspaceId: WS,
+      personId: MIKE,
+      channel: 'email',
+      emailAddressId: OFFICE,
+    });
+  });
+
+  it('leaves the address off a text', async () => {
+    mockDb.getOptional.mockResolvedValue({ id: CONV, person_id: null });
+    await startConversation({ ...text, emailAddressId: OFFICE });
+    expect(mockDb.getOptional).toHaveBeenCalledWith(LATEST_THREAD_SQL, [WS, 'sms', '+17135550142']);
+    expect(change).toHaveBeenCalledWith('conversation.open', opened);
+  });
 });
