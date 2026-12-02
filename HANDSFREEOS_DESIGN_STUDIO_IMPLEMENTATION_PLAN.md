@@ -87,7 +87,7 @@ the newest file and go to the live database before the merge.
 5. **More to add (built).** Cropping, grouping, icons, QR codes for the business's own links, free stock photos,
    pictures inside shapes, and word effects. Finding a design by the words on it (`manifest.search`).
 6. **AI pictures (built).** Make a picture, remove a background, and Make it another size.
-7. **Phone.** See and share designs, and change their words.
+7. **Phone (built).** See and share designs, and change their words.
 8. **Bigger brand kit.** More colors, a heading font and more logos. Built in core, so forms, emails and posts can
    use them too.
 9. **Many at once.** One design filled from a list of customers or records.
@@ -211,6 +211,26 @@ Parts 1 to 3 make the first version a business can use. The owner decides when i
 - **Where it differs from the first plan.** Remove background is its own service, not the image model. Make it
   another size is a rule, not AI. A picture is made in a job the editor reads the ask of. One migration: the table
   of asks.
+
+## Part 7 as built
+
+- **Designs, in More.** The business's designs with their small pictures, the last changed first, and a search by
+  name. It needs signal: the phone keeps none of it.
+- **One design.** A page of it as a picture, its other pages a press away, its size and who changed it last.
+- **Share.** The page on screen goes as a sharp picture through the phone's own share sheet: a text, an email,
+  Photos, Files or a printer.
+- **Words.** Each box of words on the page, in the order it's read, to type over. Save words changes what the boxes
+  say and nothing else, and Undo on the note that follows puts them back. What the design was is kept as an earlier
+  version. A locked box is shown and left alone.
+- **The worker draws for the phone.** A phone can't draw a design, so it asks the worker for a page as a picture
+  (`design.page.draw`). It's drawn small, one at a time, and nothing is kept of it. A first page drawn this way
+  also brings the design's small picture up to date.
+- **It comes as an update to the app,** with no new build from the stores.
+- **Where it differs from the first plan.** The worker draws while the phone waits, not in a queued job. Share
+  sends a picture, not a PDF. Words are changed in a list under the picture, not by pressing them on the page. No
+  migration, and nothing new to sync.
+- **For the Assistant.** Nothing new to do: it already lists and reads designs and changes their words in steps.
+  Its checklist has the phone's screens, and its places say what the phone has and what stays on the web.
 
 ## Staying clear of Canva
 

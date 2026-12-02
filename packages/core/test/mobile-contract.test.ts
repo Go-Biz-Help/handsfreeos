@@ -258,6 +258,9 @@ const ONLINE_COMMANDS = [
   'outreach.hands.keep',
   // Buttons on Today's Plan (decision 195, step 3), with signal: Do now, Skip today, Move to a time, and Put back.
   'outreach.plan.change',
+  // Design Studio on the phone (docs/designstudio.md, "On the phone"), with signal: a design's words changed, and
+  // changed back by Undo.
+  'design.design.change',
   // The Inbox's own folders (2 Dec 2026, "Like Gmail"), with signal: a conversation moved into one or back to the
   // Inbox, and a folder made on the spot to move it into.
   'conversation.move_to_folder',
@@ -403,6 +406,11 @@ const QUERIES = [
   'socialcontent.idea.list',
   'socialcontent.calendar.get',
   'socialcontent.content.get',
+  // Design Studio's screens, with signal (docs/designstudio.md, "On the phone"): the designs, their small pictures,
+  // and one design whole, for its pages and its words.
+  'design.design.list',
+  'design.design.previews',
+  'design.design.get',
   // About you, with signal: it's the person's alone, so never in the phone's copy (decision 165).
   'user_about.get',
   // In your hands, with signal: whether someone on the team has a customer, and the list of everyone they have.

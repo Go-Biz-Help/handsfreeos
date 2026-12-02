@@ -5,8 +5,8 @@ import { addonActionIssues, allAddonActionTools } from '../src/assistant/tools-a
 
 /**
  * The add-ons' worker actions in the Assistant (docs/addon-architecture.md, "The AI sees only what it may use"): every
- * button a person presses that the worker answers is a tool, and only what a browser extension asks for isn't. Pure:
- * no database.
+ * button a person presses that the worker answers is a tool. What isn't: what only a browser extension asks for, and
+ * a picture drawn for a screen to show, which the Assistant can neither see nor pass on. Pure: no database.
  */
 
 /** Worker actions only an add-on's browser extension asks for, with what it read: never the Assistant's. */
@@ -25,6 +25,17 @@ const EXTENSION_ONLY = new Set([
   'socialcontent.post.watch',
 ]);
 
+/**
+ * Worker actions that answer with a picture for a screen to show. The Assistant reads words: megabytes of picture are
+ * nothing it can see, and it has no way to hand one on. Each says here what the Assistant does in its place.
+ */
+const PICTURE_FOR_A_SCREEN = new Set([
+  // Design Studio: a page of a design drawn for a phone, which can't draw one itself. The Assistant reads a design
+  // with design_get_design, and gives someone one as a picture (design_keep_as_picture) or as a file on a customer.
+  'design.page.draw',
+]);
+const NOT_TOOLS = new Set([...EXTENSION_ONLY, ...PICTURE_FOR_A_SCREEN]);
+
 const actions = ADDON_WORKER_MODULES.flatMap((m) =>
   Object.entries(m.actions ?? {}).map(([name, action]) => ({ name, action })),
 );
@@ -36,12 +47,12 @@ describe('the add-ons’ worker actions as Assistant tools', () => {
       expect(() => toolInputSchema(tool), tool.name).not.toThrow();
   });
 
-  it('cover every button a person presses, and nothing only an extension asks for', () => {
+  it('cover every button a person presses, and nothing only an extension or a screen’s picture asks for', () => {
     const tools = new Set(allAddonActionTools(ADDON_WORKER_MODULES).map((t) => t.actionName));
-    // A new action is the Assistant's unless it's on the list.
-    expect(actions.filter((a) => !tools.has(a.name) && !EXTENSION_ONLY.has(a.name))).toEqual([]);
-    expect(actions.filter((a) => EXTENSION_ONLY.has(a.name) && a.action.ai)).toEqual([]);
-    expect([...EXTENSION_ONLY].filter((n) => !actions.some((a) => a.name === n))).toEqual([]);
+    // A new action is the Assistant's unless it's on a list.
+    expect(actions.filter((a) => !tools.has(a.name) && !NOT_TOOLS.has(a.name))).toEqual([]);
+    expect(actions.filter((a) => NOT_TOOLS.has(a.name) && a.action.ai)).toEqual([]);
+    expect([...NOT_TOOLS].filter((n) => !actions.some((a) => a.name === n))).toEqual([]);
   });
 
   it('ask first only for what reaches people', () => {

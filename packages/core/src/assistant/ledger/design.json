@@ -1,8 +1,16 @@
 {
   "area": "design",
-  "title": "The Design Studio add-on: Designs, Templates (ready-made and the business’s own), New design, the editor with its pages, icons, QR codes, free photos, AI pictures, cropping, groups, word effects, AI words and the Assistant beside it, Download, Earlier versions, Make it another size, Put on a customer and Make it an email",
+  "title": "The Design Studio add-on: Designs, Templates (ready-made and the business’s own), New design, the editor with its pages, icons, QR codes, free photos, AI pictures, cropping, groups, word effects, AI words and the Assistant beside it, Download, Earlier versions, Make it another size, Put on a customer and Make it an email; and on the phone, Designs and one design to see, share and reword",
   "checkedOn": "2026-12-02",
   "files": {
+    "apps/mobile/src/addons/design/design.tsx": "58074893d71e",
+    "apps/mobile/src/addons/design/designs.tsx": "ef7bb55939ff",
+    "apps/mobile/src/addons/design/kit.tsx": "e6b815fbc2a0",
+    "apps/mobile/src/addons/design/more.tsx": "5d357cba50d8",
+    "apps/mobile/src/addons/design/share.ts": "3f741c6824c5",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/design/_layout.tsx": "c9b90ae86c32",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/design/[designId].tsx": "f963590eaec8",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/design/index.tsx": "9e8a794ccb4e",
     "apps/web/src/addons/design/bits.tsx": "bcf332490457",
     "apps/web/src/addons/design/design-dialogs.tsx": "ccb5a01483d1",
     "apps/web/src/addons/design/designs-home.tsx": "055a122ccfdf",
@@ -1283,6 +1291,181 @@
       "file": "apps/web/src/addons/design/email/campaign-email-slot.tsx:105",
       "covered": "yes",
       "by": "the editor place says both"
+    },
+    {
+      "path": "Phone → More → Design Studio row: “Flyers, posts and cards: see them, share them, change their words” (opens Designs)",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/design/more.tsx:29",
+      "covered": "yes",
+      "by": "the add-on directory line in the prompt; the Designs place says what the phone has and what stays on the web"
+    },
+    {
+      "path": "Phone → Design Studio turned off or not added, or without Use Design Studio: its screens don’t open",
+      "kind": "see",
+      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/a/design/_layout.tsx:16",
+      "covered": "yes",
+      "by": "its tools are offered only where the add-on runs and to people with design.use; get_settings add_ons says whether it is on"
+    },
+    {
+      "path": "Phone → Designs → the note: open a design to see it, share it or change its words; start one on a computer",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/design/designs.tsx:136",
+      "covered": "yes",
+      "by": "the Designs place: what the phone does, and what isn’t on it"
+    },
+    {
+      "path": "Phone → Designs → Search designs",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/design/designs.tsx:148",
+      "covered": "yes",
+      "by": "design_list_designs search (words in the name)"
+    },
+    {
+      "path": "Phone → Designs → a design: its small picture, or “Open it to see it” until one has been drawn",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/design/designs.tsx:223",
+      "covered": "never",
+      "by": "design.design.previews is NOT_FOR_THE_ASSISTANT: image data, which says nothing in words. design_get_design says the words written on the design and how many things are on it"
+    },
+    {
+      "path": "Phone → Designs → a design: its name, size, how many pages and when it changed (opens the design)",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/design/designs.tsx:213",
+      "covered": "yes",
+      "by": "design_list_designs: name, size, pages, updatedAt; design_get_design reads one and answers with its link, which opens the phone’s screen"
+    },
+    {
+      "path": "Phone → Designs → Show more",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/design/designs.tsx:180",
+      "covered": "yes",
+      "by": "design_list_designs limit, and total"
+    },
+    {
+      "path": "Phone → Designs → none yet: “No designs yet”, and that they’re started on a computer",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/design/designs.tsx:156",
+      "covered": "yes",
+      "by": "design_list_designs designs: [] with total 0; design_start_design, design_use_ready_made and design_make_design start one"
+    },
+    {
+      "path": "Phone → Designs → no name matches: “No design has “…” in its name.”",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/design/designs.tsx:154",
+      "covered": "yes",
+      "by": "design_list_designs with search and total 0"
+    },
+    {
+      "path": "Phone → any Design Studio screen with no signal: needs signal, Try again",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/design/kit.tsx:75",
+      "covered": "yes",
+      "by": "the Assistant needs signal too; nothing to do"
+    },
+    {
+      "path": "Phone → a design → the page as a picture",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/design/design.tsx:238",
+      "covered": "never",
+      "by": "a picture, which says nothing in words: design.page.draw is the phone’s own (the worker’s list of actions that aren’t tools says why). design_get_design says what’s on each page: every box of words, picture and shape"
+    },
+    {
+      "path": "Phone → a design → “Drawing it…”, and why with Try again when a page couldn’t be drawn",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/design/design.tsx:255",
+      "covered": "never",
+      "by": "the phone’s own wait for a picture, which says nothing in words: design.page.draw is the phone’s own (the worker’s list of actions that aren’t tools says why)"
+    },
+    {
+      "path": "Phone → a design → Page before, “Page 2 of 3”, Next page",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/design/design.tsx:262",
+      "covered": "yes",
+      "by": "design_get_design pages, and what’s on each"
+    },
+    {
+      "path": "Phone → a design → its size, Template on one of the business’s own templates, “Changed … by …”",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/design/design.tsx:295",
+      "covered": "yes",
+      "by": "design_get_design size, template, updatedAt and editedBy"
+    },
+    {
+      "path": "Phone → a design → Share / Share this page: the page on screen as a picture, to the phone’s share sheet",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/design/design.tsx:307",
+      "covered": "person",
+      "by": "a file handed to the person’s own phone to send on; the Assistant can put the PDF or PNG on a customer’s page (design_put_on_record) or keep the page in Your pictures (design_keep_as_picture) instead"
+    },
+    {
+      "path": "Phone → a design → under Share: it goes as a picture; a PDF or print edges come from a computer",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/design/design.tsx:311",
+      "covered": "yes",
+      "by": "the Designs place says both"
+    },
+    {
+      "path": "Phone → a design → a phone that can’t share files: “This phone can’t share files…”",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/design/share.ts:21",
+      "covered": "never",
+      "by": "the phone’s own share sheet; nothing in HandsFreeOS says it"
+    },
+    {
+      "path": "Phone → a design → Words: each box of words on the page in the order it’s read, a heading, a subheading or words",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/design/design.tsx:312",
+      "covered": "yes",
+      "by": "design_get_design on: every box of words with its id, its words and its size"
+    },
+    {
+      "path": "Phone → a design → Words → “This page has no words on it.”",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/design/design.tsx:315",
+      "covered": "yes",
+      "by": "design_get_design on: a page with no boxes of words"
+    },
+    {
+      "path": "Phone → a design → Words → type over a box’s words",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/design/design.tsx:374",
+      "covered": "yes",
+      "by": "design_change_design change with text (Confirm card; after design_get_design, which names each box by id)"
+    },
+    {
+      "path": "Phone → a design → Words → a locked box: shown, with “Locked. Unlock it in Design Studio on a computer…”",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/design/design.tsx:376",
+      "covered": "yes",
+      "by": "design_get_design says which things are locked; design_change_design change with locked: false unlocks one"
+    },
+    {
+      "path": "Phone → a design → Words → an empty box, or too many letters: not saved, with why",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/design/design.tsx:328",
+      "covered": "yes",
+      "by": "design_change_design keeps a box of words under 2,000 letters and refuses the step otherwise; remove takes a box off the page"
+    },
+    {
+      "path": "Phone → a design → Words → Save words (“The words were changed.”; words typed on other pages are saved too)",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/design/design.tsx:334",
+      "covered": "yes",
+      "by": "design_change_design, a change step for each box (Confirm card). The design as it was is kept in Earlier versions"
+    },
+    {
+      "path": "Phone → a design → Words → Undo, on the note after saving (“The words are back as they were.”)",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/design/design.tsx:115",
+      "covered": "yes",
+      "by": "design_change_design with the words as they were; or design_bring_back_version, from design_list_versions"
+    },
+    {
+      "path": "Phone → a design that isn’t there or was removed: “That design isn’t here…”",
+      "kind": "see",
+      "file": "apps/mobile/src/addons/design/design.tsx:206",
+      "covered": "yes",
+      "by": "design_get_design refuses the same way, and says an owner or admin can bring a removed one back from Search everything"
     }
   ],
   "gaps": [

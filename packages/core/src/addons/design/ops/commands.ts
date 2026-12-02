@@ -360,6 +360,8 @@ export const designKeepPreview = defineAddonCommand(designAddon, {
   // Sent after every save; a repeat keeps the same picture again, so nothing is remembered about each.
   receipt: false,
   emits: [],
+  // The worker keeps one too, from a first page it drew for a phone (the worker's addons/design/phone.ts).
+  actors: ['human', 'system'],
   async handler(ctx, input) {
     const d = await loadDesign(ctx, input.designId, { lock: true });
     if (input.revision !== d.revision) return { kept: false };

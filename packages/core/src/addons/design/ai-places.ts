@@ -30,6 +30,7 @@ const cropShapes = Object.values(CROP_SHAPE_NAMES).join(', ');
 const X = E.aiPictures;
 const Z = W.resize;
 const pictureShapes = Object.values(AI_PICTURE_SHAPE_NAMES).join(', ');
+const PH = W.phone;
 
 const sizes = DESIGN_SIZES.map((s) => s.name).join(', ');
 const kinds = Object.values(T.kinds).join(', ');
@@ -44,6 +45,7 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
       `${D.newDesign}, ${D.search}, and ${D.all}, ${DESIGN_GROUP_WORDS.post} or ${DESIGN_GROUP_WORDS.print}`,
       `Each design with its small picture (its first page), name, size, how many pages when it has more than one, and when someone last changed it; its ⋯ menu has ${D.open}, ${D.rename}, ${D.copy}, ${D.saveTemplate} and ${D.remove}`,
       `${N.title}: the ready sizes (${sizes}), or ${N.own} in inches or pixels, and a name`,
+      `On the phone it’s More → ${NAME}: each design with its small picture, and ${PH.search}. Opening one shows a page of it as a picture (${PH.pageBefore} and ${PH.pageNext} when it has more), ${PH.share}, and ${PH.words.title}: each box of words on the page to type over, with ${PH.words.save}. It needs signal`,
     ],
     howTo: [
       `Start a design: ${NAME} → ${P.designs} → ${D.newDesign}, pick a size, then ${N.start}. It opens in the editor`,
@@ -53,12 +55,16 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
       `A design’s picture is blank for a moment: its small picture is being drawn again, after the brand kit changed or the Assistant made it`,
       `Bring back a removed design: an owner or admin finds it in Search everything, under Archived, and presses Restore`,
       `Find a design by what it says: Search everything (Ctrl+K, or ⌘K on a Mac) finds a design or a template by its name and by the words written on it, on any page, and says “Words on it” with the line that found it`,
+      `Fix a typo or change a price from the phone: More → ${NAME}, open the design, type over the words under ${PH.words.title}, then ${PH.words.save}. Only the words change and everything stays where it is; ${PH.words.undo} on the note that follows puts them back, and the design as it was is kept in ${V.title}. A locked box is unlocked in the editor on the web first`,
+      `Send a design to someone from the phone: More → ${NAME}, open it, then ${PH.share}. The page on screen goes as a picture through the phone’s own share sheet: a text, an email, Photos or a printer. For a PDF, use ${E.download} on the web`,
     ],
     canChange: [
       'start a blank design in a ready size or a size of your own, rename one, copy one, save one as a template, bring back an earlier version of one, put one on a customer as a PDF or a PNG, and remove one (owners and admins)',
       'the Assistant can make a whole design from what it should say (design_make_design): a size, then for each page a headline and, as wanted, a line above it, a line under it, up to six points, an offer, what to do next and a picture from Your pictures. It comes out in the brand kit’s logo, color and font, with the business’s phone and website at the bottom, and opens in the editor to finish by eye',
     ],
-    notHere: ['designs aren’t on the phone app yet: open HandsFreeOS on the web'],
+    notHere: [
+      `on the phone: starting a design, adding or moving things, pictures, pages, templates, earlier versions and a PDF. Those are in ${NAME} on the web. The phone shows a design, shares a page of it as a picture and changes its words`,
+    ],
     path: '',
   },
   {
