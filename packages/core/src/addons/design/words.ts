@@ -503,6 +503,7 @@ export const DESIGN_WORDS = {
       fontNone: (said: string) => `No font here is called “${said}”.`,
       /** A locked thing's notice at the top of the panel. */
       lockedNote: 'Locked: it can’t be moved, resized or turned.',
+      lockedNoteAll: 'Locked: they can’t be moved, resized or turned.',
       size: 'Size',
       weight: 'Weight',
       bold: 'Bold',
@@ -559,6 +560,17 @@ export const DESIGN_WORDS = {
       lockTurn: 'Lock the angle: it can’t be turned',
       fitWords: 'Fit box to words',
       fitWordsHint: 'Makes the box as wide as its words. The words stay where they are.',
+      /** The same for several things picked, or a group: the box they fill together. */
+      xHintAll: 'How far their left side is from the page’s left edge',
+      yHintAll: 'How far their top is from the page’s top edge',
+      angleHintAll: 'How far they’re turned, in degrees. They turn together, about their middle.',
+      keepsShapeAll: 'Things resized together always keep their shapes.',
+      lockXAll: 'Lock X: they can’t be moved left or right',
+      lockYAll: 'Lock Y: they can’t be moved up or down',
+      lockTurnAll: 'Lock the angle: they can’t be turned',
+      fitWordsAll: 'Fit boxes to words',
+      fitWordsAllHint:
+        'Makes every box of words here as wide as its words. The words stay where they are.',
     },
     /** The menu a right-click on the page opens. */
     menu: {

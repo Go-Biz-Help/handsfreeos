@@ -7,9 +7,10 @@
  * lines up on the page, what it's in front of, and Lock, Copy and Remove. Every one thing starts with Size and place:
  * its width, height, X, Y and angle to type, Keep shape, a lock on each of X, Y and the angle, and Fit box to words
  * for a box of words. A locked thing says so first, with Unlock beside it. A font is picked from a list that tries
- * each on the page (./font-pick.tsx). With several picked it's what can be done to
- * them together: Group, lining up, Copy and Remove. With nothing picked it's the page's own color. A box of words
- * starts with AI words (./ai-words.tsx): new words, or the ones there written again, to pick from.
+ * each on the page (./font-pick.tsx). With several picked, or a group, it's what can be done to them together: the
+ * same Size and place for the box they fill, Group, lining up, Lock, Copy and Remove. With nothing picked it's the
+ * page's own color. A box of words starts with AI words (./ai-words.tsx): new words, or the ones there written
+ * again, to pick from.
  */
 import { DESIGN_BLANKS, wordsWithBlank } from '@hfos/core/addons/design/blanks';
 import {
@@ -22,7 +23,7 @@ import {
   type DesignLayer,
   type TextAlign,
 } from '@hfos/core/addons/design/doc';
-import { PAGE_ALIGNS, type PageAlign } from '@hfos/core/addons/design/layout';
+import { PAGE_ALIGNS, type Box, type PageAlign } from '@hfos/core/addons/design/layout';
 import { lengthTyped, shownLength, type DesignUnit } from '@hfos/core/addons/design/sizes';
 import {
   keepsShape,
@@ -107,11 +108,17 @@ export interface PropsActions {
   patch(patch: Record<string, unknown>, key?: string): void;
   background(color: string, key?: string): void;
   lineUp(how: PageAlign): void;
-  /** A width or a height typed in, in the page's own units. */
+  /** A width or a height typed in, in the page's own units. For several picked, the box they fill together. */
   resize(ask: { width?: number; height?: number }, key: string): void;
-  /** An angle typed in, in degrees: it turns about its middle. */
+  /** An angle typed in, in degrees: it turns about its middle. Several picked turn as one. */
   turnTo(degrees: number, key: string): void;
-  /** Makes the picked box of words as wide as its words. */
+  /** With several picked: an X or a Y typed in for the box they fill together. */
+  moveTo(to: { x?: number; y?: number }, key: string): void;
+  /** With several picked: holds every one of them a way, or lets them all go. */
+  hold(way: 'lockX' | 'lockY' | 'lockTurn', held: boolean): void;
+  /** Locks everything picked, or unlocks it. */
+  lock(locked: boolean): void;
+  /** Makes the picked box of words as wide as its words. Several picked: every box of words among them. */
   fitWords(): void;
   /** Shows the picked words in a font without changing them, as the font list is looked through; null puts them back. */
   tryFont(font: string | null): void;
@@ -131,6 +138,25 @@ export interface PropsActions {
   cutOut(): void;
 }
 
+/** What Size and place says of several things picked, or a group: the box they fill together, and what holds them. */
+export interface BlockOf {
+  /** The straight box they fill on the page, as the page drew them. */
+  readonly box: Box;
+  /** Their angle: the bottom one's. */
+  readonly rotation: number;
+  /** Whether one of them is held that way: then none of them is moved or turned that way by a number. */
+  readonly lockX: boolean;
+  readonly lockY: boolean;
+  readonly lockTurn: boolean;
+  /** Every one of them is locked. */
+  readonly locked: boolean;
+  /** One of them is a box of words that isn't locked. */
+  readonly words: boolean;
+  /** How far they can shrink and grow together, as what their sizes are multiplied by. */
+  readonly least: number;
+  readonly most: number;
+}
+
 /** Remove background, for the picture that's picked. */
 export interface CutOutFor {
   /** Being removed now. */
@@ -142,6 +168,7 @@ export interface CutOutFor {
 export function PropsPanel({
   layer,
   several,
+  block,
   background,
   backgroundFollows,
   brandColor,
@@ -157,6 +184,8 @@ export function PropsPanel({
   layer: DesignLayer | null;
   /** How many things are picked, when it's more than one; else 0. */
   several: number;
+  /** The box several picked things fill together, once the page has drawn them; null otherwise. */
+  block: BlockOf | null;
   background: string;
   /** Whether the page's color follows the brand kit. */
   backgroundFollows: boolean;
@@ -203,12 +232,45 @@ export function PropsPanel({
           </h2>
           <p className="mt-1 text-[12.5px] leading-snug text-text-3">{P.severalHint}</p>
         </div>
+        {block?.locked ? (
+          <div
+            className="flex items-center gap-2 rounded-control border border-border bg-card-2 p-2.5"
+            data-testid="design-locked-note"
+          >
+            <Lock className="h-4 w-4 flex-none text-text-3" aria-hidden />
+            <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-text-2">
+              {P.lockedNoteAll}
+            </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => actions.lock(false)}
+              data-testid="design-unlock-now"
+            >
+              {P.unlock}
+            </Button>
+          </div>
+        ) : null}
+        {block ? <BlockSizeAndPlace block={block} unit={unit} actions={actions} /> : null}
         <Section>
           <GroupButtons actions={actions} />
           <p className="text-[12px] leading-snug text-text-3">{P.groupHint}</p>
         </Section>
-        {lineUp(false)}
-        <div className="mt-auto grid grid-cols-2 gap-1.5 border-t border-border pt-4">
+        {lineUp(!!block?.locked)}
+        <div className="mt-auto grid grid-cols-3 gap-1.5 border-t border-border pt-4">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => actions.lock(!block?.locked)}
+            data-testid="design-lock"
+          >
+            {block?.locked ? (
+              <LockOpen className="h-3.5 w-3.5" aria-hidden />
+            ) : (
+              <Lock className="h-3.5 w-3.5" aria-hidden />
+            )}
+            {block?.locked ? P.unlock : P.lock}
+          </Button>
           <Button variant="secondary" size="sm" onClick={actions.copy} data-testid="design-copy">
             <Copy className="h-3.5 w-3.5" aria-hidden />
             {P.copy}
@@ -995,6 +1057,136 @@ function SizeAndPlace({
         >
           <MoveHorizontal className="h-3.5 w-3.5" aria-hidden />
           {P.fitWords}
+        </Button>
+      ) : null}
+    </Section>
+  );
+}
+
+/**
+ * The same for several things picked, or a group (docs/designstudio.md, "Size and place for several things"): the
+ * width, height, X and Y of the box they fill together, and their angle, to read and to type. A typed size grows or
+ * shrinks every one of them in step, so they always keep their shapes; a typed angle turns them as one. A lock
+ * beside X, Y or the angle holds every one of them that way.
+ */
+function BlockSizeAndPlace({
+  block,
+  unit,
+  actions,
+}: {
+  block: BlockOf;
+  unit: DesignUnit;
+  actions: PropsActions;
+}) {
+  const off = block.locked;
+  const step = unit === 'in' ? 0.05 : 1;
+  const far = shownLength(20_000, unit);
+  const shown = (units: number) => shownLength(units, unit);
+  // No smaller than the smallest of them can go, and no bigger than the biggest.
+  const least = (side: number) =>
+    Math.max(unit === 'in' ? 0.01 : 1, shownLength(side * block.least, unit));
+  const most = (side: number) => Math.max(least(side), shownLength(side * block.most, unit));
+  return (
+    <Section title={P.sizePlace(unit)}>
+      <div className="grid grid-cols-[minmax(0,1fr)_32px_minmax(0,1fr)_32px] items-end gap-1.5">
+        <Num
+          label={P.width}
+          value={shown(block.box.width)}
+          min={least(block.box.width)}
+          max={most(block.box.width)}
+          step={step}
+          disabled={off || !block.box.width}
+          onChange={(w) => actions.resize({ width: lengthTyped(w, unit) }, 'width')}
+          testId="design-width"
+        />
+        <Toggle
+          label={P.keepsShapeAll}
+          icon={Link2}
+          on
+          disabled
+          onClick={() => {}}
+          testId="design-keep-shape"
+        />
+        <Num
+          label={P.height}
+          value={shown(block.box.height)}
+          min={least(block.box.height)}
+          max={most(block.box.height)}
+          step={step}
+          disabled={off || !block.box.height}
+          onChange={(h) => actions.resize({ height: lengthTyped(h, unit) }, 'height')}
+          testId="design-height"
+        />
+        <span aria-hidden />
+        <Num
+          label={P.x}
+          title={P.xHintAll}
+          value={shown(block.box.x)}
+          min={-far}
+          max={far}
+          step={step}
+          disabled={off || block.lockX}
+          onChange={(x) => actions.moveTo({ x: lengthTyped(x, unit) }, 'x')}
+          testId="design-x"
+        />
+        <Toggle
+          label={P.lockXAll}
+          icon={block.lockX ? Lock : LockOpen}
+          on={block.lockX}
+          disabled={off}
+          onClick={() => actions.hold('lockX', !block.lockX)}
+          testId="design-lock-x"
+        />
+        <Num
+          label={P.y}
+          title={P.yHintAll}
+          value={shown(block.box.y)}
+          min={-far}
+          max={far}
+          step={step}
+          disabled={off || block.lockY}
+          onChange={(y) => actions.moveTo({ y: lengthTyped(y, unit) }, 'y')}
+          testId="design-y"
+        />
+        <Toggle
+          label={P.lockYAll}
+          icon={block.lockY ? Lock : LockOpen}
+          on={block.lockY}
+          disabled={off}
+          onClick={() => actions.hold('lockY', !block.lockY)}
+          testId="design-lock-y"
+        />
+        <Num
+          label={P.angle}
+          title={P.angleHintAll}
+          value={block.rotation}
+          min={-360}
+          max={360}
+          step={1}
+          disabled={off || block.lockTurn}
+          onChange={(degrees) => actions.turnTo(degrees, 'turn')}
+          testId="design-angle"
+        />
+        <Toggle
+          label={P.lockTurnAll}
+          icon={block.lockTurn ? Lock : LockOpen}
+          on={block.lockTurn}
+          disabled={off}
+          onClick={() => actions.hold('lockTurn', !block.lockTurn)}
+          testId="design-lock-turn"
+        />
+      </div>
+      {block.words ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={off}
+          onClick={actions.fitWords}
+          title={P.fitWordsAllHint}
+          data-testid="design-fit-words"
+        >
+          <MoveHorizontal className="h-3.5 w-3.5" aria-hidden />
+          {P.fitWordsAll}
         </Button>
       ) : null}
     </Section>

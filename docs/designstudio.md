@@ -228,12 +228,13 @@ the drawing engine (Konva) needs the browser.
   (a box, a rounded box, a circle, a line and 16 drawn ones: see "Shapes"), Icons, QR code, Brand kit (the logo,
   the brand color, the brand font, the page's color) and Layers, where each thing has a lock of its own.
 - **In the middle:** the page. Click a thing to pick it. Drag to move it; it snaps to the page's middle and edges
-  and to other things. Drag a corner to resize, and the round handle to turn. Double-click words, or press Enter,
+  and to other things, and so do several things dragged together, as the one box they fill. Drag a corner to resize, and the round handle to turn. Double-click words, or press Enter,
   to type over them. Double-click a picture to crop it. Shift and a click, or a box dragged on empty paper, picks
   several things (see "Picking several things, and groups"). A right-click opens a menu for what's picked (see
   "The right-click menu").
 - **On the right:** what can change about the thing picked, or the page's color when nothing is. One thing picked
   starts with its size, place and angle (see "Size and place"); a box of words has AI words next (see "AI words").
+  Several things picked, or a group, have the same Size and place, for the box they fill together.
 - **Keys:** arrows nudge (Shift for a bigger step), Delete removes, Ctrl or ⌘ with Z, Y, C, V and D undo, redo,
   copy, paste and copy in place, with A pick everything on the page, with G group and with Shift and G ungroup,
   Escape lets go. They act on everything picked.
@@ -278,8 +279,13 @@ newsletter's pages.
   pixels is a click, not a box.
 - **Several things move, resize and turn as one.** They resize by their corners only, keeping their shape, so a
   turned thing never skews. Every thing's change lands as one step, so one Undo takes the whole move back.
-- **The right-hand panel says how many are picked,** with Group, Ungroup, Line up on the page (the block of them
-  moves as one), Copy and Remove.
+- **Dragged together they snap as one.** The box they fill meets the page's middle and edges and the other
+  things', with the same guide lines as one thing dragged, and every one of them takes the same nudge
+  (`snapTogether`, in `stage.ts`). Before the owner's note of 2 Dec 2026 only a thing dragged alone snapped, so a
+  group never showed a guide. One of them held a way keeps the lot from snapping that way.
+- **The right-hand panel says how many are picked,** with their size, place and angle to type (see "Size and place
+  for several things"), Group, Ungroup, Line up on the page (the block of them moves as one), Lock, Copy and
+  Remove.
 - **A group is a mark on each thing,** not a thing of its own: `group`, an id the things share, all on one page
   (`withGroup`, `withoutGroup`). So layers, saving, drawing and the Assistant's steps need nothing new for it.
 - **One click picks the whole group. A second click picks the one thing inside it,** to change its words or its
@@ -287,7 +293,7 @@ newsletter's pages.
 - **A copy of a group is a group of its own.** Removing things leaves the rest of their group together; a group
   left with one thing is no group.
 - **A locked thing stays put.** It's left out when several are picked on the page, and a move of its group leaves
-  it where it is. See "Locked things".
+  it where it is. A group locked whole is one locked thing. See "Locked things".
 
 ## The right-click menu
 
@@ -299,8 +305,9 @@ shorter way to Group and Lock.
   picked. On a thing in a group it picks the group. On empty paper it lets go of everything. On a handle of what's
   picked, or on a locked thing's lock, the pick stays as it is.
 - **With one thing picked:** Copy, Lock, Bring to the front, Bring forward, Send back, Send to the back, Remove.
-- **With several:** Copy, Group or Ungroup (whichever can be done), Lock, Remove. Lock locks every one, and lets go
-  of them, since locked things aren't picked together.
+- **With several:** Copy, Group or Ungroup (whichever can be done), Lock, Remove. Lock locks every one. One whole
+  group stays picked, as the one locked thing it now is; things that aren't a group are let go, since locked
+  things aren't picked together.
 - **On a locked thing:** Unlock and Copy.
 - **On empty paper:** Pick everything on the page, and Paste, once something was copied with Ctrl or ⌘ and C.
 - **Copy is the panel's Copy:** a copy lands beside the thing. Ctrl or ⌘ with C still copies to paste later.
@@ -320,6 +327,11 @@ can't be moved, resized, turned, typed over or cropped until it's unlocked.
 - **It's never picked with other things.** Shift and a click on one does nothing, a dragged box and Ctrl or ⌘ with
   A leave it out, and a drag that starts on it draws the picking box instead of moving it. The one exception is
   its own group: picked through another thing of the group it comes along, and stays where it is when they move.
+- **A group locked whole is one locked thing.** Lock on a group, from the panel's foot or the right-click menu,
+  locks every thing in it and leaves it picked. A click on any of them picks them all, in one frame with no
+  handles and one lock at its corner; that lock, the panel's notice ("Locked: they can't be moved, resized or
+  turned.") and Unlock in the menu unlock them all. With only some of a group locked, a click on a locked one
+  still picks it alone.
 - **Layers shows a closed lock on a locked thing's row always,** and an open one on the other rows as the pointer
   or the keyboard reaches them. Pressing it locks or unlocks without picking the thing.
 - **Its colors and words can still be set from the panel,** as before: Lock is about where it sits.
@@ -396,6 +408,35 @@ type. Part 10, from the owner's notes of 2 Dec 2026.
   `held` on a thing. Sizes, places and angles it could always set; a step's `rotation` now turns a thing about its
   middle too, unless the same step says where it goes (before part 10 it swung about its top left corner). It
   can't fit a box to its words exactly: only a browser measures words, so it sets a width by numbers.
+
+## Size and place for several things
+
+Several things picked, or a group, start the right-hand panel with the same Size and place: the owner's note of
+2 Dec 2026 ("all the sizing and locking etc changes should be available to grouped objects as well"). A group is
+still only a mark on each thing, so none of this is kept anywhere new: every number typed changes the things
+themselves.
+
+- **The numbers are those of the box they fill together,** straight on the page, as the page drew them
+  (`boxOfAll`, since only the page knows how tall words came out). The editor reads it after each drawing
+  (`block`), in whole pixels or inches like one thing's. Locked things in a group aren't counted, since they
+  don't move; a group locked whole is counted whole, with every box greyed.
+- **A typed X or Y moves them all** by as much, so the box's left side or top lands on the number.
+- **A typed width or height resizes them in step** from the box's top left corner: every thing by the same
+  amount, its place with it (`scaledAbout`), so they keep their places and shapes among themselves. Words grow by
+  their size and keep their lines. Keep shape shows as always on. They go no smaller than the smallest of them can
+  (words 4 units tall, a box of words 20 wide, a shape one unit), and no bigger than the biggest (`scaleLimits`).
+- **A typed angle turns them as one** about the middle of the box they fill (`turnedAbout`). Their angle is the
+  bottom one's: each turns by what that one has to. The page says the same angle while the round handle turns
+  them.
+- **Typing is worked out from where they started.** "45" is one turn of 45 degrees, not 4 and then 41 more about
+  a middle that had moved, and a size typed digit by digit is rounded once (`blockFrom`, in `editor.tsx`). It
+  holds for as long as the things are still as the last digit left them.
+- **A lock beside X, Y or the angle holds every one of them** (`lockX`, `lockY`, `lockTurn` on each). It shows
+  closed when any of them is held that way, and its box is greyed: pressing it then lets them all go.
+- **Fit boxes to words** shows when one of them is a box of words, and fits every one that isn't locked.
+- **Lock is at the panel's foot,** as it is for one thing. See "Locked things" for a group locked whole.
+- **The Assistant** does the same with the steps it has: it reads every thing's place, size and holds
+  (`design_get_design`) and sets them thing by thing in one `change`. It has no step for a group as one.
 
 ## Icons
 
@@ -1021,6 +1062,9 @@ link to Templates opens the web.
 - **A hold stops moving, never changing.** `lockX` and `lockY` are checked wherever a thing is moved by hand: the
   drag, the arrow keys, Line up and snapping (`heldMove`, and `stage.ts`). A new way to move a thing by hand checks
   them too. A typed number, a resize and the Assistant's steps still go through.
+- **A group has no size, place or angle of its own in the drawing.** What the panel says of several things is read
+  off the things (`boxOfAll`, the bottom one's angle), and what's typed changes each of them (`scaledAbout`,
+  `turnedAbout`). Saved drawings and the Assistant's steps know only things, so nothing new is kept for a group.
 - **Sizes are shown and typed through `sizes.ts`** (`shownLength`, `lengthTyped`, `sizeShown`), so the panel and
   the label on the page say the same number for the same thing.
 - **A drawn shape's key is kept in saved drawings and said to the Assistant.** Never rename or reuse one; a test
@@ -1176,8 +1220,15 @@ link to Templates opens the web.
   letters or say which one the pointer is on.
 - **No migration, and nothing new on the phone.** A new shape is a new word in the drawing's `shape`; the phone
   shows the worker's picture.
+- **Groups got what one thing has, the same day.** The owner tried parts 10 and 11 on a group and found no guide
+  lines, no size or place to type and no lock that kept it one thing. Several things dragged together now snap
+  as one, the panel has Size and place for them, and a group locked whole is picked and unlocked whole.
 
 ## Not yet
+
+- A group's own angle and size, remembered: a group is a mark on each thing, so its angle is its bottom thing's
+  and its box is always straight on the page.
+- Snapping while several things are resized or turned, and snapping to an even gap between things.
 
 - Lines with arrowheads, and shapes with words inside them that move as one. A shape and a box of words can be
   grouped.

@@ -257,8 +257,8 @@ export interface StageSays {
   placed(): void;
   /** A right-click (or a long press) on the page: the menu for what's picked, opened where it was pressed. */
   menu(at: { readonly x: number; readonly y: number }): void;
-  /** The lock on a locked thing that's picked was pressed: unlock it. */
-  unlock(id: string): void;
+  /** The lock on what's picked and locked was pressed: unlock it, or every thing of a group locked whole. */
+  unlock(ids: readonly string[]): void;
 }
 
 export class DesignStage {
@@ -304,6 +304,8 @@ export class DesignStage {
   private narrowTo: string | null = null;
   /** What moved or changed size in this one drag, until it's all said together. */
   private pending: Record<string, Record<string, number>> | null = null;
+  /** The move of the pointer that several things dragged together were last lined up for. */
+  private linedFor: Event | null = null;
   private zoom = 1;
   private fit = true;
   private panX = PAGE_PAD;
@@ -379,9 +381,8 @@ export class DesignStage {
     this.lockTag.on('click tap', (e) => {
       // Only the main button unlocks: a right-click here is the menu's.
       if ((e.evt as MouseEvent).button) return;
-      const id = this.pickedIds[0];
       this.stage.container().style.cursor = '';
-      if (id) this.says.unlock(id);
+      if (this.pickedIds.length) this.says.unlock(this.pickedIds);
     });
     this.ui.add(this.lines, this.bandBox, this.frame, this.badge, this.lockTag);
     this.frame.on('transformstart', () => this.measure());
@@ -613,8 +614,11 @@ export class DesignStage {
     this.narrowTo = null;
     if (thing?.locked) {
       // A locked thing is picked alone, and never joins what else is picked: nothing can be done to it with them.
-      if (more || (had && this.pickedIds.length === 1)) return;
-      this.pickedIds = [id];
+      // A group locked whole is one locked thing: it's picked whole, and unlocked whole.
+      const group = this.withItsGroup(id);
+      const whole = group.every((g) => this.layers.find((l) => l.id === g)?.locked) ? group : [id];
+      if (more || (had && this.pickedIds.length === whole.length)) return;
+      this.pickedIds = whole;
       this.pick();
       this.says.picked(this.pickedIds);
       return;
@@ -678,11 +682,14 @@ export class DesignStage {
       this.frame.nodes(framed);
     else this.frame.forceUpdate();
     this.frame.moveToTop();
-    this.tagLock(layers.length === 1 && layers[0]!.locked);
+    this.tagLock(layers.length > 0 && layers.every((l) => l.locked));
     this.ui.batchDraw();
   }
 
-  /** Shows the lock at the top right corner of the one locked thing that's picked, kept on screen; hides it otherwise. */
+  /**
+   * Shows the lock at the top right corner of what's picked when it's locked (one thing, or a group locked whole),
+   * kept on screen; hides it otherwise.
+   */
   private tagLock(show: boolean): void {
     if (!show || !this.frame.nodes().length) {
       this.lockTag.visible(false);
@@ -730,12 +737,13 @@ export class DesignStage {
     node.on('dragstart', () => {
       this.narrowTo = null;
     });
-    node.on('dragmove', () => {
-      // Several dragged together keep their places among themselves: only one thing on its own snaps.
-      if (this.frame.nodes().length > 1) return;
-      this.snap(node);
+    node.on('dragmove', (e) => {
+      const together = this.frame.nodes() as Shape[];
+      if (together.length > 1) this.snapTogether(together, e.evt);
+      else this.snap(node);
     });
     node.on('dragend', () => {
+      this.linedFor = null;
       this.showGuides([]);
       this.note(id, { x: tidy(node.x()), y: tidy(node.y()) });
     });
@@ -825,8 +833,8 @@ export class DesignStage {
     const first = nodes[0];
     if (!first) return this.measured(null);
     if (this.frame.getActiveAnchor() === 'rotater') {
-      const turned = nodes.length === 1 ? first.rotation() : this.frame.rotation();
-      return this.measured(`${Math.round(tidyTurn(turned))}°`);
+      // Several turn as one: their angle is the bottom one's, as the panel says it.
+      return this.measured(`${Math.round(tidyTurn(first.rotation()))}°`);
     }
     if (nodes.length > 1) {
       const box = this.boxOfAll(nodes.map((n) => n.id()));
@@ -955,6 +963,33 @@ export class DesignStage {
     if (got.dx && !held?.lockX) node.x(node.x() + got.dx);
     if (got.dy && !held?.lockY) node.y(node.y() + got.dy);
     this.showGuides(got.guides.filter((g) => (g.axis === 'x' ? !held?.lockX : !held?.lockY)));
+  }
+
+  /**
+   * Several things dragged together (a group, or whatever is picked) snap as the one box they fill, and all move
+   * by the same nudge, so they keep their places among themselves.
+   */
+  private snapTogether(nodes: readonly Shape[], evt: Event): void {
+    // Each of them says it moved, for every move of the pointer: the first to say so settles it for them all.
+    if (this.linedFor === evt) return;
+    // Until the engine has started every one of them off, a nudge would be kept as that one's place among them.
+    if (nodes.some((n) => !n.isDragging())) return;
+    this.linedFor = evt;
+    const ids = new Set(nodes.map((n) => n.id()));
+    const box = this.boxOfAll([...ids]);
+    if (!box) return;
+    const others = [...this.nodes.entries()]
+      .filter(([id, n]) => !ids.has(id) && n.visible())
+      .map(([, n]) => nodeBox(n));
+    const got = snapTo(box, others, this.page, SNAP_PX / this.zoom);
+    // One of them held one way stays where it is that way, so the lot doesn't snap that way either.
+    const held = this.layers.filter((l) => ids.has(l.id));
+    const lockX = held.some((l) => l.lockX);
+    const lockY = held.some((l) => l.lockY);
+    const dx = lockX ? 0 : got.dx;
+    const dy = lockY ? 0 : got.dy;
+    if (dx || dy) for (const n of nodes) n.position({ x: n.x() + dx, y: n.y() + dy });
+    this.showGuides(got.guides.filter((g) => (g.axis === 'x' ? !lockX : !lockY)));
   }
 
   private showGuides(guides: readonly SnapGuide[]): void {

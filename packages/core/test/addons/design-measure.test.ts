@@ -3,12 +3,14 @@
  * it's shown and typed, an angle typed in, a box of words fitted to its words, a shape that keeps its shape, a thing
  * held one way, and the Assistant's steps for each. What's checked is what a person would notice: a typed angle turns
  * a thing about its middle, fitting a box never moves its words, and a held thing stays put the way it's held.
+ * Several things picked, or a group, take a size and an angle too: they grow, shrink and turn as one.
  */
 import { describe, expect, it } from 'vitest';
 import type { BrandKit } from '../../src/addons/design/brand';
 import { blankDoc, DesignDoc, type DesignLayer } from '../../src/addons/design/doc';
 import {
   tidyTurn,
+  turnedAbout,
   turnedAboutMiddle,
   turnedBox,
   widthInPlace,
@@ -36,6 +38,8 @@ import {
   newImage,
   newShape,
   newText,
+  scaledAbout,
+  scaleLimits,
   sizedTo,
   withLayers,
 } from '../../src/addons/design/things';
@@ -157,6 +161,85 @@ describe('a size typed in', () => {
     const line = newShape(PAGE, 'line', '#1a1d23');
     expect(keepsShape({ ...line, lockRatio: true })).toBe(false);
     expect(sizedTo(line, { width: 640, height: 50 })).toEqual({ width: 640 });
+  });
+});
+
+describe('a size and an angle typed in for several things', () => {
+  const box = { ...newShape(PAGE, 'rect', '#2d69d8'), x: 140, y: 520, width: 320, height: 180 };
+  const circle = {
+    ...newShape(PAGE, 'ellipse', '#f08c00'),
+    x: 600,
+    y: 520,
+    width: 240,
+    height: 240,
+  };
+  const words = {
+    ...newText(PAGE, 'heading', { text: 'Spring sale', font: 'Poppins' }),
+    x: 140,
+    y: 800,
+    width: 700,
+    size: 92,
+  };
+  const line = { ...newShape(PAGE, 'line', '#1a1d23'), x: 140, y: 780, width: 700 };
+  // The box they fill together starts at the box's corner.
+  const corner = { x: 140, y: 520 };
+
+  it('grows and shrinks each about the corner of the box they fill, keeping its shape', () => {
+    expect(scaledAbout(box, 0.5, corner)).toEqual({ x: 140, y: 520, width: 160, height: 90 });
+    expect(scaledAbout(circle, 0.5, corner)).toEqual({ x: 370, y: 520, width: 120, height: 120 });
+    expect(scaledAbout(circle, 2, corner)).toEqual({ x: 1060, y: 520, width: 480, height: 480 });
+  });
+
+  it('grows words by their size, so their lines stay as they are, and a line by its length', () => {
+    expect(scaledAbout(words, 0.5, corner)).toEqual({ x: 140, y: 660, width: 350, size: 46 });
+    expect(scaledAbout(line, 0.5, corner)).toEqual({ x: 140, y: 650, width: 350 });
+  });
+
+  it('goes no smaller than the smallest of them can, and no bigger than the biggest', () => {
+    const { least, most } = scaleLimits([box, circle, words, line]);
+    // The words are the first to be as small as they get: 4 units tall.
+    expect(least).toBeCloseTo(4 / 92, 6);
+    expect(scaledAbout(words, least, corner).size).toBe(4);
+    // And the first to be as big: 2,000 units tall.
+    expect(most).toBeCloseTo(2000 / 92, 6);
+    // Shapes on their own shrink to a unit on their shorter side.
+    expect(scaleLimits([box, circle]).least).toBeCloseTo(1 / 180, 6);
+    // Things already at a limit stay as they are, and never ask for less than nothing.
+    const tiny = scaleLimits([{ ...box, width: 1, height: 1 }]);
+    expect(tiny.least).toBe(1);
+    expect(tiny.most).toBeGreaterThanOrEqual(1);
+  });
+
+  it('turns each about the middle of the box they fill, so they keep their places among themselves', () => {
+    // The box they fill is 700 by 240 at 140, 520: its middle is 490, 640.
+    const middle = { x: 490, y: 640 };
+    const turnedBoxNow = turnedAbout(box, 90, middle);
+    const turnedCircle = turnedAbout(circle, 90, middle);
+    expect(turnedBoxNow).toEqual({ x: 610, y: 290, rotation: 90 });
+    expect(turnedCircle).toEqual({ x: 610, y: 750, rotation: 90 });
+    // A quarter turn stands the block on its end: what was 700 wide is 700 tall, about the same middle.
+    const a = turnedBox(turnedBoxNow.x, turnedBoxNow.y, 320, 180, 90);
+    const b = turnedBox(turnedCircle.x, turnedCircle.y, 240, 240, 90);
+    const left = Math.min(a.x, b.x);
+    const top = Math.min(a.y, b.y);
+    const right = Math.max(a.x + a.width, b.x + b.width);
+    const bottom = Math.max(a.y + a.height, b.y + b.height);
+    close(right - left, 240);
+    close(bottom - top, 700);
+    close((left + right) / 2, middle.x);
+    close((top + bottom) / 2, middle.y);
+    // Turned back, each is where it was.
+    expect(turnedAbout({ ...box, ...turnedBoxNow }, -90, middle)).toEqual({
+      x: 140,
+      y: 520,
+      rotation: 0,
+    });
+  });
+
+  it('adds the turn to each thing’s own angle, kept from just over -180 to 180', () => {
+    const tilted = { ...box, rotation: 30 };
+    expect(turnedAbout(tilted, 15, { x: 140, y: 520 })).toEqual({ x: 140, y: 520, rotation: 45 });
+    expect(turnedAbout(tilted, 170, { x: 140, y: 520 }).rotation).toBe(-160);
   });
 });
 

@@ -46,6 +46,10 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   star, which then says it's locked, stays put under the arrow keys, and is unlocked from its notice. Layers locks
  *   and unlocks a thing too, and a right-click on empty paper picks everything. The font list tries a font on the
  *   page without changing or saving anything; one found by typing and kept with Enter is saved.
+ * - Several things as one: two things dragged together snap to the page's middle, and the page says so. Picked
+ *   together they have a size and a place: a typed X moves them both, a typed width resizes them in step, and the
+ *   lock beside X holds them both. Grouped and locked they stay picked as one locked thing, which a click picks
+ *   whole and its notice unlocks.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -929,6 +933,25 @@ test('an owner adds a star, picks things with a dragged box and the right-click 
   await expect(editor.getByTestId('design-keep-shape')).toHaveAttribute('aria-pressed', 'true');
   await editor.getByTestId('design-add-rect').click();
   await expect(editor.getByTestId('design-keep-shape')).toHaveAttribute('aria-pressed', 'false');
+
+  // Both sit in the page's middle, side to side. Picked together and dragged away, then back to within a couple of
+  // pixels of it, they snap as one: the page says so while the button is still down.
+  await paper.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect(title).toHaveText('2 things picked');
+  const sheet = (await paper.boundingBox())!;
+  const mid = { x: sheet.x + sheet.width / 2, y: sheet.y + sheet.height / 2 };
+  await page.mouse.move(mid.x, mid.y);
+  await page.mouse.down();
+  await page.mouse.move(mid.x + 60, mid.y + 40, { steps: 4 });
+  await page.mouse.move(mid.x + 2, mid.y + 40, { steps: 4 });
+  await expect(editor.getByText('Centered side to side')).toBeVisible();
+  await page.mouse.move(mid.x, mid.y, { steps: 4 });
+  await page.mouse.up();
+  await expect(editor.getByText(/^Centered/)).toHaveCount(0);
+  // A click on one of them, with no drag, picks it alone: the box, which is on top.
+  await paper.click();
+  await expect(title).not.toHaveText('2 things picked');
   await x.fill('40');
   await editor.getByTestId('design-y').fill('40');
   await editor.getByTestId('design-rail-layers').click();
@@ -996,6 +1019,51 @@ test('an owner adds a star, picks things with a dragged box and the right-click 
   await paper.click({ button: 'right', position: { x: 6, y: 6 } });
   await menu.getByTestId('design-page-menu-pick-all').click();
   await expect(title).toHaveText('2 things picked');
+
+  // Several picked have a size and a place too: those of the box they fill together. A typed X moves every one
+  // of them, and the box alone says where it went.
+  const width = editor.getByTestId('design-width');
+  const height = editor.getByTestId('design-height');
+  await expect(x).toHaveValue('40');
+  await x.fill('50');
+  await layers.filter({ hasText: 'Box' }).click();
+  await expect(title).not.toHaveText('2 things picked');
+  await expect(x).toHaveValue('50');
+  await paper.click({ button: 'right', position: { x: 6, y: 6 } });
+  await menu.getByTestId('design-page-menu-pick-all').click();
+  await expect(title).toHaveText('2 things picked');
+  await expect(x).toHaveValue('50');
+
+  // A typed width resizes them in step, so twice as wide is twice as tall, and back. The page says whole pixels,
+  // so a pixel or two of rounding is let by.
+  const wide = Number(await width.inputValue());
+  const tall = Number(await height.inputValue());
+  const tallNow = async () => Number(await height.inputValue());
+  await width.fill(String(wide * 2));
+  await expect.poll(async () => Math.abs((await tallNow()) - tall * 2)).toBeLessThanOrEqual(2);
+  await width.fill(String(wide));
+  await expect.poll(async () => Math.abs((await tallNow()) - tall)).toBeLessThanOrEqual(1);
+
+  // The lock beside X holds every one of them, and the box of X is greyed.
+  await editor.getByTestId('design-lock-x').click();
+  await expect(x).toBeDisabled();
+  await editor.getByTestId('design-lock-x').click();
+  await expect(x).toBeEnabled();
+
+  // Grouped and locked, they're one locked thing: it stays picked and says so, and a click on it picks all of it.
+  await editor.getByTestId('design-group').click();
+  await editor.getByTestId('design-lock').click();
+  await expect(editor.getByTestId('design-locked-note')).toBeVisible();
+  await expect(title).toHaveText('2 things picked');
+  await expect(width).toBeDisabled();
+  await paper.click({ position: { x: 6, y: 6 } });
+  await expect(title).toHaveCount(0);
+  await paper.click();
+  await expect(title).toHaveText('2 things picked');
+  await editor.getByTestId('design-unlock-now').click();
+  await expect(editor.getByTestId('design-locked-note')).toHaveCount(0);
+  await expect(width).toBeEnabled();
+  await editor.getByTestId('design-ungroup').click();
 
   // A heading, and the font list. Resting on a font changes nothing that's kept: the box still says the font the
   // words are in, and nothing is saved again. Escape shuts the list with the words as they were.

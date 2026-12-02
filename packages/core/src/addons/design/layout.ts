@@ -81,6 +81,27 @@ export function turnedAboutMiddle(
 }
 
 /**
+ * A thing turned by so many degrees about a point on the page, as a change to it: how several things turn as one,
+ * about the middle of the box they fill. Its corner swings round the point and its own angle grows by as much, so
+ * things keep their places among themselves.
+ */
+export function turnedAbout(
+  at: { x: number; y: number; rotation: number },
+  by: number,
+  about: { x: number; y: number },
+): { x: number; y: number; rotation: number } {
+  const rad = (by * Math.PI) / 180;
+  const dx = at.x - about.x;
+  const dy = at.y - about.y;
+  const round = (n: number) => Math.round(n * 100) / 100 || 0;
+  return {
+    x: round(about.x + dx * Math.cos(rad) - dy * Math.sin(rad)),
+    y: round(about.y + dx * Math.sin(rad) + dy * Math.cos(rad)),
+    rotation: tidyTurn(at.rotation + by),
+  };
+}
+
+/**
  * A box of words made narrower or wider with its words left where they are on the page: centered words keep their
  * middle, words lined up on the right keep their right edge. The box may be turned.
  */

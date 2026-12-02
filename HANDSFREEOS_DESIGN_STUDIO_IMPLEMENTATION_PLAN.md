@@ -319,6 +319,10 @@ parts.
   words on the page in it, and nothing changes until it's clicked. Typing finds a font by name.
 - **Where it differs from the notes.** Grouping and Lock were already there, so this part made them easy to reach
   on the page rather than building them again. No migration, and nothing new on the phone.
+- **Groups work like one thing** (the owner's two notes of 2 Dec, after trying it). Several things dragged
+  together snap and show the guide lines. Picked together, or grouped, they have Size and place in the panel:
+  a width, height, X, Y and angle to type, and the locks beside X, Y and the angle. A group that's locked stays
+  one thing: a click picks all of it, and one lock unlocks it.
 
 ## Staying clear of Canva
 
