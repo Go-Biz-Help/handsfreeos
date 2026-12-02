@@ -213,7 +213,9 @@ export function PropsPanel({
                 icon={Bold}
                 on={layer.weight >= 600}
                 onClick={() =>
-                  actions.patch({ weight: nearestWeight(layer.font, layer.weight >= 600 ? 400 : 700) })
+                  actions.patch({
+                    weight: nearestWeight(layer.font, layer.weight >= 600 ? 400 : 700),
+                  })
                 }
                 testId="design-bold"
               />
@@ -362,7 +364,9 @@ export function PropsPanel({
             min={1}
             max={400}
             step={1}
-            onChange={(strokeWidth) => actions.patch({ strokeWidth, height: strokeWidth }, 'strokeWidth')}
+            onChange={(strokeWidth) =>
+              actions.patch({ strokeWidth, height: strokeWidth }, 'strokeWidth')
+            }
             testId="design-thickness"
           />
         </Section>
@@ -393,7 +397,10 @@ export function PropsPanel({
               step={5}
               value={seeThrough}
               onChange={(e) =>
-                actions.patch({ opacity: Math.round(100 - Number(e.target.value)) / 100 }, 'opacity')
+                actions.patch(
+                  { opacity: Math.round(100 - Number(e.target.value)) / 100 },
+                  'opacity',
+                )
               }
               className="w-full accent-[var(--accent)]"
               data-testid="design-opacity"

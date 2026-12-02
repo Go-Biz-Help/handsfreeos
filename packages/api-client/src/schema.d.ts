@@ -4457,6 +4457,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/design.design.attach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a design on a customer, a company, a lead or a record as a file: every page as one PDF, or its first page as a PNG. HandsFreeOS draws the file, and within a minute or so it’s under Files there and on the timeline. The design itself stays as it is, and a later change to it doesn’t change the file.
+         * @description Risk level 1. Requires design.use. Emits design.file.asked.
+         */
+        post: operations["command_design_design_attach"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/design.design.create": {
         parameters: {
             query?: never;
@@ -4631,6 +4651,26 @@ export interface paths {
          * @description Risk level 1. Requires design.use. Emits design.template.used.
          */
         post: operations["command_design_template_use"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/design.version.restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring back an earlier version of a design: its drawing becomes what it was then, in the brand kit as it is now. The drawing it had until now is kept as a version first, so it can be brought back too.
+         * @description Risk level 1. Requires design.use. Emits design.version.restored.
+         */
+        post: operations["command_design_version_restore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22277,6 +22317,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/queries/design.version.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One earlier version of a design with its drawing, as it was kept, for the editor to show before it’s brought back.
+         * @description Requires design.use.
+         */
+        post: operations["query_design_version_get"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/design.version.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A design’s earlier versions, the newest first: when each was last changed and by whom. One is kept as a sitting ends, and before an earlier one is brought back.
+         * @description Requires design.use.
+         */
+        post: operations["query_design_version_list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/queries/document_template.get": {
         parameters: {
             query?: never;
@@ -39297,6 +39377,59 @@ export interface operations {
             };
         };
     };
+    command_design_design_attach: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    designId: string;
+                    /**
+                     * @description pdf: every page, as one file. png: its first page, as a picture.
+                     * @default pdf
+                     * @enum {string}
+                     */
+                    kind?: "pdf" | "png";
+                    /** Format: uuid */
+                    recordId: string;
+                    /**
+                     * @description What it goes on: person (a customer), company, lead, or custom_record (a record of one of the business’s own kinds, a job say).
+                     * @enum {string}
+                     */
+                    recordType: "person" | "company" | "lead" | "custom_record";
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        designId: string;
+                        /** Format: uuid */
+                        fileId: string;
+                        fileName: string;
+                        onName: string;
+                        /** Format: uuid */
+                        recordId: string;
+                        /** @enum {string} */
+                        recordType: "person" | "company" | "lead" | "custom_record";
+                    };
+                };
+            };
+        };
+    };
     command_design_design_create: {
         parameters: {
             query?: never;
@@ -39720,6 +39853,154 @@ export interface operations {
                         /** Format: uuid */
                         designId: string;
                         name: string;
+                        template: boolean;
+                    };
+                };
+            };
+        };
+    };
+    command_design_version_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    designId: string;
+                    /** Format: uuid */
+                    versionId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        designId: string;
+                        doc: {
+                            pages: {
+                                /**
+                                 * @description A color as six hex digits, lower case, like #2d69d8.
+                                 * @default #ffffff
+                                 */
+                                background: string;
+                                /** @enum {string} */
+                                backgroundFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                id: string;
+                                layers: ({
+                                    /**
+                                     * @default left
+                                     * @enum {string}
+                                     */
+                                    align: "left" | "center" | "right";
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    font: string;
+                                    /** @enum {string} */
+                                    fontFrom?: "brand";
+                                    id: string;
+                                    /** @default false */
+                                    italic: boolean;
+                                    /** @enum {string} */
+                                    kind: "text";
+                                    /** @default 1.2 */
+                                    lineHeight: number;
+                                    /** @default false */
+                                    locked: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    size: number;
+                                    /** @default 0 */
+                                    spacing: number;
+                                    text: string;
+                                    /** @default false */
+                                    underline: boolean;
+                                    /** @enum {number} */
+                                    weight: 400 | 500 | 600 | 700;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    height: number;
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "image";
+                                    /** @default false */
+                                    locked: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    picture: {
+                                        /** @enum {string} */
+                                        from: "pictures";
+                                        height: number;
+                                        path: string;
+                                        width: number;
+                                    } | {
+                                        /** @enum {string} */
+                                        from: "logo";
+                                        height: number;
+                                        path: string;
+                                        width: number;
+                                    };
+                                    /** @enum {string} */
+                                    pictureFrom?: "brand";
+                                    /** @default 0 */
+                                    radius: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    fill: string | null;
+                                    /** @enum {string} */
+                                    fillFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    height: number;
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "shape";
+                                    /** @default false */
+                                    locked: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    radius: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    /** @enum {string} */
+                                    shape: "rect" | "ellipse" | "line";
+                                    /** @default null */
+                                    stroke: string | null;
+                                    /** @enum {string} */
+                                    strokeFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    /** @default 0 */
+                                    strokeWidth: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                })[];
+                            }[];
+                            /** @enum {number} */
+                            v: 1;
+                        };
+                        name: string;
+                        revision: number;
+                        savedAt: string;
                         template: boolean;
                     };
                 };
@@ -87129,6 +87410,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         name: string;
+                        pages: number;
                         previewRevision: number | null;
                         revision: number;
                         size: string;
@@ -87185,6 +87467,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             name: string;
+                            pages: number;
                             previewRevision: number | null;
                             revision: number;
                             size: string;
@@ -87430,6 +87713,196 @@ export interface operations {
                             sizeKey: "post" | "square" | "story" | "wide" | "email" | "flyer" | "newsletter" | "card" | "postcard" | "poster" | "sign";
                             sizeName: string;
                             width: number;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    query_design_version_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    designId: string;
+                    /** Format: uuid */
+                    versionId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        doc: {
+                            pages: {
+                                /**
+                                 * @description A color as six hex digits, lower case, like #2d69d8.
+                                 * @default #ffffff
+                                 */
+                                background: string;
+                                /** @enum {string} */
+                                backgroundFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                id: string;
+                                layers: ({
+                                    /**
+                                     * @default left
+                                     * @enum {string}
+                                     */
+                                    align: "left" | "center" | "right";
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    font: string;
+                                    /** @enum {string} */
+                                    fontFrom?: "brand";
+                                    id: string;
+                                    /** @default false */
+                                    italic: boolean;
+                                    /** @enum {string} */
+                                    kind: "text";
+                                    /** @default 1.2 */
+                                    lineHeight: number;
+                                    /** @default false */
+                                    locked: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    size: number;
+                                    /** @default 0 */
+                                    spacing: number;
+                                    text: string;
+                                    /** @default false */
+                                    underline: boolean;
+                                    /** @enum {number} */
+                                    weight: 400 | 500 | 600 | 700;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    height: number;
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "image";
+                                    /** @default false */
+                                    locked: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    picture: {
+                                        /** @enum {string} */
+                                        from: "pictures";
+                                        height: number;
+                                        path: string;
+                                        width: number;
+                                    } | {
+                                        /** @enum {string} */
+                                        from: "logo";
+                                        height: number;
+                                        path: string;
+                                        width: number;
+                                    };
+                                    /** @enum {string} */
+                                    pictureFrom?: "brand";
+                                    /** @default 0 */
+                                    radius: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    fill: string | null;
+                                    /** @enum {string} */
+                                    fillFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    height: number;
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "shape";
+                                    /** @default false */
+                                    locked: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    radius: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    /** @enum {string} */
+                                    shape: "rect" | "ellipse" | "line";
+                                    /** @default null */
+                                    stroke: string | null;
+                                    /** @enum {string} */
+                                    strokeFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    /** @default 0 */
+                                    strokeWidth: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                })[];
+                            }[];
+                            /** @enum {number} */
+                            v: 1;
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        pages: number;
+                        revision: number;
+                        savedAt: string;
+                        savedBy: string | null;
+                        /** @enum {string} */
+                        why: "sitting" | "restore";
+                    };
+                };
+            };
+        };
+    };
+    query_design_version_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    designId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        versions: {
+                            /** Format: uuid */
+                            id: string;
+                            pages: number;
+                            revision: number;
+                            savedAt: string;
+                            savedBy: string | null;
+                            /** @enum {string} */
+                            why: "sitting" | "restore";
                         }[];
                     };
                 };

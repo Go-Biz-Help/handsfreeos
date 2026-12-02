@@ -146600,7 +146600,7 @@
                       },
                       "pages": {
                         "minItems": 1,
-                        "maxItems": 1,
+                        "maxItems": 12,
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -147427,6 +147427,685 @@
                     "designId",
                     "name",
                     "template"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/design.version.restore": {
+      "post": {
+        "operationId": "command_design_version_restore",
+        "summary": "Bring back an earlier version of a design: its drawing becomes what it was then, in the brand kit as it is now. The drawing it had until now is kept as a version first, so it can be brought back too.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires design.use. Emits design.version.restored.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "designId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "designId",
+                  "versionId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "designId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "template": {
+                      "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "savedAt": {
+                      "type": "string"
+                    },
+                    "doc": {
+                      "type": "object",
+                      "properties": {
+                        "v": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "pages": {
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9]{8,20}$"
+                              },
+                              "background": {
+                                "default": "#ffffff",
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$",
+                                "description": "A color as six hex digits, lower case, like #2d69d8."
+                              },
+                              "backgroundFrom": {
+                                "type": "string",
+                                "enum": [
+                                  "brand",
+                                  "soft",
+                                  "deep",
+                                  "text",
+                                  "onBrand",
+                                  "onDeep"
+                                ]
+                              },
+                              "layers": {
+                                "maxItems": 200,
+                                "type": "array",
+                                "items": {
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9]{8,20}$"
+                                        },
+                                        "x": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "y": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "rotation": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": -360,
+                                          "maximum": 360
+                                        },
+                                        "opacity": {
+                                          "default": 1,
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "locked": {
+                                          "default": false,
+                                          "type": "boolean"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "text"
+                                          ]
+                                        },
+                                        "width": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "text": {
+                                          "type": "string",
+                                          "maxLength": 2000
+                                        },
+                                        "font": {
+                                          "type": "string"
+                                        },
+                                        "fontFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand"
+                                          ]
+                                        },
+                                        "size": {
+                                          "type": "number",
+                                          "minimum": 4,
+                                          "maximum": 2000
+                                        },
+                                        "weight": {
+                                          "type": "number",
+                                          "enum": [
+                                            400,
+                                            500,
+                                            600,
+                                            700
+                                          ]
+                                        },
+                                        "italic": {
+                                          "default": false,
+                                          "type": "boolean"
+                                        },
+                                        "underline": {
+                                          "default": false,
+                                          "type": "boolean"
+                                        },
+                                        "align": {
+                                          "default": "left",
+                                          "type": "string",
+                                          "enum": [
+                                            "left",
+                                            "center",
+                                            "right"
+                                          ]
+                                        },
+                                        "color": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "A color as six hex digits, lower case, like #2d69d8."
+                                        },
+                                        "colorFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand",
+                                            "soft",
+                                            "deep",
+                                            "text",
+                                            "onBrand",
+                                            "onDeep"
+                                          ]
+                                        },
+                                        "lineHeight": {
+                                          "default": 1.2,
+                                          "type": "number",
+                                          "minimum": 0.7,
+                                          "maximum": 3
+                                        },
+                                        "spacing": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": -0.2,
+                                          "maximum": 1
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "x",
+                                        "y",
+                                        "rotation",
+                                        "opacity",
+                                        "locked",
+                                        "kind",
+                                        "width",
+                                        "text",
+                                        "font",
+                                        "size",
+                                        "weight",
+                                        "italic",
+                                        "underline",
+                                        "align",
+                                        "color",
+                                        "lineHeight",
+                                        "spacing"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9]{8,20}$"
+                                        },
+                                        "x": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "y": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "rotation": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": -360,
+                                          "maximum": 360
+                                        },
+                                        "opacity": {
+                                          "default": 1,
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "locked": {
+                                          "default": false,
+                                          "type": "boolean"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "image"
+                                          ]
+                                        },
+                                        "width": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "height": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "picture": {
+                                          "oneOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "from": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "pictures"
+                                                  ]
+                                                },
+                                                "path": {
+                                                  "type": "string",
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.webp$"
+                                                },
+                                                "width": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 10000
+                                                },
+                                                "height": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 10000
+                                                }
+                                              },
+                                              "required": [
+                                                "from",
+                                                "path",
+                                                "width",
+                                                "height"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "from": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "logo"
+                                                  ]
+                                                },
+                                                "path": {
+                                                  "type": "string",
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\/logo\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.png$"
+                                                },
+                                                "width": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 4000
+                                                },
+                                                "height": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 4000
+                                                }
+                                              },
+                                              "required": [
+                                                "from",
+                                                "path",
+                                                "width",
+                                                "height"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          ]
+                                        },
+                                        "pictureFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand"
+                                          ]
+                                        },
+                                        "radius": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 10000
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "x",
+                                        "y",
+                                        "rotation",
+                                        "opacity",
+                                        "locked",
+                                        "kind",
+                                        "width",
+                                        "height",
+                                        "picture",
+                                        "radius"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9]{8,20}$"
+                                        },
+                                        "x": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "y": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "rotation": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": -360,
+                                          "maximum": 360
+                                        },
+                                        "opacity": {
+                                          "default": 1,
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "locked": {
+                                          "default": false,
+                                          "type": "boolean"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "shape"
+                                          ]
+                                        },
+                                        "shape": {
+                                          "type": "string",
+                                          "enum": [
+                                            "rect",
+                                            "ellipse",
+                                            "line"
+                                          ]
+                                        },
+                                        "width": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "height": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "fill": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "pattern": "^#[0-9a-f]{6}$",
+                                              "description": "A color as six hex digits, lower case, like #2d69d8."
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "fillFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand",
+                                            "soft",
+                                            "deep",
+                                            "text",
+                                            "onBrand",
+                                            "onDeep"
+                                          ]
+                                        },
+                                        "stroke": {
+                                          "default": null,
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "pattern": "^#[0-9a-f]{6}$",
+                                              "description": "A color as six hex digits, lower case, like #2d69d8."
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "strokeFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand",
+                                            "soft",
+                                            "deep",
+                                            "text",
+                                            "onBrand",
+                                            "onDeep"
+                                          ]
+                                        },
+                                        "strokeWidth": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 400
+                                        },
+                                        "radius": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 10000
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "x",
+                                        "y",
+                                        "rotation",
+                                        "opacity",
+                                        "locked",
+                                        "kind",
+                                        "shape",
+                                        "width",
+                                        "height",
+                                        "fill",
+                                        "stroke",
+                                        "strokeWidth",
+                                        "radius"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "background",
+                              "layers"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "v",
+                        "pages"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "designId",
+                    "name",
+                    "template",
+                    "revision",
+                    "savedAt",
+                    "doc"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/design.design.attach": {
+      "post": {
+        "operationId": "command_design_design_attach",
+        "summary": "Put a design on a customer, a company, a lead or a record as a file: every page as one PDF, or its first page as a PNG. HandsFreeOS draws the file, and within a minute or so it’s under Files there and on the timeline. The design itself stays as it is, and a later change to it doesn’t change the file.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires design.use. Emits design.file.asked.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "designId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "recordType": {
+                    "type": "string",
+                    "enum": [
+                      "person",
+                      "company",
+                      "lead",
+                      "custom_record"
+                    ],
+                    "description": "What it goes on: person (a customer), company, lead, or custom_record (a record of one of the business’s own kinds, a job say)."
+                  },
+                  "recordId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "kind": {
+                    "default": "pdf",
+                    "description": "pdf: every page, as one file. png: its first page, as a picture.",
+                    "type": "string",
+                    "enum": [
+                      "pdf",
+                      "png"
+                    ]
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "designId",
+                  "recordType",
+                  "recordId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "designId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "fileId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "fileName": {
+                      "type": "string"
+                    },
+                    "onName": {
+                      "type": "string"
+                    },
+                    "recordType": {
+                      "type": "string",
+                      "enum": [
+                        "person",
+                        "company",
+                        "lead",
+                        "custom_record"
+                      ]
+                    },
+                    "recordId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "required": [
+                    "designId",
+                    "fileId",
+                    "fileName",
+                    "onName",
+                    "recordType",
+                    "recordId"
                   ],
                   "additionalProperties": false
                 }
@@ -299311,6 +299990,11 @@
                           "size": {
                             "type": "string"
                           },
+                          "pages": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "revision": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -299348,6 +300032,7 @@
                           "height",
                           "group",
                           "size",
+                          "pages",
                           "revision",
                           "previewRevision",
                           "updatedAt",
@@ -299460,6 +300145,11 @@
                     "size": {
                       "type": "string"
                     },
+                    "pages": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "revision": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -299497,7 +300187,7 @@
                         },
                         "pages": {
                           "minItems": 1,
-                          "maxItems": 1,
+                          "maxItems": 12,
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -299980,6 +300670,7 @@
                     "height",
                     "group",
                     "size",
+                    "pages",
                     "revision",
                     "previewRevision",
                     "updatedAt",
@@ -300335,7 +301026,7 @@
                               },
                               "pages": {
                                 "minItems": 1,
-                                "maxItems": 1,
+                                "maxItems": 12,
                                 "type": "array",
                                 "items": {
                                   "type": "object",
@@ -300823,6 +301514,685 @@
                   },
                   "required": [
                     "starters"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queries/design.version.list": {
+      "post": {
+        "operationId": "query_design_version_list",
+        "summary": "A design’s earlier versions, the newest first: when each was last changed and by whom. One is kept as a sitting ends, and before an earlier one is brought back.",
+        "tags": [
+          "queries"
+        ],
+        "description": "Requires design.use.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "designId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "designId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "savedAt": {
+                            "type": "string"
+                          },
+                          "savedBy": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "why": {
+                            "type": "string",
+                            "enum": [
+                              "sitting",
+                              "restore"
+                            ]
+                          },
+                          "pages": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "revision",
+                          "savedAt",
+                          "savedBy",
+                          "why",
+                          "pages"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "versions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queries/design.version.get": {
+      "post": {
+        "operationId": "query_design_version_get",
+        "summary": "One earlier version of a design with its drawing, as it was kept, for the editor to show before it’s brought back.",
+        "tags": [
+          "queries"
+        ],
+        "description": "Requires design.use.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "designId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "designId",
+                  "versionId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "savedAt": {
+                      "type": "string"
+                    },
+                    "savedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "why": {
+                      "type": "string",
+                      "enum": [
+                        "sitting",
+                        "restore"
+                      ]
+                    },
+                    "pages": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "doc": {
+                      "type": "object",
+                      "properties": {
+                        "v": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "pages": {
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9]{8,20}$"
+                              },
+                              "background": {
+                                "default": "#ffffff",
+                                "type": "string",
+                                "pattern": "^#[0-9a-f]{6}$",
+                                "description": "A color as six hex digits, lower case, like #2d69d8."
+                              },
+                              "backgroundFrom": {
+                                "type": "string",
+                                "enum": [
+                                  "brand",
+                                  "soft",
+                                  "deep",
+                                  "text",
+                                  "onBrand",
+                                  "onDeep"
+                                ]
+                              },
+                              "layers": {
+                                "maxItems": 200,
+                                "type": "array",
+                                "items": {
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9]{8,20}$"
+                                        },
+                                        "x": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "y": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "rotation": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": -360,
+                                          "maximum": 360
+                                        },
+                                        "opacity": {
+                                          "default": 1,
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "locked": {
+                                          "default": false,
+                                          "type": "boolean"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "text"
+                                          ]
+                                        },
+                                        "width": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "text": {
+                                          "type": "string",
+                                          "maxLength": 2000
+                                        },
+                                        "font": {
+                                          "type": "string"
+                                        },
+                                        "fontFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand"
+                                          ]
+                                        },
+                                        "size": {
+                                          "type": "number",
+                                          "minimum": 4,
+                                          "maximum": 2000
+                                        },
+                                        "weight": {
+                                          "type": "number",
+                                          "enum": [
+                                            400,
+                                            500,
+                                            600,
+                                            700
+                                          ]
+                                        },
+                                        "italic": {
+                                          "default": false,
+                                          "type": "boolean"
+                                        },
+                                        "underline": {
+                                          "default": false,
+                                          "type": "boolean"
+                                        },
+                                        "align": {
+                                          "default": "left",
+                                          "type": "string",
+                                          "enum": [
+                                            "left",
+                                            "center",
+                                            "right"
+                                          ]
+                                        },
+                                        "color": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "A color as six hex digits, lower case, like #2d69d8."
+                                        },
+                                        "colorFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand",
+                                            "soft",
+                                            "deep",
+                                            "text",
+                                            "onBrand",
+                                            "onDeep"
+                                          ]
+                                        },
+                                        "lineHeight": {
+                                          "default": 1.2,
+                                          "type": "number",
+                                          "minimum": 0.7,
+                                          "maximum": 3
+                                        },
+                                        "spacing": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": -0.2,
+                                          "maximum": 1
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "x",
+                                        "y",
+                                        "rotation",
+                                        "opacity",
+                                        "locked",
+                                        "kind",
+                                        "width",
+                                        "text",
+                                        "font",
+                                        "size",
+                                        "weight",
+                                        "italic",
+                                        "underline",
+                                        "align",
+                                        "color",
+                                        "lineHeight",
+                                        "spacing"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9]{8,20}$"
+                                        },
+                                        "x": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "y": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "rotation": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": -360,
+                                          "maximum": 360
+                                        },
+                                        "opacity": {
+                                          "default": 1,
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "locked": {
+                                          "default": false,
+                                          "type": "boolean"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "image"
+                                          ]
+                                        },
+                                        "width": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "height": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "picture": {
+                                          "oneOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "from": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "pictures"
+                                                  ]
+                                                },
+                                                "path": {
+                                                  "type": "string",
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.webp$"
+                                                },
+                                                "width": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 10000
+                                                },
+                                                "height": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 10000
+                                                }
+                                              },
+                                              "required": [
+                                                "from",
+                                                "path",
+                                                "width",
+                                                "height"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "from": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "logo"
+                                                  ]
+                                                },
+                                                "path": {
+                                                  "type": "string",
+                                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\/logo\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.png$"
+                                                },
+                                                "width": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 4000
+                                                },
+                                                "height": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 4000
+                                                }
+                                              },
+                                              "required": [
+                                                "from",
+                                                "path",
+                                                "width",
+                                                "height"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          ]
+                                        },
+                                        "pictureFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand"
+                                          ]
+                                        },
+                                        "radius": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 10000
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "x",
+                                        "y",
+                                        "rotation",
+                                        "opacity",
+                                        "locked",
+                                        "kind",
+                                        "width",
+                                        "height",
+                                        "picture",
+                                        "radius"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9]{8,20}$"
+                                        },
+                                        "x": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "y": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "rotation": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": -360,
+                                          "maximum": 360
+                                        },
+                                        "opacity": {
+                                          "default": 1,
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "locked": {
+                                          "default": false,
+                                          "type": "boolean"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "shape"
+                                          ]
+                                        },
+                                        "shape": {
+                                          "type": "string",
+                                          "enum": [
+                                            "rect",
+                                            "ellipse",
+                                            "line"
+                                          ]
+                                        },
+                                        "width": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "height": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "fill": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "pattern": "^#[0-9a-f]{6}$",
+                                              "description": "A color as six hex digits, lower case, like #2d69d8."
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "fillFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand",
+                                            "soft",
+                                            "deep",
+                                            "text",
+                                            "onBrand",
+                                            "onDeep"
+                                          ]
+                                        },
+                                        "stroke": {
+                                          "default": null,
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "pattern": "^#[0-9a-f]{6}$",
+                                              "description": "A color as six hex digits, lower case, like #2d69d8."
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "strokeFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand",
+                                            "soft",
+                                            "deep",
+                                            "text",
+                                            "onBrand",
+                                            "onDeep"
+                                          ]
+                                        },
+                                        "strokeWidth": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 400
+                                        },
+                                        "radius": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 10000
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "x",
+                                        "y",
+                                        "rotation",
+                                        "opacity",
+                                        "locked",
+                                        "kind",
+                                        "shape",
+                                        "width",
+                                        "height",
+                                        "fill",
+                                        "stroke",
+                                        "strokeWidth",
+                                        "radius"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "background",
+                              "layers"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "v",
+                        "pages"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "revision",
+                    "savedAt",
+                    "savedBy",
+                    "why",
+                    "pages",
+                    "doc"
                   ],
                   "additionalProperties": false
                 }

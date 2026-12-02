@@ -1,6 +1,6 @@
 /**
- * Design Studio's own table, in its schema `addon_design` (supabase/migrations/20261027039200): the Drizzle mirror
- * its server code reads and writes through. Server-only. test/addons/design-ops.test.ts holds the mirror to the live
+ * Design Studio's own tables, in its schema `addon_design` (supabase/migrations/20261027039200 and 20261027039300):
+ * the Drizzle mirror its server code reads and writes through. Server-only. test/addons/design-ops.test.ts holds the mirror to the live
  * columns.
  */
 import {
@@ -14,7 +14,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { customRecords, users, workspaces } from '@hfos/db/schema';
-import type { DesignDoc } from './doc';
+import type { DesignDoc, DesignVersionWhy } from './doc';
 import type { DesignUnit } from './sizes';
 
 export const addonDesign = pgSchema('addon_design');
@@ -49,8 +49,33 @@ export const designs = addonDesign.table('designs', {
   createdBy: userRef('created_by'),
   editedBy: userRef('edited_by'),
   createdAt: ts('created_at').notNull().defaultNow(),
+  /** Stamped by the table's own trigger on every write, the brand kit's catch-up too. Nothing shows it. */
   updatedAt: ts('updated_at').notNull().defaultNow(),
+  /** When a person last changed it: what Designs sorts by and says. The commands set it themselves. */
+  changedAt: ts('changed_at').notNull().defaultNow(),
+});
+
+/**
+ * A design's drawing as it was: kept as a sitting ends, and just before an earlier version is brought back. The
+ * newest `DESIGN_LIMITS.versions` of a design are kept.
+ */
+export const designVersions = addonDesign.table('design_versions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  recordId: uuid('record_id')
+    .notNull()
+    .references(() => designs.recordId, { onDelete: 'cascade' }),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  /** The design's revision this drawing was. */
+  revision: integer('revision').notNull(),
+  doc: jsonb('doc').notNull().$type<DesignDoc>(),
+  why: text('why').notNull().$type<DesignVersionWhy>(),
+  /** Who had changed it last, and when. */
+  savedBy: userRef('saved_by'),
+  savedAt: ts('saved_at').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
 });
 
 /** Every table the add-on owns, as its manifest names them: the parity test holds each to the database. */
-export const DESIGN_TABLES = { designs } as const;
+export const DESIGN_TABLES = { designs, design_versions: designVersions } as const;

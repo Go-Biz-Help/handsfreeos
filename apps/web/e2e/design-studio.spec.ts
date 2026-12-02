@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { WORKER } from './booking-helpers';
+import { addPerson } from './calendar';
 import { createBusiness, signUpAndConfirm } from './helpers';
 
 /**
@@ -13,6 +14,10 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  * - Templates opens on the ready-made ones, each drawn with the business's own details. One kind at a time narrows
  *   them. Use this template opens a design with the business's name already on it, in words that follow the brand
  *   kit until their font is changed to another.
+ * - A business card gets a back from the strip of pages; each page keeps its own things. Download hands both over as
+ *   one PDF, or as a zip of pictures, and Designs says it has 2 pages.
+ * - A copy keeps how it started as an earlier version, and Bring this version back undoes what was done since.
+ * - Put on a customer asks the worker for the file, which then shows under the customer's Files.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -187,4 +192,115 @@ test('an owner starts a flyer from a ready-made template, already in the busines
   await expect(card).toContainText('Seasonal special');
   await expect(card).toContainText('Flyer · 8.5 × 11 in');
   await expect(card.locator('img')).toBeVisible();
+});
+
+test('an owner makes a two-sided card, gets it as a PDF, goes back to an earlier version, and puts it on a customer', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const { email } = await signUpAndConfirm(page, 'design-pages');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+  const personId = await addPerson(page, workspaceId, 'Linh', 'Nguyen');
+
+  // A business card starts with one page. Its front gets a box.
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-card').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Proof card');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const strip = editor.getByTestId('design-pages');
+  await expect(strip.getByRole('listitem')).toHaveCount(1);
+  await editor.getByTestId('design-rail-shapes').click();
+  await editor.getByTestId('design-add-rect').click();
+
+  // Add a page: the back shows, empty, and what's added goes on it while the front keeps its own.
+  await strip.getByTestId('design-page-add').click();
+  await expect(strip.getByRole('listitem')).toHaveCount(2);
+  await expect(strip.getByTestId('design-page-2')).toHaveAttribute('aria-current', 'page');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(0);
+  await editor.getByTestId('design-rail-shapes').click();
+  await editor.getByTestId('design-add-ellipse').click();
+  await editor.getByTestId('design-add-rounded').click();
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(layers).toHaveCount(2);
+  await strip.getByTestId('design-page-1').click();
+  await expect(strip.getByTestId('design-page-1')).toHaveAttribute('aria-current', 'page');
+  await expect(layers).toHaveCount(1);
+  await saved(page);
+
+  // Download: both pages as one PDF, or as pictures in one zip file.
+  await editor.getByTestId('design-download').click();
+  await page.getByTestId('design-download-pdf').check({ force: true });
+  await expect(page.getByTestId('design-download-size')).toContainText('2 pages, 300 dots an inch');
+  // With a print shop's edges: the picture carried past the cut, and marks where to cut.
+  await page.getByTestId('design-download-edges').check({ force: true });
+  const [pdf] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('design-download-go').click(),
+  ]);
+  expect(pdf.suggestedFilename()).toBe('Proof card.pdf');
+  await editor.getByTestId('design-download').click();
+  await page.getByTestId('design-download-png').check({ force: true });
+  await expect(page.getByTestId('design-download-clear')).toBeAttached();
+  await expect(page.getByTestId('design-download-size')).toContainText(
+    '2 pictures, one for each page, in one zip file',
+  );
+  const [zip] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('design-download-go').click(),
+  ]);
+  expect(zip.suggestedFilename()).toBe('Proof card.zip');
+
+  // Designs says it has two pages. A copy of it keeps how it started.
+  await editor.getByTestId('design-back').click();
+  const designs = page.getByTestId('design-designs');
+  const card = designs.getByTestId('design-card');
+  await expect(card).toContainText('Business card · 3.5 × 2 in · 2 pages');
+  await card.getByTestId('design-menu').click();
+  await page.getByTestId('design-menu-copy').click();
+  await expect(card).toHaveCount(2);
+  await card.filter({ hasText: 'Copy of Proof card' }).getByTestId('design-open').click();
+  await expect(editor).toBeVisible();
+  await expect(editor.getByTestId('design-name')).toHaveValue('Copy of Proof card');
+  await expect(strip.getByRole('listitem')).toHaveCount(2);
+
+  // Its back page is removed. Earlier versions has the copy as it started, and brings it back.
+  await strip.getByTestId('design-page-2').click();
+  await strip.getByTestId('design-page-remove').click();
+  await expect(strip.getByRole('listitem')).toHaveCount(1);
+  await saved(page);
+  await editor.getByTestId('design-editor-more').click();
+  await page.getByTestId('design-versions').click();
+  const versions = page.getByTestId('design-version');
+  await expect(versions).toHaveCount(1);
+  await expect(versions).toContainText('As it was left');
+  await expect(versions).toContainText('2 pages');
+  await page.getByTestId('design-version-restore').click();
+  await expect(page.getByText('Copy of Proof card is back to that version')).toBeVisible();
+  await expect(strip.getByRole('listitem')).toHaveCount(2);
+  await saved(page);
+
+  // Put on a customer: the worker draws the PDF, and it's under her Files.
+  await editor.getByTestId('design-editor-more').click();
+  await page.getByTestId('design-attach').click();
+  const attach = page.getByRole('dialog', { name: 'Put on a customer' });
+  await attach.getByTestId('record-picker').fill('Linh');
+  await attach.getByRole('option', { name: /Linh Nguyen/ }).click();
+  await attach.getByTestId('design-attach-go').click();
+  await expect(
+    page.getByText('Copy of Proof card.pdf will be on Linh Nguyen’s page in about a minute'),
+  ).toBeVisible();
+  await page.goto(`/app/w/${workspaceId}/customers/people/${personId}`);
+  await expect(async () => {
+    await page.reload();
+    await page.getByTestId('tab-files').click();
+    await expect(page.getByTestId('file-grid')).toContainText('Copy of Proof card.pdf', {
+      timeout: 3_000,
+    });
+  }).toPass({ timeout: 120_000 });
 });

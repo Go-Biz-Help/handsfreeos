@@ -50,6 +50,8 @@ export const DESIGN_WORDS = {
     showAll: 'Show all designs',
     showMore: 'Show more',
     changed: (when: string) => `Changed ${when}`,
+    /** On a design with more than one page. */
+    pages: (n: number) => count(n, 'page', 'pages'),
     noPicture: 'No picture yet',
     menuLabel: (name: string) => `More for ${name}`,
     open: 'Open',
@@ -166,6 +168,7 @@ export const DESIGN_WORDS = {
     zoomIn: 'Zoom in',
     zoomFit: 'Fit the page',
     download: 'Download',
+    more: 'More for this design',
     leaveUnsaved: 'Your last changes aren’t saved yet.',
     reload: 'Reload the page',
     closePanel: 'Close this panel',
@@ -304,6 +307,20 @@ export const DESIGN_WORDS = {
     pageLabel:
       'The page. Click a thing to pick it and drag to move it, or nudge it with the arrow keys. Double-click words, or press Enter, to type over them.',
     typeHere: 'Type your words',
+
+    /** The strip of pages under the page: both sides of a card, a carousel's slides, a newsletter's pages. */
+    pages: {
+      label: 'Pages',
+      page: (n: number) => `Page ${n}`,
+      of: (n: number, of: number) => `Page ${n} of ${of}`,
+      add: 'Add a page',
+      copy: 'Copy this page',
+      remove: 'Remove this page',
+      earlier: 'Move this page earlier',
+      later: 'Move this page later',
+      full: (most: number) => `A design holds up to ${most} pages. Remove one to add another.`,
+      removed: (n: number) => `Page ${n} was removed. Undo brings it back.`,
+    },
   },
 
   /** The Download box. */
@@ -312,15 +329,32 @@ export const DESIGN_WORDS = {
     sub: (name: string, size: string) => `${name} · ${size}`,
     kind: 'File type',
     png: 'PNG',
-    pngHint: 'Sharpest. Best for posting and for print.',
+    pngHint: 'Sharpest. Best for posting.',
     jpg: 'JPG',
     jpgHint: 'A smaller file. Best for email.',
+    pdf: 'PDF',
+    pdfHint: 'Every page in one file. Best for a print shop.',
+    /** Which pages, on a design with more than one. */
+    which: 'Pages',
+    allPages: (n: number) => `All ${n} pages`,
+    thisPage: (n: number) => `Page ${n} only`,
+    /** Said when several pictures come down together. */
+    zipped: (n: number) => `${n} pictures, one for each page, in one zip file.`,
+    clear: 'See-through background',
+    clearHint:
+      'Leaves the page’s own color out, so the design sits on whatever is behind it: a logo on a photo, say.',
+    edges: 'Print edges',
+    edgesHint:
+      'Carries the picture an eighth of an inch past the cut on every side, with marks where to cut. Ask your print shop whether they want them.',
+    /** "2 pages, 300 dots an inch" */
+    pdfComesOut: (pages: number, dpi: number | null) =>
+      `${count(pages, 'page', 'pages')}${dpi ? `, ${dpi} dots an inch` : ''}`,
     /** "2550 × 3300 pixels, 300 dots an inch" or "1080 × 1350 pixels". */
     comesOut: (width: number, height: number, dpi: number | null) =>
       `${width.toLocaleString('en-US')} × ${height.toLocaleString('en-US')} pixels${dpi ? `, ${dpi} dots an inch` : ''}`,
     lessSharp: (dpi: number) =>
       `A design this big downloads at ${dpi} dots an inch, not ${DOWNLOAD_DPI}, so the file opens everywhere. That’s still sharp from a few steps back.`,
-    go: (kind: 'png' | 'jpg') => `Download ${kind === 'png' ? 'PNG' : 'JPG'}`,
+    go: (kind: 'png' | 'jpg' | 'pdf') => `Download ${kind.toUpperCase()}`,
     working: 'Drawing it…',
     done: (file: string) => `${file} is in your downloads.`,
     /** Keeping it in Your pictures, so it can go in a campaign email, a form or a booking page. */
@@ -335,6 +369,57 @@ export const DESIGN_WORDS = {
     failed:
       'The file couldn’t be drawn. A picture in it may not have loaded: check your connection, reload the page and download again.',
   },
+  /** Earlier versions: a design as it was, to look at and bring back. */
+  versions: {
+    open: 'Earlier versions',
+    title: 'Earlier versions',
+    sub: (name: string) =>
+      `${name} as it was. Bring one back and it takes the place of what’s there now, which is kept here too.`,
+    loading: 'Getting its earlier versions…',
+    loadFailed: 'Its earlier versions didn’t load. Check your connection and open this again.',
+    emptyTitle: 'No earlier versions yet',
+    empty:
+      'One is kept each time you come back to a design after a break, and before an earlier one is brought back.',
+    listLabel: 'Earlier versions, the newest first',
+    by: (who: string | null) => who ?? 'Someone who has left the business',
+    whys: {
+      sitting: 'As it was left',
+      restore: 'Before an earlier version came back',
+    },
+    pages: (n: number) => count(n, 'page', 'pages'),
+    drawing: 'Drawing it…',
+    drawFailed: 'This version’s picture didn’t draw. It can still be brought back.',
+    restore: 'Bring this version back',
+    restoring: 'Bringing it back…',
+    restored: (name: string) =>
+      `${name} is back to that version. The one it replaced is in Earlier versions.`,
+    failed: 'It couldn’t be brought back. Check your connection and try again.',
+    kept: (n: number) => `A design keeps its newest ${n} versions.`,
+    unsaved: 'Your last changes couldn’t be saved, so nothing was brought back. Try again in a moment.',
+  },
+
+  /** Put on a customer: the design as a file on a customer's or a company's page. */
+  attach: {
+    open: 'Put on a customer',
+    title: 'Put on a customer',
+    sub: (name: string) =>
+      `${name} goes on their page as a file, under Files and on their timeline. Changing the design later doesn’t change the file.`,
+    who: 'Customer or company',
+    kind: 'As',
+    pdf: 'PDF',
+    pdfHint: (pages: number) =>
+      pages > 1 ? `All ${pages} pages, in one file.` : 'One file that opens anywhere.',
+    png: 'PNG',
+    pngHint: (pages: number) => (pages > 1 ? 'The first page only, as a picture.' : 'A picture.'),
+    pickFirst: 'Pick a customer or a company first.',
+    go: 'Put it there',
+    working: 'Asking for it…',
+    asked: (file: string, on: string) => `${file} will be on ${on}’s page in about a minute.`,
+    see: 'Open their page',
+    failed: 'It couldn’t be put there. Check your connection and try again.',
+    unsaved: 'Your last changes couldn’t be saved, so nothing was sent. Try again in a moment.',
+  },
+
   /** Make it an email: the design as a campaign email's blocks, its words still words (./email.ts). */
   email: {
     open: 'Make it an email',
@@ -382,7 +467,7 @@ export const DESIGN_WORDS = {
 } as const;
 
 /** A downloaded design's file name: its own name, without what a file name can't hold. "Fall flyer.png". */
-export function designFileName(name: string, kind: 'png' | 'jpg'): string {
+export function designFileName(name: string, kind: 'png' | 'jpg' | 'pdf' | 'zip'): string {
   const base = name
     .replace(/[\\/:*?"<>|]+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -418,6 +503,22 @@ export const DESIGN_REFUSALS = {
     'The small picture of this design is too big to keep. The design itself is saved: nothing to do.',
   removeNotYours:
     'Only an owner or admin can remove a design. Ask one of them to remove it for you.',
+  versionGone:
+    'That earlier version isn’t kept anymore: a design keeps its newest ones. Open Earlier versions again and pick another.',
+  attachTemplate:
+    'A template can’t go on a customer. Start a design from it first, then put that design on their page.',
+  attachNotYours: (what: string) =>
+    `You can’t add files to that ${what}. Ask an owner or admin of this business to put the design there.`,
+  attachGone: (what: string) =>
+    `That ${what} isn’t there anymore. It may have been deleted or archived. Pick another, and try again.`,
+} as const;
+
+/** What each kind of thing a design can go on is called in a sentence. */
+export const DESIGN_ON_WORDS = {
+  person: 'customer',
+  company: 'company',
+  lead: 'lead',
+  custom_record: 'record',
 } as const;
 
 /** How long ago something changed, for the Designs page and a refusal: "just now", "5 minutes ago", "on Nov 24". */

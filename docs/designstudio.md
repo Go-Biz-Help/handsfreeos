@@ -2,45 +2,51 @@
 
 An add-on (`design`) where a business makes its own flyers, social posts, newsletters, business cards, postcards,
 posters and signs, in its own brand. A person picks a size, puts words, pictures and shapes on the page, and downloads
-a picture to post or print. Or they start from a ready-made template that already wears their logo, color, font
-and details. Any design can be saved as a template of their own, and the next one started from it.
+a picture or a PDF to post or print. Or they start from a ready-made template that already wears their logo, color,
+font and details. A design holds up to 12 pages, keeps its earlier versions, and goes on a customer's page as a
+file. Any design can be saved as a template of their own, and the next one started from it.
 
 The owner's decisions and the build order are in `HANDSFREEOS_DESIGN_STUDIO_IMPLEMENTATION_PLAN.md`. Built: part 1,
-the editor, and part 2, the ready-made templates and following the brand kit. The add-on is in `development`,
+the editor; part 2, the ready-made templates and following the brand kit; and part 3, pages, PDF, earlier versions
+and files the worker draws. The add-on is in `development`,
 offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
 business.
 
 ## Where things are
 
-| What                                                           | Where                                                              |
-| -------------------------------------------------------------- | ------------------------------------------------------------------ |
-| The manifest: permission, kind of record, events, menu         | `packages/core/src/addons/design/manifest.ts`                      |
-| The table (and its Drizzle mirror)                             | `supabase/migrations/20261027039200_addon_design.sql`, `tables.ts` |
-| The ready sizes, a size typed in, and how big a download is    | `sizes.ts` (pure; the web and the server both use it)              |
-| The drawing: its shape, its limits, fonts and a thing's name   | `doc.ts` (pure)                                                    |
-| Lining up, snapping, where a new picture goes, and zoom        | `layout.ts` (pure)                                                 |
-| New words, pictures and shapes, copies, and changing a drawing | `things.ts` (pure)                                                 |
-| Following the brand kit: its colors, and catching a drawing up | `brand.ts` (pure)                                                  |
-| The ready-made templates, and their words by line of work      | `starters/` (pure; read only by the server)                        |
-| The pages' words, and every refusal's                          | `words.ts`                                                         |
-| The pages' names in the side menu                              | `pages.ts`                                                         |
-| Shapes and limits of what's sent                               | `schemas.ts`                                                       |
-| Starting, renaming, saving, copying, templates, removing       | `ops/commands.ts`                                                  |
-| Reading: the lists, one design, small pictures, the kit        | `ops/queries.ts`                                                   |
-| What they share (loading a design, the kit, checking)          | `ops/common.ts`                                                    |
-| Where the Assistant finds each page                            | `ai-places.ts`                                                     |
-| The worker's half: the catch-up when the brand kit changes     | `apps/worker/src/addons/design/`                                   |
-| The Designs and Templates pages, and New design                | `apps/web/src/addons/design/`, routes under `a/design/`            |
-| Drawing a small picture outside the editor                     | `apps/web/src/addons/design/draw.ts`                               |
-| The editor                                                     | `apps/web/src/addons/design/editor/`                               |
-| The Assistant's checklist for its screens                      | `packages/core/src/assistant/ledger/design.json`                   |
-| The screen boards the owner reviewed                           | `design/designstudio/`                                             |
+| What                                                           | Where                                                                                |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| The manifest: permission, kind of record, events, menu         | `packages/core/src/addons/design/manifest.ts`                                        |
+| The tables (and their Drizzle mirror)                          | `supabase/migrations/…_addon_design.sql`, `…_design_pages_versions.sql`, `tables.ts` |
+| The ready sizes, a size typed in, and how big a file comes out | `sizes.ts` (pure; the web, the server and the worker all use it)                     |
+| The drawing: its shape, its limits, fonts and a thing's name   | `doc.ts` (pure)                                                                      |
+| Lining up, snapping, where a new picture goes, and zoom        | `layout.ts` (pure)                                                                   |
+| New words, pictures, shapes and pages, and changing a drawing  | `things.ts` (pure)                                                                   |
+| Drawing a thing, and laying a page out off-screen              | `nodes.ts` (pure; whoever draws hands the engine in)                                 |
+| A design as a PDF, with a print shop's edges                   | `pdf.ts` (pure; whoever makes the file hands the writer in)                          |
+| Following the brand kit: its colors, and catching a drawing up | `brand.ts` (pure)                                                                    |
+| The ready-made templates, and their words by line of work      | `starters/` (pure; read only by the server)                                          |
+| The pages' words, and every refusal's                          | `words.ts`                                                                           |
+| The pages' names in the side menu                              | `pages.ts`                                                                           |
+| Shapes and limits of what's sent                               | `schemas.ts`                                                                         |
+| Starting, renaming, saving, copying, templates, removing       | `ops/commands.ts`                                                                    |
+| Bringing an earlier version back, and putting one on a record  | `ops/commands.ts`                                                                    |
+| Reading: the lists, one design, its versions, the kit          | `ops/queries.ts`                                                                     |
+| What they share (loading a design, the kit, checking)          | `ops/common.ts`                                                                      |
+| Where the Assistant finds each page                            | `ai-places.ts`                                                                       |
+| The worker's half: the brand kit's catch-up, and drawing files | `apps/worker/src/addons/design/` (`draw.ts`, `files.ts`)                             |
+| The Designs and Templates pages, and New design                | `apps/web/src/addons/design/`, routes under `a/design/`                              |
+| Drawing a small picture outside the editor                     | `apps/web/src/addons/design/draw.ts`                                                 |
+| The editor, its pages strip, Download and its dialogs          | `apps/web/src/addons/design/editor/`                                                 |
+| The Assistant's checklist for its screens                      | `packages/core/src/assistant/ledger/design.json`                                     |
+| The screen boards the owner reviewed                           | `design/designstudio/`                                                               |
 
 ## How it works
 
 - **A design is a record.** Each is a record of the add-on's kind `design_design`, so its name, timeline, tasks,
   files and search are core's. One row in `addon_design.designs` holds the rest: its size, its drawing (`doc`), its
-  `revision`, its small picture, and who made and last changed it.
+  `revision`, its small picture, who made and last changed it, and when a person last changed it (`changed_at`).
+  Its earlier versions are rows in `addon_design.design_versions`.
 - **A template of the business's own is a design with `template` set.** It's listed on Templates under Your
   templates, not on Designs. **Save as a template** makes a copy that is a template, and **Use this template** makes
   a copy that is a design, so a template never changes under a design started from it. **Change the template** opens
@@ -51,9 +57,10 @@ business.
   (`records.archive`), which the handler checks (`design_remove_forbidden`).
 - **Remove archives.** An add-on's records are never deleted. Remove archives the design's record, and an owner or
   admin restores it from Search everything, under Archived.
-- **The drawing.** `doc` is `{ version, pages: [{ background, layers }] }`. A layer is words, a picture or a shape,
-  each with a place, a size, a turn, how see-through it is and whether it's locked. The first layer is at the back.
-  `DesignDoc` (zod) is the only shape a save accepts, and it's checked again on the server.
+- **The drawing.** `doc` is `{ v, pages: [{ id, background, layers }] }`, one to twelve pages. A layer is words, a
+  picture or a shape, each with a place, a size, a turn, how see-through it is and whether it's locked. The first
+  layer is at the back. Every page and every thing has an id of its own across the whole drawing. `DesignDoc` (zod)
+  is the only shape a save accepts, and it's checked again on the server.
 - **Units.** A design to post is measured in pixels, and the page is exactly that many units. A design to print is
   measured in inches, and the page is 96 units an inch, so type sizes read like a document's.
 - **Pictures.** A picture layer points at a picture in Your pictures, or at the brand kit's logo, by its path in
@@ -145,7 +152,8 @@ Opens full screen from a design. It is one client component, loaded with `next/d
 the drawing engine (Konva) needs the browser.
 
 - **Along the top:** back to Designs (or Templates), the name (press it to rename), whether it's saved, Undo, Redo,
-  the zoom, and Download.
+  the zoom, Make it an email, Download, and a ⋯ menu with Earlier versions and Put on a customer.
+- **Under the page:** the pages strip (see "Pages").
 - **On the left:** Words (a heading, a subheading, body words, and the business's own details: name, phone,
   website, address, license number), Pictures (Your pictures, and upload), Shapes (a box, a rounded box, a circle, a
   line), Brand kit (the logo, the brand color, the brand font, the page's color) and Layers.
@@ -159,8 +167,24 @@ the drawing engine (Konva) needs the browser.
   after another don't land on top of each other.
 - **Undo is the drawing before.** Every change answers a new drawing (`things.ts`), and the editor keeps the last 100. Changes to one thing within 1.2 seconds are one step, so dragging a slider is one undo.
 
-`stage.ts` is the only file that talks to Konva. It builds the nodes from a drawing, for the editor and for a file
-alike (`drawFile`), which is why a download matches the screen.
+`stage.ts` is the only file in the web app that talks to Konva. The code that makes each thing into a shape and
+dresses it is core's (`nodes.ts`), handed the engine, so the editor's page, a download, a small picture and a file
+the worker draws all come from one place. That is why a file matches the screen.
+
+## Pages
+
+A design holds up to 12 pages, all the design's own size: both sides of a card, a carousel's slides, a
+newsletter's pages.
+
+- **The strip under the page** shows each page as a small picture with its number. Pressing one shows it. Beside
+  them: move earlier, move later, copy, remove (never the last one) and Add a page.
+- **A new page starts on the paper of the one it comes after,** still following the brand kit where that one does.
+  A copy has ids of its own.
+- **A thing is added to the page that's showing.** Changing, moving and removing a thing find its page on their own
+  (`things.ts`), so the rest of the editor never asks which page.
+- **Undo covers pages too.** Removing a page says so, and Undo brings it back.
+- **The small picture on Designs is the first page.** The card says how many pages when there's more than one.
+- **The ready-made templates are one page each.**
 
 ## Saving
 
@@ -174,6 +198,20 @@ alike (`drawFile`), which is why a download matches the screen.
 - **History is told once a sitting.** `design.design.saved` is emitted on a design's first save, when someone else
   picks it up, and when the same person comes back after 30 minutes. Saves in between write no event, outbox or
   audit row, so saving every few seconds doesn't flood them.
+- **The Changed time is a person's.** `changed_at` moves when someone saves, renames or brings a version back. The
+  brand kit's catch-up and a small picture don't move it, so Designs stays in the order people worked.
+
+## Earlier versions
+
+- **One is kept as a sitting starts:** the drawing as the last sitting left it, with who had changed it and when.
+  A sitting is the same thing as for history: someone else picking the design up, or the same person back after 30
+  minutes. A design started from a template or a copy keeps how it started. A blank page is never kept.
+- **The newest 30 are kept** (`DESIGN_LIMITS.versions`). The oldest goes as one more is kept.
+- **⋯ → Earlier versions** lists them, the newest first, and draws the one picked. **Bring this version back** puts
+  it in place of what's there (`design.version.restore`), after keeping what was there as a version too, so
+  bringing one back never loses anything. The revision moves on, so another open editor is asked to reload.
+- **It comes back in the brand kit as it is now.** What followed the kit then follows it today.
+- **They go with their design.** Archiving a design keeps them; deleting the add-on's data for good removes them.
 
 ## Small pictures
 
@@ -189,15 +227,54 @@ alike (`drawFile`), which is why a download matches the screen.
 
 Download draws the file in the browser, from the same drawing the editor shows.
 
-- **PNG** (sharpest) or **JPG** (smaller). A design to post comes out at exactly its pixels. A design to print
-  comes out at 300 dots an inch, or as many as fit under 16 million pixels: a letter page is 2,550 × 3,300, and a
-  poster comes out at 192 dots an inch. The dialog says the size before the download.
+- **PNG** (sharpest), **JPG** (smaller) or **PDF** (every page in one file, at its real size). A design to post
+  comes out at exactly its pixels. A design to print comes out at 300 dots an inch, or as many as fit under 16
+  million pixels: a letter page is 2,550 × 3,300, and a poster comes out at 192 dots an inch. The dialog says the
+  size before the download.
+- **More than one page:** every page or the one showing. Several pictures come down as one zip file (`zip.ts`,
+  stored, not squeezed: the pictures already are).
+- **See-through background** (PNG) leaves the page's own color out.
+- **Print edges** (PDF, a design in inches) carries the picture an eighth of an inch past the cut on every side
+  and marks each corner, as a print shop asks. The edges are the page's own edges mirrored outward, so nothing the
+  person drew is stretched or cut. The file's trim and bleed boxes say where the cut is.
+- **A PDF's pages are pictures,** JPGs at the download's sharpness. Words aren't kept as words in it yet.
 - **Save to Your pictures** keeps the finished design in the business's library, where a campaign email, a form or
   a booking page can pick it. It's shown to people who may add pictures there. The library keeps pictures at most
   `PICTURE_MAX_SIDE` on their long side, so a big print design is saved smaller than its download.
 - **A newsletter by email:** use Make it an email (below), so its words stay words. Or save an Email header to Your
   pictures and put it at the top of a campaign email above the words and a button. An email that is only a picture
   often lands in spam, and the screens say so.
+
+## A design on a customer
+
+⋯ → **Put on a customer** keeps the design as a file on a customer or a company: every page as one PDF, or the
+first page as a PNG. The command takes a lead or a record (a job, say) too, which is how the Assistant puts one
+there; the box itself searches customers and companies.
+
+- **`design.design.attach`** checks the person could add a file there themselves (`records.write`) and that the
+  record is theirs to see, then says what was asked for (`design.file.asked`) with the file's id already made.
+- **The worker draws it** (`files.ts`): the event queues one `design.draw` job, of the heavy kind. It reads the
+  design as it is then, in the brand kit as it is then, draws it, uploads it and keeps it with core's `file.store`.
+  So it's under Files on their page and on their timeline, and core's search reads it like any other file.
+- **Safe to run again.** The file's id and its place in Storage are fixed when it's asked for, so a job tried
+  again keeps one file.
+- **The file doesn't follow the design.** A later change to the design leaves it as it was. Put it there again for
+  a new one.
+- **A template can't go on a customer** (`design_attach_template`): start a design from it first.
+
+## Files the worker draws
+
+`apps/worker/src/addons/design/draw.ts` draws a design's pages as pictures, or as one PDF, wherever no browser is
+drawing.
+
+- **The same drawing code, the same engine.** Core's `nodes.ts` is handed Konva on the worker's own canvas
+  (`@napi-rs/canvas`), set up once the way `konva/skia-backend` does it. Nothing is laid out a second way.
+- **Fonts come from Google as files,** once for as long as the worker runs. A face Google doesn't have falls back
+  to the font's upright one, then its regular weight. Tests hand it fonts from the files the worker ships.
+- **Pictures are read from Storage with the worker's own key,** after checking each path is under the business's
+  own id. One that can't be read fails the file, so a file is never missing something without saying.
+- **Held to 8 million pixels a page** (`workerSizeOf`): a card and a letter page come out as sharp as a download,
+  a poster a little less. Drawing is in the worker's own process, one heavy job at a time.
 
 ## A design as an email
 
@@ -236,14 +313,18 @@ words are words, whose buttons are buttons and whose links work.
 ## The Assistant
 
 - **Runs on its own:** listing designs and templates, listing the ready-made templates (their keys, names, kinds
-  and sizes, not the drawings), and reading one design (its size, the words on it and its link).
+  and sizes, not the drawings), reading one design (its size, how many pages, the words on every page and its
+  link), and listing its earlier versions.
 - **Waits on a Confirm card:** starting a blank design, starting from a ready-made template or one of the
-  business's own, renaming, copying, saving as a template, and removing one.
-- **Never:** saving a drawing, the small picture, and the editor's copy of the brand kit (`notForTheAssistant` in
-  `server.ts`, with why). The Assistant can't put words, pictures or shapes on a page yet; that is part 4, through
-  operations made for it. Its checklist lists each of those items as an open gap (`design-1`, `design-2`). Make it
-  an email and Use a design run only in the browser too (`design-3`): the Assistant can read a design's words and
-  write an email in blocks itself, but can't make a design into one until the worker draws (part 3).
+  business's own, renaming, copying, saving as a template, bringing an earlier version back, putting a design on a
+  customer as a PDF or a PNG, and removing one.
+- **Never:** saving a drawing, the small picture, one earlier version's drawing, and the editor's copy of the
+  brand kit (`notForTheAssistant` in `server.ts`, with why). The Assistant can't put words, pictures, shapes or
+  pages on a design yet; that is part 4, through operations made for it. Its checklist lists those items as open
+  gaps (`design-1`, `design-2`). Make it an email and Use a design run only in the browser too (`design-3`). Now
+  that the worker draws, part 4 closes `design-2` and `design-3` with commands of their own.
+- **It can't download to the person's computer.** Putting the PDF or PNG on a customer's page is its way to hand
+  a file over.
 - **`design.brand.follow` is the add-on's own work,** run by the worker as the system. No person and no Assistant
   runs it.
 
@@ -261,23 +342,33 @@ words are words, whose buttons are buttons and whose links work.
 - **A template uses the brand's colors by role, never by value.** Draw with `BRAND`, `SOFT`, `DEEP`, `BRAND_TEXT`,
   `ON_BRAND` and `ON_DEEP` from `sketch.ts`. A hex typed in for a brand color would stay behind when the kit
   changes, and the test above fails.
-- **The catch-up never counts as a change.** `design.brand.follow` doesn't move the revision, the time or the
-  person, and writes no event. Moving the revision would make an open editor's next save a conflict.
+- **The catch-up never counts as a change.** `design.brand.follow` doesn't move the revision, the Changed time
+  (`changed_at`) or the person, keeps no version and writes no event. Moving the revision would make an open
+  editor's next save a conflict. The table's own `updated_at` still moves on every write; no screen reads it.
 - **The templates stay off every signed-in page's weight.** The manifest imports only `manifest.ts` and
   `pages.ts`, and `schemas.ts` only the templates' kinds (`starters/def.ts`). The drawings reach the browser as
   data from `design.starter.list`, never as code.
 - **The server never trusts a drawing.** Every save is parsed by `DesignDoc` and checked by `checkDoc`: its size,
   its count, and every picture's path.
-- **A size's key, a layer's `kind` and the drawing's `version` are kept in saved data.** Never rename or reuse
-  one. When the drawing changes shape, add a `dataMigrations` step and bump `dataVersion`; those run only on
+- **A size's key, a layer's `kind` and the drawing's `v` are kept in saved data,** in designs and in their earlier
+  versions alike. Never rename or reuse one. When the drawing changes shape, add a `dataMigrations` step and bump `dataVersion`; those run only on
   install, so a change to live drawings must also bring an old one up when it's read.
-- **One copy of the drawing code.** Sizes, the drawing's shape, layout and what a new thing starts as live in core
-  and are pure. The editor and a file are drawn by the same node-building code. A file is never drawn a second way.
-- **Konva stays in `editor/stage.ts`,** and the editor stays behind `next/dynamic` with `ssr: false`. Nothing in
-  core, the API or the worker imports it.
+- **One copy of the drawing code.** Sizes, the drawing's shape, layout, what a new thing starts as, how a thing is
+  made into a shape (`nodes.ts`) and how a PDF is laid out (`pdf.ts`) live in core and are pure. The editor, a
+  download, a small picture and a file the worker draws all use them. A file is never drawn a second way.
+- **The engine is handed in, never imported by core.** Konva is imported by `editor/stage.ts` in the web app and
+  `draw.ts` in the worker, and nowhere else; pdf-lib by the Download box and `draw.ts`. Core and the API never load
+  either. The editor stays behind `next/dynamic` with `ssr: false`.
+- **A file is drawn from fonts and pictures that are really there.** A picture that can't be read fails the file
+  rather than leaving a hole in it.
+- **A version is kept once a sitting, never on every save,** and only the newest 30. Bringing one back keeps what
+  was there first.
+- **Whoever puts a design on a record must be able to add a file there themselves.** The worker keeps the file,
+  so the command checks `records.write` and that the record is theirs to see before it asks.
 - **Screens branch on a refusal's `rule`,** never its words: `design_changed_elsewhere`, `design_too_big`,
   `design_picture_not_yours`, `design_size_needed`, `design_size_out_of_range`, `design_not_template`,
-  `design_already_template`, `design_remove_forbidden`, `design_starter_gone`.
+  `design_already_template`, `design_remove_forbidden`, `design_starter_gone`, `design_version_gone`,
+  `design_attach_forbidden`, `design_attach_gone`, `design_attach_template`.
 - **Removing is for people who may archive records,** and the Assistant asks first. Nothing deletes a design for
   good.
 - **Saves stay quiet.** Don't emit an event on every save, and don't make the editor save more often than every 5
@@ -303,18 +394,32 @@ words are words, whose buttons are buttons and whose links work.
 - **Designs made in part 1 follow nothing.** Their colors were plain values. Setting one to the brand color again
   in the editor makes it follow.
 
+## Where part 3 differs from the plan
+
+- **The browser still draws a download,** PDF included. It's instant and matches the screen. The worker draws the
+  files nobody is at a browser for: a design put on a customer now, and the Assistant's and the phone's later.
+- **A new column, not a dropped trigger.** The Changed time is `changed_at`, set by the commands. Dropping the
+  table's `updated_at` trigger would have needed the owner's Terminal.
+- **Attaching is asked from the editor,** not from the customer's page. Core's customer pages have no slot for it
+  yet, and an add-on never reaches into them.
+- **Content Creator picks from Your pictures in its own post sheet** (From Your pictures, beside Add your photo). A
+  copy of the picture is kept on the post, like a photo the person added. It doesn't touch Design Studio: a design
+  gets there through Save to Your pictures.
+- **A PDF's pages are pictures.** Words as words, and a print shop's colors (CMYK), aren't in it.
+
 ## Not yet
 
-- A "Changed" time that only a person's change moves. The commands set `updated_at` themselves, but the table's
-  trigger stamps it on every write, the brand kit's catch-up and a small picture included. Dropping that trigger
-  (`designs_updated_at`) is a database change, so it goes with part 3's migration.
+- Putting a design on a customer from the customer's own page. It's asked from the editor.
+- Words kept as words in a PDF, and print colors (CMYK). A PDF's pages are pictures at 300 dots an inch.
+- Print edges on a file the worker draws. They're in the browser's Download.
+- Pages of different sizes in one design, and ready-made templates of more than one page.
+- An italic the worker draws when Google has none for that font: it falls back to upright.
 - Ready-made templates with photos in them, and ones made for more lines of work than the trades' yard sign.
 - Searching the ready-made templates by a word. There are 42, sorted by kind.
 - Following one of the kit's shades from the editor. A person can set a thing to the brand color itself; the soft
   and deep shades come only on a ready-made template.
-- More than one page, PDF with print edges, see-through PNG, earlier versions, attaching a design to a customer or
-  a job, and Content Creator picking from Your pictures: part 3.
-- The Assistant making or changing a drawing, and AI words: part 4.
+- The Assistant making or changing a drawing, adding pages, keeping a design in Your pictures, making one an
+  email, and AI words: part 4.
 - Cropping a picture, grouping, icons, QR codes, stock photos, pictures inside shapes and word effects: part 5.
 - AI pictures, removing a background, and Make it another size: part 6.
 - The phone app: part 7. Designs are on the web only, and the Assistant says so.

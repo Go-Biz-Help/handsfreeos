@@ -108,7 +108,7 @@ describe('a drawing that follows the brand kit', () => {
     id: 'dddddddddddd',
   };
   const doc = [heading, plain, band, logo].reduce(
-    withLayer,
+    (d, l) => withLayer(d, l),
     withBackground(blankDoc(), '#e2572b', true),
   );
 

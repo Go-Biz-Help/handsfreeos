@@ -364,7 +364,10 @@ export function DesignsHome({
                         {d.name}
                       </Link>
                     )}
-                    <div className="truncate text-[12.5px] text-text-2">{d.size}</div>
+                    <div className="truncate text-[12.5px] text-text-2">
+                      {d.size}
+                      {d.pages > 1 ? ` · ${W.designs.pages(d.pages)}` : null}
+                    </div>
                     <div className="truncate text-[12.5px] text-text-3" suppressHydrationWarning>
                       {W.designs.changed(agoWords(new Date(d.updatedAt), now, timeZone))}
                     </div>

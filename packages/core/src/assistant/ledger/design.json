@@ -1,18 +1,21 @@
 {
   "area": "design",
-  "title": "The Design Studio add-on: Designs, Templates (ready-made and the business’s own), New design, the editor, Download and Make it an email",
-  "checkedOn": "2026-12-01",
+  "title": "The Design Studio add-on: Designs, Templates (ready-made and the business’s own), New design, the editor and its pages, Download, Earlier versions, Put on a customer and Make it an email",
+  "checkedOn": "2026-12-02",
   "files": {
     "apps/web/src/addons/design/bits.tsx": "bcf332490457",
     "apps/web/src/addons/design/design-dialogs.tsx": "ccb5a01483d1",
-    "apps/web/src/addons/design/designs-home.tsx": "bd5d369530d8",
-    "apps/web/src/addons/design/editor/color.tsx": "478c9a1a883b",
-    "apps/web/src/addons/design/editor/download-dialog.tsx": "31afafc8faa0",
-    "apps/web/src/addons/design/editor/editor.tsx": "66e3ed5de656",
+    "apps/web/src/addons/design/designs-home.tsx": "055a122ccfdf",
+    "apps/web/src/addons/design/editor/attach-dialog.tsx": "f40188cf19fd",
+    "apps/web/src/addons/design/editor/color.tsx": "606769834644",
+    "apps/web/src/addons/design/editor/download-dialog.tsx": "48dc8ba756f3",
+    "apps/web/src/addons/design/editor/editor.tsx": "3041d93a12e9",
     "apps/web/src/addons/design/editor/open.tsx": "177cc1395b84",
-    "apps/web/src/addons/design/editor/props.tsx": "63de0770f2e8",
-    "apps/web/src/addons/design/editor/rail.tsx": "d06a7dfe724d",
-    "apps/web/src/addons/design/editor/stage.ts": "da085b03c211",
+    "apps/web/src/addons/design/editor/pages-strip.tsx": "1831612088d8",
+    "apps/web/src/addons/design/editor/props.tsx": "9469e6f87d85",
+    "apps/web/src/addons/design/editor/rail.tsx": "42291b2dcc9a",
+    "apps/web/src/addons/design/editor/stage.ts": "7376569299eb",
+    "apps/web/src/addons/design/editor/versions-dialog.tsx": "cf103061928b",
     "apps/web/src/addons/design/email/campaign-email-slot.tsx": "3b611b59e9d1",
     "apps/web/src/addons/design/email/make-email-dialog.tsx": "acf57500257c",
     "apps/web/src/addons/design/new-design-dialog.tsx": "87fd2a5b9984",
@@ -61,35 +64,35 @@
     {
       "path": "Designs → Search designs",
       "kind": "do",
-      "file": "apps/web/src/addons/design/designs-home.tsx:266",
+      "file": "apps/web/src/addons/design/designs-home.tsx:267",
       "covered": "yes",
       "by": "design_list_designs search (words in the name)"
     },
     {
       "path": "Designs → All / To post / To print",
       "kind": "do",
-      "file": "apps/web/src/addons/design/designs-home.tsx:272",
+      "file": "apps/web/src/addons/design/designs-home.tsx:273",
       "covered": "yes",
       "by": "design_list_designs group: post or print"
     },
     {
       "path": "Designs → “n designs”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/designs-home.tsx:282",
+      "file": "apps/web/src/addons/design/designs-home.tsx:283",
       "covered": "yes",
       "by": "design_list_designs total"
     },
     {
       "path": "Designs → nothing yet: “No designs yet”, what to do, New design",
       "kind": "see",
-      "file": "apps/web/src/addons/design/designs-home.tsx:308",
+      "file": "apps/web/src/addons/design/designs-home.tsx:309",
       "covered": "yes",
       "by": "design_list_designs designs: [] with total 0; the Designs place says how to start one"
     },
     {
       "path": "Designs → nothing matches: “No designs match”, Show all designs",
       "kind": "see",
-      "file": "apps/web/src/addons/design/designs-home.tsx:290",
+      "file": "apps/web/src/addons/design/designs-home.tsx:291",
       "covered": "yes",
       "by": "design_list_designs with and without search or group"
     },
@@ -117,28 +120,28 @@
     {
       "path": "Designs → a design: name (opens it in the editor)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/designs-home.tsx:361",
+      "file": "apps/web/src/addons/design/designs-home.tsx:362",
       "covered": "yes",
       "by": "design_list_designs designs[].name and id; design_get_design link (a/design/<id>) is where it opens"
     },
     {
-      "path": "Designs → a design: size, “Flyer · 8.5 × 11 in”",
-      "kind": "see",
-      "file": "apps/web/src/addons/design/designs-home.tsx:366",
-      "covered": "yes",
-      "by": "design_list_designs designs[].size, unit, width, height, group"
-    },
-    {
-      "path": "Designs → a design: “Changed 5 minutes ago”",
+      "path": "Designs → a design: size, “Flyer · 8.5 × 11 in”, and “· 2 pages” on one with more than one page",
       "kind": "see",
       "file": "apps/web/src/addons/design/designs-home.tsx:368",
+      "covered": "yes",
+      "by": "design_list_designs designs[].size, unit, width, height, group and pages"
+    },
+    {
+      "path": "Designs → a design: “Changed 5 minutes ago” (when a person last changed it; the brand kit’s catch-up doesn’t move it)",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/designs-home.tsx:372",
       "covered": "yes",
       "by": "design_list_designs designs[].updatedAt and editedBy"
     },
     {
       "path": "Designs → a design → ⋯ → Open",
       "kind": "do",
-      "file": "apps/web/src/addons/design/designs-home.tsx:394",
+      "file": "apps/web/src/addons/design/designs-home.tsx:398",
       "covered": "yes",
       "by": "design_get_design link"
     },
@@ -152,14 +155,14 @@
     {
       "path": "Designs → a design → ⋯ → Make a copy (“Copy of <name> is in Designs.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/designs-home.tsx:405",
+      "file": "apps/web/src/addons/design/designs-home.tsx:409",
       "covered": "yes",
       "by": "design_copy_design (Confirm card): answers the copy’s name and link"
     },
     {
       "path": "Designs → a design → ⋯ → Save as a template (“<name> is in Templates now. Your design is still in Designs.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/designs-home.tsx:412",
+      "file": "apps/web/src/addons/design/designs-home.tsx:416",
       "covered": "yes",
       "by": "design_save_template (Confirm card)"
     },
@@ -173,7 +176,7 @@
     {
       "path": "Designs → Show more (48 at a time, up to 200)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/designs-home.tsx:458",
+      "file": "apps/web/src/addons/design/designs-home.tsx:462",
       "covered": "yes",
       "by": "design_list_designs limit, with total"
     },
@@ -348,35 +351,35 @@
     {
       "path": "Your templates → nothing yet: “No templates of your own yet”, how to make one, Go to Designs",
       "kind": "see",
-      "file": "apps/web/src/addons/design/designs-home.tsx:313",
+      "file": "apps/web/src/addons/design/designs-home.tsx:314",
       "covered": "yes",
       "by": "design_list_designs show templates answers none; the Templates place says how one is made"
     },
     {
       "path": "Your templates → a template: small picture (pressing it uses the template), name, size, when it changed",
       "kind": "see",
-      "file": "apps/web/src/addons/design/designs-home.tsx:342",
+      "file": "apps/web/src/addons/design/designs-home.tsx:343",
       "covered": "yes",
       "by": "design_list_designs show templates: name, size, updatedAt; the picture itself is image data (design.design.previews)"
     },
     {
       "path": "Your templates → a template → Use this template (a design of its own opens in the editor; the template stays)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/designs-home.tsx:441",
+      "file": "apps/web/src/addons/design/designs-home.tsx:445",
       "covered": "yes",
       "by": "design_use_template (Confirm card), with a name of its own when given"
     },
     {
       "path": "Your templates → a template → ⋯ → Change the template (opens it in the editor)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/designs-home.tsx:389",
+      "file": "apps/web/src/addons/design/designs-home.tsx:393",
       "covered": "yes",
       "by": "design_get_design link for the template; the Templates place says designs started from it stay as they are"
     },
     {
       "path": "Your templates → a template → ⋯ → Rename, Make a copy, Remove (owners and admins)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/designs-home.tsx:399",
+      "file": "apps/web/src/addons/design/designs-home.tsx:403",
       "covered": "yes",
       "by": "design_rename_design, design_copy_design and design_remove_design work on a template as on a design"
     },
@@ -397,205 +400,261 @@
     {
       "path": "Editor → ‹ Designs (or ‹ Templates): saves what isn’t saved, then goes back",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:657",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:760",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
     {
       "path": "Editor → the design’s name (type over it; Enter saves, Escape puts it back)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:677",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:780",
       "covered": "yes",
       "by": "design_rename_design"
     },
     {
       "path": "Editor → Template badge, and “You’re changing a template. Designs already started from it stay as they are.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:797",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:931",
       "covered": "yes",
       "by": "design_get_design template: true; the Templates place says the same"
     },
     {
       "path": "Editor → Saving… / Saved / Not saved yet / Couldn’t save, with Try saving again",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:690",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:790",
       "covered": "person",
       "by": "the editor’s own saving as the person works; design.design.save is on the add-on’s notForTheAssistant"
     },
     {
       "path": "Editor → someone saved a newer one: “<name> changed this design 5 minutes ago… Reload the page”, with Reload the page",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:786",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:920",
       "covered": "person",
       "by": "the editor’s own save being refused (design_changed_elsewhere); the Assistant reads the newest with design_get_design"
     },
     {
       "path": "Editor → Undo, Redo (also Ctrl/⌘ Z, and Shift or Y to redo)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:713",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:813",
       "covered": "person",
       "by": "the steps the person took in this window, kept only there"
     },
     {
       "path": "Editor → zoom: −, the percent, +, Fit the page (also Ctrl/⌘ and the wheel)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:729",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:829",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
     {
       "path": "Editor → Download (opens the Download box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:774",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:874",
       "covered": "person",
-      "by": "a file drawn in the person’s browser and saved to their computer; the Assistant says where the button is"
+      "by": "a file drawn in the person’s browser and saved to their computer; the Assistant says where the button is, and can put the PDF or PNG on a customer’s page instead (design_put_on_record)"
+    },
+    {
+      "path": "Editor → ⋯ (More for this design): Earlier versions, and Put on a customer (not on a template)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:884",
+      "covered": "yes",
+      "by": "design_list_versions and design_bring_back_version; design_put_on_record, which refuses a template with design_attach_template; the editor place says where the menu is"
     },
     {
       "path": "Editor → a screen too small: “The editor needs a bigger screen…”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:650",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:753",
       "covered": "yes",
       "by": "the editor place says it needs a computer or a tablet turned sideways"
     },
     {
       "path": "Editor → leaving with changes not saved yet: the browser’s own “leave?” question",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:361",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:413",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
     {
       "path": "Editor → left rail: Words, Pictures, Shapes, Brand kit, Layers (each opens its panel; × closes it)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:119",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:122",
       "covered": "yes",
       "by": "the editor place names each panel and what it adds"
     },
     {
       "path": "Editor → Words → Add a heading / Add a subheading / Add a line of body words",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:189",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:192",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
     },
     {
       "path": "Editor → Words → Your details: business name, phone, website, address, license number, each added with a click",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:203",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:206",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places). It reads the same details with get_settings"
     },
     {
       "path": "Editor → Words → no details yet: where to add a website, an address and a phone number",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:195",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:198",
       "covered": "yes",
       "by": "get_settings business and phone say what is set; the words name the same settings"
     },
     {
       "path": "Editor → Pictures → Upload pictures (people who can change the business’s pages; “n pictures uploaded.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:310",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:316",
       "covered": "person",
       "by": "choosing files on the person’s own computer; picture.begin_upload is the upload box’s own"
     },
     {
       "path": "Editor → Pictures → each of Your pictures, added with a click; “Getting it ready…” on one still being made",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:345",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:351",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places). list_pictures reads Your pictures"
     },
     {
       "path": "Editor → Pictures → “No pictures yet…”, “Your pictures didn’t load…”, and where they’re kept",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:367",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:373",
       "covered": "yes",
       "by": "list_pictures; the editor place says they are kept in Your pictures"
     },
     {
       "path": "Editor → Shapes → Box, Rounded box, Circle, Line",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:216",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:219",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
     },
     {
       "path": "Editor → Brand kit → Logo: Add your logo, or “No logo yet…” with where to add one",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:397",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:403",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places). get_settings look says whether there is a logo"
     },
     {
       "path": "Editor → Brand kit → Color: the brand color, Use on what’s picked, or “No brand color yet…”",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:427",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:433",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places). get_settings look reads the brand color"
     },
     {
       "path": "Editor → Brand kit → Font: the brand font, Use on the words picked, or HandsFreeOS’s own until one is picked",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:450",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:456",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places). get_settings look reads the brand font"
     },
     {
       "path": "Editor → Brand kit → Change your brand kit (opens Settings → Workspace → Brand kit)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:462",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:468",
       "covered": "yes",
       "by": "the brand kit’s own settings tools change the logo, color and font"
     },
     {
       "path": "Editor → Layers: everything on the page, the front first, each by its words or kind, a lock on a locked one; a click picks it",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:497",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:503",
       "covered": "partly",
       "by": "design_get_design words (each box of words, front first) and things (how many in all); pictures and shapes aren’t named one by one"
     },
     {
       "path": "Editor → the page: the design itself, drawn",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:818",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:953",
       "covered": "partly",
       "by": "design_get_design says its words, size and how many things are on it; how it looks is a picture"
     },
     {
       "path": "Editor → the page: click to pick, drag to move, drag a handle to resize or turn; a locked thing is picked from Layers",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:310",
+      "file": "apps/web/src/addons/design/editor/stage.ts:232",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
     },
     {
       "path": "Editor → the page: guides while dragging, and “Centered on the page / side to side / top to bottom”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:128",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:161",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
     {
       "path": "Editor → the page: double-click words, or press Enter, to type over them (emptied words are removed)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:836",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:971",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
     },
     {
       "path": "Editor → keys: arrows nudge (Shift for 10), Delete removes, Ctrl/⌘ C, V and D copy, Escape lets go",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:554",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:646",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
     },
     {
       "path": "Editor → “A page holds up to 200 things. Remove some to add more.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:380",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:435",
       "covered": "yes",
       "by": "design_get_design things; the limit is in the editor place"
+    },
+    {
+      "path": "Editor → Pages (the strip under the page): each page’s number, the one showing marked; pressing one shows it",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:69",
+      "covered": "partly",
+      "by": "design_get_design pages (how many) and words (what’s written on every page); which page a person is looking at is their own view"
+    },
+    {
+      "path": "Editor → Pages → each page’s small picture, drawn a moment after it changes",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:138",
+      "covered": "never",
+      "by": "a picture drawn in the person’s browser, which says nothing in words. design_get_design says the words on every page"
+    },
+    {
+      "path": "Editor → Pages → Move this page earlier / later",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:91",
+      "covered": "no",
+      "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
+    },
+    {
+      "path": "Editor → Pages → Copy this page",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:109",
+      "covered": "no",
+      "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
+    },
+    {
+      "path": "Editor → Pages → Remove this page (never the last; “Page 2 was removed. Undo brings it back.”)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:114",
+      "covered": "no",
+      "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
+    },
+    {
+      "path": "Editor → Pages → Add a page (on the same paper as the one showing)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:127",
+      "covered": "no",
+      "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
+    },
+    {
+      "path": "Editor → Pages → “A design holds up to 12 pages. Remove one to add another.”",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:549",
+      "covered": "yes",
+      "by": "design_get_design pages; the limit is in the editor place"
     },
     {
       "path": "Editor → right panel, nothing picked: “Nothing picked…”, and The page → Page color",
@@ -614,42 +673,42 @@
     {
       "path": "Editor → right panel → Words: Bold, Italic, Underline; left, center, right",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:218",
+      "file": "apps/web/src/addons/design/editor/props.tsx:220",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
     },
     {
       "path": "Editor → right panel → Words: Line spacing, Letter spacing",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:254",
+      "file": "apps/web/src/addons/design/editor/props.tsx:256",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
     },
     {
       "path": "Editor → right panel → Words: Color, and “Double-click the words on the page to type over them.”",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:276",
+      "file": "apps/web/src/addons/design/editor/props.tsx:278",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
     },
     {
       "path": "Editor → right panel → Shape: Fill or No fill, Outline or No outline, Thickness, Rounded corners",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:302",
+      "file": "apps/web/src/addons/design/editor/props.tsx:304",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
     },
     {
       "path": "Editor → right panel → Line: Color, Thickness",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:331",
+      "file": "apps/web/src/addons/design/editor/props.tsx:333",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
     },
     {
       "path": "Editor → right panel → Picture or Logo: Rounded corners",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:342",
+      "file": "apps/web/src/addons/design/editor/props.tsx:344",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
     },
@@ -663,77 +722,161 @@
     {
       "path": "Editor → under a color or a font that is the brand kit’s own: “Follows your brand kit: it changes when the kit does.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/color.tsx:112",
+      "file": "apps/web/src/addons/design/editor/color.tsx:113",
       "covered": "yes",
       "by": "the editor place says why a color or font says so, that changing the kit changes it here too, and that any other color or font stops following"
     },
     {
       "path": "Editor → right panel → See-through (“Solid”, “40% see-through”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:399",
+      "file": "apps/web/src/addons/design/editor/props.tsx:406",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
     },
     {
       "path": "Editor → right panel → Line up on the page: left edge, center, right edge, top edge, middle, bottom edge",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:414",
+      "file": "apps/web/src/addons/design/editor/props.tsx:421",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
     },
     {
       "path": "Editor → right panel → In front or behind: to the front, forward, back, to the back",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:429",
+      "file": "apps/web/src/addons/design/editor/props.tsx:436",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
     },
     {
       "path": "Editor → right panel → Lock / Unlock, Copy, Remove",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:440",
+      "file": "apps/web/src/addons/design/editor/props.tsx:447",
       "covered": "no",
       "by": "no tool yet: the Assistant can’t change a drawing (design.design.save is the editor’s own save, on the add-on’s notForTheAssistant); operations made for it come with part 4 of the plan. It says where this is in the editor (the Design Studio places)"
     },
     {
-      "path": "Download → “<name> · Flyer · 8.5 × 11 in”, File type: PNG (sharpest) or JPG (smaller)",
+      "path": "Download → “<name> · Flyer · 8.5 × 11 in”, File type: PNG (sharpest), JPG (smaller) or PDF (every page in one file)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:120",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:194",
       "covered": "person",
-      "by": "a file drawn in the person’s browser; the editor place says what each type is best for"
+      "by": "a file drawn in the person’s browser; the editor place says what each type is best for. design_put_on_record puts a PDF or a PNG on a customer’s page"
     },
     {
-      "path": "Download → how big it comes out: “2,550 × 3,300 pixels, 300 dots an inch”, and why a very big design is less sharp",
-      "kind": "see",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:130",
-      "covered": "yes",
-      "by": "design_get_design size; the editor place says a post downloads at its pixels and print at up to 300 dots an inch"
-    },
-    {
-      "path": "Download → Download PNG / Download JPG (“<file> is in your downloads.”, or why it couldn’t be drawn)",
+      "path": "Download → Pages, on a design with more than one: All n pages (“n pictures, one for each page, in one zip file.”) or Page n only",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:152",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:222",
+      "covered": "person",
+      "by": "a choice about a file drawn in the person’s browser; the editor place says pictures of several pages come as one zip and a PDF holds them all"
+    },
+    {
+      "path": "Download → See-through background (PNG): leaves the page’s own color out",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:237",
+      "covered": "person",
+      "by": "a choice about a file drawn in the person’s browser; the editor place says what it’s for"
+    },
+    {
+      "path": "Download → Print edges (a PDF of a design in inches): an eighth of an inch past the cut, with marks where to cut",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:249",
+      "covered": "person",
+      "by": "a choice about a file drawn in the person’s browser; the editor place says what a print shop means by them"
+    },
+    {
+      "path": "Download → how big it comes out: “2,550 × 3,300 pixels, 300 dots an inch” or “2 pages, 300 dots an inch”, and why a very big design is less sharp",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:254",
+      "covered": "yes",
+      "by": "design_get_design size and pages; the editor place says a post downloads at its pixels and print at up to 300 dots an inch"
+    },
+    {
+      "path": "Download → Download PNG / JPG / PDF (“<file> is in your downloads.”, or why it couldn’t be drawn)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:279",
       "covered": "person",
       "by": "the file is drawn by the person’s browser and saved on their computer"
     },
     {
       "path": "Download → Save to Your pictures (people who can change the business’s pages; “<name> is in Your pictures.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:143",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:270",
       "covered": "no",
       "by": "no tool yet: the picture is drawn in the person’s browser, then uploaded as theirs. Once it is there, list_pictures sees it and the campaign, form and booking-page tools can use it"
     },
     {
       "path": "Download → under the buttons: put it in a campaign email above some words and a button, or who can save it for you",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:158",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:285",
       "covered": "yes",
       "by": "the editor place says both, and why an email of only a picture often lands in spam"
     },
     {
+      "path": "Earlier versions → “<name> as it was…”, and “A design keeps its newest 30 versions.”",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:132",
+      "covered": "yes",
+      "by": "the editor place says when a version is kept, how many, and that bringing one back loses nothing"
+    },
+    {
+      "path": "Earlier versions → the list, newest first: when it was last changed, by whom, “As it was left” or “Before an earlier version came back”, and its pages",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:153",
+      "covered": "yes",
+      "by": "design_list_versions versions[]: id, revision, savedAt, savedBy, why, pages"
+    },
+    {
+      "path": "Earlier versions → pressing one shows it as a picture (“Drawing it…”, or that it didn’t draw)",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:168",
+      "covered": "never",
+      "by": "design.version.get is on the add-on’s notForTheAssistant: a whole drawing, shown as a picture in the person’s browser. design_list_versions says when each was kept and by whom"
+    },
+    {
+      "path": "Earlier versions → Bring this version back (“<name> is back to that version. The one it replaced is in Earlier versions.”)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:198",
+      "covered": "yes",
+      "by": "design_bring_back_version (Confirm card); one that’s no longer kept is refused with design_version_gone, saying to pick another"
+    },
+    {
+      "path": "Earlier versions → none yet: “No earlier versions yet”, and when one is kept; or that they didn’t load",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:145",
+      "covered": "yes",
+      "by": "design_list_versions versions: []; the editor place says when one is kept"
+    },
+    {
+      "path": "Put on a customer → “<name> goes on their page as a file, under Files and on their timeline…”",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/attach-dialog.tsx:84",
+      "covered": "yes",
+      "by": "the editor place says where the file shows, how long it takes, and that a later change to the design doesn’t change it"
+    },
+    {
+      "path": "Put on a customer → Customer or company: search and pick one",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/attach-dialog.tsx:93",
+      "covered": "yes",
+      "by": "design_put_on_record recordType (person or company; a lead or a record too) and recordId, found with the search tools"
+    },
+    {
+      "path": "Put on a customer → As: PDF (all pages, in one file) or PNG (the first page, as a picture)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/attach-dialog.tsx:116",
+      "covered": "yes",
+      "by": "design_put_on_record kind: pdf or png"
+    },
+    {
+      "path": "Put on a customer → Put it there (“<file> will be on <name>’s page in about a minute.”), and why it can’t: nobody picked, they can’t add files there, or it’s gone",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/attach-dialog.tsx:129",
+      "covered": "yes",
+      "by": "design_put_on_record (Confirm card): answers the file’s name and whose page; refused with design_attach_forbidden (who can), design_attach_gone or design_attach_template"
+    },
+    {
       "path": "Editor → Make it an email (opens the Make it an email box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:763",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:863",
       "covered": "no",
       "by": "no tool yet: a design becomes an email only in the person’s browser, which measures its words and draws the parts that become pictures (gap design-3). The Assistant can read a design’s words (design_get_design) and write an email in blocks itself (edit_campaign change_email)"
     },
@@ -821,7 +964,7 @@
       "severity": "medium",
       "kind": "do",
       "where": "Design Studio → a design, in the editor: the left panels, the page and the right panel",
-      "gap": "The Assistant starts, finds, reads, renames, copies, templates and removes designs, and reads the words written on one. It can’t put words, pictures or shapes on a design or change them: the editor saves a whole drawing placed by eye (design.design.save, on the add-on’s notForTheAssistant), and there is no operation made for the Assistant yet.",
+      "gap": "The Assistant starts, finds, reads, renames, copies, templates and removes designs, reads the words written on one, brings back an earlier version and puts one on a customer as a file. It can’t put words, pictures, shapes or pages on a design or change them: the editor saves a whole drawing placed by eye (design.design.save, on the add-on’s notForTheAssistant), and there is no operation made for the Assistant yet.",
       "fix": "Part 4 of HANDSFREEOS_DESIGN_STUDIO_IMPLEMENTATION_PLAN.md, “The Assistant and AI words”: operations that add and change a design’s words and things by name, and make a design from a sentence. Until then the Design Studio places tell it to say so and point at the editor.",
       "status": "open",
       "pr": null
@@ -832,7 +975,7 @@
       "kind": "do",
       "where": "Design Studio → a design → Download → Save to Your pictures",
       "gap": "A design becomes a picture only in the person’s browser, which draws it and uploads it to Your pictures. The Assistant has no way to turn a design into a picture.",
-      "fix": "Part 3 of the plan draws files in the worker (PDF, see-through PNG). With that, a command can keep a design in Your pictures and the Assistant can run it.",
+      "fix": "The worker draws files since part 3 (apps/worker/src/addons/design/draw.ts). Part 4 of the plan adds a command that keeps a design in Your pictures, which needs core’s Your pictures to take a picture the system made (picture.use_upload wants a person), and the Assistant runs it.",
       "status": "open",
       "pr": null
     },
@@ -842,7 +985,7 @@
       "kind": "do",
       "where": "Design Studio → a design → Make it an email; and a campaign’s email → Use a design",
       "gap": "A design becomes a campaign email only in the person’s browser: it measures each box of words and draws the parts that can’t be words or buttons, then keeps them in Your pictures. The Assistant can read a design’s words and write an email in blocks itself, but it can’t make a design into one.",
-      "fix": "Part 3 of the plan draws files in the worker. With that, a command can make a design into an email’s blocks (core’s emailFromDesign already decides what each part becomes) and the Assistant can run it on a Confirm card.",
+      "fix": "The worker draws files since part 3. Part 4 of the plan adds a command that makes a design into an email’s blocks (core’s emailFromDesign already decides what each part becomes; the worker measures and draws the parts that become pictures) and the Assistant runs it on a Confirm card.",
       "status": "open",
       "pr": null
     }

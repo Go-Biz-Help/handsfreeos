@@ -15,8 +15,10 @@ import { PICTURE_PATH } from '../../look/pictures';
 
 /** The most a design holds, so one always opens quickly and saves in one go. */
 export const DESIGN_LIMITS = {
-  /** Pages in a design. One for now; more arrive with two-sided cards and carousels. */
-  pages: 1,
+  /** Pages in a design: both sides of a card, a carousel's slides, a newsletter's pages. All the same size. */
+  pages: 12,
+  /** Earlier versions kept of one design; the oldest goes as a new one is kept. */
+  versions: 30,
   /** Things on a page. */
   layers: 200,
   /** Letters in one box of words. */
@@ -28,6 +30,14 @@ export const DESIGN_LIMITS = {
   /** Its small picture for the Designs page, as it's kept, in letters. */
   previewChars: 150_000,
 } as const;
+
+/** Why a design's drawing was kept as an earlier version: a sitting ended, or an earlier one was about to replace it. */
+export const DESIGN_VERSION_WHYS = ['sitting', 'restore'] as const;
+export type DesignVersionWhy = (typeof DESIGN_VERSION_WHYS)[number];
+
+/** The files a design can be put on a customer or a record as: every page as one PDF, or its first page as a PNG. */
+export const DESIGN_FILE_KINDS = ['pdf', 'png'] as const;
+export type DesignFileKind = (typeof DESIGN_FILE_KINDS)[number];
 
 /** The longest side of a design's small picture, in pixels. */
 export const PREVIEW_SIDE = 480;
@@ -195,7 +205,12 @@ export const DesignDoc = z
   .object({
     /** The shape this drawing is in. One more whenever the shape changes, with a step that brings old ones up. */
     v: z.literal(1),
-    pages: z.array(DesignPage).min(1).max(DESIGN_LIMITS.pages),
+    pages: z
+      .array(DesignPage)
+      .min(1)
+      .max(DESIGN_LIMITS.pages, {
+        error: `A design holds up to ${DESIGN_LIMITS.pages} pages. Remove one to add another.`,
+      }),
   })
   .superRefine((doc, ctx) => {
     const seen = new Set<string>();

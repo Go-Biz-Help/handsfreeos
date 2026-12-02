@@ -3,7 +3,8 @@
  * them, and the phone will.
  */
 import { z } from 'zod';
-import { DESIGN_LIMITS, DesignDoc } from './doc';
+import { attachableRecordType } from '../../schemas/crm';
+import { DESIGN_FILE_KINDS, DESIGN_LIMITS, DESIGN_VERSION_WHYS, DesignDoc } from './doc';
 import { DESIGN_GROUPS, DESIGN_SIZE_KEYS, DESIGN_UNITS } from './sizes';
 import { STARTER_KINDS } from './starters/def';
 
@@ -36,9 +37,12 @@ export const DesignRow = z.object({
   group: z.enum(DESIGN_GROUPS),
   /** "Flyer · 8.5 × 11 in". */
   size: z.string(),
+  /** How many pages it has. */
+  pages: z.int(),
   revision: z.int(),
   /** The revision its small picture shows; null when it has none yet. */
   previewRevision: z.int().nullable(),
+  /** When a person last changed it. */
   updatedAt: z.string(),
   /** Who changed it last, by name; null when they've left the business. */
   editedBy: z.string().nullable(),
@@ -204,3 +208,61 @@ export const StarterUseInput = z.object({
 
 /** What the catch-up after a brand kit change answers: how many designs it brought up to the kit. */
 export const BrandFollowOutput = z.object({ changed: z.int() });
+
+// ------------------------------------------------------------------------------------------------ earlier versions
+
+/** One of a design's earlier versions, as the editor lists it. */
+export const DesignVersionRow = z.object({
+  id: uuid,
+  /** The design's revision this drawing was. */
+  revision: z.int(),
+  /** When it was last changed before it was kept. */
+  savedAt: z.string(),
+  /** Who had changed it last, by name; null when they've left the business. */
+  savedBy: z.string().nullable(),
+  why: z.enum(DESIGN_VERSION_WHYS),
+  pages: z.int(),
+});
+export type DesignVersionRow = z.infer<typeof DesignVersionRow>;
+
+export const DesignVersionListOutput = z.object({ versions: z.array(DesignVersionRow) });
+export type DesignVersionListOutput = z.infer<typeof DesignVersionListOutput>;
+
+export const DesignVersionRef = z.object({ workspaceId: uuid, designId: uuid, versionId: uuid });
+export const DesignVersionGetOutput = DesignVersionRow.extend({ doc: DesignDoc });
+export type DesignVersionGetOutput = z.infer<typeof DesignVersionGetOutput>;
+
+/** A design after an earlier version was brought back: its new revision and its drawing, for an open editor. */
+export const DesignVersionRestoreOutput = DesignMadeOutput.extend({
+  revision: z.int(),
+  savedAt: z.string(),
+  doc: DesignDoc,
+});
+
+// ------------------------------------------------------------------------------------------------ on a customer
+
+/** Putting a design on a customer, a company, a lead or a record, as a file. Flat, so the Assistant can fill it in. */
+export const DesignAttachInput = z.object({
+  workspaceId: uuid,
+  designId: uuid,
+  recordType: attachableRecordType.describe(
+    'What it goes on: person (a customer), company, lead, or custom_record (a record of one of the business’s own kinds, a job say).',
+  ),
+  recordId: uuid,
+  kind: z
+    .enum(DESIGN_FILE_KINDS)
+    .default('pdf')
+    .describe('pdf: every page, as one file. png: its first page, as a picture.'),
+});
+export const DesignAttachOutput = z.object({
+  designId: uuid,
+  /** The file's id, as it will be on the record once it's drawn. */
+  fileId: uuid,
+  /** "Fall flyer.pdf". */
+  fileName: z.string(),
+  /** Whose page it goes on, by name. */
+  onName: z.string(),
+  recordType: attachableRecordType,
+  recordId: uuid,
+});
+export type DesignAttachOutput = z.infer<typeof DesignAttachOutput>;

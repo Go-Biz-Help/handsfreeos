@@ -45,8 +45,10 @@ export type DesignSqlRow = {
   unit: DesignUnit;
   width: number;
   height: number;
+  pages: number;
   revision: number;
   preview_revision: number | null;
+  /** When a person last changed it (`changed_at`): the table's own `updated_at` moves with every write. */
   updated_at: string;
   edited_by: string | null;
 };
@@ -54,8 +56,9 @@ export type DesignSqlRow = {
 /** The columns every read of a design shares; `d` is its row, `r` its record, `u` whoever changed it last. */
 export const DESIGN_COLUMNS = sql`d.record_id as id, r.name, d.template, d.size_key, d.unit,
   d.width::float8 as width, d.height::float8 as height, d.revision,
+  case when jsonb_typeof(d.doc -> 'pages') = 'array' then jsonb_array_length(d.doc -> 'pages') else 1 end as pages,
   case when d.preview is null then null else d.preview_revision end as preview_revision,
-  d.updated_at::text as updated_at,
+  d.changed_at::text as updated_at,
   coalesce(nullif(btrim(u.full_name), ''), u.email::text) as edited_by`;
 
 export const DESIGN_JOINS = sql`addon_design.designs d
@@ -71,6 +74,7 @@ export const rowOut = (d: DesignSqlRow): DesignRow => {
     ...size,
     group: groupOf(size),
     size: sizeWords(size),
+    pages: d.pages,
     revision: d.revision,
     previewRevision: d.preview_revision,
     updatedAt: new Date(d.updated_at).toISOString(),
@@ -144,7 +148,10 @@ export interface KitNow {
 }
 
 /** Reads the business's details and brand kit: what the editor offers, what a design follows, what a template wears. */
-export async function loadKit(ctx: Ctx): Promise<KitNow> {
+export const loadKit = (ctx: Ctx): Promise<KitNow> => readKit(ctx.tx, ctx.scope.workspaceId!);
+
+/** The same, for whoever holds a transaction in the business rather than a command's context: the worker's drawer. */
+export async function readKit(tx: Ctx['tx'], workspaceId: string): Promise<KitNow> {
   const [w] = await rows<{
     name: string;
     timezone: string;
@@ -152,12 +159,12 @@ export async function loadKit(ctx: Ctx): Promise<KitNow> {
     settings: Record<string, unknown> | null;
     phone: string | null;
   }>(
-    ctx.tx,
+    tx,
     sql`select w.name, w.timezone, w.industry, w.settings,
           (select n.e164 from app.phone_numbers n
             where n.workspace_id = w.id and n.status in ('provisioning', 'active')
             order by n.is_default desc, n.created_at desc limit 1) as phone
-        from app.workspaces w where w.id = ${ctx.scope.workspaceId!}`,
+        from app.workspaces w where w.id = ${workspaceId}`,
   );
   const settings = w?.settings ?? {};
   const look = lookOf(settings);

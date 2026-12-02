@@ -1,12 +1,14 @@
 /**
  * A design's life (docs/designstudio.md): starting one, naming it, saving its drawing, copying it, saving it as a
  * template, starting a new one from a template (the business's own, or a ready-made one), keeping its small picture,
- * catching up with the brand kit, and removing it.
+ * bringing back an earlier version, putting it on a customer as a file, catching up with the brand kit, and removing
+ * it.
  *
  * A design is a record of the add-on's kind `design_design`, so its name, timeline, tasks, files and search are
  * core's; its row in `addon_design.designs` holds the rest. A template is a design with `template` set: it lives on
  * Templates, and a new design started from it is a copy, so the template never changes under anyone.
  */
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { rows, sql } from '@hfos/db/client';
 import {
@@ -21,10 +23,12 @@ import { changeMoment } from '../../../kernel/moment';
 import type { CommandContext } from '../../../kernel/types';
 import { defineAddonCommand } from '../../server';
 import { withBrand } from '../brand';
-import { blankDoc, DesignDoc } from '../doc';
+import { blankDoc, DESIGN_LIMITS, DesignDoc, type DesignVersionWhy } from '../doc';
 import { designAddon } from '../manifest';
 import {
   BrandFollowOutput,
+  DesignAttachInput,
+  DesignAttachOutput,
   DesignCreateInput,
   DesignInWorkspace,
   DesignKeepPreviewInput,
@@ -34,6 +38,8 @@ import {
   DesignRenameInput,
   DesignSaveInput,
   DesignSaveOutput,
+  DesignVersionRef,
+  DesignVersionRestoreOutput,
   StarterUseInput,
   TemplateUseInput,
 } from '../schemas';
@@ -48,7 +54,13 @@ import {
 } from '../sizes';
 import { starterDoc, starterOf, starterSize } from '../starters';
 import { designs } from '../tables';
-import { agoWords, DESIGN_REFUSALS, DESIGN_WORDS as W } from '../words';
+import {
+  agoWords,
+  DESIGN_ON_WORDS,
+  DESIGN_REFUSALS,
+  DESIGN_WORDS as W,
+  designFileName,
+} from '../words';
 import {
   brandKitOf,
   checkDoc,
@@ -201,7 +213,7 @@ export const designRename = defineAddonCommand(designAddon, {
       });
       await ctx.tx
         .update(designs)
-        .set({ editedBy: userIdOf(ctx.actor), updatedAt: changeMoment(ctx.meta) })
+        .set({ editedBy: userIdOf(ctx.actor), changedAt: changeMoment(ctx.meta) })
         .where(eq(designs.recordId, d.id));
     }
     return { designId: d.id, name: input.name, template: d.template };
@@ -210,6 +222,33 @@ export const designRename = defineAddonCommand(designAddon, {
 
 /** A person's saves within this long of their last one are one sitting: told once, not every few seconds. */
 const SITTING_MS = 30 * 60_000;
+
+/**
+ * Keeps a design's drawing as it is now as an earlier version (docs/designstudio.md, "Earlier versions"), with who
+ * changed it last and when. A blank design isn't worth keeping, and a revision is kept once. The newest ones stay:
+ * the oldest goes as one more is kept.
+ */
+async function keepVersion(ctx: CommandContext, d: Design, why: DesignVersionWhy): Promise<void> {
+  if (!d.doc.pages?.some((p) => p.layers.length > 0)) return;
+  await rows(
+    ctx.tx,
+    sql`insert into addon_design.design_versions
+          (record_id, workspace_id, revision, doc, why, saved_by, saved_at)
+        values (${d.id}, ${ctx.scope.workspaceId!}, ${d.revision}, ${JSON.stringify(d.doc)}::jsonb, ${why},
+          ${d.edited_by_id}, ${d.updated_at}::timestamptz)
+        on conflict (record_id, revision) do nothing`,
+  );
+  await rows(
+    ctx.tx,
+    sql`delete from addon_design.design_versions v
+        where v.record_id = ${d.id}
+          and v.id not in (
+            select k.id from addon_design.design_versions k
+            where k.record_id = ${d.id}
+            order by k.saved_at desc, k.revision desc
+            limit ${DESIGN_LIMITS.versions})`,
+  );
+}
 
 export const designSave = defineAddonCommand(designAddon, {
   name: 'design.design.save',
@@ -241,13 +280,15 @@ export const designSave = defineAddonCommand(designAddon, {
     }
     checkDoc(ctx, input.doc);
     const revision = d.revision + 1;
-    await ctx.tx
-      .update(designs)
-      .set({ doc: input.doc, revision, editedBy: me, updatedAt: at })
-      .where(eq(designs.recordId, d.id));
     // The editor saves as the person works. History is told once a sitting, and whenever someone else picks it up.
     const sameSitting =
       d.edited_by_id === me && at.getTime() - new Date(d.updated_at).getTime() < SITTING_MS;
+    // And the drawing as the last sitting left it (or as it started) is kept, to come back to.
+    if (!sameSitting || d.revision === 1) await keepVersion(ctx, d, 'sitting');
+    await ctx.tx
+      .update(designs)
+      .set({ doc: input.doc, revision, editedBy: me, changedAt: at })
+      .where(eq(designs.recordId, d.id));
     if (!sameSitting || d.revision === 1)
       await ctx.emit({
         type: 'design.design.saved',
@@ -396,6 +437,184 @@ export const templateUse = defineAddonCommand(designAddon, {
       after: { name },
     });
     return { designId, name, template: false };
+  },
+});
+
+// ------------------------------------------------------------------------------------------------ earlier versions
+
+export const versionRestore = defineAddonCommand(designAddon, {
+  name: 'design.version.restore',
+  description:
+    'Bring back an earlier version of a design: its drawing becomes what it was then, in the brand kit as it is now. The drawing it had until now is kept as a version first, so it can be brought back too.',
+  risk: 1,
+  input: DesignVersionRef,
+  output: DesignVersionRestoreOutput,
+  permission: 'design.use',
+  scope: inWorkspace,
+  ai: {
+    tool: 'design_bring_back_version',
+    description:
+      'Bring back an earlier version of a design (versionId from design_list_versions). The design’s drawing becomes what it was then; what it is now is kept as a version first, so nothing is lost. Asks the person first.',
+    autonomy: 'confirm',
+    keywords: ['undo', 'earlier version', 'go back', 'restore', 'history'],
+    what: 'Bring back that earlier version',
+    outcome: (output) => ({
+      words: W.versions.restored(str(output, 'name')),
+      path: designPath(str(output, 'designId')),
+    }),
+    // The model hears that it's done, not the drawing.
+    answer: (output) => ({
+      designId: str(output, 'designId'),
+      name: str(output, 'name'),
+      link: designPath(str(output, 'designId')),
+    }),
+  },
+  emits: ['design.version.restored'],
+  async handler(ctx, input) {
+    const d = await loadDesign(ctx, input.designId, { lock: true });
+    const [v] = await rows<{ revision: number; doc: unknown }>(
+      ctx.tx,
+      sql`select v.revision, v.doc from addon_design.design_versions v
+          where v.id = ${input.versionId} and v.record_id = ${d.id}
+            and v.workspace_id = ${ctx.scope.workspaceId!}`,
+    );
+    const read = v ? DesignDoc.safeParse(v.doc) : null;
+    if (!v || !read?.success)
+      throw HfosError.rule('design_version_gone', 404, DESIGN_REFUSALS.versionGone);
+    await keepVersion(ctx, d, 'restore');
+    // What followed the brand kit then follows it as it is now.
+    const doc = withBrand(read.data, brandKitOf(await loadKit(ctx)), pageSizeOf(d));
+    checkDoc(ctx, doc);
+    const revision = d.revision + 1;
+    const at = changeMoment(ctx.meta);
+    await ctx.tx
+      .update(designs)
+      .set({
+        doc,
+        revision,
+        editedBy: userIdOf(ctx.actor),
+        changedAt: at,
+        preview: null,
+        previewRevision: null,
+      })
+      .where(eq(designs.recordId, d.id));
+    await ctx.emit({
+      type: 'design.version.restored',
+      entityType: 'custom_record',
+      entityId: d.id,
+      payload: { designId: d.id, revision, fromRevision: v.revision, template: d.template },
+    });
+    return {
+      designId: d.id,
+      name: d.name,
+      template: d.template,
+      revision,
+      savedAt: at.toISOString(),
+      doc,
+    };
+  },
+});
+
+// ------------------------------------------------------------------------------------------------ on a customer
+
+/** Where each kind of thing a design can go on opens, under the business's address. */
+const ON_PATH = {
+  person: 'customers/people',
+  company: 'customers/companies',
+  lead: 'leads',
+  custom_record: 'customers/records',
+} as const;
+
+/** The name of what a design is going on, read as the person asking; refused when it isn't theirs to see. */
+async function nameOfRecord(
+  ctx: CommandContext,
+  recordType: keyof typeof ON_PATH,
+  recordId: string,
+): Promise<string> {
+  const ws = ctx.scope.workspaceId!;
+  const [r] = await rows<{ name: string }>(
+    ctx.tx,
+    recordType === 'person'
+      ? sql`select coalesce(nullif(btrim(first_name || ' ' || last_name), ''), email::text, phone, 'This customer') as name
+            from app.people where id = ${recordId} and workspace_id = ${ws} and archived_at is null`
+      : recordType === 'company'
+        ? sql`select name from app.companies
+              where id = ${recordId} and workspace_id = ${ws} and archived_at is null`
+        : recordType === 'lead'
+          ? sql`select title as name from app.leads
+                where id = ${recordId} and workspace_id = ${ws} and archived_at is null`
+          : sql`select name from app.custom_records
+                where id = ${recordId} and workspace_id = ${ws} and archived_at is null`,
+  );
+  if (!r)
+    throw HfosError.rule(
+      'design_attach_gone',
+      404,
+      DESIGN_REFUSALS.attachGone(DESIGN_ON_WORDS[recordType]),
+    );
+  return r.name;
+}
+
+export const designAttach = defineAddonCommand(designAddon, {
+  name: 'design.design.attach',
+  description:
+    'Put a design on a customer, a company, a lead or a record as a file: every page as one PDF, or its first page as a PNG. HandsFreeOS draws the file, and within a minute or so it’s under Files there and on the timeline. The design itself stays as it is, and a later change to it doesn’t change the file.',
+  risk: 1,
+  input: DesignAttachInput,
+  output: DesignAttachOutput,
+  permission: 'design.use',
+  scope: inWorkspace,
+  ai: {
+    tool: 'design_put_on_record',
+    description:
+      'Put a design on a customer (recordType person), a company, a lead or a record (custom_record, a job say) as a file: kind pdf for every page as one PDF, or png for its first page as a picture. It shows under Files on their page, and on the timeline, in about a minute. Asks the person first.',
+    autonomy: 'confirm',
+    keywords: ['attach', 'proof', 'put on the customer', 'file', 'pdf'],
+    what: (input) =>
+      `Put the design on that ${DESIGN_ON_WORDS[str(input, 'recordType') as keyof typeof DESIGN_ON_WORDS] ?? 'record'} as a ${str(input, 'kind') === 'png' ? 'PNG' : 'PDF'}`,
+    outcome: (output) => ({
+      words: W.attach.asked(str(output, 'fileName'), str(output, 'onName')),
+      path: `${ON_PATH[str(output, 'recordType') as keyof typeof ON_PATH] ?? ON_PATH.person}/${str(output, 'recordId')}`,
+    }),
+  },
+  emits: ['design.file.asked'],
+  async handler(ctx, input) {
+    const d = await loadDesign(ctx, input.designId);
+    if (d.template)
+      throw HfosError.rule('design_attach_template', 422, DESIGN_REFUSALS.attachTemplate);
+    // The file is kept by the worker; whoever asks must be someone who could add a file there themselves.
+    if (!scopeCan(ctx.scope, 'records.write'))
+      throw HfosError.rule(
+        'design_attach_forbidden',
+        403,
+        DESIGN_REFUSALS.attachNotYours(DESIGN_ON_WORDS[input.recordType]),
+      );
+    const onName = await nameOfRecord(ctx, input.recordType, input.recordId);
+    const fileId = randomUUID();
+    const fileName = designFileName(d.name, input.kind);
+    await ctx.emit({
+      type: 'design.file.asked',
+      entityType: 'custom_record',
+      entityId: d.id,
+      payload: {
+        designId: d.id,
+        revision: d.revision,
+        kind: input.kind,
+        recordType: input.recordType,
+        recordId: input.recordId,
+        fileId,
+        fileName,
+      },
+      after: { name: d.name, on: onName, file: fileName },
+    });
+    return {
+      designId: d.id,
+      fileId,
+      fileName,
+      onName,
+      recordType: input.recordType,
+      recordId: input.recordId,
+    };
   },
 });
 
@@ -552,6 +771,8 @@ export const designCommands = [
   templateSave,
   templateUse,
   starterUse,
+  versionRestore,
+  designAttach,
   brandFollow,
   designRemove,
 ];

@@ -79,7 +79,7 @@ the newest file and go to the live database before the merge.
 2. **Templates (built).** About 40 ready-made starters, sorted by the business's line of work, that fill from the
    brand kit and the business's details. Layers that follow the brand kit ("brand color", "brand font", "logo"), so
    changing the kit changes every design that still follows it.
-3. **Files and pages.** PDF with print edges, see-through PNG, more than one page (a two-sided card, a carousel, a
+3. **Files and pages (built).** PDF with print edges, see-through PNG, more than one page (a two-sided card, a carousel, a
    newsletter of several pages), earlier versions, and attaching a design to a customer or a job. Content Creator
    learns to pick a post's picture from Your pictures. The worker draws these files.
 4. **The Assistant and AI words.** Make a design from a sentence, and change what's on one, through operations
@@ -128,6 +128,28 @@ Parts 1 to 3 make the first version a business can use. The owner decides when i
   own color or font follows, any other doesn't.
 - **What's left for later parts.** Templates with photos (part 5's photo library), more templates made for one
   line of work, and following a shade of the brand color from the editor.
+
+## Part 3 as built
+
+- **Pages.** A design holds up to 12, all its own size, in a strip under the page: add, copy, move and remove.
+  Designs says how many a design has.
+- **Files.** Download has PNG, JPG and PDF, every page or the one showing (several pictures come as one zip), a
+  see-through background for a PNG, and print edges for a PDF of a design in inches: an eighth of an inch past the
+  cut, with marks at each corner.
+- **Earlier versions.** The drawing each sitting left is kept, the newest 30. ⋯ → Earlier versions shows one and
+  brings it back, keeping what was there first.
+- **On a customer.** ⋯ → Put on a customer keeps the design as a PDF or a PNG on a customer or a company (and,
+  through the Assistant, a lead or a record such as a job). The worker draws it, and it's under their Files and on
+  their timeline in about a minute.
+- **The worker draws.** The same drawing code as the editor, handed the same engine on the worker's own canvas,
+  with fonts from Google as files. Core holds the one copy; the web and the worker each hand it their engine.
+- **Content Creator** has From Your pictures in a post's sheet, in its own code.
+- **Where it differs from the first plan.** The browser still draws a download; the worker draws what nobody is at
+  a browser for. The Changed time is a new column (`changed_at`) rather than a dropped trigger. Attaching is asked
+  from the editor, since core's customer pages have no slot for it. A PDF's pages are pictures.
+- **For the Assistant.** It lists a design's earlier versions on its own, and brings one back or puts a design on a
+  customer on a Confirm card. Changing a drawing, pages included, is still part 4, which also closes keeping a
+  design in Your pictures and making one an email now that the worker can draw.
 
 ## Staying clear of Canva
 

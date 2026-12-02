@@ -133,3 +133,36 @@ export function downloadSizeOf(size: DesignMeasure): {
     height: Math.round(page.height * scale),
   };
 }
+
+// ------------------------------------------------------------------------------------------------ a PDF of it
+
+/** A PDF is measured in points: 72 to an inch. */
+export const POINTS_PER_INCH = 72;
+/** A print shop's edges: how far the picture runs past the cut on every side, and how long the cut marks are. */
+export const PRINT_BLEED_IN = 0.125;
+export const PRINT_MARK_IN = 0.25;
+
+/** A design's page in a PDF, in points: inches as they are, pixels at 96 an inch. */
+export function pdfPageOf(size: DesignMeasure): { width: number; height: number } {
+  const k = size.unit === 'in' ? POINTS_PER_INCH : POINTS_PER_INCH / UNITS_PER_INCH;
+  return { width: size.width * k, height: size.height * k };
+}
+
+/** How far the picture runs past the cut, in the editor's own units (12 on a design to print). */
+export const BLEED_UNITS = PRINT_BLEED_IN * UNITS_PER_INCH;
+
+/**
+ * How a file the worker draws comes out (docs/designstudio.md, "A design on a customer"): like a download, held to
+ * fewer pixels, since the worker draws beside everything else it's doing.
+ */
+export const WORKER_MAX_PIXELS = 8_000_000;
+export function workerSizeOf(size: DesignMeasure): { scale: number; width: number; height: number } {
+  const page = pageSizeOf(size);
+  const most = Math.sqrt(WORKER_MAX_PIXELS / (page.width * page.height));
+  const scale = Math.min(downloadSizeOf(size).scale, most);
+  return {
+    scale,
+    width: Math.round(page.width * scale),
+    height: Math.round(page.height * scale),
+  };
+}
