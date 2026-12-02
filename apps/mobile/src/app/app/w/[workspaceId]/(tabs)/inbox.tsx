@@ -1,4 +1,5 @@
 import {
+  ADDRESS_MENU_WORDS,
   boxLabel,
   BULK_WORDS,
   CALL_RINGS_WORDS,
@@ -47,6 +48,7 @@ import { AddressPicker } from '@/components/inbox/address-picker';
 import { ConversationRow } from '@/components/inbox/conversation-row';
 import { MoveToFolderSheet } from '@/components/inbox/folder-sheet';
 import { useActionsSheet, type SheetAction } from '@/components/ui/actions-sheet';
+import { Button } from '@/components/ui/button';
 import { SwipeRow, type SwipeAction } from '@/components/ui/swipe-row';
 import { conversationActions, moveToFolder } from '@/inbox/actions';
 import { usePhoneDraftIds } from '@/inbox/drafts';
@@ -149,10 +151,14 @@ export default function Inbox() {
     [business.id],
   );
   const showTeammateBoxes = !!teammate || counts.needsPerson > 0 || counts.ai > 0;
+  // Nothing to the address picked says so, with a way to put every address back, as the web does.
+  const addressEmpty = !folderId && !!address && !q && !unread;
   const empty =
     folderId && !q && !unread
       ? { title: MAIL_FOLDER_WORDS.emptyTitle, body: MAIL_FOLDER_WORDS.emptyBodyPhone }
-      : inboxEmptyWords(box, status, q, teammate?.name ?? 'The AI teammate', unread);
+      : addressEmpty && address
+        ? ADDRESS_MENU_WORDS.empty(address)
+        : inboxEmptyWords(box, status, q, teammate?.name ?? 'The AI teammate', unread);
   const segmentBox = box === 'mine' || box === 'unassigned' ? box : 'all';
   // The counts are open conversations in the three boxes and Other mail; anywhere else the chip has no number. All
   // shows them too: new mail opens a snoozed or closed conversation again, so what's unread is nearly always open. A
@@ -517,6 +523,17 @@ export default function Inbox() {
               <Text className="text-center text-[14.5px] leading-[21px] text-text-2">
                 {empty.body}
               </Text>
+              {addressEmpty ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-2"
+                  onPress={() => setAddress(null)}
+                  testID="inbox-address-show-all"
+                >
+                  {ADDRESS_MENU_WORDS.showAll}
+                </Button>
+              ) : null}
             </View>
           )
         }

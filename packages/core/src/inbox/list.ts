@@ -114,6 +114,13 @@ export const ADDRESS_MENU_WORDS = {
   /** Under the list's filters while one is picked. */
   only: (address: string) => `Only email to ${address}`,
   clear: 'Show all',
+  /** An empty list while one is picked: no mail to it has reached HandsFreeOS. */
+  empty: (address: string) => ({
+    title: `No email to ${address} yet`,
+    body: 'Mail to this address shows here once it reaches HandsFreeOS. If some should be here, check Settings → Email.',
+  }),
+  /** The empty list's button that puts every address back. */
+  showAll: 'Show all addresses',
 } as const;
 
 /** The two statuses besides one: Snoozed and Closed besides Open. */

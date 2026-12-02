@@ -274,7 +274,7 @@
   "apps/mobile/src/app/app/w/[workspaceId]/forms/[formId]/fill.tsx": "4b12a155a165",
   "apps/mobile/src/app/app/w/[workspaceId]/forms/[formId]/index.tsx": "3763eae06167",
   "apps/mobile/src/app/app/w/[workspaceId]/ideas/[ideaId].tsx": "3dc3b53ab167",
-  "apps/mobile/src/app/app/w/[workspaceId]/inbox/[conversationId].tsx": "dd91d74bc0e9",
+  "apps/mobile/src/app/app/w/[workspaceId]/inbox/[conversationId].tsx": "d100ed8d38f8",
   "apps/mobile/src/app/app/w/[workspaceId]/leads/[leadId].tsx": "43593e8ad1b3",
   "apps/mobile/src/app/app/w/[workspaceId]/money/estimates/[estimateId].tsx": "f4b2d1f6ca49",
   "apps/mobile/src/app/app/w/[workspaceId]/money/expenses.tsx": "fa6fb74959dd",
