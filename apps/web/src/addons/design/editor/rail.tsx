@@ -3,8 +3,9 @@
  * The editor's left side (docs/designstudio.md, "The editor"): a rail of what can go on the page, and the panel each
  * opens. Words (a heading, a subheading, body words, and the business's own details), Pictures (Your pictures, with
  * uploading and Make a picture for people who may, and Free photos where they're on), Shapes (a box, a circle, a line
- * and the drawn ones, each a tile of its own outline), Icons, QR code, Brand kit (the logo, color and font), and
- * Layers (what's on the page, the front first, each with a lock).
+ * and the drawn ones, each a tile of its own outline), Icons, Graphics (seals, ribbons, dividers, backdrops, doodles
+ * and borders, each a tile of its own drawing), QR code, Brand kit (the logo, color and font), and Layers (what's on
+ * the page, the front first, each with a lock).
  */
 import { blankTag, DESIGN_BLANKS, MAILING_ADDRESS } from '@hfos/core/addons/design/blanks';
 import { brandHeadingFontOf } from '@hfos/core/addons/design/brand';
@@ -16,6 +17,14 @@ import {
   type DesignLayer,
   type DesignPicture,
 } from '@hfos/core/addons/design/doc';
+import {
+  DESIGN_GRAPHIC_GROUP_NAMES,
+  DESIGN_GRAPHIC_GROUPS,
+  findDesignGraphics,
+  graphicInks,
+  graphicTile,
+  type DesignGraphicGroup,
+} from '@hfos/core/addons/design/graphics';
 import {
   DESIGN_ICON_GROUP_NAMES,
   DESIGN_ICON_GROUPS,
@@ -38,6 +47,7 @@ import {
 import { newLookText, WORD_LOOKS, type WordLookKey } from '@hfos/core/addons/design/looks';
 import { drawnShape, shapePath } from '@hfos/core/addons/design/shapes';
 import {
+  DESIGN_BLUE,
   qrLinkOf,
   SHAPE_STARTERS,
   TEXT_STARTERS,
@@ -60,6 +70,7 @@ import {
   Square,
   SquareRoundCorner,
   Star,
+  Sticker,
   Type,
   Upload,
   X,
@@ -80,7 +91,16 @@ import { useWordsShots } from './shots';
 
 const W = DESIGN_WORDS.editor;
 
-export const RAIL = ['words', 'pictures', 'shapes', 'icons', 'qr', 'kit', 'layers'] as const;
+export const RAIL = [
+  'words',
+  'pictures',
+  'shapes',
+  'icons',
+  'graphics',
+  'qr',
+  'kit',
+  'layers',
+] as const;
 export type RailKey = (typeof RAIL)[number];
 
 const RAIL_ICONS: Readonly<Record<RailKey, LucideIcon>> = {
@@ -88,6 +108,7 @@ const RAIL_ICONS: Readonly<Record<RailKey, LucideIcon>> = {
   pictures: ImageIcon,
   shapes: Shapes,
   icons: Star,
+  graphics: Sticker,
   qr: QrCode,
   kit: Palette,
   layers: Layers,
@@ -119,6 +140,7 @@ export interface RailActions {
   /** One of the brand kit's more logos, put down as it is. */
   addMoreLogo(logo: { path: string; width: number; height: number }): void;
   addIcon(icon: string): void;
+  addGraphic(key: string): void;
   addQr(link: string): void;
   /** One of the brand kit's colors on what's picked: its main color follows the kit, the others are kept as picked. */
   useKitColor(color: string): void;
@@ -139,6 +161,7 @@ export function Rail({
   pickedIds,
   actions,
   ai,
+  canGraphics,
 }: {
   workspaceId: string;
   open: RailKey | null;
@@ -153,14 +176,17 @@ export function Rail({
   actions: RailActions;
   /** AI pictures: what's set up, and what's being made. */
   ai: AiPictures;
+  /** Whether graphics can go on a page here: the API reached keeps one (see `graphics` on `design.design.get`). */
+  canGraphics: boolean;
 }) {
+  const rail = RAIL.filter((key) => key !== 'graphics' || canGraphics);
   return (
     <div className="flex flex-none border-r border-border bg-card">
       <nav
         className="flex w-[72px] flex-none flex-col gap-1 overflow-y-auto border-r border-border p-2"
         aria-label="Add to the page"
       >
-        {RAIL.map((key) => {
+        {rail.map((key) => {
           const Icon = RAIL_ICONS[key];
           return (
             <button
@@ -206,6 +232,7 @@ export function Rail({
           ) : null}
           {open === 'shapes' ? <ShapesPanel actions={actions} /> : null}
           {open === 'icons' ? <IconsPanel kit={kit} actions={actions} /> : null}
+          {open === 'graphics' ? <GraphicsPanel kit={kit} actions={actions} /> : null}
           {open === 'qr' ? <QrPanel kit={kit} actions={actions} /> : null}
           {open === 'kit' ? (
             <KitPanel workspaceId={workspaceId} kit={kit} picked={picked} actions={actions} />
@@ -755,6 +782,7 @@ const LAYER_ICONS: Readonly<Record<DesignLayer['kind'], LucideIcon>> = {
   image: ImageIcon,
   shape: Shapes,
   icon: Star,
+  graphic: Sticker,
   qr: QrCode,
 };
 
@@ -910,6 +938,111 @@ function IconsPanel({ kit, actions }: { kit: DesignKit; actions: RailActions }) 
         </div>
       ) : (
         <Hint>{W.icons.none(typed.trim())}</Hint>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ graphics
+
+/** The side of the square a graphic's tile is drawn in. */
+const GRAPHIC_TILE = 56;
+
+/**
+ * Our own drawings to dress a page with (docs/designstudio.md, "Graphics"), found by a word or by their kind. Each
+ * tile is the graphic's own parts as SVG paths, in the brand color and the colors it starts in, so a tile can't
+ * drift from what lands on the page.
+ */
+function GraphicsPanel({ kit, actions }: { kit: DesignKit; actions: RailActions }) {
+  const [typed, setTyped] = useState('');
+  const [group, setGroup] = useState<DesignGraphicGroup | null>(null);
+  const found = useMemo(() => findDesignGraphics(typed, group), [typed, group]);
+  const box = useRef<HTMLInputElement>(null);
+  useFocusOnOpen(box);
+  const color = kit.color ?? DESIGN_BLUE;
+  return (
+    <div className="flex flex-col gap-2.5">
+      <Hint>{kit.color ? W.graphics.hintBrand : W.graphics.hint}</Hint>
+      <input
+        ref={box}
+        type="search"
+        aria-label={W.graphics.search}
+        placeholder={W.graphics.searchHint}
+        value={typed}
+        maxLength={40}
+        onChange={(e) => setTyped(e.target.value)}
+        className={boxClass}
+        data-testid="design-graphic-search"
+      />
+      <div className="flex flex-wrap gap-1" role="group" aria-label={W.graphics.group}>
+        <button
+          type="button"
+          aria-pressed={group === null}
+          onClick={() => setGroup(null)}
+          className={chip(group === null)}
+        >
+          {W.graphics.all}
+        </button>
+        {DESIGN_GRAPHIC_GROUPS.map((g) => (
+          <button
+            key={g}
+            type="button"
+            aria-pressed={group === g}
+            onClick={() => setGroup(group === g ? null : g)}
+            className={chip(group === g)}
+            data-testid={`design-graphic-group-${g}`}
+          >
+            {DESIGN_GRAPHIC_GROUP_NAMES[g]}
+          </button>
+        ))}
+      </div>
+      {found.length ? (
+        <div className="grid grid-cols-3 gap-1.5" data-testid="design-graphics">
+          {found.map((g) => {
+            // As wide for its height as a new one starts, inside the tile's square.
+            const wide = g.aspect >= 1 ? GRAPHIC_TILE : GRAPHIC_TILE * g.aspect;
+            const tall = g.aspect >= 1 ? GRAPHIC_TILE / g.aspect : GRAPHIC_TILE;
+            return (
+              <button
+                key={g.key}
+                type="button"
+                title={g.name}
+                aria-label={W.graphics.add(g.name)}
+                onClick={() => actions.addGraphic(g.key)}
+                className={cn(tile, 'flex aspect-square items-center justify-center bg-card-2')}
+                data-testid={`design-add-graphic-${g.key}`}
+              >
+                <svg
+                  viewBox={`0 0 ${GRAPHIC_TILE} ${GRAPHIC_TILE}`}
+                  className="h-14 w-14"
+                  aria-hidden
+                >
+                  <g
+                    transform={`translate(${(GRAPHIC_TILE - wide) / 2} ${(GRAPHIC_TILE - tall) / 2})`}
+                  >
+                    {graphicTile(g.key, wide, tall, graphicInks(g.key, color)).map((part, i) =>
+                      part.stroke ? (
+                        <path
+                          key={i}
+                          d={part.d}
+                          fill="none"
+                          stroke={part.stroke}
+                          strokeWidth={part.strokeWidth}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      ) : (
+                        <path key={i} d={part.d} fill={part.fill} />
+                      ),
+                    )}
+                  </g>
+                </svg>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <Hint>{W.graphics.none(typed.trim())}</Hint>
       )}
     </div>
   );

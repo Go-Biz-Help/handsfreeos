@@ -29,6 +29,7 @@ import {
   type Bend,
   type BentWords,
 } from './curve';
+import { designGraphic, graphicInks, graphicPartColor } from './graphics';
 import { ICON_GRID, ICON_LINE, iconStrokes } from './icons';
 import { turnedBox, type Box, type PageSize } from './layout';
 import { drawnShape } from './shapes';
@@ -168,6 +169,40 @@ const drawIcon: Draw = (pen, shape) => {
   pen.setAttr('lineJoin', 'round');
   pen.setAttr('strokeStyle', String(shape.getAttr('ink') ?? '#000000'));
   pen.stroke();
+};
+
+/**
+ * A graphic (./graphics.ts): each of its parts stretched to the box, bottom to top, filled or drawn as a round-ended
+ * line in the color it's given. A line is as thick as its share of the box's shorter side, so a ribbon made longer
+ * keeps its lines even.
+ */
+const drawGraphic: Draw = (pen, shape) => {
+  const graphic = designGraphic(String(shape.getAttr('graphic') ?? ''));
+  if (!graphic) return;
+  const kx = shape.width();
+  const ky = shape.height();
+  const inks = (shape.getAttr('inks') as readonly string[] | undefined) ?? [];
+  for (const part of graphic.parts) {
+    pen.beginPath();
+    for (const s of part.outline) {
+      if (s[0] === 'M') pen.moveTo(s[1] * kx, s[2] * ky);
+      else if (s[0] === 'L') pen.lineTo(s[1] * kx, s[2] * ky);
+      else if (s[0] === 'C')
+        pen.bezierCurveTo(s[1] * kx, s[2] * ky, s[3] * kx, s[4] * ky, s[5] * kx, s[6] * ky);
+      else pen.closePath();
+    }
+    const color = graphicPartColor(part, inks);
+    if (part.line) {
+      pen.setAttr('lineWidth', part.line * Math.min(kx, ky));
+      pen.setAttr('lineCap', 'round');
+      pen.setAttr('lineJoin', 'round');
+      pen.setAttr('strokeStyle', color);
+      pen.stroke();
+    } else {
+      pen.setAttr('fillStyle', color);
+      pen.fill();
+    }
+  }
 };
 
 /**
@@ -785,7 +820,7 @@ export const classOf = (l: DesignLayer): NodeClass =>
     ? 'Text'
     : l.kind === 'image'
       ? 'Image'
-      : l.kind === 'icon' || l.kind === 'qr'
+      : l.kind === 'icon' || l.kind === 'qr' || l.kind === 'graphic'
         ? 'Rect'
         : l.shape === 'ellipse'
           ? 'Ellipse'
@@ -801,6 +836,8 @@ export function makeNode(kit: NodeKit, l: DesignLayer): DrawnNode {
   if (l.kind === 'image') return new kit.Image({ ...base, image: undefined });
   if (l.kind === 'icon') return new kit.Rect({ ...base, sceneFunc: drawIcon, hitFunc: hitBox });
   if (l.kind === 'qr') return new kit.Rect({ ...base, sceneFunc: drawQr, hitFunc: hitBox });
+  if (l.kind === 'graphic')
+    return new kit.Rect({ ...base, sceneFunc: drawGraphic, hitFunc: hitBox });
   if (l.shape === 'ellipse') return new kit.Ellipse({ ...base, radiusX: 1, radiusY: 1 });
   if (l.shape === 'line') return new kit.Line({ ...base, lineCap: 'round' });
   return new kit.Rect(base);
@@ -889,6 +926,20 @@ export function dressNode(
     if (node.getAttr('link') !== l.link)
       node.setAttrs({ link: l.link, squares: pictures.qr?.(l.link) ?? null });
     node.setAttrs({ width: l.width, height: l.height, ink: l.color, paper: l.background });
+    return;
+  }
+  if (l.kind === 'graphic') {
+    node.setAttrs({
+      width: l.width,
+      height: l.height,
+      graphic: l.graphic,
+      inks: graphicInks(l.graphic, l.color, l.color2, l.color3),
+      // A fill and an edge too thin to see, neither of them drawn: with both, the engine draws a see-through
+      // graphic off to one side and fades the result, so one part never shows through another.
+      fill: l.color,
+      stroke: l.color,
+      strokeWidth: HAIR,
+    });
     return;
   }
   const stroke = l.stroke && l.strokeWidth > 0 ? l.stroke : undefined;

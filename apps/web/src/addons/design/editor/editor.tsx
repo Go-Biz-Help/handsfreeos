@@ -70,6 +70,7 @@ import {
   DESIGN_BLUE,
   fitToWords,
   heldMove,
+  newGraphic,
   newIcon,
   newImage,
   newPage,
@@ -704,6 +705,10 @@ export default function DesignEditor({
     addIcon: (icon: string) => {
       const color = brandColorOf(kit);
       add(newIcon(page, icon, color, count, followsBrandColor(color, kit)));
+    },
+    addGraphic: (key: string) => {
+      const color = brandColorOf(kit);
+      add(newGraphic(page, key, color, count, followsBrandColor(color, kit)));
     },
     addQr: (link: string) => add(newQr(page, link, count)),
     useKitColor: (color: string) => {
@@ -1612,6 +1617,7 @@ export default function DesignEditor({
           workspaceId={workspaceId}
           open={panel}
           onOpen={setPanel}
+          canGraphics={design.graphics === true}
           kit={kit}
           layers={first.layers}
           picked={picked}

@@ -315,6 +315,7 @@ export const DESIGN_WORDS = {
       pictures: 'Pictures',
       shapes: 'Shapes',
       icons: 'Icons',
+      graphics: 'Graphics',
       qr: 'QR code',
       kit: 'Brand kit',
       layers: 'Layers',
@@ -434,6 +435,18 @@ export const DESIGN_WORDS = {
         `No icon matches “${typed}”. Try a plainer word, like phone, star or house.`,
       add: (name: string) => `Add the ${name} icon`,
     },
+    graphics: {
+      hint: 'Click a graphic to add it to the page. Put words on top of a seal or a ribbon.',
+      hintBrand:
+        'Click a graphic to add it to the page, in your brand color. Put words on top of a seal or a ribbon.',
+      search: 'Find a graphic',
+      searchHint: 'Like ribbon, seal or arrow',
+      all: 'All',
+      group: 'Kind of graphic',
+      none: (typed: string) =>
+        `No graphic matches “${typed}”. Try a plainer word, like ribbon, seal or arrow.`,
+      add: (name: string) => `Add the ${name} graphic`,
+    },
     qr: {
       hint: 'A QR code opens a link when someone points their phone’s camera at it. Handy on anything printed.',
       link: 'Where it goes',
@@ -501,6 +514,7 @@ export const DESIGN_WORDS = {
       shape: 'Shape',
       line: 'Line',
       icon: 'Icon',
+      graphic: 'Graphic',
       qr: 'QR code',
       photo: 'Photo',
       /** With several things picked. */
@@ -617,6 +631,9 @@ export const DESIGN_WORDS = {
       angleHint: 'How far it’s turned, in degrees',
       keepShape: 'Keep its shape: its width and height change together',
       keepsShape: 'It always keeps its shape. Crop a picture to change its shape.',
+      /** A graphic's colors beside its main one, for one drawn in two or three. */
+      color2: 'Second color',
+      color3: 'Third color',
       lockX: 'Lock X: it can’t be moved left or right',
       lockY: 'Lock Y: it can’t be moved up or down',
       lockTurn: 'Lock the angle: it can’t be turned',
@@ -1062,6 +1079,7 @@ export const DESIGN_STEP_WORDS = {
   addLogo: 'Add the logo',
   addMoreLogo: (which: number) => `Add logo ${which} from the brand kit`,
   addIcon: (name: string) => `Add an icon: ${name}`,
+  addGraphic: (name: string) => `Add a graphic: ${name}`,
   addQr: (link: string) => `Add a QR code that opens ${quoted(link, 60)}`,
   addPhoto: (by: string) => `Add a free photo by ${by}`,
   group: (n: number) => `Group ${n} things, so they’re picked and moved as one`,
@@ -1101,6 +1119,8 @@ export const DESIGN_STEP_WORDS = {
     frame: 'the shape it’s cut to',
     crop: 'the part of it that shows',
     icon: 'which icon it is',
+    graphic: 'which graphic it is',
+    colors: 'its other colors',
     link: 'the link it opens',
   },
 
@@ -1144,6 +1164,15 @@ export const DESIGN_STEP_WORDS = {
     `That’s an icon, so it has no ${what}. Its color, size and place can change, or it can be swapped for another icon.`,
   notForQr: (what: string) =>
     `That’s a QR code, so it has no ${what}. Its link, its colors, its size and its place can change.`,
+  notForGraphic: (what: string) =>
+    `That’s a graphic, so it has no ${what}. Its colors, size and place can change, or it can be swapped for another graphic.`,
+  graphicNeeded: 'Say which graphic: its key, or what it shows, like ribbon, seal or wavy line.',
+  noGraphic: (said: string, some: readonly string[]) =>
+    `No graphic here shows “${said}”. Try one like ${some.join(', ')}.`,
+  graphicColors: (name: string, has: number) =>
+    has === 1
+      ? `${name} is drawn in one color, so it has no second or third. Set its color.`
+      : `${name} is drawn in two colors, so it has no third. Set its color or its second color.`,
   iconNeeded: 'Say which icon: what it shows, like phone, check or star.',
   noIcon: (said: string, some: readonly string[]) =>
     `No icon here shows “${said}”. Try one like ${some.join(', ')}.`,
