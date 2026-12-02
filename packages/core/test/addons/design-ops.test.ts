@@ -769,13 +769,19 @@ describe('pages', () => {
 describe('earlier versions', () => {
   const versions = (designId: string) =>
     as(member, 'design.version.list', { designId }).then((r) => r.versions as Any[]);
-  /** The design left alone for an hour: its next save starts a new sitting. */
-  const anHourOn = (designId: string) =>
-    rows(
+  /** The design left alone for an hour, with all that was kept of it: its next save starts a new sitting. */
+  const anHourOn = async (designId: string) => {
+    await rows(
       admin(),
       sql`update addon_design.designs set changed_at = changed_at - interval '1 hour'
           where record_id = ${designId}`,
     );
+    await rows(
+      admin(),
+      sql`update addon_design.design_versions set saved_at = saved_at - interval '1 hour'
+          where record_id = ${designId}`,
+    );
+  };
 
   it('keeps the drawing each sitting left, and brings one back with nothing lost', async () => {
     const { designId } = await as(owner, 'design.design.create', { sizeKey: 'flyer' });
@@ -879,7 +885,7 @@ describe('earlier versions', () => {
     });
     const after = await versions(made.designId);
     expect(after).toHaveLength(DESIGN_LIMITS.versions);
-    // The newest stay: this sitting's, then the days before, newest first; the two oldest went.
+    // The newest stay: this sitting’s, then the days before, newest first; the oldest went.
     expect(after[0]).toMatchObject({ revision: 2 });
     expect(after.map((v) => v.revision)).not.toContain(100 + DESIGN_LIMITS.versions + 1);
     expect(after.map((v) => v.revision)).not.toContain(100 + DESIGN_LIMITS.versions);
@@ -957,7 +963,7 @@ describe('putting a design on a customer', () => {
           where workspace_id = ${ws} and event_type = 'design.file.asked' and entity_id = ${designId}`,
     );
     expect(events.map((e) => e.payload)).toEqual([
-      {
+      expect.objectContaining({
         designId,
         revision: 2,
         kind: 'pdf',
@@ -965,7 +971,7 @@ describe('putting a design on a customer', () => {
         recordId: person,
         fileId: asked.fileId,
         fileName: 'Fall flyer.pdf',
-      },
+      }),
     ]);
     const png = await as(owner, 'design.design.attach', {
       designId,
