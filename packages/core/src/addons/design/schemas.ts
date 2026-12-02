@@ -561,7 +561,12 @@ export const DesignStep = z.object({
   color: ColorSaid.optional().describe(
     'The color of words, of a shape, of a line, of an icon, or of a QR code’s squares: "brand", "white", "black", or hex like #1c7ed6.',
   ),
-  shape: z.enum(SHAPE_STARTERS).optional().describe('For add_shape. Left out: rect.'),
+  shape: z
+    .enum(SHAPE_STARTERS)
+    .optional()
+    .describe(
+      'For add_shape. Left out: rect. A drawn shape (star, arrow, heart…) is filled and outlined like a box.',
+    ),
   fill: ColorSaid.optional().describe(
     'A shape’s fill: a color, or "none" for an outline only. For a QR code, the color behind its squares, or "none".',
   ),

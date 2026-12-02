@@ -17,6 +17,13 @@ export interface PageSize {
   readonly height: number;
 }
 
+/**
+ * Whether two straight boxes share any of the page. Edges that meet count, so a line (a box with no height) is
+ * caught by a box dragged over it.
+ */
+export const boxesTouch = (a: Box, b: Box): boolean =>
+  a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y;
+
 /** The straight box a thing fills when it's turned `rotation` degrees about its top left corner. */
 export function turnedBox(
   x: number,

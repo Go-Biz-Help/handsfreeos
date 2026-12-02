@@ -10,6 +10,7 @@ import { DESIGN_LIMITS } from './doc';
 import type { PageAlign } from './layout';
 import { DESIGN_PAGES } from './pages';
 import { DOWNLOAD_DPI, OWN_SIZE_LIMITS, type DesignGroup, type DesignUnit } from './sizes';
+import { SHAPE_STARTER_NAMES, type ShapeStarter } from './things';
 
 export { DESIGN_PAGES };
 
@@ -414,10 +415,8 @@ export const DESIGN_WORDS = {
     },
     shapes: {
       hint: 'Click one to add it to the page.',
-      rect: 'Box',
-      rounded: 'Rounded box',
-      ellipse: 'Circle',
-      line: 'Line',
+      /** Each tile's name: a box, a rounded box, a circle, a line, then the drawn shapes. */
+      ...SHAPE_STARTER_NAMES,
     },
     kit: {
       hint: 'Your logos, colors and fonts, ready to use.',
@@ -446,6 +445,8 @@ export const DESIGN_WORDS = {
       empty: 'Nothing on the page yet.',
       locked: 'Locked',
       grouped: 'In a group',
+      lock: (name: string) => `Lock ${name}`,
+      unlock: (name: string) => `Unlock ${name}`,
     },
 
     /** The panel on the right: what's picked, and what can be changed about it. */
@@ -496,6 +497,12 @@ export const DESIGN_WORDS = {
       font: 'Font',
       brandFont: 'Brand font',
       headingFont: 'Heading font',
+      /** The font list: each font in its own letters, tried on the page as the pointer rests on it. */
+      fontFind: 'Find a font',
+      fontTry: 'Rest on a font to see your words in it. Click one to keep it.',
+      fontNone: (said: string) => `No font here is called “${said}”.`,
+      /** A locked thing's notice at the top of the panel. */
+      lockedNote: 'Locked: it can’t be moved, resized or turned.',
       size: 'Size',
       weight: 'Weight',
       bold: 'Bold',
@@ -553,13 +560,19 @@ export const DESIGN_WORDS = {
       fitWords: 'Fit box to words',
       fitWordsHint: 'Makes the box as wide as its words. The words stay where they are.',
     },
+    /** The menu a right-click on the page opens. */
+    menu: {
+      label: 'What to do with what’s picked',
+      pickAll: 'Pick everything on the page',
+      paste: 'Paste',
+    },
     guide: {
       centered: 'Centered on the page',
       centeredAcross: 'Centered side to side',
       centeredDown: 'Centered top to bottom',
     },
     pageLabel:
-      'The page. Click a thing to pick it and drag to move it, or nudge it with the arrow keys. Hold Shift and click to pick several. Double-click words, or press Enter, to type over them. Double-click a picture to crop it.',
+      'The page. Click a thing to pick it and drag to move it, or nudge it with the arrow keys. Hold Shift and click to pick several, or drag a box round them. Right-click for a menu. Double-click words, or press Enter, to type over them. Double-click a picture to crop it.',
     /** Crop: the part of a picture that shows (docs/designstudio.md, "Cropping a picture"). */
     crop: {
       title: 'Crop the picture',
@@ -956,8 +969,10 @@ export const DESIGN_STEP_WORDS = {
   onPage: (page: number, of: number) => (of > 1 ? ` on page ${page}` : ''),
   addWords: (style: 'heading' | 'subheading' | 'body', text: string) =>
     `Add ${style === 'heading' ? 'a heading' : style === 'subheading' ? 'a subheading' : 'words'}: ${quoted(text)}`,
-  addShape: (shape: 'rect' | 'rounded' | 'ellipse' | 'line') =>
-    `Add a ${shape === 'rect' ? 'box' : shape === 'rounded' ? 'rounded box' : shape === 'ellipse' ? 'circle' : 'line'}`,
+  addShape: (shape: ShapeStarter) => {
+    const name = SHAPE_STARTER_NAMES[shape].toLowerCase();
+    return `Add ${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
+  },
   addPicture: 'Add a picture',
   addLogo: 'Add the logo',
   addMoreLogo: (which: number) => `Add logo ${which} from the brand kit`,

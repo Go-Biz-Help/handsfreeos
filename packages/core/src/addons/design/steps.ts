@@ -26,6 +26,7 @@ import { isFontName } from '../../look/fonts';
 import { designIcon, designIconName, findDesignIcons } from './icons';
 import { alignOnPage, turnedAboutMiddle, turnedBox, type PageSize } from './layout';
 import type { DesignStep } from './schemas';
+import type { DrawnShapeKey } from './shapes';
 import { wordsLines } from './starters/sketch';
 import {
   canGroup,
@@ -677,7 +678,18 @@ export function applySteps(
 /** A thing as the Assistant reads it: what it is, its id, where it sits and how big it is, in the page's units. */
 export interface OutlineThing {
   readonly id: string;
-  readonly is: 'words' | 'picture' | 'logo' | 'photo' | 'icon' | 'qr' | 'box' | 'circle' | 'line';
+  /** A drawn shape is said by its key: "star", "arrow", "speech-bubble". */
+  readonly is:
+    | 'words'
+    | 'picture'
+    | 'logo'
+    | 'photo'
+    | 'icon'
+    | 'qr'
+    | 'box'
+    | 'circle'
+    | 'line'
+    | DrawnShapeKey;
   readonly words?: string;
   readonly x: number;
   readonly y: number;
@@ -793,7 +805,14 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
         };
       return {
         ...at,
-        is: l.shape === 'rect' ? 'box' : l.shape === 'ellipse' ? 'circle' : 'line',
+        is:
+          l.shape === 'rect'
+            ? 'box'
+            : l.shape === 'ellipse'
+              ? 'circle'
+              : l.shape === 'line'
+                ? 'line'
+                : l.shape,
         height: whole(l.height),
         color: l.shape === 'line' ? l.stroke : l.fill,
         ...(l.shape !== 'line' && l.stroke && l.strokeWidth > 0 ? { outline: l.stroke } : {}),

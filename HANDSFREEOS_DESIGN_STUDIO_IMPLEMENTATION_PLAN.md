@@ -108,8 +108,8 @@ parts.
 
 10. **Size and place (built).** The angle shown while turning and the size while resizing, typed width, height, X,
     Y and angle, Keep shape, a lock for X, Y and the angle, and Fit box to words.
-11. **Picking and more to pick from.** Drag a box to pick several things, a right-click menu with Group and Lock,
-    click a locked thing to pick it and unlock it, about 16 more shapes, and a font list that previews on hover.
+11. **Picking and more to pick from (built).** Drag a box to pick several things, a right-click menu with Group
+    and Lock, click a locked thing to pick it and unlock it, 16 more shapes, and a font list that previews on hover.
 12. **Sizes.** Change a design's own size in place, and pages of different sizes in one design.
 13. **AI designs.** Questions to the owner first: what's missing from what the Assistant makes and changes today.
 14. **Video, with animation and audio.** Questions to the owner first: it's a big build, with choices that cost
@@ -303,6 +303,22 @@ parts.
 - **The Assistant** sets the holds and Keep shape in a change, and reads them on each thing.
 - **Where it differs from the notes.** A lock holds against moving by hand, not against a typed number: the box
   is greyed until the lock is opened. No migration, and nothing new on the phone.
+
+## Part 11 as built
+
+- **A box dragged on the page picks what it touches.** From empty paper, or from beside the page. Groups come
+  whole, and Shift adds to what was picked.
+- **A right-click menu.** Copy, Group or Ungroup, Lock, the four ways to bring a thing forward or send it back, and
+  Remove. On empty paper: Pick everything and Paste. On a locked thing: Unlock.
+- **A locked thing says so.** A click picks it, alone, with a small lock at its corner that unlocks it. The panel
+  says it's locked, with Unlock beside it. Layers has a lock on every row.
+- **Sixteen more shapes,** drawn here: a triangle, a right triangle, a diamond, a pentagon, a hexagon, an octagon,
+  a star, a burst, an arrow, a two-way arrow, a chevron, a heart, a speech bubble, a plus, a slanted box and a
+  trapezoid. Filled and outlined like a box. The Assistant adds one by its name.
+- **A font list that tries before it changes.** Each font is written in its own letters. Resting on one shows the
+  words on the page in it, and nothing changes until it's clicked. Typing finds a font by name.
+- **Where it differs from the notes.** Grouping and Lock were already there, so this part made them easy to reach
+  on the page rather than building them again. No migration, and nothing new on the phone.
 
 ## Staying clear of Canva
 

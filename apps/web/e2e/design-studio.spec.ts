@@ -41,6 +41,11 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   A typed angle turns it about its middle, so back at 0 it is where it was. Lock X holds it against the arrow keys
  *   while it still moves up and down, and Lock angle holds the angle. Fit box to words takes a heading's box down to
  *   its words, and Undo brings it back. The holds are saved with the design.
+ * - Picking, locking, shapes and fonts: a star from Shapes keeps its shape and is a Star in Layers. A box dragged
+ *   across the page picks both things on it; the right-click menu groups them, takes the group apart, and locks the
+ *   star, which then says it's locked, stays put under the arrow keys, and is unlocked from its notice. Layers locks
+ *   and unlocks a thing too, and a right-click on empty paper picks everything. The font list tries a font on the
+ *   page without changing or saving anything; one found by typing and kept with Enter is saved.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -204,7 +209,8 @@ test('an owner starts a flyer from a ready-made template, already in the busines
   // Its words follow the brand kit's font, until they're set in another.
   await layers.filter({ hasText: 'Bayou Plumbing' }).click();
   await expect(editor.getByTestId('design-font-follows')).toBeVisible();
-  await editor.getByTestId('design-font').selectOption('Lato');
+  await editor.getByTestId('design-font').click();
+  await page.getByTestId('design-font-list').locator('[data-font="Lato"]').click();
   await expect(editor.getByTestId('design-font-follows')).toHaveCount(0);
   await saved(page);
 
@@ -679,7 +685,7 @@ test('an owner’s headings start in the brand kit’s heading font, and its oth
   // A heading starts in the heading font and follows it.
   await editor.getByTestId('design-add-heading').click();
   await expect(editor.getByTestId('design-props-title')).toBeVisible();
-  await expect(editor.getByTestId('design-font')).toHaveValue('Oswald');
+  await expect(editor.getByTestId('design-font')).toHaveAttribute('data-font', 'Oswald');
   await expect(editor.getByTestId('design-font-follows')).toBeVisible();
 
   // The Brand kit panel has the heading font and the other color. Used on the words, the color is kept as picked.
@@ -694,7 +700,7 @@ test('an owner’s headings start in the brand kit’s heading font, and its oth
   // Body words stay in the kit's font, not the heading font.
   await editor.getByTestId('design-rail-words').click();
   await editor.getByTestId('design-add-body').click();
-  await expect(editor.getByTestId('design-font')).not.toHaveValue('Oswald');
+  await expect(editor.getByTestId('design-font')).not.toHaveAttribute('data-font', 'Oswald');
   await saved(page);
 });
 
@@ -895,4 +901,133 @@ test('an owner types a box’s size and angle, holds it in place, and fits a box
   await expect(editor.getByTestId('design-keep-shape')).toHaveAttribute('aria-pressed', 'true');
   await expect(editor.getByTestId('design-angle')).toBeDisabled();
   await expect(editor.getByTestId('design-width')).toHaveValue('200');
+});
+
+test('an owner adds a star, picks things with a dragged box and the right-click menu, locks one, and tries fonts before keeping one', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-pick');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Pick check');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const paper = editor.getByTestId('design-page');
+  const title = editor.getByTestId('design-props-title');
+  const menu = page.getByTestId('design-page-menu');
+  const x = editor.getByTestId('design-x');
+
+  // A star lands in the middle of the page, keeping its shape. A box goes in the top corner, out of its way.
+  await editor.getByTestId('design-rail-shapes').click();
+  await editor.getByTestId('design-add-star').click();
+  await expect(editor.getByTestId('design-keep-shape')).toHaveAttribute('aria-pressed', 'true');
+  await editor.getByTestId('design-add-rect').click();
+  await expect(editor.getByTestId('design-keep-shape')).toHaveAttribute('aria-pressed', 'false');
+  await x.fill('40');
+  await editor.getByTestId('design-y').fill('40');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(2);
+  await expect(layers.filter({ hasText: 'Star' })).toHaveCount(1);
+
+  // A box dragged from one corner of the space round the page to the other picks them both.
+  const around = (await paper.boundingBox())!;
+  await page.mouse.move(around.x + 6, around.y + 6);
+  await page.mouse.down();
+  await page.mouse.move(around.x + around.width / 2, around.y + around.height / 2, { steps: 4 });
+  await page.mouse.move(around.x + around.width - 6, around.y + around.height - 6, { steps: 4 });
+  await page.mouse.up();
+  await expect(title).toHaveText('2 things picked');
+
+  // Right-click on the star, in the middle: the menu groups what's picked. On the group, it takes it apart.
+  await paper.click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  await menu.getByTestId('design-page-menu-group').click();
+  await expect(menu).toHaveCount(0);
+  await expect(editor.getByTestId('design-ungroup')).toBeEnabled();
+  await paper.click({ position: { x: 6, y: 6 } });
+  await expect(title).toHaveCount(0);
+  await paper.click({ button: 'right' });
+  await expect(title).toHaveText('2 things picked');
+  await menu.getByTestId('design-page-menu-ungroup').click();
+
+  // Right-clicked on its own, the star is picked and can be locked. It says so, and the arrow keys leave it be.
+  await paper.click({ position: { x: 6, y: 6 } });
+  await paper.click({ button: 'right' });
+  await expect(menu.getByTestId('design-page-menu-order-front')).toBeVisible();
+  await menu.getByTestId('design-page-menu-lock').click();
+  await expect(editor.getByTestId('design-locked-note')).toBeVisible();
+  await expect(x).toBeDisabled();
+  const was = await x.inputValue();
+  await paper.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(x).toHaveValue(was);
+
+  // A click still picks a locked thing, and its right-click menu is Unlock. The notice unlocks it too.
+  await paper.click({ position: { x: 6, y: 6 } });
+  await expect(title).toHaveCount(0);
+  await paper.click();
+  await expect(editor.getByTestId('design-locked-note')).toBeVisible();
+  await paper.click({ button: 'right' });
+  await expect(menu.getByTestId('design-page-menu-unlock')).toBeVisible();
+  await expect(menu.getByTestId('design-page-menu-lock')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await editor.getByTestId('design-unlock-now').click();
+  await expect(editor.getByTestId('design-locked-note')).toHaveCount(0);
+  await expect(x).toBeEnabled();
+
+  // Layers locks and unlocks a thing without picking it first.
+  const starLock = layers
+    .filter({ hasText: 'Star' })
+    .locator('..')
+    .getByTestId('design-layer-lock');
+  await starLock.click();
+  await expect(starLock).toHaveAttribute('data-locked', 'true');
+  await starLock.click();
+  await expect(starLock).not.toHaveAttribute('data-locked', 'true');
+
+  // A right-click on empty paper offers to pick everything.
+  await paper.click({ button: 'right', position: { x: 6, y: 6 } });
+  await menu.getByTestId('design-page-menu-pick-all').click();
+  await expect(title).toHaveText('2 things picked');
+
+  // A heading, and the font list. Resting on a font changes nothing that's kept: the box still says the font the
+  // words are in, and nothing is saved again. Escape shuts the list with the words as they were.
+  await editor.getByTestId('design-rail-words').click();
+  await editor.getByTestId('design-add-heading').click();
+  await saved(page);
+  const font = editor.getByTestId('design-font');
+  const first = await font.getAttribute('data-font');
+  expect(first).not.toBe('Playfair Display');
+  await font.click();
+  const list = page.getByTestId('design-font-list');
+  await expect(list).toBeVisible();
+  await expect(page.getByTestId('design-font-find')).toBeFocused();
+  await list.locator('[data-font="Lora"]').hover();
+  await expect(list.locator('[data-font="Lora"]')).toHaveAttribute('data-resting', 'true');
+  await expect(font).toHaveAttribute('data-font', first!);
+  await saved(page);
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  await expect(font).toHaveAttribute('data-font', first!);
+
+  // Typing finds a font by name, and Enter keeps the one found. That is saved.
+  await font.click();
+  await page.getByTestId('design-font-find').fill('playf');
+  await expect(list.getByTestId('design-font-option')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(list).toHaveCount(0);
+  await expect(font).toHaveAttribute('data-font', 'Playfair Display');
+  await saved(page);
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  await editor.getByTestId('design-layer').first().click();
+  await expect(editor.getByTestId('design-font')).toHaveAttribute('data-font', 'Playfair Display');
 });

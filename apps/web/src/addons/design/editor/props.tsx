@@ -6,13 +6,13 @@
  * and their corners; an icon its color; a QR code its link and colors; and everything how see-through it is, where it
  * lines up on the page, what it's in front of, and Lock, Copy and Remove. Every one thing starts with Size and place:
  * its width, height, X, Y and angle to type, Keep shape, a lock on each of X, Y and the angle, and Fit box to words
- * for a box of words. With several picked it's what can be done to
+ * for a box of words. A locked thing says so first, with Unlock beside it. A font is picked from a list that tries
+ * each on the page (./font-pick.tsx). With several picked it's what can be done to
  * them together: Group, lining up, Copy and Remove. With nothing picked it's the page's own color. A box of words
  * starts with AI words (./ai-words.tsx): new words, or the ones there written again, to pick from.
  */
 import { DESIGN_BLANKS, wordsWithBlank } from '@hfos/core/addons/design/blanks';
 import {
-  DESIGN_FONTS,
   DESIGN_LIMITS,
   fontWeightsOf,
   nearestWeight,
@@ -70,6 +70,7 @@ import { cn } from '@/lib/utils';
 import { RemoveBackground } from './ai-pictures';
 import { AiWords, type AiWordsFor } from './ai-words';
 import { ColorPick, Follows } from './color';
+import { FontPick } from './font-pick';
 import { PhotoCredit } from './rail';
 
 const W = DESIGN_WORDS.editor;
@@ -112,6 +113,8 @@ export interface PropsActions {
   turnTo(degrees: number, key: string): void;
   /** Makes the picked box of words as wide as its words. */
   fitWords(): void;
+  /** Shows the picked words in a font without changing them, as the font list is looked through; null puts them back. */
+  tryFont(font: string | null): void;
   order(how: Order): void;
   canOrder(how: Order): boolean;
   copy(): void;
@@ -276,6 +279,24 @@ export function PropsPanel({
         {title}
       </h2>
 
+      {layer.locked ? (
+        <div
+          className="flex items-center gap-2 rounded-control border border-border bg-card-2 p-2.5"
+          data-testid="design-locked-note"
+        >
+          <Lock className="h-4 w-4 flex-none text-text-3" aria-hidden />
+          <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-text-2">{P.lockedNote}</p>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => actions.patch({ locked: false })}
+            data-testid="design-unlock-now"
+          >
+            {P.unlock}
+          </Button>
+        </div>
+      ) : null}
+
       <SizeAndPlace layer={layer} unit={unit} actions={actions} />
 
       {layer.kind === 'text' ? (
@@ -319,39 +340,16 @@ export function PropsPanel({
           <Section>
             <Labeled label={P.font}>
               {(id) => (
-                <select
+                <FontPick
                   id={id}
                   value={layer.font}
-                  onChange={(e) =>
-                    actions.patch({
-                      font: e.target.value,
-                      weight: nearestWeight(e.target.value, layer.weight),
-                    })
+                  brandFont={brandFont}
+                  headingFont={headingFont}
+                  onTry={actions.tryFont}
+                  onPick={(font) =>
+                    actions.patch({ font, weight: nearestWeight(font, layer.weight) })
                   }
-                  className={selectClass}
-                  data-testid="design-font"
-                >
-                  {brandFont ? (
-                    <option value={brandFont}>
-                      {brandFont} ({P.brandFont})
-                    </option>
-                  ) : null}
-                  {headingFont && headingFont !== brandFont ? (
-                    <option value={headingFont}>
-                      {headingFont} ({P.headingFont})
-                    </option>
-                  ) : null}
-                  {DESIGN_FONTS.filter((f) => f !== brandFont && f !== headingFont).map((f) => (
-                    <option key={f} value={f}>
-                      {f}
-                    </option>
-                  ))}
-                  {layer.font !== brandFont &&
-                  layer.font !== headingFont &&
-                  !DESIGN_FONTS.includes(layer.font) ? (
-                    <option value={layer.font}>{layer.font}</option>
-                  ) : null}
-                </select>
+                />
               )}
             </Labeled>
             {layer.fontFrom ? <Follows testId="design-font-follows" /> : null}

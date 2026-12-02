@@ -8,12 +8,14 @@
  * (apps/web/src/addons/design/editor/stage.ts) and in the worker (apps/worker/src/addons/design/draw.ts), each on
  * its own kind of canvas. So core stays free of it, and the API never loads it. Browser-safe and pure.
  *
- * An icon, a QR code, a picture in an oval and highlighted words are drawn by hand here, with the engine's pen
- * (`Pen`): each is one of the engine's five shapes given its own drawing, so the worker still loads only those five.
+ * An icon, a QR code, a picture in an oval, highlighted words and the drawn shapes (a triangle, a star, an arrow:
+ * ./shapes.ts) are drawn by hand here, with the engine's pen (`Pen`): each is one of the engine's five shapes given
+ * its own drawing, so the worker still loads only those five.
  */
 import type { DesignLayer, DesignPage, DesignPicture, PictureCrop, TextLayer } from './doc';
 import { ICON_GRID, ICON_LINE, iconStrokes } from './icons';
 import { turnedBox, type Box, type PageSize } from './layout';
+import { drawnShape } from './shapes';
 
 /** A shape of the drawing engine's, as far as this file needs to know one. */
 export interface DrawnNode {
@@ -138,6 +140,24 @@ const drawIcon: Draw = (pen, shape) => {
   pen.setAttr('lineJoin', 'round');
   pen.setAttr('strokeStyle', String(shape.getAttr('ink') ?? '#000000'));
   pen.stroke();
+};
+
+/**
+ * A drawn shape: its outline stretched to the box, then filled and outlined like a box. Finished the engine's way,
+ * so it's picked by its own shape: a click between a star's points goes through to what's behind.
+ */
+const drawShape: Draw = (pen, shape) => {
+  const kx = shape.width();
+  const ky = shape.height();
+  pen.beginPath();
+  for (const s of drawnShape(String(shape.getAttr('drawn') ?? ''))?.outline ?? []) {
+    if (s[0] === 'M') pen.moveTo(s[1] * kx, s[2] * ky);
+    else if (s[0] === 'L') pen.lineTo(s[1] * kx, s[2] * ky);
+    else if (s[0] === 'C')
+      pen.bezierCurveTo(s[1] * kx, s[2] * ky, s[3] * kx, s[4] * ky, s[5] * kx, s[6] * ky);
+    else pen.closePath();
+  }
+  pen.fillStrokeShape(shape);
 };
 
 /**
@@ -319,11 +339,12 @@ export const classOf = (l: DesignLayer): NodeClass =>
       ? 'Image'
       : l.kind === 'icon' || l.kind === 'qr'
         ? 'Rect'
-        : l.shape === 'rect'
-          ? 'Rect'
-          : l.shape === 'ellipse'
-            ? 'Ellipse'
-            : 'Line';
+        : l.shape === 'ellipse'
+          ? 'Ellipse'
+          : l.shape === 'line'
+            ? 'Line'
+            : // A box, and every drawn shape: a box given its own outline.
+              'Rect';
 
 /** A thing's shape, bare: `dressNode` puts its settings on. */
 export function makeNode(kit: NodeKit, l: DesignLayer): DrawnNode {
@@ -332,9 +353,9 @@ export function makeNode(kit: NodeKit, l: DesignLayer): DrawnNode {
   if (l.kind === 'image') return new kit.Image({ ...base, image: undefined });
   if (l.kind === 'icon') return new kit.Rect({ ...base, sceneFunc: drawIcon, hitFunc: hitBox });
   if (l.kind === 'qr') return new kit.Rect({ ...base, sceneFunc: drawQr, hitFunc: hitBox });
-  if (l.shape === 'rect') return new kit.Rect(base);
   if (l.shape === 'ellipse') return new kit.Ellipse({ ...base, radiusX: 1, radiusY: 1 });
-  return new kit.Line({ ...base, lineCap: 'round' });
+  if (l.shape === 'line') return new kit.Line({ ...base, lineCap: 'round' });
+  return new kit.Rect(base);
 }
 
 /** Puts a thing's every setting on its shape. `redraw` is asked for once a picture that wasn't here yet arrives. */
@@ -422,12 +443,18 @@ export function dressNode(
     // An outline with nothing inside is still picked by clicking inside it: the engine's hit test fills every shape.
     strokeWidth: stroke ? l.strokeWidth : 0,
   };
-  if (l.shape === 'rect') {
+  if (l.shape !== 'ellipse') {
+    // A box, or a drawn shape: the same box with its own outline. Every setting named either way, so a box that
+    // becomes a star (or back) keeps nothing of what it was.
+    const drawn = l.shape === 'rect' ? undefined : l.shape;
     node.setAttrs({
       ...common,
       width: l.width,
       height: l.height,
-      cornerRadius: Math.min(l.radius, l.width / 2, l.height / 2),
+      cornerRadius: drawn ? 0 : Math.min(l.radius, l.width / 2, l.height / 2),
+      drawn,
+      sceneFunc: drawn ? drawShape : undefined,
+      lineJoin: drawn ? 'round' : undefined,
     });
     return;
   }

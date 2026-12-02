@@ -9,6 +9,7 @@ import {
   DESIGN_LIMITS,
   newLayerId,
   nearestWeight,
+  SHAPE_NAMES,
   tidy,
   type DesignDoc,
   type DesignLayer,
@@ -25,6 +26,7 @@ import {
   type TextWeight,
 } from './doc';
 import { newPictureBox, type PageSize } from './layout';
+import { DRAWN_SHAPE_KEYS, drawnShape } from './shapes';
 
 /** The color new words start in, and new shapes when the brand kit has no color. */
 export const DESIGN_INK = '#1a1d23';
@@ -109,8 +111,15 @@ export function newText(
   };
 }
 
-export const SHAPE_STARTERS = ['rect', 'rounded', 'ellipse', 'line'] as const;
+/** What the Shapes panel offers: a box, a rounded box, a circle, a line, then the drawn shapes (./shapes.ts). */
+export const SHAPE_STARTERS = ['rect', 'rounded', 'ellipse', 'line', ...DRAWN_SHAPE_KEYS] as const;
 export type ShapeStarter = (typeof SHAPE_STARTERS)[number];
+
+/** What each is called on its tile and to the Assistant. */
+export const SHAPE_STARTER_NAMES: Readonly<Record<ShapeStarter, string>> = {
+  ...SHAPE_NAMES,
+  rounded: 'Rounded box',
+};
 
 /**
  * A new shape in the middle of the page, in the color given. `brand` says that color is the brand kit's, so the shape
@@ -144,18 +153,24 @@ export function newShape(
     };
   }
   const side = Math.max(8, Math.round(short * 0.3));
+  // A drawn shape starts as wide for its height as it's meant to look: a star regular, an arrow long.
+  const drawn = drawnShape(kind);
+  const aspect = drawn?.aspect ?? 1;
+  const width = aspect >= 1 ? Math.round(side * aspect) : side;
+  const height = aspect >= 1 ? side : Math.round(side / aspect);
   return {
     ...base,
-    shape: kind === 'ellipse' ? 'ellipse' : 'rect',
-    x: Math.round((page.width - side) / 2),
-    y: tidy((page.height - side) / 2 + down),
-    width: side,
-    height: side,
+    shape: drawn ? drawn.key : kind === 'ellipse' ? 'ellipse' : 'rect',
+    x: Math.round((page.width - width) / 2),
+    y: tidy((page.height - height) / 2 + down),
+    width,
+    height,
     fill: color,
     ...(brand ? { fillFrom: 'brand' as const } : {}),
     stroke: null,
     strokeWidth: 0,
     radius: kind === 'rounded' ? Math.round(side * 0.12) : 0,
+    ...(drawn?.keeps ? { lockRatio: true } : {}),
   };
 }
 

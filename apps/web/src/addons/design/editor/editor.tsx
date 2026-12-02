@@ -3,8 +3,10 @@
  * Design Studio's editor (docs/designstudio.md, "The editor"): one design, full screen. Along the top its name,
  * whether it's saved, undo and redo, the zoom, Download and what else can be done with it; on the left what can go on
  * the page; in the middle the page, with the design's pages in a strip under it; on the right what's picked and what
- * can be changed about it. Several things can be picked at once (Shift and a click, or Ctrl+A): they move, copy and go
- * together, and Group keeps them that way.
+ * can be changed about it. Several things can be picked at once (Shift and a click, a box dragged round them, or
+ * Ctrl+A): they move, copy and go together, and Group keeps them that way. A right-click opens a menu for what's
+ * picked (./page-menu.tsx). A font being looked at in the font list (./font-pick.tsx) is drawn on the page without
+ * being kept.
  *
  * The drawing lives here, as plain data: every change makes a new one and remembers the last, which is undo. The
  * page (./stage.ts) draws whatever it's handed and says what the person did to it. Saving is on its own: a little
@@ -132,6 +134,7 @@ import { CropDialog } from './crop-dialog';
 import { DownloadDialog } from './download-dialog';
 import { fontsReady } from './fonts';
 import { ManyDialog } from './many-dialog';
+import { PageMenu, type PageMenuActions } from './page-menu';
 import { PagesStrip, type PagesActions } from './pages-strip';
 import { PropsPanel, type PropsActions } from './props';
 import { Rail, type RailActions, type RailKey } from './rail';
@@ -283,6 +286,8 @@ export default function DesignEditor({
   const [attaching, setAttaching] = useState(false);
   const [many, setMany] = useState(false);
   const [resizing, setResizing] = useState(false);
+  /** The right-click menu: where it's open, on screen. */
+  const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   /** One more whenever fonts arrive, so the pages' small pictures are drawn again in them. */
   const [fontsTick, setFontsTick] = useState(0);
   const [name, setName] = useState(design.name);
@@ -330,6 +335,11 @@ export default function DesignEditor({
       setFit(f);
     },
     placed: () => setPlaced((n) => n + 1),
+    menu: (at: { readonly x: number; readonly y: number }) => {
+      setEditingId(null);
+      setMenu(at);
+    },
+    unlock: (id: string) => change((d) => withLayerChanged(d, id, { locked: false })),
   });
 
   useEffect(() => {
@@ -349,6 +359,8 @@ export default function DesignEditor({
         guides: (g) => says.current.guides(g),
         zoomed: (z, f) => says.current.zoomed(z, f),
         placed: () => says.current.placed(),
+        menu: (at) => says.current.menu(at),
+        unlock: (id) => says.current.unlock(id),
       },
       accent,
       design.unit,
@@ -360,9 +372,37 @@ export default function DesignEditor({
     };
   }, [page, design.unit]);
 
+  // A font being tried from the font list: the picked words are drawn in it, and the drawing isn't touched, so
+  // there's nothing to save or undo until one is clicked.
+  const [fontTry, setFontTry] = useState<{ id: string; font: string } | null>(null);
+  const drawn = useMemo(() => {
+    // Only while those words are still the one thing picked: picking something else ends the try.
+    if (!fontTry || fontTry.id !== pickedId) return first;
+    return {
+      ...first,
+      layers: first.layers.map((l) =>
+        l.id === fontTry.id && l.kind === 'text'
+          ? { ...l, font: fontTry.font, weight: nearestWeight(fontTry.font, l.weight) }
+          : l,
+      ),
+    };
+  }, [first, fontTry, pickedId]);
   useEffect(() => {
-    stage.current?.render(first, pickedIds, editingId);
-  }, [first, pickedIds, editingId]);
+    if (!fontTry) return;
+    const l = drawn.layers.find((x) => x.id === fontTry.id);
+    if (l?.kind !== 'text') return;
+    let on = true;
+    void fontsReady([{ font: l.font, weight: l.weight, italic: l.italic }]).then(
+      () => on && stage.current?.fontsArrived(),
+    );
+    return () => {
+      on = false;
+    };
+  }, [drawn, fontTry]);
+
+  useEffect(() => {
+    stage.current?.render(drawn, pickedIds, editingId);
+  }, [drawn, pickedIds, editingId]);
 
   // Its fonts: asked for as they come into use, and its words drawn again as each arrives.
   const fontKey = useMemo(
@@ -624,6 +664,7 @@ export default function DesignEditor({
       setEditingId(null);
       setPickedIds([id]);
     },
+    lock: (id: string, locked: boolean) => change((d) => withLayerChanged(d, id, { locked })),
   };
 
   const removePicked = useCallback(() => {
@@ -640,6 +681,23 @@ export default function DesignEditor({
   const ungroupPicked = useCallback(() => {
     change((d) => withoutGroup(d, liveIds));
   }, [change, liveIds]);
+  const lockPicked = useCallback(
+    (locked: boolean) => {
+      if (!liveIds.length) return;
+      change((d) =>
+        withLayersChanged(d, Object.fromEntries(liveIds.map((id) => [id, { locked }]))),
+      );
+      // Locked things are never picked together: what's left picked is the one thing, or nothing.
+      if (locked && liveIds.length > 1) setPickedIds(NONE);
+    },
+    [change, liveIds],
+  );
+  /** Everything on the page that's showing and isn't locked. */
+  const pickAll = useCallback(() => {
+    const on = docNow.current.pages[pageAt(docNow.current, pageIdNow.current)];
+    setEditingId(null);
+    setPickedIds((on?.layers ?? []).filter((l) => !l.locked).map((l) => l.id));
+  }, []);
   const cropTo = useCallback(
     (id: string, to: PictureCrop | null) =>
       change((d) => {
@@ -720,6 +778,7 @@ export default function DesignEditor({
         return l?.kind === 'text' ? withLayerChanged(d, l.id, widthInPlace(l, l.align, width)) : d;
       });
     },
+    tryFont: (font) => setFontTry(font && picked?.kind === 'text' ? { id: picked.id, font } : null),
     order: (how: Order) => pickedId && change((d) => withLayerMoved(d, pickedId, how)),
     canOrder: (how: Order) => !!pickedId && canMove(doc, pickedId, how),
     copy: copyPicked,
@@ -811,9 +870,7 @@ export default function DesignEditor({
       if (mod && key === 'a') {
         // Everything on the page that isn't locked.
         e.preventDefault();
-        const on = docNow.current.pages[pageAt(docNow.current, pageIdNow.current)];
-        setEditingId(null);
-        setPickedIds((on?.layers ?? []).filter((l) => !l.locked).map((l) => l.id));
+        pickAll();
         return;
       }
       const now = thingsIn(docNow.current, liveIds);
@@ -896,10 +953,33 @@ export default function DesignEditor({
     groupPicked,
     liveIds,
     page,
+    pickAll,
     resizing,
     ungroupPicked,
     versions,
   ]);
+
+  // ---------------------------------------------------------------- the right-click menu
+
+  const pageMenu: PageMenuActions = {
+    copy: copyPicked,
+    remove: removePicked,
+    group: groupPicked,
+    ungroup: ungroupPicked,
+    canGroup: props.canGroup,
+    canUngroup: props.canUngroup,
+    lock: lockPicked,
+    order: props.order,
+    canOrder: props.canOrder,
+    paste: () => addAll(copiesOfLayers(clipboard.current, page)),
+    canPaste: clipboard.current.length > 0,
+    pickAll,
+  };
+  const closeMenu = useCallback(() => {
+    setMenu(null);
+    // The page gets the keys back.
+    holder.current?.focus({ preventScroll: true });
+  }, []);
 
   // ---------------------------------------------------------------- typing over words
 
@@ -1342,6 +1422,14 @@ export default function DesignEditor({
               className="absolute inset-0 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring"
               role="application"
               aria-label={W.pageLabel}
+              // The menu key (or Shift+F10) on the page itself: a right-click is the page's own (./stage.ts).
+              onContextMenu={(e) => {
+                if (e.target !== e.currentTarget) return;
+                e.preventDefault();
+                const edge = e.currentTarget.getBoundingClientRect();
+                setEditingId(null);
+                setMenu({ x: edge.left + edge.width / 2, y: edge.top + edge.height / 2 });
+              }}
               data-testid="design-page"
             />
             {editing && typingStyle ? (
@@ -1397,6 +1485,13 @@ export default function DesignEditor({
         />
       </div>
 
+      <PageMenu
+        at={menu}
+        picked={pickedAll.length}
+        locked={pickedAll.length > 0 && pickedAll.every((l) => l.locked)}
+        onClose={closeMenu}
+        actions={pageMenu}
+      />
       <DownloadDialog
         open={downloading}
         onOpenChange={setDownloading}

@@ -147924,7 +147924,23 @@
                                         "enum": [
                                           "rect",
                                           "ellipse",
-                                          "line"
+                                          "line",
+                                          "triangle",
+                                          "right-triangle",
+                                          "diamond",
+                                          "pentagon",
+                                          "hexagon",
+                                          "octagon",
+                                          "star",
+                                          "burst",
+                                          "arrow",
+                                          "double-arrow",
+                                          "chevron",
+                                          "heart",
+                                          "speech-bubble",
+                                          "plus",
+                                          "parallelogram",
+                                          "trapezoid"
                                         ]
                                       },
                                       "width": {
@@ -149092,13 +149108,29 @@
                           "maxLength": 30
                         },
                         "shape": {
-                          "description": "For add_shape. Left out: rect.",
+                          "description": "For add_shape. Left out: rect. A drawn shape (star, arrow, heart…) is filled and outlined like a box.",
                           "type": "string",
                           "enum": [
                             "rect",
                             "rounded",
                             "ellipse",
-                            "line"
+                            "line",
+                            "triangle",
+                            "right-triangle",
+                            "diamond",
+                            "pentagon",
+                            "hexagon",
+                            "octagon",
+                            "star",
+                            "burst",
+                            "arrow",
+                            "double-arrow",
+                            "chevron",
+                            "heart",
+                            "speech-bubble",
+                            "plus",
+                            "parallelogram",
+                            "trapezoid"
                           ]
                         },
                         "fill": {
@@ -150044,7 +150076,23 @@
                                           "enum": [
                                             "rect",
                                             "ellipse",
-                                            "line"
+                                            "line",
+                                            "triangle",
+                                            "right-triangle",
+                                            "diamond",
+                                            "pentagon",
+                                            "hexagon",
+                                            "octagon",
+                                            "star",
+                                            "burst",
+                                            "arrow",
+                                            "double-arrow",
+                                            "chevron",
+                                            "heart",
+                                            "speech-bubble",
+                                            "plus",
+                                            "parallelogram",
+                                            "trapezoid"
                                           ]
                                         },
                                         "width": {
@@ -303820,7 +303868,23 @@
                                           "enum": [
                                             "rect",
                                             "ellipse",
-                                            "line"
+                                            "line",
+                                            "triangle",
+                                            "right-triangle",
+                                            "diamond",
+                                            "pentagon",
+                                            "hexagon",
+                                            "octagon",
+                                            "star",
+                                            "burst",
+                                            "arrow",
+                                            "double-arrow",
+                                            "chevron",
+                                            "heart",
+                                            "speech-bubble",
+                                            "plus",
+                                            "parallelogram",
+                                            "trapezoid"
                                           ]
                                         },
                                         "width": {
@@ -305186,7 +305250,23 @@
                                                 "enum": [
                                                   "rect",
                                                   "ellipse",
-                                                  "line"
+                                                  "line",
+                                                  "triangle",
+                                                  "right-triangle",
+                                                  "diamond",
+                                                  "pentagon",
+                                                  "hexagon",
+                                                  "octagon",
+                                                  "star",
+                                                  "burst",
+                                                  "arrow",
+                                                  "double-arrow",
+                                                  "chevron",
+                                                  "heart",
+                                                  "speech-bubble",
+                                                  "plus",
+                                                  "parallelogram",
+                                                  "trapezoid"
                                                 ]
                                               },
                                               "width": {
@@ -306260,7 +306340,23 @@
                                           "enum": [
                                             "rect",
                                             "ellipse",
-                                            "line"
+                                            "line",
+                                            "triangle",
+                                            "right-triangle",
+                                            "diamond",
+                                            "pentagon",
+                                            "hexagon",
+                                            "octagon",
+                                            "star",
+                                            "burst",
+                                            "arrow",
+                                            "double-arrow",
+                                            "chevron",
+                                            "heart",
+                                            "speech-bubble",
+                                            "plus",
+                                            "parallelogram",
+                                            "trapezoid"
                                           ]
                                         },
                                         "width": {
