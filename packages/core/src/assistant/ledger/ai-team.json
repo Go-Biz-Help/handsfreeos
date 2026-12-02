@@ -2632,7 +2632,7 @@
       "gap": "What the screen says on top of the settings wasn’t in any tool.\n- Identity: the first-text preview, the California warning and the Always-on callout.\n- Phone: whether the picked voice can speak, and the not-ready note.\n- Limits and Hand-off: the locked rows, the built-in sensitive topics, the emergencies callout, the 15-minute note, and what the customer is told on a hand-off.\n- Approvals: a reply being in the inbox too.\n\nSo “what does Ava say first?” or “what does a customer hear when Ava hands off at night?” could only be guessed.",
       "fix": "Fixed: get_settings area ai_teammate adds onScreen: the first text with the business’s name, the California warning when it says it’s AI only when asked, what it always does and always hands off, the emergencies and 15-minute notes, the hand-off message filled in as the teammate fills it (now, in open hours and once closed), the locked limits, and whether its phone voice can speak. list_teammate_drafts says a reply is in the inbox too.",
       "status": "fixed",
-      "pr": null
+      "pr": 865
     }
   ]
 }
