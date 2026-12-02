@@ -126,7 +126,10 @@ export function MoveToFolderSheet({
           ) : null}
           {folders.length === 0 ? (
             <Text
-              className={cn('px-4 py-3 text-[14.5px] text-text-3', current && 'border-t border-border')}
+              className={cn(
+                'px-4 py-3 text-[14.5px] text-text-3',
+                current && 'border-t border-border',
+              )}
             >
               {MAIL_FOLDER_WORDS.moveNone}
             </Text>

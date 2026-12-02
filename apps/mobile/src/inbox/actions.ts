@@ -264,7 +264,9 @@ export async function moveToFolder(
         conversationId,
         folderId: folder?.id ?? null,
       });
-      markMovedHere(conversationId, { mailFolder: folder ? { id: folder.id, name: folder.name } : null });
+      markMovedHere(conversationId, {
+        mailFolder: folder ? { id: folder.id, name: folder.name } : null,
+      });
       return output;
     }),
   );
@@ -282,7 +284,9 @@ export async function moveToFolder(
   } else if (folder) {
     const changed = out.some((r) => r.status === 'fulfilled' && r.value.changed);
     toast.show(
-      changed ? MAIL_FOLDER_WORDS.moved(rows, folder.name) : MAIL_FOLDER_WORDS.alreadyThere(folder.name),
+      changed
+        ? MAIL_FOLDER_WORDS.moved(rows, folder.name)
+        : MAIL_FOLDER_WORDS.alreadyThere(folder.name),
     );
   } else toast.show(MAIL_FOLDER_WORDS.movedToInbox(rows));
   return moved;

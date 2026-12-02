@@ -105,12 +105,28 @@ export function stepSendTime(
 }
 
 /** A picked day and time as the phone's steppers say them: "Thu, Dec 3" and "8:30 AM". */
-export function sendTimeLabels(pick: { date: string; time: string }): { day: string; time: string } {
+export function sendTimeLabels(pick: { date: string; time: string }): {
+  day: string;
+  time: string;
+} {
   const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(pick.date);
   const t = /^(\d{1,2}):(\d{2})$/.exec(pick.time);
   if (!d || !t) return { day: pick.date, time: pick.time };
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
   const day = new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3])));
   const h = Number(t[1]);
   return {

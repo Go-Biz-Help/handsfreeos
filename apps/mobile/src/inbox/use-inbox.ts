@@ -254,8 +254,8 @@ export function useInboxList(filter: InboxFilter): {
       // A folder lists everything in it already, whatever the status.
       others:
         !filter.folderId && searchesOtherStatuses(filter.box, filter.status, filter.q ?? '')
-        ? otherStatusRows(items, filter, me.user.id, first).sort(byOrder)
-        : [],
+          ? otherStatusRows(items, filter, me.user.id, first).sort(byOrder)
+          : [],
     };
   }, [items, filter, me.user.id]);
   const counts = React.useMemo(

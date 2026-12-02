@@ -120,13 +120,7 @@ import { useEmailFacts } from '@/inbox/use-email';
 import { useMySignature } from '@/inbox/use-my-signature';
 import { useOwnMailDraft, type OwnMailDraft } from '@/inbox/use-own-mail-draft';
 import { useSender } from '@/inbox/use-sender';
-import {
-  useInboxAddresses,
-  useLanes,
-  useMailFolders,
-  useMembers,
-  useNow,
-} from '@/inbox/use-inbox';
+import { useInboxAddresses, useLanes, useMailFolders, useMembers, useNow } from '@/inbox/use-inbox';
 import { api, errorMessage, unwrap } from '@/lib/api';
 import { config } from '@/lib/config';
 import { useGrants } from '@/lib/grants';
@@ -1235,11 +1229,14 @@ function Thread() {
         onToInbox={
           all || !c.mailFolder
             ? null
-            : () => void moveToFolder(business.id, lanes.length ? lanes.map((l) => l.id) : [conversationId], null)
+            : () =>
+                void moveToFolder(
+                  business.id,
+                  lanes.length ? lanes.map((l) => l.id) : [conversationId],
+                  null,
+                )
         }
-        onArchive={
-          all ? null : () => void actions.archive().then((ok) => ok && backToList())
-        }
+        onArchive={all ? null : () => void actions.archive().then((ok) => ok && backToList())}
         onDelete={
           canDelete ? () => (online ? setSheet('delete') : toast.error(BIN_WORDS.offline)) : null
         }

@@ -5,18 +5,21 @@
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/inbox.tsx": "4484aba362b9",
     "apps/mobile/src/app/app/w/[workspaceId]/call/[callId].tsx": "1113c4963af3",
-    "apps/mobile/src/app/app/w/[workspaceId]/inbox/[conversationId].tsx": "9ef2b2a4ddfe",
+    "apps/mobile/src/app/app/w/[workspaceId]/inbox/[conversationId].tsx": "151ad3728871",
+    "apps/mobile/src/components/inbox/address-picker.tsx": "c452056b4e08",
     "apps/mobile/src/components/inbox/call-sheet.tsx": "80613ce5fecf",
     "apps/mobile/src/components/inbox/composer.tsx": "31a9b43eaa90",
     "apps/mobile/src/components/inbox/conversation-parts.tsx": "3e7f3e35d4a4",
     "apps/mobile/src/components/inbox/conversation-row.tsx": "15142ba0c73a",
+    "apps/mobile/src/components/inbox/folder-sheet.tsx": "e29fe12300a1",
     "apps/mobile/src/components/inbox/my-cell-card.tsx": "292ae0ecad2a",
     "apps/mobile/src/components/inbox/new-message-sheet.tsx": "ade3961be7d2",
     "apps/mobile/src/components/inbox/own-mail-draft.tsx": "35d7eda8bc1d",
     "apps/mobile/src/components/inbox/pending-reply.tsx": "aaf7f03fba24",
+    "apps/mobile/src/components/inbox/send-later-sheet.tsx": "1e8519dcb0f7",
     "apps/mobile/src/components/inbox/show-picker.tsx": "ac2ca521857d",
     "apps/mobile/src/components/ui/filter-chip.tsx": "d67381860b2a",
-    "apps/mobile/src/inbox/actions.ts": "815e850afe3f",
+    "apps/mobile/src/inbox/actions.ts": "ec4249ca616b",
     "apps/mobile/src/inbox/calls.ts": "4ecefb579b2c",
     "apps/mobile/src/inbox/cell.ts": "a6c92858a696",
     "apps/mobile/src/inbox/contact-card.ts": "a7d21deead69",
@@ -28,7 +31,7 @@
     "apps/mobile/src/inbox/thread-entries.ts": "e3dc464a9723",
     "apps/mobile/src/inbox/use-conversation.ts": "c67133e71c09",
     "apps/mobile/src/inbox/use-email.ts": "e6a732688797",
-    "apps/mobile/src/inbox/use-inbox.ts": "c747984e44af",
+    "apps/mobile/src/inbox/use-inbox.ts": "b3cfd7ae8f30",
     "apps/mobile/src/inbox/use-own-mail-draft.ts": "bc06fa6c1ab1",
     "apps/mobile/src/inbox/use-sender.ts": "201fd753bcd9",
     "apps/mobile/src/video-call/phone-call.tsx": "50f4c5dc00ff",
@@ -2310,6 +2313,90 @@
       "file": "apps/web/src/components/inbox/conversation-view.tsx:1126",
       "covered": "yes",
       "by": "conversation.move_to_folder folderId null"
+    },
+    {
+      "path": "Phone Inbox → Show chip → Folders → a folder (its conversations, unread count)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/show-picker.tsx:146",
+      "covered": "yes",
+      "by": "read_inbox_summary folders; find_conversations folderId"
+    },
+    {
+      "path": "Phone Inbox → a folder → what's in it, Back to Inbox",
+      "kind": "see",
+      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/inbox.tsx:454",
+      "covered": "yes",
+      "by": "find_conversations folderId; read_inbox_summary folders"
+    },
+    {
+      "path": "Phone Inbox → email address chip (All addresses, or one of the business’s addresses)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/address-picker.tsx:51",
+      "covered": "yes",
+      "by": "find_conversations address; read_inbox_summary addresses"
+    },
+    {
+      "path": "Phone Inbox → row → the folder it's in (chip)",
+      "kind": "see",
+      "file": "apps/mobile/src/components/inbox/conversation-row.tsx:114",
+      "covered": "yes",
+      "by": "find_conversations inFolder, inInbox"
+    },
+    {
+      "path": "Phone Inbox → press and hold a row → Move to folder / Move to Inbox / Archive",
+      "kind": "do",
+      "file": "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/inbox.tsx:252",
+      "covered": "yes",
+      "by": "conversation.move_to_folder; archive_or_restore"
+    },
+    {
+      "path": "Phone → Move to folder → a folder, New folder… (name, Make it and move), Move to Inbox",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/folder-sheet.tsx:157",
+      "covered": "yes",
+      "by": "conversation.move_to_folder; mail_folder.create"
+    },
+    {
+      "path": "Phone Conversation → ⋯ → Move to folder / Move to Inbox / Archive",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/conversation-parts.tsx:667",
+      "covered": "yes",
+      "by": "conversation.move_to_folder; archive_or_restore"
+    },
+    {
+      "path": "Phone Thread → an email → **bold** words, and the signature a sent one went with",
+      "kind": "see",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:455",
+      "covered": "yes",
+      "by": "read_conversation_thread items body, signature"
+    },
+    {
+      "path": "Phone Thread → an email → Reply / Reply all",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:480",
+      "covered": "yes",
+      "by": "send_email inReplyToMessageId, cc"
+    },
+    {
+      "path": "Phone Composer → Replying to “…” → ✕ (stop replying to that email)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/composer.tsx:336",
+      "covered": "person",
+      "by": "Only changes what the box holds; send_email without inReplyToMessageId answers the latest email."
+    },
+    {
+      "path": "Phone Composer → email → Send later (Tomorrow morning, Tomorrow afternoon, Monday morning, or a day and time)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/send-later-sheet.tsx:95",
+      "covered": "yes",
+      "by": "send_email sendAt"
+    },
+    {
+      "path": "Phone Thread → an email sent later → when it goes, Cancel send (its words go back in the box)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:498",
+      "covered": "yes",
+      "by": "manage_conversation cancel_held_text"
     }
   ],
   "gaps": [

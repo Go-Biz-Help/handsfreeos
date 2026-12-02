@@ -33,10 +33,7 @@ export function SendLaterSheet({
   timeZone: string;
   onPick: (at: Date) => void;
 }) {
-  const choices = React.useMemo(
-    () => (open ? sendLaterChoices(timeZone) : []),
-    [open, timeZone],
-  );
+  const choices = React.useMemo(() => (open ? sendLaterChoices(timeZone) : []), [open, timeZone]);
   const [picking, setPicking] = React.useState(false);
   const [pick, setPick] = React.useState(() => sendLaterStart(timeZone));
   const [error, setError] = React.useState<string | null>(null);
