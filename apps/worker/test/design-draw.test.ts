@@ -18,6 +18,7 @@ import {
   type DesignPicture,
   type ImageLayer,
   type TextEffect,
+  type TextLayer,
 } from '@hfos/core/addons/design/doc';
 import { designPdf, type PdfWriter } from '@hfos/core/addons/design/pdf';
 import { STOCK_PHOTO_WIDEST, stockPhotoSrc } from '@hfos/core/addons/design/photos';
@@ -554,14 +555,15 @@ describe('icons and QR codes', () => {
 describe('words with an effect', () => {
   const page = pageSizeOf(POST);
   const band = { left: 40, top: 40, width: 1000, height: 220 };
-  const heading = (effect?: TextEffect): DesignDoc =>
+  const heading = (effect?: TextEffect, over: Partial<TextLayer> = {}): DesignDoc =>
     withLayer(withBackground(blankDoc(), '#2f9e44'), {
       ...newText(page, 'heading', { text: 'Spring special', font: 'Poppins', color: '#ffffff' }),
       y: 100,
+      ...over,
       ...(effect ? { effect } : {}),
     });
-  const draw = async (effect?: TextEffect) =>
-    (await drawPages({ doc: heading(effect), page, scale: 1, type: 'image/png' }, deps()))[0]!
+  const draw = async (effect?: TextEffect, over?: Partial<TextLayer>) =>
+    (await drawPages({ doc: heading(effect, over), page, scale: 1, type: 'image/png' }, deps()))[0]!
       .bytes;
 
   it('draws an outline around the letters, and leaves the letters whole', async () => {
@@ -600,6 +602,97 @@ describe('words with an effect', () => {
       const drawn = await draw({ kind, color: '#1a1d23', amount: 0.8 });
       // Some of the page around the letters is darker than it was.
       expect(await count(drawn, band, [47, 158, 68]), kind).toBeLessThan(green - 2000);
+    }
+  });
+
+  it('draws a soft shadow below the words, and a solid one with a hard edge', async () => {
+    const green = await count(await draw(), band, [47, 158, 68]);
+    const soft = await draw({ kind: 'soft', color: '#1a1d23', amount: 0.8 });
+    expect(await count(soft, band, [47, 158, 68])).toBeLessThan(green - 2000);
+    // A solid shadow is its own color whole, not a blur of it.
+    const solid = await draw({ kind: 'solid', color: '#1c7ed6', amount: 0.5 });
+    expect(await count(solid, band, [28, 126, 214])).toBeGreaterThan(3000);
+    expect(await count(soft, band, [26, 29, 35])).toBe(0);
+  });
+
+  it('draws a block as one solid depth behind the letters, which stay whole', async () => {
+    const white = await count(await draw(), band, [255, 255, 255]);
+    const solid = await draw({ kind: 'solid', color: '#1c7ed6', amount: 0.5 });
+    const block = await draw({ kind: 'block', color: '#1c7ed6', amount: 0.5 });
+    // The depth joins the letters to their far edge: more of its color than a shadow the same way off.
+    expect(await count(block, band, [28, 126, 214])).toBeGreaterThan(
+      await count(solid, band, [28, 126, 214]),
+    );
+    expect(await count(block, band, [255, 255, 255])).toBeGreaterThan(white * 0.95);
+    // Drawn bigger, it's still one depth: about as much of its color for the page's size.
+    const big = (
+      await drawPages(
+        {
+          doc: heading({ kind: 'block', color: '#1c7ed6', amount: 0.5 }),
+          page,
+          scale: 2,
+          type: 'image/png',
+        },
+        deps(),
+      )
+    )[0]!.bytes;
+    const twice = { left: 80, top: 80, width: 2000, height: 440 };
+    const small = await count(block, band, [28, 126, 214]);
+    expect(await count(big, twice, [28, 126, 214])).toBeGreaterThan(small * 3.6);
+  });
+
+  it('draws a trail as fainter copies, and a color split as two colors either side', async () => {
+    const plain = await draw();
+    const green = await count(plain, band, [47, 158, 68]);
+    const white = await count(plain, band, [255, 255, 255]);
+    const trail = await draw({ kind: 'trail', color: '#ffffff', amount: 0.8 });
+    expect(await count(trail, band, [47, 158, 68])).toBeLessThan(green - 2000);
+    expect(await count(trail, band, [255, 255, 255])).toBeGreaterThan(white * 0.95);
+    const split = await draw({ kind: 'split', color: '#ff3d6e', amount: 0.8 });
+    expect(await count(split, band, [255, 61, 110])).toBeGreaterThan(500);
+    // Its opposite, on the other side.
+    expect(await count(split, band, [0, 194, 145])).toBeGreaterThan(500);
+    expect(await count(split, band, [255, 255, 255])).toBeGreaterThan(white * 0.95);
+  });
+
+  it('draws neon letters pale, glowing in the words’ own color', async () => {
+    const pink = { color: '#e64980' };
+    const plain = await draw(undefined, pink);
+    const neon = await draw({ kind: 'neon', color: '#1a1d23', amount: 0.6 }, pink);
+    // Pale in the middle of each letter, where plain words are their own color.
+    expect(await count(plain, band, [248, 204, 219])).toBe(0);
+    expect(await count(neon, band, [248, 204, 219])).toBeGreaterThan(2000);
+    // The glow takes some of the page, and it isn't the effect's color that glows.
+    expect(await count(neon, band, [47, 158, 68])).toBeLessThan(
+      (await count(plain, band, [47, 158, 68])) - 2000,
+    );
+    expect(await count(neon, band, [26, 29, 35])).toBe(0);
+  });
+
+  it('draws a sticker’s edge all round the letters, and a shifted fill beside their outline', async () => {
+    const plain = await draw();
+    const white = await count(plain, band, [255, 255, 255]);
+    const sticker = await draw({ kind: 'sticker', color: '#1c7ed6', amount: 0.5 });
+    expect(await count(sticker, band, [28, 126, 214])).toBeGreaterThan(6000);
+    expect(await count(sticker, band, [255, 255, 255])).toBeGreaterThan(white * 0.9);
+    const shifted = await draw({ kind: 'shifted', color: '#1c7ed6', amount: 0.5 });
+    expect(await count(shifted, band, [28, 126, 214])).toBeGreaterThan(3000);
+    // The letters themselves are their edges only.
+    const edges = await count(shifted, band, [255, 255, 255]);
+    expect(edges).toBeGreaterThan(300);
+    expect(edges).toBeLessThan(white * 0.8);
+  });
+
+  it('fades see-through words with copies as one thing: no copy shows through the letters', async () => {
+    const faint = { opacity: 0.5 };
+    const plain = await draw(undefined, faint);
+    // What white letters half see-through come out as on this page.
+    const half: [number, number, number] = [151, 207, 162];
+    const letters = await count(plain, band, half, 3);
+    expect(letters).toBeGreaterThan(2000);
+    for (const kind of ['solid', 'block', 'trail', 'split'] as const) {
+      const drawn = await draw({ kind, color: '#1c7ed6', amount: 0.8 }, faint);
+      expect(await count(drawn, band, half, 3), kind).toBeGreaterThan(letters * 0.95);
     }
   });
 

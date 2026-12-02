@@ -12,6 +12,7 @@ import {
   type DesignDoc,
   type DesignLayer,
   type DesignPicture,
+  type TextLayer,
   tidy,
 } from '@hfos/core/addons/design/doc';
 import {
@@ -236,6 +237,58 @@ export async function measureDesign(
     },
     destroy: () => stage.destroy(),
   };
+}
+
+/** How much of a tile's width its words may take: the rest is room for an effect that reaches past the letters. */
+const SHOT_FILLS = 0.8;
+
+/**
+ * Boxes of words drawn small, each as a picture's address: the page's own drawing of them (core's ./nodes.ts), so
+ * the tile for an effect or a ready-made look shows what the page will. Each is drawn on one line in the middle of
+ * a tile `width` by `height`, as big as it says or as big as fits, on `paper` (left out: nothing behind it), at
+ * twice the size for a sharp screen. Their fonts should be here first (./fonts.ts): one that isn't is drawn in a
+ * stand-in.
+ */
+export function wordsShots(
+  layers: readonly TextLayer[],
+  tile: { readonly width: number; readonly height: number },
+  paper?: string,
+): string[] {
+  const stage = new Konva.Stage({
+    container: document.createElement('div'),
+    width: tile.width,
+    height: tile.height,
+  });
+  const layer = new Konva.Layer({ listening: false });
+  stage.add(layer);
+  const none = picturesFrom(() => '');
+  try {
+    if (paper) layer.add(new Konva.Rect({ width: tile.width, height: tile.height, fill: paper }));
+    return layers.map((l) => {
+      const node = makeNode(KIT, l) as unknown as Konva.Text;
+      node.wrap('none');
+      const dress = (size: number, width: number) =>
+        dressNode(
+          node,
+          { ...l, size, x: 0, y: 0, rotation: 0, opacity: 1, width, align: 'center' },
+          none,
+          () => undefined,
+        );
+      // Measured in a box far wider than its words, since the engine cuts a line off at its box's edge.
+      dress(l.size, 100_000);
+      const wide = node.getTextWidth();
+      const most = tile.width * SHOT_FILLS;
+      dress(wide > most ? Math.max(4, (l.size * most) / wide) : l.size, tile.width);
+      node.y((tile.height - node.height()) / 2);
+      layer.add(node);
+      layer.draw();
+      const shot = stage.toDataURL({ pixelRatio: 2 });
+      node.destroy();
+      return shot;
+    });
+  } finally {
+    stage.destroy();
+  }
 }
 
 // ------------------------------------------------------------------------------------------------ the page

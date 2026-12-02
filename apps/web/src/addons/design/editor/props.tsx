@@ -2,7 +2,7 @@
 /**
  * The editor's right-hand panel (docs/designstudio.md, "The editor"): what's picked, and everything that can be
  * changed about it. Words get their font, size, weight, lining up, spacing, color and an effect (a shadow, a glow, an
- * outline, hollow letters, a highlight); shapes their fill, outline and corners; pictures Crop, a circle to be cut to,
+ * outline, depth, neon and the rest, each on a tile that shows it); shapes their fill, outline and corners; pictures Crop, a circle to be cut to,
  * and their corners; an icon its color; a QR code its link and colors; and everything how see-through it is, where it
  * lines up on the page, what it's in front of, and Lock, Copy and Remove. Every one thing starts with Size and place:
  * its width, height, X, Y and angle to type, Keep shape, a lock on each of X, Y and the angle, and Fit box to words
@@ -22,10 +22,13 @@ import {
   TEXT_WEIGHT_NAMES,
   type DesignLayer,
   type TextAlign,
+  type TextEffectKind,
+  type TextLayer,
 } from '@hfos/core/addons/design/doc';
 import { PAGE_ALIGNS, type Box, type PageAlign } from '@hfos/core/addons/design/layout';
 import { lengthTyped, shownLength, type DesignUnit } from '@hfos/core/addons/design/sizes';
 import {
+  effectHasColor,
   keepsShape,
   MIN_SIDE,
   MIN_TEXT_WIDTH,
@@ -66,7 +69,7 @@ import {
   Ungroup,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { RemoveBackground } from './ai-pictures';
@@ -74,6 +77,7 @@ import { AiWords, type AiWordsFor } from './ai-words';
 import { ColorPick, Follows } from './color';
 import { FontPick } from './font-pick';
 import { PhotoCredit } from './rail';
+import { useWordsShots } from './shots';
 
 const W = DESIGN_WORDS.editor;
 const P = W.panel;
@@ -546,34 +550,18 @@ export function PropsPanel({
           <Section>
             <fieldset data-testid="design-effect">
               <legend className="mb-1.5 text-[12.5px] font-medium text-text">{P.effect}</legend>
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  aria-pressed={!effect}
-                  onClick={() => actions.patch({ effect: undefined })}
-                  className={chipClass(!effect)}
-                  data-testid="design-effect-none"
-                >
-                  {P.effectNone}
-                </button>
-                {TEXT_EFFECTS.map((kind) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    aria-pressed={effect?.kind === kind}
-                    onClick={() => actions.patch({ effect: newEffect(kind, layer.color) })}
-                    className={chipClass(effect?.kind === kind)}
-                    data-testid={`design-effect-${kind}`}
-                  >
-                    {TEXT_EFFECT_NAMES[kind]}
-                  </button>
-                ))}
-              </div>
+              <EffectTiles
+                layer={layer}
+                paper={background}
+                onPick={(kind) =>
+                  actions.patch({ effect: kind ? newEffect(kind, layer.color) : undefined })
+                }
+              />
             </fieldset>
             {effect ? (
               <>
-                {/* Hollow letters are in the words' own color. */}
-                {effect.kind !== 'hollow' ? (
+                {/* Hollow and neon letters are in the words' own color. */}
+                {effectHasColor(effect.kind) ? (
                   <ColorPick
                     label={P.effectColor}
                     value={effect.color}
@@ -918,6 +906,99 @@ export function PropsPanel({
 
 const selectClass =
   'h-8 w-full min-w-0 rounded-control border border-border-strong bg-card px-2 text-[13px] text-text focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-ring';
+
+/** An effect's tile: as wide as a third of the panel, and its small picture's own shape. */
+const FX_TILE = { width: 76, height: 46 } as const;
+const FX_KINDS: readonly (TextEffectKind | null)[] = [null, ...TEXT_EFFECTS];
+
+/**
+ * Every effect on a tile, each a small picture of two letters in the picked words' own font and color with the
+ * effect as it first comes, on the page's color: what it will look like, before it's clicked. Drawn by the page's own
+ * drawing code (./shots.ts).
+ */
+function EffectTiles({
+  layer,
+  paper,
+  onPick,
+}: {
+  layer: TextLayer;
+  paper: string;
+  onPick(kind: TextEffectKind | null): void;
+}) {
+  const { font, weight, italic, color } = layer;
+  const samples = useMemo(
+    () =>
+      FX_KINDS.map((kind): TextLayer => ({
+        ...newEffectSample(font, weight, italic, color),
+        ...(kind ? { effect: newEffect(kind, color) } : {}),
+      })),
+    [font, weight, italic, color],
+  );
+  const shots = useWordsShots(
+    samples,
+    `${font}|${weight}|${italic}|${color}`,
+    FX_TILE.width,
+    FX_TILE.height,
+    paper,
+  );
+  const on = layer.effect?.kind ?? null;
+  return (
+    <div className="grid grid-cols-3 gap-1.5">
+      {FX_KINDS.map((kind, i) => (
+        <button
+          key={kind ?? 'none'}
+          type="button"
+          aria-pressed={on === kind}
+          onClick={() => onPick(kind)}
+          className={cn(
+            'flex flex-col items-stretch gap-1 rounded-control border p-1 text-center text-[11.5px] leading-tight focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+            on === kind
+              ? 'border-accent bg-accent-soft font-medium text-accent-text'
+              : 'border-border-strong bg-card text-text-2 hover:border-accent hover:bg-card-2 hover:text-text',
+          )}
+          data-testid={`design-effect-${kind ?? 'none'}`}
+        >
+          <span
+            className="block overflow-hidden rounded-[5px] border border-border"
+            style={{ aspectRatio: `${FX_TILE.width} / ${FX_TILE.height}`, backgroundColor: paper }}
+          >
+            {shots[i] ? (
+              <img src={shots[i]} alt="" className="h-full w-full" draggable={false} />
+            ) : null}
+          </span>
+          {kind ? TEXT_EFFECT_NAMES[kind] : P.effectNone}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Two letters to show an effect on: in the picked words' own font and color, sized for a tile. */
+const newEffectSample = (
+  font: string,
+  weight: TextLayer['weight'],
+  italic: boolean,
+  color: string,
+): TextLayer => ({
+  id: 'effectsample',
+  kind: 'text',
+  x: 0,
+  y: 0,
+  rotation: 0,
+  opacity: 1,
+  locked: false,
+  width: FX_TILE.width,
+  text: 'Ag',
+  font,
+  size: 27,
+  weight,
+  italic,
+  underline: false,
+  align: 'center',
+  color,
+  lineHeight: 1,
+  spacing: 0,
+});
 
 const chipClass = (on: boolean) =>
   cn(

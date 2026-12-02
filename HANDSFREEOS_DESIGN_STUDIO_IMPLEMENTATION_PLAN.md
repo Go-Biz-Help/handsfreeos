@@ -118,7 +118,8 @@ words, more effects for words, and more animations. They came as pictures of ano
 to cover, never how it looks or what it's called ("Staying clear of Canva", below). With the notes still open
 from the first batch, the order is:
 
-13. **More word effects.** Our own names and our own drawing of each.
+13. **More for words (built).** Eight more word effects, each on a tile that shows it, and twelve ready-made
+    looks. Our own names and our own drawing of each. Curved words come next, as their own part.
 14. **Graphics, frames and photo grids.** Drawn here, like the shapes.
 15. **Charts and tables.**
 16. **Animations, and a video to download with sound.** For words, for things and between pages.
@@ -351,6 +352,24 @@ what the Assistant makes and changes today).
   (`design_resize_design`, `copy: false`), on a card. What the design was is kept in Earlier versions first.
 - **Where it differs from the notes.** Make it another size became Change size, with the copy as one of its three
   choices. No migration: a page's size is kept in the drawing, and a page that says none is the design's size.
+
+## Part 13 as built
+
+- **Eight more word effects:** Soft shadow, Solid shadow, Block, Trail, Color split, Neon, Sticker and Shifted
+  fill, beside Shadow, Glow, Outline, Hollow and Highlight. Each has how much, and all but Hollow and Neon a color
+  of its own.
+- **Each effect is on a tile that shows it:** two letters in the picked words' own font and color, on the page's
+  color. The tile is drawn by the same code as the page and the files, so it's what you get.
+- **Ready-made looks.** Words → Ready-made looks: twelve of our own (Poster, Neon sign, Sticker, Elegant, Retro,
+  Pop, Open letters, Marker, Speed, Color split, Raised, Misprint), each a font, a color and an effect that go
+  together. One click adds its sample words, ready to type over. Four are in the brand color and follow the kit.
+- **The same on screen, in a download, a PDF, a file on a customer and the phone's picture.** Depth stays solid
+  however big the file, and see-through words never show their copies through the letters.
+- **The Assistant** puts any effect on words (`effect`), and adds words in a look (`add_words` with `look`), on
+  the card it already uses for changing a design.
+- **Where it differs from the notes.** The notes' picture showed nine effects, a curve and twelve styles. Four of
+  the nine were already here, so eight were added for the looks the first five couldn't make. The twelve looks
+  are ours. Curved words are a part of their own: they change the box a thing fills. No migration.
 
 ## Staying clear of Canva
 

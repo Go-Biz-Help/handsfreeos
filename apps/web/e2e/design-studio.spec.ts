@@ -55,6 +55,10 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   size is refused. A page added to it is the same size; Change size from the panel changes only that page, so the
  *   design has pages of two sizes, each shown in its own shape after a reload. Download says each page comes out at
  *   its own size, and Designs shows the design at its first page's size.
+ * - Ready-made looks and more word effects: every look is on a tile with its own small picture. One pressed puts its
+ *   words on the page in its font, color and effect, already picked. Every effect is on a tile showing it on the
+ *   picked words; one that is in the words' own color (Neon, Hollow) has no color of its own to set, and the rest
+ *   do. No effect takes it off. A second look lands under the first, and it's all kept after a reload.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -1215,4 +1219,77 @@ test('an owner makes a square post a story and takes it back, then gives the sec
   await expect(page.getByTestId('design-designs').getByTestId('design-card')).toContainText(
     'Story · 1080 × 1920 · 2 pages',
   );
+});
+
+test('an owner starts words from a ready-made look, and tries the other effects on them', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-looks');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-new-name').fill('Late hours');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const title = editor.getByTestId('design-props-title');
+
+  // Every look is on a tile, each with a small picture of its own words once its font is here.
+  const words = editor.getByTestId('design-panel-words');
+  await expect(words.locator('[data-testid^="design-add-look-"]')).toHaveCount(12);
+  const neon = words.getByTestId('design-add-look-neon');
+  await expect(neon).toHaveAccessibleName('Add words in the Neon sign look');
+  await expect(neon.locator('img')).toHaveAttribute('src', /^data:image\/png/);
+
+  // One pressed puts its words on the page, picked, in its font, color and effect.
+  await neon.click();
+  await expect(title).toHaveText('Words');
+  await expect(editor.getByTestId('design-font')).toHaveAttribute('data-font', 'Quicksand');
+  await expect(editor.getByTestId('design-color-hex')).toHaveValue('#ff3d9a');
+  const effects = editor.getByTestId('design-effect');
+  await expect(effects.locator('[data-testid^="design-effect-"]')).toHaveCount(14);
+  await expect(effects.getByTestId('design-effect-neon')).toHaveAttribute('aria-pressed', 'true');
+  await expect(effects.getByTestId('design-effect-block').locator('img')).toHaveAttribute(
+    'src',
+    /^data:image\/png/,
+  );
+
+  // Neon letters glow in their own color, so there's no color to set; how much of it there is can still be.
+  await expect(editor.getByTestId('design-effect-amount')).toBeVisible();
+  await expect(editor.getByTestId('design-effect-color-hex')).toHaveCount(0);
+
+  // Block has a color of its own. Hollow is the words' own again, and No effect takes it off.
+  await effects.getByTestId('design-effect-block').click();
+  await expect(effects.getByTestId('design-effect-block')).toHaveAttribute('aria-pressed', 'true');
+  await expect(effects.getByTestId('design-effect-neon')).toHaveAttribute('aria-pressed', 'false');
+  await expect(editor.getByTestId('design-effect-color-hex')).toBeVisible();
+  await effects.getByTestId('design-effect-hollow').click();
+  await expect(editor.getByTestId('design-effect-color-hex')).toHaveCount(0);
+  await effects.getByTestId('design-effect-none').click();
+  await expect(effects.getByTestId('design-effect-none')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-effect-amount')).toHaveCount(0);
+  await effects.getByTestId('design-effect-split').click();
+  await expect(effects.getByTestId('design-effect-split')).toHaveAttribute('aria-pressed', 'true');
+
+  // A second look goes on too, in its own font, with its own effect.
+  await words.getByTestId('design-add-look-poster').click();
+  await expect(editor.getByTestId('design-font')).toHaveAttribute('data-font', 'Oswald');
+  await expect(effects.getByTestId('design-effect-block')).toHaveAttribute('aria-pressed', 'true');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(2);
+  await saved(page);
+
+  // It's all kept: after a reload the first words still have the effect they were left with.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(layers).toHaveCount(2);
+  await layers.filter({ hasText: 'Open late' }).click();
+  await expect(title).toHaveText('Words');
+  await expect(editor.getByTestId('design-effect-split')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-effect-color-hex')).toBeVisible();
 });

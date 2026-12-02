@@ -259,24 +259,33 @@ export function qrLinkOf(typed: string): string {
   return `https://${t}`;
 }
 
-/** What each effect starts as on words of a given color: the look it's known by, before anyone tunes it. */
+/** A color where a pale one shows up on dark words, and a dark one on pale. */
+const SUNNY = '#f2c200';
+const HOT = '#ff3d6e';
+
+/**
+ * What each effect starts as on words of a given color: the look it's known by, before anyone tunes it. Hollow and
+ * neon letters are in the words' own color, so theirs is only kept, never read.
+ */
 export function newEffect(kind: TextEffectKind, words: string): TextEffect {
   const dark = isDark(words);
-  const color =
-    kind === 'highlight'
-      ? dark
-        ? '#f2c200'
-        : DESIGN_INK
-      : kind === 'glow'
-        ? dark
-          ? '#f2c200'
-          : '#ffffff'
-        : kind === 'outline'
-          ? dark
-            ? '#ffffff'
-            : DESIGN_INK
-          : DESIGN_INK;
-  return { kind, color, amount: kind === 'outline' ? 0.3 : 0.5 };
+  const pale = dark ? '#ffffff' : DESIGN_INK;
+  const color: Readonly<Record<TextEffectKind, string>> = {
+    shadow: DESIGN_INK,
+    glow: dark ? SUNNY : '#ffffff',
+    outline: pale,
+    hollow: DESIGN_INK,
+    highlight: dark ? SUNNY : DESIGN_INK,
+    soft: DESIGN_INK,
+    solid: dark ? SUNNY : DESIGN_INK,
+    block: dark ? SUNNY : DESIGN_INK,
+    trail: words,
+    split: HOT,
+    neon: words,
+    sticker: pale,
+    shifted: dark ? SUNNY : HOT,
+  };
+  return { kind, color: color[kind], amount: kind === 'outline' || kind === 'sticker' ? 0.3 : 0.5 };
 }
 
 /** Whether a color is a dark one: what goes with it should then be pale. */
@@ -288,12 +297,24 @@ function isDark(color: string): boolean {
   return 0.299 * r + 0.587 * g + 0.114 * b < 140;
 }
 
+/** Whether an effect has a color of its own to pick: hollow and neon letters are in the words' own. */
+export const effectHasColor = (kind: TextEffectKind): boolean =>
+  kind !== 'hollow' && kind !== 'neon';
+
 export const TEXT_EFFECT_NAMES: Readonly<Record<TextEffectKind, string>> = {
   shadow: 'Shadow',
   glow: 'Glow',
   outline: 'Outline',
   hollow: 'Hollow',
   highlight: 'Highlight',
+  soft: 'Soft shadow',
+  solid: 'Solid shadow',
+  block: 'Block',
+  trail: 'Trail',
+  split: 'Color split',
+  neon: 'Neon',
+  sticker: 'Sticker',
+  shifted: 'Shifted fill',
 };
 
 /** A copy of a thing, a little down and to the right of it, unlocked and on its own (in no group). */

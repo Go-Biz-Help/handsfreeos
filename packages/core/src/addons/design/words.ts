@@ -328,6 +328,10 @@ export const DESIGN_WORDS = {
       headingText: 'Your heading',
       subheadingText: 'A line that says a little more',
       bodyText: 'A few words about what you do, when, and how to reach you.',
+      looks: 'Ready-made looks',
+      looksHint:
+        'A font, a color and an effect that go together. Click one, then type your own words over it.',
+      addLook: (look: string) => `Add words in the ${look} look`,
       details: 'Your details',
       detailsHint: 'Straight from your business settings, so there’s nothing to retype.',
       detailsNone:
@@ -1023,6 +1027,7 @@ export const DESIGN_STEP_WORDS = {
   onPage: (page: number, of: number) => (of > 1 ? ` on page ${page}` : ''),
   addWords: (style: 'heading' | 'subheading' | 'body', text: string) =>
     `Add ${style === 'heading' ? 'a heading' : style === 'subheading' ? 'a subheading' : 'words'}: ${quoted(text)}`,
+  addLook: (look: string, text: string) => `Add words in the ${look} look: ${quoted(text)}`,
   addShape: (shape: ShapeStarter) => {
     const name = SHAPE_STARTER_NAMES[shape].toLowerCase();
     return `Add ${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
