@@ -155,6 +155,8 @@ export const conversationHandOff = defineCommand({
         snoozedUntil: null,
         closedAt: null,
         closedBy: null,
+        // Out of its folder's hiding place too (20261027039300): back in the Inbox, still in the folder.
+        filedAt: null,
       })
       .where(eq(conversations.id, conv.id))
       .returning({ needsPersonSince: conversations.needsPersonSince });

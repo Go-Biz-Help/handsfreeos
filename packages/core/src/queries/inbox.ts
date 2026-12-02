@@ -75,6 +75,10 @@ type ConversationRow = {
   /** A portal thread's record, and its name (Real Estate round two). */
   record_id: string | null;
   record_name: string | null;
+  /** The business's folder it is in, and whether it is out of the Inbox there (20261027039300). */
+  mail_folder_id: string | null;
+  mail_folder_name: string | null;
+  filed: boolean;
   /** A website chat's visitor's name, as they typed it. */
   visitor_name: string | null;
   /** A Messenger or Instagram thread's customer, as Meta named them (20261025000200). */
@@ -303,6 +307,7 @@ const conversationSelect = (
     coalesce(nullif(tu.full_name, ''), tu.email::text) as taken_over_name,
     c.folder::text as folder, c.private_to is not null as private,
     c.custom_record_id as record_id, cr.name as record_name,
+    c.mail_folder_id, mf.name as mail_folder_name, c.filed_at is not null as filed,
     mx.name as social_name, mx.username as social_username,
     ${SORT_KEY(SORT_COLUMN(sortBy))} as sort_key,
     ${GROUP_KEY} as group_key
@@ -317,6 +322,7 @@ const conversationSelect = (
   left join app.ai_teammates tm on tm.id = c.ai_teammate_id
   left join app.users tu on tu.id = c.taken_over_by
   left join app.custom_records cr on cr.id = c.custom_record_id
+  left join app.mail_folders mf on mf.id = c.mail_folder_id
   left join lateral (select m.name, m.username from app.meta_contacts m
                       where c.channel in ('messenger', 'instagram') and m.conversation_id = c.id offset 0) mx on true
   where c.workspace_id = ${workspaceId}`;
@@ -385,6 +391,10 @@ function summary(r: ConversationRow): ConversationSummary {
     folder: r.folder,
     private: !!r.private,
     record: r.record_id ? { id: r.record_id, name: r.record_name ?? 'A record' } : null,
+    mailFolder: r.mail_folder_id
+      ? { id: r.mail_folder_id, name: r.mail_folder_name ?? 'A folder' }
+      : null,
+    filed: !!r.filed && !!r.mail_folder_id,
   };
 }
 
@@ -479,18 +489,20 @@ async function chatOf(
 export const inboxList = defineQuery({
   name: 'inbox.list',
   description:
-    'Conversations newest first: mine, unassigned or everyone’s, those waiting for a person (oldest first) or the AI teammate’s, or email in Other mail or Spam; open, snoozed or closed; texts or email; only email on one of the business’s addresses; with search. The person’s own mail shows beside the team’s (in Mine, All, Other mail, Spam and Archived), or alone with mailbox mine.',
+    'Conversations newest first: mine, unassigned or everyone’s, those waiting for a person (oldest first) or the AI teammate’s, or email in Other mail or Spam; open, snoozed or closed; texts or email; only email on one of the business’s addresses; the conversations in one of the Inbox’s folders; with search. The person’s own mail shows beside the team’s (in Mine, All, Other mail, Spam and Archived), or alone with mailbox mine.',
   input: InboxListInput,
   output: InboxListOutput,
   permission: 'inbox.use',
   scope: inWorkspace,
   async handler(ctx, input) {
     const me = requireHuman(ctx).userId;
+    // A folder (20261027039300) is a box of its own, as a Gmail label is: everything in it, whoever has it.
+    const shown = input.folderId ? 'all' : input.box;
     const cursor = decodeCursor(input.cursor);
     const q = input.q ? `%${input.q.toLowerCase()}%` : null;
     const digits = input.q?.replace(/[^0-9]/g, '') ?? '';
     // "Needs a person" lists whoever has waited longest first.
-    const oldestFirst = input.box === 'needs_person';
+    const oldestFirst = shown === 'needs_person';
     // The filters over a thread `t`: the list's own (`c`), and, with the same meaning, the newer lane of the same
     // customer the grouped list looks for (`c2`).
     const filters = (t: 'c' | 'c2') => {
@@ -498,24 +510,29 @@ export const inboxList = defineQuery({
       // The person's own mail is theirs, so it is in Mine; it is nobody's to pick up, so never in Unassigned; and the
       // AI teammate never touches it, so never in its two boxes either.
       const box =
-        input.box === 'mine'
+        shown === 'mine'
           ? sql`and (${c}.assignee_user_id = ${me} or ${c}.private_to = ${me})`
-          : input.box === 'unassigned'
+          : shown === 'unassigned'
             ? sql`and ${c}.assignee_user_id is null and ${c}.private_to is null`
-            : input.box === 'needs_person'
+            : shown === 'needs_person'
               ? sql`and ${c}.needs_person_since is not null and ${c}.private_to is null`
-              : input.box === 'ai'
+              : shown === 'ai'
                 ? sql`and ${c}.handled_by = 'ai' and ${c}.private_to is null`
                 : sql``;
       // The email folders (M19): Other mail and Spam are boxes of their own, and every other box is the Inbox's.
       // A customer's record lists all of their threads, wherever they are, and so does Archived: a thread put away
       // from Other mail or Spam has nowhere else to be found.
-      const folder =
-        input.personId || input.box === 'archived'
+      //
+      // The business's own folders (20261027039300), like Gmail's: a folder lists everything in it; a conversation
+      // moved into one (filed) is out of every other box, until the customer writes again and it is back in the Inbox,
+      // still in its folder. The customer's record and Archived list it wherever it is.
+      const folder = input.folderId
+        ? sql`and ${c}.mail_folder_id = ${input.folderId}`
+        : input.personId || shown === 'archived'
           ? sql``
-          : input.box === 'other' || input.box === 'spam'
-            ? sql`and ${c}.folder = ${input.box}::app.conversation_folder`
-            : sql`and ${c}.folder = 'inbox'`;
+          : shown === 'other' || shown === 'spam'
+            ? sql`and ${c}.folder = ${shown}::app.conversation_folder and ${c}.filed_at is null`
+            : sql`and ${c}.folder = 'inbox' and ${c}.filed_at is null`;
       // The team's threads with the person's own mail among them, or their own mail alone (M19, "My mail"). Never
       // anyone else's: the policies already keep it out, and this says so too.
       const mailbox =
@@ -524,7 +541,7 @@ export const inboxList = defineQuery({
           : sql`and (${c}.private_to is null or ${c}.private_to = ${me})`;
       // Archived threads are out of the inbox: only their own box shows them, and only it hides the live ones.
       const archived =
-        input.box === 'archived'
+        shown === 'archived'
           ? sql`and ${c}.archived_at is not null`
           : sql`and ${c}.archived_at is null`;
       return sql`
@@ -532,8 +549,8 @@ export const inboxList = defineQuery({
               input.personId
                 ? sql`and ${c}.person_id = ${input.personId}`
                 : // Archived threads keep whatever status they had, so their own box lists them all rather than
-                  // hiding every closed one behind a status nobody chose.
-                  input.box === 'archived'
+                  // hiding every closed one behind a status nobody chose. A folder lists all of its own too.
+                  shown === 'archived' || input.folderId
                   ? sql`and ${c}.last_message_at is not null`
                   : sql`and ${c}.status = ${input.status}::app.conversation_status and ${c}.last_message_at is not null`
             }
@@ -663,7 +680,7 @@ export const inboxList = defineQuery({
       ctx.tx,
       sql`with ${found} page as (${pageIds})
           select x.*, ${ROW_EXTRAS},
-            ${LANES(input.workspaceId, input.box === 'archived')} as lanes,
+            ${LANES(input.workspaceId, shown === 'archived')} as lanes,
             ${SAME_AS(input.workspaceId)} as same_as
           from (${conversationSelect(input.workspaceId, sortBy)}
             and c.id = any(array(select page.id from page))) x
@@ -677,7 +694,7 @@ export const inboxList = defineQuery({
 export const inboxSummary = defineQuery({
   name: 'inbox.summary',
   description:
-    'Unread and open counts for the badges (the person’s own mail among them, as the list shows it), and how many customers are waiting too long.',
+    'Unread and open counts for the badges (the person’s own mail among them, as the list shows it), how many customers are waiting too long, the addresses the Inbox can be narrowed to, and the Inbox’s folders with how many customers are in each.',
   input: InboxSummaryInput,
   output: InboxSummaryOutput,
   permission: 'inbox.use',
@@ -723,6 +740,8 @@ export const inboxSummary = defineQuery({
             from app.conversations c
             where c.workspace_id = ${input.workspaceId} and c.status = 'open' and c.last_message_at is not null
               and c.archived_at is null and c.folder = 'inbox' and (c.private_to is null or c.private_to = ${me})
+              -- Moved into a folder is out of the Inbox (20261027039300), until the customer writes again.
+              and c.filed_at is null
             group by ${GROUP_KEY}
           ) g`,
     );
@@ -741,8 +760,27 @@ export const inboxSummary = defineQuery({
                       where o.workspace_id = ${input.workspaceId} and o.private_to = ${me})) as own
           from app.conversations c
           where c.workspace_id = ${input.workspaceId} and c.channel = 'email' and c.status = 'open'
-            and c.archived_at is null and c.last_message_at is not null
+            and c.archived_at is null and c.last_message_at is not null and c.filed_at is null
             and (c.folder <> 'inbox' or c.private_to is not null)`,
+    );
+    // The business's own folders (20261027039300), A to Z, each counted as its list shows it: customers, not threads,
+    // whatever their status, the viewer's own mail among the team's.
+    const folders = await rows<{ id: string; name: string; count: number; unread: number }>(
+      ctx.tx,
+      sql`select f.id, f.name,
+            count(distinct g.k)::int as count,
+            count(distinct g.k) filter (where g.unread)::int as unread
+          from app.mail_folders f
+          left join lateral (
+            select ${GROUP_KEY} as k, c.unread_count > 0 as unread
+              from app.conversations c
+             where c.workspace_id = ${input.workspaceId} and c.mail_folder_id = f.id
+               and c.archived_at is null and c.last_message_at is not null
+               and (c.private_to is null or c.private_to = ${me})) g on true
+          where f.workspace_id = ${input.workspaceId}
+          group by f.id, f.name
+          order by lower(f.name), f.id
+          limit 100`,
     );
     // The addresses the address menu offers: the team's, and the viewer's own (M19), the default first.
     const addresses = await rows<{ address: string }>(
@@ -755,6 +793,12 @@ export const inboxSummary = defineQuery({
     );
     return {
       addresses: [...new Set(addresses.map((a) => a.address))],
+      folders: folders.map((f) => ({
+        id: f.id,
+        name: f.name,
+        count: Number(f.count),
+        unread: Number(f.unread),
+      })),
       mail: {
         mine: mail?.mine ?? 0,
         other: mail?.other ?? 0,

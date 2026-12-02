@@ -524,6 +524,7 @@ import { problemReportCommands } from './problem-report';
 import { ownBusinessCommands } from './own-business';
 import { videoCallsSwitchCommands } from './video-calls-switch';
 import { mailFolderCommands } from './mail-folder';
+import { inboxFolderCommands } from './inbox-folder';
 import { ownMailDraftCommands } from './own-mail-draft';
 import { aiProviderCommands } from './ai-provider';
 import { pushDeviceRegister, pushDeviceRemove } from './push-device';
@@ -1028,6 +1029,7 @@ export const commands: readonly CommandDef[] = [
   emailSuppressionRelease,
   // Moving email threads between the Inbox, Other mail and Spam (M19).
   ...mailFolderCommands,
+  ...inboxFolderCommands,
   ...ownMailDraftCommands,
   emailReceive,
   emailSuppressionRecord,
@@ -1526,6 +1528,7 @@ export * from './problem-report';
 export * from './own-business';
 export * from './video-calls-switch';
 export * from './mail-folder';
+export * from './inbox-folder';
 export * from './own-mail-draft';
 export * from './ai-provider';
 export * from './job';

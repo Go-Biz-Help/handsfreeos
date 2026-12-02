@@ -354,6 +354,8 @@ export const videoLinkReceiveUpload = defineCommand({
         snoozedUntil: null,
         closedAt: null,
         closedBy: null,
+        // Back in the Inbox, still in its folder (20261027039300).
+        filedAt: null,
         awaitingReplySince: sql`coalesce(${conversations.awaitingReplySince}, ${at.toISOString()}::timestamptz)`,
       })
       .where(eq(conversations.id, conv.id));
