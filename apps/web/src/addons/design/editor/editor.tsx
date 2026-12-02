@@ -3,8 +3,10 @@
  * Design Studio's editor (docs/designstudio.md, "The editor"): one design, full screen. Along the top its name,
  * whether it's saved, undo and redo, the zoom, Download and what else can be done with it; on the left what can go on
  * the page; in the middle the page, with the design's pages in a strip under it; on the right what's picked and what
- * can be changed about it. Several things can be picked at once (Shift and a click, or Ctrl+A): they move, copy and go
- * together, and Group keeps them that way.
+ * can be changed about it. Several things can be picked at once (Shift and a click, a box dragged round them, or
+ * Ctrl+A): they move, copy and go together, and Group keeps them that way. A right-click opens a menu for what's
+ * picked (./page-menu.tsx). A font being looked at in the font list (./font-pick.tsx) is drawn on the page without
+ * being kept.
  *
  * The drawing lives here, as plain data: every change makes a new one and remembers the last, which is undo. The
  * page (./stage.ts) draws whatever it's handed and says what the person did to it. Saving is on its own: a little
@@ -40,9 +42,11 @@ import {
 } from '@hfos/core/addons/design/doc';
 import {
   alignOnPage,
+  turnedAbout,
   turnedAboutMiddle,
   widthInPlace,
   zoomStep,
+  type Box,
   type PageAlign,
   type SnapGuide,
 } from '@hfos/core/addons/design/layout';
@@ -66,9 +70,12 @@ import {
   newText,
   onePage,
   pageAt,
+  scaledAbout,
+  scaleLimits,
   sizedTo,
   withBackground,
   withGroup,
+  withItsGroup,
   withLayerChanged,
   withLayerMoved,
   withLayers,
@@ -132,8 +139,9 @@ import { CropDialog } from './crop-dialog';
 import { DownloadDialog } from './download-dialog';
 import { fontsReady } from './fonts';
 import { ManyDialog } from './many-dialog';
+import { PageMenu, type PageMenuActions } from './page-menu';
 import { PagesStrip, type PagesActions } from './pages-strip';
-import { PropsPanel, type PropsActions } from './props';
+import { PropsPanel, type BlockOf, type PropsActions } from './props';
 import { Rail, type RailActions, type RailKey } from './rail';
 import { ResizeDialog } from './resize-dialog';
 import { srcOf } from './src';
@@ -283,6 +291,8 @@ export default function DesignEditor({
   const [attaching, setAttaching] = useState(false);
   const [many, setMany] = useState(false);
   const [resizing, setResizing] = useState(false);
+  /** The right-click menu: where it's open, on screen. */
+  const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   /** One more whenever fonts arrive, so the pages' small pictures are drawn again in them. */
   const [fontsTick, setFontsTick] = useState(0);
   const [name, setName] = useState(design.name);
@@ -297,6 +307,17 @@ export default function DesignEditor({
   const pickedId = picked?.id ?? null;
   /** The ids of what's picked and still here: something picked may have been undone away. */
   const liveIds = useMemo(() => pickedAll.map((l) => l.id), [pickedAll]);
+  /**
+   * With several picked, the ones a size, a place or an angle typed for them all changes: those that aren't locked,
+   * or every one when they all are (a group locked whole, which only says where it is). Bottom to top.
+   */
+  const blockIds = useMemo(() => {
+    if (pickedAll.length < 2) return NONE;
+    const free = pickedAll.filter((l) => !l.locked);
+    return (free.length ? free : pickedAll).map((l) => l.id);
+  }, [pickedAll]);
+  /** The straight box they fill together on the page, as the page drew them. */
+  const [block, setBlock] = useState<Box | null>(null);
   const cropping =
     first.layers.find((l): l is ImageLayer => l.id === croppingId && l.kind === 'image') ?? null;
   const editing =
@@ -330,6 +351,14 @@ export default function DesignEditor({
       setFit(f);
     },
     placed: () => setPlaced((n) => n + 1),
+    menu: (at: { readonly x: number; readonly y: number }) => {
+      setEditingId(null);
+      setMenu(at);
+    },
+    unlock: (ids: readonly string[]) =>
+      change((d) =>
+        withLayersChanged(d, Object.fromEntries(ids.map((id) => [id, { locked: false }]))),
+      ),
   });
 
   useEffect(() => {
@@ -349,6 +378,8 @@ export default function DesignEditor({
         guides: (g) => says.current.guides(g),
         zoomed: (z, f) => says.current.zoomed(z, f),
         placed: () => says.current.placed(),
+        menu: (at) => says.current.menu(at),
+        unlock: (ids) => says.current.unlock(ids),
       },
       accent,
       design.unit,
@@ -360,9 +391,53 @@ export default function DesignEditor({
     };
   }, [page, design.unit]);
 
+  // A font being tried from the font list: the picked words are drawn in it, and the drawing isn't touched, so
+  // there's nothing to save or undo until one is clicked.
+  const [fontTry, setFontTry] = useState<{ id: string; font: string } | null>(null);
+  const drawn = useMemo(() => {
+    // Only while those words are still the one thing picked: picking something else ends the try.
+    if (!fontTry || fontTry.id !== pickedId) return first;
+    return {
+      ...first,
+      layers: first.layers.map((l) =>
+        l.id === fontTry.id && l.kind === 'text'
+          ? { ...l, font: fontTry.font, weight: nearestWeight(fontTry.font, l.weight) }
+          : l,
+      ),
+    };
+  }, [first, fontTry, pickedId]);
   useEffect(() => {
-    stage.current?.render(first, pickedIds, editingId);
-  }, [first, pickedIds, editingId]);
+    if (!fontTry) return;
+    const l = drawn.layers.find((x) => x.id === fontTry.id);
+    if (l?.kind !== 'text') return;
+    let on = true;
+    void fontsReady([{ font: l.font, weight: l.weight, italic: l.italic }]).then(
+      () => on && stage.current?.fontsArrived(),
+    );
+    return () => {
+      on = false;
+    };
+  }, [drawn, fontTry]);
+
+  useEffect(() => {
+    stage.current?.render(drawn, pickedIds, editingId);
+  }, [drawn, pickedIds, editingId]);
+
+  // The box several picked things fill together, as the page has just drawn them: where the panel reads their
+  // size and place from. Words are only as tall as the page made them, so it's asked once they're drawn.
+  useEffect(() => {
+    const box = blockIds.length ? (stage.current?.boxOfAll(blockIds) ?? null) : null;
+    setBlock((was) =>
+      was &&
+      box &&
+      was.x === box.x &&
+      was.y === box.y &&
+      was.width === box.width &&
+      was.height === box.height
+        ? was
+        : box,
+    );
+  }, [drawn, blockIds, editingId, fontsTick]);
 
   // Its fonts: asked for as they come into use, and its words drawn again as each arrives.
   const fontKey = useMemo(
@@ -624,6 +699,7 @@ export default function DesignEditor({
       setEditingId(null);
       setPickedIds([id]);
     },
+    lock: (id: string, locked: boolean) => change((d) => withLayerChanged(d, id, { locked })),
   };
 
   const removePicked = useCallback(() => {
@@ -640,6 +716,26 @@ export default function DesignEditor({
   const ungroupPicked = useCallback(() => {
     change((d) => withoutGroup(d, liveIds));
   }, [change, liveIds]);
+  const lockPicked = useCallback(
+    (locked: boolean) => {
+      if (!liveIds.length) return;
+      change((d) =>
+        withLayersChanged(d, Object.fromEntries(liveIds.map((id) => [id, { locked }]))),
+      );
+      // Locked things are never picked together: what's left picked is the one thing, or nothing. A group locked
+      // whole is one locked thing, and stays picked.
+      const group = liveIds.length > 1 ? withItsGroup(docNow.current, liveIds[0]!) : [];
+      const whole = group.length === liveIds.length && group.every((id) => liveIds.includes(id));
+      if (locked && liveIds.length > 1 && !whole) setPickedIds(NONE);
+    },
+    [change, liveIds],
+  );
+  /** Everything on the page that's showing and isn't locked. */
+  const pickAll = useCallback(() => {
+    const on = docNow.current.pages[pageAt(docNow.current, pageIdNow.current)];
+    setEditingId(null);
+    setPickedIds((on?.layers ?? []).filter((l) => !l.locked).map((l) => l.id));
+  }, []);
   const cropTo = useCallback(
     (id: string, to: PictureCrop | null) =>
       change((d) => {
@@ -648,6 +744,54 @@ export default function DesignEditor({
       }),
     [change],
   );
+
+  /**
+   * What several picked things were when a size or an angle began to be typed for them all. Every digit is worked
+   * out from here: "45" is one turn of 45 degrees, not 4 and then 41 more about a middle that moved, and a size
+   * typed digit by digit is rounded once. It holds for as long as the things are still as the last digit left them.
+   */
+  const blockFrom = useRef<{
+    key: string;
+    layers: readonly DesignLayer[];
+    box: Box;
+    left: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  } | null>(null);
+  const blockBase = (what: 'size' | 'turn') => {
+    if (!block || !blockIds.length) return null;
+    const key = `${blockIds.join(',')}:${what}`;
+    const now = thingsIn(docNow.current, blockIds);
+    const had = blockFrom.current;
+    const asLeft = (l: DesignLayer) => {
+      const left = had?.left[l.id];
+      const is = l as unknown as Record<string, unknown>;
+      return !!left && Object.entries(left).every(([k, v]) => is[k] === v);
+    };
+    if (had && had.key === key && now.every(asLeft)) return had;
+    return (blockFrom.current = { key, layers: now, box: block, left: {} });
+  };
+  const blockChanged = (
+    base: NonNullable<ReturnType<typeof blockBase>>,
+    patches: Record<string, Record<string, number>>,
+  ) => {
+    base.left = patches;
+    change((d) => withLayersChanged(d, patches), base.key);
+  };
+
+  /** What the panel says of several things picked: the box they fill, their angle, and what holds them. */
+  const blockNow = useMemo<BlockOf | null>(() => {
+    if (!block || pickedAll.length < 2) return null;
+    const of = pickedAll.filter((l) => blockIds.includes(l.id));
+    return {
+      box: block,
+      rotation: of[0]?.rotation ?? 0,
+      lockX: of.some((l) => !!l.lockX),
+      lockY: of.some((l) => !!l.lockY),
+      lockTurn: of.some((l) => !!l.lockTurn),
+      locked: pickedAll.every((l) => l.locked),
+      words: pickedAll.some((l) => l.kind === 'text' && !l.locked),
+      ...scaleLimits(of),
+    };
+  }, [block, pickedAll, blockIds]);
 
   const props: PropsActions = {
     patch: (patch, key) => {
@@ -681,16 +825,46 @@ export default function DesignEditor({
         ),
       );
     },
-    // A size typed in: whatever keeps its shape has its other side worked out.
+    // A size typed in: whatever keeps its shape has its other side worked out. Typed for several, every one grows
+    // or shrinks by as much from the top left corner of the box they fill, as far as the smallest of them can go.
     resize: (ask, key) => {
+      if (pickedAll.length > 1) {
+        const base = blockBase('size');
+        const from =
+          ask.width !== undefined
+            ? base?.box.width
+            : ask.height !== undefined
+              ? base?.box.height
+              : 0;
+        if (!base || !from) return;
+        const { least, most } = scaleLimits(base.layers);
+        const by = Math.min(most, Math.max(least, (ask.width ?? ask.height ?? from) / from));
+        blockChanged(
+          base,
+          Object.fromEntries(base.layers.map((l) => [l.id, scaledAbout(l, by, base.box)])),
+        );
+        return;
+      }
       if (!pickedId) return;
       change((d) => {
         const l = thingIn(d, pickedId);
         return l ? withLayerChanged(d, pickedId, sizedTo(l, ask)) : d;
       }, `${pickedId}:${key}`);
     },
-    // An angle typed in turns it about its middle, as the round handle does.
+    // An angle typed in turns it about its middle, as the round handle does. Several turn as one about the middle
+    // of the box they fill: their angle is the bottom one's, and each turns by what that one has to.
     turnTo: (degrees, key) => {
+      if (pickedAll.length > 1) {
+        const base = blockBase('turn');
+        if (!base) return;
+        const by = degrees - (base.layers[0]?.rotation ?? 0);
+        const about = { x: base.box.x + base.box.width / 2, y: base.box.y + base.box.height / 2 };
+        blockChanged(
+          base,
+          Object.fromEntries(base.layers.map((l) => [l.id, turnedAbout(l, by, about)])),
+        );
+        return;
+      }
       if (!pickedId) return;
       const drawnTall = stage.current?.heightOf(pickedId) ?? 0;
       change((d) => {
@@ -708,8 +882,46 @@ export default function DesignEditor({
         );
       }, `${pickedId}:${key}`);
     },
-    // The box made as wide as its words, which stay where they are on the page.
+    // Several picked: the box they fill goes to an X or a Y typed in, and they keep their places in it.
+    moveTo: (to, key) => {
+      if (!block || !blockIds.length) return;
+      const dx = to.x === undefined ? 0 : to.x - block.x;
+      const dy = to.y === undefined ? 0 : to.y - block.y;
+      change(
+        (d) =>
+          withLayersChanged(
+            d,
+            Object.fromEntries(
+              thingsIn(d, blockIds).map((l) => [l.id, { x: tidy(l.x + dx), y: tidy(l.y + dy) }]),
+            ),
+          ),
+        `${blockIds.join(',')}:${key}`,
+      );
+    },
+    // Several picked: every one is held that way, or let go.
+    hold: (way, held) =>
+      change((d) =>
+        withLayersChanged(
+          d,
+          Object.fromEntries(blockIds.map((id) => [id, { [way]: held ? true : undefined }])),
+        ),
+      ),
+    lock: lockPicked,
+    // The box made as wide as its words, which stay where they are on the page. Several picked: every box of words
+    // among them that isn't locked.
     fitWords: () => {
+      if (pickedAll.length > 1) {
+        const fits = pickedAll.flatMap((l) => {
+          if (l.kind !== 'text' || l.locked) return [];
+          const widest = stage.current?.wordsWidthOf(l.id);
+          const width = widest ? fitWidthOf(widest) : l.width;
+          return Math.abs(width - l.width) < 0.5
+            ? []
+            : [[l.id, widthInPlace(l, l.align, width)] as const];
+        });
+        if (fits.length) change((d) => withLayersChanged(d, Object.fromEntries(fits)));
+        return;
+      }
       if (picked?.kind !== 'text') return;
       const widest = stage.current?.wordsWidthOf(picked.id);
       if (!widest) return;
@@ -720,6 +932,7 @@ export default function DesignEditor({
         return l?.kind === 'text' ? withLayerChanged(d, l.id, widthInPlace(l, l.align, width)) : d;
       });
     },
+    tryFont: (font) => setFontTry(font && picked?.kind === 'text' ? { id: picked.id, font } : null),
     order: (how: Order) => pickedId && change((d) => withLayerMoved(d, pickedId, how)),
     canOrder: (how: Order) => !!pickedId && canMove(doc, pickedId, how),
     copy: copyPicked,
@@ -811,9 +1024,7 @@ export default function DesignEditor({
       if (mod && key === 'a') {
         // Everything on the page that isn't locked.
         e.preventDefault();
-        const on = docNow.current.pages[pageAt(docNow.current, pageIdNow.current)];
-        setEditingId(null);
-        setPickedIds((on?.layers ?? []).filter((l) => !l.locked).map((l) => l.id));
+        pickAll();
         return;
       }
       const now = thingsIn(docNow.current, liveIds);
@@ -896,10 +1107,33 @@ export default function DesignEditor({
     groupPicked,
     liveIds,
     page,
+    pickAll,
     resizing,
     ungroupPicked,
     versions,
   ]);
+
+  // ---------------------------------------------------------------- the right-click menu
+
+  const pageMenu: PageMenuActions = {
+    copy: copyPicked,
+    remove: removePicked,
+    group: groupPicked,
+    ungroup: ungroupPicked,
+    canGroup: props.canGroup,
+    canUngroup: props.canUngroup,
+    lock: lockPicked,
+    order: props.order,
+    canOrder: props.canOrder,
+    paste: () => addAll(copiesOfLayers(clipboard.current, page)),
+    canPaste: clipboard.current.length > 0,
+    pickAll,
+  };
+  const closeMenu = useCallback(() => {
+    setMenu(null);
+    // The page gets the keys back.
+    holder.current?.focus({ preventScroll: true });
+  }, []);
 
   // ---------------------------------------------------------------- typing over words
 
@@ -1342,6 +1576,14 @@ export default function DesignEditor({
               className="absolute inset-0 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring"
               role="application"
               aria-label={W.pageLabel}
+              // The menu key (or Shift+F10) on the page itself: a right-click is the page's own (./stage.ts).
+              onContextMenu={(e) => {
+                if (e.target !== e.currentTarget) return;
+                e.preventDefault();
+                const edge = e.currentTarget.getBoundingClientRect();
+                setEditingId(null);
+                setMenu({ x: edge.left + edge.width / 2, y: edge.top + edge.height / 2 });
+              }}
               data-testid="design-page"
             />
             {editing && typingStyle ? (
@@ -1380,6 +1622,7 @@ export default function DesignEditor({
         <PropsPanel
           layer={picked}
           several={pickedAll.length > 1 ? pickedAll.length : 0}
+          block={blockNow}
           background={first.background}
           backgroundFollows={!!first.backgroundFrom}
           brandColor={kit.color}
@@ -1397,6 +1640,13 @@ export default function DesignEditor({
         />
       </div>
 
+      <PageMenu
+        at={menu}
+        picked={pickedAll.length}
+        locked={pickedAll.length > 0 && pickedAll.every((l) => l.locked)}
+        onClose={closeMenu}
+        actions={pageMenu}
+      />
       <DownloadDialog
         open={downloading}
         onOpenChange={setDownloading}

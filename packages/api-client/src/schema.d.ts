@@ -39935,10 +39935,10 @@ export interface operations {
                         /** @description Turned to this many degrees clockwise, about its middle, so it stays where it is unless x or y is given too. */
                         rotation?: number;
                         /**
-                         * @description For add_shape. Left out: rect.
+                         * @description For add_shape. Left out: rect. A drawn shape (star, arrow, heart…) is filled and outlined like a box.
                          * @enum {string}
                          */
-                        shape?: "rect" | "rounded" | "ellipse" | "line";
+                        shape?: "rect" | "rounded" | "ellipse" | "line" | "triangle" | "right-triangle" | "diamond" | "pentagon" | "hexagon" | "octagon" | "star" | "burst" | "arrow" | "double-arrow" | "chevron" | "heart" | "speech-bubble" | "plus" | "parallelogram" | "trapezoid";
                         /** @description The words’ size, in the page’s units. */
                         size?: number;
                         /** @description Space between letters: 0 to 0.2. */
@@ -40507,7 +40507,7 @@ export interface operations {
                                 /** @default 0 */
                                 rotation?: number;
                                 /** @enum {string} */
-                                shape: "rect" | "ellipse" | "line";
+                                shape: "rect" | "ellipse" | "line" | "triangle" | "right-triangle" | "diamond" | "pentagon" | "hexagon" | "octagon" | "star" | "burst" | "arrow" | "double-arrow" | "chevron" | "heart" | "speech-bubble" | "plus" | "parallelogram" | "trapezoid";
                                 /** @default null */
                                 stroke?: string | null;
                                 /** @enum {string} */
@@ -40945,7 +40945,7 @@ export interface operations {
                                     /** @default 0 */
                                     rotation: number;
                                     /** @enum {string} */
-                                    shape: "rect" | "ellipse" | "line";
+                                    shape: "rect" | "ellipse" | "line" | "triangle" | "right-triangle" | "diamond" | "pentagon" | "hexagon" | "octagon" | "star" | "burst" | "arrow" | "double-arrow" | "chevron" | "heart" | "speech-bubble" | "plus" | "parallelogram" | "trapezoid";
                                     /** @default null */
                                     stroke: string | null;
                                     /** @enum {string} */
@@ -88705,7 +88705,7 @@ export interface operations {
                                     /** @default 0 */
                                     rotation: number;
                                     /** @enum {string} */
-                                    shape: "rect" | "ellipse" | "line";
+                                    shape: "rect" | "ellipse" | "line" | "triangle" | "right-triangle" | "diamond" | "pentagon" | "hexagon" | "octagon" | "star" | "burst" | "arrow" | "double-arrow" | "chevron" | "heart" | "speech-bubble" | "plus" | "parallelogram" | "trapezoid";
                                     /** @default null */
                                     stroke: string | null;
                                     /** @enum {string} */
@@ -89192,7 +89192,7 @@ export interface operations {
                                         /** @default 0 */
                                         rotation: number;
                                         /** @enum {string} */
-                                        shape: "rect" | "ellipse" | "line";
+                                        shape: "rect" | "ellipse" | "line" | "triangle" | "right-triangle" | "diamond" | "pentagon" | "hexagon" | "octagon" | "star" | "burst" | "arrow" | "double-arrow" | "chevron" | "heart" | "speech-bubble" | "plus" | "parallelogram" | "trapezoid";
                                         /** @default null */
                                         stroke: string | null;
                                         /** @enum {string} */
@@ -89434,7 +89434,7 @@ export interface operations {
                                     /** @default 0 */
                                     rotation: number;
                                     /** @enum {string} */
-                                    shape: "rect" | "ellipse" | "line";
+                                    shape: "rect" | "ellipse" | "line" | "triangle" | "right-triangle" | "diamond" | "pentagon" | "hexagon" | "octagon" | "star" | "burst" | "arrow" | "double-arrow" | "chevron" | "heart" | "speech-bubble" | "plus" | "parallelogram" | "trapezoid";
                                     /** @default null */
                                     stroke: string | null;
                                     /** @enum {string} */

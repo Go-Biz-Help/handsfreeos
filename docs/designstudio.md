@@ -13,9 +13,11 @@ and files the worker draws; part 4, the Assistant making and changing designs, a
 QR codes, cropping, groups, word effects, free photos and finding a design by its words; part 6, AI pictures,
 Remove background and Make it another size; part 7, the phone app: see a design, share it and change its
 words; part 8, the bigger brand kit: more colors, a font for headings and more logos, kept in core; part 9,
-one for each customer: blanks in a design's words, filled for each of many; and part 10, size and place: the size
+one for each customer: blanks in a design's words, filled for each of many; part 10, size and place: the size
 and the angle said on the page and typed in the panel, Keep shape, a lock for X, Y and the angle, and Fit box to
-words. The add-on is in
+words; and part 11, picking, locking, shapes and fonts: a box dragged on the page to pick several things, a
+right-click menu, a locked thing that's picked and unlocked on the page, 16 more shapes, and a font list that tries
+a font on the page before it's kept. The add-on is in
 `development`, offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
 business.
 
@@ -31,6 +33,7 @@ business.
 | Lining up, snapping, where a new picture goes, and zoom         | `layout.ts` (pure)                                                                   |
 | New words, pictures, shapes and pages, and changing a drawing   | `things.ts` (pure)                                                                   |
 | Drawing a thing, and laying a page out off-screen               | `nodes.ts` (pure; whoever draws hands the engine in)                                 |
+| The drawn shapes: a star, an arrow, a heart and the rest        | `shapes.ts` (pure)                                                                   |
 | The icons, and finding one by a word                            | `icons.ts` (pure; written by `scripts/design-icons.mjs`, never by hand)              |
 | Free photos: the library's addresses, credits and search shapes | `photos.ts` (pure)                                                                   |
 | A design as a PDF, with a print shop's edges                    | `pdf.ts` (pure; whoever makes the file hands the writer in)                          |
@@ -63,6 +66,7 @@ business.
 | Drawing a small picture outside the editor                      | `apps/web/src/addons/design/draw.ts`                                                 |
 | The editor, its pages strip, AI words, Download and its dialogs | `apps/web/src/addons/design/editor/`                                                 |
 | The Crop box, and where a picture is shown from                 | `editor/crop-dialog.tsx`, `editor/src.ts`                                            |
+| The right-click menu, and the font list                         | `editor/page-menu.tsx`, `editor/font-pick.tsx`                                       |
 | Make a picture, Remove background, and Make it another size     | `editor/ai-pictures.tsx`, `editor/resize-dialog.tsx`, `size-picker.tsx`              |
 | Make one for each customer, and handing a file to the browser   | `editor/many-dialog.tsx`, `editor/save-file.ts`                                      |
 | The Assistant's checklist for its screens                       | `packages/core/src/assistant/ledger/design.json`                                     |
@@ -221,14 +225,16 @@ the drawing engine (Konva) needs the browser.
 - **Under the page:** the pages strip (see "Pages").
 - **On the left:** Words (a heading, a subheading, body words, and the business's own details: name, phone,
   website, address, license number), Pictures (Your pictures, upload, and Free photos where they're set up), Shapes
-  (a box, a rounded box, a circle, a line), Icons, QR code, Brand kit (the logo, the brand color, the brand font,
-  the page's color) and Layers.
+  (a box, a rounded box, a circle, a line and 16 drawn ones: see "Shapes"), Icons, QR code, Brand kit (the logo,
+  the brand color, the brand font, the page's color) and Layers, where each thing has a lock of its own.
 - **In the middle:** the page. Click a thing to pick it. Drag to move it; it snaps to the page's middle and edges
-  and to other things. Drag a corner to resize, and the round handle to turn. Double-click words, or press Enter,
-  to type over them. Double-click a picture to crop it. Shift and a click picks several things (see "Picking
-  several things, and groups").
+  and to other things, and so do several things dragged together, as the one box they fill. Drag a corner to resize, and the round handle to turn. Double-click words, or press Enter,
+  to type over them. Double-click a picture to crop it. Shift and a click, or a box dragged on empty paper, picks
+  several things (see "Picking several things, and groups"). A right-click opens a menu for what's picked (see
+  "The right-click menu").
 - **On the right:** what can change about the thing picked, or the page's color when nothing is. One thing picked
   starts with its size, place and angle (see "Size and place"); a box of words has AI words next (see "AI words").
+  Several things picked, or a group, have the same Size and place, for the box they fill together.
 - **Keys:** arrows nudge (Shift for a bigger step), Delete removes, Ctrl or ⌘ with Z, Y, C, V and D undo, redo,
   copy, paste and copy in place, with A pick everything on the page, with G group and with Shift and G ungroup,
   Escape lets go. They act on everything picked.
@@ -266,10 +272,20 @@ newsletter's pages.
 
 - **Shift and a click adds a thing to what's picked,** or takes it out. Ctrl or ⌘ with A picks everything on the
   page that isn't locked. Clicking empty paper lets go, unless Shift is held.
+- **A box dragged on empty paper picks everything it touches,** however little of it (`boxesTouch`, on each
+  thing's box as it sits on the page, turned or not), as the box is drawn. It can start beside the page too. A
+  group comes whole. With Shift held it adds to what was picked. A drag that starts on a locked thing draws the box
+  as well, so a locked background never gets in the way of picking what's on it. A press that moves less than 4
+  pixels is a click, not a box.
 - **Several things move, resize and turn as one.** They resize by their corners only, keeping their shape, so a
   turned thing never skews. Every thing's change lands as one step, so one Undo takes the whole move back.
-- **The right-hand panel says how many are picked,** with Group, Ungroup, Line up on the page (the block of them
-  moves as one), Copy and Remove.
+- **Dragged together they snap as one.** The box they fill meets the page's middle and edges and the other
+  things', with the same guide lines as one thing dragged, and every one of them takes the same nudge
+  (`snapTogether`, in `stage.ts`). Before the owner's note of 2 Dec 2026 only a thing dragged alone snapped, so a
+  group never showed a guide. One of them held a way keeps the lot from snapping that way.
+- **The right-hand panel says how many are picked,** with their size, place and angle to type (see "Size and place
+  for several things"), Group, Ungroup, Line up on the page (the block of them moves as one), Lock, Copy and
+  Remove.
 - **A group is a mark on each thing,** not a thing of its own: `group`, an id the things share, all on one page
   (`withGroup`, `withoutGroup`). So layers, saving, drawing and the Assistant's steps need nothing new for it.
 - **One click picks the whole group. A second click picks the one thing inside it,** to change its words or its
@@ -277,7 +293,88 @@ newsletter's pages.
 - **A copy of a group is a group of its own.** Removing things leaves the rest of their group together; a group
   left with one thing is no group.
 - **A locked thing stays put.** It's left out when several are picked on the page, and a move of its group leaves
-  it where it is.
+  it where it is. A group locked whole is one locked thing. See "Locked things".
+
+## The right-click menu
+
+A right-click on the page (or the keyboard's menu key, with the page in focus) opens a short menu where the pointer
+is. Part 11, from the owner's notes of 2 Dec 2026. It does nothing the right-hand panel and the keys don't: it's a
+shorter way to Group and Lock.
+
+- **A right-click picks what it's on first,** unless that's already among the things picked: then they all stay
+  picked. On a thing in a group it picks the group. On empty paper it lets go of everything. On a handle of what's
+  picked, or on a locked thing's lock, the pick stays as it is.
+- **With one thing picked:** Copy, Lock, Bring to the front, Bring forward, Send back, Send to the back, Remove.
+- **With several:** Copy, Group or Ungroup (whichever can be done), Lock, Remove. Lock locks every one. One whole
+  group stays picked, as the one locked thing it now is; things that aren't a group are let go, since locked
+  things aren't picked together.
+- **On a locked thing:** Unlock and Copy.
+- **On empty paper:** Pick everything on the page, and Paste, once something was copied with Ctrl or ⌘ and C.
+- **Copy is the panel's Copy:** a copy lands beside the thing. Ctrl or ⌘ with C still copies to paste later.
+- **It's a menu like any other** (`page-menu.tsx`, core's dropdown, opened from a spot with no size where the
+  pointer was). Arrow keys, Enter and Escape work in it, and its keys never reach the page.
+
+## Locked things
+
+Lock is at the foot of the right-hand panel, in the right-click menu and on each row of Layers. A locked thing
+can't be moved, resized, turned, typed over or cropped until it's unlocked.
+
+- **A click picks a locked thing, alone.** Before part 11 it could only be picked from Layers, and nothing on the
+  page said why it wouldn't move. Now it shows its frame with no handles, and a small lock at its top right corner.
+- **Pressing that lock unlocks it.** So do Unlock in the right-click menu, the notice at the top of the right-hand
+  panel ("Locked: it can't be moved, resized or turned."), the Unlock button at the panel's foot and its row in
+  Layers.
+- **It's never picked with other things.** Shift and a click on one does nothing, a dragged box and Ctrl or ⌘ with
+  A leave it out, and a drag that starts on it draws the picking box instead of moving it. The one exception is
+  its own group: picked through another thing of the group it comes along, and stays where it is when they move.
+- **A group locked whole is one locked thing.** Lock on a group, from the panel's foot or the right-click menu,
+  locks every thing in it and leaves it picked. A click on any of them picks them all, in one frame with no
+  handles and one lock at its corner; that lock, the panel's notice ("Locked: they can't be moved, resized or
+  turned.") and Unlock in the menu unlock them all. With only some of a group locked, a click on a locked one
+  still picks it alone.
+- **Layers shows a closed lock on a locked thing's row always,** and an open one on the other rows as the pointer
+  or the keyboard reaches them. Pressing it locks or unlocks without picking the thing.
+- **Its colors and words can still be set from the panel,** as before: Lock is about where it sits.
+
+## Shapes
+
+The Shapes panel has a box, a rounded box, a circle and a line, and from part 11 sixteen drawn shapes: a triangle,
+a right triangle, a diamond, a pentagon, a hexagon, an octagon, a star, a burst, an arrow, a two-way arrow, a
+chevron, a heart, a speech bubble, a plus, a slanted box and a trapezoid.
+
+- **Each is an outline on a square one unit to a side** (`shapes.ts`, `DRAWN_SHAPES`): moves, lines and curves,
+  drawn by hand here. It's stretched to the shape's own box, so a triangle can be made tall or flat.
+- **They're shapes like a box:** the same `shape` layer, with the outline's key in `shape` ("star"). Fill, outline,
+  thickness, see-through, size, place, angle, locks, groups, copies and layers work unchanged. Rounded corners are
+  the box's alone.
+- **The engine's own pen draws them** (`drawShape` in `nodes.ts`, a box told how to draw itself), so the editor, a
+  download, a small picture and a file the worker draws all come from the one list, and nothing new is loaded. A
+  click lands on the shape itself, not on the empty corners of its box.
+- **A new one starts as wide for its height as it's meant to look** (`aspect`): a star regular, an arrow long. One
+  that squashing would spoil (a star, a burst, a heart, a plus, a pentagon, a hexagon, an octagon) starts with
+  Keep shape on, which a click lets go.
+- **A tile in the panel is the same outline** as an SVG path (`shapePath`), so the tile can't drift from the shape.
+- **The Assistant adds one by its key** (`add_shape` with `shape: "star"`), and reads it back by that key.
+- **A design as an email** draws one as part of a picture, as it does a circle.
+
+## Trying a font
+
+The Font box on a box of words opens a list of every font, each written in its own letters. Part 11, from the
+owner's notes of 2 Dec 2026.
+
+- **Resting the pointer on a font shows the picked words on the page in it.** Moving off the list, or shutting it,
+  puts them back. Arrowing through the list tries each font the same way.
+- **Nothing changes until one is clicked** (or Enter is pressed on the one being tried). A try isn't in the
+  drawing: the editor hands the page a copy with that one box's font swapped (`fontTry` in `editor.tsx`). So
+  there's nothing to save, nothing for Undo, and the small pictures don't flicker.
+- **The weight comes with it.** A font with no weight like the words' own is tried, and kept, in its nearest
+  (`nearestWeight`).
+- **The brand kit's font and heading font come first,** marked. A font from somewhere else (one Match my website
+  found) stays in the list at the end while the words are in it.
+- **Typing finds a font by name.** The cursor starts in the box (click, then type), and Enter keeps the only one
+  found.
+- **The fonts' letters are asked for when the list opens,** not with the editor (`fontsReady`): most visits never
+  open it. Until a font arrives its name shows in the stand-in.
 
 ## Size and place
 
@@ -292,17 +389,18 @@ type. Part 10, from the owner's notes of 2 Dec 2026.
   The label is `stage.ts`'s (`measure`), and shows only during the drag.
 - **A typed size.** Words take a width, and stand as tall as their lines need. A line takes a length. A picture, an
   icon and a QR code always keep their shape, so typing one side works out the other (`sizedTo`).
-- **Keep shape** is the link between a box's or a circle's width and height: `lockRatio` on the shape. With it on,
+- **Keep shape** is the link between a shape's width and height: `lockRatio` on the shape. With it on,
   typing one side works out the other, and on the page the shape resizes by its corners only. It's off for a new
-  shape, as shapes always were.
+  box, circle or triangle, as shapes always were, and on for a new star, heart and the like (see "Shapes").
 - **A typed angle turns the thing about its middle** (`turnedAboutMiddle`), as the round handle does, so its X and
   Y change with it and come back when it's turned back. Angles are kept from -180 to 180 (`tidyTurn`).
 - **A lock beside X, Y or the angle holds just that** (`lockX`, `lockY`, `lockTurn`). Held left to right, a thing
   can't be dragged, nudged with the arrow keys, lined up or snapped that way, and still moves up and down
   (`heldMove`). Held both ways it can't be dragged at all. With its angle held, the round handle goes; several
   things picked can't be turned while one of them is held. The box beside a closed lock is greyed.
-- **A hold is not Lock.** A locked thing can't be picked on the page or changed at all. A held thing can still be
-  resized, typed in and recolored, and resizing it from its left or its top still moves that side.
+- **A hold is not Lock.** A locked thing can't be moved, resized or turned at all (see "Locked things"). A held
+  thing can still be resized, typed in and recolored, and resizing it from its left or its top still moves that
+  side.
 - **Fit box to words** brings a box of words in to its widest line (`fitWidthOf`; the browser measures the line,
   `wordsWidthOf`). Words on the left stay where they start, centered ones keep their middle and ones on the right
   keep where they end, turned or not (`widthInPlace`). One Undo takes it back.
@@ -310,6 +408,35 @@ type. Part 10, from the owner's notes of 2 Dec 2026.
   `held` on a thing. Sizes, places and angles it could always set; a step's `rotation` now turns a thing about its
   middle too, unless the same step says where it goes (before part 10 it swung about its top left corner). It
   can't fit a box to its words exactly: only a browser measures words, so it sets a width by numbers.
+
+## Size and place for several things
+
+Several things picked, or a group, start the right-hand panel with the same Size and place: the owner's note of
+2 Dec 2026 ("all the sizing and locking etc changes should be available to grouped objects as well"). A group is
+still only a mark on each thing, so none of this is kept anywhere new: every number typed changes the things
+themselves.
+
+- **The numbers are those of the box they fill together,** straight on the page, as the page drew them
+  (`boxOfAll`, since only the page knows how tall words came out). The editor reads it after each drawing
+  (`block`), in whole pixels or inches like one thing's. Locked things in a group aren't counted, since they
+  don't move; a group locked whole is counted whole, with every box greyed.
+- **A typed X or Y moves them all** by as much, so the box's left side or top lands on the number.
+- **A typed width or height resizes them in step** from the box's top left corner: every thing by the same
+  amount, its place with it (`scaledAbout`), so they keep their places and shapes among themselves. Words grow by
+  their size and keep their lines. Keep shape shows as always on. They go no smaller than the smallest of them can
+  (words 4 units tall, a box of words 20 wide, a shape one unit), and no bigger than the biggest (`scaleLimits`).
+- **A typed angle turns them as one** about the middle of the box they fill (`turnedAbout`). Their angle is the
+  bottom one's: each turns by what that one has to. The page says the same angle while the round handle turns
+  them.
+- **Typing is worked out from where they started.** "45" is one turn of 45 degrees, not 4 and then 41 more about
+  a middle that had moved, and a size typed digit by digit is rounded once (`blockFrom`, in `editor.tsx`). It
+  holds for as long as the things are still as the last digit left them.
+- **A lock beside X, Y or the angle holds every one of them** (`lockX`, `lockY`, `lockTurn` on each). It shows
+  closed when any of them is held that way, and its box is greyed: pressing it then lets them all go.
+- **Fit boxes to words** shows when one of them is a box of words, and fits every one that isn't locked.
+- **Lock is at the panel's foot,** as it is for one thing. See "Locked things" for a group locked whole.
+- **The Assistant** does the same with the steps it has: it reads every thing's place, size and holds
+  (`design_get_design`) and sets them thing by thing in one `change`. It has no step for a group as one.
 
 ## Icons
 
@@ -654,7 +781,7 @@ dragging things about the page.
 - **It reads first.** `design_get_design` lists what's on every page, front first: each thing's id, what it is,
   its words or its shape, and where it is and how big, in the page's own units, with the page's size. A long
   design is cut to fit, saying how much was left off (`outlineToRead`).
-- **A step does one thing** (`DESIGN_STEP_KINDS`): add words, a shape, a picture from Your pictures, the logo, an
+- **A step does one thing** (`DESIGN_STEP_KINDS`): add words, a shape (a box, a circle, a line or a drawn one by its key: see "Shapes"), a picture from Your pictures, the logo, an
   icon (by what it shows: "phone"), a QR code for a link, or a free photo exactly as `design_search_photos`
   answered it; change a thing (its words, font, size, bold, italic, underline, lining up, spacing, color, fill,
   outline, corners, place, size, turn, how see-through, lock, which ways it's held (left to right, up and down,
@@ -935,8 +1062,22 @@ link to Templates opens the web.
 - **A hold stops moving, never changing.** `lockX` and `lockY` are checked wherever a thing is moved by hand: the
   drag, the arrow keys, Line up and snapping (`heldMove`, and `stage.ts`). A new way to move a thing by hand checks
   them too. A typed number, a resize and the Assistant's steps still go through.
+- **A group has no size, place or angle of its own in the drawing.** What the panel says of several things is read
+  off the things (`boxOfAll`, the bottom one's angle), and what's typed changes each of them (`scaledAbout`,
+  `turnedAbout`). Saved drawings and the Assistant's steps know only things, so nothing new is kept for a group.
 - **Sizes are shown and typed through `sizes.ts`** (`shownLength`, `lengthTyped`, `sizeShown`), so the panel and
   the label on the page say the same number for the same thing.
+- **A drawn shape's key is kept in saved drawings and said to the Assistant.** Never rename or reuse one; a test
+  holds the list. A new one goes at the end of `DRAWN_SHAPE_KEYS`. Changing an outline changes every saved design
+  that has that shape, so fix one only when it's wrong.
+- **A shape is drawn from `shapes.ts` and nowhere else.** The page, the tile, a download and the worker's file all
+  read that one outline. Don't draw a shape with an engine shape of its own (a star node, a path node): the worker
+  would need it too, and the two would drift.
+- **A locked thing is picked alone.** Nothing can be done to it with other things, so it never joins them: not by
+  Shift and a click, a dragged box, or Ctrl or ⌘ with A. Only its own group brings it along, and leaves it where
+  it is.
+- **Trying a font never touches the drawing.** It's a copy handed to the page. Don't make a try a change that's
+  undone after: it would save, flicker the small pictures, and leave steps in Undo.
 - **A blank's path is kept in saved drawings.** Never rename or reuse one; a test holds the list. A new one goes
   at the end of `DESIGN_BLANKS`.
 - **A blank is written and filled core's way** (`parseTag`, `render`). Don't add a second way to write one, and
@@ -1065,8 +1206,37 @@ link to Templates opens the web.
   the Angle box do. It used to turn about the top left corner, which swung the thing across the page.
 - **No migration, and nothing new on the phone.** The new marks are inside the drawing.
 
+## Where part 11 differs from the plan
+
+- **Part 11 wasn't in the first plan.** It's from the owner's notes of 2 Dec 2026: group several things, lock a
+  thing, more shapes, and a font list that shows the words in a font before it's picked. Grouping and Lock were
+  there since part 5 and part 1; what was missing was a way to reach them on the page, so this part adds the
+  dragged box, the right-click menu and a locked thing that says it's locked.
+- **A locked thing can be clicked.** It used to ignore the pointer, which read as broken. It's picked alone and
+  shows a lock; it still can't be dragged, and a drag on it picks what's on top of it.
+- **Sixteen shapes drawn here, not a library of them.** Each is a few points in `shapes.ts`. Nothing is loaded,
+  and nothing is anyone else's.
+- **The font list is our own list, not the browser's.** A browser's own drop-down can't show each font in its
+  letters or say which one the pointer is on.
+- **No migration, and nothing new on the phone.** A new shape is a new word in the drawing's `shape`; the phone
+  shows the worker's picture.
+- **Groups got what one thing has, the same day.** The owner tried parts 10 and 11 on a group and found no guide
+  lines, no size or place to type and no lock that kept it one thing. Several things dragged together now snap
+  as one, the panel has Size and place for them, and a group locked whole is picked and unlocked whole.
+
 ## Not yet
 
+- A group's own angle and size, remembered: a group is a mark on each thing, so its angle is its bottom thing's
+  and its box is always straight on the page.
+- Snapping while several things are resized or turned, and snapping to an even gap between things.
+
+- Lines with arrowheads, and shapes with words inside them that move as one. A shape and a box of words can be
+  grouped.
+- Rounded corners on a drawn shape, and a star with more or fewer points. Each is one outline.
+- A person's own shape, drawn with a pen or brought in as an SVG.
+- Trying a color, a size or an effect on the page before it's kept, the way a font is tried.
+- The right-click menu on the pages strip, in Layers, and on the phone.
+- A dragged box that picks only what's wholly inside it.
 - The numbers in the panel following a drag as it happens. The label on the page does; the panel catches up when
   the drag ends.
 - Typed sizes, places and angles for several things at once. One thing picked has them.
@@ -1094,7 +1264,7 @@ link to Templates opens the web.
 - Searching the ready-made templates by a word. There are 42, sorted by kind.
 - Following one of the kit's shades from the editor. A person can set a thing to the brand color itself; the soft
   and deep shades come only on a ready-made template.
-- Pictures inside shapes other than a circle or an oval.
+- Pictures inside shapes other than a circle or an oval: a photo in a star or a heart.
 - A QR code picked from a list of the business's booking pages, forms and review page, and counting its scans.
 - Free photos in the ready-made templates, and searching them by color.
 - Cropping by eye for the Assistant: it crops to a shape around the picture's middle.

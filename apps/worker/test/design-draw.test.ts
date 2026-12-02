@@ -21,6 +21,7 @@ import {
 } from '@hfos/core/addons/design/doc';
 import { designPdf, type PdfWriter } from '@hfos/core/addons/design/pdf';
 import { STOCK_PHOTO_WIDEST, stockPhotoSrc } from '@hfos/core/addons/design/photos';
+import { DRAWN_SHAPE_KEYS } from '@hfos/core/addons/design/shapes';
 import { downloadSizeOf, pageSizeOf, workerSizeOf } from '@hfos/core/addons/design/sizes';
 import { STARTERS, starterDoc, starterSize } from '@hfos/core/addons/design/starters/index';
 import {
@@ -139,6 +140,58 @@ describe('drawing a page', () => {
     // The paper, then the box on it.
     expect(await pixel(drawn!.bytes, 10, 1000)).toEqual([226, 87, 43, 255]);
     expect(await pixel(drawn!.bytes, 540, 540)).toEqual([28, 126, 214, 255]);
+  });
+
+  it('draws a drawn shape by its outline: a triangle leaves its top corners to the page', async () => {
+    const page = pageSizeOf(POST);
+    const doc = withLayer(withBackground(blankDoc(), '#ffffff'), {
+      ...newShape(page, 'triangle', '#1c7ed6'),
+      x: 340,
+      y: 340,
+      width: 400,
+      height: 400,
+    });
+    const [drawn] = await drawPages({ doc, page, scale: 1, type: 'image/png' }, deps());
+    // Blue down its middle, from just under its point to its foot.
+    expect(await pixel(drawn!.bytes, 540, 380)).toEqual([28, 126, 214, 255]);
+    expect(await pixel(drawn!.bytes, 540, 730)).toEqual([28, 126, 214, 255]);
+    expect(await pixel(drawn!.bytes, 360, 730)).toEqual([28, 126, 214, 255]);
+    // And the page where a box would have had its top corners.
+    expect(await pixel(drawn!.bytes, 350, 350)).toEqual([255, 255, 255, 255]);
+    expect(await pixel(drawn!.bytes, 730, 350)).toEqual([255, 255, 255, 255]);
+  });
+
+  it('draws every drawn shape inside its box, filling a good part of it and never all of it', async () => {
+    const page = pageSizeOf(POST);
+    let doc = withBackground(blankDoc(), '#ffffff');
+    DRAWN_SHAPE_KEYS.forEach((key, i) => {
+      doc = withLayer(doc, {
+        ...newShape(page, key, '#1c7ed6'),
+        x: 40 + (i % 4) * 260,
+        y: 40 + Math.floor(i / 4) * 260,
+        width: 200,
+        height: 200,
+      });
+    });
+    const [drawn] = await drawPages({ doc, page, scale: 1, type: 'image/png' }, deps());
+    for (const [i, key] of DRAWN_SHAPE_KEYS.entries()) {
+      const left = 40 + (i % 4) * 260;
+      const top = 40 + Math.floor(i / 4) * 260;
+      const blue = await count(
+        drawn!.bytes,
+        { left, top, width: 200, height: 200 },
+        [28, 126, 214],
+      );
+      expect(blue, key).toBeGreaterThan(200 * 200 * 0.25);
+      expect(blue, key).toBeLessThan(200 * 200 * 0.9);
+      // Nothing of it spills past its box.
+      const around = await count(
+        drawn!.bytes,
+        { left: left - 20, top: top - 20, width: 240, height: 240 },
+        [28, 126, 214],
+      );
+      expect(around - blue, key).toBeLessThan(40);
+    }
   });
 
   it('draws its words: white letters where the heading is', async () => {

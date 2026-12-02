@@ -2,8 +2,9 @@
 /**
  * The editor's left side (docs/designstudio.md, "The editor"): a rail of what can go on the page, and the panel each
  * opens. Words (a heading, a subheading, body words, and the business's own details), Pictures (Your pictures, with
- * uploading and Make a picture for people who may, and Free photos where they're on), Shapes, Icons, QR code, Brand
- * kit (the logo, color and font), and Layers (what's on the page, the front first).
+ * uploading and Make a picture for people who may, and Free photos where they're on), Shapes (a box, a circle, a line
+ * and the drawn ones, each a tile of its own outline), Icons, QR code, Brand kit (the logo, color and font), and
+ * Layers (what's on the page, the front first, each with a lock).
  */
 import { blankTag, DESIGN_BLANKS, MAILING_ADDRESS } from '@hfos/core/addons/design/blanks';
 import { brandHeadingFontOf } from '@hfos/core/addons/design/brand';
@@ -34,6 +35,7 @@ import {
   type StockPhotoFound,
   type StockShape,
 } from '@hfos/core/addons/design/photos';
+import { drawnShape, shapePath } from '@hfos/core/addons/design/shapes';
 import {
   qrLinkOf,
   SHAPE_STARTERS,
@@ -49,6 +51,7 @@ import {
   Image as ImageIcon,
   Layers,
   Lock,
+  LockOpen,
   Minus,
   Palette,
   QrCode,
@@ -87,7 +90,8 @@ const RAIL_ICONS: Readonly<Record<RailKey, LucideIcon>> = {
   kit: Palette,
   layers: Layers,
 };
-const SHAPE_ICONS: Readonly<Record<ShapeStarter, LucideIcon>> = {
+/** The four plain shapes' pictures; a drawn shape's tile is drawn from its own outline. */
+const SHAPE_ICONS: Readonly<Partial<Record<ShapeStarter, LucideIcon>>> = {
   rect: Square,
   rounded: SquareRoundCorner,
   ellipse: Circle,
@@ -117,6 +121,8 @@ export interface RailActions {
   /** The brand kit's font, or its heading font, on the words picked. */
   useBrandFont(role?: BrandFontRole): void;
   pick(id: string): void;
+  /** Locks a thing where it is, or unlocks it, from its row in Layers. */
+  lock(id: string, locked: boolean): void;
 }
 
 export function Rail({
@@ -289,9 +295,13 @@ function ShapesPanel({ actions }: { actions: RailActions }) {
   return (
     <div className="flex flex-col gap-2.5">
       <Hint>{W.shapes.hint}</Hint>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         {SHAPE_STARTERS.map((kind) => {
           const Icon = SHAPE_ICONS[kind];
+          const drawn = drawnShape(kind);
+          // Drawn as wide for its height as a new one starts, inside a 24 by 24 square.
+          const wide = drawn ? Math.min(24, 24 * drawn.aspect) : 24;
+          const tall = drawn ? Math.min(24, 24 / drawn.aspect) : 24;
           return (
             <button
               key={kind}
@@ -299,11 +309,28 @@ function ShapesPanel({ actions }: { actions: RailActions }) {
               onClick={() => actions.addShape(kind)}
               className={cn(
                 tile,
-                'flex flex-col items-center gap-1.5 px-2 py-3 text-[12.5px] text-text-2',
+                'flex flex-col items-center gap-1.5 px-1 py-2.5 text-center text-[11.5px] leading-tight text-text-2',
               )}
               data-testid={`design-add-${kind}`}
             >
-              <Icon className="h-7 w-7 text-text" strokeWidth={1.5} aria-hidden />
+              {Icon ? (
+                <Icon className="h-7 w-7 text-text" strokeWidth={1.5} aria-hidden />
+              ) : (
+                <svg
+                  viewBox="-2 -2 28 28"
+                  className="h-7 w-7 text-text"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.5}
+                  strokeLinejoin="round"
+                  aria-hidden
+                >
+                  <path
+                    d={shapePath(kind, wide, tall)}
+                    transform={`translate(${(24 - wide) / 2} ${(24 - tall) / 2})`}
+                  />
+                </svg>
+              )}
               {W.shapes[kind]}
             </button>
           );
@@ -689,14 +716,15 @@ function LayersPanel({
         {front.map((l) => {
           const Icon = LAYER_ICONS[l.kind];
           const on = pickedIds.includes(l.id);
+          const name = layerName(l);
           return (
-            <li key={l.id}>
+            <li key={l.id} className="group/layer flex items-center gap-0.5">
               <button
                 type="button"
                 aria-pressed={on}
                 onClick={() => actions.pick(l.id)}
                 className={cn(
-                  'flex w-full items-center gap-2 rounded-control border px-2.5 py-2 text-left text-[13px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+                  'flex min-w-0 flex-1 items-center gap-2 rounded-control border px-2.5 py-2 text-left text-[13px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
                   on
                     ? 'border-accent-soft bg-accent-soft text-accent-text'
                     : 'border-transparent text-text hover:bg-card-2',
@@ -704,19 +732,33 @@ function LayersPanel({
                 data-testid="design-layer"
               >
                 <Icon className="h-3.5 w-3.5 flex-none text-text-3" aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{layerName(l)}</span>
+                <span className="min-w-0 flex-1 truncate">{name}</span>
                 {l.group ? (
                   <Group
                     className="h-3.5 w-3.5 flex-none text-text-3"
                     aria-label={W.layers.grouped}
                   />
                 ) : null}
+              </button>
+              {/* A closed lock always shows; an open one waits for the pointer or the keyboard to reach its row. */}
+              <button
+                type="button"
+                aria-pressed={l.locked}
+                aria-label={l.locked ? W.layers.unlock(name) : W.layers.lock(name)}
+                title={l.locked ? W.layers.unlock(name) : W.layers.lock(name)}
+                onClick={() => actions.lock(l.id, !l.locked)}
+                className={cn(
+                  'flex h-8 w-8 flex-none items-center justify-center rounded-control text-text-3 hover:bg-card-2 hover:text-text focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+                  l.locked ? 'text-text-2' : 'opacity-0 group-hover/layer:opacity-100',
+                )}
+                data-testid="design-layer-lock"
+                data-locked={l.locked || undefined}
+              >
                 {l.locked ? (
-                  <Lock
-                    className="h-3.5 w-3.5 flex-none text-text-3"
-                    aria-label={W.layers.locked}
-                  />
-                ) : null}
+                  <Lock className="h-3.5 w-3.5" aria-hidden />
+                ) : (
+                  <LockOpen className="h-3.5 w-3.5" aria-hidden />
+                )}
               </button>
             </li>
           );

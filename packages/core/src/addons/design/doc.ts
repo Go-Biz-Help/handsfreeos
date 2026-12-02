@@ -11,7 +11,8 @@
  *
  * Part 5 added icons, QR codes, a picture's crop and frame, word effects and groups; part 10 a thing held one way
  * (`lockX`, `lockY`, `lockTurn`) and a shape that keeps its shape (`lockRatio`). Each is something a thing may carry
- * and an older drawing simply lacks, so the drawing's shape (`v`) is the same.
+ * and an older drawing simply lacks, so the drawing's shape (`v`) is the same. Part 11 added the drawn shapes
+ * (./shapes.ts): more values a shape's `shape` may hold, which no older drawing has.
  */
 import { z } from 'zod';
 import { FORM_DEFAULT_FONT, FORM_FONTS, isFontName } from '../../look/fonts';
@@ -19,6 +20,7 @@ import { LOOK_LOGO_PATH } from '../../look/look';
 import { PICTURE_PATH } from '../../look/pictures';
 import { designIconName, isDesignIcon } from './icons';
 import { STOCK_PHOTO_BY_LINK, STOCK_PHOTO_ID, STOCK_PHOTO_URL } from './photos';
+import { DRAWN_SHAPE_KEYS, DRAWN_SHAPES, type DrawnShapeKey } from './shapes';
 
 /** The most a design holds, so one always opens quickly and saves in one go. */
 export const DESIGN_LIMITS = {
@@ -261,12 +263,24 @@ export const ImageLayer = z.object({
 });
 export type ImageLayer = z.infer<typeof ImageLayer>;
 
-export const SHAPES = ['rect', 'ellipse', 'line'] as const;
+/** A box, a circle or oval, a line, and the drawn shapes (./shapes.ts): a triangle, a star, an arrow and the rest. */
+export const SHAPES = ['rect', 'ellipse', 'line', ...DRAWN_SHAPE_KEYS] as const;
 export type ShapeKind = (typeof SHAPES)[number];
 
+/** What each shape is called, in Layers and to a screen reader. */
+export const SHAPE_NAMES: Readonly<Record<ShapeKind, string>> = {
+  rect: 'Box',
+  ellipse: 'Circle',
+  line: 'Line',
+  ...(Object.fromEntries(DRAWN_SHAPES.map((s) => [s.key, s.name])) as Record<
+    DrawnShapeKey,
+    string
+  >),
+};
+
 /**
- * A shape: a box, a circle or oval, or a line. A line runs from its corner along its width, as thick as its
- * `strokeWidth`; its height isn't used.
+ * A shape: a box, a circle or oval, a line, or a drawn shape stretched to its box. A line runs from its corner along
+ * its width, as thick as its `strokeWidth`; its height isn't used.
  */
 export const ShapeLayer = z.object({
   ...base,
@@ -452,7 +466,7 @@ export function layerName(layer: DesignLayer): string {
     return layer.picture.from === 'logo' ? 'Logo' : layer.picture.from === 'stock' ? 'Photo' : 'Picture';
   if (layer.kind === 'icon') return `${designIconName(layer.icon)} icon`;
   if (layer.kind === 'qr') return 'QR code';
-  return layer.shape === 'rect' ? 'Box' : layer.shape === 'ellipse' ? 'Circle' : 'Line';
+  return SHAPE_NAMES[layer.shape];
 }
 
 /** Two decimals are plenty for a place on the page, and keep a drawing small. */

@@ -9,6 +9,7 @@ import {
   DESIGN_LIMITS,
   newLayerId,
   nearestWeight,
+  SHAPE_NAMES,
   tidy,
   type DesignDoc,
   type DesignLayer,
@@ -25,6 +26,7 @@ import {
   type TextWeight,
 } from './doc';
 import { newPictureBox, type PageSize } from './layout';
+import { DRAWN_SHAPE_KEYS, drawnShape } from './shapes';
 
 /** The color new words start in, and new shapes when the brand kit has no color. */
 export const DESIGN_INK = '#1a1d23';
@@ -109,8 +111,15 @@ export function newText(
   };
 }
 
-export const SHAPE_STARTERS = ['rect', 'rounded', 'ellipse', 'line'] as const;
+/** What the Shapes panel offers: a box, a rounded box, a circle, a line, then the drawn shapes (./shapes.ts). */
+export const SHAPE_STARTERS = ['rect', 'rounded', 'ellipse', 'line', ...DRAWN_SHAPE_KEYS] as const;
 export type ShapeStarter = (typeof SHAPE_STARTERS)[number];
+
+/** What each is called on its tile and to the Assistant. */
+export const SHAPE_STARTER_NAMES: Readonly<Record<ShapeStarter, string>> = {
+  ...SHAPE_NAMES,
+  rounded: 'Rounded box',
+};
 
 /**
  * A new shape in the middle of the page, in the color given. `brand` says that color is the brand kit's, so the shape
@@ -144,18 +153,24 @@ export function newShape(
     };
   }
   const side = Math.max(8, Math.round(short * 0.3));
+  // A drawn shape starts as wide for its height as it's meant to look: a star regular, an arrow long.
+  const drawn = drawnShape(kind);
+  const aspect = drawn?.aspect ?? 1;
+  const width = aspect >= 1 ? Math.round(side * aspect) : side;
+  const height = aspect >= 1 ? side : Math.round(side / aspect);
   return {
     ...base,
-    shape: kind === 'ellipse' ? 'ellipse' : 'rect',
-    x: Math.round((page.width - side) / 2),
-    y: tidy((page.height - side) / 2 + down),
-    width: side,
-    height: side,
+    shape: drawn ? drawn.key : kind === 'ellipse' ? 'ellipse' : 'rect',
+    x: Math.round((page.width - width) / 2),
+    y: tidy((page.height - height) / 2 + down),
+    width,
+    height,
     fill: color,
     ...(brand ? { fillFrom: 'brand' as const } : {}),
     stroke: null,
     strokeWidth: 0,
     radius: kind === 'rounded' ? Math.round(side * 0.12) : 0,
+    ...(drawn?.keeps ? { lockRatio: true } : {}),
   };
 }
 
@@ -348,6 +363,51 @@ export function sizedTo(
     ...(ask.width === undefined ? {} : { width: side(ask.width, 1) }),
     ...(ask.height === undefined ? {} : { height: side(ask.height, 1) }),
   };
+}
+
+/** The smallest and the biggest words are drawn, in the page's units (the drawing's own limits). */
+const MIN_WORDS_SIZE = 4;
+const MAX_WORDS_SIZE = 2000;
+const MAX_SIDE = 20_000;
+
+/**
+ * How far several things can shrink and grow together, as what their sizes are multiplied by: down to where the
+ * first of them is as small as it can be, up to where the first is as big. So a size typed for the lot is kept in
+ * step for every one of them, and none is squashed.
+ */
+export function scaleLimits(layers: readonly DesignLayer[]): { least: number; most: number } {
+  let least = 0;
+  let most = Infinity;
+  for (const l of layers) {
+    if (l.kind === 'text') {
+      least = Math.max(least, MIN_TEXT_WIDTH / l.width, MIN_WORDS_SIZE / l.size);
+      most = Math.min(most, MAX_SIDE / l.width, MAX_WORDS_SIZE / l.size);
+    } else if (l.kind === 'shape' && l.shape === 'line') {
+      least = Math.max(least, MIN_SIDE / l.width);
+      most = Math.min(most, MAX_SIDE / l.width);
+    } else {
+      least = Math.max(least, 1 / l.width, 1 / l.height);
+      most = Math.min(most, MAX_SIDE / l.width, MAX_SIDE / l.height);
+    }
+  }
+  return { least: Math.min(least, 1), most: Math.max(most, 1) };
+}
+
+/**
+ * A thing made `by` times as big about a point on the page, as a change to it: what a size typed for several
+ * things does to each, and what a corner of the frame round them does. It keeps its shape and its angle; its
+ * corner moves away from the point, or in to it, by as much. Words grow by their size, so their lines stay as
+ * they are.
+ */
+export function scaledAbout(
+  l: DesignLayer,
+  by: number,
+  about: { readonly x: number; readonly y: number },
+): Record<string, number> {
+  const at = { x: tidy(about.x + (l.x - about.x) * by), y: tidy(about.y + (l.y - about.y) * by) };
+  if (l.kind === 'text') return { ...at, width: tidy(l.width * by), size: tidy(l.size * by) };
+  if (l.kind === 'shape' && l.shape === 'line') return { ...at, width: tidy(l.width * by) };
+  return { ...at, width: tidy(l.width * by), height: tidy(l.height * by) };
 }
 
 /** How far a thing really goes when it's dragged, nudged or lined up: nowhere the way it's held (`lockX`, `lockY`). */

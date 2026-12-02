@@ -1,7 +1,8 @@
 /**
  * The page in Design Studio's editor (docs/designstudio.md, "The editor"): the drawing engine's side of it. It draws a
- * page of a design's drawing, lets one thing or several be picked, moved, resized and turned (things in a group go
- * together), says how big a thing is as it's resized and how far it's turned as it turns, holds a thing the way it's
+ * page of a design's drawing, lets one thing or several be picked (by a click, or by dragging a box round them),
+ * moved, resized and turned (things in a group go together), asks for the menu on a right-click, shows a lock on a
+ * locked thing that's picked, says how big a thing is as it's resized and how far it's turned as it turns, holds a thing the way it's
  * locked, snaps a dragged thing to the page and to the others, and draws the same drawing off-screen for a download
  * or a small picture, so a file always matches the screen. How each thing is drawn is core's (`@hfos/core/addons/design/nodes`), which this file hands the engine to:
  * the worker draws from the same code. Everything it's told and everything it says is in the page's own units; React
@@ -14,6 +15,7 @@ import {
   tidy,
 } from '@hfos/core/addons/design/doc';
 import {
+  boxesTouch,
   snapTo,
   tidyTurn,
   ZOOM_MAX,
@@ -48,6 +50,11 @@ const KIT = Konva as unknown as StageKit;
 const SNAP_PX = 6;
 /** The room kept around the page, in screen pixels. */
 export const PAGE_PAD = 48;
+/** How far, in screen pixels, a press on empty paper has to be dragged before it's a box to pick with. */
+const BAND_AFTER_PX = 4;
+/** A closed padlock, drawn 24 across: the mark on a locked thing that's picked. */
+const LOCK_MARK =
+  'M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 10 0v4';
 
 // ------------------------------------------------------------------------------------------------ pictures
 
@@ -248,6 +255,10 @@ export interface StageSays {
   zoomed(zoom: number, fit: boolean): void;
   /** The page moved or changed size on screen, so anything laid over it has to follow. */
   placed(): void;
+  /** A right-click (or a long press) on the page: the menu for what's picked, opened where it was pressed. */
+  menu(at: { readonly x: number; readonly y: number }): void;
+  /** The lock on what's picked and locked was pressed: unlock it, or every thing of a group locked whole. */
+  unlock(ids: readonly string[]): void;
 }
 
 export class DesignStage {
@@ -274,6 +285,17 @@ export class DesignStage {
     fill: '#ffffff',
     padding: 6,
   });
+  /** The box dragged over empty paper to pick what it touches. */
+  private readonly bandBox = new Konva.Rect({ listening: false, visible: false, strokeWidth: 1 });
+  /** Where that drag was pressed, on screen; what was picked before it, when Shift adds to it. */
+  private band: {
+    readonly x: number;
+    readonly y: number;
+    readonly had: readonly string[];
+    began: boolean;
+  } | null = null;
+  /** The lock shown at the corner of a locked thing that's picked: pressing it unlocks the thing. */
+  private readonly lockTag = new Konva.Group({ visible: false, name: 'lock-tag' });
   private readonly nodes = new Map<string, Shape>();
   private layers: readonly DesignLayer[] = [];
   private pickedIds: readonly string[] = [];
@@ -282,6 +304,8 @@ export class DesignStage {
   private narrowTo: string | null = null;
   /** What moved or changed size in this one drag, until it's all said together. */
   private pending: Record<string, Record<string, number>> | null = null;
+  /** The move of the pointer that several things dragged together were last lined up for. */
+  private linedFor: Event | null = null;
   private zoom = 1;
   private fit = true;
   private panX = PAGE_PAD;
@@ -328,19 +352,77 @@ export class DesignStage {
       new Konva.Tag({ fill: '#0f172a', cornerRadius: 6, opacity: 0.94 }),
       this.badgeWords,
     );
-    this.ui.add(this.lines, this.frame, this.badge);
+    this.bandBox.setAttrs({ stroke: accent, fill: `${accent}1f` });
+    this.lockTag.add(
+      new Konva.Circle({
+        radius: 13,
+        fill: '#ffffff',
+        stroke: accent,
+        strokeWidth: 1.5,
+        shadowColor: '#0f172a',
+        shadowOpacity: 0.18,
+        shadowBlur: 6,
+        shadowOffsetY: 1,
+      }),
+      new Konva.Path({
+        data: LOCK_MARK,
+        x: -7.2,
+        y: -7.8,
+        scale: { x: 0.6, y: 0.6 },
+        stroke: accent,
+        strokeWidth: 2.4,
+        lineCap: 'round',
+        lineJoin: 'round',
+        listening: false,
+      }),
+    );
+    this.lockTag.on('mouseenter', () => (this.stage.container().style.cursor = 'pointer'));
+    this.lockTag.on('mouseleave', () => (this.stage.container().style.cursor = ''));
+    this.lockTag.on('click tap', (e) => {
+      // Only the main button unlocks: a right-click here is the menu's.
+      if ((e.evt as MouseEvent).button) return;
+      this.stage.container().style.cursor = '';
+      if (this.pickedIds.length) this.says.unlock(this.pickedIds);
+    });
+    this.ui.add(this.lines, this.bandBox, this.frame, this.badge, this.lockTag);
     this.frame.on('transformstart', () => this.measure());
     this.frame.on('transformend', () => this.measured(null));
     this.stage.add(this.main, this.ui);
     this.lines.setAttr('accent', accent);
 
     this.stage.on('mousedown touchstart', (e) => {
-      if (e.target !== this.stage && e.target !== this.paper) return;
-      // Shift held: someone is adding to what's picked, and missed. Nothing is dropped.
-      if ((e.evt as MouseEvent).shiftKey) return;
-      this.pickedIds = [];
-      this.pick();
-      this.says.picked([]);
+      // The right button is the menu's (see `contextmenu`, below).
+      if ((e.evt as MouseEvent).button === 2) return;
+      const empty = e.target === this.stage || e.target === this.paper;
+      // A locked thing can't be dragged, so a drag that starts on one draws the box too: a locked background
+      // never gets in the way of picking what's on it.
+      if (!empty && !this.lockedAt(e.target)) return;
+      const more = !!(e.evt as MouseEvent).shiftKey;
+      // Shift held: someone is adding to what's picked. Nothing is dropped.
+      if (empty && !more) {
+        this.pickedIds = [];
+        this.pick();
+        this.says.picked([]);
+      }
+      const at = this.stage.getPointerPosition();
+      if (at) this.bandFrom(at, more ? this.pickedIds : []);
+    });
+    this.stage.on('contextmenu', (e) => {
+      e.evt.preventDefault();
+      const id = e.target.name() === 'thing' ? e.target.id() : null;
+      // A handle of what's picked, or its lock, is still what's picked.
+      const part = e.target.getParent();
+      const onPicked = part === this.frame || part === this.lockTag;
+      if (id) {
+        if (!this.pickedIds.includes(id)) this.press(id, false);
+      } else if (!onPicked && this.pickedIds.length) {
+        // On empty paper: the page's own menu, with nothing picked.
+        this.pickedIds = [];
+        this.pick();
+        this.says.picked([]);
+      }
+      this.narrowTo = null;
+      this.says.menu({ x: (e.evt as MouseEvent).clientX, y: (e.evt as MouseEvent).clientY });
     });
     this.stage.on('wheel', (e) => this.wheel(e.evt));
     this.watch = new ResizeObserver(() => this.resize());
@@ -350,6 +432,7 @@ export class DesignStage {
 
   destroy(): void {
     this.gone = true;
+    this.bandOver();
     this.watch.disconnect();
     this.stage.destroy();
   }
@@ -395,6 +478,7 @@ export class DesignStage {
           Math.max(node.getAttr('strokeWidth') as number, 16 / this.zoom),
         );
     this.frame.forceUpdate();
+    if (this.lockTag.visible()) this.tagLock(true);
     this.stage.batchDraw();
     const at = `${this.panX}|${this.panY}|${this.zoom}`;
     if (at !== this.placedAt) {
@@ -482,7 +566,8 @@ export class DesignStage {
             })
           : undefined,
       );
-      node.listening(!l.locked);
+      // A locked thing is still picked by a click, to see what it is and to unlock it. It just can't be dragged.
+      node.listening(true);
       node.visible(l.id !== editingId);
       node.zIndex(i);
     });
@@ -524,9 +609,21 @@ export class DesignStage {
    * together. Done here, at once, so a drag that starts on the press already carries everything picked.
    */
   private press(id: string, more: boolean): void {
-    const mine = this.withItsGroup(id);
+    const thing = this.layers.find((l) => l.id === id);
     const had = this.pickedIds.includes(id);
     this.narrowTo = null;
+    if (thing?.locked) {
+      // A locked thing is picked alone, and never joins what else is picked: nothing can be done to it with them.
+      // A group locked whole is one locked thing: it's picked whole, and unlocked whole.
+      const group = this.withItsGroup(id);
+      const whole = group.every((g) => this.layers.find((l) => l.id === g)?.locked) ? group : [id];
+      if (more || (had && this.pickedIds.length === whole.length)) return;
+      this.pickedIds = whole;
+      this.pick();
+      this.says.picked(this.pickedIds);
+      return;
+    }
+    const mine = this.withItsGroup(id);
     if (more)
       this.pickedIds = had
         ? this.pickedIds.filter((p) => !mine.includes(p))
@@ -585,12 +682,44 @@ export class DesignStage {
       this.frame.nodes(framed);
     else this.frame.forceUpdate();
     this.frame.moveToTop();
+    this.tagLock(layers.length > 0 && layers.every((l) => l.locked));
     this.ui.batchDraw();
+  }
+
+  /**
+   * Shows the lock at the top right corner of what's picked when it's locked (one thing, or a group locked whole),
+   * kept on screen; hides it otherwise.
+   */
+  private tagLock(show: boolean): void {
+    if (!show || !this.frame.nodes().length) {
+      this.lockTag.visible(false);
+      return;
+    }
+    const around = this.frame.getClientRect();
+    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+    this.lockTag.position({
+      x: clamp(around.x + around.width, 18, this.stage.width() - 18),
+      y: clamp(around.y, 18, this.stage.height() - 18),
+    });
+    this.lockTag.visible(true);
+    this.lockTag.moveToTop();
+  }
+
+  /** The id of the locked thing an event landed on; null for anything else. */
+  private lockedAt(target: unknown): string | null {
+    const node = target as Shape;
+    if (typeof node?.name !== 'function' || node.name() !== 'thing') return null;
+    const id = node.id();
+    return this.layers.find((l) => l.id === id)?.locked ? id : null;
   }
 
   private listen(node: Shape): void {
     const id = node.id();
-    node.on('mousedown touchstart', (e) => this.press(id, !!(e.evt as MouseEvent).shiftKey));
+    node.on('mousedown touchstart', (e) => {
+      // The right button opens the menu, which picks what it was pressed on itself.
+      if ((e.evt as MouseEvent).button === 2) return;
+      this.press(id, !!(e.evt as MouseEvent).shiftKey);
+    });
     node.on('click tap', () => {
       // Let go without a drag on one of several picked: that one is what's wanted.
       if (this.narrowTo !== id) return;
@@ -608,12 +737,13 @@ export class DesignStage {
     node.on('dragstart', () => {
       this.narrowTo = null;
     });
-    node.on('dragmove', () => {
-      // Several dragged together keep their places among themselves: only one thing on its own snaps.
-      if (this.frame.nodes().length > 1) return;
-      this.snap(node);
+    node.on('dragmove', (e) => {
+      const together = this.frame.nodes() as Shape[];
+      if (together.length > 1) this.snapTogether(together, e.evt);
+      else this.snap(node);
     });
     node.on('dragend', () => {
+      this.linedFor = null;
       this.showGuides([]);
       this.note(id, { x: tidy(node.x()), y: tidy(node.y()) });
     });
@@ -703,8 +833,8 @@ export class DesignStage {
     const first = nodes[0];
     if (!first) return this.measured(null);
     if (this.frame.getActiveAnchor() === 'rotater') {
-      const turned = nodes.length === 1 ? first.rotation() : this.frame.rotation();
-      return this.measured(`${Math.round(tidyTurn(turned))}°`);
+      // Several turn as one: their angle is the bottom one's, as the panel says it.
+      return this.measured(`${Math.round(tidyTurn(first.rotation()))}°`);
     }
     if (nodes.length > 1) {
       const box = this.boxOfAll(nodes.map((n) => n.id()));
@@ -740,6 +870,87 @@ export class DesignStage {
     this.ui.batchDraw();
   }
 
+  // ---------------------------------------------------------------- a box dragged to pick several
+
+  /**
+   * A press on empty paper (or on a locked thing, which can't be dragged): dragged from here it draws a box, and
+   * whatever the box touches is picked, with its group, as the box grows. `had` is what stays picked whatever the
+   * box touches: what was picked already, when Shift is held. The drag is followed on the window, so it carries on
+   * past the page's edge.
+   */
+  private bandFrom(at: { x: number; y: number }, had: readonly string[]): void {
+    this.bandOver();
+    this.band = { x: at.x, y: at.y, had, began: false };
+    window.addEventListener('mousemove', this.bandMoved);
+    window.addEventListener('touchmove', this.bandMoved);
+    window.addEventListener('mouseup', this.bandOver);
+    window.addEventListener('touchend', this.bandOver);
+    window.addEventListener('touchcancel', this.bandOver);
+  }
+
+  private readonly bandMoved = (e: MouseEvent | TouchEvent): void => {
+    const band = this.band;
+    if (!band || this.gone) return;
+    const point = 'touches' in e ? e.touches[0] : e;
+    if (!point) return;
+    const edge = this.holder.getBoundingClientRect();
+    const x = point.clientX - edge.left;
+    const y = point.clientY - edge.top;
+    // A click that wobbles a little isn't a box.
+    if (!band.began && Math.hypot(x - band.x, y - band.y) < BAND_AFTER_PX) return;
+    band.began = true;
+    const box = {
+      x: Math.min(x, band.x),
+      y: Math.min(y, band.y),
+      width: Math.abs(x - band.x),
+      height: Math.abs(y - band.y),
+    };
+    this.bandBox.setAttrs({ ...box, visible: true });
+    const ids = this.touchedBy(
+      {
+        x: (box.x - this.panX) / this.zoom,
+        y: (box.y - this.panY) / this.zoom,
+        width: box.width / this.zoom,
+        height: box.height / this.zoom,
+      },
+      band.had,
+    );
+    if (ids.length !== this.pickedIds.length || ids.some((id, i) => id !== this.pickedIds[i])) {
+      this.pickedIds = ids;
+      this.pick();
+      this.says.picked(ids);
+    }
+    this.ui.batchDraw();
+  };
+
+  private readonly bandOver = (): void => {
+    window.removeEventListener('mousemove', this.bandMoved);
+    window.removeEventListener('touchmove', this.bandMoved);
+    window.removeEventListener('mouseup', this.bandOver);
+    window.removeEventListener('touchend', this.bandOver);
+    window.removeEventListener('touchcancel', this.bandOver);
+    this.band = null;
+    if (this.bandBox.visible()) {
+      this.bandBox.visible(false);
+      if (!this.gone) this.ui.batchDraw();
+    }
+  };
+
+  /**
+   * Everything a box on the page touches, bottom to top, each with its group, along with `had`. A locked thing is
+   * left out, as it is from everything picked together.
+   */
+  private touchedBy(box: Box, had: readonly string[]): string[] {
+    const touched = new Set<string>(had);
+    for (const l of this.layers) {
+      if (l.locked || l.id === this.hiddenId) continue;
+      const node = this.nodes.get(l.id);
+      if (!node) continue;
+      if (boxesTouch(nodeBox(node), box)) for (const id of this.withItsGroup(l.id)) touched.add(id);
+    }
+    return this.layers.filter((l) => touched.has(l.id)).map((l) => l.id);
+  }
+
   // ---------------------------------------------------------------- lining up
 
   private snap(node: Shape): void {
@@ -752,6 +963,33 @@ export class DesignStage {
     if (got.dx && !held?.lockX) node.x(node.x() + got.dx);
     if (got.dy && !held?.lockY) node.y(node.y() + got.dy);
     this.showGuides(got.guides.filter((g) => (g.axis === 'x' ? !held?.lockX : !held?.lockY)));
+  }
+
+  /**
+   * Several things dragged together (a group, or whatever is picked) snap as the one box they fill, and all move
+   * by the same nudge, so they keep their places among themselves.
+   */
+  private snapTogether(nodes: readonly Shape[], evt: Event): void {
+    // Each of them says it moved, for every move of the pointer: the first to say so settles it for them all.
+    if (this.linedFor === evt) return;
+    // Until the engine has started every one of them off, a nudge would be kept as that one's place among them.
+    if (nodes.some((n) => !n.isDragging())) return;
+    this.linedFor = evt;
+    const ids = new Set(nodes.map((n) => n.id()));
+    const box = this.boxOfAll([...ids]);
+    if (!box) return;
+    const others = [...this.nodes.entries()]
+      .filter(([id, n]) => !ids.has(id) && n.visible())
+      .map(([, n]) => nodeBox(n));
+    const got = snapTo(box, others, this.page, SNAP_PX / this.zoom);
+    // One of them held one way stays where it is that way, so the lot doesn't snap that way either.
+    const held = this.layers.filter((l) => ids.has(l.id));
+    const lockX = held.some((l) => l.lockX);
+    const lockY = held.some((l) => l.lockY);
+    const dx = lockX ? 0 : got.dx;
+    const dy = lockY ? 0 : got.dy;
+    if (dx || dy) for (const n of nodes) n.position({ x: n.x() + dx, y: n.y() + dy });
+    this.showGuides(got.guides.filter((g) => (g.axis === 'x' ? !lockX : !lockY)));
   }
 
   private showGuides(guides: readonly SnapGuide[]): void {
