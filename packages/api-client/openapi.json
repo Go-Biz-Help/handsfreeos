@@ -148556,6 +148556,184 @@
                                       "height",
                                       "color"
                                     ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "pattern": "^[a-z0-9]{8,20}$"
+                                      },
+                                      "x": {
+                                        "type": "number",
+                                        "minimum": -20000,
+                                        "maximum": 20000
+                                      },
+                                      "y": {
+                                        "type": "number",
+                                        "minimum": -20000,
+                                        "maximum": 20000
+                                      },
+                                      "rotation": {
+                                        "default": 0,
+                                        "type": "number",
+                                        "minimum": -360,
+                                        "maximum": 360
+                                      },
+                                      "opacity": {
+                                        "default": 1,
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      },
+                                      "locked": {
+                                        "default": false,
+                                        "type": "boolean"
+                                      },
+                                      "group": {
+                                        "type": "string",
+                                        "pattern": "^[a-z0-9]{8,20}$"
+                                      },
+                                      "lockX": {
+                                        "type": "boolean"
+                                      },
+                                      "lockY": {
+                                        "type": "boolean"
+                                      },
+                                      "lockTurn": {
+                                        "type": "boolean"
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "chart"
+                                        ]
+                                      },
+                                      "chart": {
+                                        "type": "string",
+                                        "enum": [
+                                          "column",
+                                          "bar",
+                                          "line",
+                                          "area",
+                                          "pie",
+                                          "donut",
+                                          "funnel",
+                                          "progress",
+                                          "ring",
+                                          "dots"
+                                        ]
+                                      },
+                                      "data": {
+                                        "minItems": 1,
+                                        "maxItems": 12,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "label": {
+                                              "default": "",
+                                              "type": "string",
+                                              "maxLength": 40
+                                            },
+                                            "value": {
+                                              "type": "number",
+                                              "minimum": -1000000000000,
+                                              "maximum": 1000000000000
+                                            }
+                                          },
+                                          "required": [
+                                            "value"
+                                          ]
+                                        }
+                                      },
+                                      "of": {
+                                        "type": "number",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 1000000000000
+                                      },
+                                      "width": {
+                                        "type": "number",
+                                        "minimum": 1,
+                                        "maximum": 20000
+                                      },
+                                      "height": {
+                                        "type": "number",
+                                        "minimum": 1,
+                                        "maximum": 20000
+                                      },
+                                      "color": {
+                                        "type": "string",
+                                        "pattern": "^#[0-9a-f]{6}$",
+                                        "description": "A color as six hex digits, lower case, like #2d69d8."
+                                      },
+                                      "colorFrom": {
+                                        "type": "string",
+                                        "enum": [
+                                          "brand",
+                                          "soft",
+                                          "deep",
+                                          "text",
+                                          "onBrand",
+                                          "onDeep"
+                                        ]
+                                      },
+                                      "many": {
+                                        "type": "boolean"
+                                      },
+                                      "ink": {
+                                        "type": "string",
+                                        "pattern": "^#[0-9a-f]{6}$",
+                                        "description": "A color as six hex digits, lower case, like #2d69d8."
+                                      },
+                                      "font": {
+                                        "type": "string"
+                                      },
+                                      "fontFrom": {
+                                        "type": "string",
+                                        "enum": [
+                                          "brand",
+                                          "heading"
+                                        ]
+                                      },
+                                      "names": {
+                                        "default": true,
+                                        "type": "boolean"
+                                      },
+                                      "numbers": {
+                                        "default": true,
+                                        "type": "boolean"
+                                      },
+                                      "before": {
+                                        "type": "string",
+                                        "maxLength": 6
+                                      },
+                                      "after": {
+                                        "type": "string",
+                                        "maxLength": 6
+                                      },
+                                      "scale": {
+                                        "type": "number",
+                                        "minimum": 0.5,
+                                        "maximum": 2
+                                      },
+                                      "lockRatio": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "x",
+                                      "y",
+                                      "kind",
+                                      "chart",
+                                      "data",
+                                      "width",
+                                      "height",
+                                      "color",
+                                      "ink",
+                                      "font"
+                                    ]
                                   }
                                 ]
                               }
@@ -149379,6 +149557,7 @@
                             "add_logo",
                             "add_icon",
                             "add_graphic",
+                            "add_chart",
                             "add_qr",
                             "add_photo",
                             "add_frame",
@@ -149394,7 +149573,7 @@
                             "move_page",
                             "remove_page"
                           ],
-                          "description": "add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page."
+                          "description": "add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page."
                         },
                         "thingId": {
                           "description": "The thing to change, copy or remove: its id from design_get_design.",
@@ -149440,7 +149619,7 @@
                           ]
                         },
                         "font": {
-                          "description": "\"brand\" for the brand kit’s font, \"heading\" for its heading font, or a font’s name. Either of the kit’s follows it from then on.",
+                          "description": "\"brand\" for the brand kit’s font, \"heading\" for its heading font, or a font’s name. Either of the kit’s follows it from then on. For words, or for a chart’s names and numbers.",
                           "type": "string",
                           "maxLength": 60
                         },
@@ -149498,7 +149677,7 @@
                           "maximum": 8
                         },
                         "color": {
-                          "description": "The color of words, of a shape, of a line, of an icon, of a QR code’s squares, or a graphic’s main color: \"brand\", \"white\", \"black\", or hex like #1c7ed6.",
+                          "description": "The color of words, of a shape, of a line, of an icon, of a QR code’s squares, a graphic’s main color, or a chart’s: \"brand\", \"white\", \"black\", or hex like #1c7ed6.",
                           "type": "string",
                           "maxLength": 30
                         },
@@ -149590,6 +149769,84 @@
                           "description": "For add_graphic, or to swap a graphic: its key, or a word for what it shows. Seals and labels: seal-burst, seal-scallop, seal-dotted, rosette, price-tag, ticket, label-notched, shield, stamp, check-seal. Ribbons and banners: ribbon, ribbon-wavy, corner-sash, pennant, bunting, banner-hanging. Lines and dividers: wavy-line, zigzag-line, dotted-line, dashed-line, double-line, swoosh, scribble-underline, divider-diamond, divider-star, divider-dots, brush-stroke. Backdrops: blob, blob-bean, blob-wobbly, arch, half-circle, quarter-circle, sunburst, slanted-bars, dot-grid, rings, waves. Doodles: sparkles, arrow-curved, arrow-loop, ring-drawn, pop-lines, shine-lines, squiggle, crown, lightning, hearts, confetti, five-stars, cloud, sun, sprig, flower, snowflake. Borders and wreaths: corner-marks, border-double, border-stitched, laurel. A graphic sits behind or beside words: put a seal or a ribbon down first, then the words on top of it.",
                           "type": "string",
                           "maxLength": 40
+                        },
+                        "chart": {
+                          "description": "For add_chart, or to make a chart another kind. column (column chart: compare a few numbers side by side), bar (bar chart: compare numbers with longer names), line (line chart: show a number changing over time), area (area chart: show a number changing over time, filled in), pie (pie chart: show the shares of a whole), donut (donut chart: show the shares of a whole, as a ring), funnel (funnel chart: show how many are left at each step), progress (progress bar: show how far along one number is), ring (progress ring: show one number as part of a ring), dots (progress dots: show a count like 9 out of 10). progress, ring and dots show one number out of another; the rest show a list of them. A chart made another kind keeps its names and numbers as far as the new kind holds them.",
+                          "type": "string",
+                          "enum": [
+                            "column",
+                            "bar",
+                            "line",
+                            "area",
+                            "pie",
+                            "donut",
+                            "funnel",
+                            "progress",
+                            "ring",
+                            "dots"
+                          ]
+                        },
+                        "data": {
+                          "description": "For add_chart, or a chart’s new names and numbers: a label and a value for each, in the order they’re drawn, up to 12. Always the person’s own numbers, or ones read from the business: never made up. A progress bar, ring or dots takes one. New data replaces all of the old.",
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "default": "",
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "value": {
+                                "type": "number",
+                                "minimum": -1000000000000,
+                                "maximum": 1000000000000
+                              }
+                            },
+                            "required": [
+                              "value"
+                            ]
+                          }
+                        },
+                        "of": {
+                          "description": "For a progress bar, ring or dots: what its number is out of, like 10000 for a goal of $10,000. Left out, a bar and a ring are out of 100 and say a percent (“72%”); said, they say both (“$7,200 of $10,000”). Dots are out of a whole number up to 100, ten when it’s left out, one dot for each. 0 takes it off again: back to a percent.",
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1000000000000
+                        },
+                        "many": {
+                          "description": "For a chart: true gives each column, bar, slice or step a color of its own, from a ready set that starts with the chart’s color. False, or left out: the one color, in shades for a pie, a donut and a funnel.",
+                          "type": "boolean"
+                        },
+                        "ink": {
+                          "description": "The color of a chart’s names and numbers, and of its faint lines: pick one that reads on the page behind it, like \"white\" on a dark page.",
+                          "type": "string",
+                          "maxLength": 30
+                        },
+                        "names": {
+                          "description": "For a chart: false hides its names.",
+                          "type": "boolean"
+                        },
+                        "numbers": {
+                          "description": "For a chart: false hides its numbers.",
+                          "type": "boolean"
+                        },
+                        "before": {
+                          "description": "For a chart: written before each number, like \"$\". \"\" takes it off.",
+                          "type": "string",
+                          "maxLength": 6
+                        },
+                        "after": {
+                          "description": "For a chart: written after each number, like \"%\" or \" jobs\" (with its space). \"\" takes it off.",
+                          "type": "string",
+                          "maxLength": 6
+                        },
+                        "scale": {
+                          "description": "For a chart: how big its names and numbers are, beside the size the chart picks for its box. 1 is as picked, 1.5 half as big again, 0.5 half the size.",
+                          "type": "number",
+                          "minimum": 0.5,
+                          "maximum": 2
                         },
                         "link": {
                           "description": "For add_qr, or a QR code’s new link: the web address a phone opens when its camera reads the code.",
@@ -149844,7 +150101,7 @@
                           "type": "boolean"
                         },
                         "lockRatio": {
-                          "description": "For a box, a circle, a graphic or a frame: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do.",
+                          "description": "For a box, a circle, a graphic, a chart or a frame: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do.",
                           "type": "boolean"
                         },
                         "order": {
@@ -151108,6 +151365,192 @@
                                         "width",
                                         "height",
                                         "color"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9]{8,20}$"
+                                        },
+                                        "x": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "y": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "rotation": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": -360,
+                                          "maximum": 360
+                                        },
+                                        "opacity": {
+                                          "default": 1,
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "locked": {
+                                          "default": false,
+                                          "type": "boolean"
+                                        },
+                                        "group": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9]{8,20}$"
+                                        },
+                                        "lockX": {
+                                          "type": "boolean"
+                                        },
+                                        "lockY": {
+                                          "type": "boolean"
+                                        },
+                                        "lockTurn": {
+                                          "type": "boolean"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "chart"
+                                          ]
+                                        },
+                                        "chart": {
+                                          "type": "string",
+                                          "enum": [
+                                            "column",
+                                            "bar",
+                                            "line",
+                                            "area",
+                                            "pie",
+                                            "donut",
+                                            "funnel",
+                                            "progress",
+                                            "ring",
+                                            "dots"
+                                          ]
+                                        },
+                                        "data": {
+                                          "minItems": 1,
+                                          "maxItems": 12,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "label": {
+                                                "default": "",
+                                                "type": "string",
+                                                "maxLength": 40
+                                              },
+                                              "value": {
+                                                "type": "number",
+                                                "minimum": -1000000000000,
+                                                "maximum": 1000000000000
+                                              }
+                                            },
+                                            "required": [
+                                              "label",
+                                              "value"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "of": {
+                                          "type": "number",
+                                          "exclusiveMinimum": 0,
+                                          "maximum": 1000000000000
+                                        },
+                                        "width": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "height": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "color": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "A color as six hex digits, lower case, like #2d69d8."
+                                        },
+                                        "colorFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand",
+                                            "soft",
+                                            "deep",
+                                            "text",
+                                            "onBrand",
+                                            "onDeep"
+                                          ]
+                                        },
+                                        "many": {
+                                          "type": "boolean"
+                                        },
+                                        "ink": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "A color as six hex digits, lower case, like #2d69d8."
+                                        },
+                                        "font": {
+                                          "type": "string"
+                                        },
+                                        "fontFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand",
+                                            "heading"
+                                          ]
+                                        },
+                                        "names": {
+                                          "default": true,
+                                          "type": "boolean"
+                                        },
+                                        "numbers": {
+                                          "default": true,
+                                          "type": "boolean"
+                                        },
+                                        "before": {
+                                          "type": "string",
+                                          "maxLength": 6
+                                        },
+                                        "after": {
+                                          "type": "string",
+                                          "maxLength": 6
+                                        },
+                                        "scale": {
+                                          "type": "number",
+                                          "minimum": 0.5,
+                                          "maximum": 2
+                                        },
+                                        "lockRatio": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "x",
+                                        "y",
+                                        "rotation",
+                                        "opacity",
+                                        "locked",
+                                        "kind",
+                                        "chart",
+                                        "data",
+                                        "width",
+                                        "height",
+                                        "color",
+                                        "ink",
+                                        "font",
+                                        "names",
+                                        "numbers"
                                       ],
                                       "additionalProperties": false
                                     }
@@ -305325,6 +305768,192 @@
                                         "color"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9]{8,20}$"
+                                        },
+                                        "x": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "y": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "rotation": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": -360,
+                                          "maximum": 360
+                                        },
+                                        "opacity": {
+                                          "default": 1,
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "locked": {
+                                          "default": false,
+                                          "type": "boolean"
+                                        },
+                                        "group": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9]{8,20}$"
+                                        },
+                                        "lockX": {
+                                          "type": "boolean"
+                                        },
+                                        "lockY": {
+                                          "type": "boolean"
+                                        },
+                                        "lockTurn": {
+                                          "type": "boolean"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "chart"
+                                          ]
+                                        },
+                                        "chart": {
+                                          "type": "string",
+                                          "enum": [
+                                            "column",
+                                            "bar",
+                                            "line",
+                                            "area",
+                                            "pie",
+                                            "donut",
+                                            "funnel",
+                                            "progress",
+                                            "ring",
+                                            "dots"
+                                          ]
+                                        },
+                                        "data": {
+                                          "minItems": 1,
+                                          "maxItems": 12,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "label": {
+                                                "default": "",
+                                                "type": "string",
+                                                "maxLength": 40
+                                              },
+                                              "value": {
+                                                "type": "number",
+                                                "minimum": -1000000000000,
+                                                "maximum": 1000000000000
+                                              }
+                                            },
+                                            "required": [
+                                              "label",
+                                              "value"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "of": {
+                                          "type": "number",
+                                          "exclusiveMinimum": 0,
+                                          "maximum": 1000000000000
+                                        },
+                                        "width": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "height": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "color": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "A color as six hex digits, lower case, like #2d69d8."
+                                        },
+                                        "colorFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand",
+                                            "soft",
+                                            "deep",
+                                            "text",
+                                            "onBrand",
+                                            "onDeep"
+                                          ]
+                                        },
+                                        "many": {
+                                          "type": "boolean"
+                                        },
+                                        "ink": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "A color as six hex digits, lower case, like #2d69d8."
+                                        },
+                                        "font": {
+                                          "type": "string"
+                                        },
+                                        "fontFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand",
+                                            "heading"
+                                          ]
+                                        },
+                                        "names": {
+                                          "default": true,
+                                          "type": "boolean"
+                                        },
+                                        "numbers": {
+                                          "default": true,
+                                          "type": "boolean"
+                                        },
+                                        "before": {
+                                          "type": "string",
+                                          "maxLength": 6
+                                        },
+                                        "after": {
+                                          "type": "string",
+                                          "maxLength": 6
+                                        },
+                                        "scale": {
+                                          "type": "number",
+                                          "minimum": 0.5,
+                                          "maximum": 2
+                                        },
+                                        "lockRatio": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "x",
+                                        "y",
+                                        "rotation",
+                                        "opacity",
+                                        "locked",
+                                        "kind",
+                                        "chart",
+                                        "data",
+                                        "width",
+                                        "height",
+                                        "color",
+                                        "ink",
+                                        "font",
+                                        "names",
+                                        "numbers"
+                                      ],
+                                      "additionalProperties": false
                                     }
                                   ]
                                 }
@@ -305371,6 +306000,12 @@
                       "enum": [
                         true
                       ]
+                    },
+                    "charts": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
                     }
                   },
                   "required": [
@@ -305393,7 +306028,8 @@
                     "pageSizes",
                     "curvedWords",
                     "graphics",
-                    "frames"
+                    "frames",
+                    "charts"
                   ],
                   "additionalProperties": false
                 }
@@ -306931,6 +307567,192 @@
                                               "color"
                                             ],
                                             "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "id": {
+                                                "type": "string",
+                                                "pattern": "^[a-z0-9]{8,20}$"
+                                              },
+                                              "x": {
+                                                "type": "number",
+                                                "minimum": -20000,
+                                                "maximum": 20000
+                                              },
+                                              "y": {
+                                                "type": "number",
+                                                "minimum": -20000,
+                                                "maximum": 20000
+                                              },
+                                              "rotation": {
+                                                "default": 0,
+                                                "type": "number",
+                                                "minimum": -360,
+                                                "maximum": 360
+                                              },
+                                              "opacity": {
+                                                "default": 1,
+                                                "type": "number",
+                                                "minimum": 0,
+                                                "maximum": 1
+                                              },
+                                              "locked": {
+                                                "default": false,
+                                                "type": "boolean"
+                                              },
+                                              "group": {
+                                                "type": "string",
+                                                "pattern": "^[a-z0-9]{8,20}$"
+                                              },
+                                              "lockX": {
+                                                "type": "boolean"
+                                              },
+                                              "lockY": {
+                                                "type": "boolean"
+                                              },
+                                              "lockTurn": {
+                                                "type": "boolean"
+                                              },
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "chart"
+                                                ]
+                                              },
+                                              "chart": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "column",
+                                                  "bar",
+                                                  "line",
+                                                  "area",
+                                                  "pie",
+                                                  "donut",
+                                                  "funnel",
+                                                  "progress",
+                                                  "ring",
+                                                  "dots"
+                                                ]
+                                              },
+                                              "data": {
+                                                "minItems": 1,
+                                                "maxItems": 12,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "label": {
+                                                      "default": "",
+                                                      "type": "string",
+                                                      "maxLength": 40
+                                                    },
+                                                    "value": {
+                                                      "type": "number",
+                                                      "minimum": -1000000000000,
+                                                      "maximum": 1000000000000
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "label",
+                                                    "value"
+                                                  ],
+                                                  "additionalProperties": false
+                                                }
+                                              },
+                                              "of": {
+                                                "type": "number",
+                                                "exclusiveMinimum": 0,
+                                                "maximum": 1000000000000
+                                              },
+                                              "width": {
+                                                "type": "number",
+                                                "minimum": 1,
+                                                "maximum": 20000
+                                              },
+                                              "height": {
+                                                "type": "number",
+                                                "minimum": 1,
+                                                "maximum": 20000
+                                              },
+                                              "color": {
+                                                "type": "string",
+                                                "pattern": "^#[0-9a-f]{6}$",
+                                                "description": "A color as six hex digits, lower case, like #2d69d8."
+                                              },
+                                              "colorFrom": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "brand",
+                                                  "soft",
+                                                  "deep",
+                                                  "text",
+                                                  "onBrand",
+                                                  "onDeep"
+                                                ]
+                                              },
+                                              "many": {
+                                                "type": "boolean"
+                                              },
+                                              "ink": {
+                                                "type": "string",
+                                                "pattern": "^#[0-9a-f]{6}$",
+                                                "description": "A color as six hex digits, lower case, like #2d69d8."
+                                              },
+                                              "font": {
+                                                "type": "string"
+                                              },
+                                              "fontFrom": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "brand",
+                                                  "heading"
+                                                ]
+                                              },
+                                              "names": {
+                                                "default": true,
+                                                "type": "boolean"
+                                              },
+                                              "numbers": {
+                                                "default": true,
+                                                "type": "boolean"
+                                              },
+                                              "before": {
+                                                "type": "string",
+                                                "maxLength": 6
+                                              },
+                                              "after": {
+                                                "type": "string",
+                                                "maxLength": 6
+                                              },
+                                              "scale": {
+                                                "type": "number",
+                                                "minimum": 0.5,
+                                                "maximum": 2
+                                              },
+                                              "lockRatio": {
+                                                "type": "boolean"
+                                              }
+                                            },
+                                            "required": [
+                                              "id",
+                                              "x",
+                                              "y",
+                                              "rotation",
+                                              "opacity",
+                                              "locked",
+                                              "kind",
+                                              "chart",
+                                              "data",
+                                              "width",
+                                              "height",
+                                              "color",
+                                              "ink",
+                                              "font",
+                                              "names",
+                                              "numbers"
+                                            ],
+                                            "additionalProperties": false
                                           }
                                         ]
                                       }
@@ -308215,6 +309037,192 @@
                                         "width",
                                         "height",
                                         "color"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9]{8,20}$"
+                                        },
+                                        "x": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "y": {
+                                          "type": "number",
+                                          "minimum": -20000,
+                                          "maximum": 20000
+                                        },
+                                        "rotation": {
+                                          "default": 0,
+                                          "type": "number",
+                                          "minimum": -360,
+                                          "maximum": 360
+                                        },
+                                        "opacity": {
+                                          "default": 1,
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "locked": {
+                                          "default": false,
+                                          "type": "boolean"
+                                        },
+                                        "group": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9]{8,20}$"
+                                        },
+                                        "lockX": {
+                                          "type": "boolean"
+                                        },
+                                        "lockY": {
+                                          "type": "boolean"
+                                        },
+                                        "lockTurn": {
+                                          "type": "boolean"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "chart"
+                                          ]
+                                        },
+                                        "chart": {
+                                          "type": "string",
+                                          "enum": [
+                                            "column",
+                                            "bar",
+                                            "line",
+                                            "area",
+                                            "pie",
+                                            "donut",
+                                            "funnel",
+                                            "progress",
+                                            "ring",
+                                            "dots"
+                                          ]
+                                        },
+                                        "data": {
+                                          "minItems": 1,
+                                          "maxItems": 12,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "label": {
+                                                "default": "",
+                                                "type": "string",
+                                                "maxLength": 40
+                                              },
+                                              "value": {
+                                                "type": "number",
+                                                "minimum": -1000000000000,
+                                                "maximum": 1000000000000
+                                              }
+                                            },
+                                            "required": [
+                                              "label",
+                                              "value"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "of": {
+                                          "type": "number",
+                                          "exclusiveMinimum": 0,
+                                          "maximum": 1000000000000
+                                        },
+                                        "width": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "height": {
+                                          "type": "number",
+                                          "minimum": 1,
+                                          "maximum": 20000
+                                        },
+                                        "color": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "A color as six hex digits, lower case, like #2d69d8."
+                                        },
+                                        "colorFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand",
+                                            "soft",
+                                            "deep",
+                                            "text",
+                                            "onBrand",
+                                            "onDeep"
+                                          ]
+                                        },
+                                        "many": {
+                                          "type": "boolean"
+                                        },
+                                        "ink": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$",
+                                          "description": "A color as six hex digits, lower case, like #2d69d8."
+                                        },
+                                        "font": {
+                                          "type": "string"
+                                        },
+                                        "fontFrom": {
+                                          "type": "string",
+                                          "enum": [
+                                            "brand",
+                                            "heading"
+                                          ]
+                                        },
+                                        "names": {
+                                          "default": true,
+                                          "type": "boolean"
+                                        },
+                                        "numbers": {
+                                          "default": true,
+                                          "type": "boolean"
+                                        },
+                                        "before": {
+                                          "type": "string",
+                                          "maxLength": 6
+                                        },
+                                        "after": {
+                                          "type": "string",
+                                          "maxLength": 6
+                                        },
+                                        "scale": {
+                                          "type": "number",
+                                          "minimum": 0.5,
+                                          "maximum": 2
+                                        },
+                                        "lockRatio": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "x",
+                                        "y",
+                                        "rotation",
+                                        "opacity",
+                                        "locked",
+                                        "kind",
+                                        "chart",
+                                        "data",
+                                        "width",
+                                        "height",
+                                        "color",
+                                        "ink",
+                                        "font",
+                                        "names",
+                                        "numbers"
                                       ],
                                       "additionalProperties": false
                                     }

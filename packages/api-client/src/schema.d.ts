@@ -39841,6 +39841,8 @@ export interface operations {
                     designId: string;
                     /** @description What to do, in order. All of it is done, or none of it. */
                     steps: {
+                        /** @description For a chart: written after each number, like "%" or " jobs" (with its space). "" takes it off. */
+                        after?: string;
                         /**
                          * @description How the words line up inside their box.
                          * @enum {string}
@@ -39848,8 +39850,15 @@ export interface operations {
                         align?: "left" | "center" | "right";
                         /** @description A page’s color: for change_page and add_page. */
                         background?: string;
+                        /** @description For a chart: written before each number, like "$". "" takes it off. */
+                        before?: string;
                         bold?: boolean;
-                        /** @description The color of words, of a shape, of a line, of an icon, of a QR code’s squares, or a graphic’s main color: "brand", "white", "black", or hex like #1c7ed6. */
+                        /**
+                         * @description For add_chart, or to make a chart another kind. column (column chart: compare a few numbers side by side), bar (bar chart: compare numbers with longer names), line (line chart: show a number changing over time), area (area chart: show a number changing over time, filled in), pie (pie chart: show the shares of a whole), donut (donut chart: show the shares of a whole, as a ring), funnel (funnel chart: show how many are left at each step), progress (progress bar: show how far along one number is), ring (progress ring: show one number as part of a ring), dots (progress dots: show a count like 9 out of 10). progress, ring and dots show one number out of another; the rest show a list of them. A chart made another kind keeps its names and numbers as far as the new kind holds them.
+                         * @enum {string}
+                         */
+                        chart?: "column" | "bar" | "line" | "area" | "pie" | "donut" | "funnel" | "progress" | "ring" | "dots";
+                        /** @description The color of words, of a shape, of a line, of an icon, of a QR code’s squares, a graphic’s main color, or a chart’s: "brand", "white", "black", or hex like #1c7ed6. */
                         color?: string;
                         /** @description A graphic’s second color, for one drawn in two or three: the ring on a seal, the small sparkles, every second flag. Left out, the one the graphic starts in. */
                         color2?: string;
@@ -39862,11 +39871,17 @@ export interface operations {
                         crop?: "whole" | "square" | "tall" | "wide" | "story";
                         /** @description How far words bend round a circle: 0 is straight, 0.25 a gentle arch (a quarter of the way round), 0.5 half way round, 1 a full ring; below 0 they dip instead, their middle lowest. The box keeps its place and stays as wide as its words need. A short line reads best: a badge, a stamp, words round a logo. Curved words stop being wavy. */
                         curve?: number;
+                        /** @description For add_chart, or a chart’s new names and numbers: a label and a value for each, in the order they’re drawn, up to 12. Always the person’s own numbers, or ones read from the business: never made up. A progress bar, ring or dots takes one. New data replaces all of the old. */
+                        data?: {
+                            /** @default  */
+                            label?: string;
+                            value: number;
+                        }[];
                         /**
-                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.
+                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.
                          * @enum {string}
                          */
-                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_graphic" | "add_qr" | "add_photo" | "add_frame" | "add_grid" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page";
+                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_graphic" | "add_chart" | "add_qr" | "add_photo" | "add_frame" | "add_grid" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page";
                         /**
                          * @description An effect on words: shadow, glow, outline, hollow (the letters’ outline alone), highlight (a band of color behind them), soft (a wide soft shadow below), solid (a shadow with a hard edge), block (letters with depth), trail (fainter copies behind), split (a copy in two opposite colors either side), neon (pale letters glowing in their own color), sticker (a thick edge all round and a little shadow) or shifted (the letters’ outline with their fill a step away); none takes it off.
                          * @enum {string}
@@ -39878,7 +39893,7 @@ export interface operations {
                         effectColor?: string;
                         /** @description A shape’s fill: a color, or "none" for an outline only. For a QR code, the color behind its squares, or "none". */
                         fill?: string;
-                        /** @description "brand" for the brand kit’s font, "heading" for its heading font, or a font’s name. Either of the kit’s follows it from then on. */
+                        /** @description "brand" for the brand kit’s font, "heading" for its heading font, or a font’s name. Either of the kit’s follows it from then on. For words, or for a chart’s names and numbers. */
                         font?: string;
                         /**
                          * @description The shape a picture is cut to: oval (a circle when it’s square), a drawn shape’s key (star, heart, hexagon…), or box for none. On an empty frame, the shape the frame is.
@@ -39896,6 +39911,8 @@ export interface operations {
                         height?: number;
                         /** @description For add_icon, or to swap an icon: what it shows, in a word or two, like phone, check, star, house, wrench, calendar or heart. */
                         icon?: string;
+                        /** @description The color of a chart’s names and numbers, and of its faint lines: pick one that reads on the page behind it, like "white" on a dark page. */
+                        ink?: string;
                         italic?: boolean;
                         lineHeight?: number;
                         /**
@@ -39906,7 +39923,7 @@ export interface operations {
                         /** @description For add_qr, or a QR code’s new link: the web address a phone opens when its camera reads the code. */
                         link?: string;
                         locked?: boolean;
-                        /** @description For a box, a circle, a graphic or a frame: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do. */
+                        /** @description For a box, a circle, a graphic, a chart or a frame: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do. */
                         lockRatio?: boolean;
                         /** @description Held so it can’t be turned in the editor. */
                         lockTurn?: boolean;
@@ -39921,6 +39938,14 @@ export interface operations {
                          * @enum {string}
                          */
                         look?: "poster" | "neon" | "sticker" | "elegant" | "retro" | "pop" | "open" | "marker" | "speed" | "colorsplit" | "raised" | "misprint";
+                        /** @description For a chart: true gives each column, bar, slice or step a color of its own, from a ready set that starts with the chart’s color. False, or left out: the one color, in shades for a pie, a donut and a funnel. */
+                        many?: boolean;
+                        /** @description For a chart: false hides its names. */
+                        names?: boolean;
+                        /** @description For a chart: false hides its numbers. */
+                        numbers?: boolean;
+                        /** @description For a progress bar, ring or dots: what its number is out of, like 10000 for a goal of $10,000. Left out, a bar and a ring are out of 100 and say a percent (“72%”); said, they say both (“$7,200 of $10,000”). Dots are out of a whole number up to 100, ten when it’s left out, one dot for each. 0 takes it off again: back to a percent. */
+                        of?: number;
                         /** @description 1 is solid, 0 can’t be seen. */
                         opacity?: number;
                         /**
@@ -39964,6 +39989,8 @@ export interface operations {
                         radius?: number;
                         /** @description Turned to this many degrees clockwise, about its middle, so it stays where it is unless x or y is given too. */
                         rotation?: number;
+                        /** @description For a chart: how big its names and numbers are, beside the size the chart picks for its box. 1 is as picked, 1.5 half as big again, 0.5 half the size. */
+                        scale?: number;
                         /**
                          * @description For add_shape and add_frame. Left out: rect. A drawn shape (star, arrow, heart…) is filled and outlined like a box. A frame is any of them but line.
                          * @enum {string}
@@ -40641,6 +40668,50 @@ export interface operations {
                                 width: number;
                                 x: number;
                                 y: number;
+                            } | {
+                                after?: string;
+                                before?: string;
+                                /** @enum {string} */
+                                chart: "column" | "bar" | "line" | "area" | "pie" | "donut" | "funnel" | "progress" | "ring" | "dots";
+                                /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                color: string;
+                                /** @enum {string} */
+                                colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                data: {
+                                    /** @default  */
+                                    label?: string;
+                                    value: number;
+                                }[];
+                                font: string;
+                                /** @enum {string} */
+                                fontFrom?: "brand" | "heading";
+                                group?: string;
+                                height: number;
+                                id: string;
+                                /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                ink: string;
+                                /** @enum {string} */
+                                kind: "chart";
+                                /** @default false */
+                                locked?: boolean;
+                                lockRatio?: boolean;
+                                lockTurn?: boolean;
+                                lockX?: boolean;
+                                lockY?: boolean;
+                                many?: boolean;
+                                /** @default true */
+                                names?: boolean;
+                                /** @default true */
+                                numbers?: boolean;
+                                of?: number;
+                                /** @default 1 */
+                                opacity?: number;
+                                /** @default 0 */
+                                rotation?: number;
+                                scale?: number;
+                                width: number;
+                                x: number;
+                                y: number;
                             })[];
                             size?: {
                                 height: number;
@@ -41117,6 +41188,50 @@ export interface operations {
                                     opacity: number;
                                     /** @default 0 */
                                     rotation: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    after?: string;
+                                    before?: string;
+                                    /** @enum {string} */
+                                    chart: "column" | "bar" | "line" | "area" | "pie" | "donut" | "funnel" | "progress" | "ring" | "dots";
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    data: {
+                                        /** @default  */
+                                        label: string;
+                                        value: number;
+                                    }[];
+                                    font: string;
+                                    /** @enum {string} */
+                                    fontFrom?: "brand" | "heading";
+                                    group?: string;
+                                    height: number;
+                                    id: string;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    ink: string;
+                                    /** @enum {string} */
+                                    kind: "chart";
+                                    /** @default false */
+                                    locked: boolean;
+                                    lockRatio?: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
+                                    many?: boolean;
+                                    /** @default true */
+                                    names: boolean;
+                                    /** @default true */
+                                    numbers: boolean;
+                                    of?: number;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    scale?: number;
                                     width: number;
                                     x: number;
                                     y: number;
@@ -88700,6 +88815,8 @@ export interface operations {
                     "application/json": {
                         canRemove: boolean;
                         /** @enum {boolean} */
+                        charts: true;
+                        /** @enum {boolean} */
                         curvedWords: true;
                         doc: {
                             pages: {
@@ -88925,6 +89042,50 @@ export interface operations {
                                     opacity: number;
                                     /** @default 0 */
                                     rotation: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    after?: string;
+                                    before?: string;
+                                    /** @enum {string} */
+                                    chart: "column" | "bar" | "line" | "area" | "pie" | "donut" | "funnel" | "progress" | "ring" | "dots";
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    data: {
+                                        /** @default  */
+                                        label: string;
+                                        value: number;
+                                    }[];
+                                    font: string;
+                                    /** @enum {string} */
+                                    fontFrom?: "brand" | "heading";
+                                    group?: string;
+                                    height: number;
+                                    id: string;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    ink: string;
+                                    /** @enum {string} */
+                                    kind: "chart";
+                                    /** @default false */
+                                    locked: boolean;
+                                    lockRatio?: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
+                                    many?: boolean;
+                                    /** @default true */
+                                    names: boolean;
+                                    /** @default true */
+                                    numbers: boolean;
+                                    of?: number;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    scale?: number;
                                     width: number;
                                     x: number;
                                     y: number;
@@ -89462,6 +89623,50 @@ export interface operations {
                                         width: number;
                                         x: number;
                                         y: number;
+                                    } | {
+                                        after?: string;
+                                        before?: string;
+                                        /** @enum {string} */
+                                        chart: "column" | "bar" | "line" | "area" | "pie" | "donut" | "funnel" | "progress" | "ring" | "dots";
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color: string;
+                                        /** @enum {string} */
+                                        colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                        data: {
+                                            /** @default  */
+                                            label: string;
+                                            value: number;
+                                        }[];
+                                        font: string;
+                                        /** @enum {string} */
+                                        fontFrom?: "brand" | "heading";
+                                        group?: string;
+                                        height: number;
+                                        id: string;
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        ink: string;
+                                        /** @enum {string} */
+                                        kind: "chart";
+                                        /** @default false */
+                                        locked: boolean;
+                                        lockRatio?: boolean;
+                                        lockTurn?: boolean;
+                                        lockX?: boolean;
+                                        lockY?: boolean;
+                                        many?: boolean;
+                                        /** @default true */
+                                        names: boolean;
+                                        /** @default true */
+                                        numbers: boolean;
+                                        of?: number;
+                                        /** @default 1 */
+                                        opacity: number;
+                                        /** @default 0 */
+                                        rotation: number;
+                                        scale?: number;
+                                        width: number;
+                                        x: number;
+                                        y: number;
                                     })[];
                                     size?: {
                                         height: number;
@@ -89742,6 +89947,50 @@ export interface operations {
                                     opacity: number;
                                     /** @default 0 */
                                     rotation: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    after?: string;
+                                    before?: string;
+                                    /** @enum {string} */
+                                    chart: "column" | "bar" | "line" | "area" | "pie" | "donut" | "funnel" | "progress" | "ring" | "dots";
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    data: {
+                                        /** @default  */
+                                        label: string;
+                                        value: number;
+                                    }[];
+                                    font: string;
+                                    /** @enum {string} */
+                                    fontFrom?: "brand" | "heading";
+                                    group?: string;
+                                    height: number;
+                                    id: string;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    ink: string;
+                                    /** @enum {string} */
+                                    kind: "chart";
+                                    /** @default false */
+                                    locked: boolean;
+                                    lockRatio?: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
+                                    many?: boolean;
+                                    /** @default true */
+                                    names: boolean;
+                                    /** @default true */
+                                    numbers: boolean;
+                                    of?: number;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    scale?: number;
                                     width: number;
                                     x: number;
                                     y: number;

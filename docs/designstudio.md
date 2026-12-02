@@ -2,7 +2,7 @@
 
 An add-on (`design`) where a business makes its own flyers, social posts, newsletters, business cards, postcards,
 posters and signs, in its own brand. A person picks a size, puts words, pictures, shapes, icons, graphics, frames,
-photo grids, QR codes and free photos on the page, and downloads a picture or a PDF to post or print. Or they start from a ready-made template that already wears their logo, color,
+photo grids, charts, QR codes and free photos on the page, and downloads a picture or a PDF to post or print. Or they start from a ready-made template that already wears their logo, color,
 font and details. A design holds up to 12 pages, keeps its earlier versions, and goes on a customer's page as a
 file. Any design can be saved as a template of their own, and the next one started from it. One design can be made
 for each of many customers, with their own name and address in its blanks.
@@ -20,8 +20,9 @@ right-click menu, a locked thing that's picked and unlocked on the page, 16 more
 a font on the page before it's kept; part 12, sizes: Change size changes the design itself, every page or
 only one, so one design holds pages of different sizes; part 13, more for words: eight more word effects,
 each on a tile that shows it, and twelve ready-made looks; part 13b, curved and wavy words; part 14, graphics:
-59 small drawings of our own (seals, ribbons, lines, backdrops, doodles and borders) in up to three colors; and
-part 14b, frames and photo grids: a shape that waits for a picture and cuts it to itself, and 14 layouts of them.
+59 small drawings of our own (seals, ribbons, lines, backdrops, doodles and borders) in up to three colors;
+part 14b, frames and photo grids: a shape that waits for a picture and cuts it to itself, and 14 layouts of them;
+and part 15, charts: ten kinds, drawn from the names and numbers a person types or pastes in.
 The add-on is in
 `development`, offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
 business.
@@ -42,6 +43,7 @@ business.
 | The ready-made looks for words                                  | `looks.ts` (pure)                                                                    |
 | The graphics: every one's drawing, colors, and finding one      | `graphics.ts` (pure; drawn by its own sums, nothing brought in)                      |
 | Frames and photo grids: filling, emptying, and what one shows   | `frames.ts` (pure)                                                                   |
+| The charts: laying one out, its colors, and numbers typed in    | `charts.ts` (pure; drawn by its own sums, nothing brought in)                        |
 | The icons, and finding one by a word                            | `icons.ts` (pure; written by `scripts/design-icons.mjs`, never by hand)              |
 | Free photos: the library's addresses, credits and search shapes | `photos.ts` (pure)                                                                   |
 | A design as a PDF, with a print shop's edges                    | `pdf.ts` (pure; whoever makes the file hands the writer in)                          |
@@ -549,6 +551,66 @@ shapes), and 14 grids, each tile a small picture of its layout.
   when it says which, and puts a picture in a frame, swaps it or takes it out with `change`. See "The Assistant
   changes a design".
 
+## Charts
+
+A chart is a few names and numbers, drawn. **Charts** in the rail lists ten kinds, each tile a small picture of
+the chart it starts as. Seven are for a few numbers: columns, bars, a line, an area, a pie, a donut and a funnel.
+Three are for one number: a bar, a ring and a row of dots that are part full ("72%", "9 of 10").
+
+- **Every one is ours, drawn by the sums in `charts.ts`.** No charting library, in the editor or the worker.
+  `chartMarks` lays a chart out in its box as a list of plain marks (boxes, outlines, lines, slices, arcs, dots
+  and words), and `drawChart` in `nodes.ts` puts each on with the engine's pen. The editor, a download, a PDF
+  and the worker's files all come from the one list.
+- **A chart layer (`kind: 'chart'`) holds its kind, its names and numbers, and how it looks.** `data` is up to
+  12 names and numbers (`CHART_POINTS_MOST`), in the order they're drawn. Nothing that's worked out is kept:
+  not a ruler, not a slice's angle, not a word's size.
+- **It's laid out again for whatever box it's dragged to.** A chart resizes freely, by its sides too, and its
+  words grow and shrink with it (`chartWordSize`). Names a little too long for their columns, or for a pie's
+  list, all shrink together, down to seven tenths of that size; one still too long is cut with "…". Words are
+  measured in the chart's own font by whoever draws it. Keep shape holds it, as for a shape.
+- **A new chart has a few plain numbers to type over** (`chartStart`): four seasons, six months, three kinds of
+  job. They're ours, plainly not the business's, and they're there so the chart can be seen before it's filled.
+- **The panel has a row for each name and number.** Type in a box, press Add a row, or the ✕ to take one out.
+  A number is read as a person types one (`typedNumber`): "1,200", "$45", "72%". One that isn't a number is
+  marked and left as it was.
+- **Rows pasted from a spreadsheet fill the chart.** Paste into any box: one row fills that row, and more than
+  one take the place of them all (`chartDataFromText`). A name and a number to a line, with a tab, a comma or a
+  few spaces between. The panel says how many it filled in.
+- **A one-number chart is out of 100 unless it says** (`of`). Out of 100 it reads as a percent; out of anything
+  else it says both, "$7,200 of $10,000". Dots are out of ten unless they say, a whole number up to 100
+  (`CHART_DOTS_MOST`), and always say both.
+- **One color, or a color for each.** `color` is its main one. Columns, bars, a line and an area are that color
+  throughout. A pie, a donut and a funnel are shades of it, the color itself first, so neighbors can be told
+  apart (`chartColors`). **A color for each** (`many`) gives every column, bar, slice or step its own, from our
+  set of ten (`CHART_SET`), the chart's own color first.
+- **Its words have a color of their own** (`ink`), which its faint lines share. Words are never written on a
+  column, a slice or a step: they sit beside, above or under it, on the page's own color, so one ink reads
+  everywhere.
+- **A pie and a donut list their slices beside them,** or under them in a box that isn't wide: a dot of the
+  slice's color, its name, and its share of the whole as a percent.
+- **Names and numbers each show or hide** (`names`, `numbers`). **Before** and **After** are written round
+  every number ("$", "%", " jobs"; up to six letters each). A pie and a donut show shares, so they have no
+  Before and After.
+- **Its words are in one font,** regular for names and bold for numbers (`chartWeights`). **Word size** makes
+  them from half to twice what the chart would pick (`scale`).
+- **A new chart comes in the brand color and the brand font,** and then follows the brand kit as an icon and a
+  box of words do (`colorFrom`, `fontFrom`). Its ink and a color for each follow nothing.
+- **Another kind can take its place** (the panel's Kind; the Assistant's `change` with `chart`), keeping its
+  names and numbers (`chartDataFor`, `chartSwapped`). A list made one number keeps its first; one number made a
+  list keeps it as the first of the new kind's starting list. The box is reshaped about its middle only when
+  the two kinds' shapes differ a lot: a long, low bar made a pie.
+- **It's picked anywhere in its box,** and see-through it fades as one thing, like a graphic.
+- **The font list tries a font on a chart** before it's kept, as for words.
+- **The tiles are small SVGs made from the same marks** (`chartTile`), without their words, in the brand color.
+- **A chart becomes a picture in an email,** as a graphic does.
+- **Change size carries it over as a chart:** its box is laid out for the new page, and it lays itself out
+  again.
+- **An editor newer than its API doesn't offer them.** An API from before part 15 would refuse a drawing with a
+  chart in it. `design.design.get` says `charts: true` when it knows them, and the rail shows Charts only then.
+- **The Assistant adds one by a step** (`add_chart`) and changes its numbers, kind, colors and what shows with
+  `change`. It must be given the numbers: it never puts a chart down with numbers of its own. See "The
+  Assistant changes a design".
+
 ## QR codes
 
 A square code that opens a link when a phone's camera reads it: a booking page on a yard sign, a review page on a
@@ -993,11 +1055,13 @@ dragging things about the page.
   design is cut to fit, saying how much was left off (`outlineToRead`).
 - **A step does one thing** (`DESIGN_STEP_KINDS`): add words, a shape (a box, a circle, a line or a drawn one by its key: see "Shapes"), a picture from Your pictures, the logo, an
   icon (by what it shows: "phone"), a QR code for a link, a free photo exactly as `design_search_photos`
-  answered it, a frame (`add_frame`, in any shape but a line, empty or with a picture said) or a photo grid
-  (`add_grid`, by its layout's key, with up to nine pictures said in reading order); change a thing (its words, font, size, bold, italic, underline, lining up, spacing, color, fill,
+  answered it, a frame (`add_frame`, in any shape but a line, empty or with a picture said), a photo grid
+  (`add_grid`, by its layout's key, with up to nine pictures said in reading order) or a chart (`add_chart`, by
+  its kind, with its names and numbers); change a thing (its words, font, size, bold, italic, underline, lining up, spacing, color, fill,
   outline, corners, place, size, turn, how see-through, lock, which ways it's held (left to right, up and down,
   its angle, its shape), what it's in front of, where it lines up on the page; an effect on words; a picture's crop, to a square, tall, wide or story shape around its middle, and its
-  cut, a box, an oval or a drawn shape; a frame's picture, put in, swapped or taken out (`takeOut`); which icon; a
+  cut, a box, an oval or a drawn shape; a frame's picture, put in, swapped or taken out (`takeOut`); a chart's kind, names and numbers, colors and
+  what shows; which icon; a
   QR code's link); group things or take their group apart; copy or remove a
   thing; add, copy, recolor, move or remove a page. A color or a font said as `brand` follows the brand kit.
 - **Up to 40 steps in one change** (`DESIGN_STEPS_MOST`), done in order, **all or none.** A step that can't be done
@@ -1014,6 +1078,15 @@ dragging things about the page.
   outline to change, and the refusal says to put a picture in it or add a shape.
 - **A grid's pictures are `pictureIds`** (Your pictures) **then `photos`** (free ones), up to as many as it has
   frames; more is refused, saying how many it holds. A grid past the page's 200 things is refused whole.
+- **A chart's numbers are the person's own.** `add_chart` without `data` is refused, saying to ask for the
+  names and numbers; the step's description tells the model never to make them up. A one-number kind takes one
+  number and may say what it's out of (`of`; 0 takes it off again, back to a percent); a list takes up to 12
+  and refuses `of`. Dots take a whole number up to 100.
+- **A chart is read as one** (`is: 'chart'`): its kind, its names and numbers, what it's out of, its colors,
+  what it hides and what's written before and after. So the Assistant can change one number and send the rest
+  back as they were: `data` is always the whole list.
+- **Only a chart takes a chart's parts.** Names, numbers, Before, After, ink or word size said for anything
+  else is refused, saying what the thing is.
 - **It places by numbers, never by eye.** The Assistant can't see the page. Its descriptions say so, and the
   editor is where a person looks and nudges.
 - **The editor shows it at once.** See "The Assistant beside the editor" under "The editor".
@@ -1383,6 +1456,20 @@ link to Templates opens the web.
   the end of `PHOTO_GRID_KEYS`. A grid's cells are in reading order: the first picture goes in the first.
 - **`PICTURE_FRAMES` is kept in saved drawings.** It's `box`, `oval` and the drawn shapes' keys, so a new drawn
   shape is a new cut too. Never rename or remove one.
+- **A chart's kind is kept in saved drawings and said to the Assistant.** Never rename, reuse or remove one; a
+  test holds the list. A new one goes at the end of `CHART_KINDS`.
+- **A chart is laid out by `chartMarks` and nowhere else,** by sums of our own. Don't bring in a charting
+  library, in the editor or the worker: the two would stop drawing the same chart. A new kind is a new function
+  there that pushes marks, and a new sort of mark is drawn in `drawChart` and in the tile's `markSvg` both.
+- **Nothing a chart works out is kept in the drawing:** not its ruler, a slice's angle, a shade or a word's
+  size. A drawing keeps what a person set, and the chart is laid out again each time it's drawn.
+- **`charts.ts` never reads `doc.ts`.** The drawing's shapes are built from its kinds and limits, so it's the
+  other way round. What a chart on a page needs from both lives in `things.ts`.
+- **The Assistant never makes up a chart's numbers.** `add_chart` refuses without `data`, and its description
+  says so. Don't give the step a default list. The plain numbers a new chart starts with are for a person
+  pressing a tile in the editor, who sees them and types over them.
+- **A one-number chart holds exactly one name and number,** and only it has `of`. The drawing's shape, the panel
+  and the steps all hold to it (`chartChecked`), so a kind swap goes through `chartDataFor`.
 - **A locked thing is picked alone.** Nothing can be done to it with other things, so it never joins them: not by
   Shift and a click, a dragged box, or Ctrl or ⌘ with A. Only its own group brings it along, and leaves it where
   it is.
@@ -1609,8 +1696,37 @@ link to Templates opens the web.
   the drawn shapes' keys as cuts. The drawing's `v` stays 1: no migration, and no `dataMigrations` step. An API
   from before part 14b would drop the marks, which is why the editor asks before offering them.
 
+## Where part 15 differs from the plan
+
+- **Not in the plan.** It's the next of the owner's second batch of notes of 2 Dec 2026 ("element categories we
+  can add. create multiple of each"), covered our own way: our kinds, our names, our colors, our drawing.
+- **Tables are their own part (15b).** The plan's line is "Charts and tables". A table is words in a grid of
+  cells, typed into on the page; a chart is numbers drawn. They share nothing but the rail.
+- **Drawn by code, not by a charting library.** A library would draw to its own canvas or to SVG, in a browser.
+  The worker draws a page with no browser, and the two have to make the same picture. Marks the page's own pen
+  draws do that with nothing new to load.
+- **Ten kinds, and no more settings than a flyer needs.** No axis titles, no second set of numbers side by
+  side, no stacked bars, no legends to place. A chart here says one thing on a flyer or a post; a report belongs
+  in a spreadsheet.
+- **The numbers are typed or pasted, never linked.** A chart doesn't read the business's own figures, a sheet
+  or a file (see "Not yet").
+- **A new kind of thing in a drawing, `chart`.** An older drawing has none, and the drawing's `v` stays 1: no
+  migration, and no `dataMigrations` step. An API from before part 15 doesn't know the kind, which is why the
+  editor asks before offering it.
+
 ## Not yet
 
+- Tables. They're part 15b.
+- A chart drawn from the business's own figures (jobs booked, money in, reviews), from a spreadsheet's link or
+  from a file. The numbers are typed or pasted.
+- Two or more sets of numbers on one chart (this year beside last), stacked columns, and a line with a second
+  line.
+- A color picked for one column, bar or slice alone. It's one color, shades of it, or our set.
+- A title, a legend or an axis's name as part of the chart. Add a box of words.
+- A scatter of points, a radar, a gauge, a map, and a pictogram made of icons.
+- A chart that draws itself in (it waits for animations, part 16).
+- Charts on the phone's list of things to change. The phone shows them; it changes words.
+- A ready-made template with a chart in it, and a design made from words that uses one.
 - A picture dragged from the list, or from the computer, onto a frame. Pick the frame, then click the picture.
 - A picture moved or made bigger inside its frame on the page itself. Choose the part that shows does it in a box.
 - A video in a frame, and a frame that holds a color or a graphic.

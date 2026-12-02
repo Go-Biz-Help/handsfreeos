@@ -17,12 +17,22 @@
  * `wave` and `waves`, on a box of words: ./curve.ts), which an older drawing lacks too. Part 14 added graphics
  * (./graphics.ts): one more kind of thing a page may hold, which no older drawing has. Part 14b added frames
  * (./frames.ts): a shape may be `forPicture`, a picture may be `inFrame`, and a picture may be cut to any drawn
- * shape. An older drawing has none of them.
+ * shape. An older drawing has none of them. Part 15 added charts (./charts.ts): another kind of thing.
  */
 import { z } from 'zod';
 import { FORM_DEFAULT_FONT, FORM_FONTS, isFontName } from '../../look/fonts';
 import { LOOK_LOGO_PATH } from '../../look/look';
 import { PICTURE_PATH } from '../../look/pictures';
+import {
+  CHART_DOTS_MOST,
+  CHART_KINDS,
+  CHART_NAMES,
+  CHART_NUMBER_MOST,
+  CHART_POINTS_MOST,
+  CHART_UNIT_MOST,
+  ChartPoint,
+  isOneNumber,
+} from './charts';
 import { designGraphicName, isDesignGraphic } from './graphics';
 import { designIconName, isDesignIcon } from './icons';
 import { STOCK_PHOTO_BY_LINK, STOCK_PHOTO_ID, STOCK_PHOTO_URL } from './photos';
@@ -392,6 +402,58 @@ export const GraphicLayer = z.object({
 });
 export type GraphicLayer = z.infer<typeof GraphicLayer>;
 
+/**
+ * A chart (./charts.ts): a few names and numbers drawn as columns, bars, a line, a pie and the rest, or one number
+ * drawn as a bar, a ring or a row of dots that's part full. Laid out in its box as it's drawn, so it fits any shape
+ * it's made. Its names and numbers are in `ink` and in its own font.
+ */
+export const ChartLayer = z
+  .object({
+    ...base,
+    kind: z.literal('chart'),
+    chart: z.enum(CHART_KINDS),
+    /** Its names and numbers, in the order they're drawn. A one-number chart reads the first. */
+    data: z
+      .array(ChartPoint)
+      .min(1, { error: 'A chart needs at least one number.' })
+      .max(CHART_POINTS_MOST, {
+        error: `A chart holds up to ${CHART_POINTS_MOST} numbers. Take some out, or make a second chart.`,
+      }),
+    /** What a one-number chart's number is out of. Left out: 100, shown as a percent; ten for dots. */
+    of: z.number().gt(0).max(CHART_NUMBER_MOST).optional(),
+    width: length,
+    height: length,
+    /** Its main color. */
+    color: DesignColor,
+    colorFrom: ColorFrom,
+    /** Set to give each column, bar, slice or step a color of its own, from our set. Left out: the one color. */
+    many: z.boolean().optional(),
+    /** The color of its names and numbers. */
+    ink: DesignColor,
+    /** A Google font's name, as for words. */
+    font: z.string().refine(isFontName, { error: 'Pick a font from the list.' }),
+    fontFrom: FontFrom,
+    /** Whether its names show, and its numbers. */
+    names: z.boolean().default(true),
+    numbers: z.boolean().default(true),
+    /** Written before and after each number: "$" and "%". */
+    before: z.string().max(CHART_UNIT_MOST).optional(),
+    after: z.string().max(CHART_UNIT_MOST).optional(),
+    /** Its words' size, as a multiple of the size the chart picks for its box. Left out: 1. */
+    scale: z.number().min(0.5).max(2).optional(),
+    /** Set to keep its width and height in step. Left out: either alone. */
+    lockRatio: z.boolean().optional(),
+  })
+  .refine(
+    (l) => l.chart !== 'dots' || !l.of || (Number.isInteger(l.of) && l.of <= CHART_DOTS_MOST),
+    { error: `Dots count out of a whole number, up to ${CHART_DOTS_MOST}.`, path: ['of'] },
+  )
+  .refine((l) => !isOneNumber(l.chart) || l.data.length === 1, {
+    error: 'A bar, a ring or dots that are part full show one number.',
+    path: ['data'],
+  });
+export type ChartLayer = z.infer<typeof ChartLayer>;
+
 /** The longest link a QR code holds here: a longer one makes a code too fine to print small. */
 export const QR_LINK_MOST = 300;
 
@@ -422,6 +484,7 @@ export const DesignLayer = z.discriminatedUnion('kind', [
   IconLayer,
   QrLayer,
   GraphicLayer,
+  ChartLayer,
 ]);
 export type DesignLayer = z.infer<typeof DesignLayer>;
 export type DesignLayerKind = DesignLayer['kind'];
@@ -527,17 +590,28 @@ export function designFontHref(font: string): string {
 
 // ------------------------------------------------------------------------------------------------ reading one
 
+/** The two weights a chart's words are drawn in, in this font: its regular, and its bold or the nearest it has. */
+export const chartWeights = (font: string): [TextWeight, TextWeight] => [
+  nearestWeight(font, 400),
+  nearestWeight(font, 700),
+];
+
 /** Every font and weight a drawing uses, once each: what must be loaded before it's drawn. */
 export function fontsIn(doc: DesignDoc): { font: string; weight: TextWeight; italic: boolean }[] {
   const seen = new Map<string, { font: string; weight: TextWeight; italic: boolean }>();
   for (const page of doc.pages)
-    for (const l of page.layers)
+    for (const l of page.layers) {
       if (l.kind === 'text')
         seen.set(`${l.font}|${l.weight}|${l.italic}`, {
           font: l.font,
           weight: l.weight,
           italic: l.italic,
         });
+      // A chart's names are in its font's regular weight, and its numbers in its bold.
+      if (l.kind === 'chart')
+        for (const weight of chartWeights(l.font))
+          seen.set(`${l.font}|${weight}|false`, { font: l.font, weight, italic: false });
+    }
   return [...seen.values()];
 }
 
@@ -545,8 +619,14 @@ export function fontsIn(doc: DesignDoc): { font: string; weight: TextWeight; ita
 export function wordsIn(doc: DesignDoc): string[] {
   const out: string[] = [];
   for (const page of doc.pages)
-    for (const l of [...page.layers].reverse())
+    for (const l of [...page.layers].reverse()) {
       if (l.kind === 'text' && l.text.trim()) out.push(l.text.trim().replace(/\s+/g, ' '));
+      // A chart is found by its names, all on one line.
+      if (l.kind === 'chart') {
+        const names = l.data.map((p) => p.label.trim()).filter(Boolean);
+        if (names.length) out.push(names.join(', '));
+      }
+    }
   return out;
 }
 
@@ -572,6 +652,7 @@ export function layerName(layer: DesignLayer): string {
     return layer.picture.from === 'logo' ? 'Logo' : layer.picture.from === 'stock' ? 'Photo' : 'Picture';
   if (layer.kind === 'icon') return `${designIconName(layer.icon)} icon`;
   if (layer.kind === 'graphic') return designGraphicName(layer.graphic);
+  if (layer.kind === 'chart') return CHART_NAMES[layer.chart];
   if (layer.kind === 'qr') return 'QR code';
   if (layer.forPicture && layer.shape !== 'line') return 'Empty frame';
   return SHAPE_NAMES[layer.shape];

@@ -97,7 +97,7 @@ function resizedLayer(l: DesignLayer, from: PageSize, to: PageSize): DesignLayer
 
   if (l.kind === 'text')
     return { ...l, x, y, width: side(l.width), size: tidy(within(l.size * s, 4, 2000)) };
-  if (l.kind === 'icon' || l.kind === 'qr' || l.kind === 'graphic')
+  if (l.kind === 'icon' || l.kind === 'qr' || l.kind === 'graphic' || l.kind === 'chart')
     return { ...l, x, y, width: side(l.width), height: side(l.height) };
 
   const round = { radius: tidy(Math.max(0, l.radius * s)) };

@@ -14,6 +14,7 @@ import {
   type DesignDoc,
   type DesignLayer,
   type DesignPage,
+  type ChartLayer,
   type DesignPicture,
   type GraphicLayer,
   type IconLayer,
@@ -26,6 +27,14 @@ import {
   type TextLayer,
   type TextWeight,
 } from './doc';
+import {
+  CHART_ASPECTS,
+  chartDataFor,
+  chartStart,
+  isOneNumber,
+  type ChartKind,
+  type ChartPoint,
+} from './charts';
 import { fitWideOf, isBent } from './curve';
 import { designGraphic } from './graphics';
 import { newPictureBox, widthInPlace, type PageSize } from './layout';
@@ -297,6 +306,105 @@ export function graphicSwapped(
   };
 }
 
+/**
+ * A new chart in the middle of the page, with a few numbers to type over: about six tenths of the page across (a
+ * ring four tenths), as wide for its height as its kind reads best, and no taller than half the page. `brand` says its color is the brand
+ * kit's, and `brandFont` that its font is, so each follows the kit from now on (./brand.ts).
+ */
+export function newChart(
+  page: PageSize,
+  kind: ChartKind,
+  opts: {
+    readonly color: string;
+    readonly font: string;
+    readonly count?: number;
+    readonly brand?: boolean;
+    readonly brandFont?: boolean;
+    /** Its names and numbers, when they're known already. */
+    readonly data?: readonly ChartPoint[];
+    readonly of?: number;
+  },
+): ChartLayer {
+  const aspect = CHART_ASPECTS[kind];
+  const short = Math.min(page.width, page.height);
+  // A ring is taller than it's wide: it starts smaller, so it isn't half the page.
+  let width =
+    aspect < 1 ? short * 0.4 : Math.min(page.width * 0.62, short * 0.62 * Math.max(1, aspect));
+  let height = width / aspect;
+  if (height > page.height * 0.5) {
+    height = page.height * 0.5;
+    width = height * aspect;
+  }
+  width = Math.max(16, Math.round(width));
+  height = Math.max(8, Math.round(height));
+  const start = chartStart(kind);
+  const data = opts.data?.length ? opts.data.map((p) => ({ ...p })) : start.data;
+  const of = opts.data?.length ? opts.of : (opts.of ?? start.of);
+  return {
+    id: newLayerId(),
+    kind: 'chart',
+    x: Math.round((page.width - width) / 2),
+    y: tidy(
+      clamp(
+        (page.height - height) / 2 + stagger(page, opts.count ?? 0) / 2,
+        0,
+        page.height - height,
+      ),
+    ),
+    rotation: 0,
+    opacity: 1,
+    locked: false,
+    chart: kind,
+    data: isOneNumber(kind) ? data.slice(0, 1) : data,
+    ...(isOneNumber(kind) && of ? { of } : {}),
+    width,
+    height,
+    color: opts.color,
+    ...(opts.brand ? { colorFrom: 'brand' as const } : {}),
+    ink: DESIGN_INK,
+    font: opts.font,
+    ...(opts.brandFont ? { fontFrom: 'brand' as const } : {}),
+    names: true,
+    numbers: true,
+  };
+}
+
+/**
+ * A chart made another kind, as a change to it, with its names and numbers carried over as far as the new kind holds
+ * them (`chartDataFor`). Its colors, font and what shows stay. A kind of much the same shape keeps its box; a chart
+ * made a long, low bar (or a bar made a ring) takes the new kind's own shape, as wide as it was and no taller than
+ * that, about its middle.
+ */
+export function chartSwapped(
+  l: ChartLayer,
+  kind: ChartKind,
+): Pick<ChartLayer, 'chart' | 'data' | 'x' | 'y' | 'width' | 'height'> & {
+  of: number | undefined;
+} {
+  const next = chartDataFor(l, kind);
+  const was = CHART_ASPECTS[l.chart];
+  const will = CHART_ASPECTS[kind];
+  let width = l.width;
+  let height = l.height;
+  if (Math.max(was, will) / Math.min(was, will) > 1.5) {
+    width = tidy(Math.max(1, will >= 1 ? l.width : l.width * will));
+    height = tidy(Math.max(1, width / will));
+  }
+  // Its corner moves by half of what each side changed, along its own turned sides, so its middle stays put.
+  const across = (l.width - width) / 2;
+  const down = (l.height - height) / 2;
+  const turn = (l.rotation * Math.PI) / 180;
+  return {
+    chart: kind,
+    data: next.data,
+    of: next.of,
+    x: tidy(l.x + across * Math.cos(turn) - down * Math.sin(turn)),
+    y: tidy(l.y + across * Math.sin(turn) + down * Math.cos(turn)),
+    width,
+    height,
+  };
+}
+
 /** A new QR code for a link, in the bottom right of the page where one usually sits: dark squares on white. */
 export function newQr(page: PageSize, link: string, count = 0): QrLayer {
   const short = Math.min(page.width, page.height);
@@ -423,14 +531,14 @@ export const MIN_SIDE = 4;
 
 /**
  * Whether a thing's width and height stay in step as it's resized. A picture, an icon and a QR code always do
- * (a picture changes shape by cropping); a shape, a graphic and a picture in a frame do once they're told to
+ * (a picture changes shape by cropping); a shape, a graphic, a chart and a picture in a frame do once they're told to
  * (`lockRatio`: a frame is any shape it's made, and shows as much of its picture as fits); words and a line never.
  */
 export const keepsShape = (l: DesignLayer): boolean =>
   (l.kind === 'image' && (!l.inFrame || !!l.lockRatio)) ||
   l.kind === 'icon' ||
   l.kind === 'qr' ||
-  (l.kind === 'graphic' && !!l.lockRatio) ||
+  ((l.kind === 'graphic' || l.kind === 'chart') && !!l.lockRatio) ||
   (l.kind === 'shape' && l.shape !== 'line' && !!l.lockRatio);
 
 /**

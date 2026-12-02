@@ -148,6 +148,11 @@ function layerWithBrand(l: DesignLayer, kit: BrandKit, page: PageSize): DesignLa
     const color = l.colorFrom ? brandColor(l.colorFrom, kit) : l.color;
     return color === l.color ? l : { ...l, color };
   }
+  if (l.kind === 'chart') {
+    const color = l.colorFrom ? brandColor(l.colorFrom, kit) : l.color;
+    const font = l.fontFrom ? brandFontFor(l.fontFrom, kit) : l.font;
+    return color === l.color && font === l.font ? l : { ...l, color, font };
+  }
   if (l.kind === 'shape') {
     const fill = l.fillFrom && l.fill !== null ? brandColor(l.fillFrom, kit) : l.fill;
     const stroke = l.strokeFrom && l.stroke !== null ? brandColor(l.strokeFrom, kit) : l.stroke;
