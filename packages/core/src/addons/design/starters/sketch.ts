@@ -7,7 +7,7 @@
  * Words are as tall as they need, and only the browser can measure them. So a box of words here answers a careful
  * guess at where it ends (`wordsHeight`), a little on the tall side, and the next thing is put under that.
  */
-import { brandColor, brandFontOf, type BrandKit } from '../brand';
+import { brandColor, brandFontOf, brandHeadingFontOf, type BrandKit } from '../brand';
 import {
   DESIGN_LIMITS,
   nearestWeight,
@@ -160,6 +160,11 @@ interface WordsLook {
   readonly sp?: number;
   /** A font of its own, in place of the brand kit's. */
   readonly font?: string;
+  /**
+   * Whether it's a heading, drawn in the brand kit's heading font. Left out, bold words are: the headline, a section's
+   * title, the business's name, a price, a phone number set big.
+   */
+  readonly heading?: boolean;
   readonly italic?: boolean;
   readonly opacity?: number;
   /** Made smaller, down to `least` of its size (0.6 of it, unless said), until it's guessed to fit in this many lines. */
@@ -306,7 +311,8 @@ export class Sketch {
   /** The font, weight and size a box of words comes out in: the size made smaller until it's guessed to fit. */
   private fitted(w: number, text: string, look: WordsLook) {
     const own = look.font;
-    const font = own ?? brandFontOf(this.fill.kit);
+    const heading = !own && (look.heading ?? (look.weight ?? 400) >= 700);
+    const font = own ?? (heading ? brandHeadingFontOf(this.fill.kit) : brandFontOf(this.fill.kit));
     const weight = nearestWeight(font, look.weight ?? 400);
     const spacing = look.sp ?? 0;
     const said = text.slice(0, DESIGN_LIMITS.text);
@@ -325,7 +331,7 @@ export class Sketch {
     size = tidy(Math.max(4, size));
     const lineHeight = look.lh ?? 1.2;
     const tall = wordsLines(said, w, { size, font, weight, spacing }) * size * lineHeight;
-    return { own, font, weight, spacing, said, size, lineHeight, tall };
+    return { own, heading, font, weight, spacing, said, size, lineHeight, tall };
   }
 
   /** How tall a box of words is guessed to come out, before it's drawn: to put it in the middle of something. */
@@ -334,11 +340,15 @@ export class Sketch {
   }
 
   /**
-   * A box of words, in the brand kit's font unless it names its own. Answers where it's guessed to end, down the
-   * page, so what comes next can go under it.
+   * A box of words, in the brand kit's font (its heading font, for a heading) unless it names its own. Answers where
+   * it's guessed to end, down the page, so what comes next can go under it.
    */
   words(x: number, y: number, w: number, text: string, look: WordsLook): number {
-    const { own, font, weight, spacing, said, size, lineHeight, tall } = this.fitted(w, text, look);
+    const { own, heading, font, weight, spacing, said, size, lineHeight, tall } = this.fitted(
+      w,
+      text,
+      look,
+    );
     const p = this.paint(look.color ?? INK);
     this.layers.push({
       id: this.id(),
@@ -351,7 +361,7 @@ export class Sketch {
       width: tidy(Math.max(20, w)),
       text: said,
       font,
-      ...(own ? {} : { fontFrom: 'brand' as const }),
+      ...(own ? {} : { fontFrom: heading ? ('heading' as const) : ('brand' as const) }),
       size,
       weight,
       italic: look.italic ?? false,

@@ -1,7 +1,7 @@
 {
   "area": "marketing",
   "title": "Campaigns, Reviews, Forms, surveys, quizzes and website chats",
-  "checkedOn": "2026-12-01",
+  "checkedOn": "2026-12-02",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/forms.tsx": "ec0ccb8ac910",
     "apps/mobile/src/app/app/w/[workspaceId]/forms/[formId]/answers/[responseId].tsx": "ee23933f5989",
@@ -18,7 +18,7 @@
     "apps/web/src/app/app/w/[workspaceId]/campaigns/new/page.tsx": "9ba736aae3db",
     "apps/web/src/app/app/w/[workspaceId]/campaigns/page.tsx": "afbe1dd89cb2",
     "apps/web/src/app/app/w/[workspaceId]/forms/[formId]/answers/[responseId]/page.tsx": "059088e64125",
-    "apps/web/src/app/app/w/[workspaceId]/forms/[formId]/page.tsx": "6e17d88624a0",
+    "apps/web/src/app/app/w/[workspaceId]/forms/[formId]/page.tsx": "940e49c8712f",
     "apps/web/src/app/app/w/[workspaceId]/forms/chats/[widgetId]/page.tsx": "a65c88548632",
     "apps/web/src/app/app/w/[workspaceId]/forms/chats/new/page.tsx": "91514aae21d7",
     "apps/web/src/app/app/w/[workspaceId]/forms/page.tsx": "53e21d6e66d4",
@@ -35,7 +35,7 @@
     "apps/web/src/components/crm/tag-picker.tsx": "74b0055a510a",
     "apps/web/src/components/forms/booking-picker.tsx": "ab0798d78741",
     "apps/web/src/components/forms/chips.tsx": "9f46c43f3308",
-    "apps/web/src/components/forms/design-panel.tsx": "5d7d16f79b07",
+    "apps/web/src/components/forms/design-panel.tsx": "3f7474089e34",
     "apps/web/src/components/forms/editor-state.ts": "5eec0bcf847b",
     "apps/web/src/components/forms/editor.tsx": "b7865f54845d",
     "apps/web/src/components/forms/embed-height.tsx": "bafe88e2662d",
@@ -69,7 +69,7 @@
     "apps/web/src/components/reviews/reviews-board.tsx": "9f72f341c8f6",
     "apps/web/src/components/settings/chat-design.tsx": "10730dd0988d",
     "apps/web/src/components/settings/chat-install.tsx": "000b8ddf3f39",
-    "apps/web/src/components/settings/chat-look-parts.tsx": "f7a53fa395ae",
+    "apps/web/src/components/settings/chat-look-parts.tsx": "dbb4fe6a8659",
     "apps/web/src/components/settings/website-chat-page.tsx": "6641da4c8e73"
   },
   "items": [
@@ -1885,6 +1885,13 @@
       "file": "apps/web/src/components/forms/design-panel.tsx:162",
       "covered": "yes",
       "by": "build_form set_design colors"
+    },
+    {
+      "path": "Forms → a form → Design → Colours → Your brand colours: the brand kit’s colours to pick from, when it has more than one",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/chat-look-parts.tsx:297",
+      "covered": "yes",
+      "by": "get_settings business look.color and look.moreColors, then build_form set_design colors"
     },
     {
       "path": "Forms → a form → Design → Font, Text size",

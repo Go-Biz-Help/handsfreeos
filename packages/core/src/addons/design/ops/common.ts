@@ -6,7 +6,7 @@ import { rows, sql } from '@hfos/db/client';
 import { formatPhone } from '../../../crm/phone';
 import { HfosError } from '../../../errors';
 import type { CommandContext, QueryContext } from '../../../kernel/types';
-import { lookOf } from '../../../look/look';
+import { lookKitOf, lookOf } from '../../../look/look';
 import { businessAddressOf } from '../../../onboarding-setup/address';
 import type { BrandKit } from '../brand';
 import { DESIGN_LIMITS, designColorOf, picturesIn, type DesignDoc } from '../doc';
@@ -143,6 +143,12 @@ export interface KitNow {
   readonly logo: { readonly path: string; readonly width: number; readonly height: number } | null;
   readonly color: string | null;
   readonly font: string | null;
+  /** The font headings follow; null while it's the kit's font. */
+  readonly headingFont: string | null;
+  /** The kit's colors beside its main one, as a design keeps colors. */
+  readonly moreColors: string[];
+  /** The kit's logos beside its main one. */
+  readonly moreLogos: { path: string; width: number; height: number }[];
   readonly timeZone: string;
   /** Core's id for its line of work (industries.ts). */
   readonly industry: string | null;
@@ -188,13 +194,29 @@ export async function readKit(tx: Ctx['tx'], workspaceId: string): Promise<KitNo
       : null,
     color: look.color ? designColorOf(look.color.hex) : null,
     font: look.font?.name ?? null,
+    headingFont: lookKitOf(look).headingFont,
+    moreColors: (look.moreColors?.list ?? [])
+      .map((c) => designColorOf(c))
+      .filter((c): c is string => !!c),
+    moreLogos: (look.moreLogos?.list ?? []).map((l) => ({
+      path: l.path,
+      width: l.width,
+      height: l.height,
+    })),
     timeZone: w?.timezone ?? 'America/Chicago',
     industry: w?.industry ?? null,
   };
 }
 
-/** The part of it a design follows: the logo, the color and the font. */
-export const brandKitOf = (k: KitNow): BrandKit => ({ color: k.color, font: k.font, logo: k.logo });
+/** The part of it a design follows, and is offered: the logo, the color and the fonts, and the more of each. */
+export const brandKitOf = (k: KitNow): BrandKit => ({
+  color: k.color,
+  font: k.font,
+  logo: k.logo,
+  headingFont: k.headingFont,
+  moreColors: k.moreColors,
+  moreLogos: k.moreLogos,
+});
 
 /** What a ready-made template is filled with for this business. */
 export const fillOf = (k: KitNow): StarterFill => ({

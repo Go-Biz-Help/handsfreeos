@@ -88,8 +88,8 @@ the newest file and go to the live database before the merge.
    pictures inside shapes, and word effects. Finding a design by the words on it (`manifest.search`).
 6. **AI pictures (built).** Make a picture, remove a background, and Make it another size.
 7. **Phone (built).** See and share designs, and change their words.
-8. **Bigger brand kit.** More colors, a heading font and more logos. Built in core, so forms, emails and posts can
-   use them too.
+8. **Bigger brand kit (built).** More colors, a heading font and more logos. Built in core, so forms, emails and
+   posts can use them too.
 9. **Many at once.** One design filled from a list of customers or records.
 
 Parts 1 to 3 make the first version a business can use. The owner decides when it goes on the Add-ons page.
@@ -205,7 +205,8 @@ Parts 1 to 3 make the first version a business can use. The owner decides when i
   worker (`FAL_KEY`).
 - **Make it another size.** ⋯ → Make it another size makes a copy for another page: everything is made bigger or
   smaller together, and whatever reached an edge still does. No AI, and free.
-- **What they cost.** Each picture made or cut out is 9¢ from the business's balance, the price of `ai.image`,
+- **What they cost.** A picture made is 9¢ from the business's balance, the price of `ai.image`, and a background
+  removed is 3¢, the price of `ai.cutout` (it shipped at 9¢ and was given its own line the same day),
   charged once it's kept. One that fails is never charged.
 - **The Assistant does each of these,** on a Confirm card that says the cost for the two that have one.
 - **Where it differs from the first plan.** Remove background is its own service, not the image model. Make it
@@ -231,6 +232,21 @@ Parts 1 to 3 make the first version a business can use. The owner decides when i
   migration, and nothing new to sync.
 - **For the Assistant.** Nothing new to do: it already lists and reads designs and changes their words in steps.
   Its checklist has the phone's screens, and its places say what the phone has and what stays on the web.
+
+## Part 8 as built
+
+- **More colors.** Up to six beside the main one, in Settings → Workspace → Brand kit. They show wherever a color
+  is picked: in the editor, and on a form's and a booking page's design. Buttons stay in the main color.
+- **A heading font.** Headings on designs, forms, booking pages, invoices, estimates and documents to sign use it.
+  Everything else stays in the brand's font. New headings and a template's bold words follow it, so changing it in
+  Settings changes them all.
+- **More logos.** Up to four beside the main one, like a white one for dark backgrounds or a small mark. The editor
+  offers them. Any one that shows on white can be made the main logo. Pages and emails keep using the main logo.
+- **The Assistant** sets the colors and the heading font, takes a logo off or makes one the main logo, and puts
+  words in the heading font on a design. Uploading a logo stays a person's.
+- **Where it differs from the first plan.** Only the main color and main logo are followed by designs; the others
+  are offered and kept as picked. A white logo can be kept, though never as the main one. Posts and the email
+  builder don't use the bigger kit yet. No migration, and nothing new on the phone.
 
 ## Staying clear of Canva
 

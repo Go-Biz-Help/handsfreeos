@@ -125,7 +125,9 @@ export function PropsPanel({
   background,
   backgroundFollows,
   brandColor,
+  moreColors,
   brandFont,
+  headingFont,
   ai,
   cutOut,
   actions,
@@ -138,7 +140,11 @@ export function PropsPanel({
   /** Whether the page's color follows the brand kit. */
   backgroundFollows: boolean;
   brandColor: string | null;
+  /** The brand kit's more colors, offered after its color wherever one is picked. */
+  moreColors: readonly string[];
   brandFont: string | null;
+  /** The brand kit's heading font, when it has one that isn't its font. */
+  headingFont: string | null;
   /** What AI words goes by for the box of words that's picked; null with anything else picked. */
   ai: AiWordsFor | null;
   /** Remove background, where it's offered for the picture that's picked; null otherwise. */
@@ -214,6 +220,7 @@ export function PropsPanel({
             value={background}
             onChange={(c, key) => c && actions.background(c, key)}
             brand={brandColor}
+            more={moreColors}
             follows={backgroundFollows}
             testId="design-page-color"
           />
@@ -280,12 +287,19 @@ export function PropsPanel({
                       {brandFont} ({P.brandFont})
                     </option>
                   ) : null}
-                  {DESIGN_FONTS.filter((f) => f !== brandFont).map((f) => (
+                  {headingFont && headingFont !== brandFont ? (
+                    <option value={headingFont}>
+                      {headingFont} ({P.headingFont})
+                    </option>
+                  ) : null}
+                  {DESIGN_FONTS.filter((f) => f !== brandFont && f !== headingFont).map((f) => (
                     <option key={f} value={f}>
                       {f}
                     </option>
                   ))}
-                  {layer.font !== brandFont && !DESIGN_FONTS.includes(layer.font) ? (
+                  {layer.font !== brandFont &&
+                  layer.font !== headingFont &&
+                  !DESIGN_FONTS.includes(layer.font) ? (
                     <option value={layer.font}>{layer.font}</option>
                   ) : null}
                 </select>
@@ -385,6 +399,7 @@ export function PropsPanel({
               value={layer.color}
               onChange={(color, key) => color && actions.patch({ color }, key)}
               brand={brandColor}
+              more={moreColors}
               follows={!!layer.colorFrom}
               testId="design-color"
             />
@@ -428,6 +443,7 @@ export function PropsPanel({
                       color && actions.patch({ effect: { ...effect, color } }, key)
                     }
                     brand={brandColor}
+                    more={moreColors}
                     follows={!!effect.colorFrom}
                     testId="design-effect-color"
                   />
@@ -480,6 +496,7 @@ export function PropsPanel({
               )
             }
             brand={brandColor}
+            more={moreColors}
             follows={!!layer.fillFrom && layer.fill !== null}
             none={P.noFill}
             testId="design-fill"
@@ -498,6 +515,7 @@ export function PropsPanel({
               )
             }
             brand={brandColor}
+            more={moreColors}
             follows={!!layer.strokeFrom && !!layer.stroke && layer.strokeWidth > 0}
             none={layer.fill ? P.noOutline : undefined}
             testId="design-outline"
@@ -536,6 +554,7 @@ export function PropsPanel({
             value={layer.stroke}
             onChange={(stroke, key) => stroke && actions.patch({ stroke }, key)}
             brand={brandColor}
+            more={moreColors}
             follows={!!layer.strokeFrom}
             testId="design-color"
           />
@@ -632,6 +651,7 @@ export function PropsPanel({
             value={layer.color}
             onChange={(color, key) => color && actions.patch({ color }, key)}
             brand={brandColor}
+            more={moreColors}
             follows={!!layer.colorFrom}
             testId="design-color"
           />
@@ -651,6 +671,7 @@ export function PropsPanel({
             value={layer.color}
             onChange={(color, key) => color && actions.patch({ color }, key)}
             brand={brandColor}
+            more={moreColors}
             follows={!!layer.colorFrom}
             testId="design-color"
           />
@@ -659,6 +680,7 @@ export function PropsPanel({
             value={layer.background}
             onChange={(background, key) => actions.patch({ background }, key)}
             brand={brandColor}
+            more={moreColors}
             none={P.noBehind}
             testId="design-behind"
           />

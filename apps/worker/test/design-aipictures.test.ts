@@ -5,7 +5,8 @@
  * - **Make a picture**: `design.picture.make` asks, the worker makes it, keeps it in Your pictures under the ask's
  *   own id and charges it once, at the price of `ai.image`.
  * - **Remove background**: `design.picture.cut_out` asks for a picture already there, and the new one is kept beside
- *   it, see-through where the background was. The first picture stays as it was.
+ *   it, see-through where the background was. The first picture stays as it was. It's charged once, at the price
+ *   of `ai.cutout`.
  * - **One that can't be made** says why in words for the person, and is never charged or kept.
  * - **A job run again** makes nothing twice.
  */
@@ -322,7 +323,7 @@ describe('Remove background', () => {
     const source = await libraryPicture('Truck');
     const before = await s.store.download(PICTURE_BUCKET, source.path);
     const out = await run('design.picture.cut_out', { pictureId: source.id });
-    expect(out).toMatchObject({ kind: 'cutout', cents: 9 });
+    expect(out).toMatchObject({ kind: 'cutout', cents: 3 });
     expect(out.name).toMatch(/\(no background\)$/);
 
     await drain({ fake: true });
@@ -350,7 +351,8 @@ describe('Remove background', () => {
 
     // The first picture is as it was.
     expect((await s.store.download(PICTURE_BUCKET, source.path)).equals(before)).toBe(true);
-    expect((await chargesFor(out.askId)).map((c) => c.rate_key)).toEqual(['ai.image']);
+    // Charged on the cut-out's own line, which costs a third of a picture made.
+    expect((await chargesFor(out.askId)).map((c) => c.rate_key)).toEqual(['ai.cutout']);
   });
 
   it('says so when the picture was removed before the worker got to it', async () => {

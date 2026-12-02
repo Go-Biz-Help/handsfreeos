@@ -13,7 +13,7 @@
  *   alone also fills (env.ts). It never leaves the worker. Without it Remove background is off.
  *
  * fal charges per picture ($0.018 on 2 Dec 2026), from credit bought ahead. The business is charged the price of
- * `ai.image` by the job that asked (./aipictures.ts).
+ * `ai.cutout`, 1.5× that, by the job that asked (./aipictures.ts).
  */
 import sharp from 'sharp';
 import { platformKeyName } from '../connections';

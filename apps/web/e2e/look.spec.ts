@@ -132,3 +132,88 @@ test('Settings: the brand kit’s font and corners, and a picture added, named a
   await expect(page.getByText('Picture removed.')).toBeVisible();
   await expect(pictures.getByTestId('picture-tile')).toHaveCount(0);
 });
+
+/** A white wordmark with see-through between its two shapes, as one made for a dark header is. */
+const WHITE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" viewBox="0 0 240 120">' +
+  '<rect x="20" y="20" width="80" height="80" fill="#ffffff"/>' +
+  '<rect x="140" y="20" width="80" height="80" fill="#ffffff"/></svg>';
+/** A wide mark in one dark colour. */
+const WIDE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100" viewBox="0 0 300 100">' +
+  '<rect width="300" height="100" fill="#14325c"/></svg>';
+
+/**
+ * The bigger brand kit (HANDSFREEOS_DESIGN_STUDIO_IMPLEMENTATION_PLAN.md, part 8): a font for headings, one more
+ * colour, and more logos beside the main one. A white logo is kept for dark backgrounds and can't be the main logo;
+ * a dark one can, and the old main logo takes its place. The booking site's headings take the heading font.
+ */
+test('Settings: a heading font, one more colour, and more logos beside the main one', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { workspaceId, site } = await ownerWithSite(page, 'bigkit-owner', 'Big Kit Plumbing');
+  await page.goto(`/app/w/${workspaceId}/settings/workspace`);
+  const kit = page.getByTestId('brand-kit');
+  const logos = page.getByTestId('brand-kit-more-logos');
+
+  // More logos wait for a main one.
+  await expect(logos).toContainText('Upload your main logo first');
+  await expect(page.getByTestId('brand-kit-more-logo-add')).toHaveCount(0);
+  const card = page.getByTestId('look-card');
+  await card.getByTestId('look-file').setInputFiles({
+    name: 'mark.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(SQUARE_SVG),
+  });
+  await expect(card.getByTestId('look-logo-from')).toHaveText('Uploaded.', { timeout: 60_000 });
+
+  // A font for headings, and one more colour.
+  await kit.getByTestId('brand-kit-heading-font').selectOption('Oswald');
+  await expect(page.getByText('Heading font saved')).toBeVisible();
+  await page.getByTestId('brand-kit-more-color-add').fill('#14325c');
+  await expect(page.getByTestId('brand-kit-more-color')).toHaveText(/#14325c/);
+  await expect(page.getByText('Colour added')).toBeVisible();
+
+  // A white logo is kept, for dark backgrounds: it's never offered as the main logo.
+  await page.getByTestId('brand-kit-more-logo-file').setInputFiles({
+    name: 'white.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(WHITE_SVG),
+  });
+  const more = page.getByTestId('brand-kit-more-logo');
+  await expect(more).toHaveCount(1, { timeout: 60_000 });
+  await expect(page.getByTestId('brand-kit-more-logo-problem')).toHaveCount(0);
+  await expect(more.getByTestId('brand-kit-more-logo-dark')).toHaveText('For dark backgrounds');
+  await expect(more.getByTestId('brand-kit-more-logo-main')).toHaveCount(0);
+
+  // A dark one can be made the main logo, and the old main logo takes its place.
+  await page.getByTestId('brand-kit-more-logo-file').setInputFiles({
+    name: 'wide.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(WIDE_SVG),
+  });
+  await expect(more).toHaveCount(2, { timeout: 60_000 });
+  await more.nth(1).getByTestId('brand-kit-more-logo-main').click();
+  await expect(page.getByText('That’s your main logo now')).toBeVisible();
+  await expect(more).toHaveCount(2);
+  await more.nth(1).getByTestId('brand-kit-more-logo-remove').click();
+  await expect(page.getByText('Logo removed')).toBeVisible();
+  await expect(more).toHaveCount(1);
+
+  // All of it is kept.
+  await page.reload();
+  await expect(kit.getByTestId('brand-kit-heading-font')).toHaveValue('Oswald');
+  await expect(page.getByTestId('brand-kit-more-color')).toHaveText(/#14325c/);
+  await expect(more).toHaveCount(1);
+  await expect(more.getByTestId('brand-kit-more-logo-dark')).toBeVisible();
+
+  // The booking site's headings take the heading font.
+  const booking = await page.context().newPage();
+  await booking.goto(`/book/${site}`);
+  await expect(booking.getByTestId('public-page')).toHaveAttribute(
+    'style',
+    /--kit-heading-font:\s*["']?Oswald/,
+  );
+  await booking.close();
+});

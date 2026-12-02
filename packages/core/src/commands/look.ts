@@ -10,6 +10,8 @@
  *   `look.find_requested`, answered by `look.note_website`. A logo found there never replaces one already kept.
  * - The colour comes from the logo, or the website's own colour, until a person picks one (`look.set`); nothing
  *   found later replaces their pick. The website chat follows the colour unless someone gave it one of its own.
+ * - The bigger kit (Design Studio's part 8): more colours and a heading font are `look.set`'s; one more logo is an
+ *   upload marked `as: 'more'`, which the worker makes the same way and `look.note_upload` keeps beside the main one.
  */
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -23,10 +25,12 @@ import { executeCommandWithin, scopeCan } from '../kernel/execute';
 import type { CommandContext } from '../kernel/types';
 import { LOOK_DEFAULT_COLOR } from '../look/colour';
 import {
+  LOOK_MORE_LOGOS_MAX,
   LOOK_SETTINGS_KEY,
   LOOK_UPLOAD_BUCKET,
   LOOK_UPLOAD_MAX_BYTES,
   LOOK_UPLOAD_TYPES,
+  LOOK_WAIT_MS,
   lookOf,
   socialKindOf,
   socialUrlOf,
@@ -34,6 +38,7 @@ import {
   type LookColor,
   type LookEmail,
   type LookEmailLayout,
+  type LookMoreLogo,
   type LookSocialLink,
   type LookSocials,
 } from '../look/look';
@@ -169,6 +174,9 @@ async function emitChanged(
     email: l.email ? { band: l.email.band, logo: l.email.logo, footer: l.email.footer } : null,
     socials: l.socials?.links.map((s) => s.url) ?? [],
     license: l.license?.text ?? null,
+    moreColors: l.moreColors?.list ?? [],
+    headingFont: l.headingFont?.name ?? null,
+    moreLogos: l.moreLogos?.list.map((m) => m.path) ?? [],
   });
   await ctx.emit({
     type: 'look.changed',
@@ -191,7 +199,7 @@ const foundColor = (
 export const lookBeginUpload = defineCommand({
   name: 'look.begin_upload',
   description:
-    'Reserve a place to upload a picture of the business’s logo (PNG, JPG, WebP, GIF or SVG, up to 5 MB). Upload it there, then hand it over with look.use_upload.',
+    'Reserve a place to upload a picture of the business’s logo (PNG, JPG, WebP, GIF or SVG, up to 5 MB), or with as "more" one more logo beside the main one. Upload it there, then hand it over with look.use_upload.',
   risk: 1,
   input: LookBeginUploadInput,
   output: LookBeginUploadOutput,
@@ -213,6 +221,15 @@ export const lookBeginUpload = defineCommand({
         `${input.name} is over ${LOOK_UPLOAD_MAX_BYTES / (1024 * 1024)} MB. Upload a smaller picture of your logo.`,
       );
     const { look } = await lockLook(ctx);
+    const as = input.as ?? 'logo';
+    if (as === 'more' && !look.logo)
+      throw HfosError.rule('look_needs_main_logo', 409, LOOK_WORDS.more.needMainFirst);
+    if (as === 'more' && (look.moreLogos?.list.length ?? 0) >= LOOK_MORE_LOGOS_MAX)
+      throw HfosError.rule('look_more_logos_full', 409, LOOK_WORDS.more.logosFull);
+    // One place waits at a time: a logo of the other kind still being made isn't dropped for this one.
+    const waiting = look.upload;
+    if (waiting?.sent && waiting.as !== as && Date.now() - Date.parse(waiting.at) < LOOK_WAIT_MS)
+      throw HfosError.rule('look_upload_busy', 409, LOOK_WORDS.more.busy(waiting.name));
     const objectPath = `${ctx.scope.workspaceId}/${randomUUID()}.${ending}`;
     await keepLook(ctx, {
       ...look,
@@ -222,6 +239,7 @@ export const lookBeginUpload = defineCommand({
         by: requireHuman(ctx).userId,
         at: new Date().toISOString(),
         sent: false,
+        as,
       },
     });
     return { bucket: LOOK_UPLOAD_BUCKET, objectPath };
@@ -261,7 +279,7 @@ export const lookUseUpload = defineCommand({
     const next: BusinessLook = {
       ...look,
       upload: { ...upload, sent: true, at: new Date().toISOString() },
-      problem: null,
+      ...(upload.as === 'more' ? { moreLogoProblem: null } : { problem: null }),
     };
     await keepLook(ctx, next);
     await ctx.emit({
@@ -296,10 +314,64 @@ export function socialLinksOf(typed: readonly string[]): LookSocialLink[] {
 const sameSocials = (a: readonly LookSocialLink[], b: LookSocials | null): boolean =>
   JSON.stringify(a) === JSON.stringify(b?.links ?? []);
 
+/** More colours as given, as kept: each once, in the order given, and never the main colour again. */
+export const moreColorsOf = (given: readonly string[], main: string | null): string[] =>
+  [...new Set(given)].filter((c) => c !== main);
+
+/**
+ * The logos after a change to them: one of the others made the main one (the main one takes its place), one of the
+ * others taken off, or the main one taken off, when the first of the others stands in for it. One too light to show
+ * on white is never the main logo.
+ */
+function logosAfter(
+  look: BusinessLook,
+  input: { removeLogo?: true; removeMoreLogo?: string; mainLogo?: string },
+  at: string,
+): Pick<BusinessLook, 'logo' | 'moreLogos'> {
+  let logo = look.logo;
+  let more: LookMoreLogo[] = [...(look.moreLogos?.list ?? [])];
+  if (input.mainLogo) {
+    const i = more.findIndex((m) => m.path === input.mainLogo);
+    if (i < 0) throw HfosError.rule('look_logo_unknown', 409, LOOK_WORDS.more.logoGone);
+    const picked = more[i]!;
+    // The main logo stands on white: pages, invoices, emails.
+    if (picked.light) throw HfosError.rule('look_logo_light', 409, LOOK_WORDS.more.lightLogo);
+    const old = logo;
+    logo = {
+      path: picked.path,
+      width: picked.width,
+      height: picked.height,
+      from: 'upload',
+      at,
+    };
+    more = old
+      ? more.map((m, j) =>
+          j === i ? { path: old.path, width: old.width, height: old.height, at: old.at } : m,
+        )
+      : more.filter((_, j) => j !== i);
+  }
+  if (input.removeMoreLogo) more = more.filter((m) => m.path !== input.removeMoreLogo);
+  if (input.removeLogo) {
+    // The first of the others that shows on white stands in.
+    const first = more.find((m) => !m.light);
+    logo = first
+      ? { path: first.path, width: first.width, height: first.height, from: 'upload', at }
+      : null;
+    more = more.filter((m) => m !== first);
+  }
+  const same =
+    more.length === (look.moreLogos?.list.length ?? 0) &&
+    more.every((m, i) => m.path === look.moreLogos!.list[i]!.path);
+  return {
+    logo,
+    moreLogos: same ? look.moreLogos : more.length ? { list: more, at } : null,
+  };
+}
+
 export const lookSet = defineCommand({
   name: 'look.set',
   description:
-    'Change the business’s brand kit: its colour, font (a Google font, or null for HandsFreeOS’s own) and corners (square, slight or round), its social links, its license number (at the bottom of its invoices, estimates, documents to sign and appointment pages), and how its emails look (a colour band, the logo on the left or in the centre, a footer); or take its logo off so its initials stand in. Forms, booking pages, emails and the website chat that haven’t picked their own follow it.',
+    'Change the business’s brand kit: its colour, its more colours beside it, its font (a Google font, or null for HandsFreeOS’s own), the font its headings are in, and its corners (square, slight or round), its social links, its license number (at the bottom of its invoices, estimates, documents to sign and appointment pages), and how its emails look (a colour band, the logo on the left or in the centre, a footer); or take its logo off so its initials stand in, take one of its more logos off, or make one of them the main logo. Forms, booking pages, emails and the website chat that haven’t picked their own follow it.',
   risk: 1,
   input: LookSetInput,
   output: LookSetOutput,
@@ -316,7 +388,9 @@ export const lookSet = defineCommand({
         : input.color !== undefined && look.color
           ? { color: { ...look.color, from: 'person' as const } }
           : {}),
-      ...(input.removeLogo ? { logo: null } : {}),
+      ...(input.removeLogo || input.removeMoreLogo || input.mainLogo
+        ? logosAfter(look, input, at)
+        : {}),
       ...(input.font !== undefined && input.font !== (look.font?.name ?? null)
         ? { font: input.font ? { name: input.font, at } : null }
         : {}),
@@ -335,7 +409,16 @@ export const lookSet = defineCommand({
       ...(input.license !== undefined && (input.license || null) !== (look.license?.text ?? null)
         ? { license: input.license ? { text: input.license, at } : null }
         : {}),
+      ...(input.headingFont !== undefined && input.headingFont !== (look.headingFont?.name ?? null)
+        ? { headingFont: input.headingFont ? { name: input.headingFont, at } : null }
+        : {}),
     };
+    // After the colour, so a colour made the main one in the same call isn't kept twice.
+    if (input.moreColors !== undefined) {
+      const list = moreColorsOf(input.moreColors, next.color?.hex ?? null);
+      if (JSON.stringify(list) !== JSON.stringify(look.moreColors?.list ?? []))
+        next.moreColors = list.length ? { list, at } : null;
+    }
     const changed =
       next.color?.hex !== look.color?.hex ||
       (next.logo?.path ?? null) !== (look.logo?.path ?? null) ||
@@ -343,7 +426,10 @@ export const lookSet = defineCommand({
       (next.corners?.value ?? null) !== (look.corners?.value ?? null) ||
       next.email !== look.email ||
       next.socials !== look.socials ||
-      next.license !== look.license;
+      next.license !== look.license ||
+      next.moreColors !== look.moreColors ||
+      next.headingFont !== look.headingFont ||
+      next.moreLogos !== look.moreLogos;
     if (JSON.stringify(next) === JSON.stringify(look)) return { look, changed: false };
     await keepLook(ctx, next);
     if (changed) await emitChanged(ctx, look, next, 'person');
@@ -462,9 +548,19 @@ export const lookNoteUpload = defineCommand({
     // Another upload since, or taken back.
     if (look.upload?.path !== input.objectPath) return { kept: false };
     const at = new Date().toISOString();
-    if (!input.logo) {
-      const message = input.problem ?? 'That picture couldn’t be used.';
-      await keepLook(ctx, { ...look, upload: null, problem: { message, at } });
+    // One more logo, beside a main one. With no main logo any more, it's the main one after all, unless it's too
+    // light to stand on white.
+    const more = look.upload.as === 'more' && (!!look.logo || !!input.light);
+    const full = more && (look.moreLogos?.list.length ?? 0) >= LOOK_MORE_LOGOS_MAX;
+    if (!input.logo || full) {
+      const message = full
+        ? LOOK_WORDS.more.logosFull
+        : (input.problem ?? 'That picture couldn’t be used.');
+      await keepLook(ctx, {
+        ...look,
+        upload: null,
+        ...(more ? { moreLogoProblem: { message, at } } : { problem: { message, at } }),
+      });
       await ctx.emit({
         type: 'look.upload_refused',
         entityType: 'workspace',
@@ -473,6 +569,24 @@ export const lookNoteUpload = defineCommand({
         after: { name: look.upload.name },
       });
       return { kept: false };
+    }
+    if (more) {
+      // The business's colour stays as it is: it came from the main logo, or a person picked it.
+      const next: BusinessLook = {
+        ...look,
+        moreLogos: {
+          list: [
+            ...(look.moreLogos?.list ?? []),
+            { ...input.logo, ...(input.light ? { light: true } : {}), at },
+          ],
+          at,
+        },
+        upload: null,
+        moreLogoProblem: null,
+      };
+      await keepLook(ctx, next);
+      await emitChanged(ctx, look, next, 'upload');
+      return { kept: true };
     }
     const next: BusinessLook = {
       ...look,

@@ -18,13 +18,14 @@ import type { CommandContext } from '../../../kernel/types';
 import { PICTURE_LIBRARY_MAX } from '../../../look/pictures';
 import { defineAddonCommand, defineAddonQuery } from '../../server';
 import {
-  AI_PICTURE_CENTS,
   AI_PICTURE_LIMITS,
   AI_PICTURE_LOST_MS,
   AI_PICTURE_PRICE,
   AI_PICTURE_REFUSALS as R,
   AI_PICTURE_SHAPE_NAMES,
+  aiPictureCents,
   aiPictureName,
+  CUTOUT_PRICE,
   cutoutName,
   DesignPictureAskedOutput,
   DesignPictureAsksInput,
@@ -103,7 +104,7 @@ async function ask(
     payload: { askId: id, kind: row.kind },
     after: { name: row.name },
   });
-  return { askId: id, pictureId: id, kind: row.kind, name: row.name, cents: AI_PICTURE_CENTS };
+  return { askId: id, pictureId: id, kind: row.kind, name: row.name, cents: aiPictureCents(row.kind) };
 }
 
 export const designPictureMake = defineAddonCommand(designAddon, {
@@ -164,7 +165,7 @@ export const designPictureCutOut = defineAddonCommand(designAddon, {
   scope: inWorkspace,
   ai: {
     tool: 'design_remove_background',
-    description: `Remove the background of a picture in Your pictures (pictureId from read_picture_list): what the picture is of is kept, and what’s behind it is made see-through. The result is a new picture in Your pictures, named after the first with “(no background)”; the first stays as it is. It costs the business ${AI_PICTURE_PRICE} once it’s done and takes about half a minute. Read design_read_ai_pictures with the askId to see when it’s ready; to use it on a design, change the picture there with a change step and its pictureId. Only pictures in Your pictures: not a free photo, and not the logo. For people who may add to Your pictures. Asks the person first.`,
+    description: `Remove the background of a picture in Your pictures (pictureId from read_picture_list): what the picture is of is kept, and what’s behind it is made see-through. The result is a new picture in Your pictures, named after the first with “(no background)”; the first stays as it is. It costs the business ${CUTOUT_PRICE} once it’s done and takes about half a minute. Read design_read_ai_pictures with the askId to see when it’s ready; to use it on a design, change the picture there with a change step and its pictureId. Only pictures in Your pictures: not a free photo, and not the logo. For people who may add to Your pictures. Asks the person first.`,
     autonomy: 'confirm',
     keywords: ['remove background', 'cut out', 'transparent background', 'no background'],
     what: 'Remove a picture’s background',
@@ -176,7 +177,7 @@ export const designPictureCutOut = defineAddonCommand(designAddon, {
           value: str(rehearsed, 'name'),
         },
         { label: W.editor.aiPictures.cardFirst, value: W.editor.aiPictures.cardFirstValue },
-        { label: W.editor.aiPictures.cardCost, value: W.editor.aiPictures.cardCostValue },
+        { label: W.editor.aiPictures.cardCost, value: W.editor.aiPictures.cardCutOutCostValue },
       ],
     }),
     outcome: () => ({ words: W.editor.aiPictures.cutOutAsked, path: PICTURES_PATH }),

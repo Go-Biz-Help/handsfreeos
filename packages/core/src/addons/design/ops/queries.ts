@@ -161,7 +161,7 @@ export const designPreviews = defineAddonQuery(designAddon, {
 export const designKit = defineAddonQuery(designAddon, {
   name: 'design.kit.get',
   description:
-    'What the editor offers from the business’s own settings: its name, phone number, website, address and license number, and its brand kit’s logo, color and font.',
+    'What the editor offers from the business’s own settings: its name, phone number, website, address and license number, and its brand kit’s logo, color and font, with the font for headings, the more colors and the more logos where it has them.',
   input: DesignInWorkspace,
   output: DesignKitOutput,
   permission: 'design.use',

@@ -192,6 +192,10 @@
 .kit-look {
   font-family: var(--kit-font, inherit);
 }
+/* Its headings, in the kit's heading font when it has one (Design Studio's part 8, the bigger brand kit). */
+.kit-look :is(h1, h2, h3) {
+  font-family: var(--kit-heading-font, inherit);
+}
 .kit-look textarea {
   border-radius: min(var(--radius-control), 16px);
 }
@@ -203,6 +207,10 @@
   font-family: var(--form-font, inherit);
   zoom: var(--form-zoom, 1);
   color: var(--text);
+}
+/* A form that follows the brand kit's font takes its heading font too, on its title and section headings. */
+.form-look :is(h1, h2, h3) {
+  font-family: var(--form-heading-font, inherit);
 }
 /* A form's top with nothing showing (no logo, name or intro): the next part starts at the top. */
 .form-look [data-form-head].sr-only + * {

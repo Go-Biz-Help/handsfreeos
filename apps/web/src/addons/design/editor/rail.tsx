@@ -5,10 +5,12 @@
  * uploading and Make a picture for people who may, and Free photos where they're on), Shapes, Icons, QR code, Brand
  * kit (the logo, color and font), and Layers (what's on the page, the front first).
  */
+import { brandHeadingFontOf } from '@hfos/core/addons/design/brand';
 import {
   layerName,
   QR_LINK_MOST,
   startingFont,
+  type BrandFontRole,
   type DesignLayer,
   type DesignPicture,
 } from '@hfos/core/addons/design/doc';
@@ -105,10 +107,14 @@ export interface RailActions {
   addText(kind: TextStarter, text: string): void;
   addShape(kind: ShapeStarter): void;
   addPicture(picture: DesignPicture): void;
+  /** One of the brand kit's more logos, put down as it is. */
+  addMoreLogo(logo: { path: string; width: number; height: number }): void;
   addIcon(icon: string): void;
   addQr(link: string): void;
-  useBrandColor(): void;
-  useBrandFont(): void;
+  /** One of the brand kit's colors on what's picked: its main color follows the kit, the others are kept as picked. */
+  useKitColor(color: string): void;
+  /** The brand kit's font, or its heading font, on the words picked. */
+  useBrandFont(role?: BrandFontRole): void;
   pick(id: string): void;
 }
 
@@ -507,6 +513,32 @@ function KitPanel({
           <Hint>{W.kit.noLogo}</Hint>
         )}
       </div>
+      {kit.moreLogos.length ? (
+        <div className="flex flex-col gap-2" data-testid="design-more-logos">
+          <h3 className="text-[12.5px] font-medium text-text">{W.kit.moreLogos}</h3>
+          <div className="grid grid-cols-2 gap-2">
+            {kit.moreLogos.map((l, i) => (
+              <button
+                key={l.path}
+                type="button"
+                aria-label={W.kit.addMoreLogo(i + 2)}
+                title={W.kit.addMoreLogo(i + 2)}
+                onClick={() => actions.addMoreLogo(l)}
+                // A mid grey behind it, so a white logo and a dark one both show.
+                className={cn(tile, 'flex h-16 items-center justify-center bg-[#9aa1ad] p-2')}
+                data-testid="design-add-more-logo"
+              >
+                <img
+                  src={logoSrc(l.path)}
+                  alt=""
+                  className="max-h-full max-w-full object-contain"
+                  draggable={false}
+                />
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-2">
         <h3 className="text-[12.5px] font-medium text-text">{W.kit.color}</h3>
         {kit.color ? (
@@ -523,7 +555,7 @@ function KitPanel({
               variant="secondary"
               size="sm"
               disabled={!colorable}
-              onClick={actions.useBrandColor}
+              onClick={() => actions.useKitColor(kit.color!)}
               data-testid="design-use-color"
             >
               {W.kit.useColor}
@@ -533,6 +565,27 @@ function KitPanel({
           <Hint>{W.kit.noColor}</Hint>
         )}
       </div>
+      {kit.moreColors.length ? (
+        <div className="flex flex-col gap-2" data-testid="design-more-colors">
+          <h3 className="text-[12.5px] font-medium text-text">{W.kit.moreColors}</h3>
+          <div className="flex flex-wrap gap-1.5">
+            {kit.moreColors.map((c) => (
+              <button
+                key={c}
+                type="button"
+                title={W.kit.useMoreColor(c)}
+                aria-label={W.kit.useMoreColor(c)}
+                disabled={!colorable}
+                onClick={() => actions.useKitColor(c)}
+                className="h-7 w-7 rounded-full border border-border-strong focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                style={{ backgroundColor: c }}
+                data-testid="design-use-more-color"
+              />
+            ))}
+          </div>
+          <Hint>{W.kit.moreColorsHint}</Hint>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-2">
         <h3 className="text-[12.5px] font-medium text-text">{W.kit.font}</h3>
         <p
@@ -546,8 +599,27 @@ function KitPanel({
           variant="secondary"
           size="sm"
           disabled={!wordsPicked}
-          onClick={actions.useBrandFont}
+          onClick={() => actions.useBrandFont('brand')}
           data-testid="design-use-font"
+        >
+          {W.kit.useFont}
+        </Button>
+      </div>
+      <div className="flex flex-col gap-2" data-testid="design-heading-font">
+        <h3 className="text-[12.5px] font-medium text-text">{W.kit.headingFont}</h3>
+        <p
+          className="text-[17px] font-bold text-text"
+          style={{ fontFamily: `"${brandHeadingFontOf(kit)}", var(--font-sans, sans-serif)` }}
+        >
+          {brandHeadingFontOf(kit)}
+        </p>
+        {kit.headingFont ? null : <Hint>{W.kit.noHeadingFont}</Hint>}
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!wordsPicked}
+          onClick={() => actions.useBrandFont('heading')}
+          data-testid="design-use-heading-font"
         >
           {W.kit.useFont}
         </Button>

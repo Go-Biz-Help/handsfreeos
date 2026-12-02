@@ -203,6 +203,8 @@ describe('the seeded card', () => {
       'lookup.caller_name': 2,
       // A photo-style picture from OpenAI for a social post, at 1.5× about what one costs.
       'ai.image': 9,
+      // A background the cut-out service takes away in Design Studio, at 1.5× the $0.018 one costs.
+      'ai.cutout': 3,
       // A web search the AI makes for a business's posts, at 1.5× the $0.01 one costs.
       'ai.web_search': 2,
     });

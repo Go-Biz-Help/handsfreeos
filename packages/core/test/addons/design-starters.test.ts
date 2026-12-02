@@ -7,11 +7,14 @@ import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '../../src/chat/origins';
 import {
   brandColor,
+  brandFontFor,
   brandFontOf,
+  brandHeadingFontOf,
   followsBrand,
   followsBrandColor,
   patchWithMarks,
   withBrand,
+  wordsStart,
   type BrandKit,
 } from '../../src/addons/design/brand';
 import {
@@ -203,6 +206,121 @@ describe('a drawing that follows the brand kit', () => {
     expect((first(on).layers[2] as ShapeLayer).fillFrom).toBe('brand');
     expect(first(withBackground(doc, '#101010')).backgroundFrom).toBeUndefined();
     expect('backgroundFrom' in first(withBackground(doc, '#101010'))).toBe(false);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ the bigger brand kit
+
+describe('the brand kit’s heading font, more colors and more logos', () => {
+  const TWO: BrandKit = { ...ORANGE, headingFont: 'Oswald' };
+  const title: TextLayer = {
+    ...newText(LETTER, 'heading', { text: 'Fall special', ...wordsStart('heading', TWO) }),
+    id: 'eeeeeeeeeeee',
+  };
+  const para: TextLayer = {
+    ...newText(LETTER, 'body', { text: 'Call today', ...wordsStart('body', TWO) }),
+    id: 'ffffffffffff',
+  };
+  const doc = [title, para].reduce((d, l) => withLayer(d, l), blankDoc());
+
+  it('starts a heading and a subheading in the heading font, and the rest in the kit’s font', () => {
+    expect(wordsStart('heading', TWO)).toEqual({ font: 'Oswald', brandFont: 'heading' });
+    expect(wordsStart('subheading', TWO)).toEqual({ font: 'Oswald', brandFont: 'heading' });
+    expect(wordsStart('body', TWO)).toEqual({ font: 'Poppins', brandFont: true });
+    expect(title).toMatchObject({ font: 'Oswald', fontFrom: 'heading' });
+    expect(para).toMatchObject({ font: 'Poppins', fontFrom: 'brand' });
+    // No heading font yet: a heading is in the kit's font, and takes up a heading font the day one is picked.
+    expect(brandHeadingFontOf(ORANGE)).toBe('Poppins');
+    expect(wordsStart('heading', ORANGE)).toEqual({ font: 'Poppins', brandFont: 'heading' });
+    expect(brandFontFor('heading', ORANGE)).toBe(brandFontOf(ORANGE));
+    expect(brandFontFor('brand', TWO)).toBe('Poppins');
+    // Nothing set at all: nothing to follow.
+    expect(wordsStart('heading', NO_KIT)).toEqual({ font: brandFontOf(NO_KIT), brandFont: false });
+    expect(wordsStart('body', NO_KIT).brandFont).toBe(false);
+    expect(DesignDoc.safeParse(doc).success).toBe(true);
+  });
+
+  it('catches headings up with a new heading font, and leaves the other words in the kit’s font', () => {
+    expect(withBrand(doc, TWO, LETTER)).toBe(doc);
+    const next = withBrand(doc, { ...TWO, headingFont: 'Playfair Display' }, LETTER);
+    const [h, p] = first(next).layers as [TextLayer, TextLayer];
+    expect(h).toMatchObject({ font: 'Playfair Display', fontFrom: 'heading' });
+    expect(p).toBe(para);
+    // The heading font taken away: headings go back to the kit's font, still following.
+    const [back] = first(withBrand(doc, ORANGE, LETTER)).layers as [TextLayer];
+    expect(back).toMatchObject({ font: 'Poppins', fontFrom: 'heading' });
+    // A new font for the kit reaches the other words, and headings only while they have no font of their own.
+    const [h2, p2] = first(withBrand(doc, { ...TWO, font: 'Lato' }, LETTER)).layers as [
+      TextLayer,
+      TextLayer,
+    ];
+    expect(h2.font).toBe('Oswald');
+    expect(p2.font).toBe('Lato');
+  });
+
+  it('follows the heading font when words are set to it, the kit’s font when set to that', () => {
+    expect(patchWithMarks({ font: 'Oswald' }, TWO)).toEqual({
+      font: 'Oswald',
+      fontFrom: 'heading',
+    });
+    expect(patchWithMarks({ font: 'Poppins' }, TWO)).toEqual({
+      font: 'Poppins',
+      fontFrom: 'brand',
+    });
+    expect(patchWithMarks({ font: 'Lato' }, TWO)).toEqual({ font: 'Lato', fontFrom: undefined });
+    // "Use the heading font" says which it follows, and is taken at its word.
+    expect(patchWithMarks({ font: 'Poppins', fontFrom: 'heading' }, ORANGE)).toEqual({
+      font: 'Poppins',
+      fontFrom: 'heading',
+    });
+  });
+
+  it('draws a template’s bold words in the heading font, and the same design after catching up', () => {
+    const fill = FILLS['a plumber with a whole brand kit']!;
+    const two = { ...fill, kit: TWO };
+    let headings = 0;
+    for (const s of STARTERS) {
+      const page = pageSizeOf(starterSize(s));
+      const made = starterDoc(s, two);
+      expect(DesignDoc.safeParse(made).success, s.key).toBe(true);
+      for (const l of first(made).layers) {
+        if (l.kind !== 'text' || !l.fontFrom) continue;
+        expect(l.font, `${s.key}: “${l.text}”`).toBe(brandFontFor(l.fontFrom, TWO));
+        if (l.fontFrom === 'heading') {
+          headings += 1;
+          expect(l.weight, `${s.key}: “${l.text}”`).toBeGreaterThanOrEqual(600);
+        }
+      }
+      expect(withBrand(made, TWO, page), s.key).toBe(made);
+      // Where each box of words sits was worked out in the font it was first drawn in, so catching up is checked by
+      // its fonts: every heading in the new one, everything else as it was.
+      const caught = withBrand(starterDoc(s, fill), TWO, page);
+      const fresh = first(made).layers;
+      first(caught).layers.forEach((l, i) => {
+        if (l.kind !== 'text') return;
+        expect(l.font, `${s.key}: “${l.text}”`).toBe((fresh[i] as TextLayer).font);
+      });
+    }
+    // Every template has a headline.
+    expect(headings).toBeGreaterThanOrEqual(STARTERS.length);
+  });
+
+  it('keeps one of the kit’s other logos as it is: only the main logo is followed', () => {
+    const other = { path: SQUARE_LOGO, width: 300, height: 300 };
+    const more = newImage(LETTER, { from: 'logo', ...other }, false);
+    expect(more.pictureFrom).toBeUndefined();
+    expect(more.picture).toEqual({ from: 'logo', ...other });
+    const kept = withLayer(blankDoc(), more);
+    expect(DesignDoc.safeParse(kept).success).toBe(true);
+    expect(followsBrand(kept)).toBe(false);
+    expect(withBrand(kept, { ...ORANGE, moreLogos: [other] }, LETTER)).toBe(kept);
+    // A color picked from the kit's other colors is a color like any other.
+    const many: BrandKit = { ...ORANGE, moreColors: ['#14325c'] };
+    expect(patchWithMarks({ fill: '#14325c' }, many)).toEqual({
+      fill: '#14325c',
+      fillFrom: undefined,
+    });
+    expect(followsBrandColor('#14325c', many)).toBe(false);
   });
 });
 

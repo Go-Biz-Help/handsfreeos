@@ -7,6 +7,8 @@
  *   replaces one kept, and nothing found replaces a colour a person picked.
  * - **The colour** is a person's pick, and the website chat follows it unless it was given its own.
  * - It's for those who may change the business; the settings key is the look commands' own.
+ * - **The bigger kit** (Design Studio's part 8): more colours and a heading font, and more logos beside the main
+ *   one, each made by the worker the same way.
  */
 import { randomUUID } from 'node:crypto';
 import { rows, sql } from '@hfos/db/client';
@@ -16,7 +18,14 @@ import type { z } from 'zod';
 import { HfosError } from '../src/errors';
 import { executeCommand } from '../src/kernel/execute';
 import type { CommandDef, HumanActor, RequestMeta, SystemActor } from '../src/kernel/types';
-import { LOOK_DEFAULT_COLOR, lookOf, type BusinessLook } from '../src/look/index';
+import {
+  LOOK_DEFAULT_COLOR,
+  LOOK_MORE_LOGOS_MAX,
+  lookColorsOf,
+  lookLogosOf,
+  lookOf,
+  type BusinessLook,
+} from '../src/look/index';
 import { customerFooterOf } from '../src/look/email-contact';
 import {
   chatWidgetCreate,
@@ -640,5 +649,280 @@ describe('the website', () => {
       () => run(lookNoteWebsite, { workspaceId: biz, url: SITE, logo: null, color: null }, dale),
       'forbidden',
     );
+  });
+});
+
+describe('the bigger brand kit: more colours, a heading font and more logos', () => {
+  let biz: string;
+  let bizOrg: string;
+  const sys = (): SystemActor => ({ type: 'system', workspaceId: biz, organizationId: bizOrg });
+  const made = () => ({ path: `${biz}/logo/${randomUUID()}.png`, width: 400, height: 400 });
+  const begin = (as?: 'logo' | 'more', name = 'mark.png') =>
+    run(
+      lookBeginUpload,
+      { workspaceId: biz, name, mimeType: 'image/png', sizeBytes: 2048, ...(as ? { as } : {}) },
+      dale,
+    );
+  const note = (
+    objectPath: string,
+    logo: ReturnType<typeof made> | null,
+    color: string | null,
+    light = false,
+  ) =>
+    executeCommand(
+      worker(),
+      lookNoteUpload,
+      {
+        workspaceId: biz,
+        objectPath,
+        logo,
+        color,
+        problem: logo ? null : 'That picture couldn’t be used.',
+        ...(light ? { light: true } : {}),
+      },
+      sys(),
+      { ...meta(), channel: 'worker' },
+    ).then((r) => r.output);
+  /** One logo uploaded and made, start to finish. */
+  const upload = async (as?: 'logo' | 'more', color: string | null = '#b42318', light = false) => {
+    const begun = await begin(as);
+    await putObject(begun.objectPath);
+    await run(lookUseUpload, { workspaceId: biz, objectPath: begun.objectPath }, dale);
+    const logo = made();
+    const out = await note(begun.objectPath, logo, color, light);
+    return { logo, kept: out.kept };
+  };
+
+  beforeAll(async () => {
+    biz = (await run(organizationCreate, { businessName: 'Kit Look', industry: 'hvac' }, dale))
+      .workspaceId;
+    const [w] = await rows<{ organizationId: string }>(
+      admin(),
+      sql`select organization_id as "organizationId" from app.workspaces where id = ${biz}`,
+    );
+    bizOrg = w!.organizationId;
+    await rows(
+      admin(),
+      sql`insert into app.workspace_memberships (workspace_id, user_id, role) values (${biz}, ${marco.id}, 'member')`,
+    );
+  });
+
+  it('keeps more colours once each, never the main colour again, and [] takes them off', async () => {
+    await run(lookSet, { workspaceId: biz, color: '#0e7490' }, dale);
+    const before = await eventCount(biz, 'look.changed');
+    const r = await run(
+      lookSet,
+      { workspaceId: biz, moreColors: ['#14325C', '#f2c200', '#14325c', '#0e7490'] },
+      dale,
+    );
+    expect(r.changed).toBe(true);
+    expect(r.look.moreColors?.list).toEqual(['#14325c', '#f2c200']);
+    expect(lookColorsOf(await lookIn(biz))).toEqual(['#0e7490', '#14325c', '#f2c200']);
+    expect(await eventCount(biz, 'look.changed')).toBe(before + 1);
+    // The same again changes nothing.
+    expect(
+      (await run(lookSet, { workspaceId: biz, moreColors: ['#14325c', '#f2c200'] }, dale)).changed,
+    ).toBe(false);
+    // One of them made the main colour, in the same call: it isn't kept twice.
+    const swapped = await run(
+      lookSet,
+      { workspaceId: biz, color: '#f2c200', moreColors: ['#14325c', '#f2c200', '#0e7490'] },
+      dale,
+    );
+    expect(swapped.look.color?.hex).toBe('#f2c200');
+    expect(swapped.look.moreColors?.list).toEqual(['#14325c', '#0e7490']);
+
+    await expectHfos(
+      () =>
+        run(
+          lookSet,
+          {
+            workspaceId: biz,
+            moreColors: [
+              '#111111',
+              '#222222',
+              '#333333',
+              '#444444',
+              '#555555',
+              '#666666',
+              '#777777',
+            ],
+          },
+          dale,
+        ),
+      'validation',
+    );
+    await expectHfos(
+      () => run(lookSet, { workspaceId: biz, moreColors: ['#14325c'] }, marco),
+      'forbidden',
+    );
+    const off = await run(lookSet, { workspaceId: biz, moreColors: [] }, dale);
+    expect(off.changed).toBe(true);
+    expect((await lookIn(biz)).moreColors).toBeNull();
+  });
+
+  it('keeps a font for headings, and null goes back to the kit’s font', async () => {
+    const r = await run(lookSet, { workspaceId: biz, font: 'Lato', headingFont: 'Oswald' }, dale);
+    expect(r).toMatchObject({
+      changed: true,
+      look: { font: { name: 'Lato' }, headingFont: { name: 'Oswald' } },
+    });
+    expect((await run(lookSet, { workspaceId: biz, headingFont: 'Oswald' }, dale)).changed).toBe(
+      false,
+    );
+    await expectHfos(
+      () => run(lookSet, { workspaceId: biz, headingFont: 'Comic <b>' }, dale),
+      'validation',
+    );
+    const back = await run(lookSet, { workspaceId: biz, headingFont: null }, dale);
+    expect(back.changed).toBe(true);
+    expect((await lookIn(biz)).headingFont).toBeNull();
+    expect((await lookIn(biz)).font?.name).toBe('Lato');
+  });
+
+  it('keeps one more logo beside the main one, and leaves the colour as it is', async () => {
+    // The main logo comes first.
+    const none = await expectHfos(() => begin('more'), 'rule_violation', 'look_needs_main_logo');
+    expect(none.message).toContain('Settings → Workspace → Brand kit');
+    const main = await upload('logo', '#b42318');
+    expect(main.kept).toBe(true);
+    const colour = (await lookIn(biz)).color;
+    const before = await eventCount(biz, 'look.changed');
+
+    const begun = await begin('more', 'white.png');
+    expect((await lookIn(biz)).upload).toMatchObject({ as: 'more', sent: false });
+    await putObject(begun.objectPath);
+    await run(lookUseUpload, { workspaceId: biz, objectPath: begun.objectPath }, dale);
+    const white = made();
+    expect(await note(begun.objectPath, white, '#008743')).toEqual({ kept: true });
+
+    const look = await lookIn(biz);
+    expect(look.logo?.path).toBe(main.logo.path);
+    expect(look.moreLogos?.list).toMatchObject([white]);
+    expect(look.color).toEqual(colour);
+    expect(look.upload).toBeNull();
+    expect(lookLogosOf(look).map((l) => l.path)).toEqual([main.logo.path, white.path]);
+    expect(await eventCount(biz, 'look.changed')).toBe(before + 1);
+  });
+
+  it('says why one more couldn’t be used beside the others, and keeps the main logo’s own word', async () => {
+    const before = await lookIn(biz);
+    const begun = await begin('more', 'tiny.gif');
+    await putObject(begun.objectPath);
+    await run(lookUseUpload, { workspaceId: biz, objectPath: begun.objectPath }, dale);
+    expect(await note(begun.objectPath, null, null)).toEqual({ kept: false });
+    const look = await lookIn(biz);
+    expect(look.moreLogoProblem?.message).toBe('That picture couldn’t be used.');
+    expect(look.problem).toEqual(before.problem);
+    expect(look.logo).toEqual(before.logo);
+    expect(look.moreLogos).toEqual(before.moreLogos);
+    // The next one sent clears it.
+    const again = await begin('more');
+    await putObject(again.objectPath);
+    const used = await run(lookUseUpload, { workspaceId: biz, objectPath: again.objectPath }, dale);
+    expect(used.look.moreLogoProblem).toBeNull();
+    // And a logo of the other kind waits for it, with its name.
+    const busy = await expectHfos(
+      () => begin('logo', 'new-main.png'),
+      'rule_violation',
+      'look_upload_busy',
+    );
+    expect(busy.message).toContain('mark.png');
+    expect(await note(again.objectPath, made(), null)).toEqual({ kept: true });
+    expect((await lookIn(biz)).moreLogos?.list).toHaveLength(2);
+  });
+
+  it('makes one of them the main logo, which takes its place among the others', async () => {
+    const before = await lookIn(biz);
+    const [first, second] = before.moreLogos!.list;
+    const main = before.logo!;
+    const r = await run(lookSet, { workspaceId: biz, mainLogo: second!.path }, dale);
+    expect(r.changed).toBe(true);
+    expect(r.look.logo).toMatchObject({ path: second!.path, from: 'upload' });
+    expect(r.look.moreLogos?.list.map((l) => l.path)).toEqual([first!.path, main.path]);
+    // The colour is a thing of its own: it stays.
+    expect(r.look.color).toEqual(before.color);
+
+    const gone = await expectHfos(
+      () => run(lookSet, { workspaceId: biz, mainLogo: made().path }, dale),
+      'rule_violation',
+      'look_logo_unknown',
+    );
+    expect(gone.message).toContain('Settings → Workspace → Brand kit');
+    await expectHfos(
+      () => run(lookSet, { workspaceId: biz, mainLogo: first!.path }, marco),
+      'forbidden',
+    );
+  });
+
+  it('takes one off, and the first of them stands in when the main logo is taken off', async () => {
+    const before = await lookIn(biz);
+    const [first, second] = before.moreLogos!.list;
+    const off = await run(lookSet, { workspaceId: biz, removeMoreLogo: second!.path }, dale);
+    expect(off.changed).toBe(true);
+    expect(off.look.moreLogos?.list.map((l) => l.path)).toEqual([first!.path]);
+    expect(off.look.logo?.path).toBe(before.logo!.path);
+    // One that isn't there is no change.
+    expect(
+      (await run(lookSet, { workspaceId: biz, removeMoreLogo: second!.path }, dale)).changed,
+    ).toBe(false);
+
+    const stood = await run(lookSet, { workspaceId: biz, removeLogo: true }, dale);
+    expect(stood.look.logo).toMatchObject({ path: first!.path, from: 'upload' });
+    expect(stood.look.moreLogos).toBeNull();
+    // With none left, taking the logo off leaves the initials.
+    expect((await run(lookSet, { workspaceId: biz, removeLogo: true }, dale)).look.logo).toBeNull();
+  });
+
+  it('keeps a white one for dark backgrounds, which is never the main logo', async () => {
+    expect((await lookIn(biz)).logo).toBeNull();
+    const main = await upload('logo');
+    const white = await upload('more', null, true);
+    const mark = await upload('more');
+    expect((await lookIn(biz)).moreLogos?.list).toMatchObject([
+      { path: white.logo.path, light: true },
+      { path: mark.logo.path },
+    ]);
+    expect((await lookIn(biz)).moreLogos!.list[1]!.light).toBeUndefined();
+    const light = await expectHfos(
+      () => run(lookSet, { workspaceId: biz, mainLogo: white.logo.path }, dale),
+      'rule_violation',
+      'look_logo_light',
+    );
+    expect(light.message).toContain('too light');
+    // The main logo taken off: the first that shows on white stands in, and the white one stays where it was.
+    const stood = await run(lookSet, { workspaceId: biz, removeLogo: true }, dale);
+    expect(stood.look.logo?.path).toBe(mark.logo.path);
+    expect(stood.look.moreLogos?.list.map((l) => l.path)).toEqual([white.logo.path]);
+    // Only the white one left: the initials stand in, and it's still kept for dark designs.
+    const bare = await run(lookSet, { workspaceId: biz, removeLogo: true }, dale);
+    expect(bare.look.logo).toBeNull();
+    expect(bare.look.moreLogos?.list.map((l) => l.path)).toEqual([white.logo.path]);
+    expect(main.kept).toBe(true);
+    await run(lookSet, { workspaceId: biz, removeMoreLogo: white.logo.path }, dale);
+    expect((await lookIn(biz)).moreLogos).toBeNull();
+  });
+
+  it('holds only so many, and one whose main logo went while it was made is the main logo after all', async () => {
+    expect((await lookIn(biz)).logo).toBeNull();
+    await upload('logo', '#008743');
+    // Sent as one more, and the main logo is taken off before the worker is done.
+    const begun = await begin('more');
+    await putObject(begun.objectPath);
+    await run(lookUseUpload, { workspaceId: biz, objectPath: begun.objectPath }, dale);
+    await run(lookSet, { workspaceId: biz, removeLogo: true }, dale);
+    const first = made();
+    expect(await note(begun.objectPath, first, null)).toEqual({ kept: true });
+    const look = await lookIn(biz);
+    expect(look.logo).toMatchObject({ path: first.path, from: 'upload' });
+    expect(look.moreLogos).toBeNull();
+
+    for (let i = 0; i < LOOK_MORE_LOGOS_MAX; i += 1) expect((await upload('more')).kept).toBe(true);
+    expect((await lookIn(biz)).moreLogos?.list).toHaveLength(LOOK_MORE_LOGOS_MAX);
+    const full = await expectHfos(() => begin('more'), 'rule_violation', 'look_more_logos_full');
+    expect(full.message).toContain(`${LOOK_MORE_LOGOS_MAX} more logos`);
+    // A new main logo is still welcome.
+    expect((await upload('logo')).kept).toBe(true);
+    expect((await lookIn(biz)).moreLogos?.list).toHaveLength(LOOK_MORE_LOGOS_MAX);
   });
 });

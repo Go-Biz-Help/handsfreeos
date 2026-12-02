@@ -10,7 +10,8 @@
  *   model draws one, and a cut-out service takes a background away. Their keys stay in the worker.
  * - **It lands in Your pictures,** through core's `picture.store`, and the ask says it's ready. One that couldn't be
  *   made says why, in words for the person.
- * - **Each one made is charged once** to the business's balance, at the price of `ai.image`. One that fails isn't.
+ * - **Each one made is charged once** to the business's balance: a picture made at the price of `ai.image`, and a
+ *   background removed at the price of `ai.cutout`, which costs less. One that fails isn't.
  */
 import { z } from 'zod';
 import { PICTURE_PATH } from '../../look/pictures';
@@ -50,9 +51,21 @@ export const AI_PICTURE_LIMITS = {
   name: 200,
 } as const;
 
-/** What one costs the business, in cents: the price of `ai.image` (money/rates.ts), as the screens say it. */
+/** What a picture made costs the business, in cents: the price of `ai.image` (money/rates.ts), as the screens say it. */
 export const AI_PICTURE_CENTS = 9;
 export const AI_PICTURE_PRICE = `${AI_PICTURE_CENTS}¢`;
+/** What a background removed costs the business, in cents: the price of `ai.cutout` (the owner's pick, 2 Dec 2026). */
+export const CUTOUT_CENTS = 3;
+export const CUTOUT_PRICE = `${CUTOUT_CENTS}¢`;
+
+/** The line on the price list each kind is charged as. */
+export const AI_PICTURE_RATES = {
+  make: 'ai.image',
+  cutout: 'ai.cutout',
+} as const satisfies Record<AiPictureKind, string>;
+/** What one of a kind costs the business, in cents. */
+export const aiPictureCents = (kind: AiPictureKind): number =>
+  kind === 'cutout' ? CUTOUT_CENTS : AI_PICTURE_CENTS;
 
 /** How long the editor waits for one before saying it's taking a while, in milliseconds. */
 export const AI_PICTURE_SLOW_MS = 4 * 60_000;

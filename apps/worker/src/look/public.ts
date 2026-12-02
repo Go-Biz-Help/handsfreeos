@@ -18,9 +18,17 @@ export interface PublicLook {
   readonly font: string | null;
   /** Its brand kit's corners; null for slight. */
   readonly corners: 'square' | 'slight' | 'round' | null;
+  /** The font its headings are in, when the kit has one that isn't its font; null otherwise. */
+  readonly headingFont: string | null;
 }
 
-export const NO_PUBLIC_LOOK: PublicLook = { logo: null, color: null, font: null, corners: null };
+export const NO_PUBLIC_LOOK: PublicLook = {
+  logo: null,
+  color: null,
+  font: null,
+  corners: null,
+  headingFont: null,
+};
 
 /** The look from a business's settings, its logo at Storage's public address (none without that address). */
 export function publicLookOf(settings: unknown, storageUrl: string | null | undefined): PublicLook {

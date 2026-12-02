@@ -168,7 +168,10 @@ async function makeUploadedLogo(
   let made: MadeLogo;
   try {
     if (info.size > LOOK_UPLOAD_MAX_BYTES) throw new LogoError('tooBig');
-    made = await makeLogo(await ctx.store.download(LOOK_UPLOAD_BUCKET, job.objectPath));
+    // One more logo may be a white one, for dark backgrounds; the main logo stands on white.
+    made = await makeLogo(await ctx.store.download(LOOK_UPLOAD_BUCKET, job.objectPath), {
+      allowLight: look.upload.as === 'more',
+    });
   } catch (e) {
     if (!(e instanceof LogoError)) throw e;
     log.info({ problem: e.problem }, 'an uploaded logo couldn’t be used');
@@ -202,6 +205,7 @@ async function noteUpload(
         logo: logo ? { path: logo.path, width: logo.made.width, height: logo.made.height } : null,
         color: logo?.made.color ?? null,
         problem,
+        ...(logo?.made.light ? { light: true } : {}),
       },
       systemActor(scope, job.requestedBy),
       { correlationId: job.correlationId, causationId: job.causationId, channel: 'worker' },

@@ -114,6 +114,11 @@ export const USAGE_KEYS = [
    */
   'ai.image',
   /**
+   * One background taken away from a picture by the cut-out service (Design Studio's Remove background,
+   * 20261027039600). It costs less than a picture made, so it has a line of its own.
+   */
+  'ai.cutout',
+  /**
    * One web search the AI makes to look up news and facts for a business's own posts (AI Social Media Content
    * Creator, 20261027026500): Claude's own search tool, paid for beside the tokens.
    */
@@ -174,6 +179,7 @@ export const USAGE_KEY_UNITS: Readonly<Record<UsageKey, UsageUnit>> = {
   'lookup.line_type': 'fee',
   'lookup.caller_name': 'fee',
   'ai.image': 'fee',
+  'ai.cutout': 'fee',
   'ai.web_search': 'fee',
 };
 
@@ -637,6 +643,15 @@ export const SEED_RATES: readonly {
     roundUpTo: 'none',
     notes:
       'One photo-style picture from OpenAI’s image model (portrait, medium quality), about $0.06. Charged 9¢.',
+  },
+  {
+    key: 'ai.cutout',
+    costMicros: 18_000,
+    markupBp: 15_000,
+    minChargeCents: 3,
+    roundUpTo: 'none',
+    notes:
+      'One background taken away from a picture in Design Studio (fal.ai’s Bria RMBG 2.0, $0.018). Charged 3¢.',
   },
   {
     key: 'ai.web_search',

@@ -10,17 +10,19 @@
  *   service is tried three times first.
  * - **Safe to run again.** The picture's id is the ask's, so a job tried again after its picture was uploaded keeps
  *   that one: nothing is made twice, and the charge lands on the same line.
- * - **Charged once it's kept,** at the price of `ai.image`, with what it really cost beside it. One that isn't kept
- *   isn't charged.
+ * - **Charged once it's kept,** a picture made at the price of `ai.image` and a background removed at the price of
+ *   `ai.cutout`, with what it really cost beside it. One that isn't kept isn't charged.
  * - **What's set up is asked by the editor** (`design.pictures.can`), which only offers what it can do.
  */
 import {
   AI_PICTURE_PRICE,
+  AI_PICTURE_RATES,
   AI_PICTURE_REFUSALS as R,
   AI_PICTURE_SIZES,
   AiPictureAsked,
   aiPicturePrompt,
   aiPictureWords,
+  CUTOUT_PRICE,
   libraryPicturePath,
   type AiPictureKind,
   type AiPictureShape,
@@ -272,7 +274,7 @@ export async function aiPictureJob(ctx: AddonJobContext): Promise<JobResult> {
   }
   // Charged by the ask, so a job tried again from here lands on the same line.
   await chargeUsage(ctx.wallet, ctx.scope, {
-    parts: [{ key: 'ai.image', quantity: 1 }],
+    parts: [{ key: AI_PICTURE_RATES[ask.kind], quantity: 1 }],
     idempotencyKey: aiImageUsageKey(ask.id),
     subject:
       ask.kind === 'make'
@@ -288,7 +290,7 @@ export const picturesCanNow: AddonWorkerAction<Record<string, never>> = {
   permission: 'design.use',
   ai: {
     tool: 'design_can_make_pictures',
-    description: `See whether Design Studio can make a picture with AI here (make) and remove a picture’s background (cutout), before offering either: each is true only where HandsFreeOS has it set up. stopped says why neither can be asked for just now, such as a balance that has run out, in words to pass on. Each one costs the business ${AI_PICTURE_PRICE} once it’s made. It changes nothing.`,
+    description: `See whether Design Studio can make a picture with AI here (make) and remove a picture’s background (cutout), before offering either: each is true only where HandsFreeOS has it set up. stopped says why neither can be asked for just now, such as a balance that has run out, in words to pass on. A picture made costs the business ${AI_PICTURE_PRICE} and a background removed ${CUTOUT_PRICE}, each once it’s done. It changes nothing.`,
     autonomy: 'auto',
     keywords: ['ai picture', 'remove background', 'can you make a picture'],
   },

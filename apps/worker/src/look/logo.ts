@@ -43,24 +43,34 @@ export interface MadeLogo {
   readonly height: number;
   /** The colour it stands for; null when it has none (white, grey or see-through). */
   readonly color: string | null;
+  /** Too light to show on white. Only ever true where that was allowed: one more logo, for dark backgrounds. */
+  readonly light: boolean;
+}
+
+export interface MakeLogoOptions {
+  /**
+   * Take a logo too light to show on white (a white one for dark backgrounds), and say so, rather than refuse it. For
+   * the brand kit's more logos; the main logo stands on white pages and emails, so it's refused there.
+   */
+  readonly allowLight?: boolean;
 }
 
 const FORMATS = new Set(['png', 'jpeg', 'webp', 'gif', 'svg']);
 
 /** The PNG everyone sees, made from a picture: a LogoError when it can't be a logo. */
-export async function makeLogo(data: Buffer): Promise<MadeLogo> {
+export async function makeLogo(data: Buffer, options: MakeLogoOptions = {}): Promise<MadeLogo> {
   if (data.length > LOOK_UPLOAD_MAX_BYTES) throw new LogoError('tooBig');
   const svg = svgText(data);
   if (svg !== null && !svgIsSafe(svg)) throw new LogoError('unsafeSvg');
   try {
-    return await draw(data, svg !== null);
+    return await draw(data, svg !== null, !!options.allowLight);
   } catch (e) {
     if (e instanceof LogoError) throw e;
     throw new LogoError('unreadable');
   }
 }
 
-async function draw(data: Buffer, isSvg: boolean): Promise<MadeLogo> {
+async function draw(data: Buffer, isSvg: boolean, allowLight: boolean): Promise<MadeLogo> {
   const open = (density?: number) =>
     sharp(data, {
       limitInputPixels: LOGO_LIMITS.maxInputPixels,
@@ -100,7 +110,12 @@ async function draw(data: Buffer, isSvg: boolean): Promise<MadeLogo> {
   let seen = false;
   for (let i = 3; i < pixels.length && !seen; i += 4) seen = pixels[i]! >= 16;
   if (!seen) throw new LogoError('unreadable');
-  if (tooLight(pixels)) throw new LogoError('tooLight');
+  // A white logo is taken only where it was asked for, and only as a shape on a see-through background: a plain
+  // white picture shows nothing anywhere.
+  const light = tooLight(pixels);
+  let clear = false;
+  for (let i = 3; i < pixels.length && !clear; i += 4) clear = pixels[i]! < 128;
+  if (light && !(allowLight && clear)) throw new LogoError('tooLight');
 
   const { data: png, info } = await sharp(full.data)
     .resize({
@@ -113,7 +128,7 @@ async function draw(data: Buffer, isSvg: boolean): Promise<MadeLogo> {
     .toColourspace('srgb')
     .png({ compressionLevel: 9, adaptiveFiltering: true })
     .toBuffer({ resolveWithObject: true });
-  return { png, width: info.width, height: info.height, color: colorOfPixels(pixels) };
+  return { png, width: info.width, height: info.height, color: colorOfPixels(pixels), light };
 }
 
 /**

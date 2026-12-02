@@ -290,7 +290,7 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   'look.find': {},
   'look.set': {
     about:
-      'The brand kit. Give only what changes: color (#rrggbb), font (a Google font’s name, or null for HandsFreeOS’s own), corners (square, slight or round, or null for slight), socials (every social link, as typed, like facebook.com/acme: the whole list, [] for none), license (the license number customers’ invoices, estimates and other pages show at the bottom, as typed, like "Lic. #123456"; null to take it off), email (how emails look, Settings → Email: band true for a strip of the colour across the top, logo left or center, footer true for the address, phone, website and social links at the bottom; null for the look they had before). To match their website, read it with read_website_brand_kit first and pass what it found, with matchedSite.',
+      'The brand kit. Give only what changes: color (#rrggbb, the main colour), moreColors (its colours beside the main one, up to 6: the whole list, [] for none), font (a Google font’s name, or null for HandsFreeOS’s own), headingFont (the font headings are in, or null for the same as font), corners (square, slight or round, or null for slight), removeMoreLogo or mainLogo (one of its more logos, by its path in settings.look.moreLogos: taken off, or made the main logo; adding a logo is the person’s own, from their computer), socials (every social link, as typed, like facebook.com/acme: the whole list, [] for none), license (the license number customers’ invoices, estimates and other pages show at the bottom, as typed, like "Lic. #123456"; null to take it off), email (how emails look, Settings → Email: band true for a strip of the colour across the top, logo left or center, footer true for the address, phone, website and social links at the bottom; null for the look they had before). To match their website, read it with read_website_brand_kit first and pass what it found, with matchedSite.',
   },
   // Your pictures (Settings → Workspace): renaming one, saying what it shows, taking it out of the library.
   'picture.update': {
@@ -907,6 +907,11 @@ export const SETTING_TOOLS: Readonly<Record<string, readonly SettingWay[]>> = {
     { tool: 'do_look_set', field: 'matchedSite' },
     { tool: 'do_look_set', field: 'socials' },
     { tool: 'do_look_set', field: 'license' },
+    // The bigger kit (Design Studio's part 8). One more logo from the person's own computer is theirs to add.
+    { tool: 'do_look_set', field: 'moreColors' },
+    { tool: 'do_look_set', field: 'headingFont' },
+    { tool: 'do_look_set', field: 'removeMoreLogo' },
+    { tool: 'do_look_set', field: 'mainLogo' },
   ],
   // Uploading one is the person's own (picture.begin_upload is on the Never list).
   'workspace.pictures': [

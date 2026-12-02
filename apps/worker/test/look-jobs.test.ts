@@ -162,11 +162,16 @@ const jobDone = (ws: string, kind: string) => async () =>
   ).length > 0;
 
 /** Uploads a picture as the browser would, after look.begin_upload, and hands it over. */
-async function upload(ws: string, data: Buffer, mimeType: string): Promise<string> {
+async function upload(
+  ws: string,
+  data: Buffer,
+  mimeType: string,
+  as?: 'logo' | 'more',
+): Promise<string> {
   const { output } = await executeCommand(
     api(),
     lookBeginUpload,
-    { workspaceId: ws, name: 'logo', mimeType, sizeBytes: data.length },
+    { workspaceId: ws, name: 'logo', mimeType, sizeBytes: data.length, ...(as ? { as } : {}) },
     actor(owner),
     meta(),
   );
@@ -178,7 +183,11 @@ async function upload(ws: string, data: Buffer, mimeType: string): Promise<strin
     actor(owner),
     meta(),
   );
-  await work(ws, jobDone(ws, MAKE_LOGO_JOB));
+  // Until this upload is dealt with: an earlier one's job is done already.
+  await work(
+    ws,
+    async () => (await jobDone(ws, MAKE_LOGO_JOB)()) && (await lookIn(ws)).upload === null,
+  );
   return output.objectPath;
 }
 
@@ -248,6 +257,68 @@ describe('an uploaded logo', () => {
       phone: null,
       socials: [{ kind: 'facebook', url: 'https://facebook.com/uploadlook' }],
     });
+  });
+
+  it('makes one more logo the same way, kept beside the main one, with the colour left alone', async () => {
+    const ws = await business('More Logos HVAC');
+    await upload(ws, await wordmark(), 'image/png');
+    const main = (await lookIn(ws)).logo!;
+    const mark = await sharp({
+      create: { width: 300, height: 300, channels: 4, background: '#008743' },
+    })
+      .png()
+      .toBuffer();
+    const objectPath = await upload(ws, mark, 'image/png', 'more');
+    const look = await lookIn(ws);
+    const id = objectPath.split('/')[1]!.replace(/\.png$/, '');
+    expect(look.logo).toEqual(main);
+    expect(look.moreLogos?.list).toMatchObject([
+      { path: `${ws}/logo/${id}.png`, width: 300, height: 300 },
+    ]);
+    expect(look.color).toMatchObject({ hex: '#b42318', from: 'logo' });
+    expect(look.upload).toBeNull();
+    expect(look.moreLogoProblem).toBeNull();
+    // Both are there to be shown, and the upload is gone.
+    expect(await s.store.info(LOOK_BUCKET, main.path)).not.toBeNull();
+    expect(await s.store.info(LOOK_BUCKET, look.moreLogos!.list[0]!.path)).toMatchObject({
+      contentType: 'image/png',
+    });
+    expect(await s.store.info(LOOK_UPLOAD_BUCKET, objectPath)).toBeNull();
+
+    // A white one, for dark backgrounds, is kept too, and marked: as the main logo it would be turned down.
+    const letter = {
+      create: { width: 100, height: 100, channels: 4 as const, background: '#ffffff' },
+    };
+    const white = await sharp({
+      create: {
+        width: 340,
+        height: 140,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      },
+    })
+      .composite([
+        { input: letter, left: 20, top: 20 },
+        { input: letter, left: 220, top: 20 },
+      ])
+      .png()
+      .toBuffer();
+    await upload(ws, white, 'image/png', 'more');
+    const withWhite = await lookIn(ws);
+    expect(withWhite.moreLogos?.list).toMatchObject([{ width: 300 }, { light: true }]);
+    expect(withWhite.moreLogoProblem).toBeNull();
+    expect(withWhite.color).toMatchObject({ hex: '#b42318', from: 'logo' });
+
+    // One that can't be used says so beside the others, and the main logo's own word stays clear.
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><image href="https://tracker.example/p.png"/></svg>',
+    );
+    await upload(ws, svg, 'image/svg+xml', 'more');
+    const after = await lookIn(ws);
+    expect(after.moreLogoProblem?.message).toBe(LOOK_PROBLEMS.unsafeSvg);
+    expect(after.problem).toBeNull();
+    expect(after.moreLogos?.list).toHaveLength(2);
+    expect(after.logo).toEqual(main);
   });
 
   it('says why a picture couldn’t be used, and the upload goes', async () => {

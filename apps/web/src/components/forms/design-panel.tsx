@@ -39,6 +39,8 @@ export interface FormBrand {
   readonly website?: string | null;
   /** Its brand kit's font and corners (Settings → Workspace), which a design leaving them unset follows. */
   readonly kit?: FormKit | null;
+  /** Its brand kit's colours, the main one first (core's `lookColorsOf`): offered beside each colour picked here. */
+  readonly colors?: readonly string[];
 }
 
 /** What the worker hands back for Match my website (apps/worker/src/http/website-style.ts). */
@@ -174,6 +176,7 @@ export function FormDesignPanel({
               onChange={(next) => setColour(c.key, next)}
               testId={`design-color-${c.key}`}
               hint={c.hint}
+              brandColors={brand.colors}
             />
           ))}
         </Section>

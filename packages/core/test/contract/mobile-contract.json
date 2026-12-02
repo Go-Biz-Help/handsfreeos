@@ -3657,7 +3657,7 @@
                   "enum": ["heading", "subheading", "body"]
                 },
                 "font": {
-                  "description": "\"brand\" for the brand kit’s font, or a font’s name.",
+                  "description": "\"brand\" for the brand kit’s font, \"heading\" for its heading font, or a font’s name. Either of the kit’s follows it from then on.",
                   "type": "string",
                   "maxLength": 60
                 },
@@ -3727,6 +3727,12 @@
                   "description": "One of Your pictures, by its id from read_picture_list: for add_picture, or to swap a picture.",
                   "type": "string",
                   "format": "uuid"
+                },
+                "logo": {
+                  "description": "For add_logo: which of the brand kit’s logos. Left out or 1 is the main logo, which changes on the design when the kit’s logo does. 2 and up are its more logos, in the order get_settings lists them under look.moreLogos (a white one for dark backgrounds is marked light); one of those stays as it is.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
                 },
                 "icon": {
                   "description": "For add_icon, or to swap an icon: what it shows, in a word or two, like phone, check, star, house, wrench, calendar or heart.",
@@ -5901,6 +5907,10 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "as": {
+            "type": "string",
+            "enum": ["logo", "more"]
           }
         },
         "required": ["workspaceId", "name", "mimeType", "sizeBytes"]
@@ -6004,6 +6014,33 @@
                 "type": "null"
               }
             ]
+          },
+          "moreColors": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "headingFont": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60,
+                "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9]| (?! ))*[A-Za-z0-9]$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "removeMoreLogo": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\/logo\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.png$"
+          },
+          "mainLogo": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\/logo\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.png$"
           }
         },
         "required": ["workspaceId"]
