@@ -633,9 +633,10 @@ A picture made from a few words, and a picture with its background taken away. B
   that comes back as a file is fetched from fal's own file host and nowhere else.
 - **Only a picture from Your pictures** can have its background removed. A free photo stays at Unsplash, and the
   logo is the brand kit's.
-- **Each one made costs the business 9¢,** the price of `ai.image`, charged once the picture is kept and by the
-  ask's id, so a job tried again lands on the same line. One that fails is never charged. A made picture costs
-  HandsFreeOS about 6¢, and a cut-out about 2¢.
+- **A picture made costs the business 9¢ and a background removed 3¢,** the prices of `ai.image` and `ai.cutout`
+  (`AI_PICTURE_RATES`), charged once the picture is kept and by the ask's id, so a job tried again lands on the same
+  line. One that fails is never charged. A made picture costs HandsFreeOS about 6¢ and a cut-out $0.018, and both
+  are priced at the card's usual 1.5×.
 - **Off until HandsFreeOS has the keys.** Make a picture needs `OPENAI_API_KEY`. Remove background needs `FAL_KEY`,
   read as `ADDON_PLATFORM_KEYS`' `design.fal` (`key`). Both live in the worker alone, and the API refuses to start
   with either. Without a key, the editor doesn't offer that button.
@@ -769,6 +770,9 @@ link to Templates opens the web.
 - **Pexels and Pixabay belong to Canva.** Don't build on them.
 - **A background is removed by a cut-out model, never by an image model** (the owner, 2 Dec 2026). The real photo's
   pixels stay as they were. Don't swap it for one that draws the picture again.
+- **A removed background costs 3¢, and a picture made 9¢** (the owner, 2 Dec 2026). The cut-out has its own line
+  on the card, `ai.cutout`, at the usual 1.5× of what the cut-out service charges. Don't fold it back into
+  `ai.image`.
 - **Provider keys stay in the worker.** `OPENAI_API_KEY`, `UNSPLASH_ACCESS_KEY` and `FAL_KEY` are refused by the
   API at start.
 - **Whoever asks for an AI picture must be able to add a picture to Your pictures themselves,** since that's where
@@ -895,7 +899,9 @@ link to Templates opens the web.
   It's free, it's instant, and it can't come out broken. A very different shape leaves room, and says so.
 - **A picture is made in a job, with an ask the editor reads.** It takes up to a couple of minutes, too long for a
   request. This is also the first job here that tells the person how it ended.
-- **Both cost the same 9¢,** though a cut-out costs HandsFreeOS less. One price is simpler to say.
+- **A cut-out costs 3¢, not the 9¢ of a picture made** (the owner's pick, 2 Dec 2026). It first shipped at one
+  price for both, which was simpler to say and five times what a cut-out costs HandsFreeOS. It has its own line on
+  the card now (`ai.cutout`, migration 20261027039600), at the usual 1.5×.
 
 ## Where part 7 differs from the plan
 
@@ -949,9 +955,10 @@ link to Templates opens the web.
 - Removing the background of a free photo or the logo. Only a picture in Your pictures.
 - Make it another size moving things about for a very different shape. It leaves room, and the person moves them.
 - Telling someone who left the editor that their picture is ready. It's in Your pictures when they come back.
-- The price list naming a design's picture. A picture made or cut out here is charged as `ai.image`, which the
-  Balance page's price list calls "A photo-style picture the AI makes for a post" (`packages/core/src/queries/wallet.ts`).
-  Change those words when Design Studio is offered, not before: they'd name a thing nobody can see yet.
+- The price list naming a design's picture. A picture made here is charged as `ai.image`, which the Balance page's
+  price list calls "A photo-style picture the AI makes for a post" (`packages/core/src/queries/wallet.ts`), and a
+  background removed as `ai.cutout`, which that list doesn't show yet. Change those words and add that line when
+  Design Studio is offered, not before: they'd name a thing nobody can see yet.
 - On the phone: starting a design, the editor, pictures, pages, templates and earlier versions. Sharing a PDF, or
   every page at once. Pinching the picture bigger. Asking before leaving with words typed and not saved. Designs
   with no signal.

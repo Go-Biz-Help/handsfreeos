@@ -16,6 +16,7 @@ import {
   AI_PICTURE_SHAPE_NAMES,
   AI_PICTURE_SHAPES,
   AI_PICTURE_SLOW_MS,
+  CUTOUT_PRICE,
   libraryPictureId,
   type AiPictureAsk,
   type AiPictureShape,
@@ -425,7 +426,7 @@ export function RemoveBackground({
         data-testid="design-cut-out"
       >
         <Sparkles className="h-3.5 w-3.5" aria-hidden />
-        {A.cutOut(AI_PICTURE_PRICE)}
+        {A.cutOut(CUTOUT_PRICE)}
       </Button>
       <p
         className="text-[12px] leading-snug text-text-3"

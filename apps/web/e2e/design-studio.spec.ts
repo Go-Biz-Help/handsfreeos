@@ -594,7 +594,7 @@ test('an owner has the AI make a picture, removes its background, and makes the 
 
   // Remove background, on the picture that's picked: the new picture takes its place, and both are kept.
   const cut = editor.getByTestId('design-cut-out');
-  await expect(cut).toHaveText('Remove background (9¢)');
+  await expect(cut).toHaveText('Remove background (3¢)');
   await cut.click();
   await expect(editor.getByTestId('design-cut-out-says')).toContainText('Removing the background');
   await expect(

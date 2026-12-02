@@ -5,7 +5,7 @@
  * Sentence case, buttons are verbs, curly apostrophes, and nothing says what isn't built.
  */
 import { fmtMonthDay, localDayOf } from '../../calendar/when';
-import { AI_PICTURE_PRICE } from './aipictures';
+import { AI_PICTURE_PRICE, CUTOUT_PRICE } from './aipictures';
 import { DESIGN_LIMITS } from './doc';
 import type { PageAlign } from './layout';
 import { DESIGN_PAGES } from './pages';
@@ -372,6 +372,7 @@ export const DESIGN_WORDS = {
       cardShape: 'Shape',
       cardCost: 'Cost',
       cardCostValue: `${AI_PICTURE_PRICE}, from your balance, once it’s made`,
+      cardCutOutCostValue: `${CUTOUT_PRICE}, from your balance, once it’s done`,
       asked: 'Your picture is being made. It’ll be in Your pictures in about a minute.',
       cardCutOut: 'Remove this picture’s background?',
       cardNew: 'The new picture',

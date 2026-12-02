@@ -14,7 +14,7 @@
     "apps/web/src/addons/design/bits.tsx": "bcf332490457",
     "apps/web/src/addons/design/design-dialogs.tsx": "ccb5a01483d1",
     "apps/web/src/addons/design/designs-home.tsx": "055a122ccfdf",
-    "apps/web/src/addons/design/editor/ai-pictures.tsx": "e41999ce2f92",
+    "apps/web/src/addons/design/editor/ai-pictures.tsx": "01048dbf8f12",
     "apps/web/src/addons/design/editor/ai-words.tsx": "e33c42575378",
     "apps/web/src/addons/design/editor/attach-dialog.tsx": "f40188cf19fd",
     "apps/web/src/addons/design/editor/color.tsx": "f2eb4708faff",
@@ -560,35 +560,35 @@
     {
       "path": "Editor → Pictures → Make a picture (people who can change the business’s pages, where AI pictures are set up): What should it show?, Square / Wide / Tall, and Make it (9¢)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/ai-pictures.tsx:363",
+      "file": "apps/web/src/addons/design/editor/ai-pictures.tsx:364",
       "covered": "yes",
       "by": "design_make_picture (Confirm card with what it shows, its shape and the cost): ask and shape. design_can_make_pictures make says whether it is set up here; people who can’t add to Your pictures are refused with design_picture_forbidden, saying who can"
     },
     {
       "path": "Editor → Pictures → Make a picture → “Takes about a minute and costs 9¢, from your balance…”, or why one can’t be asked for just now (the balance has run out)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/ai-pictures.tsx:368",
+      "file": "apps/web/src/addons/design/editor/ai-pictures.tsx:369",
       "covered": "yes",
       "by": "design_make_picture’s card says the cost, and its tool says it takes about a minute and comes without words; design_can_make_pictures stopped says why none can be asked for"
     },
     {
       "path": "Editor → Pictures → Make a picture → “Making your picture… about a minute. You can keep working.”, “Still making it…”, and “Making it…” on its tile",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/ai-pictures.tsx:376",
+      "file": "apps/web/src/addons/design/editor/ai-pictures.tsx:377",
       "covered": "yes",
       "by": "design_read_ai_pictures: status waiting; three may wait at once (design_pictures_waiting says to wait for one)"
     },
     {
       "path": "Editor → Pictures → Make a picture → once made it goes on the page and into Your pictures (“Your picture is on the page, and in Your pictures.”)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/ai-pictures.tsx:119",
+      "file": "apps/web/src/addons/design/editor/ai-pictures.tsx:120",
       "covered": "yes",
       "by": "design_read_ai_pictures gives its pictureId once ready; design_change_design add_picture puts it on a design"
     },
     {
       "path": "Editor → Pictures → Make a picture → “It wasn’t made. <why>”, with Try again and OK",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/ai-pictures.tsx:381",
+      "file": "apps/web/src/addons/design/editor/ai-pictures.tsx:382",
       "covered": "yes",
       "by": "design_read_ai_pictures: status failed with why, in words to pass on (nothing is charged); design_make_picture asks again"
     },
@@ -964,16 +964,16 @@
       "by": "design_change_design change with crop: square, tall, wide or story around the picture’s middle, and whole for all of it; design_get_design says cropped on one that shows only part. A part picked by eye is the Crop box’s own"
     },
     {
-      "path": "Editor → right panel → Picture → Remove background (9¢), on a picture from Your pictures (people who can change the business’s pages, where it’s set up), and what it does",
+      "path": "Editor → right panel → Picture → Remove background (3¢), on a picture from Your pictures (people who can change the business’s pages, where it’s set up), and what it does",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/ai-pictures.tsx:425",
+      "file": "apps/web/src/addons/design/editor/ai-pictures.tsx:426",
       "covered": "yes",
       "by": "design_remove_background (Confirm card with the new picture’s name and the cost) with the pictureId; design_can_make_pictures cutout says whether it is set up; a free photo or the logo has no pictureId to give"
     },
     {
       "path": "Editor → right panel → Picture → Remove background → “Removing the background… about half a minute.”, then the new picture takes the first one’s place (“The background is gone. Undo puts the first picture back.”), or why it wasn’t removed",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/ai-pictures.tsx:433",
+      "file": "apps/web/src/addons/design/editor/ai-pictures.tsx:434",
       "covered": "yes",
       "by": "design_read_ai_pictures: waiting, ready with the new pictureId, or failed with why; design_change_design change with pictureId swaps the picture on a design"
     },

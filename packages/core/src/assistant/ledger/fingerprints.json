@@ -593,7 +593,7 @@
   "apps/web/src/addons/design/bits.tsx": "bcf332490457",
   "apps/web/src/addons/design/design-dialogs.tsx": "ccb5a01483d1",
   "apps/web/src/addons/design/designs-home.tsx": "055a122ccfdf",
-  "apps/web/src/addons/design/editor/ai-pictures.tsx": "e41999ce2f92",
+  "apps/web/src/addons/design/editor/ai-pictures.tsx": "01048dbf8f12",
   "apps/web/src/addons/design/editor/ai-words.tsx": "e33c42575378",
   "apps/web/src/addons/design/editor/attach-dialog.tsx": "f40188cf19fd",
   "apps/web/src/addons/design/editor/color.tsx": "f2eb4708faff",

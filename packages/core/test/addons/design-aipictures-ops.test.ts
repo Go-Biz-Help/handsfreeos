@@ -417,7 +417,7 @@ describe('asking for a background to be removed', () => {
     await settle();
     const pictureId = await libraryPicture(ws, 'Truck');
     const out = await as(owner, 'design.picture.cut_out', { pictureId });
-    expect(out).toMatchObject({ kind: 'cutout', name: 'Truck (no background)', cents: 9 });
+    expect(out).toMatchObject({ kind: 'cutout', name: 'Truck (no background)', cents: 3 });
     expect(out.askId).not.toBe(pictureId);
     const { asks } = await as(owner, 'design.picture.asks', { ids: [out.askId] });
     expect(asks[0]).toMatchObject({

@@ -205,7 +205,8 @@ Parts 1 to 3 make the first version a business can use. The owner decides when i
   worker (`FAL_KEY`).
 - **Make it another size.** ⋯ → Make it another size makes a copy for another page: everything is made bigger or
   smaller together, and whatever reached an edge still does. No AI, and free.
-- **What they cost.** Each picture made or cut out is 9¢ from the business's balance, the price of `ai.image`,
+- **What they cost.** A picture made is 9¢ from the business's balance, the price of `ai.image`, and a background
+  removed is 3¢, the price of `ai.cutout` (it shipped at 9¢ and was given its own line the same day),
   charged once it's kept. One that fails is never charged.
 - **The Assistant does each of these,** on a Confirm card that says the cost for the two that have one.
 - **Where it differs from the first plan.** Remove background is its own service, not the image model. Make it

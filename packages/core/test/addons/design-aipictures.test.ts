@@ -8,12 +8,16 @@ import {
   AI_PICTURE_CENTS,
   AI_PICTURE_LIMITS,
   AI_PICTURE_PRICE,
+  AI_PICTURE_RATES,
   AI_PICTURE_REFUSALS,
   AI_PICTURE_SHAPES,
   AI_PICTURE_SIZES,
+  aiPictureCents,
   aiPictureName,
   aiPicturePrompt,
   aiPictureWords,
+  CUTOUT_CENTS,
+  CUTOUT_PRICE,
   cutoutName,
   DesignPictureCutOutInput,
   DesignPictureFinishInput,
@@ -134,11 +138,21 @@ describe('what may be asked', () => {
 });
 
 describe('what it costs', () => {
-  it('is the price of ai.image, as the screens say it', () => {
+  it('is the price of ai.image for a picture made, as the screens say it', () => {
     expect(AI_PICTURE_CENTS).toBe(unitPriceCents(SEED_CARD, 'ai.image'));
     expect(AI_PICTURE_PRICE).toBe(`${AI_PICTURE_CENTS}¢`);
+    expect(aiPictureCents('make')).toBe(AI_PICTURE_CENTS);
     expect(DESIGN_WORDS.editor.aiPictures.make(AI_PICTURE_PRICE)).toContain(AI_PICTURE_PRICE);
-    expect(DESIGN_WORDS.editor.aiPictures.cutOut(AI_PICTURE_PRICE)).toContain(AI_PICTURE_PRICE);
+  });
+
+  it('is the price of ai.cutout for a background removed, which costs less', () => {
+    expect(CUTOUT_CENTS).toBe(unitPriceCents(SEED_CARD, 'ai.cutout'));
+    expect(CUTOUT_PRICE).toBe(`${CUTOUT_CENTS}¢`);
+    expect(aiPictureCents('cutout')).toBe(CUTOUT_CENTS);
+    expect(CUTOUT_CENTS).toBeLessThan(AI_PICTURE_CENTS);
+    expect(DESIGN_WORDS.editor.aiPictures.cutOut(CUTOUT_PRICE)).toContain(CUTOUT_PRICE);
+    // Each kind is charged on its own line of the price list.
+    expect(AI_PICTURE_RATES).toEqual({ make: 'ai.image', cutout: 'ai.cutout' });
   });
 });
 
@@ -157,12 +171,15 @@ describe('the add-on’s side of it', () => {
   });
 
   it('lets the Assistant ask for both, always with a yes first, and read how they went', () => {
-    for (const name of ['design.picture.make', 'design.picture.cut_out']) {
+    for (const [name, price] of [
+      ['design.picture.make', AI_PICTURE_PRICE],
+      ['design.picture.cut_out', CUTOUT_PRICE],
+    ] as const) {
       const c = command(name);
       // It spends the business's money.
       expect(c.risk, name).toBe(2);
       expect(c.ai?.autonomy, name).toBe('confirm');
-      expect(c.ai?.description, name).toContain(AI_PICTURE_PRICE);
+      expect(c.ai?.description, name).toContain(price);
       expect(c.permission, name).toBe('design.use');
     }
     expect(queries.find((q) => q.name === 'design.picture.asks')?.ai?.tool).toBe(
@@ -183,7 +200,8 @@ describe('the add-on’s side of it', () => {
     ]);
     const cut = command('design.picture.cut_out').ai!.card!({ name: 'Truck (no background)' }, {})!;
     expect(cut.lines[0]!.value).toBe('Truck (no background)');
-    expect(cut.lines.at(-1)!.value).toContain(AI_PICTURE_PRICE);
+    expect(cut.lines.at(-1)!.value).toBe(DESIGN_WORDS.editor.aiPictures.cardCutOutCostValue);
+    expect(cut.lines.at(-1)!.value).toContain(CUTOUT_PRICE);
   });
 
   it('keeps the worker’s word on a finished picture to the worker', () => {
