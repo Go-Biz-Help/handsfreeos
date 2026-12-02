@@ -38501,6 +38501,8 @@ export interface operations {
                      */
                     channel?: "sms" | "email";
                     /** Format: uuid */
+                    emailAddressId?: string;
+                    /** Format: uuid */
                     personId: string;
                     to?: string;
                     /** Format: uuid */

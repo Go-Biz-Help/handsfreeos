@@ -11,6 +11,7 @@ import {
   closedBanner,
   COMPOSE_WORDS,
   composeDefault,
+  composeFromChoices,
   composeMissing,
   composerPlaceholder,
   composeTargets,
@@ -831,5 +832,21 @@ describe('New message', () => {
     );
     expect(COMPOSE_WORDS.needsSignal('Mike Johnson')).toContain('Try again when you have signal.');
     expect(COMPOSE_WORDS.channel).toEqual({ sms: 'Text', email: 'Email' });
+  });
+  it('offers an email from the addresses that can send, the person’s own marked (2026-12-02)', () => {
+    expect(
+      composeFromChoices([
+        { id: 'team', address: 'office@lonestarhvac.com', usable: true, mine: false },
+        { id: 'new', address: 'sales@new-domain.com', usable: false, mine: false },
+        { id: 'own', address: 'chris@lonestarhvac.com', usable: true, mine: true },
+        // An API from before it said whose is whose.
+        { id: 'old', address: 'help@lonestarhvac.com', usable: true },
+      ]),
+    ).toEqual([
+      { id: 'team', label: 'office@lonestarhvac.com', mine: false },
+      { id: 'own', label: 'chris@lonestarhvac.com (yours)', mine: true },
+      { id: 'old', label: 'help@lonestarhvac.com', mine: false },
+    ]);
+    expect(COMPOSE_WORDS.fromOwn).toContain('only you see');
   });
 });

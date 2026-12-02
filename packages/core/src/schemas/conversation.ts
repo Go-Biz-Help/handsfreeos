@@ -325,6 +325,12 @@ export const ConversationOpenInput = z.object({
    * It has to be one they have on file.
    */
   to: z.string().trim().min(1).max(254).optional(),
+  /**
+   * For an email: the business address it starts from (New message's From). The person's own address (M19) opens
+   * their own mail with this customer, which only they see; a team address opens the customer's thread on that
+   * address (0089). Left out, it's the thread they're already on.
+   */
+  emailAddressId: uuid.optional(),
 });
 export const ConversationOpenOutput = z.object({ conversationId: uuid, created: z.boolean() });
 export const ConversationRefInput = z.object(conversationRef);
