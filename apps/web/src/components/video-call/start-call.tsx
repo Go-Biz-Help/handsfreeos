@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { VIDEO_CALL_WORDS } from '@hfos/core';
 import { useCan, useWorkspaceShell } from '@/components/shell/workspace-shell';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -52,7 +53,7 @@ export function useStartVideoCall(workspaceId: string): {
       } catch (e) {
         // In quiet hours only a person's yes sends a text, as in the composer.
         if (!(e instanceof ApiError && e.rule === 'quiet_hours')) throw e;
-        if (!window.confirm(`${e.message} Send the link anyway?`)) {
+        if (!(await askFirstText(`${e.message} Send the link anyway?`))) {
           tab?.close();
           return null;
         }

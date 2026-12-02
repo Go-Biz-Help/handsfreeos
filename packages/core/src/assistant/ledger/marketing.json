@@ -37,7 +37,7 @@
     "apps/web/src/components/forms/chips.tsx": "9f46c43f3308",
     "apps/web/src/components/forms/design-panel.tsx": "5d7d16f79b07",
     "apps/web/src/components/forms/editor-state.ts": "5eec0bcf847b",
-    "apps/web/src/components/forms/editor.tsx": "eaac726201ed",
+    "apps/web/src/components/forms/editor.tsx": "b7865f54845d",
     "apps/web/src/components/forms/embed-height.tsx": "bafe88e2662d",
     "apps/web/src/components/forms/file-field.tsx": "28b1f2394118",
     "apps/web/src/components/forms/form-list.tsx": "56e0517bcfd4",
@@ -66,11 +66,11 @@
     "apps/web/src/components/look/look-editor.tsx": "dea820065614",
     "apps/web/src/components/look/picture-picker.tsx": "da5decb00ff4",
     "apps/web/src/components/look/popup-embed.tsx": "fd00c665e31f",
-    "apps/web/src/components/reviews/reviews-board.tsx": "685e5ab4c16c",
+    "apps/web/src/components/reviews/reviews-board.tsx": "9f72f341c8f6",
     "apps/web/src/components/settings/chat-design.tsx": "10730dd0988d",
     "apps/web/src/components/settings/chat-install.tsx": "000b8ddf3f39",
     "apps/web/src/components/settings/chat-look-parts.tsx": "f7a53fa395ae",
-    "apps/web/src/components/settings/website-chat-page.tsx": "bbf3a4ed8fa2"
+    "apps/web/src/components/settings/website-chat-page.tsx": "6641da4c8e73"
   },
   "items": [
     {

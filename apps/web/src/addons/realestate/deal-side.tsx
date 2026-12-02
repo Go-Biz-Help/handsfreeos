@@ -10,6 +10,7 @@ import { X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -141,8 +142,10 @@ export function PeopleCard({
                   aria-label={`Take ${t.name} off the deal`}
                   className="rounded p-0.5 text-text-3 hover:text-danger-text"
                   disabled={busy !== null}
-                  onClick={() =>
-                    confirm(`Take ${t.name} off this deal? They won’t see it anymore.`) &&
+                  onClick={async () =>
+                    (await askFirstText(
+                      `Take ${t.name} off this deal? They won’t see it anymore.`,
+                    )) &&
                     void act(
                       `team-${t.userId}`,
                       async () =>
@@ -184,8 +187,10 @@ export function PeopleCard({
                   aria-label={`Take ${p.name} off the deal`}
                   className="rounded p-0.5 text-text-3 hover:text-danger-text"
                   disabled={busy !== null}
-                  onClick={() =>
-                    confirm(`Take ${p.name} off this deal as ${p.label.toLowerCase()}?`) &&
+                  onClick={async () =>
+                    (await askFirstText(
+                      `Take ${p.name} off this deal as ${p.label.toLowerCase()}?`,
+                    )) &&
                     void act(
                       `party-${p.relationshipId}`,
                       async () =>

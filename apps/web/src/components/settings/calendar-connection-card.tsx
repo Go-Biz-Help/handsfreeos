@@ -3,6 +3,7 @@ import { CalendarDays, MoreHorizontal, Unplug } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -90,9 +91,9 @@ export function CalendarConnectionCard({
   const disconnect = (c: CalendarConnection) =>
     void run('disconnect', async () => {
       if (
-        !confirm(
+        !(await askFirstText(
           `Disconnect ${c.accountEmail ?? calendarProviderName(c.provider)}? Busy times there stop blocking bookings. Events already added stay.`,
-        )
+        ))
       ) {
         setBusy(null);
         return;

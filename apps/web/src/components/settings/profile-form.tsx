@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { Me } from '@/lib/api/types';
 
@@ -39,6 +40,7 @@ export function ProfileForm({ user }: { user: Me['user'] }) {
 
   return (
     <form onSubmit={submit} noValidate data-testid="profile-form">
+      <LeaveGuard dirty={dirty} />
       <h2 className="text-lg font-semibold tracking-tight">Profile</h2>
       <div className="mt-[18px] flex items-center gap-4">
         <Avatar name={saved || user.email} seed={user.id} size="lg" />

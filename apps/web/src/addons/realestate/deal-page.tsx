@@ -30,6 +30,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Callout } from '@/components/crm/chips';
 import { PageHeader } from '@/components/shell/page-header';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -428,10 +429,10 @@ export function DealPage({
               type="button"
               className={cn(className, 'hover:bg-card-3')}
               title={`Move to ${label}`}
-              onClick={() =>
-                confirm(
+              onClick={async () =>
+                (await askFirstText(
                   `Move this deal to ${label}? Duties for the stages it passes are added too.`,
-                ) && void move(s)
+                )) && void move(s)
               }
             >
               {label}

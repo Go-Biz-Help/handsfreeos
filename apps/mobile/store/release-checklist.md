@@ -101,6 +101,13 @@ Connect you submit a TestFlight build for review, and in Play Console you promot
   (`/thanks`) and emoji with search (step 8): both work from the copy on the phone and send nothing. Do the hand
   checks in steps 6 to 8 on both phones before sending it to review: none of this has run on a real phone.
 
+- **1.0.3 brings swipes, long presses and a buzz** (the owner's "build them all" list of small comforts, 1 Dec 2026):
+  swipe a conversation to close it or mark it read, swipe a task to finish it, long-press either for its actions,
+  long-press a customer's number, email or address to copy it, and a small buzz under the finger (`expo-haptics`,
+  and `expo-clipboard` for copying, both native, which is why it's a store build). No new permission, target or
+  privacy answer. Try the swipes on both phones before it goes to review: a swipe inside a list has never run on a
+  real phone here.
+
 - **The first build with HandsFreeOS video calls** (docs/video-calls.md, "On the phone") is a store build, not an
   over-the-air update: LiveKit's WebRTC is native code. Before it goes to review, Play Console's Data safety form
   needs the new **Photos and videos → Videos** row and the longer voice recordings line from
@@ -116,7 +123,7 @@ Connect you submit a TestFlight build for review, and in Play Console you promot
   `requireCommit`: EAS's own dependency install rewrites `pnpm-lock.yaml` on its machines, and with `requireCommit` on,
   every update and build started by a workflow refused to run on that "dirty" tree.
 - **`appVersionSource` is `remote`**, so EAS keeps the build number and raises it itself on `preview` and `production`
-  (`autoIncrement`). `version` in `app.json` (`1.0.2` since the keyboard's search and Ask) stays the one Chris edits — it is what a customer sees. It is
+  (`autoIncrement`). `version` in `app.json` (`1.0.3` since the swipes and the buzz) stays the one Chris edits — it is what a customer sees. It is
   part of `runtimeVersion`'s fingerprint, so raising it means a new build for both phones, and a phone on the old
   version gets no more over-the-air updates until it installs the new one from its store. Raise it with a native
   change that is going to the stores anyway: once App Store review approves a version, TestFlight refuses any more

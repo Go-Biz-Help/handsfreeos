@@ -1,7 +1,7 @@
 {
   "area": "home",
   "title": "Home, Search everything, Needs you, the bell's notifications, Audit log, Changes and the Assistant panel itself",
-  "checkedOn": "2026-11-29",
+  "checkedOn": "2026-12-01",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/get-help.tsx": "a1fa8bee58ff",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/view-as.tsx": "242f970f8798",
@@ -94,15 +94,17 @@
     "apps/web/src/components/search/rows/record.tsx": "66b5b5498a70",
     "apps/web/src/components/search/rows/setting.tsx": "cca941f3e0b3",
     "apps/web/src/components/search/rows/task.tsx": "7f074fedfc12",
-    "apps/web/src/components/search/search-box.tsx": "60db7cdb5806",
+    "apps/web/src/components/search/search-box.tsx": "169189d34803",
     "apps/web/src/components/search/search-page.tsx": "13954f4eb1b8",
     "apps/web/src/components/search/search-provider.tsx": "dd35231df622",
+    "apps/web/src/components/shell/keyboard-shortcuts.tsx": "fb580270eea2",
     "apps/web/src/components/shell/menu-editor.tsx": "bd19438cf152",
     "apps/web/src/components/shell/missing-page.tsx": "fb8ed3e50256",
     "apps/web/src/components/shell/mobile-shell.tsx": "0c40a6d6bdf1",
     "apps/web/src/components/shell/nav-links.tsx": "fd509f8ebb5b",
+    "apps/web/src/components/shell/new-menu.tsx": "db599a5ce6d9",
     "apps/web/src/components/shell/notifications-bell.tsx": "91106fbbb166",
-    "apps/web/src/components/shell/sidebar.tsx": "bc1313c7d5ee",
+    "apps/web/src/components/shell/sidebar.tsx": "fe3e5ed34b45",
     "apps/web/src/components/shell/user-menu.tsx": "abef147e141b",
     "apps/web/src/components/shell/workspace-switcher.tsx": "a94cb85f3c21",
     "apps/web/src/components/support/get-help.tsx": "a753e0577cbd"
@@ -2718,6 +2720,27 @@
       "file": "apps/mobile/src/components/onboarding/getting-started-card.tsx:275",
       "covered": "yes",
       "by": "do_my_calendar_setup_save; read_guided_setup_get_draft setup my_calendar reads where they left off; read_onboarding_status says where the step stands. Connecting Google or Outlook is the person’s own sign-in"
+    },
+    {
+      "path": "Search everything → empty box → Recently viewed: customers, companies, invoices and estimates opened lately",
+      "kind": "see",
+      "file": "apps/web/src/components/search/search-box.tsx:228",
+      "covered": "never",
+      "by": "What this browser opened lately, kept on the computer only; the Assistant finds any of them with search_customers or read_invoice_list"
+    },
+    {
+      "path": "Side menu → + New (or N) → Contact, Message, Task, Appointment, Invoice, Estimate",
+      "kind": "do",
+      "file": "apps/web/src/components/shell/new-menu.tsx:95",
+      "covered": "yes",
+      "by": "create_customer; send_text or send_email; create_task; book_appointment; write_invoice; write_estimate"
+    },
+    {
+      "path": "Keyboard shortcuts: / to search, N for New, G then a letter to go somewhere, J and K through a list, ? for the list of them",
+      "kind": "do",
+      "file": "apps/web/src/components/shell/keyboard-shortcuts.tsx:63",
+      "covered": "never",
+      "by": "Keys on a computer's keyboard; the Assistant is asked in words instead"
     }
   ],
   "gaps": [

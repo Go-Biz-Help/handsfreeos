@@ -4,6 +4,7 @@ import { EstimateDocument } from '@/components/money/document-page';
 import { draftOfEstimate } from '@/components/money/draft';
 import { MoneyCrumbs } from '@/components/money/subnav';
 import { unwrapPage } from '@/lib/api/server';
+import { RememberViewed } from '@/lib/recently-viewed';
 import { loadEditorCatalogs, loadMoneyShell } from '../../load';
 
 export const metadata: Metadata = { title: 'Estimate' };
@@ -28,22 +29,34 @@ export default async function EstimatePage({
     loadEditorCatalogs(shell.api, workspaceId),
   ]);
   const est = data.estimate;
+  // Recently viewed in Search everything's box: its number, and who it's for.
+  const viewed = (
+    <RememberViewed
+      kind="estimate"
+      id={est.id}
+      name={`${est.number ?? 'Estimate'} · ${est.person.fullName}`}
+    />
+  );
   const editable = shell.canBill && est.status === 'draft' && !est.sentAt && !est.builtBy?.running;
 
   if (!editable)
     return (
-      <EstimateDocument
-        workspaceId={workspaceId}
-        data={data}
-        canBill={shell.canBill}
-        connections={catalogs.connections}
-        timeZone={shell.timeZone}
-        now={shell.now}
-      />
+      <>
+        {viewed}
+        <EstimateDocument
+          workspaceId={workspaceId}
+          data={data}
+          canBill={shell.canBill}
+          connections={catalogs.connections}
+          timeZone={shell.timeZone}
+          now={shell.now}
+        />
+      </>
     );
 
   return (
     <>
+      {viewed}
       <MoneyCrumbs workspaceId={workspaceId} tab="estimates" current="Draft" />
       <DocumentEditor
         workspaceId={workspaceId}

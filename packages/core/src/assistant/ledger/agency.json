@@ -1,7 +1,7 @@
 {
   "area": "agency",
   "title": "The agency side: businesses, AI setups, packs, templates and migrations for an organization",
-  "checkedOn": "2026-11-29",
+  "checkedOn": "2026-12-01",
   "files": {
     "apps/web/src/app/app/org/[orgId]/ai-setups/page.tsx": "7efa22a9b2ba",
     "apps/web/src/app/app/org/[orgId]/businesses/page.tsx": "959e700302ba",
@@ -37,7 +37,7 @@
     "apps/web/src/components/workflows/panels/ai.tsx": "5abc728e42c4",
     "apps/web/src/components/workflows/panels/conditions.tsx": "1059d9d36920",
     "apps/web/src/components/workflows/panels/fields.tsx": "f6606afa9a46",
-    "apps/web/src/components/workflows/panels/flow.tsx": "a704fbf2ba67",
+    "apps/web/src/components/workflows/panels/flow.tsx": "4804cdb391dd",
     "apps/web/src/components/workflows/panels/index.tsx": "fcdac2e6b43b",
     "apps/web/src/components/workflows/panels/settings.tsx": "2e13854a6b97",
     "apps/web/src/components/workflows/panels/trigger.tsx": "1fd8396e338d",

@@ -17,6 +17,7 @@ import { LayoutList } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -91,7 +92,7 @@ export function CampaignView({
     what: 'approve' | 'pause' | 'resume' | 'cancel',
     confirmText?: string,
   ): Promise<void> {
-    if (confirmText && !window.confirm(confirmText)) return;
+    if (confirmText && !(await askFirstText(confirmText))) return;
     setBusy(what);
     try {
       unwrap(
@@ -656,9 +657,9 @@ function EmailCard({
     const words = emailBlocksText(keptBlocks(blocks));
     if (
       savedBlocks?.some((b) => b.kind === 'picture') &&
-      !window.confirm(
+      !(await askFirstText(
         'Go back to plain words? The email’s pictures come out, and its buttons become lines of words.',
-      )
+      ))
     )
       return;
     setBlocks(null);

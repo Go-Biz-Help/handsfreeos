@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { RecordIcon } from '@/components/relationships/record-icon';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -87,11 +88,11 @@ export function FieldsSettings({
     });
   }
 
-  function retire(f: CustomField) {
+  async function retire(f: CustomField) {
     if (
-      !confirm(
+      !(await askFirstText(
         `Retire “${f.label}”? It comes off every ${target.one} that has it filled in, and can’t be brought back.`,
-      )
+      ))
     )
       return;
     void call(

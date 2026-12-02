@@ -12,6 +12,7 @@ import { ESIGN_PROVIDERS, SIGNER_STATES } from '@hfos/core/addons/realestate/esi
 import { Loader2, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Callout } from '@/components/crm/chips';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -417,10 +418,10 @@ export function EnvelopePanel({
                   size="sm"
                   variant="secondary"
                   loading={busy === 'signed'}
-                  onClick={() =>
-                    confirm(
+                  onClick={async () =>
+                    (await askFirstText(
                       `Has everyone signed “${e.documentTitle}” in ${name}? The signed copy is fetched from ${name} and kept, locked.`,
-                    ) &&
+                    )) &&
                     void act(
                       'signed',
                       async () =>

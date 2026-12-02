@@ -95,6 +95,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { fieldErrors } from '@/lib/api/field-errors';
 import type { Pipeline, Role } from '@/lib/api/types';
 import { formatMoney } from '@/lib/format';
@@ -1271,6 +1272,7 @@ function IntakePanel({ env }: { env: PanelEnv }) {
   const formsHref = `/app/w/${env.workspaceId}/forms`;
   return (
     <>
+      <LeaveGuard dirty={dirty} />
       <Block>
         <Note>
           Right after a customer books their first visit, they get your intake form by text, or by
@@ -1917,6 +1919,7 @@ function WordingEditor({
 
   return (
     <>
+      <LeaveGuard dirty={dirty} />
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs text-text-3">
           Plain words, no prices and no links. It goes from your business number.
@@ -2539,6 +2542,7 @@ function AiTagsPanel({ env }: { env: PanelEnv }) {
   const tooLong = draft.trim().length > CONTACT_AI_GUIDE_MAX;
   return (
     <>
+      <LeaveGuard dirty={dirty} />
       <Block>
         <Note>
           A few minutes after a customer’s message, call, visit, deal, payment or form, the AI reads

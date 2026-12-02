@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { Callout } from '@/components/crm/chips';
 import { PersonDialog } from '@/components/crm/person-dialog';
 import { RecordPicker, type PickedRecord } from '@/components/crm/record-picker';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -504,9 +505,9 @@ function Receiving({
   }
   async function stop() {
     if (
-      !window.confirm(
+      !(await askFirstText(
         `Stop receiving mail at ${domain.domain}? Mail that still comes here won’t be filed, so point the mail record back where it was first.`,
-      )
+      ))
     )
       return;
     setBusy('stop');

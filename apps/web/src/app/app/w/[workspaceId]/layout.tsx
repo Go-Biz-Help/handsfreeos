@@ -13,6 +13,8 @@ import { LazyDemoDirector } from '@/components/demo/lazy-demo-director';
 import { Tour } from '@/components/onboarding/tour';
 import { SearchProvider } from '@/components/search/search-provider';
 import { PracticeBanner } from '@/components/practice/practice-banner';
+import { KeyboardShortcuts } from '@/components/shell/keyboard-shortcuts';
+import { RowMenuHost } from '@/components/ui/row-menu';
 import { MenuEditor } from '@/components/shell/menu-editor';
 import { MenuProvider } from '@/components/shell/menu-provider';
 import { MobileShell } from '@/components/shell/mobile-shell';
@@ -169,6 +171,10 @@ export default async function WorkspaceLayout({
                       />
                     </MenuProvider>
                     <CallOverlays />
+                    {/* Single-key shortcuts on a computer, and ? to list them (1 Dec 2026). */}
+                    <KeyboardShortcuts />
+                    {/* Right-click and ⋯ menus on rows (components/ui/row-menu.tsx). */}
+                    <RowMenuHost />
                     {/* A plan payment that didn't go through puts the failed-payment page in front of every screen
                         (20261027023600): the business's own people only. */}
                     {!viewingAs && !teammateView ? (

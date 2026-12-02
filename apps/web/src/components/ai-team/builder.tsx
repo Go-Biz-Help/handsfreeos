@@ -29,6 +29,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
@@ -223,7 +224,11 @@ export function TeammateBuilder(props: TeammateBuilderProps) {
     setRestoring(revision);
     try {
       const settled = await draft.flush();
-      if (!settled.clean && !confirm('Restoring drops your unsaved changes. Go ahead?')) return;
+      if (
+        !settled.clean &&
+        !(await askFirstText('Restoring drops your unsaved changes. Go ahead?'))
+      )
+        return;
       const out = await actions.restore({
         teammateId: teammate.id,
         revision,
