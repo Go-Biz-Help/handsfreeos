@@ -36,6 +36,7 @@ export function AddressPicker({
         on={!!value}
         onPress={() => setOpen(true)}
         accessibilityLabel={ADDRESS_MENU_WORDS.label(value)}
+        className="max-w-full"
         icon={
           <Icon
             as={AtSign}

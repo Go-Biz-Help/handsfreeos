@@ -18,6 +18,7 @@ export function FilterChip({
   trailing,
   disabled,
   accessibilityLabel,
+  className,
   testID,
 }: {
   label: string;
@@ -30,6 +31,8 @@ export function FilterChip({
   trailing?: React.ReactNode;
   disabled?: boolean;
   accessibilityLabel?: string;
+  /** A long label (an email address) is cut short with … rather than pushing past the screen: `max-w-full`. */
+  className?: string;
   testID?: string;
 }) {
   return (
@@ -45,10 +48,14 @@ export function FilterChip({
         'h-8 flex-row items-center gap-1.5 rounded-full border px-3',
         on ? 'border-accent-soft-2 bg-accent-soft' : 'border-border-strong bg-card',
         disabled && 'opacity-50',
+        className,
       )}
     >
       {icon}
-      <Text className={cn('text-[13.5px] font-medium', on ? 'text-accent-text' : 'text-text-2')}>
+      <Text
+        numberOfLines={1}
+        className={cn('shrink text-[13.5px] font-medium', on ? 'text-accent-text' : 'text-text-2')}
+      >
         {label}
       </Text>
       {count !== undefined && count !== null ? (

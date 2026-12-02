@@ -32,8 +32,9 @@ export function AddressMenu({
       <DropdownMenuTrigger
         data-testid="inbox-address"
         aria-label={ADDRESS_MENU_WORDS.label(value)}
+        title={value ?? undefined}
         className={cn(
-          'flex h-[34px] min-w-0 max-w-[230px] flex-none items-center gap-1.5 rounded-control border px-2.5 text-sm font-medium outline-none transition-[border-color,box-shadow] focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-ring data-[state=open]:border-accent data-[state=open]:ring-[3px] data-[state=open]:ring-ring max-md:h-9',
+          'flex h-[34px] w-fit min-w-0 max-w-[min(230px,100%)] items-center gap-1.5 rounded-control border px-2.5 text-sm font-medium outline-none transition-[border-color,box-shadow] focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-ring data-[state=open]:border-accent data-[state=open]:ring-[3px] data-[state=open]:ring-ring max-md:h-9',
           value
             ? 'border-accent bg-accent-soft text-accent-text'
             : 'border-border-strong bg-card text-text',
