@@ -380,8 +380,14 @@ export const ThreadItem = z.object({
   editedAt: isoDateTime.nullable(),
   /** The customer took it back: nothing of what it said is kept. */
   unsentAt: isoDateTime.nullable(),
-  /** Email a person wrote (20261027038000): the plain text of the signature it went with. */
-  signature: z.object({ text: z.string() }).nullable().optional(),
+  /**
+   * Email a person wrote (20261027038000): the signature it went with, its plain text and its HTML (null when it went
+   * as the plain text drawn as HTML), so the thread can show the email as it was delivered.
+   */
+  signature: z
+    .object({ text: z.string(), html: z.string().nullable().optional() })
+    .nullable()
+    .optional(),
 });
 export type ThreadItem = z.infer<typeof ThreadItem>;
 export const ConversationThreadInput = ListInput.extend({

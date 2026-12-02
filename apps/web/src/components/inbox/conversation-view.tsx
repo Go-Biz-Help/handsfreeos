@@ -247,6 +247,23 @@ export function ConversationView({
     const carried = takeCarriedDraft(c.id);
     if (carried) handDraft(c.id, carried);
   }, [focus, c.id]);
+  // Full screen: Esc goes back to the Inbox, unless a menu or dialog took it first or the cursor is in a box.
+  useEffect(() => {
+    if (focus !== 'full') return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const at = e.target instanceof HTMLElement ? e.target : null;
+      if (
+        at?.closest(
+          'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]',
+        )
+      )
+        return;
+      setFullScreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [focus]);
   const t = useThread(workspaceId, c.id, thread, allLanes);
   // A search result's message (`?message=…&at=…`): the thread opens at it and rings it.
   useOpenedMessage(t);
@@ -751,6 +768,19 @@ export function ConversationView({
       <div className="relative flex min-w-0 flex-1 flex-col">
         {/* Wide screens: name, assign, snooze, close, more. */}
         <header className="hidden h-16 flex-none items-center gap-2 border-b border-border bg-card pl-5 pr-4 md:flex">
+          {focus === 'full' ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setFullScreen(false)}
+              title={`${CONVERSATION_ACTIONS.backToInbox} (Esc)`}
+              className="-ml-1 mr-1"
+              data-testid="thread-back-to-inbox"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
+              {CONVERSATION_ACTIONS.backToInbox}
+            </Button>
+          ) : null}
           <ContactAvatar person={person} chat={chat} social={social} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-[15px] font-semibold" data-testid="thread-name">
@@ -877,6 +907,18 @@ export function ConversationView({
               {CONVERSATION_ACTIONS.reopen}
             </Button>
           )}
+          {canArchive && !c.archived ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              title={CONVERSATION_ACTIONS.archive}
+              onClick={() => void actions.archive()}
+              data-testid="archive-conversation"
+            >
+              <Archive className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <span className="max-lg:sr-only">{CONVERSATION_ACTIONS.archiveButton}</span>
+            </Button>
+          ) : null}
           {focus === 'window' ? null : (
             <Button
               variant="ghost"

@@ -96,6 +96,18 @@ export const escapeEmailHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const esc = escapeEmailHtml;
 
+/**
+ * Words between two pairs of stars, `**like this**`, the way ChatGPT and most AI tools mark bold. Pasted into an email,
+ * the stars used to go out as they were (a customer's "**Monthly cost.**", 1 Dec 2026); now they're bold in the HTML,
+ * and gone from the plain text (`withoutBoldStars`). Stars hugging the words only, on one line, so "2 ** 3" or a lone
+ * star stays as typed.
+ */
+const BOLD_STARS = /\*\*(?=\S)([^*\n]*?\S)\*\*/g;
+const boldStars = (escaped: string) => escaped.replace(BOLD_STARS, '<strong>$1</strong>');
+
+/** An email's plain text with `**bold**` stars taken off: what a mail app that shows only text reads. */
+export const withoutBoldStars = (text: string): string => text.replace(BOLD_STARS, '$1');
+
 const linkify = (escaped: string, color: string) =>
   escaped.replace(
     /\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)]/g,
@@ -221,7 +233,7 @@ const buttonRow = (
 
 const paragraph = (lines: readonly string[], color: string, align?: ItemAlign) =>
   `<p style="margin:0 0 12px${align && align !== 'left' ? `;text-align:${align}` : ''}">${linkify(
-    esc(lines.join('\n')),
+    boldStars(esc(lines.join('\n'))),
     color,
   ).replace(/\n/g, '<br>')}</p>`;
 
@@ -452,6 +464,24 @@ export function emailSignatureHtml(
   return inner
     ? `<div class="hfos-signature" style="margin:20px 0 0;font-size:14px;line-height:1.5;color:${INK}">${inner}</div>`
     : '';
+}
+
+/**
+ * An email a person or the AI teammate wrote, as it was delivered: plain, its words with the signature it kept under
+ * them. The worker sends these with no brand and no blocks (`emailBrandFor` is null for them), so this is the same
+ * HTML, and the inbox shows a sent email this way (a customer, 1 Dec 2026: "How do I see how the email was actually
+ * delivered? How do I make sure that it looked right?").
+ */
+export function writtenEmailHtml(
+  text: string,
+  signature: { readonly text: string; readonly html?: string | null } | null | undefined,
+): string {
+  return emailHtml(
+    text,
+    null,
+    null,
+    emailSignatureHtml(signature ? { text: signature.text, html: signature.html ?? null } : null),
+  );
 }
 
 /**

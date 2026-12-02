@@ -132,7 +132,10 @@ test('email: send from the workspace address, the reply lands in the thread, ans
     .getByTestId('message-log')
     .locator('[data-kind="email"][data-direction="outbound"]')
     .last();
-  await expect(answer).toContainText('Great, see you Thursday.');
+  // A sent email shows as it was delivered, in its own frame.
+  await expect(answer.frameLocator('iframe').locator('body')).toContainText(
+    'Great, see you Thursday.',
+  );
   await expect(answer).toHaveAttribute('data-status', 'delivered', { timeout: 20_000 });
   await expect(answer).toContainText('Delivered');
   await waitForMail(mike, 'Re: Your roof estimate', { after: again });
@@ -422,7 +425,9 @@ test('email: Ava drafts an answer to my own mail once I let her, and I send it',
     .getByTestId('message-log')
     .locator('[data-kind="email"][data-direction="outbound"]')
     .last();
-  await expect(answer).toContainText('The quote is on its way today.');
+  await expect(answer.frameLocator('iframe').locator('body')).toContainText(
+    'The quote is on its way today.',
+  );
   await expect(answer).toHaveAttribute('data-status', 'delivered', { timeout: 20_000 });
   const sent = await mailDetail(
     (await waitForMail(kim, 'Re: A quote for the patio', { after: started })).id,

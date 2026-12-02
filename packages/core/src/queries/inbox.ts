@@ -479,7 +479,7 @@ async function chatOf(
 export const inboxList = defineQuery({
   name: 'inbox.list',
   description:
-    'Conversations newest first: mine, unassigned or everyone’s, those waiting for a person (oldest first) or the AI teammate’s, or email in Other mail or Spam; open, snoozed or closed; texts or email; with search. The person’s own mail shows beside the team’s (in Mine, All, Other mail, Spam and Archived), or alone with mailbox mine.',
+    'Conversations newest first: mine, unassigned or everyone’s, those waiting for a person (oldest first) or the AI teammate’s, or email in Other mail or Spam; open, snoozed or closed; texts or email; only email on one of the business’s addresses; with search. The person’s own mail shows beside the team’s (in Mine, All, Other mail, Spam and Archived), or alone with mailbox mine.',
   input: InboxListInput,
   output: InboxListOutput,
   permission: 'inbox.use',
@@ -542,6 +542,13 @@ export const inboxList = defineQuery({
             ${mailbox}
             ${archived}
             ${input.channel ? sql`and ${c}.channel = ${input.channel}::app.channel` : sql``}
+            ${
+              input.address
+                ? sql`and ${c}.channel = 'email' and ${c}.email_address_id in (
+                    select a.id from app.email_addresses a
+                    where a.workspace_id = ${input.workspaceId} and lower(a.address) = ${input.address})`
+                : sql``
+            }
             ${input.unread ? sql`and ${c}.unread_count > 0` : sql``}
             ${
               q
@@ -737,7 +744,17 @@ export const inboxSummary = defineQuery({
             and c.archived_at is null and c.last_message_at is not null
             and (c.folder <> 'inbox' or c.private_to is not null)`,
     );
+    // The addresses the address menu offers: the team's, and the viewer's own (M19), the default first.
+    const addresses = await rows<{ address: string }>(
+      ctx.tx,
+      sql`select lower(a.address) as address from app.email_addresses a
+          where a.workspace_id = ${input.workspaceId}
+            and (a.owner_user_id is null or a.owner_user_id = ${me})
+          order by a.is_default desc, a.created_at, a.address
+          limit 50`,
+    );
     return {
+      addresses: [...new Set(addresses.map((a) => a.address))],
       mail: {
         mine: mail?.mine ?? 0,
         other: mail?.other ?? 0,
@@ -1057,6 +1074,13 @@ const messageBranch = (workspaceId: string) => sql`
   left join app.users ab on ab.id = m.approved_by
   where m.workspace_id = ${workspaceId}`;
 
+/** The signature an email went with, both parts, or null when it had none. */
+function keptSignature(kept: ThreadRow['signature']): ThreadItem['signature'] {
+  const text = kept?.text?.trim() ?? '';
+  const html = typeof kept?.html === 'string' && kept.html.trim() ? kept.html.trim() : null;
+  return text || html ? { text, html } : null;
+}
+
 function threadItem(r: ThreadRow, lines?: ReadonlyMap<string, string>): ThreadItem {
   return {
     type: r.type,
@@ -1107,7 +1131,7 @@ function threadItem(r: ThreadRow, lines?: ReadonlyMap<string, string>): ThreadIt
     social: r.social ?? null,
     editedAt: iso(r.edited_at),
     unsentAt: iso(r.unsent_at),
-    signature: r.signature?.text?.trim() ? { text: r.signature.text.trim() } : null,
+    signature: keptSignature(r.signature),
   };
 }
 

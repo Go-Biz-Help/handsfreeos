@@ -216,6 +216,7 @@ async function findConversations(db: Db, ctx: ToolContext, args: Args): Promise<
       q: str(args['query']),
       personId: idOf(args['personId']),
       channel: str(args['channel']),
+      address: str(args['address'])?.toLowerCase(),
       unread: args['unread'] === true ? true : undefined,
       cursor: str(args['cursor']),
       limit: Number(args['limit'] ?? 10) || 10,

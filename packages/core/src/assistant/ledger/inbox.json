@@ -1,11 +1,11 @@
 {
   "area": "inbox",
   "title": "Inbox, a conversation, phone calls and video calls",
-  "checkedOn": "2026-11-30",
+  "checkedOn": "2026-12-02",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/inbox.tsx": "e4ca8fb9eab6",
     "apps/mobile/src/app/app/w/[workspaceId]/call/[callId].tsx": "1113c4963af3",
-    "apps/mobile/src/app/app/w/[workspaceId]/inbox/[conversationId].tsx": "65fe47ba437a",
+    "apps/mobile/src/app/app/w/[workspaceId]/inbox/[conversationId].tsx": "d6a8063b78fa",
     "apps/mobile/src/components/inbox/call-sheet.tsx": "80613ce5fecf",
     "apps/mobile/src/components/inbox/composer.tsx": "51114e884da1",
     "apps/mobile/src/components/inbox/conversation-parts.tsx": "ecc181d39b8f",
@@ -22,7 +22,7 @@
     "apps/mobile/src/inbox/fixers.ts": "1667a9ef260a",
     "apps/mobile/src/inbox/outbox.ts": "3882e6442c7d",
     "apps/mobile/src/inbox/queries.ts": "c9318e0e2787",
-    "apps/mobile/src/inbox/send.ts": "07bde52e7e84",
+    "apps/mobile/src/inbox/send.ts": "1e235d2fd430",
     "apps/mobile/src/inbox/storage.ts": "3283e09712d4",
     "apps/mobile/src/inbox/thread-entries.ts": "e3dc464a9723",
     "apps/mobile/src/inbox/use-conversation.ts": "c67133e71c09",
@@ -35,7 +35,7 @@
     "apps/web/src/app/app/w/[workspaceId]/inbox/[conversationId]/page.tsx": "e6495778bf20",
     "apps/web/src/app/app/w/[workspaceId]/inbox/layout.tsx": "728fdb23305c",
     "apps/web/src/app/app/w/[workspaceId]/inbox/page.tsx": "78fca14b2238",
-    "apps/web/src/components/ai-team/reply-feedback.tsx": "661ebf8bbc3e",
+    "apps/web/src/components/ai-team/reply-feedback.tsx": "cd22f5751ce3",
     "apps/web/src/components/attention/bits.tsx": "eb7a0dd4e7ac",
     "apps/web/src/components/bin/delete-dialog.tsx": "38bdda39895b",
     "apps/web/src/components/calendar/appointment-dialog.tsx": "203927cbd1b4",
@@ -58,21 +58,21 @@
     "apps/web/src/components/inbox/ai-handling.tsx": "7305bcd1226c",
     "apps/web/src/components/inbox/attachment-chip.tsx": "ebcdf73e5026",
     "apps/web/src/components/inbox/bits.tsx": "1a1a9f417558",
-    "apps/web/src/components/inbox/composer.tsx": "8cb8c649b4a4",
+    "apps/web/src/components/inbox/composer.tsx": "db54918a3535",
     "apps/web/src/components/inbox/contact-fields.tsx": "7d30c27cd9bb",
     "apps/web/src/components/inbox/context-panel.tsx": "eb2bcff29f71",
     "apps/web/src/components/inbox/conversation-row.tsx": "7a0eec380561",
-    "apps/web/src/components/inbox/conversation-view.tsx": "9cd218738263",
+    "apps/web/src/components/inbox/conversation-view.tsx": "4b638bf7ebed",
     "apps/web/src/components/inbox/conversations-card.tsx": "f83a51270af2",
     "apps/web/src/components/inbox/draft-card.tsx": "7ec45d4ba7f9",
-    "apps/web/src/components/inbox/hooks.ts": "533b62ac2be6",
-    "apps/web/src/components/inbox/inbox-shell.tsx": "7ee9ba9a0e80",
+    "apps/web/src/components/inbox/hooks.ts": "591c1a3e397d",
+    "apps/web/src/components/inbox/inbox-shell.tsx": "f5e9cf56cf72",
     "apps/web/src/components/inbox/lane-switcher.tsx": "413638277229",
     "apps/web/src/components/inbox/link-person-dialog.tsx": "e4b3f3895ca0",
-    "apps/web/src/components/inbox/mail-body.tsx": "20c0903ff378",
-    "apps/web/src/components/inbox/mail-card.tsx": "a3bec968c30c",
+    "apps/web/src/components/inbox/mail-body.tsx": "affc47036e13",
+    "apps/web/src/components/inbox/mail-card.tsx": "4990ea090c81",
     "apps/web/src/components/inbox/media-viewer.tsx": "eea9b3e6a2d4",
-    "apps/web/src/components/inbox/message-log.tsx": "dc5c93220d39",
+    "apps/web/src/components/inbox/message-log.tsx": "6f0633f91cc6",
     "apps/web/src/components/inbox/message-sheet.tsx": "b8a8610c66f7",
     "apps/web/src/components/inbox/new-message-dialog.tsx": "5b6682f5b69b",
     "apps/web/src/components/inbox/rich-editor.tsx": "c594a4e0ed14",
@@ -209,6 +209,13 @@
       "file": "apps/web/src/components/inbox/inbox-shell.tsx:321",
       "covered": "yes",
       "by": "find_conversations unread"
+    },
+    {
+      "path": "Inbox → address menu (All addresses, or one of the business’s email addresses: only its email shows)",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:343",
+      "covered": "yes",
+      "by": "find_conversations address; read_inbox_summary addresses"
     },
     {
       "path": "Inbox → Search",
@@ -519,11 +526,25 @@
       "by": "get_customer"
     },
     {
-      "path": "Conversation → Full screen / Exit full screen (the side menu and the list step aside; emails show wider and the message box grows taller)",
+      "path": "Conversation → Full screen / Exit full screen (the side menu and the list step aside; emails show wider and the message box starts at four lines and grows)",
       "kind": "do",
       "file": "apps/web/src/components/inbox/conversation-view.tsx:880",
       "covered": "person",
       "by": "how big the conversation shows in this person’s own browser; nothing changes, and the Assistant reads and answers it with get_conversation and send_email"
+    },
+    {
+      "path": "Conversation → Full screen → Back to Inbox (top left), or Esc",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:774",
+      "covered": "person",
+      "by": "how big the conversation shows in this person’s own browser; nothing changes"
+    },
+    {
+      "path": "Conversation → Archive (beside Close)",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:906",
+      "covered": "yes",
+      "by": "archive_or_restore"
     },
     {
       "path": "Conversation → More → Open in a new window (the conversation alone in a window of its own, taking what was typed)",
@@ -1296,7 +1317,7 @@
       "by": "send_email subject"
     },
     {
-      "path": "Composer → message and Send",
+      "path": "Composer → message and Send (a text: Enter sends; an email: Enter adds a line, Ctrl/⌘+Enter or Send sends)",
       "kind": "do",
       "file": "apps/web/src/components/inbox/composer.tsx:970",
       "covered": "yes",
@@ -2101,11 +2122,18 @@
       "by": "send_email signature (the card says the team’s or theirs)"
     },
     {
-      "path": "Thread → a sent email → the signature it went with",
+      "path": "Thread → a sent email a person or Ava wrote → shown as it was delivered (its words and the signature it went with)",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/mail-card.tsx:113",
+      "file": "apps/web/src/components/inbox/mail-card.tsx:109",
       "covered": "yes",
-      "by": "read_conversation_thread items signature"
+      "by": "read_conversation_thread items body, signature (text and html)"
+    },
+    {
+      "path": "Thread → email → Open in a new tab",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/mail-body.tsx:130",
+      "covered": "person",
+      "by": "opens the email alone in the person’s own browser; the Assistant reads the same words with read_conversation_thread"
     },
     {
       "path": "Phone → Composer → email Signature button (the From address's team signature, or theirs)",

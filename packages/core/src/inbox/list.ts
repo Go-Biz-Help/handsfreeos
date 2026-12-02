@@ -89,6 +89,19 @@ export function inboxShowPick(
   return { box: box === 'archived' || box === 'other' || box === 'spam' ? home : box, status: key };
 }
 
+/**
+ * The Inbox narrowed to one of the business's email addresses (a customer, 1 Dec 2026: "I've got a blake@ and an
+ * office@. Can I click on…"). Offered once the business has two or more; texts and chats step aside while it's on.
+ */
+export const ADDRESS_MENU_WORDS = {
+  all: 'All addresses',
+  /** The menu's name for a screen reader, with what it's on. */
+  label: (on: string | null) => `Show email to: ${on ?? 'All addresses'}`,
+  /** Under the list's filters while one is picked. */
+  only: (address: string) => `Only email to ${address}`,
+  clear: 'Show all',
+} as const;
+
 /** The line above Other mail and Spam: what's in it, and how a conversation gets out. */
 export const INBOX_SHOW_NOTES = {
   other:

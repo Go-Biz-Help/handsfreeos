@@ -44,6 +44,7 @@ import { TeammateBoxes } from './ai-bits';
 import { ConversationRow } from './conversation-row';
 import { useInboxList } from './hooks';
 import { NewMessageDialog } from './new-message-dialog';
+import { AddressMenu } from './address-menu';
 import { ShowMenu } from './show-menu';
 
 interface InboxContextValue {
@@ -118,6 +119,8 @@ export function InboxShell({
     : 'open';
   const q = params.get('q') ?? '';
   const unread = params.get('unread') === '1';
+  // One of the business's email addresses, from the address menu: only its email shows.
+  const address = params.get('address')?.trim().toLowerCase() || null;
   // Archived is chosen where the statuses are, because that is where somebody looks for a thread they put away —
   // but it is a box, not a status: an archived conversation keeps the status it had.
   const archivedView = statusParam === 'archived';
@@ -131,6 +134,7 @@ export function InboxShell({
     status,
     ...(q ? { q } : {}),
     ...(unread ? { unread } : {}),
+    ...(address ? { address } : {}),
   });
   const { summary } = useUnread();
   const counts = summary?.open ?? { mine: 0, unassigned: 0, all: 0 };
@@ -160,6 +164,7 @@ export function InboxShell({
   // The teammate's boxes: once there's a teammate, or while anything is in them.
   const showBoxes = !!teammate || needsPerson > 0 || aiCount > 0;
   const mail = summary?.mail ?? { mine: 0, other: 0, spam: 0, own: false };
+  const addresses = summary?.addresses ?? [];
   // The badges count open conversations in the three boxes and Other mail; anywhere else the chip has no number.
   const unreadCount =
     status !== 'open' || archivedView
@@ -180,9 +185,10 @@ export function InboxShell({
     else if (status !== 'open') p.set('status', status);
     if (q) p.set('q', q);
     if (unread) p.set('unread', '1');
+    if (address) p.set('address', address);
     const s = p.toString();
     return s ? `?${s}` : '';
-  }, [box, status, q, archivedView, unread]);
+  }, [box, status, q, archivedView, unread, address]);
 
   const setFilter = useCallback(
     (change: Record<string, string | null>) => {
@@ -333,6 +339,14 @@ export function InboxShell({
                 onPick={pickShow}
                 className="col-start-2 row-start-1 justify-self-start md:col-start-3 md:row-start-2"
               />
+              {addresses.length > 1 || address ? (
+                <AddressMenu
+                  addresses={addresses}
+                  value={address}
+                  onPick={(a) => setFilter({ address: a })}
+                  className="col-span-3 col-start-1 row-start-2 justify-self-start md:col-span-1 md:col-start-2 md:row-start-1"
+                />
+              ) : null}
               {canDelete ? (
                 <Button
                   variant="ghost"

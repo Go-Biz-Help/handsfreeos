@@ -23227,7 +23227,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Conversations newest first: mine, unassigned or everyone’s, those waiting for a person (oldest first) or the AI teammate’s, or email in Other mail or Spam; open, snoozed or closed; texts or email; with search. The person’s own mail shows beside the team’s (in Mine, All, Other mail, Spam and Archived), or alone with mailbox mine.
+         * Conversations newest first: mine, unassigned or everyone’s, those waiting for a person (oldest first) or the AI teammate’s, or email in Other mail or Spam; open, snoozed or closed; texts or email; only email on one of the business’s addresses; with search. The person’s own mail shows beside the team’s (in Mine, All, Other mail, Spam and Archived), or alone with mailbox mine.
          * @description Requires inbox.use.
          */
         post: operations["query_inbox_list"];
@@ -86555,6 +86555,7 @@ export interface operations {
                                 id: string;
                             } | null;
                             signature?: {
+                                html?: string | null;
                                 text: string;
                             } | null;
                             social: {
@@ -90746,6 +90747,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    address?: string;
                     /**
                      * @default all
                      * @enum {string}
@@ -90908,6 +90910,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        addresses: string[];
                         ai: number;
                         mail: {
                             mine: number;
@@ -93028,6 +93031,7 @@ export interface operations {
                                 id: string;
                             } | null;
                             signature?: {
+                                html?: string | null;
                                 text: string;
                             } | null;
                             social: {

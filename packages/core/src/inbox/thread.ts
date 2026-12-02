@@ -165,6 +165,13 @@ export function mediaOnlyLine(item: Pick<ThreadItemFacts, 'body' | 'media'>, tim
   return !item.body && names ? `${names} · ${time}` : time;
 }
 
+/** Under an email's frame in the thread: a received one as it came, a sent one as it was delivered. */
+export const MAIL_BODY_WORDS = {
+  openTab: 'Open in a new tab',
+  /** The frame's name for a screen reader, on an email we sent. */
+  asDelivered: (subject: string) => `${subject}, as it was delivered`,
+} as const;
+
 export const THREAD_WORDS = {
   empty: 'No messages yet. Say hello below.',
   showEarlier: 'Show earlier messages',

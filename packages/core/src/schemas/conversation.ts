@@ -140,6 +140,11 @@ export const InboxListInput = ListInput.extend({
   unread: z.boolean().optional(),
   /** One customer's conversations in any status (the record page); `status` is ignored with it. */
   personId: uuid.optional(),
+  /**
+   * Only email on this one of the business's addresses, as the Inbox's address menu picks it (a customer, 1 Dec 2026:
+   * "I've got a blake@ and an office@"). Texts and chats aren't on an address, so they step aside.
+   */
+  address: z.string().trim().toLowerCase().max(320).optional(),
 });
 export const InboxListOutput = z.object({
   items: z.array(ConversationSummary),
@@ -174,6 +179,11 @@ export const InboxSummaryOutput = z.object({
     spam: z.number().int(),
     own: z.boolean(),
   }),
+  /**
+   * The business's email addresses the Inbox can be narrowed to, the default first: the team's, and the viewer's own.
+   * Somebody else's own address isn't one: its mail is theirs alone.
+   */
+  addresses: z.array(z.string()),
 });
 
 export const canTextReason = z.enum([

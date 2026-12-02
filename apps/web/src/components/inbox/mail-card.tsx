@@ -4,8 +4,11 @@ import {
   emailSender,
   emailStatusLine,
   FAILED_STATUSES,
+  MAIL_BODY_WORDS,
   THREAD_WORDS,
+  writtenEmailHtml,
 } from '@hfos/core';
+import { useMemo } from 'react';
 import { CheckCheck, CircleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { ThreadItem } from '@/lib/api/types';
@@ -52,6 +55,14 @@ export function MailCard({
     .filter(Boolean)
     .join(' · ');
   const subject = item.subject || THREAD_WORDS.noSubject;
+  // An email a person or the AI teammate wrote shows as it was delivered: its words and its signature, in the same
+  // HTML the customer got (a customer, 1 Dec 2026: "How do I make sure that it looked right?"). One HandsFreeOS sent
+  // by itself (a confirmation, an invoice) wore the business's look, so it stays as its words.
+  const written = out && (!!item.sentBy || !!item.teammate);
+  const delivered = useMemo(
+    () => (written ? writtenEmailHtml(item.body ?? '', item.signature) : null),
+    [written, item.body, item.signature],
+  );
   return (
     <div
       data-testid={`message-${item.id}`}
@@ -95,7 +106,15 @@ export function MailCard({
             {time}
           </time>
         </header>
-        {!out && item.bodyHtml ? (
+        {delivered ? (
+          <MailBody
+            html={delivered}
+            media={item.media}
+            title={MAIL_BODY_WORDS.asDelivered(subject)}
+            imagesOn
+          />
+        ) : item.bodyHtml ? (
+          // A received email, or one sent from the person's Gmail or Outlook itself: the HTML it came with.
           <MailBody html={item.bodyHtml} media={item.media} title={`Email from ${sender}`} />
         ) : (
           <div
@@ -107,8 +126,9 @@ export function MailCard({
             {item.body}
           </div>
         )}
-        {/* The sender's own signature, as it went with this email (20261027038000). */}
-        {out && item.signature?.text ? (
+        {/* The sender's own signature, as it went with this email (20261027038000), when the email isn't drawn
+            as it was delivered (which carries it). */}
+        {out && !delivered && item.signature?.text ? (
           <div
             data-testid="sent-signature"
             className="whitespace-pre-wrap border-t border-dashed border-border pt-2 text-[12.5px] leading-[1.5] text-text-3 [overflow-wrap:anywhere]"

@@ -172682,7 +172682,7 @@
     "/v1/queries/inbox.list": {
       "post": {
         "operationId": "query_inbox_list",
-        "summary": "Conversations newest first: mine, unassigned or everyone’s, those waiting for a person (oldest first) or the AI teammate’s, or email in Other mail or Spam; open, snoozed or closed; texts or email; with search. The person’s own mail shows beside the team’s (in Mine, All, Other mail, Spam and Archived), or alone with mailbox mine.",
+        "summary": "Conversations newest first: mine, unassigned or everyone’s, those waiting for a person (oldest first) or the AI teammate’s, or email in Other mail or Spam; open, snoozed or closed; texts or email; only email on one of the business’s addresses; with search. The person’s own mail shows beside the team’s (in Mine, All, Other mail, Spam and Archived), or alone with mailbox mine.",
         "tags": [
           "queries"
         ],
@@ -172762,6 +172762,10 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "address": {
+                    "type": "string",
+                    "maxLength": 320
                   }
                 },
                 "required": [
@@ -173493,6 +173497,12 @@
                         "own"
                       ],
                       "additionalProperties": false
+                    },
+                    "addresses": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
@@ -173502,7 +173512,8 @@
                     "waitingThresholdMinutes",
                     "needsPerson",
                     "ai",
-                    "mail"
+                    "mail",
+                    "addresses"
                   ],
                   "additionalProperties": false
                 }
@@ -175577,6 +175588,12 @@
                                 "properties": {
                                   "text": {
                                     "type": "string"
+                                  },
+                                  "html": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -176476,6 +176493,12 @@
                               "properties": {
                                 "text": {
                                   "type": "string"
+                                },
+                                "html": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
                                 }
                               },
                               "required": [
