@@ -2108,7 +2108,10 @@ async function releaseEmail(
   if (!refusal) {
     const stopped = await activeSuppression(ctx.tx, workspaceId, conv.counterpart);
     if (stopped)
-      refusal = { errorCode: 'recipient_suppressed', errorMessage: suppressionMessage(stopped.reason) };
+      refusal = {
+        errorCode: 'recipient_suppressed',
+        errorMessage: suppressionMessage(stopped.reason),
+      };
   }
   if (!refusal)
     for (const address of m.ccAddresses)
@@ -2150,7 +2153,12 @@ async function releaseEmail(
     },
     after: sealed
       ? { mediaCount: m.media.length }
-      : { to: conv.counterpart, from: m.fromAddress, subject: m.subject, mediaCount: m.media.length },
+      : {
+          to: conv.counterpart,
+          from: m.fromAddress,
+          subject: m.subject,
+          mediaCount: m.media.length,
+        },
   });
   await ctx.tx
     .update(messages)

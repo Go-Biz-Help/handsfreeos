@@ -319,11 +319,22 @@ async function unsentMessages(db: Db, ctx: ToolContext, args: Args): Promise<Too
     result: {
       conversationId,
       with: withWhom(c),
-      waitingForQuietHours: held.map((m) => ({
-        messageId: m.id,
-        goesAt: at(m.scheduledFor, ctx.timezone),
-        text: clip(m.body, 300),
-      })),
+      waitingForQuietHours: held
+        .filter((m) => m.channel !== 'email')
+        .map((m) => ({
+          messageId: m.id,
+          goesAt: at(m.scheduledFor, ctx.timezone),
+          text: clip(m.body, 300),
+        })),
+      // Emails a person chose to send later (Send later): cancel_held_text cancels them too.
+      sendingLater: held
+        .filter((m) => m.channel === 'email')
+        .map((m) => ({
+          messageId: m.id,
+          goesAt: at(m.scheduledFor, ctx.timezone),
+          subject: m.subject,
+          text: clip(m.body, 300),
+        })),
       didNotGo: failed.map((m) => ({
         messageId: m.id,
         at: at(m.occurredAt, ctx.timezone),
@@ -334,7 +345,9 @@ async function unsentMessages(db: Db, ctx: ToolContext, args: Args): Promise<Too
       })),
       ...(held.length || failed.length
         ? {}
-        : { note: 'Nothing is waiting for quiet hours, and everything lately went out.' }),
+        : {
+            note: 'Nothing is waiting for quiet hours or its time to send, and everything lately went out.',
+          }),
     },
   };
 }
@@ -628,22 +641,25 @@ const manageConversation: SettingsConfirmTool = {
             'That message isn’t in this conversation.',
           );
         if (act === 'cancel_held_text') {
-          if (m.errorCode === 'cancelled') throw nothing('That text is cancelled already.');
+          // An email sent later waits the same way, and is cancelled the same way.
+          const what = m.channel === 'email' ? 'email' : 'text';
+          if (m.errorCode === 'cancelled') throw nothing(`That ${what} is cancelled already.`);
           if (didNotGo(m))
             throw nothing(
-              'That text isn’t waiting to go. It didn’t go, and goes only if sent again.',
+              `That ${what} isn’t waiting to go. It didn’t go, and goes only if sent again.`,
             );
           if (!m.scheduledFor)
             throw HfosError.rule(
               'not_scheduled',
               409,
-              'That text isn’t waiting any more: it already went, so it can’t be cancelled.',
+              `That ${what} isn’t waiting any more: it already went, so it can’t be cancelled.`,
             );
           return draft(
-            `Cancel the text to ${who}?`,
+            `Cancel the ${what} to ${who}?`,
             [
               { label: 'Was going at', value: at(m.scheduledFor, ctx.timezone) },
-              { label: 'Text', value: clip(m.body) },
+              ...(m.channel === 'email' ? [{ label: 'Subject', value: m.subject ?? '' }] : []),
+              { label: what === 'email' ? 'Email' : 'Text', value: clip(m.body) },
             ],
             'Don’t send it',
             [

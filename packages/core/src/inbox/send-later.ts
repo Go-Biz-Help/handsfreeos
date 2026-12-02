@@ -43,7 +43,8 @@ export function sendLaterChoices(timeZone: string, now = new Date()): SendLaterC
   // Monday morning, unless "morning" already is Monday's (written on a Sunday, or early on a Monday).
   const toMonday = (8 - p.weekday) % 7 || 7;
   const monday = early && p.weekday === 1 ? 0 : toMonday;
-  if (monday !== first) list.push({ key: 'monday', label: 'Monday morning', at: on(monday, MORNING) });
+  if (monday !== first)
+    list.push({ key: 'monday', label: 'Monday morning', at: on(monday, MORNING) });
   return list.map((c) => ({ ...c, when: zonedWhen(c.at, timeZone, now) }));
 }
 
@@ -65,7 +66,14 @@ export function pickedSendTime(
   const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
   const t = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
   if (!d || !t) return { ok: false, error: SEND_LATER_WORDS.pickBoth };
-  const at = zonedTime(Number(d[1]), Number(d[2]), Number(d[3]), Number(t[1]), Number(t[2]), timeZone);
+  const at = zonedTime(
+    Number(d[1]),
+    Number(d[2]),
+    Number(d[3]),
+    Number(t[1]),
+    Number(t[2]),
+    timeZone,
+  );
   if (at.getTime() < now.getTime() + SEND_LATER_MIN_MS)
     return { ok: false, error: SEND_LATER_WORDS.past };
   if (at.getTime() > now.getTime() + SEND_LATER_MAX_MS)
@@ -78,7 +86,10 @@ export function sendLaterStart(timeZone: string, now = new Date()): { date: stri
   const at = sendLaterChoices(timeZone, now)[0]!.at;
   const p = zonedParts(at, timeZone);
   const two = (n: number) => String(n).padStart(2, '0');
-  return { date: `${p.year}-${two(p.month)}-${two(p.day)}`, time: `${two(p.hour)}:${two(p.minute)}` };
+  return {
+    date: `${p.year}-${two(p.month)}-${two(p.day)}`,
+    time: `${two(p.hour)}:${two(p.minute)}`,
+  };
 }
 
 export const SEND_LATER_WORDS = {
@@ -102,7 +113,8 @@ export const SEND_LATER_WORDS = {
     at: string,
     timeZone: string,
     now = new Date(),
-  ): string => `${sentBy ? firstName(sentBy.fullName) : 'HandsFreeOS'} · Sends ${sendsWhen(at, timeZone, now)}`,
+  ): string =>
+    `${sentBy ? firstName(sentBy.fullName) : 'HandsFreeOS'} · Sends ${sendsWhen(at, timeZone, now)}`,
   cancel: 'Cancel send',
   /** Cancelled: it didn't go, and its words are back in the message box. */
   cancelled: (files: number) =>
