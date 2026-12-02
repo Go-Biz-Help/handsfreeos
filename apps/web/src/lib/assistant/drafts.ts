@@ -2,8 +2,8 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * A draft handed to a conversation's own composer: the Assistant's (Edit on a text or email card), or what was typed
- * in the tab that opened the conversation in a new window.
+ * A draft handed to a conversation's own composer: the Assistant's (Edit on a text or email card), what was typed
+ * in the tab that opened the conversation in a new window, or New message's fresh email.
  */
 export interface ComposerDraft {
   /** New with each hand-off, so the composer starts over with it. */
@@ -16,6 +16,11 @@ export interface ComposerDraft {
   readonly cc?: readonly string[];
   /** Reply or Reply all on one email in the thread: the answer goes in that email's thread. */
   readonly replyTo?: ComposerReplyTo;
+  /**
+   * New message opened a conversation they already have: a new email, under its own subject, not a reply to the ones
+   * above (the owner, 2 Dec 2026: "why is it a reply box? i didn't hit reply").
+   */
+  readonly fresh?: boolean;
   /** Once the person sends their version. */
   readonly onSent?: () => void;
 }

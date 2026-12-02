@@ -675,14 +675,21 @@ export function ConversationView({
       initialSubject={handedDraft?.subject}
       initialCc={handedDraft?.cc}
       initialReplyTo={handedDraft?.replyTo}
+      initialFresh={handedDraft?.fresh}
       onSent={(out) => {
-        if (!out.crossChannel && c.status !== 'open') toast.success(SENT_WORDS.reopened);
+        if (!out.crossChannel && !out.moved && c.status !== 'open')
+          toast.success(SENT_WORDS.reopened);
         if (handedDraft) {
           handedDraft.onSent?.();
           dropDraft(c.id);
         }
         t.refresh();
         after();
+        // From their own address: it went in their own conversation with the customer, which opens.
+        if (out.moved)
+          router.push(
+            `/app/w/${workspaceId}/inbox/${out.conversationId}${withFocus(listQuery, focus)}`,
+          );
       }}
     />
   );

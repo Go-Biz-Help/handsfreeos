@@ -7,6 +7,7 @@ import Inbox from '@/app/app/w/[workspaceId]/(tabs)/inbox';
 import { PEOPLE_SQL } from '@/calendar/queries';
 import { NewMessageSheet, REACH_SQL } from '@/components/inbox/new-message-sheet';
 import { BusinessProvider } from '@/components/shell/business-context';
+import { clearFresh, isFresh } from '@/inbox/fresh';
 import { startConversation } from '@/inbox/start';
 import { useComposeFrom } from '@/inbox/use-compose-from';
 import type { Me } from '@/lib/businesses';
@@ -181,8 +182,20 @@ describe('the New message sheet', () => {
   it('asks which address an email is from, their own among them (2026-12-02)', async () => {
     jest.mocked(useComposeFrom).mockReturnValue({
       choices: [
-        { id: 'a-office', label: 'office@lonestarhvac.com', mine: false },
-        { id: 'a-dale', label: 'dale@lonestarhvac.com (yours)', mine: true },
+        {
+          id: 'a-office',
+          address: 'office@lonestarhvac.com',
+          label: 'office@lonestarhvac.com',
+          mine: false,
+          moves: false,
+        },
+        {
+          id: 'a-dale',
+          address: 'dale@lonestarhvac.com',
+          label: 'dale@lonestarhvac.com (yours)',
+          mine: true,
+          moves: true,
+        },
       ],
       usual: 'a-office',
     });
@@ -208,13 +221,28 @@ describe('the New message sheet', () => {
       emailAddressId: 'a-dale',
       own: true,
     });
+    // The conversation opens on a new email, not a reply to any already there (the owner, 2 Dec 2026).
+    expect(isFresh('c-amy')).toBe(true);
+    clearFresh('c-amy');
   });
 
   it('opens the thread they’re on when From is left as it was, and a text never names one', async () => {
     jest.mocked(useComposeFrom).mockReturnValue({
       choices: [
-        { id: 'a-office', label: 'office@lonestarhvac.com', mine: false },
-        { id: 'a-dale', label: 'dale@lonestarhvac.com (yours)', mine: true },
+        {
+          id: 'a-office',
+          address: 'office@lonestarhvac.com',
+          label: 'office@lonestarhvac.com',
+          mine: false,
+          moves: false,
+        },
+        {
+          id: 'a-dale',
+          address: 'dale@lonestarhvac.com',
+          label: 'dale@lonestarhvac.com (yours)',
+          mine: true,
+          moves: true,
+        },
       ],
       usual: 'a-office',
     });

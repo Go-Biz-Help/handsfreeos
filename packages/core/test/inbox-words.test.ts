@@ -874,16 +874,41 @@ describe('New message', () => {
       composeFromChoices([
         { id: 'team', address: 'office@lonestarhvac.com', usable: true, mine: false },
         { id: 'new', address: 'sales@new-domain.com', usable: false, mine: false },
-        { id: 'own', address: 'chris@lonestarhvac.com', usable: true, mine: true },
+        { id: 'own', address: 'chris@lonestarhvac.com', usable: true, mine: true, moves: true },
         // An API from before it said whose is whose.
         { id: 'old', address: 'help@lonestarhvac.com', usable: true },
       ]),
     ).toEqual([
-      { id: 'team', label: 'office@lonestarhvac.com', mine: false },
-      { id: 'own', label: 'chris@lonestarhvac.com (yours)', mine: true },
-      { id: 'old', label: 'help@lonestarhvac.com', mine: false },
+      {
+        id: 'team',
+        address: 'office@lonestarhvac.com',
+        label: 'office@lonestarhvac.com',
+        mine: false,
+        moves: false,
+      },
+      {
+        id: 'own',
+        address: 'chris@lonestarhvac.com',
+        label: 'chris@lonestarhvac.com (yours)',
+        mine: true,
+        moves: true,
+      },
+      {
+        id: 'old',
+        address: 'help@lonestarhvac.com',
+        label: 'help@lonestarhvac.com',
+        mine: false,
+        moves: false,
+      },
     ]);
     expect(COMPOSE_WORDS.fromOwn).toContain('only you see');
+    // In a team conversation's box (2 Dec: "still can't send this email as chris@…"): it goes in their own.
+    expect(COMPOSE_WORDS.fromOwnMoves('Blake')).toBe(
+      'Your own address, so this goes in your own conversation with Blake. Only you see it and the replies.',
+    );
+    expect(COMPOSE_WORDS.sentFromOwn('Blake')).toBe(
+      'Sent from your own address. It’s in your own conversation with Blake.',
+    );
   });
 
   it('names the address to start from only when it was changed, or is their own', () => {

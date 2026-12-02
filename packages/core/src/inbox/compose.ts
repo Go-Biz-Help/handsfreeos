@@ -55,22 +55,30 @@ export interface ComposeFromAddress {
   readonly usable: boolean;
   /** The person's own (M19): "Only you" mail. Left out by an API from before it was told. */
   readonly mine?: boolean;
+  /** Their own, offered in a team thread: the email goes in their own conversation with the customer instead. */
+  readonly moves?: boolean;
 }
 
 /**
- * The addresses New message offers in From, as the server lists them (the default first), the ones that can't send
- * left out. Someone's own address (M19) is there too, which the conversation's own box can't offer in a team thread
- * (the owner, 2 Dec 2026: "why can't i send a new email as chris@…").
+ * The addresses an email can go from, as the server lists them (the default first), the ones that can't send left
+ * out: New message's From, and the phone's box. Someone's own address (M19) is there too (the owner, 2 Dec 2026: "why
+ * can't i send a new email as chris@…"); in a team thread it `moves` the email to their own conversation.
  */
-export function composeFromChoices(
-  addresses: readonly ComposeFromAddress[],
-): { readonly id: string; readonly label: string; readonly mine: boolean }[] {
+export function composeFromChoices(addresses: readonly ComposeFromAddress[]): {
+  readonly id: string;
+  readonly address: string;
+  readonly label: string;
+  readonly mine: boolean;
+  readonly moves: boolean;
+}[] {
   return addresses
     .filter((a) => a.usable)
     .map((a) => ({
       id: a.id,
+      address: a.address,
       label: a.mine ? `${a.address} (yours)` : a.address,
       mine: a.mine === true,
+      moves: a.moves === true,
     }));
 }
 
@@ -97,6 +105,15 @@ export const COMPOSE_WORDS = {
   from: 'From',
   /** Under From, when it's the person's own address (M19). */
   fromOwn: 'Your own address: only you see this email and the replies.',
+  /**
+   * In a team conversation's box, their own address picked (the owner, 2 Dec 2026: "still can't send this email as
+   * chris@…"): the email goes in their own conversation with the customer instead.
+   */
+  fromOwnMoves: (name: string) =>
+    `Your own address, so this goes in your own conversation with ${name.trim() || 'them'}. Only you see it and the replies.`,
+  /** Once it went from there. */
+  sentFromOwn: (name: string) =>
+    `Sent from your own address. It’s in your own conversation with ${name.trim() || 'them'}.`,
   channel: { sms: 'Text', email: 'Email' } as Record<ComposeChannel, string>,
   /** The phone's two buttons, once someone is picked. */
   textThem: 'Text',

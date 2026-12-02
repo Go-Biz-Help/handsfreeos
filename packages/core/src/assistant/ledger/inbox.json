@@ -5,15 +5,15 @@
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/inbox.tsx": "4484aba362b9",
     "apps/mobile/src/app/app/w/[workspaceId]/call/[callId].tsx": "1113c4963af3",
-    "apps/mobile/src/app/app/w/[workspaceId]/inbox/[conversationId].tsx": "151ad3728871",
+    "apps/mobile/src/app/app/w/[workspaceId]/inbox/[conversationId].tsx": "dd91d74bc0e9",
     "apps/mobile/src/components/inbox/address-picker.tsx": "c452056b4e08",
     "apps/mobile/src/components/inbox/call-sheet.tsx": "80613ce5fecf",
-    "apps/mobile/src/components/inbox/composer.tsx": "31a9b43eaa90",
+    "apps/mobile/src/components/inbox/composer.tsx": "9ef3e1f43ea6",
     "apps/mobile/src/components/inbox/conversation-parts.tsx": "3e7f3e35d4a4",
     "apps/mobile/src/components/inbox/conversation-row.tsx": "15142ba0c73a",
     "apps/mobile/src/components/inbox/folder-sheet.tsx": "e29fe12300a1",
     "apps/mobile/src/components/inbox/my-cell-card.tsx": "292ae0ecad2a",
-    "apps/mobile/src/components/inbox/new-message-sheet.tsx": "39ebf33013ab",
+    "apps/mobile/src/components/inbox/new-message-sheet.tsx": "e7533cb4de86",
     "apps/mobile/src/components/inbox/own-mail-draft.tsx": "35d7eda8bc1d",
     "apps/mobile/src/components/inbox/pending-reply.tsx": "aaf7f03fba24",
     "apps/mobile/src/components/inbox/send-later-sheet.tsx": "1e8519dcb0f7",
@@ -26,11 +26,11 @@
     "apps/mobile/src/inbox/fixers.ts": "1667a9ef260a",
     "apps/mobile/src/inbox/outbox.ts": "83e1d9a495b9",
     "apps/mobile/src/inbox/queries.ts": "a955e2b1a733",
-    "apps/mobile/src/inbox/send.ts": "fed464ec11e1",
+    "apps/mobile/src/inbox/send.ts": "30c28ed68223",
     "apps/mobile/src/inbox/storage.ts": "3283e09712d4",
     "apps/mobile/src/inbox/thread-entries.ts": "e3dc464a9723",
     "apps/mobile/src/inbox/use-conversation.ts": "c67133e71c09",
-    "apps/mobile/src/inbox/use-email.ts": "e6a732688797",
+    "apps/mobile/src/inbox/use-email.ts": "9755955affd9",
     "apps/mobile/src/inbox/use-inbox.ts": "b3cfd7ae8f30",
     "apps/mobile/src/inbox/use-own-mail-draft.ts": "bc06fa6c1ab1",
     "apps/mobile/src/inbox/use-sender.ts": "201fd753bcd9",
@@ -62,11 +62,11 @@
     "apps/web/src/components/inbox/ai-handling.tsx": "7305bcd1226c",
     "apps/web/src/components/inbox/attachment-chip.tsx": "ebcdf73e5026",
     "apps/web/src/components/inbox/bits.tsx": "1a1a9f417558",
-    "apps/web/src/components/inbox/composer.tsx": "34911ea24ef8",
+    "apps/web/src/components/inbox/composer.tsx": "d0a43b9f2157",
     "apps/web/src/components/inbox/contact-fields.tsx": "7d30c27cd9bb",
     "apps/web/src/components/inbox/context-panel.tsx": "eb2bcff29f71",
     "apps/web/src/components/inbox/conversation-row.tsx": "30fb8efdc301",
-    "apps/web/src/components/inbox/conversation-view.tsx": "4f8b4a053504",
+    "apps/web/src/components/inbox/conversation-view.tsx": "172c5559d98c",
     "apps/web/src/components/inbox/conversations-card.tsx": "f83a51270af2",
     "apps/web/src/components/inbox/draft-card.tsx": "7ec45d4ba7f9",
     "apps/web/src/components/inbox/hooks.ts": "f99eea96880e",
@@ -78,7 +78,7 @@
     "apps/web/src/components/inbox/media-viewer.tsx": "eea9b3e6a2d4",
     "apps/web/src/components/inbox/message-log.tsx": "b3be0ee557ca",
     "apps/web/src/components/inbox/message-sheet.tsx": "f9e856bbbf1c",
-    "apps/web/src/components/inbox/new-message-dialog.tsx": "647454687caa",
+    "apps/web/src/components/inbox/new-message-dialog.tsx": "414dfb22318d",
     "apps/web/src/components/inbox/rich-editor.tsx": "c594a4e0ed14",
     "apps/web/src/components/inbox/rich-message.tsx": "2197f796284c",
     "apps/web/src/components/inbox/show-menu.tsx": "8bdb6b01f134",
@@ -157,6 +157,13 @@
       "file": "apps/web/src/components/inbox/new-message-dialog.tsx:168",
       "covered": "yes",
       "by": "email_compose_options (personId) lists the addresses; do_conversation_open emailAddressId"
+    },
+    {
+      "path": "Inbox → New message → Open conversation, on a conversation they already have: the box starts a new email, not a reply",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:110",
+      "covered": "yes",
+      "by": "send_email fresh true"
     },
     {
       "path": "Inbox → Whose: Mine / Unassigned / All",
@@ -332,6 +339,13 @@
       "file": "apps/mobile/src/components/inbox/new-message-sheet.tsx:178",
       "covered": "yes",
       "by": "email_compose_options (personId) lists the addresses; do_conversation_open emailAddressId"
+    },
+    {
+      "path": "Phone Inbox → New message → Email, on a conversation they already have: the box starts a new email, not a reply",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/new-message-sheet.tsx:137",
+      "covered": "yes",
+      "by": "send_email fresh true"
     },
     {
       "path": "Phone Inbox → New message → Choose someone else",
@@ -1321,6 +1335,20 @@
       "by": "send_email from"
     },
     {
+      "path": "Composer → email From picker → your own address in a team conversation (it goes in your own conversation with them, which opens; the line under From says so)",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/composer.tsx:1342",
+      "covered": "yes",
+      "by": "send_email from your own address: it goes in your own conversation with them"
+    },
+    {
+      "path": "Composer → New email, not a reply to the ones above (after New message) → Make it a reply instead",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/composer.tsx:1100",
+      "covered": "yes",
+      "by": "send_email fresh true sends a new email; left out, it answers the latest"
+    },
+    {
       "path": "Composer → To",
       "kind": "do",
       "file": "apps/web/src/components/inbox/composer.tsx:1130",
@@ -2166,6 +2194,20 @@
       "file": "apps/mobile/src/components/inbox/composer.tsx:370",
       "covered": "yes",
       "by": "send_email signature"
+    },
+    {
+      "path": "Phone → Composer → From (press it, with signal): the addresses an email can go from, your own among them (in a team conversation it goes in your own conversation with them)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/composer.tsx:346",
+      "covered": "yes",
+      "by": "send_email from"
+    },
+    {
+      "path": "Phone → Composer → New email, not a reply to the ones above (after New message) → Make it a reply instead",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/composer.tsx:366",
+      "covered": "yes",
+      "by": "send_email fresh true sends a new email; left out, it answers the latest"
     },
     {
       "path": "Inbox → Select → Shift-click a run; Mark read, Mark unread, Close or Delete the ones picked",

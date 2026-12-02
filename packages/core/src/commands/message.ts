@@ -48,6 +48,7 @@ import {
   emailDedupeKey,
   emailPreview,
   newMessageIdHeader,
+  answeringLine,
   pickFromAddress,
   replySubject,
   resolveEmailConversation,
@@ -873,7 +874,10 @@ async function sendEmail(ctx: CommandContext, input: z.infer<typeof MessageSendI
           `${wanted.domain} isn’t verified yet, so ${wanted.address} can’t send. Finish verifying it in Settings → Email, or send from another address.`,
         );
     }
-    const a = pickFromAddress(list, [input.emailAddressId, conv.emailAddressId]);
+    const a = pickFromAddress(list, [
+      input.emailAddressId,
+      answeringLine(list, conv.emailAddressId),
+    ]);
     if (!a)
       throw HfosError.rule(
         'no_email_address',
@@ -901,8 +905,12 @@ async function sendEmail(ctx: CommandContext, input: z.infer<typeof MessageSendI
     };
   }
 
-  // Reply or Reply all on one email in the thread goes in that email's thread in the customer's mail.
-  const thread = await threadHeaders(ctx.tx, conv.id, { replyTo: input.inReplyToMessageId });
+  // Reply or Reply all on one email in the thread goes in that email's thread in the customer's mail. A new email
+  // (New message) starts its own there, under its own subject.
+  const thread =
+    input.fresh && !input.inReplyToMessageId
+      ? { inReplyTo: null, references: [], subject: null }
+      : await threadHeaders(ctx.tx, conv.id, { replyTo: input.inReplyToMessageId });
   // With no subject written and none on the thread (a customer who wrote without one), it goes out under the
   // business's name, as the web's and the phone's composers already send it. Refused instead, the AI teammate
   // couldn't answer a customer who left the subject blank: its reply never names one.
@@ -2137,8 +2145,11 @@ async function releaseEmail(
     });
     return { messageId: m.id, outcome: 'refused', retryAt: null };
   }
-  // The latest email as of now: one that came in while this waited is the one it answers.
-  const thread = await threadHeaders(ctx.tx, conv.id);
+  // The latest email as of now: one that came in while this waited is the one it answers. One that wasn't a reply
+  // when it was written (a new email from New message, under its own subject) stays a new email.
+  const thread = m.inReplyToHeader
+    ? await threadHeaders(ctx.tx, conv.id)
+    : { inReplyTo: null, references: [] };
   const eventId = await ctx.emit({
     type: sealed ? 'email.private_queued' : 'message.queued',
     entityType: 'message',

@@ -144,6 +144,23 @@ export function pickFromAddress(
   return list.find((a) => a.isDefault && a.usable) ?? list.find((a) => a.shared) ?? null;
 }
 
+/**
+ * The address an answer in a thread goes from unless someone picks one: the thread's own, except the free address on
+ * the shared subdomain every business starts with, once the business has made an address on its own domain the one
+ * customers hear from (the owner, 2 Dec 2026: the default shouldn't be the bare system address when a real verified
+ * address exists). The customer's reply still comes back to the same conversation: its In-Reply-To, or the Reply-To's
+ * token, names it.
+ */
+export function answeringLine(
+  list: readonly SendingAddress[],
+  threadAddressId: string | null | undefined,
+): string | null {
+  const line = threadAddressId ? list.find((a) => a.id === threadAddressId) : undefined;
+  if (!line?.shared) return threadAddressId ?? null;
+  const main = list.find((a) => a.isDefault && a.usable && !a.shared && !a.ownerUserId);
+  return main?.id ?? line.id;
+}
+
 /** Active mailboxes a person may send through: shared ones and their own. */
 export async function sendableMailboxes(tx: Tx, workspaceId: string, userId: string | null) {
   return tx
@@ -226,7 +243,8 @@ export function emailPreview(
 
 /**
  * The conversation an email goes to: the one named, the customer's, or the address's. Sent from the sender's own
- * address (M19), a new email starts or continues their own private thread with that address, never a team one.
+ * address (M19), it starts or continues their own private thread with that address, never a team one, even when a
+ * team thread was named.
  */
 export async function resolveEmailConversation(
   ctx: CommandContext,
@@ -238,17 +256,19 @@ export async function resolveEmailConversation(
   own: SendingAddress | null = null,
 ): Promise<{ conversation: Conversation; created: boolean }> {
   const workspaceId = ctx.scope.workspaceId!;
+  const ownThread = (counterpart: string) =>
+    findOrCreateConversation(ctx, {
+      channel: 'email',
+      counterpart,
+      personId: null,
+      phoneNumberId: null,
+      emailAddressId: own!.id,
+      privateTo: own!.ownerUserId,
+    });
   if (own?.ownerUserId && !input.conversationId) {
     let counterpart = input.toEmail?.toLowerCase() ?? null;
     if (input.personId) counterpart = (await personEmail(ctx, input.personId)).toLowerCase();
-    return findOrCreateConversation(ctx, {
-      channel: 'email',
-      counterpart: counterpart!,
-      personId: null,
-      phoneNumberId: null,
-      emailAddressId: own.id,
-      privateTo: own.ownerUserId,
-    });
+    return ownThread(counterpart!);
   }
   if (input.conversationId) {
     const c = await loadConversation(ctx, input.conversationId);
@@ -258,6 +278,9 @@ export async function resolveEmailConversation(
         400,
         'This conversation is texts. Open the customer’s email to send an email.',
       );
+    // Their own address picked in a team thread: the email goes in their own conversation with the customer, which
+    // only they see, never into the team's (the owner, 2 Dec 2026: "still can't send this email as chris@…").
+    if (own?.ownerUserId && c.privateTo === null) return ownThread(c.counterpart);
     return { conversation: c, created: false };
   }
   // Which of the business's addresses this belongs to when the caller named no thread (0089): the one this

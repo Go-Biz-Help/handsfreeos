@@ -243,3 +243,37 @@ describe('Reply on one email', () => {
     );
   });
 });
+
+describe('A new email from New message', () => {
+  it('starts its own thread in their mail, under its own subject, now or sent later (the owner, 2 Dec 2026)', async () => {
+    const before = await email({ subject: 'Your quote' });
+    const fresh = await email({ subject: 'Email change requests', fresh: true });
+    expect(fresh.conversationId).toBe(before.conversationId);
+    expect(await messageRow(fresh.messageId)).toMatchObject({
+      subject: 'Email change requests',
+      inReplyToHeader: null,
+      referencesHeaders: [],
+    });
+    // Left out, the next one answers the latest, as before.
+    const reply = await email({ subject: 'Re: Email change requests' });
+    expect((await messageRow(reply.messageId)).inReplyToHeader).toBe(
+      (await messageRow(fresh.messageId)).messageIdHeader,
+    );
+    // Reply on one email wins over it.
+    const answer = await email({ fresh: true, inReplyToMessageId: before.messageId });
+    expect((await messageRow(answer.messageId)).inReplyToHeader).toBe(
+      (await messageRow(before.messageId)).messageIdHeader,
+    );
+    // Sent later, it's still a new email when it goes, though the thread has emails by then.
+    const later = await email({ sendAt: inAnHour(), subject: 'Holiday hours', fresh: true });
+    await admin()
+      .update(messages)
+      .set({ occurredAt: new Date(Date.now() - 1000) })
+      .where(eq(messages.id, later.messageId));
+    expect(await release(later.messageId)).toMatchObject({ outcome: 'sent' });
+    expect(await messageRow(later.messageId)).toMatchObject({
+      subject: 'Holiday hours',
+      inReplyToHeader: null,
+    });
+  });
+});

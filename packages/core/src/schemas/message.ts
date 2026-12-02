@@ -86,6 +86,12 @@ export const MessageSendInput = z
      */
     inReplyToMessageId: uuid.optional(),
     /**
+     * Email: a new email, not a reply (New message; the owner, 2 Dec 2026: "why is it a reply box? i didn't hit
+     * reply"). It goes under its own subject and starts its own thread in the customer's mail, though it's kept in
+     * the same conversation here. Reply on one email (`inReplyToMessageId`) wins over it.
+     */
+    fresh: z.boolean().optional(),
+    /**
      * Email: send it later, at this moment (a customer, 1 Dec 2026: "a delay where you tell it what time to send the
      * email"). It waits in the conversation, shown with when it goes and cancellable, and HandsFreeOS sends it then.
      * A moment a minute away or less sends it now. A person only, up to a year ahead.
@@ -574,8 +580,16 @@ export const EmailComposeOptionsOutput = z.object({
       displayName: z.string(),
       isDefault: z.boolean(),
       usable: z.boolean(),
-      /** The person's own address (M19): email from it stays in their own mailbox. */
+      /**
+       * The person's own address (M19): email from it stays in their own mailbox. Picked in a team thread, the email
+       * goes in their own conversation with the customer instead (`moves`).
+       */
       mine: z.boolean().optional(),
+      /**
+       * Sent from here, the email goes in the person's own conversation with this customer, not this one: their own
+       * address, offered in a team thread (the owner, 2 Dec 2026: "still can't send this email as chris@…").
+       */
+      moves: z.boolean().optional(),
       /** The signature an email from it goes with: a team address's own, or the person's on their own. */
       signature: SenderSignatureOut,
     }),

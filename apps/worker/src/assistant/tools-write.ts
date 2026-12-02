@@ -1054,6 +1054,7 @@ const sendEmail: ConfirmTool = {
         ...(str(args['inReplyToMessageId'])
           ? { inReplyToMessageId: str(args['inReplyToMessageId']) }
           : {}),
+        ...(args['fresh'] === true ? { fresh: true } : {}),
         clientId: clientId(extra.toolCallId),
       },
     );
