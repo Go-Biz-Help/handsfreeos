@@ -122,14 +122,19 @@ async function design(
   return designId;
 }
 
-/** Every time a design said it gained a free photo, oldest first. */
+/**
+ * Every time a design said it gained a free photo, oldest first. Only what the design said: the kernel adds which
+ * add-on said it.
+ */
 const photosTold = (designId: string) =>
   rows<{ payload: { designId: string; photoId: string; url: string } }>(
     admin(),
     sql`select payload from app.events
         where workspace_id = ${t.wsId} and event_type = 'design.photo.used' and entity_id = ${designId}
         order by created_at, id`,
-  ).then((list) => list.map((e) => e.payload));
+  ).then((list) =>
+    list.map(({ payload: { designId: id, photoId, url } }) => ({ designId: id, photoId, url })),
+  );
 
 /** A photo as a search answers it, and as a design keeps it. */
 const found = (id: string) => ({
