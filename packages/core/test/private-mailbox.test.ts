@@ -301,23 +301,33 @@ describe('sending from someone’s own address', () => {
       'rule_violation',
       'email_address_private',
     );
+    // Picked in a team thread, it goes in their own thread with the customer, never the team's (the owner, 2 Dec
+    // 2026: "still can't send this email as chris@…"). Nobody else can pick it there either.
     const teamThread = (await receive(bob, team.id)).conversationId!;
-    await expectHfos(
-      () =>
-        run(
-          messageSend,
-          {
-            workspaceId: wsId,
-            channel: 'email',
-            conversationId: teamThread,
-            emailAddressId: chrisAddress,
-            body: 'From me',
-          },
-          chris,
-        ),
-      'rule_violation',
-      'email_address_private_thread',
+    const fromTeamThread = (u: TestUser) =>
+      run(
+        messageSend,
+        {
+          workspaceId: wsId,
+          channel: 'email',
+          conversationId: teamThread,
+          emailAddressId: chrisAddress,
+          body: 'From me',
+        },
+        u,
+      );
+    const moved = await fromTeamThread(chris);
+    expect(moved.conversationId).toBe(sent.conversationId);
+    expect((await eventsOf(moved.messageId)).map((e) => e.event_type)).toEqual([
+      'email.private_queued',
+    ]);
+    const [inTeam] = await rows<{ n: number }>(
+      admin$(),
+      sql`select count(*)::int as n from app.messages
+          where conversation_id = ${teamThread} and direction = 'outbound'`,
     );
+    expect(inTeam!.n).toBe(0);
+    await expectHfos(() => fromTeamThread(member), 'rule_violation', 'email_address_private');
     await expectHfos(
       () =>
         run(
@@ -362,8 +372,20 @@ describe('sending from someone’s own address', () => {
     expect(await offered(chris, { personId: bobId })).toContain(chrisAddress);
     const mine = await receive(`pen-${token()}@example.com`, chrisAddress);
     expect(await offered(chris, { conversationId: mine.conversationId })).toEqual([chrisAddress]);
+    // In a team thread too, marked as taking the email to their own (2026-12-02); it starts from the team's.
     const teamThread = (await receive(bob, team.id)).conversationId!;
-    expect(await offered(chris, { conversationId: teamThread })).not.toContain(chrisAddress);
+    const there = await ask(
+      emailComposeOptions,
+      { workspaceId: wsId, conversationId: teamThread },
+      chris,
+    );
+    expect(there.addresses.find((a) => a.id === chrisAddress)).toMatchObject({
+      mine: true,
+      moves: true,
+    });
+    expect(there.addresses.find((a) => a.id === team.id)).not.toHaveProperty('moves');
+    expect(there.fromAddressId).toBe(team.id);
+    expect(await offered(member, { conversationId: teamThread })).not.toContain(chrisAddress);
   });
   it('starts from New message as their own mail with the customer, not the team’s thread (2026-12-02)', async () => {
     const carl = `carl-${token()}@example.com`;
@@ -658,5 +680,60 @@ describe('when someone leaves', () => {
     expect(shared.threads).toBeGreaterThan(0);
     expect((await thread(before.conversationId!)).private_to).toBeNull();
     await expectHfos(() => reassign(owner, 'remove'), 'rule_violation', 'email_address_not_owned');
+  });
+});
+
+describe('the address an answer goes from', () => {
+  it('is the business’s own-domain default once there is one, not the free starter address (2026-12-02)', async () => {
+    const dee = `dee-${token()}@example.com`;
+    const conv = (await receive(dee, team.id, { subject: 'Gutters' })).conversationId!;
+    const usual = async () =>
+      (await ask(emailComposeOptions, { workspaceId: wsId, conversationId: conv }, owner))
+        .fromAddressId;
+    expect(await usual()).toBe(team.id);
+    const office = (
+      await run(
+        emailAddressCreate,
+        {
+          workspaceId: wsId,
+          emailDomainId: domainId,
+          localPart: `o${token()}`,
+          displayName: 'Own Mailbox HVAC',
+        },
+        owner,
+      )
+    ).emailAddressId;
+    await run(
+      emailAddressUpdate,
+      { workspaceId: wsId, emailAddressId: office, isDefault: true },
+      owner,
+    );
+    expect(await usual()).toBe(office);
+    const send = (over: Record<string, unknown>) =>
+      run(
+        messageSend,
+        { workspaceId: wsId, channel: 'email', conversationId: conv, ...over },
+        owner,
+      );
+    const fromOf = async (messageId: string) =>
+      (
+        await rows<{ id: string | null }>(
+          admin$(),
+          sql`select email_address_id as id from app.messages where id = ${messageId}`,
+        )
+      )[0]!.id;
+    const sent = await send({ body: 'We can come Monday.' });
+    expect(sent.conversationId).toBe(conv);
+    expect(await fromOf(sent.messageId)).toBe(office);
+    // Their answer to it comes back to the same conversation.
+    const back = await receive(dee, office, {
+      subject: 'Re: Gutters',
+      inReplyTo: await headerOf(sent.messageId),
+    });
+    expect(back.conversationId).toBe(conv);
+    // Picked, the starter address still sends.
+    expect(
+      await fromOf((await send({ body: 'Or Tuesday.', emailAddressId: team.id })).messageId),
+    ).toBe(team.id);
   });
 });

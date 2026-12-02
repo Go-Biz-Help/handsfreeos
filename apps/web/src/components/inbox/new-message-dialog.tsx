@@ -16,15 +16,16 @@ import { FieldError, Label } from '@/components/ui/field';
 import { Select } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
+import { handDraft } from '@/lib/assistant/drafts';
 
 /**
  * New message: pick anyone (or add them on the spot), then a text or an email. It opens their conversation on that
  * channel, starting it when they have none, so someone who has never written can be written to (the owner,
  * 2026-11-22). The phone app's sheet says the same words (core's `inbox/compose.ts`).
  *
- * An email asks which address it's from when there's more than one, the person's own among them (M19): the
- * conversation's box offers only the team's in a team thread, so their own address opens their own mail with this
- * customer instead (the owner, 2026-12-02).
+ * An email asks which address it's from when there's more than one, the person's own among them (M19): their own
+ * address opens their own mail with this customer (the owner, 2026-12-02). A conversation they already have opens
+ * with a new email in the box, under its own subject, not a reply to the ones above it.
  */
 export function NewMessageDialog({
   workspaceId,
@@ -103,6 +104,10 @@ export function NewMessageDialog({
           },
         }),
       );
+      // A conversation they already have: the box starts a new email, not a reply to the ones above it (the owner,
+      // 2 Dec 2026: "why is it a reply box? i didn't hit reply").
+      if (channel === 'email' && !out.created)
+        handDraft(out.conversationId, { text: '', mode: 'email', fresh: true });
       close(false);
       onOpened(out.conversationId);
     } catch (e) {

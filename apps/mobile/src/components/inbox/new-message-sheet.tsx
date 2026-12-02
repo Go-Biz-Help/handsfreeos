@@ -27,6 +27,7 @@ import { Label } from '@/components/ui/label';
 import { Sheet } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { startConversation } from '@/inbox/start';
+import { startFresh } from '@/inbox/fresh';
 import { useComposeFrom } from '@/inbox/use-compose-from';
 import { cn } from '@/lib/utils';
 
@@ -89,7 +90,11 @@ export function NewMessageSheet({
     phoneE164: reach[0]?.phone_e164 ?? null,
     email: reach[0]?.email ?? null,
   });
-  const composeFrom = useComposeFrom(business.id, chosen?.id ?? null, open && !!to.email);
+  const composeFrom = useComposeFrom(
+    business.id,
+    chosen ? { personId: chosen.id } : null,
+    open && !!to.email,
+  );
   const fromChoices = composeFrom?.choices ?? [];
   const usual = composeFrom?.usual ?? null;
   const from =
@@ -128,6 +133,8 @@ export function NewMessageSheet({
         ...(emailAddressId ? { emailAddressId, own: !!from?.mine } : {}),
       });
       if (!started.ok) return setProblem(started.message);
+      // An email opens on a new one, not a reply to any already there (the owner, 2 Dec 2026).
+      if (channel === 'email') startFresh(started.conversationId);
       opening.current = started.conversationId;
       onClose();
     } catch (error) {

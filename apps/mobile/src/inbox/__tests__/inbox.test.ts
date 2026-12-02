@@ -594,6 +594,22 @@ describe('email’s folders and someone’s own mail (M19)', () => {
     expect(await from('not-here')).toMatchObject([{ id: 'office', own: 0 }]);
   });
 
+  it('answers a thread on the free starter address from the business’s own-domain default, once there is one', async () => {
+    await address('handsfree', null);
+    await thread('old', { address: 'handsfree' });
+    const from = async () =>
+      (await mockCopy.getAll<{ id: string }>(FROM_ADDRESS_SQL, ['old', WS]))[0]?.id;
+    // Only the starter address: it answers from it, as before.
+    expect(await from()).toBe('handsfree');
+    // The owner, 2 Dec 2026: the default shouldn't be the bare system address when a real verified one exists.
+    await mockCopy.execute(
+      `INSERT INTO email_addresses (id, workspace_id, email_domain_id, address, is_default, owner_user_id, created_at)
+       VALUES ('chris', ?, 'dom-1', 'chris@lonestarhvac.com', 1, NULL, '2026-09-02T12:00:00.000Z')`,
+      [WS],
+    );
+    expect(await from()).toBe('chris');
+  });
+
   it('moves a thread online, shows it moved at once, and says so', async () => {
     const show = jest.spyOn(toast, 'show').mockImplementation(() => 1);
     const error = jest.spyOn(toast, 'error').mockImplementation(() => 1);

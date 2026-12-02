@@ -859,6 +859,56 @@ describe('the composer', () => {
     expect(props.onMode).toHaveBeenCalledWith('email');
   });
 
+  it('lets an email go from another address, their own among them, and starts a new email (2 Dec 2026)', async () => {
+    const onPickFrom = jest.fn();
+    const onStop = jest.fn();
+    const choices = [
+      { id: 'a-office', label: 'office@lonestarhvac.com' },
+      { id: 'a-dale', label: 'dale@lonestarhvac.com (yours)' },
+    ];
+    const view = await render(
+      <Composer
+        {...props}
+        mode="email"
+        fromEmail="office@lonestarhvac.com"
+        fromChoices={choices}
+        fromPicked="a-office"
+        onPickFrom={onPickFrom}
+        fresh={{ onStop }}
+      />,
+    );
+    expect(screen.getByTestId('composer-from')).toHaveTextContent('From office@lonestarhvac.com');
+    // New message opened a conversation Mike already has: a new email, with the way back to a reply.
+    expect(screen.getByTestId('composer-fresh')).toHaveTextContent(
+      /^New email, not a reply to the ones above/,
+    );
+    await fireEvent.press(screen.getByTestId('composer-fresh-stop'));
+    expect(onStop).toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('composer-from-pick'));
+    expect(screen.getByTestId('composer-from-a-office')).toBeChecked();
+    await fireEvent.press(screen.getByTestId('composer-from-a-dale'));
+    expect(onPickFrom).toHaveBeenCalledWith('a-dale');
+    await view.rerender(
+      <Composer
+        {...props}
+        mode="email"
+        fromEmail="dale@lonestarhvac.com"
+        fromEmailOwn
+        fromChoices={choices}
+        fromPicked="a-dale"
+        onPickFrom={onPickFrom}
+        fromMoves="Your own address, so this goes in your own conversation with Mike. Only you see it and the replies."
+      />,
+    );
+    expect(screen.getByTestId('composer-from-moves')).toHaveTextContent(
+      /goes in your own conversation with Mike/,
+    );
+    expect(screen.queryByTestId('composer-fresh')).toBeNull();
+    // One address only, or a text: nothing to pick.
+    await view.rerender(<Composer {...props} fromChoices={choices} onPickFrom={onPickFrom} />);
+    expect(screen.queryByTestId('composer-from-pick')).toBeNull();
+  });
+
   it('shows photos going to Mike’s files, and a note that turns the box off', async () => {
     const photo = { fileId: 'f1', localName: 'p.jpg', sizeBytes: 1, width: 1, height: 1 };
     const view = await render(<Composer {...props} photos={[photo]} body="Here it is" />);

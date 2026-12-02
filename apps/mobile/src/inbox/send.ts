@@ -60,6 +60,8 @@ export interface Reply {
   readonly inReplyToMessageId?: string | null;
   /** Email: who Reply all copies in. */
   readonly cc?: readonly string[];
+  /** Email: a new one, not a reply (New message, the owner, 2 Dec 2026): its own thread in their mail. */
+  readonly fresh?: boolean;
   /** A text's buttons, card or carousel (RCS, 0103): core's `checkRich` value, as message.send takes it. */
   readonly rich?: RichInput | null;
   /**
@@ -111,6 +113,7 @@ export async function sendReply(reply: Reply): Promise<{ id: string; clientId: s
         ? { inReplyToMessageId: reply.inReplyToMessageId }
         : {}),
       ...(reply.channel === 'email' && reply.cc?.length ? { cc: [...reply.cc] } : {}),
+      ...(reply.channel === 'email' && reply.fresh ? { fresh: true } : {}),
       attachmentFileIds: reply.photos.map((p) => p.fileId),
       ...(reply.channel === 'sms' && reply.rich ? { rich: reply.rich } : {}),
       clientId,

@@ -51,4 +51,10 @@ export const REPLY_WORDS = {
   replyingTo: (all: boolean, subject: string | null) =>
     `${all ? 'Replying to all on' : 'Replying to'} “${subject?.trim() || '(no subject)'}”`,
   stopReplying: 'Stop replying to this email',
+  /**
+   * Above the box after New message opened a conversation they already have (the owner, 2 Dec 2026: "why is it a
+   * reply box? i didn't hit reply"): it goes as a new email, under its own subject.
+   */
+  fresh: 'New email, not a reply to the ones above',
+  makeReply: 'Make it a reply instead',
 } as const;

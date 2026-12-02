@@ -242,6 +242,14 @@ database before its step reaches `main`.
   the team's only (`latestConversation`), so HandsFreeOS never writes into someone's own mail.
 - The AI teammate can't pick a person's own address. The composer offers only the team's addresses
   and the person's own, and in a thread, only the ones that may answer there.
+  - **Changed 2026-12-02** (Chris: "still can't send this email as chris@…"): a team thread's box
+    offers the person's own address too, marked as moving the email. Sent from it, the email goes in
+    their own private thread with that customer (found or started, as `conversation.open` with their
+    address does), never into the team's thread. Their own thread still answers only from its own
+    address.
+  - A thread on the free starter address answers from the business's own-domain default once there
+    is one (`answeringLine`); a picked address still wins. The customer's reply comes back to the
+    same thread by its In-Reply-To or Reply-To token.
 - Sender rules can't be saved from someone's own mailbox, because they are the team's.
 - Removing a departed person's address deletes its mail at once, and a job removes the files. This
   replaces the 30 days first planned, since nothing could bring the mail back meanwhile.
@@ -278,7 +286,8 @@ Settings → Email and the Inbox on the web, the phone's boxes, push for someone
   - **Where senders' mail goes** lists the sender rules, each with Remove.
   - **Mail from people not in Contacts** shows only while old rows remain.
 - **The composer** labels someone's own address "(yours)". The phone's From address never picks
-  an address someone owns for a team thread.
+  an address someone owns for a team thread on its own; since 2026-12-02 its owner can pick it in
+  From (with signal), and the email goes in their own thread.
 - **Admin.** A business's page in `/admin` sets "HandsFreeOS's own business" (staff with
   `platform.own_business.manage`).
 - **Push.** New mail in someone's own Inbox buzzes their phones alone (`onOwnMailPush`, on

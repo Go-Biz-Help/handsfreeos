@@ -3,6 +3,7 @@ import { AddonSlot } from '@/components/addons/slot';
 import {
   CHAT_BLOCKED_NOTE,
   checkRich,
+  COMPOSE_WORDS,
   COMPOSER_WORDS,
   REPLY_WORDS,
   replyAllCopies,
@@ -174,6 +175,8 @@ interface FromChoice {
   readonly address: string;
   readonly emailAddressId?: string;
   readonly mailboxConnectionId?: string;
+  /** Their own address in a team thread: the email goes in their own conversation with the customer instead. */
+  readonly moves?: boolean;
   /** The signature an email from it goes with: a team address's own, or theirs (undefined: an API from before). */
   readonly signature?: {
     readonly text: string;
@@ -315,6 +318,7 @@ export function Composer({
   initialMode,
   initialCc,
   initialReplyTo,
+  initialFresh = false,
   draftScope = null,
 }: {
   target: ComposerTarget;
@@ -330,8 +334,16 @@ export function Composer({
   onPending?: (p: Omit<PendingText, 'messageId' | 'error'>) => void;
   onSettled?: (clientId: string, result: { messageId?: string }) => void;
   onDropPending?: (clientId: string) => void;
-  /** `crossChannel`: it went to the customer's other thread (an email from a text thread, or back). */
-  onSent?: (out: { messageId: string; conversationId: string; crossChannel: boolean }) => void;
+  /**
+   * `crossChannel`: it went to the customer's other thread (an email from a text thread, or back). `moved`: an email
+   * from their own address, which went in their own conversation with the customer (`conversationId`).
+   */
+  onSent?: (out: {
+    messageId: string;
+    conversationId: string;
+    crossChannel: boolean;
+    moved?: boolean;
+  }) => void;
   /** Opens the customer's edit dialog (the bounced-email note offers it). */
   onEditPerson?: () => void;
   /** A draft to start from (the Assistant's Edit, or what was typed before opening a new window). */
@@ -346,6 +358,11 @@ export function Composer({
    * Reply all copies in the others who were on it (`people`), less the business's own addresses.
    */
   initialReplyTo?: ComposerReplyTo;
+  /**
+   * New message opened a conversation they already have (the owner, 2 Dec 2026: "why is it a reply box? i didn't hit
+   * reply"): the email starts as a new one, under its own subject and not threaded under the ones above.
+   */
+  initialFresh?: boolean;
   /**
    * Where what's typed is kept on this device until it's sent (`composerDraftKey`): coming back to the conversation
    * finds the reply as it was left. Left out, nothing is kept.
@@ -366,6 +383,7 @@ export function Composer({
   const [optsNonce, setOptsNonce] = useState(0);
   const [subject, setSubject] = useState<string | null>(initialSubject ?? null);
   const [replyTo, setReplyTo] = useState<ComposerReplyTo | null>(initialReplyTo ?? null);
+  const [fresh, setFresh] = useState(initialFresh && !initialReplyTo);
   const [cc, setCc] = useState(() => startingCc(initialReplyTo, initialCc).join(', '));
   const [ccOpen, setCcOpen] = useState(() => startingCc(initialReplyTo, initialCc).length > 0);
   const [fromKey, setFromKey] = useState<string | null>(null);
@@ -546,6 +564,7 @@ export function Composer({
             label: emailFromLabel(a.address, a.mine ? OWN_ADDRESS_TAG : null),
             address: a.address,
             emailAddressId: a.id,
+            ...(a.moves ? { moves: true } : {}),
             signature: a.signature,
           })),
         ...opts.mailboxes
@@ -566,7 +585,9 @@ export function Composer({
   const hasSignature = email && emailSignatureFilled(signature);
   const signatureOn = hasSignature && (signaturePick ?? signatureStartsOn(signature));
   const teamSignature = !!(signature && 'team' in signature && signature.team);
-  const subjectValue = subject ?? opts?.replySubject ?? '';
+  const subjectValue = subject ?? (fresh ? '' : (opts?.replySubject ?? ''));
+  // Their own address picked in a team thread: it goes in their own conversation with the customer, not this one.
+  const moving = email && !cross && !!from?.moves;
   const socialWords =
     social && target.social
       ? socialNote(social, {
@@ -783,7 +804,8 @@ export function Composer({
     });
     const copies = cc.split(/[\s,;]+/).filter(Boolean);
     const clientId = crypto.randomUUID();
-    if (!cross && !sendAt)
+    const here = !cross && !moving;
+    if (here && !sendAt)
       onPending?.({
         clientId,
         body,
@@ -814,21 +836,25 @@ export function Composer({
             ...(hasSignature ? { signature: signatureOn } : {}),
             attachmentFileIds: files.map((f) => f.fileId),
             ...(replyTo && !cross ? { inReplyToMessageId: replyTo.messageId } : {}),
+            ...(fresh && !replyTo && !cross ? { fresh: true } : {}),
             ...(sendAt ? { sendAt: sendAt.toISOString() } : {}),
             clientId,
           },
         }),
       );
-      if (!cross && !sendAt) onSettled?.(clientId, { messageId: out.messageId });
+      if (here && !sendAt) onSettled?.(clientId, { messageId: out.messageId });
       setFiles([]);
       setCc('');
       setCcOpen(false);
       setSubject(null);
       setReplyTo(null);
+      setFresh(false);
+      const moved = moving && out.conversationId !== target.conversationId;
       if (out.scheduledFor)
         toast.success(
           SEND_LATER_WORDS.scheduled(who ?? opts.to ?? '', out.scheduledFor, target.timeZone),
         );
+      else if (moved) toast.success(COMPOSE_WORDS.sentFromOwn(who ?? opts.to ?? ''));
       setSignaturePick(null);
       setOptsNonce((n) => n + 1);
       if (cross) toast.success(SENT_WORDS.emailElsewhere(opts.to ?? ''));
@@ -836,9 +862,10 @@ export function Composer({
         messageId: out.messageId,
         conversationId: out.conversationId,
         crossChannel: cross,
+        ...(moved ? { moved: true } : {}),
       });
     } catch (e) {
-      if (!cross && !sendAt) onDropPending?.(clientId);
+      if (here && !sendAt) onDropPending?.(clientId);
       setText(body);
       toast.error(errorMessage(e));
     } finally {
@@ -1058,6 +1085,37 @@ export function Composer({
     </Callout>
   ) : null;
 
+  const subjectInput = (
+    <Input
+      inputSize="sm"
+      aria-label={COMPOSER_WORDS.subject}
+      placeholder={COMPOSER_WORDS.subject}
+      maxLength={200}
+      value={subjectValue}
+      onChange={(e) => setSubject(e.target.value)}
+      data-testid="composer-subject"
+    />
+  );
+  // New message opened a conversation they already have: a new email, with the way back to a reply.
+  const freshLine =
+    email && fresh && !replyTo && !cross && !off ? (
+      <div className="flex items-center gap-1.5 text-xs text-text-2" data-testid="composer-fresh">
+        <Mail className="h-3.5 w-3.5 flex-none text-text-3" strokeWidth={1.75} />
+        <span className="min-w-0 flex-1 truncate">{REPLY_WORDS.fresh}</span>
+        <button
+          type="button"
+          onClick={() => {
+            setFresh(false);
+            if (!subject?.trim()) setSubject(null);
+          }}
+          className="rounded-control px-1 text-xs font-medium text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          data-testid="composer-fresh-stop"
+        >
+          {REPLY_WORDS.makeReply}
+        </button>
+      </div>
+    ) : null;
+
   if (variant === 'phone')
     return (
       <div
@@ -1067,6 +1125,12 @@ export function Composer({
       >
         {handover}
         {noteBox}
+        {freshLine ? (
+          <div className="flex flex-col gap-1.5 px-3 pt-2.5">
+            {freshLine}
+            {subjectInput}
+          </div>
+        ) : null}
         {suggested ? <div className="px-3 pt-2.5 empty:hidden">{suggested}</div> : null}
         {tray ? <div className="px-3 pt-2.5">{tray}</div> : null}
         {chips ? <div className="flex flex-wrap gap-1.5 px-3 pt-2.5">{chips}</div> : null}
@@ -1188,17 +1252,6 @@ export function Composer({
         {emailFromLabel(from.address)}
       </span>
     ) : null;
-  const subjectInput = (
-    <Input
-      inputSize="sm"
-      aria-label={COMPOSER_WORDS.subject}
-      placeholder={COMPOSER_WORDS.subject}
-      maxLength={200}
-      value={subjectValue}
-      onChange={(e) => setSubject(e.target.value)}
-      data-testid="composer-subject"
-    />
-  );
 
   return (
     <div
@@ -1285,6 +1338,12 @@ export function Composer({
         (!email && !chat && !social && target.quiet.quiet ? (
           <QuietStrip>{quietLine}</QuietStrip>
         ) : null)}
+      {moving && !off ? (
+        <p className="text-xs text-text-2" data-testid="composer-from-moves">
+          {COMPOSE_WORDS.fromOwnMoves(who ?? opts?.to ?? '')}
+        </p>
+      ) : null}
+      {freshLine}
       {email && replyTo && !cross && !off ? (
         <div
           className="flex items-center gap-1.5 text-xs text-text-2"

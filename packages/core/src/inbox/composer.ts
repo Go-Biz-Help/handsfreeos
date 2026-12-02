@@ -444,6 +444,9 @@ export const SENT_WORDS = {
 export const COMPOSER_WORDS = {
   text: 'Text',
   email: 'Email',
+  /** The phone's From line opens the addresses an email can go from (the owner, 2 Dec 2026). */
+  sendFrom: 'Send from',
+  changeFrom: 'Press to send from another address.',
   websiteChat: 'Website chat',
   chatReplies: 'Replies show in their chat window',
   clientPortal: 'Client portal',

@@ -4,6 +4,7 @@ import {
   assigneeShort,
   BIN_WORDS,
   checkRich,
+  COMPOSE_WORDS,
   COMPOSER_WORDS,
   CONTACT_EDIT_WORDS,
   CONVERSATION_ACTIONS,
@@ -116,6 +117,8 @@ import { inputOf, type PendingReply } from '@/inbox/outbox';
 import { dropReplyPhoto, sendReply, takeReplyPhoto, type TrayPhoto } from '@/inbox/send';
 import { threadEntries, type ThreadEntry } from '@/inbox/thread-entries';
 import { useConversation, useThread } from '@/inbox/use-conversation';
+import { clearFresh, isFresh } from '@/inbox/fresh';
+import { useComposeFrom } from '@/inbox/use-compose-from';
 import { useEmailFacts } from '@/inbox/use-email';
 import { useMySignature } from '@/inbox/use-my-signature';
 import { useOwnMailDraft, type OwnMailDraft } from '@/inbox/use-own-mail-draft';
@@ -278,9 +281,29 @@ function Thread() {
   const phoneDisplay = person?.phone ?? (channel === 'sms' ? (c?.counterpartDisplay ?? '') : '');
   const emailTo = channel === 'email' ? (c?.counterpart ?? null) : (person?.email ?? null);
   const email = useEmailFacts(conversationId, current === 'email' ? emailTo : null);
+  // With signal, the addresses an email can go from, their own among them: in a team thread their own takes the email
+  // to their own conversation with the customer (the owner, 2 Dec 2026: "still can't send this email as chris@…").
+  const fromList = useComposeFrom(
+    business.id,
+    current === channel ? { conversationId } : person ? { personId: person.id } : null,
+    current === 'email' && !!emailTo,
+  );
+  const [fromPick, setFromPick] = React.useState<string | null>(null);
+  const fromChoice =
+    fromList?.choices.find((x) => x.id === fromPick) ??
+    fromList?.choices.find((x) => x.id === fromList.usual) ??
+    null;
+  const fromId = fromChoice?.id ?? email.fromAddressId;
+  const moving = current === 'email' && !!fromChoice?.moves;
+  // New message opened a conversation they already have: the box starts on a new email, not a reply (the owner, 2 Dec
+  // 2026: "why is it a reply box? i didn't hit reply").
+  const [fresh, setFresh] = React.useState(() => isFresh(conversationId));
+  React.useEffect(() => {
+    clearFresh(conversationId);
+  }, [conversationId]);
   // The signature that goes with where it's from (a team address's own, or theirs), and whether this email goes with
   // it (core's messaging/signature.ts).
-  const mySignature = useMySignature(business.id, current === 'email', email.fromAddressId);
+  const mySignature = useMySignature(business.id, current === 'email', fromId);
   const [signaturePick, setSignaturePick] = React.useState<boolean | null>(null);
   const signatureOn = signaturePick ?? signatureStartsOn(mySignature);
   // Team email from somebody not linked yet: who already has the address, and the name their mail gave (2026-10-29).
@@ -620,12 +643,14 @@ function Thread() {
       }
       // Replying to one email: under that email's subject, in its thread in their mail, and to all on it when asked.
       const answering = current === 'email' && sameChannel ? replyTo : null;
+      // New message's new email: under its own subject, not threaded under the ones above.
+      const freshEmail = current === 'email' && sameChannel && fresh && !answering;
       const subjectLine =
         current === 'email'
           ? answering
             ? replySubjectOf(answering.item) ||
               emailSubjectOf(subject, { businessName: business.name })
-            : sameChannel
+            : sameChannel && !freshEmail
               ? (replySubject(lastEmailSubject) ??
                 emailSubjectOf(subject, { businessName: business.name }))
               : emailSubjectOf(subject, { businessName: business.name })
@@ -634,17 +659,19 @@ function Thread() {
       const carousel = extras?.kind === 'carousel';
       const result = await sendReply({
         workspaceId: business.id,
-        conversationId: sameChannel ? conversationId : null,
+        // From their own address: to their own conversation with the customer, which HandsFreeOS finds or starts.
+        conversationId: sameChannel && !(moving && person) ? conversationId : null,
         personId: person?.id ?? null,
         channel: current,
         body: text,
         subject: subjectLine,
         photos,
         quiet: null,
-        emailAddressId: current === 'email' ? email.fromAddressId : null,
+        emailAddressId: current === 'email' ? fromId : null,
         signature: current === 'email' && mySignature ? signatureOn : undefined,
         sendAt: current === 'email' && sendAt ? sendAt.toISOString() : null,
-        inReplyToMessageId: answering?.item.id ?? null,
+        inReplyToMessageId: moving ? null : (answering?.item.id ?? null),
+        fresh: freshEmail,
         cc: answering?.all ? replyAllCopies(answering.item, c.counterpart, ourAddresses) : [],
         rich: extras,
         cardPhotos: carousel
@@ -661,15 +688,17 @@ function Thread() {
       setPhotos([]);
       setSignaturePick(null);
       setReplyTo(null);
+      setFresh(false);
       if (current === 'email' && sendAt)
         toast.show(SEND_LATER_WORDS.scheduled(who, sendAt.toISOString(), data.timeZone));
+      else if (moving) toast.show(COMPOSE_WORDS.sentFromOwn(who));
       if (extras) {
         // A carousel's pictures went with it; any taken for cards of a draft that became something else go.
         if (!carousel) for (const photo of Object.values(cardPhotos)) dropReplyPhoto(userId, photo);
         setCardPhotos({});
         setRich(null);
       }
-      if (!sameChannel)
+      if (!sameChannel && !moving)
         toast.show(
           current === 'email'
             ? SENT_WORDS.emailElsewhere(emailTo ?? '')
@@ -1117,7 +1146,7 @@ function Thread() {
               onBody={setBody}
               subject={subject}
               onSubject={setSubject}
-              showSubject={current === 'email' && !sameChannel}
+              showSubject={current === 'email' && (!sameChannel || (fresh && !replyTo))}
               photos={photos}
               onAddPhoto={(source) => void addPhoto(source)}
               onRemovePhoto={(photo) => {
@@ -1131,8 +1160,28 @@ function Thread() {
               first={first}
               phoneDisplay={phoneDisplay}
               fromNumber={data.fromNumber}
-              fromEmail={email.fromAddress}
-              fromEmailOwn={email.fromOwn}
+              fromEmail={fromChoice?.address ?? email.fromAddress}
+              fromEmailOwn={fromChoice ? fromChoice.mine : email.fromOwn}
+              fromChoices={
+                fromList && fromList.choices.length > 1 && !editing ? fromList.choices : null
+              }
+              fromPicked={fromId}
+              onPickFrom={(id) => {
+                setFromPick(id);
+                // Another address can go with another signature: it starts as that one says.
+                setSignaturePick(null);
+              }}
+              fromMoves={moving ? COMPOSE_WORDS.fromOwnMoves(who) : null}
+              fresh={
+                current === 'email' &&
+                sameChannel &&
+                fresh &&
+                !replyTo &&
+                !editing &&
+                lastEmailSubject
+                  ? { onStop: () => setFresh(false) }
+                  : null
+              }
               signature={
                 mySignature && !editing
                   ? { on: signatureOn, onToggle: () => setSignaturePick(!signatureOn) }

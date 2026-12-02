@@ -6167,6 +6167,9 @@
             "type": "string",
             "format": "uuid"
           },
+          "fresh": {
+            "type": "boolean"
+          },
           "sendAt": {
             "type": "string",
             "format": "date-time"

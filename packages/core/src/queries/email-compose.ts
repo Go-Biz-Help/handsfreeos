@@ -5,6 +5,7 @@ import { HfosError } from '../errors';
 import { defineQuery } from '../kernel/define';
 import {
   activeSuppression,
+  answeringLine,
   pickFromAddress,
   replySubject,
   sendableAddresses,
@@ -69,13 +70,14 @@ export const emailComposeOptions = defineQuery({
     }
     const stopped = to ? await activeSuppression(ctx.tx, workspaceId, to) : null;
     const me = ctx.actor.type === 'human' ? ctx.actor.userId : null;
-    // Never someone else's own address (M19). In a person's own thread, only its address answers; in a team
-    // thread, only the team's; writing fresh, the team's and their own.
+    // Never someone else's own address (M19). In a person's own thread, only its address answers. Anywhere else, the
+    // team's and their own: in a team thread their own takes the email to their own conversation with the customer
+    // (resolveEmailConversation), so it's offered there too (the owner, 2 Dec 2026: "still can't send this email as
+    // chris@…").
     const addresses = sendableAddresses(await workspaceAddresses(ctx.tx, workspaceId), me).filter(
-      (a) =>
-        threadPrivateTo === undefined ||
-        (threadPrivateTo ? a.id === usedAddressId : !a.ownerUserId),
+      (a) => !threadPrivateTo || a.id === usedAddressId,
     );
+    const inTeamThread = !!conversationId && !threadPrivateTo;
     const mailboxes = await sendableMailboxes(ctx.tx, workspaceId, me);
     const thread = conversationId ? await threadHeaders(ctx.tx, conversationId) : null;
     // Which signature goes with each (messaging/signature.ts): a team one's own, always on; theirs on their own.
@@ -102,9 +104,15 @@ export const emailComposeOptions = defineQuery({
         isDefault,
         usable,
         mine: ownerUserId !== null,
+        ...(inTeamThread && ownerUserId !== null ? { moves: true } : {}),
         signature: signatureOf(id, ownerUserId === null),
       })),
-      fromAddressId: pickFromAddress(addresses, [usedAddressId])?.id ?? null,
+      // Never their own in a team thread: left alone, an answer stays in the conversation it was written in.
+      fromAddressId:
+        pickFromAddress(
+          addresses.filter((a) => !inTeamThread || !a.ownerUserId),
+          [answeringLine(addresses, usedAddressId)],
+        )?.id ?? null,
       mailboxes: mailboxes.map(({ id, provider, accountEmail, displayName, shared }) => ({
         id,
         provider,

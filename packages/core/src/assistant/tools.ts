@@ -2235,6 +2235,12 @@ export const assistantTools = [
         .describe(
           'The email in the thread this answers (its id from get_conversation), as Reply on it does',
         ),
+      fresh: z
+        .boolean()
+        .optional()
+        .describe(
+          'True for a new email, not a reply to the ones already there, as New message starts one: its own thread in their mail, under its own subject',
+        ),
     }),
     autonomy: 'confirm',
     permission: 'inbox.use',

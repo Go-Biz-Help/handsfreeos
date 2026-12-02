@@ -48111,6 +48111,7 @@ export interface operations {
                     conversationId?: string;
                     /** Format: uuid */
                     emailAddressId?: string;
+                    fresh?: boolean;
                     /** Format: uuid */
                     inReplyToMessageId?: string;
                     /** @default false */
@@ -89243,6 +89244,7 @@ export interface operations {
                             id: string;
                             isDefault: boolean;
                             mine?: boolean;
+                            moves?: boolean;
                             signature?: {
                                 auto: boolean;
                                 html: string;

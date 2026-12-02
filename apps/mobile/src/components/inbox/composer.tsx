@@ -29,6 +29,7 @@ import { Image, Pressable, TextInput, View } from 'react-native';
 import {
   Camera,
   Check,
+  ChevronDown,
   CircleAlert,
   Clock,
   Image as ImageIcon,
@@ -166,6 +167,11 @@ export function Composer({
   signature = null,
   sendLater = null,
   replying = null,
+  fromChoices = null,
+  fromPicked = null,
+  onPickFrom,
+  fromMoves = null,
+  fresh = null,
 }: {
   userId: string;
   mode: ComposerMode;
@@ -224,10 +230,26 @@ export function Composer({
   sendLater?: { readonly timeZone: string; readonly onPick: (at: Date) => void } | null;
   /** Reply or Reply all on one email in the thread (the owner, 2 Dec 2026): which, and the way out of it. */
   replying?: { readonly label: string; readonly onStop: () => void } | null;
+  /**
+   * With signal and more than one: the addresses an email can go from, their own among them (the owner, 2 Dec 2026:
+   * "still can't send this email as chris@…"). Pressing the From line opens them.
+   */
+  fromChoices?: readonly { readonly id: string; readonly label: string }[] | null;
+  fromPicked?: string | null;
+  onPickFrom?: (id: string) => void;
+  /** Under From: their own address picked in a team thread, whose email goes in their own conversation. */
+  fromMoves?: string | null;
+  /**
+   * New message opened a conversation they already have (the owner, 2 Dec 2026: "why is it a reply box? i didn't hit
+   * reply"): a new email, not a reply to the ones above, and the way back to a reply.
+   */
+  fresh?: { readonly onStop: () => void } | null;
 }) {
   const colors = useColors();
   const [choosing, setChoosing] = React.useState(false);
   const [later, setLater] = React.useState(false);
+  const [pickingFrom, setPickingFrom] = React.useState(false);
+  const canPickFrom = mode === 'email' && !!fromChoices && fromChoices.length > 1 && !!onPickFrom;
   const placeholder = composerPlaceholder({
     mode,
     off,
@@ -314,11 +336,47 @@ export function Composer({
             </View>
           ) : null}
           <View className="flex-1" />
-          {from ? (
+          {from && canPickFrom ? (
+            <Pressable
+              role="button"
+              accessibilityLabel={`${from}. ${COMPOSER_WORDS.changeFrom}`}
+              onPress={() => setPickingFrom(true)}
+              hitSlop={{ top: 8, bottom: 8 }}
+              className="shrink flex-row items-center gap-1"
+              testID="composer-from-pick"
+            >
+              <Text numberOfLines={1} className="shrink text-xs text-text-2" testID="composer-from">
+                {from}
+              </Text>
+              <Icon as={ChevronDown} className="size-3.5 text-text-3" />
+            </Pressable>
+          ) : from ? (
             <Text numberOfLines={1} className="shrink text-xs text-text-3" testID="composer-from">
               {from}
             </Text>
           ) : null}
+        </View>
+      ) : null}
+      {fromMoves && mode === 'email' && !off ? (
+        <Text className="px-1 text-xs leading-[17px] text-text-2" testID="composer-from-moves">
+          {fromMoves}
+        </Text>
+      ) : null}
+      {fresh && mode === 'email' && !off ? (
+        <View className="flex-row items-center gap-1.5 px-1" testID="composer-fresh">
+          <Icon as={Mail} className="size-3.5 text-text-3" />
+          <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-text-2">
+            {REPLY_WORDS.fresh}
+          </Text>
+          <Pressable
+            role="button"
+            onPress={fresh.onStop}
+            hitSlop={10}
+            className="h-7 justify-center px-1"
+            testID="composer-fresh-stop"
+          >
+            <Text className="text-xs font-semibold text-accent-text">{REPLY_WORDS.makeReply}</Text>
+          </Pressable>
         </View>
       ) : null}
       {replying && mode === 'email' && !off ? (
@@ -558,6 +616,53 @@ export function Composer({
           timeZone={sendLater.timeZone}
           onPick={sendLater.onPick}
         />
+      ) : null}
+      {canPickFrom ? (
+        <Sheet
+          open={pickingFrom}
+          onClose={() => setPickingFrom(false)}
+          title={COMPOSER_WORDS.sendFrom}
+          testID="composer-from-sheet"
+        >
+          <View
+            role="radiogroup"
+            className="mt-3 overflow-hidden rounded-menu border border-border bg-card"
+          >
+            {fromChoices!.map((c, n) => {
+              const on = c.id === fromPicked;
+              return (
+                <Pressable
+                  key={c.id}
+                  role="radio"
+                  aria-checked={on}
+                  accessibilityLabel={c.label}
+                  onPress={() => {
+                    onPickFrom!(c.id);
+                    setPickingFrom(false);
+                  }}
+                  className={cn(
+                    'min-h-12 flex-row items-center gap-3 px-4 py-3',
+                    n > 0 && 'border-t border-border',
+                    on ? 'bg-accent-soft' : 'active:bg-card-2',
+                  )}
+                  testID={`composer-from-${c.id}`}
+                >
+                  <View
+                    className={cn(
+                      'size-[18px] items-center justify-center rounded-full border-[1.5px]',
+                      on ? 'border-accent' : 'border-border-strong',
+                    )}
+                  >
+                    {on ? <View className="size-2.5 rounded-full bg-accent" /> : null}
+                  </View>
+                  <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px]">
+                    {c.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Sheet>
       ) : null}
       <Sheet
         open={choosing}
