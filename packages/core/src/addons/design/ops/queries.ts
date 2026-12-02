@@ -140,6 +140,7 @@ export const designGet = defineAddonQuery(designAddon, {
       doc,
       canRemove: scopeCan(ctx.scope, 'records.archive'),
       pageSizes: true as const,
+      curvedWords: true as const,
     };
   },
 });

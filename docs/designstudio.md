@@ -537,6 +537,59 @@ Thirteen of them, each with how much, and most with a color of its own. One at a
   `stage.ts`), never a second way in CSS.
 - **Words with an effect become a picture in an email.** An email's own words can't carry one.
 
+## Curved words
+
+A box of words bends into an arch, a dip or a full ring, or rides waves. Two sliders under Effect: **Curve** and
+**Wavy**, and with wavy words **How many waves**. **Straighten** takes either off.
+
+- **A box says how far it bends as `curve`, from -1 to 1** (`curve.ts`). Above 0 the words arch, their middle
+  highest; 0.5 is half way round a circle and 1 is all the way. Below 0 they dip the same way. Left out, or under
+  0.01 either way, is straight.
+- **Or it says how wavy it is as `wave`, from -1 to 1, and how many waves cross it as `waves`,** 1 to 8, two
+  when it's left out. Above 0 the first wave rises; below 0 it falls.
+- **Words are curved or wavy, never both.** Each slider takes the other's setting off (`curvedTo`, `wavyTo`), and
+  a drawing that says both is curved.
+- **A bent box's `width` is still its width on the page:** the arc's frame (the whole ring's width from half way
+  round), or how far the waves run. So picking, snapping, lining up, a typed size, a group and Make it an email
+  read a bent box like any other. Its height is the frame's (`bentTall`), worked out, never kept.
+- **What changes is how long a line can be before it wraps** (`room`): the length of the arc or of the waves,
+  which is longer than the frame is wide.
+- **Bending keeps the lines' room and the box's place.** A slider changes `width` so `room` stays what it was, and
+  keeps the middle of the box's top edge where it was. Words that fit still fit, and Straighten gives back the
+  box they started in.
+- **Letters on an arc are spaced along the edge of them nearest the middle of the circle:** their feet when they
+  arch, their tops when they dip. That is where they're closest together, so they never crowd however tight the
+  curve, and they fan apart from there.
+- **More lines sit inside the first,** each on a smaller circle of its own. An arch's first line is against the
+  outer edge, and a dip's last. Wavy lines all ride the same waves, one under the other.
+- **Waves are capped so letters stay readable.** At their most wavy they rise seven tenths of the letters' size,
+  are never steeper than 0.65, and never turn tighter at a crest than half the letters' size. So more waves across
+  the same box are lower ones.
+- **Every letter is the engine's own drawing, moved onto the arc** (`bendLetters` in `nodes.ts`). The engine draws
+  bent words a letter at a time and asks before each one where to put its pen. Font, spacing, lining up and
+  wrapping are never worked out a second time.
+- **Bent words are always drawn in passes** (`drawWords`): every letter's edge, then every letter's fill. Left to
+  itself the engine would finish each letter before the next, and a thick outline would cover the letter before
+  it. They carry the edge too thin to see, so a shadow is the whole word's and see-through words fade as one.
+- **Underline and Highlight go round with the words.** The engine's own underline is straight, so it's off for
+  bent words and drawn with them: one arc round a curve, short straight pieces along waves.
+- **A bent line wraps a little past its room** (`wrapAt`, 8% more). Drawn a letter at a time, a line is a little
+  longer than the same line straight, by font. Without it, words that just fit would drop to a second line the
+  moment they bent. A line longer than its room is drawn together to fit, so words never run past the ends of
+  their arc.
+- **Curved words are picked on their arc, not anywhere in its frame.** A ring of words round a logo lets a click
+  through to the logo. Wavy words are picked anywhere in their frame.
+- **The engine is told the frame** (`selfRectFunc`), so its handles, the snapping lines and the size it says while
+  a box is dragged are the frame's. `wordsWide`, `wordsTallOf` and `setWordsWide` are how the editor reads and
+  sets a box of words' size on the page; it never reads the engine's own width for one.
+- **Fit to words gives a bent box room for its widest line and no more,** and keeps its middle.
+- **An editor newer than its API doesn't offer them.** An API from before part 13b would drop `curve`, `wave`
+  and `waves` from a save without a word. `design.design.get` says `curvedWords: true` when it keeps them, and
+  the sliders show only then, or on words that are bent already.
+- **The Assistant bends words by a step** (`change` with `curve`, or `wave` and `waves`), as the sliders do. It
+  refuses both in one step, and how many waves for words that aren't wavy.
+- **Bent words become a picture in an email.** An email's own words are always straight.
+
 ## Ready-made looks for words
 
 Twelve looks in the Words panel, each a font, a weight, a color and an effect that go together: Poster, Neon
@@ -1197,6 +1250,13 @@ link to Templates opens the web.
 - **A shape is drawn from `shapes.ts` and nowhere else.** The page, the tile, a download and the worker's file all
   read that one outline. Don't draw a shape with an engine shape of its own (a star node, a path node): the worker
   would need it too, and the two would drift.
+- **A bent box of words is read by its frame, never by the engine's own width.** Bent, the engine's width is where
+  a line wraps, not how wide the box is. Read and set a box of words' size on the page with `wordsWide`,
+  `wordsTallOf`, `setWordsWide` and `nodeBox`. Work a bend out in `curve.ts` and nowhere else.
+- **Bent words are the engine's own letters, moved.** Don't lay a line out a second time, and don't draw bent words
+  with an engine shape of its own (a text-on-a-path node): the worker would need it too, and the two would drift.
+- **`curve`, `wave` and `waves` are kept in saved drawings and said to the Assistant.** Never rename or reuse one,
+  and never change what a number means: every saved design with bent words would bend another way.
 - **A locked thing is picked alone.** Nothing can be done to it with other things, so it never joins them: not by
   Shift and a click, a dragged box, or Ctrl or ⌘ with A. Only its own group brings it along, and leaves it where
   it is.
@@ -1378,9 +1438,24 @@ link to Templates opens the web.
 - **Curved words are their own part.** Words on an arc change the box a thing fills, which picking, snapping,
   typed sizes and Make it an email all read.
 
+## Where part 13b differs from the plan
+
+- **Not in the plan.** The owner's notes of 2 Dec 2026 on words asked for a curve; the same day they asked that
+  curved words go all the way to a full circle and anywhere in between, and be wavy as well.
+- **One number for a curve, not a shape picked from a list.** Arch, dip, half circle and ring are all places on
+  one slider, so anywhere in between is there too.
+- **Wavy is a second slider, not a second kind of curve.** Words are one or the other, so each slider takes the
+  other's setting off.
+- **Letters are placed along the bend; their shapes aren't warped.** Each letter stays the font's own, turned to
+  stand on its arc or its wave.
+- **No new kind of thing in a drawing.** A box of words may carry `curve`, or `wave` and `waves`, which an older
+  drawing lacks. The drawing's `v` stays 1: no migration, and no `dataMigrations` step.
+
 ## Not yet
 
-- Curved words: words along an arc or round a circle.
+- Words along a path drawn by hand, and words warped into a shape (letters stretched to fill a flag or a bulge).
+  Curved and wavy words turn each letter; they don't change its shape.
+- Curved and wavy words both at once: waves that go round a ring.
 - More than one effect on the same words, and an effect on part of a box of words.
 - An effect's tile showing it as it's tuned. A tile shows the effect as it first comes.
 - A ready-made look put on words already on the page, and a business's own looks, kept to use again. A look adds
@@ -1434,7 +1509,7 @@ link to Templates opens the web.
 - A QR code picked from a list of the business's booking pages, forms and review page, and counting its scans.
 - Free photos in the ready-made templates, and searching them by color.
 - Cropping by eye for the Assistant: it crops to a shape around the picture's middle.
-- More than one effect on a box of words, and a curve to them.
+- More than one effect on a box of words.
 - Changing part of a picture with AI: taking one thing out of a photo, or making a photo wider.
 - Removing the background of a free photo or the logo. Only a picture in Your pictures.
 - Telling someone who left the editor that their picture is ready. It's in Your pictures when they come back.

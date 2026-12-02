@@ -96,6 +96,7 @@ export function design(over: Partial<DesignGetOutput> = {}): DesignGetOutput {
     canRemove: true,
     ...over,
     pageSizes: true,
+    curvedWords: true,
   };
 }
 

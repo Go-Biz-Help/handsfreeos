@@ -33,6 +33,9 @@ import {
   makeNode,
   nodeBox,
   picturesReady,
+  setWordsWide,
+  wordsTallOf,
+  wordsWide,
   type PictureSource,
   type QrSquares,
   type StageKit,
@@ -835,13 +838,15 @@ export class DesignStage {
     if (kind === 'Text') {
       const text = node as Konva.Text;
       const side = (this.frame.getActiveAnchor() ?? '').startsWith('middle');
-      if (side) text.width(Math.max(MIN_TEXT_WIDTH, text.width() * sx));
+      // A box of words' width is its frame's on the page: bent words' own width is the room on their arc.
+      const wide = wordsWide(text);
+      if (side) setWordsWide(text, Math.max(MIN_TEXT_WIDTH, wide * sx));
       else {
         const size = Math.min(2000, Math.max(4, text.fontSize() * sx));
         const by = size / text.fontSize();
         text.letterSpacing(text.letterSpacing() * by);
         text.fontSize(size);
-        text.width(Math.max(MIN_TEXT_WIDTH, text.width() * by));
+        setWordsWide(text, Math.max(MIN_TEXT_WIDTH, wide * by));
       }
     } else if (kind === 'Line') {
       const line = node as Konva.Line;
@@ -865,7 +870,7 @@ export class DesignStage {
     const kind = node.getClassName();
     if (kind === 'Text') {
       const text = node as Konva.Text;
-      return { ...at, width: tidy(text.width()), size: tidy(text.fontSize()) };
+      return { ...at, width: tidy(wordsWide(text)), size: tidy(text.fontSize()) };
     }
     if (kind === 'Line') return { ...at, width: tidy((node as Konva.Line).points()[2] ?? 0) };
     if (kind === 'Ellipse') {
@@ -896,7 +901,7 @@ export class DesignStage {
     const kind = first.getClassName();
     const now = this.shapeOf(first);
     // A line has only a length; a box of words is as tall as its words came out.
-    const tall = kind === 'Line' ? null : kind === 'Text' ? first.height() : (now.height ?? 0);
+    const tall = kind === 'Line' ? null : kind === 'Text' ? wordsTallOf(first) : (now.height ?? 0);
     this.measured(sizeShown((now.width ?? 0) * first.scaleX(), scaled(tall, first), this.unit));
   }
 
@@ -1100,9 +1105,11 @@ export class DesignStage {
     };
   }
 
-  /** How tall a box of words came out, in the page's units. */
+  /** How tall a thing came out, in the page's units: a box of words as tall as its words, or its arc. */
   heightOf(id: string): number {
-    return this.nodes.get(id)?.height() ?? 0;
+    const node = this.nodes.get(id);
+    if (!node) return 0;
+    return node.getClassName() === 'Text' ? wordsTallOf(node) : node.height();
   }
 
   /**

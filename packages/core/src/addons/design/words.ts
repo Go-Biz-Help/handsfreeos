@@ -524,6 +524,32 @@ export const DESIGN_WORDS = {
       effectColor: 'Effect color',
       effectAmount: 'How much',
       effectAmountValue: (percent: number) => `${percent}%`,
+      curve: 'Curve',
+      /** How far words bend, said beside the slider: `percent` is how far round a circle, either way. */
+      curveValue: (percent: number) =>
+        percent === 0
+          ? 'Straight'
+          : Math.abs(percent) >= 100
+            ? percent > 0
+              ? 'A full ring'
+              : 'A full ring, underneath'
+            : percent > 0
+              ? `Arches ${percent}%`
+              : `Dips ${-percent}%`,
+      curveHint:
+        'Slide right to arch the words and left to dip them. All the way is a full ring, for words round a logo.',
+      wave: 'Wavy',
+      /** How wavy words are, said beside the slider: `percent` of as high as waves go, either way. */
+      waveValue: (percent: number) =>
+        percent === 0
+          ? 'Not wavy'
+          : percent > 0
+            ? `Wavy ${percent}%`
+            : `Wavy ${-percent}%, down first`,
+      waveHint: 'Slide right for waves that rise first, and left for waves that fall first.',
+      waves: 'How many waves',
+      wavesValue: (count: number) => (count === 1 ? '1 wave' : `${count} waves`),
+      curveStraight: 'Straighten',
       /** A QR code's own. */
       link: 'Where it goes',
       linkBad: 'A QR code needs a link to open.',
@@ -1064,6 +1090,8 @@ export const DESIGN_STEP_WORDS = {
     order: 'what it’s in front of',
     font: 'its font',
     type: 'how its words look',
+    curve: 'how far its words curve',
+    wave: 'how wavy its words are',
     color: 'its color',
     fill: 'its fill',
     outline: 'its outline',
@@ -1126,6 +1154,9 @@ export const DESIGN_STEP_WORDS = {
   cantGroup:
     'Those can’t be made a group. Pick two or more things on the same page that aren’t one group already.',
   notGrouped: 'None of those is in a group.',
+  curveOrWave:
+    'Words curve or they’re wavy, never both. Say how far they curve, or how wavy they are, not the two together.',
+  notWavy: 'Those words aren’t wavy yet. Say how wavy to make them as well as how many waves.',
   colorNeeded: 'Say the page’s new color.',
   toNeeded: 'Say which way to move the page: earlier or later.',
   cantMove: (page: number, to: 'earlier' | 'later') =>

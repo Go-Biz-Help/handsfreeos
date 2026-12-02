@@ -120,6 +120,10 @@ from the first batch, the order is:
 
 13. **More for words (built).** Eight more word effects, each on a tile that shows it, and twelve ready-made
     looks. Our own names and our own drawing of each. Curved words come next, as their own part.
+
+    13b. **Curved and wavy words (built).** Words bent into an arch, a dip or a full ring, and anywhere in between,
+    or set along waves. The owner asked for the full circle and the waves while it was being built.
+
 14. **Graphics, frames and photo grids.** Drawn here, like the shapes.
 15. **Charts and tables.**
 16. **Animations, and a video to download with sound.** For words, for things and between pages.
@@ -370,6 +374,25 @@ what the Assistant makes and changes today).
 - **Where it differs from the notes.** The notes' picture showed nine effects, a curve and twelve styles. Four of
   the nine were already here, so eight were added for the looks the first five couldn't make. The twelve looks
   are ours. Curved words are a part of their own: they change the box a thing fills. No migration.
+
+## Part 13b as built
+
+- **Curved words.** A Curve slider on a box of words: right arches them, left dips them, and all the way either
+  side is a full ring, with anywhere in between. The box stays where it is, and words that fit still fit.
+- **Wavy words.** A Wavy slider beside it: right for waves that rise first, left for waves that fall first, and
+  How many waves from 1 to 8. More waves across the same words are lower ones, so letters stay readable.
+- **Curved or wavy, never both.** Each slider takes the other off, and Straighten takes off either and gives back
+  the box the words started in.
+- **Letters never crowd.** On a curve they're spaced where they're closest together, so even a tight ring reads.
+- **Everything else still works on them:** every effect, underline, lining up, more than one line, see-through,
+  turning, snapping, typed sizes, groups, locks and Fit to words.
+- **The same on screen, in a download, a PDF, a file on a customer and the phone's picture.** In an email they
+  become a picture.
+- **The Assistant** curves words (`curve`) and makes them wavy (`wave`, `waves`), on the card it already uses for
+  changing a design.
+- **Where it differs from the notes.** The notes' picture showed one Curve setting. The owner then asked for a
+  full circle, anywhere in between, and wavy too, so there are two sliders. Letters are turned to follow the
+  bend; they aren't stretched into a shape. No migration.
 
 ## Staying clear of Canva
 

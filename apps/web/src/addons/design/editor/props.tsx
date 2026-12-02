@@ -25,6 +25,15 @@ import {
   type TextEffectKind,
   type TextLayer,
 } from '@hfos/core/addons/design/doc';
+import {
+  curvedTo,
+  curveOf,
+  isBent,
+  MOST_WAVES,
+  waveOf,
+  wavesOf,
+  wavyTo,
+} from '@hfos/core/addons/design/curve';
 import { PAGE_ALIGNS, type Box, type PageAlign } from '@hfos/core/addons/design/layout';
 import { lengthTyped, shownLength, type DesignUnit } from '@hfos/core/addons/design/sizes';
 import {
@@ -187,6 +196,7 @@ export function PropsPanel({
   sizes,
   ai,
   cutOut,
+  canCurve,
   actions,
 }: {
   /** The one thing picked; null with nothing picked, or several. */
@@ -214,6 +224,8 @@ export function PropsPanel({
   ai: AiWordsFor | null;
   /** Remove background, where it's offered for the picture that's picked; null otherwise. */
   cutOut: CutOutFor | null;
+  /** Whether words can be curved here: the API reached keeps a curve (see `curvedWords` on `design.design.get`). */
+  canCurve: boolean;
   actions: PropsActions;
 }) {
   const lineUp = (locked: boolean) => (
@@ -363,6 +375,8 @@ export function PropsPanel({
               ? P.line
               : P.shape;
   const effect = layer.kind === 'text' ? layer.effect : undefined;
+  // Curved words aren't wavy as well: a box that says both is curved.
+  const wavy = layer.kind === 'text' && !curveOf(layer.curve) ? waveOf(layer.wave) : 0;
   const seeThrough = Math.round((1 - layer.opacity) * 100);
   return (
     <aside
@@ -600,6 +614,88 @@ export function PropsPanel({
               </>
             ) : null}
           </Section>
+          {canCurve || isBent(layer) ? (
+            <Section>
+              <Labeled
+                label={P.curve}
+                hint={P.curveValue(Math.round(curveOf(layer.curve) * 100))}
+                title={P.curveHint}
+              >
+                {(id) => (
+                  <input
+                    id={id}
+                    type="range"
+                    min={-100}
+                    max={100}
+                    step={5}
+                    value={Math.round(curveOf(layer.curve) * 100)}
+                    onChange={(e) =>
+                      actions.patch(
+                        curvedTo(layer, Number(e.target.value) / 100, MIN_TEXT_WIDTH),
+                        'curve',
+                      )
+                    }
+                    className="w-full accent-[var(--accent)]"
+                    data-testid="design-curve"
+                  />
+                )}
+              </Labeled>
+              <Labeled label={P.wave} hint={P.waveValue(Math.round(wavy * 100))} title={P.waveHint}>
+                {(id) => (
+                  <input
+                    id={id}
+                    type="range"
+                    min={-100}
+                    max={100}
+                    step={5}
+                    value={Math.round(wavy * 100)}
+                    onChange={(e) =>
+                      actions.patch(
+                        wavyTo(layer, Number(e.target.value) / 100, undefined, MIN_TEXT_WIDTH),
+                        'wave',
+                      )
+                    }
+                    className="w-full accent-[var(--accent)]"
+                    data-testid="design-wave"
+                  />
+                )}
+              </Labeled>
+              {wavy ? (
+                <Labeled label={P.waves} hint={P.wavesValue(wavesOf(layer.waves))}>
+                  {(id) => (
+                    <input
+                      id={id}
+                      type="range"
+                      min={1}
+                      max={MOST_WAVES}
+                      step={1}
+                      value={wavesOf(layer.waves)}
+                      onChange={(e) =>
+                        actions.patch(
+                          wavyTo(layer, wavy, Number(e.target.value), MIN_TEXT_WIDTH),
+                          'waves',
+                        )
+                      }
+                      className="w-full accent-[var(--accent)]"
+                      data-testid="design-waves"
+                    />
+                  )}
+                </Labeled>
+              ) : null}
+              {isBent(layer) ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => actions.patch(curvedTo(layer, 0, MIN_TEXT_WIDTH))}
+                  data-testid="design-curve-straight"
+                >
+                  {P.curveStraight}
+                </Button>
+              ) : (
+                <p className="text-[12px] leading-snug text-text-3">{P.curveHint}</p>
+              )}
+            </Section>
+          ) : null}
         </>
       ) : null}
 
