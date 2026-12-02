@@ -24,6 +24,7 @@ import {
   moneyRange,
   moneyRangeDays,
   moneyToday,
+  timeZoneOr,
   type MoneyRange,
 } from '@hfos/core';
 import { ChevronRight } from 'lucide-react';
@@ -42,9 +43,10 @@ import { ProviderBalances, type Balances } from './provider-balances';
 type Books = Ok<'/v1/queries/platform.money'>;
 type RangePick = MoneyRange | 'custom';
 
+/** The browser's own zone, as core's list names it; Chicago (where HandsFreeOS is run) for one it doesn't know. */
 const browserZone = (): string => {
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago';
+    return timeZoneOr(Intl.DateTimeFormat().resolvedOptions().timeZone, 'America/Chicago');
   } catch {
     return 'America/Chicago';
   }

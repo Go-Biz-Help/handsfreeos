@@ -8,27 +8,20 @@ import {
   MONEY_LOG_VIEWS,
   MONEY_PROVIDERS,
 } from '../money/admin-money';
+import { canonicalTimeZone, isValidTimeZone } from '../intl/time-zones';
 import { isoDateTime, uuid } from './common';
 
-const knownZone = (zone: string): boolean => {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: zone });
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 /**
- * The time zone the days are counted in: the person's own, from their browser. Left out, HandsFreeOS's own (Chicago,
- * where the business is run).
+ * The time zone the days are counted in: the person's own, from their browser, on core's list (an older name as its
+ * current zone). Left out, HandsFreeOS's own (Chicago, where the business is run).
  */
 export const MoneyZone = z
   .string()
   .trim()
   .min(1)
   .max(64)
-  .refine(knownZone, 'That time zone isn’t one we know. Reload the page and try again.')
+  .refine(isValidTimeZone, 'That time zone isn’t one we know. Reload the page and try again.')
+  .overwrite((zone) => canonicalTimeZone(zone) ?? zone)
   .default('America/Chicago');
 
 const LONGEST_MS = 3 * 366 * 86_400_000;
