@@ -68,12 +68,14 @@ async function mayAsk(ctx: CommandContext, name: string, how: string): Promise<v
  * one still waiting after a quarter of an hour was lost with a worker that stopped.
  */
 async function letGoOfLost(ctx: CommandContext): Promise<void> {
-  const before = new Date(Date.now() - AI_PICTURE_LOST_MS);
+  // As text: a query written by hand takes no Date.
+  const before = new Date(Date.now() - AI_PICTURE_LOST_MS).toISOString();
   await rows(
     ctx.tx,
     sql`update addon_design.picture_asks
           set status = 'failed', problem = ${R.lost}, done_at = now()
-        where workspace_id = ${ctx.scope.workspaceId!} and status = 'waiting' and asked_at < ${before}`,
+        where workspace_id = ${ctx.scope.workspaceId!} and status = 'waiting'
+          and asked_at < ${before}::timestamptz`,
   );
 }
 
