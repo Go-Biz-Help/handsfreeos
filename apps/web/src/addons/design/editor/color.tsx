@@ -1,7 +1,8 @@
 'use client';
 /**
- * Picking a color in the editor (docs/designstudio.md, "Colors"): the brand color first, then a few plain ones, then
- * any other by its picker or its hex. "None" where a thing can go without (a shape with no fill, or no outline).
+ * Picking a color in the editor (docs/designstudio.md, "Colors"): the brand color first, then the brand kit's more
+ * colors, then a few plain ones, then any other by its picker or its hex. "None" where a thing can go without (a shape
+ * with no fill, or no outline).
  */
 import { designColorOf } from '@hfos/core/addons/design/doc';
 import { DESIGN_SWATCHES } from '@hfos/core/addons/design/things';
@@ -17,6 +18,7 @@ export function ColorPick({
   value,
   onChange,
   brand,
+  more = [],
   follows,
   none,
   testId,
@@ -27,6 +29,8 @@ export function ColorPick({
   onChange: (color: string | null, key?: string) => void;
   /** The brand kit's color, offered first. */
   brand: string | null;
+  /** The brand kit's more colors, offered after it. A color picked from them is kept as picked. */
+  more?: readonly string[];
   /** Whether this color follows the brand kit: said under it. */
   follows?: boolean;
   /** What "no color" is called here ("No fill"); left out where there must be one. */
@@ -36,7 +40,11 @@ export function ColorPick({
   const id = useId();
   const [typed, setTyped] = useState(value ?? '');
   useEffect(() => setTyped(value ?? ''), [value]);
-  const swatches = [...(brand ? [brand] : []), ...DESIGN_SWATCHES.filter((c) => c !== brand)];
+  const kit = [...new Set(more)].filter((c) => c !== brand);
+  const ours = [...(brand ? [brand] : []), ...kit];
+  const swatches = [...ours, ...DESIGN_SWATCHES.filter((c) => !ours.includes(c))];
+  const nameOf = (c: string, i: number) =>
+    brand && i === 0 ? `${W.brandColor} ${c}` : i < ours.length ? `${W.kitColor} ${c}` : c;
   return (
     <fieldset data-testid={testId}>
       <legend className="mb-1.5 text-[12.5px] font-medium text-text">{label}</legend>
@@ -61,8 +69,8 @@ export function ColorPick({
           <button
             key={c}
             type="button"
-            title={brand && i === 0 ? `${W.brandColor} ${c}` : c}
-            aria-label={brand && i === 0 ? `${W.brandColor} ${c}` : c}
+            title={nameOf(c, i)}
+            aria-label={nameOf(c, i)}
             aria-pressed={value === c}
             onClick={() => onChange(c)}
             className={cn(
@@ -70,7 +78,9 @@ export function ColorPick({
               value === c ? 'border-accent ring-2 ring-accent-soft' : 'border-border-strong',
             )}
             style={{ backgroundColor: c }}
-            data-testid={brand && i === 0 ? `${testId}-brand` : undefined}
+            data-testid={
+              brand && i === 0 ? `${testId}-brand` : i < ours.length ? `${testId}-kit` : undefined
+            }
           />
         ))}
       </div>

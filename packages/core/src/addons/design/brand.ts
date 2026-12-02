@@ -13,6 +13,7 @@ import {
   startingFont,
   tidy,
   type BrandColorRole,
+  type BrandFontRole,
   type DesignDoc,
   type DesignLayer,
   type ImageLayer,
@@ -20,11 +21,27 @@ import {
 import type { PageSize } from './layout';
 import { DESIGN_BLUE, DESIGN_INK } from './things';
 
-/** What a design follows: the brand kit's color, font and logo. Any of them may not be set yet. */
+/** A logo of the brand kit's: where it's kept, and its own shape. */
+export interface BrandLogo {
+  readonly path: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * What a design follows: the brand kit's color, font and logo. Any of them may not be set yet. The bigger kit (part
+ * 8) adds a font for headings, which headings follow, and more colors and logos, which are offered and not followed.
+ */
 export interface BrandKit {
   readonly color: string | null;
   readonly font: string | null;
-  readonly logo: { readonly path: string; readonly width: number; readonly height: number } | null;
+  readonly logo: BrandLogo | null;
+  /** The font headings follow; null or left out is the kit's font. */
+  readonly headingFont?: string | null;
+  /** The kit's colors beside its main one. A color picked from them is kept as picked: nothing follows them. */
+  readonly moreColors?: readonly string[];
+  /** The kit's logos beside its main one. One put on a design stays as it is: only the main logo is followed. */
+  readonly moreLogos?: readonly BrandLogo[];
 }
 
 const WHITE = '#ffffff';
@@ -61,6 +78,31 @@ export function brandColor(role: BrandColorRole, kit: Pick<BrandKit, 'color'>): 
 /** The font words in the brand font are drawn in: the kit's, or HandsFreeOS's own until the business picks one. */
 export const brandFontOf = (kit: Pick<BrandKit, 'font'>): string => startingFont(kit.font);
 
+/** The font headings are drawn in: the kit's heading font, or its font while it has none for headings. */
+export const brandHeadingFontOf = (kit: Pick<BrandKit, 'font' | 'headingFont'>): string =>
+  startingFont(kit.headingFont ?? kit.font);
+
+/** The font a role comes out as, for this brand kit. */
+export const brandFontFor = (
+  role: BrandFontRole,
+  kit: Pick<BrandKit, 'font' | 'headingFont'>,
+): string => (role === 'heading' ? brandHeadingFontOf(kit) : brandFontOf(kit));
+
+/**
+ * The font new words start in, and whether they follow the kit from then on: a heading and a subheading in the
+ * heading font, the rest in the kit's font. Nothing follows while the kit has no font of its own to follow.
+ */
+export function wordsStart(
+  kind: 'heading' | 'subheading' | 'body',
+  kit: Pick<BrandKit, 'font' | 'headingFont'>,
+): { font: string; brandFont: boolean | 'heading' } {
+  if (kind === 'body') return { font: brandFontOf(kit), brandFont: !!kit.font };
+  return {
+    font: brandHeadingFontOf(kit),
+    brandFont: kit.headingFont || kit.font ? 'heading' : false,
+  };
+}
+
 /**
  * A logo that follows the kit, changed for the kit's new one: as big on the page as the old one was (the same area,
  * in the new one's own shape), about the same middle top to bottom, and still lined up where the old one was lined
@@ -90,7 +132,7 @@ function logoSwapped(l: ImageLayer, logo: NonNullable<BrandKit['logo']>, page: P
 function layerWithBrand(l: DesignLayer, kit: BrandKit, page: PageSize): DesignLayer {
   if (l.kind === 'text') {
     const color = l.colorFrom ? brandColor(l.colorFrom, kit) : l.color;
-    const font = l.fontFrom ? brandFontOf(kit) : l.font;
+    const font = l.fontFrom ? brandFontFor(l.fontFrom, kit) : l.font;
     const fx = l.effect?.colorFrom ? brandColor(l.effect.colorFrom, kit) : l.effect?.color;
     if (color === l.color && font === l.font && fx === l.effect?.color) return l;
     return {
@@ -161,19 +203,26 @@ const MARKS = [
 
 /**
  * A change to a thing, with its marks settled (the editor sends every change through this). A color set to the brand
- * kit's own color follows the kit from then on, and so do words set in the kit's font; any other color or font stops
- * following. Nothing starts following while the kit has no color or font of its own: there's nothing to follow yet.
+ * kit's own color follows the kit from then on, and so do words set in the kit's font or its heading font; any other
+ * color or font stops following. Nothing starts following while the kit has no color or font of its own: there's
+ * nothing to follow yet. A change that says which font it follows (`fontFrom`, as "Use the heading font" does) is
+ * taken at its word.
  */
 export function patchWithMarks(
   patch: Readonly<Record<string, unknown>>,
-  kit: Pick<BrandKit, 'color' | 'font'>,
+  kit: Pick<BrandKit, 'color' | 'font' | 'headingFont'>,
 ): Record<string, unknown> {
   const next: Record<string, unknown> = { ...patch };
   const color = kit.color && isDesignColor(kit.color) ? kit.color : null;
   for (const [key, mark] of MARKS)
     if (key in patch) next[mark] = color !== null && patch[key] === color ? 'brand' : undefined;
-  if ('font' in patch)
-    next.fontFrom = kit.font !== null && patch.font === brandFontOf(kit) ? 'brand' : undefined;
+  if ('font' in patch && !('fontFrom' in patch))
+    next.fontFrom =
+      kit.headingFont && patch.font === brandHeadingFontOf(kit)
+        ? 'heading'
+        : kit.font !== null && patch.font === brandFontOf(kit)
+          ? 'brand'
+          : undefined;
   // An effect carries its own color, and its own mark.
   if (patch.effect && typeof patch.effect === 'object') {
     const { colorFrom: _was, ...effect } = patch.effect as Record<string, unknown>;

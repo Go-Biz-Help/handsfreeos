@@ -8,7 +8,7 @@
  * Words are as tall as they need, and only a browser can measure them. So everything is placed by a careful guess,
  * and made smaller, all together, until the page is guessed to hold it.
  */
-import { brandFontOf } from './brand';
+import { brandFontOf, brandHeadingFontOf } from './brand';
 import {
   MAKE_LIMITS,
   type DesignDoc,
@@ -282,7 +282,12 @@ class Flow {
   action(text: string): void {
     const h = Math.max(SMALLEST * 2.5, this.s.z(88) * this.k);
     const size = h * 0.4;
-    const wide = wordsWidth(text, { size, font: brandFontOf(this.s.fill.kit), weight: 700 });
+    // Bold, so a heading: measured in the font it's drawn in.
+    const wide = wordsWidth(text, {
+      size,
+      font: brandHeadingFontOf(this.s.fill.kit),
+      weight: 700,
+    });
     const w = Math.min(this.c.w, wide + h * 1.5);
     const x =
       this.c.align === 'center'

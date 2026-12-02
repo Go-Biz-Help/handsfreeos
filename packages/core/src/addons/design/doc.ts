@@ -96,8 +96,16 @@ export const BRAND_COLOR_ROLES = ['brand', 'soft', 'deep', 'text', 'onBrand', 'o
 export type BrandColorRole = (typeof BRAND_COLOR_ROLES)[number];
 /** Set on a color that follows the brand kit; left out on one a person picked. */
 const ColorFrom = z.enum(BRAND_COLOR_ROLES).optional();
-/** Set on a font, or a logo, that follows the brand kit's. */
+/** Set on a logo that follows the brand kit's. */
 const FromBrand = z.literal('brand').optional();
+/**
+ * Which of the brand kit's fonts words can follow: its font, or its heading font (the kit's font too, while the kit
+ * has no heading font of its own).
+ */
+export const BRAND_FONT_ROLES = ['brand', 'heading'] as const;
+export type BrandFontRole = (typeof BRAND_FONT_ROLES)[number];
+/** Set on a font that follows the brand kit's; left out on one a person picked. */
+const FontFrom = z.enum(BRAND_FONT_ROLES).optional();
 
 const coord = z.number().min(-20_000).max(20_000);
 const length = z.number().min(1).max(20_000);
@@ -161,8 +169,8 @@ export const TextLayer = z.object({
   text: z.string().max(DESIGN_LIMITS.text),
   /** A Google font's name: one of the brand kit's fonts. */
   font: z.string().refine(isFontName, { error: 'Pick a font from the list.' }),
-  /** Set while the words are in the brand kit's font, whichever it is now. */
-  fontFrom: FromBrand,
+  /** Set while the words are in the brand kit's font, or its heading font, whichever that is now. */
+  fontFrom: FontFrom,
   size: z.number().min(4).max(2000),
   weight: z.literal([400, 500, 600, 700]),
   italic: z.boolean().default(false),

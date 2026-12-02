@@ -31,6 +31,8 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   background puts the new picture in its place, with both kept in Your pictures.
  * - Make it another size starts on a size the design isn't, refuses its own size, says when the copy will have room
  *   left over, and opens the copy while the first design stays.
+ * - The bigger brand kit: a new heading starts in the kit's heading font and follows it, while other words stay in
+ *   the kit's font. The Brand kit panel offers the kit's other colors, and one used on words is kept as picked.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -640,4 +642,50 @@ test('an owner has the AI make a picture, removes its background, and makes the 
     'Wide post · 1200 × 630',
   );
   await expect(cards.filter({ hasText: 'Flyer · 8.5 × 11 in' })).toHaveCount(1);
+});
+
+test('an owner’s headings start in the brand kit’s heading font, and its other colors are offered', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-kit');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  // The brand kit gets a font for headings, and one more color.
+  await page.goto(`/app/w/${workspaceId}/settings/workspace`);
+  await page.getByTestId('brand-kit-heading-font').selectOption('Oswald');
+  await expect(page.getByText('Heading font saved')).toBeVisible();
+  await page.getByTestId('brand-kit-more-color-add').fill('#14325c');
+  await expect(page.getByTestId('brand-kit-more-color')).toHaveText(/#14325c/);
+  await expect(page.getByText('Colour added')).toBeVisible();
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-flyer').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Kit check');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+
+  // A heading starts in the heading font and follows it.
+  await editor.getByTestId('design-add-heading').click();
+  await expect(editor.getByTestId('design-props-title')).toBeVisible();
+  await expect(editor.getByTestId('design-font')).toHaveValue('Oswald');
+  await expect(editor.getByTestId('design-font-follows')).toBeVisible();
+
+  // The Brand kit panel has the heading font and the other color. Used on the words, the color is kept as picked.
+  await editor.getByTestId('design-rail-kit').click();
+  await expect(editor.getByTestId('design-heading-font')).toContainText('Oswald');
+  await expect(editor.getByTestId('design-use-heading-font')).toBeEnabled();
+  await editor.getByTestId('design-more-colors').getByTestId('design-use-more-color').click();
+  await expect(editor.getByTestId('design-color-hex')).toHaveValue('#14325c');
+  await expect(editor.getByTestId('design-color-kit')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-color-follows')).toHaveCount(0);
+
+  // Body words stay in the kit's font, not the heading font.
+  await editor.getByTestId('design-rail-words').click();
+  await editor.getByTestId('design-add-body').click();
+  await expect(editor.getByTestId('design-font')).not.toHaveValue('Oswald');
+  await saved(page);
 });

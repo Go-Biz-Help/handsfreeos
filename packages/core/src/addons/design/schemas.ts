@@ -3,6 +3,7 @@
  * them, and the phone will.
  */
 import { z } from 'zod';
+import { LOOK_MORE_LOGOS_MAX } from '../../look/look';
 import { attachableRecordType } from '../../schemas/crm';
 import {
   DESIGN_FILE_KINDS,
@@ -212,6 +213,12 @@ export const DesignKitOutput = z.object({
   logo: z.object({ path: z.string(), width: z.int(), height: z.int() }).nullable(),
   color: z.string().nullable(),
   font: z.string().nullable(),
+  /** The font headings follow; null while it's the kit's font. */
+  headingFont: z.string().nullable(),
+  /** The kit's colors beside its main one. */
+  moreColors: z.array(z.string()),
+  /** The kit's logos beside its main one. */
+  moreLogos: z.array(z.object({ path: z.string(), width: z.int(), height: z.int() })),
   /** Whether the person may upload to Your pictures and change the brand kit. */
   canChangeKit: z.boolean(),
   timeZone: z.string(),
@@ -478,7 +485,9 @@ export const DesignStep = z.object({
     .trim()
     .max(60)
     .optional()
-    .describe('"brand" for the brand kit’s font, or a font’s name.'),
+    .describe(
+      '"brand" for the brand kit’s font, "heading" for its heading font, or a font’s name. Either of the kit’s follows it from then on.',
+    ),
   size: z.number().min(4).max(2000).optional().describe('The words’ size, in the page’s units.'),
   bold: z.boolean().optional(),
   italic: z.boolean().optional(),
@@ -505,6 +514,14 @@ export const DesignStep = z.object({
     .optional()
     .describe(
       'One of Your pictures, by its id from read_picture_list: for add_picture, or to swap a picture.',
+    ),
+  logo: z
+    .int()
+    .min(1)
+    .max(1 + LOOK_MORE_LOGOS_MAX)
+    .optional()
+    .describe(
+      'For add_logo: which of the brand kit’s logos. Left out or 1 is the main logo, which changes on the design when the kit’s logo does. 2 and up are its more logos, in the order get_settings lists them under look.moreLogos (a white one for dark backgrounds is marked light); one of those stays as it is.',
     ),
   icon: z
     .string()

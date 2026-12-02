@@ -7767,7 +7767,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reserve a place to upload a picture of the business’s logo (PNG, JPG, WebP, GIF or SVG, up to 5 MB). Upload it there, then hand it over with look.use_upload.
+         * Reserve a place to upload a picture of the business’s logo (PNG, JPG, WebP, GIF or SVG, up to 5 MB), or with as "more" one more logo beside the main one. Upload it there, then hand it over with look.use_upload.
          * @description Risk level 1. Requires workspace.update. Emits .
          */
         post: operations["command_look_begin_upload"];
@@ -7807,7 +7807,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Change the business’s brand kit: its colour, font (a Google font, or null for HandsFreeOS’s own) and corners (square, slight or round), its social links, its license number (at the bottom of its invoices, estimates, documents to sign and appointment pages), and how its emails look (a colour band, the logo on the left or in the centre, a footer); or take its logo off so its initials stand in. Forms, booking pages, emails and the website chat that haven’t picked their own follow it.
+         * Change the business’s brand kit: its colour, its more colours beside it, its font (a Google font, or null for HandsFreeOS’s own), the font its headings are in, and its corners (square, slight or round), its social links, its license number (at the bottom of its invoices, estimates, documents to sign and appointment pages), and how its emails look (a colour band, the logo on the left or in the centre, a footer); or take its logo off so its initials stand in, take one of its more logos off, or make one of them the main logo. Forms, booking pages, emails and the website chat that haven’t picked their own follow it.
          * @description Risk level 1. Requires workspace.update. Emits look.changed.
          */
         post: operations["command_look_set"];
@@ -22487,7 +22487,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * What the editor offers from the business’s own settings: its name, phone number, website, address and license number, and its brand kit’s logo, color and font.
+         * What the editor offers from the business’s own settings: its name, phone number, website, address and license number, and its brand kit’s logo, color and font, with the font for headings, the more colors and the more logos where it has them.
          * @description Requires design.use.
          */
         post: operations["query_design_kit_get"];
@@ -39730,7 +39730,7 @@ export interface operations {
                         effectColor?: string;
                         /** @description A shape’s fill: a color, or "none" for an outline only. For a QR code, the color behind its squares, or "none". */
                         fill?: string;
-                        /** @description "brand" for the brand kit’s font, or a font’s name. */
+                        /** @description "brand" for the brand kit’s font, "heading" for its heading font, or a font’s name. Either of the kit’s follows it from then on. */
                         font?: string;
                         /**
                          * @description A picture cut to an oval as big as its box (a circle when it’s square), or box.
@@ -39751,6 +39751,8 @@ export interface operations {
                         /** @description For add_qr, or a QR code’s new link: the web address a phone opens when its camera reads the code. */
                         link?: string;
                         locked?: boolean;
+                        /** @description For add_logo: which of the brand kit’s logos. Left out or 1 is the main logo, which changes on the design when the kit’s logo does. 2 and up are its more logos, in the order get_settings lists them under look.moreLogos (a white one for dark backgrounds is marked light); one of those stays as it is. */
+                        logo?: number;
                         /** @description 1 is solid, 0 can’t be seen. */
                         opacity?: number;
                         /**
@@ -40252,7 +40254,7 @@ export interface operations {
                                 };
                                 font: string;
                                 /** @enum {string} */
-                                fontFrom?: "brand";
+                                fontFrom?: "brand" | "heading";
                                 group?: string;
                                 id: string;
                                 /** @default false */
@@ -40674,7 +40676,7 @@ export interface operations {
                                     };
                                     font: string;
                                     /** @enum {string} */
-                                    fontFrom?: "brand";
+                                    fontFrom?: "brand" | "heading";
                                     group?: string;
                                     id: string;
                                     /** @default false */
@@ -47295,6 +47297,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    as?: "logo" | "more";
                     mimeType: string;
                     name: string;
                     sizeBytes: number;
@@ -47378,6 +47382,12 @@ export interface operations {
                                 name: string;
                             } | null;
                             /** @default null */
+                            headingFont: {
+                                /** Format: date-time */
+                                at: string;
+                                name: string;
+                            } | null;
+                            /** @default null */
                             license: {
                                 /** Format: date-time */
                                 at: string;
@@ -47397,6 +47407,31 @@ export interface operations {
                                 /** Format: date-time */
                                 at: string;
                                 site: string;
+                            } | null;
+                            /** @default null */
+                            moreColors: {
+                                /** Format: date-time */
+                                at: string;
+                                list: string[];
+                            } | null;
+                            /** @default null */
+                            moreLogoProblem: {
+                                /** Format: date-time */
+                                at: string;
+                                message: string;
+                            } | null;
+                            /** @default null */
+                            moreLogos: {
+                                /** Format: date-time */
+                                at: string;
+                                list: {
+                                    /** Format: date-time */
+                                    at: string;
+                                    height: number;
+                                    light?: boolean;
+                                    path: string;
+                                    width: number;
+                                }[];
                             } | null;
                             problem: {
                                 /** Format: date-time */
@@ -47421,6 +47456,11 @@ export interface operations {
                                 }[];
                             } | null;
                             upload: {
+                                /**
+                                 * @default logo
+                                 * @enum {string}
+                                 */
+                                as: "logo" | "more";
                                 /** Format: date-time */
                                 at: string;
                                 /** Format: uuid */
@@ -47456,10 +47496,14 @@ export interface operations {
                         logo: "left" | "center";
                     } | null;
                     font?: string | null;
+                    headingFont?: string | null;
                     license?: string | null;
+                    mainLogo?: string;
                     matchedSite?: string;
+                    moreColors?: string[];
                     /** @enum {boolean} */
                     removeLogo?: true;
+                    removeMoreLogo?: string;
                     socials?: string[];
                     /** Format: uuid */
                     workspaceId: string;
@@ -47511,6 +47555,12 @@ export interface operations {
                                 name: string;
                             } | null;
                             /** @default null */
+                            headingFont: {
+                                /** Format: date-time */
+                                at: string;
+                                name: string;
+                            } | null;
+                            /** @default null */
                             license: {
                                 /** Format: date-time */
                                 at: string;
@@ -47530,6 +47580,31 @@ export interface operations {
                                 /** Format: date-time */
                                 at: string;
                                 site: string;
+                            } | null;
+                            /** @default null */
+                            moreColors: {
+                                /** Format: date-time */
+                                at: string;
+                                list: string[];
+                            } | null;
+                            /** @default null */
+                            moreLogoProblem: {
+                                /** Format: date-time */
+                                at: string;
+                                message: string;
+                            } | null;
+                            /** @default null */
+                            moreLogos: {
+                                /** Format: date-time */
+                                at: string;
+                                list: {
+                                    /** Format: date-time */
+                                    at: string;
+                                    height: number;
+                                    light?: boolean;
+                                    path: string;
+                                    width: number;
+                                }[];
                             } | null;
                             problem: {
                                 /** Format: date-time */
@@ -47554,6 +47629,11 @@ export interface operations {
                                 }[];
                             } | null;
                             upload: {
+                                /**
+                                 * @default logo
+                                 * @enum {string}
+                                 */
+                                as: "logo" | "more";
                                 /** Format: date-time */
                                 at: string;
                                 /** Format: uuid */
@@ -47629,6 +47709,12 @@ export interface operations {
                                 name: string;
                             } | null;
                             /** @default null */
+                            headingFont: {
+                                /** Format: date-time */
+                                at: string;
+                                name: string;
+                            } | null;
+                            /** @default null */
                             license: {
                                 /** Format: date-time */
                                 at: string;
@@ -47648,6 +47734,31 @@ export interface operations {
                                 /** Format: date-time */
                                 at: string;
                                 site: string;
+                            } | null;
+                            /** @default null */
+                            moreColors: {
+                                /** Format: date-time */
+                                at: string;
+                                list: string[];
+                            } | null;
+                            /** @default null */
+                            moreLogoProblem: {
+                                /** Format: date-time */
+                                at: string;
+                                message: string;
+                            } | null;
+                            /** @default null */
+                            moreLogos: {
+                                /** Format: date-time */
+                                at: string;
+                                list: {
+                                    /** Format: date-time */
+                                    at: string;
+                                    height: number;
+                                    light?: boolean;
+                                    path: string;
+                                    width: number;
+                                }[];
                             } | null;
                             problem: {
                                 /** Format: date-time */
@@ -47672,6 +47783,11 @@ export interface operations {
                                 }[];
                             } | null;
                             upload: {
+                                /**
+                                 * @default logo
+                                 * @enum {string}
+                                 */
+                                as: "logo" | "more";
                                 /** Format: date-time */
                                 at: string;
                                 /** Format: uuid */
@@ -88264,7 +88380,7 @@ export interface operations {
                                     };
                                     font: string;
                                     /** @enum {string} */
-                                    fontFrom?: "brand";
+                                    fontFrom?: "brand" | "heading";
                                     group?: string;
                                     id: string;
                                     /** @default false */
@@ -88563,11 +88679,18 @@ export interface operations {
                         canChangeKit: boolean;
                         color: string | null;
                         font: string | null;
+                        headingFont: string | null;
                         logo: {
                             height: number;
                             path: string;
                             width: number;
                         } | null;
+                        moreColors: string[];
+                        moreLogos: {
+                            height: number;
+                            path: string;
+                            width: number;
+                        }[];
                         timeZone: string;
                     };
                 };
@@ -88686,7 +88809,7 @@ export interface operations {
                                         };
                                         font: string;
                                         /** @enum {string} */
-                                        fontFrom?: "brand";
+                                        fontFrom?: "brand" | "heading";
                                         group?: string;
                                         id: string;
                                         /** @default false */
@@ -88912,7 +89035,7 @@ export interface operations {
                                     };
                                     font: string;
                                     /** @enum {string} */
-                                    fontFrom?: "brand";
+                                    fontFrom?: "brand" | "heading";
                                     group?: string;
                                     id: string;
                                     /** @default false */
@@ -96874,6 +96997,12 @@ export interface operations {
                                     name: string;
                                 } | null;
                                 /** @default null */
+                                headingFont: {
+                                    /** Format: date-time */
+                                    at: string;
+                                    name: string;
+                                } | null;
+                                /** @default null */
                                 license: {
                                     /** Format: date-time */
                                     at: string;
@@ -96893,6 +97022,31 @@ export interface operations {
                                     /** Format: date-time */
                                     at: string;
                                     site: string;
+                                } | null;
+                                /** @default null */
+                                moreColors: {
+                                    /** Format: date-time */
+                                    at: string;
+                                    list: string[];
+                                } | null;
+                                /** @default null */
+                                moreLogoProblem: {
+                                    /** Format: date-time */
+                                    at: string;
+                                    message: string;
+                                } | null;
+                                /** @default null */
+                                moreLogos: {
+                                    /** Format: date-time */
+                                    at: string;
+                                    list: {
+                                        /** Format: date-time */
+                                        at: string;
+                                        height: number;
+                                        light?: boolean;
+                                        path: string;
+                                        width: number;
+                                    }[];
                                 } | null;
                                 problem: {
                                     /** Format: date-time */
@@ -96917,6 +97071,11 @@ export interface operations {
                                     }[];
                                 } | null;
                                 upload: {
+                                    /**
+                                     * @default logo
+                                     * @enum {string}
+                                     */
+                                    as: "logo" | "more";
                                     /** Format: date-time */
                                     at: string;
                                     /** Format: uuid */

@@ -16,9 +16,11 @@
  */
 import {
   brandColorOf,
-  brandFontOf,
+  brandFontFor,
+  brandHeadingFontOf,
   followsBrandColor,
   patchWithMarks,
+  wordsStart,
 } from '@hfos/core/addons/design/brand';
 import {
   DESIGN_LIMITS,
@@ -27,6 +29,7 @@ import {
   nearestWeight,
   startingFont,
   tidy,
+  type BrandFontRole,
   type DesignDoc,
   type DesignLayer,
   type DesignPicture,
@@ -365,10 +368,12 @@ export default function DesignEditor({
   useEffect(() => {
     let on = true;
     const kitFont = startingFont(kit.font);
+    const kitHeading = brandHeadingFontOf(kit);
     void fontsReady([
       ...fontsIn(docNow.current),
       { font: kitFont, weight: 400, italic: false },
       { font: kitFont, weight: 700, italic: false },
+      ...(kitHeading === kitFont ? [] : [{ font: kitHeading, weight: 700 as const, italic: false }]),
     ]).then(() => {
       if (!on) return;
       stage.current?.fontsArrived();
@@ -377,7 +382,7 @@ export default function DesignEditor({
     return () => {
       on = false;
     };
-  }, [fontKey, kit.font]);
+  }, [fontKey, kit.font, kit.headingFont]);
 
   // ---------------------------------------------------------------- saving
 
@@ -538,6 +543,7 @@ export default function DesignEditor({
   );
   const count = first.layers.length;
   const brandFont = kit.font ? startingFont(kit.font) : null;
+  const headingFont = kit.headingFont ? brandHeadingFontOf(kit) : null;
   // AI words, for a box of words: what kind of box it is by its size, and what else this page says.
   const ai = useMemo(
     () =>
@@ -561,12 +567,7 @@ export default function DesignEditor({
           return box ? [box.y + box.height] : [];
         }),
       );
-      const made = newText(page, kind, {
-        text,
-        font: brandFontOf(kit),
-        count,
-        brandFont: !!kit.font,
-      });
+      const made = newText(page, kind, { text, count, ...wordsStart(kind, kit) });
       const y = lowest + made.size * 0.5;
       const fits = lowest > 0 && y + made.size * made.lineHeight <= page.height;
       add(fits ? { ...made, y: tidy(y) } : made);
@@ -576,14 +577,15 @@ export default function DesignEditor({
       add(newShape(page, kind, color, count, followsBrandColor(color, kit)));
     },
     addPicture: (picture: DesignPicture) => add(newImage(page, picture)),
+    // One of the kit's more logos is put down as it is: only the main logo is followed.
+    addMoreLogo: (logo) => add(newImage(page, { from: 'logo', ...logo }, false)),
     addIcon: (icon: string) => {
       const color = brandColorOf(kit);
       add(newIcon(page, icon, color, count, followsBrandColor(color, kit)));
     },
     addQr: (link: string) => add(newQr(page, link, count)),
-    useBrandColor: () => {
-      if (!picked || !kit.color || picked.kind === 'image') return;
-      const color = kit.color;
+    useKitColor: (color: string) => {
+      if (!picked || picked.kind === 'image') return;
       const patch =
         picked.kind !== 'shape'
           ? { color }
@@ -592,14 +594,18 @@ export default function DesignEditor({
             : { fill: color };
       change((d) => withLayerChanged(d, picked.id, patchWithMarks(patch, kit)));
     },
-    useBrandFont: () => {
+    useBrandFont: (role: BrandFontRole = 'brand') => {
       if (picked?.kind !== 'text') return;
-      const font = brandFontOf(kit);
+      const font = brandFontFor(role, kit);
+      // Said outright which of the kit's fonts it follows: the two are the same font while the kit has no heading font.
+      const fontFrom = (role === 'heading' ? kit.headingFont || kit.font : kit.font)
+        ? role
+        : undefined;
       change((d) =>
         withLayerChanged(
           d,
           picked.id,
-          patchWithMarks({ font, weight: nearestWeight(font, picked.weight) }, kit),
+          patchWithMarks({ font, weight: nearestWeight(font, picked.weight), fontFrom }, kit),
         ),
       );
     },
@@ -1307,7 +1313,9 @@ export default function DesignEditor({
           background={first.background}
           backgroundFollows={!!first.backgroundFrom}
           brandColor={kit.color}
+          moreColors={kit.moreColors}
           brandFont={brandFont}
+          headingFont={headingFont}
           ai={ai}
           cutOut={
             cutOutFrom && pickedId && aiPictures.can?.cutout

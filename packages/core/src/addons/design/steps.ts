@@ -8,7 +8,7 @@
  * step that can't be done refuses the whole change, saying which step and why. Read only by the server: a guess at
  * how tall words come out comes from the ready-made templates' own (./starters/sketch.ts).
  */
-import { brandColorOf, brandFontOf, type BrandKit } from './brand';
+import { brandColorOf, brandFontOf, brandHeadingFontOf, wordsStart, type BrandKit } from './brand';
 import {
   DESIGN_FONTS,
   DESIGN_LIMITS,
@@ -107,21 +107,30 @@ function colorOf(
 const isNone = (said: string): boolean =>
   ['none', 'no', 'clear', ''].includes(said.trim().toLowerCase());
 
-/** A font as a step says it: the brand kit's (followed, once the kit has one), or one of the list's by name. */
+/**
+ * A font as a step says it: the brand kit's or its heading font (followed, once the kit has one), or one of the list's
+ * by name.
+ */
 function fontOf(
   said: string,
   kit: BrandKit,
   refuse: (why: string) => never,
-): { font: string; from?: 'brand' } {
+): { font: string; from?: 'brand' | 'heading' } {
   const t = said.trim();
   if (t.toLowerCase() === 'brand')
     return { font: brandFontOf(kit), ...(kit.font ? { from: 'brand' } : {}) };
-  const known =
-    DESIGN_FONTS.find((f) => f.toLowerCase() === t.toLowerCase()) ??
-    (kit.font && kit.font.toLowerCase() === t.toLowerCase() && isFontName(kit.font)
-      ? kit.font
-      : null);
+  if (t.toLowerCase() === 'heading')
+    return {
+      font: brandHeadingFontOf(kit),
+      ...(kit.headingFont || kit.font ? { from: 'heading' } : {}),
+    };
+  const own = [kit.font, kit.headingFont].find(
+    (f): f is string => !!f && f.toLowerCase() === t.toLowerCase() && isFontName(f),
+  );
+  const known = DESIGN_FONTS.find((f) => f.toLowerCase() === t.toLowerCase()) ?? own ?? null;
   if (!known) return refuse(W.notAFont(t, DESIGN_FONTS.slice(0, 8)));
+  // The kit's own font, said by name, follows the kit too: as the editor's font list has it.
+  if (kit.headingFont && known === brandHeadingFontOf(kit)) return { font: known, from: 'heading' };
   return { font: known, ...(kit.font && known === brandFontOf(kit) ? { from: 'brand' } : {}) };
 }
 
@@ -453,8 +462,7 @@ export function applySteps(
         const style = s.style ?? 'body';
         const layer = newText(ctx.page, style, {
           text: s.text!,
-          font: brandFontOf(ctx.kit),
-          brandFont: !!ctx.kit.font,
+          ...wordsStart(style, ctx.kit),
           count: doc.pages[index]!.layers.length,
         });
         put(layer, index, no, W.addWords(style, s.text!));
@@ -485,7 +493,10 @@ export function applySteps(
         const { index, no } = pageAtStep();
         const c = colorOf(s.color ?? 'brand', ctx.kit, refuse);
         const layer = newIcon(ctx.page, icon, c.color, doc.pages[index]!.layers.length, !!c.from);
-        putAs(layer, index, no, W.addIcon(designIconName(icon)), { icon: undefined, color: undefined });
+        putAs(layer, index, no, W.addIcon(designIconName(icon)), {
+          icon: undefined,
+          color: undefined,
+        });
         break;
       }
       case 'add_qr': {
@@ -527,18 +538,23 @@ export function applySteps(
         break;
       }
       case 'add_logo': {
-        const logo = ctx.kit.logo ?? refuse(W.noLogo);
+        // The main logo, or one of the kit's others by its place: only the main one is followed.
+        const which = s.logo ?? 1;
+        const others = ctx.kit.moreLogos ?? [];
+        const logo =
+          which === 1
+            ? (ctx.kit.logo ?? refuse(W.noLogo))
+            : (others[which - 2] ?? refuse(W.noMoreLogo(which, others.length)));
         const { index, no } = pageAtStep();
         put(
-          newImage(ctx.page, {
-            from: 'logo',
-            path: logo.path,
-            width: logo.width,
-            height: logo.height,
-          }),
+          newImage(
+            ctx.page,
+            { from: 'logo', path: logo.path, width: logo.width, height: logo.height },
+            which === 1,
+          ),
           index,
           no,
-          W.addLogo,
+          which === 1 ? W.addLogo : W.addMoreLogo(which),
         );
         break;
       }

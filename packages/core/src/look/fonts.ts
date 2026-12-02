@@ -80,6 +80,26 @@ export function formFontHref(name: string | null | undefined): string | null {
   return `https://fonts.googleapis.com/css2?family=${family}${font.weights ? `:wght@${font.weights}` : ''}&display=swap`;
 }
 
+/**
+ * Where the browser gets a page's fonts from Google in one go: its font and its heading font. HandsFreeOS's own and
+ * a name given twice ask for nothing more; null when there's nothing to load.
+ */
+export function fontsHref(names: readonly (string | null | undefined)[]): string | null {
+  const seen = new Set<string>();
+  const families: string[] = [];
+  for (const name of names) {
+    const font = formFontOf(name);
+    if (!font || seen.has(font.name.toLowerCase())) continue;
+    seen.add(font.name.toLowerCase());
+    families.push(
+      `family=${font.name.replace(/ /g, '+')}${font.weights ? `:wght@${font.weights}` : ''}`,
+    );
+  }
+  return families.length
+    ? `https://fonts.googleapis.com/css2?${families.join('&')}&display=swap`
+    : null;
+}
+
 /** What stands in while a font loads, or where it never does. */
 export const SANS_FALLBACK = "system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
 export const SERIF_FALLBACK = "Georgia, 'Times New Roman', serif";
@@ -89,4 +109,17 @@ export function fontStackOf(name: string | null | undefined): string | null {
   const font = formFontOf(name);
   if (!font) return null;
   return `'${font.name}', ${font.kind === 'serif' ? SERIF_FALLBACK : SANS_FALLBACK}`;
+}
+
+/**
+ * The heading font as CSS writes it, when it says something the font doesn't: null when there's none, or it's the
+ * very font the rest of the page is in. HandsFreeOS's own as a heading font, on a page in another font, is the app's
+ * own font variable, which every page of the web app has.
+ */
+export function headingStackOf(
+  headingFont: string | null | undefined,
+  font: string | null | undefined,
+): string | null {
+  if (!headingFont || headingFont === (font ?? FORM_DEFAULT_FONT)) return null;
+  return fontStackOf(headingFont) ?? `var(--font-sans, '${FORM_DEFAULT_FONT}', ${SANS_FALLBACK})`;
 }

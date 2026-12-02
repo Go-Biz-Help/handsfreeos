@@ -414,16 +414,24 @@ export const DESIGN_WORDS = {
       line: 'Line',
     },
     kit: {
-      hint: 'Your logo, color and font, ready to use.',
+      hint: 'Your logos, colors and fonts, ready to use.',
       logo: 'Logo',
       addLogo: 'Add your logo',
       noLogo: 'No logo yet. Add one in Settings → Workspace → Brand kit.',
+      moreLogos: 'More logos',
+      addMoreLogo: (n: number) => `Add logo ${n}`,
       color: 'Color',
       noColor: 'No brand color yet. Pick one in Settings → Workspace → Brand kit.',
       useColor: 'Use on what’s picked',
+      moreColors: 'More colors',
+      moreColorsHint: 'Click one to use it on what’s picked.',
+      useMoreColor: (hex: string) => `Use ${hex} on what’s picked`,
       font: 'Font',
       ownFont: 'HandsFreeOS’s own font, until you pick one in Settings → Workspace → Brand kit.',
       useFont: 'Use on the words picked',
+      headingFont: 'Heading font',
+      noHeadingFont:
+        'Headings use your font, until you pick a heading font in Settings → Workspace → Brand kit.',
       background: 'Page color',
       change: 'Change your brand kit',
     },
@@ -477,6 +485,7 @@ export const DESIGN_WORDS = {
       behindHint: 'With nothing behind it, a code only scans on a pale page.',
       font: 'Font',
       brandFont: 'Brand font',
+      headingFont: 'Heading font',
       size: 'Size',
       weight: 'Weight',
       bold: 'Bold',
@@ -498,6 +507,7 @@ export const DESIGN_WORDS = {
       opacityValue: (percent: number) => (percent <= 0 ? 'Solid' : `${percent}% see-through`),
       letterSpacing: 'Letter spacing',
       brandColor: 'Your brand color',
+      kitColor: 'From your brand kit',
       /** Said under a color or a font that follows the brand kit. */
       follows: 'Follows your brand kit: it changes when the kit does.',
       ownColor: 'Another color',
@@ -837,6 +847,7 @@ export const DESIGN_STEP_WORDS = {
     `Add a ${shape === 'rect' ? 'box' : shape === 'rounded' ? 'rounded box' : shape === 'ellipse' ? 'circle' : 'line'}`,
   addPicture: 'Add a picture',
   addLogo: 'Add the logo',
+  addMoreLogo: (which: number) => `Add logo ${which} from the brand kit`,
   addIcon: (name: string) => `Add an icon: ${name}`,
   addQr: (link: string) => `Add a QR code that opens ${quoted(link, 60)}`,
   addPhoto: (by: string) => `Add a free photo by ${by}`,
@@ -897,6 +908,10 @@ export const DESIGN_STEP_WORDS = {
     'That picture isn’t in Your pictures, or isn’t ready yet. List the business’s pictures and pick one that’s there.',
   noLogo:
     'The brand kit has no logo yet. Someone adds one in Settings → Workspace → Brand kit, and then it can go on a design.',
+  noMoreLogo: (which: number, have: number) =>
+    have === 0
+      ? `The brand kit has only its main logo, so there’s no logo ${which}. Someone adds more in Settings → Workspace → Brand kit → More logos; or leave logo out for the main one.`
+      : `The brand kit has no logo ${which}: it has its main logo and ${have} more. Give a number from 1 to ${have + 1}, or add one in Settings → Workspace → Brand kit → More logos.`,
   notAColor: (said: string) =>
     `“${said}” isn’t a color here. Give six hex digits like #2d69d8, or say brand for the brand color, white or black.`,
   notAFont: (said: string, some: readonly string[]) =>

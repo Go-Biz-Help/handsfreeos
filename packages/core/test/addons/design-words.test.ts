@@ -138,7 +138,8 @@ describe('a design from words', () => {
       expect(logo!.width / logo!.height).toBeCloseTo(LOGO.width / LOGO.height, 1);
       for (const t of texts(doc)) {
         expect(t.font, look).toBe('Poppins');
-        expect(t.fontFrom, look).toBe('brand');
+        // Bold words are headings, which take up a heading font the day the kit has one.
+        expect(t.fontFrom, look).toBe(t.weight >= 700 ? 'heading' : 'brand');
       }
       // The details are at the foot, the address and license with them on paper.
       const said = wordsIn(doc).join('\n');
@@ -360,7 +361,7 @@ describe('changing a drawing a step at a time', () => {
       [4, 1],
     ]);
     const [words, box, photo, logo] = done.added.map((a) => thing(done.doc, a.thingId!));
-    // Words in the brand's color follow it, in the brand's font.
+    // Words in the brand's color follow it, in the brand's font: a subheading follows the font for headings.
     expect(words).toMatchObject({
       kind: 'text',
       text: 'Book online',
@@ -368,7 +369,7 @@ describe('changing a drawing a step at a time', () => {
       color: '#e2572b',
       colorFrom: 'brand',
       font: 'Poppins',
-      fontFrom: 'brand',
+      fontFrom: 'heading',
     });
     expect(box).toMatchObject({
       kind: 'shape',
@@ -445,6 +446,55 @@ describe('changing a drawing a step at a time', () => {
       step({ do: 'change', thingId: line, font: 'poppins', color: '#E2572B' }),
     ]);
     expect(thing(followed.doc, line)).toMatchObject({ fontFrom: 'brand', colorFrom: 'brand' });
+  });
+
+  it('adds one of the kit’s other logos by its place, which stays as it is', () => {
+    const { doc } = post();
+    const mark = {
+      path: `${WS}/logo/44444444-4444-4444-8444-444444444444.png`,
+      width: 300,
+      height: 300,
+    };
+    const two = ctx({ kit: { ...KIT, moreLogos: [mark] } });
+    const done = applySteps(doc, two, [
+      step({ do: 'add_logo' }),
+      step({ do: 'add_logo', logo: 2 }),
+    ]);
+    expect(done.said).toEqual(['Add the logo', 'Add logo 2 from the brand kit']);
+    const [main, other] = done.added.map((a) => thing(done.doc, a.thingId!)) as ImageLayer[];
+    expect(main).toMatchObject({
+      picture: { from: 'logo', path: LOGO.path },
+      pictureFrom: 'brand',
+    });
+    expect(other!.picture).toEqual({ from: 'logo', ...mark });
+    expect(other!.pictureFrom).toBeUndefined();
+    expect(DesignDoc.safeParse(done.doc).success).toBe(true);
+    // One the kit doesn't have says how many it has, and where more are added.
+    expect(
+      refusal(() => applySteps(doc, two, [step({ do: 'add_logo', logo: 3 })])).message,
+    ).toMatch(/no logo 3.*1 more.*More logos/);
+    expect(
+      refusal(() => applySteps(doc, ctx(), [step({ do: 'add_logo', logo: 2 })])).message,
+    ).toMatch(/only its main logo/);
+  });
+
+  it('sets words in the kit’s heading font, by “heading” or by its name, and follows it', () => {
+    const { doc, heading, line } = post();
+    const two = ctx({ kit: { ...KIT, headingFont: 'Oswald' } });
+    const done = applySteps(doc, two, [
+      step({ do: 'change', thingId: line, font: 'heading' }),
+      step({ do: 'change', thingId: heading, font: 'oswald' }),
+      step({ do: 'add_words', page: 1, text: 'Open late', style: 'heading' }),
+      step({ do: 'add_words', page: 1, text: 'Every weekday until eight.' }),
+    ]);
+    expect(thing(done.doc, line)).toMatchObject({ font: 'Oswald', fontFrom: 'heading' });
+    expect(thing(done.doc, heading)).toMatchObject({ font: 'Oswald', fontFrom: 'heading' });
+    const [title, para] = done.added.map((a) => thing(done.doc, a.thingId!));
+    expect(title).toMatchObject({ font: 'Oswald', fontFrom: 'heading' });
+    expect(para).toMatchObject({ font: 'Poppins', fontFrom: 'brand' });
+    // No heading font in the kit: “heading” is the kit’s font, and takes up a heading font once there is one.
+    const plain = applySteps(doc, ctx(), [step({ do: 'change', thingId: line, font: 'heading' })]);
+    expect(thing(plain.doc, line)).toMatchObject({ font: 'Poppins', fontFrom: 'heading' });
   });
 
   it('copies and removes things, and adds, copies, recolors, moves and removes pages', () => {

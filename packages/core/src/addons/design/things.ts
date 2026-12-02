@@ -74,8 +74,11 @@ export function newText(
     readonly font: string;
     readonly color?: string;
     readonly count?: number;
-    /** Whether the words follow the brand kit's font from now on (./brand.ts): `font` is that font as it is today. */
-    readonly brandFont?: boolean;
+    /**
+     * Whether the words follow the brand kit's font from now on (./brand.ts), or its heading font: `font` is that
+     * font as it is today.
+     */
+    readonly brandFont?: boolean | 'heading';
   },
 ): TextLayer {
   const start = TEXT_START[kind];
@@ -92,7 +95,9 @@ export function newText(
     width,
     text: opts.text,
     font: opts.font,
-    ...(opts.brandFont ? { fontFrom: 'brand' as const } : {}),
+    ...(opts.brandFont
+      ? { fontFrom: opts.brandFont === 'heading' ? ('heading' as const) : ('brand' as const) }
+      : {}),
     size,
     weight: nearestWeight(opts.font, start.weight),
     italic: false,
@@ -158,7 +163,12 @@ export function newShape(
  * A new picture in the middle of the page, in its own shape: a logo at three tenths of the page, a photo at six. The
  * logo follows the brand kit (./brand.ts): a new one there takes its place here.
  */
-export function newImage(page: PageSize, picture: DesignPicture): ImageLayer {
+export function newImage(
+  page: PageSize,
+  picture: DesignPicture,
+  /** Whether a logo follows the brand kit's main logo from now on. One of the kit's more logos doesn't. */
+  follows = picture.from === 'logo',
+): ImageLayer {
   const box = newPictureBox(picture, page, picture.from === 'logo' ? 0.3 : undefined);
   return {
     id: newLayerId(),
@@ -168,7 +178,7 @@ export function newImage(page: PageSize, picture: DesignPicture): ImageLayer {
     opacity: 1,
     locked: false,
     picture,
-    ...(picture.from === 'logo' ? { pictureFrom: 'brand' as const } : {}),
+    ...(picture.from === 'logo' && follows ? { pictureFrom: 'brand' as const } : {}),
     radius: 0,
   };
 }

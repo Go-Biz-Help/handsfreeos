@@ -10,8 +10,8 @@ The owner's decisions and the build order are in `HANDSFREEOS_DESIGN_STUDIO_IMPL
 the editor; part 2, the ready-made templates and following the brand kit; part 3, pages, PDF, earlier versions
 and files the worker draws; part 4, the Assistant making and changing designs, and AI words; part 5, icons,
 QR codes, cropping, groups, word effects, free photos and finding a design by its words; part 6, AI pictures,
-Remove background and Make it another size; and part 7, the phone app: see a design, share it and change its
-words. The add-on is in
+Remove background and Make it another size; part 7, the phone app: see a design, share it and change its
+words; and part 8, the bigger brand kit: more colors, a font for headings and more logos, kept in core. The add-on is in
 `development`, offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
 business.
 
@@ -31,6 +31,7 @@ business.
 | Free photos: the library's addresses, credits and search shapes | `photos.ts` (pure)                                                                   |
 | A design as a PDF, with a print shop's edges                    | `pdf.ts` (pure; whoever makes the file hands the writer in)                          |
 | Following the brand kit: its colors, and catching a drawing up  | `brand.ts` (pure)                                                                    |
+| The bigger brand kit itself: more colors, heading font, logos   | core's `look/look.ts`, `commands/look.ts`; Settings: `look/brand-kit.tsx`            |
 | The ready-made templates, and their words by line of work       | `starters/` (pure; read only by the server)                                          |
 | The pages' words, and every refusal's                           | `words.ts`                                                                           |
 | The pages' names in the side menu                               | `pages.ts`                                                                           |
@@ -139,6 +140,41 @@ A color, a font or a logo on a design can be the brand kit's own. Then it change
 - **Its "Changed" time does move.** `private.addon_table_policies` gives the table a trigger that stamps
   `updated_at` on every write, so a catch-up, and keeping a small picture, each read as "Changed just now" on
   Designs. See "Not yet".
+
+## The bigger brand kit
+
+Part 8. A brand kit holds more than one color, font and logo. All of it is core's, in `workspaces.settings.look`,
+written by `look.set` and shown under **Settings → Workspace → Brand kit**, so forms, booking pages and the
+customer's pages use it too. No migration: the look is read forgivingly (`lookOf`), and a kit saved before this
+simply has none of it.
+
+- **More colors** (`look.moreColors`, up to 6). They're offered wherever a color is picked: in the editor's color
+  pickers and its Brand kit panel, and beside the color pickers of a form's and a booking page's design ("Your
+  brand colours"). `look.set` takes the whole list (`moreColors`), keeps each once and never the main color again.
+  **Nothing follows them.** A color picked from them is kept as picked; buttons and everything that follows the
+  kit stay in the main color.
+- **A font for headings** (`look.headingFont`; null is the kit's font). Words carry `fontFrom: 'heading'` instead of
+  `'brand'` and follow it (`brandFontFor`). A new heading or subheading starts that way (`wordsStart`), and so do a
+  ready-made template's and a design from words' bold words (`sketch.ts`: weight 700 and up, or `heading: true`).
+  With no heading font they come out in the kit's font, still marked, and change the day one is picked. Outside
+  Design Studio, the headings of forms, booking pages and the customer's pages take it (`--form-heading-font`,
+  `--kit-heading-font`), while the form or page has no font of its own.
+- **More logos** (`look.moreLogos`, up to 4). One is uploaded like the main logo, with `as: 'more'` on
+  `look.begin_upload`; the worker makes it the same way and `look.note_upload` keeps it beside the main one, leaving
+  the business's color alone. The editor's Brand kit panel offers them. **Only the main logo is followed:** one of
+  the others put on a design carries no `pictureFrom` and stays as it is. Pages and emails keep the main logo.
+- **A white logo is welcome there, and only there.** The main logo stands on white pages and emails, so the worker
+  still turns a too-light one down. As one more it's kept and marked `light`. A light one is never made the main
+  logo (`look_logo_light`), and never stands in when the main one is taken off.
+- **Make it the main logo** (`mainLogo`) swaps one of the others with the main one. **Remove** (`removeMoreLogo`)
+  takes one off. Taking the main logo off (`removeLogo`) lets the first of the others that shows on white stand in.
+  A logo's file stays in the `brand` bucket, because a design may still show it.
+- **One upload waits at a time.** A logo of the other kind sent while one is being made is refused
+  (`look_upload_busy`) rather than dropping the first. More logos need a main one first (`look_needs_main_logo`),
+  and a fifth is refused (`look_more_logos_full`).
+- **The Assistant** sets the colors and the heading font, takes a logo off and makes one the main logo
+  (`do_look_set`). It can't upload a logo. On a design, a step's `font` takes "heading", or either of the kit's
+  fonts by name.
 
 ## Ready-made templates
 
@@ -786,6 +822,13 @@ link to Templates opens the web.
   good.
 - **Saves stay quiet.** Don't emit an event on every save, and don't make the editor save more often than every 5
   seconds.
+- **The bigger brand kit is core's, never the add-on's.** More colors, the heading font and more logos live in
+  `settings.look` and are written only by the look commands. Design Studio reads them; it keeps no copy.
+- **Only the main color and the main logo are followed.** The more colors and more logos are offered and kept as
+  picked. Making them follow would change designs when someone only tidied their kit.
+- **`fontFrom` is `brand` or `heading`, kept in saved drawings.** Never rename one. A drawing saved before part 8
+  has `brand` on its headings, which keep following the kit's font until someone sets them to the heading font.
+- **The main logo is never a light one.** It stands on white. A white logo lives among the more logos.
 
 ## Where part 1 differs from the plan
 
@@ -864,8 +907,24 @@ link to Templates opens the web.
   where each box sits in the picture, and a list works with a thumb.
 - **No migration, and nothing new to sync.**
 
+## Where part 8 differs from the plan
+
+- **Headings follow the heading font by a mark of their own** (`fontFrom: 'heading'`), so the kit can change it
+  everywhere at once. Designs made before part 8 keep their headings in the kit's font; nothing rewrites them.
+- **The more colors and logos are offered, not followed.** The plan didn't say either way.
+- **A white logo can be kept,** which the main logo never could. It's the commonest reason to have a second logo.
+- **Forms, booking pages and the customer's pages use it now.** Posts and the email builder don't yet: see "Not
+  yet".
+- **No migration, and nothing new on the phone.** The phone shows no brand kit.
+
 ## Not yet
 
+- Posts (the Content Creator) and the email builder using the heading font, the more colors or the more logos.
+  They read the kit's main color, font and logo.
+- Following one of the kit's more colors, so a design changes when that color does. They're kept as picked.
+- Bringing older designs' headings over to the heading font in one go. A person sets each, or starts a new design.
+- Naming a color or a logo ("Dark blue", "White mark"). They're shown as they look.
+- The brand kit on the phone.
 - The Assistant making a design into an email. It reads a design's words and writes a campaign's email in blocks
   itself; Make it an email and Use a design are the person's, in the browser.
 - The Assistant picking a weight other than regular or bold, and seeing the page: it places by numbers.
@@ -896,7 +955,7 @@ link to Templates opens the web.
 - On the phone: starting a design, the editor, pictures, pages, templates and earlier versions. Sharing a PDF, or
   every page at once. Pinching the picture bigger. Asking before leaving with words typed and not saved. Designs
   with no signal.
-- A bigger brand kit, and many designs from a list: parts 8 and 9.
+- Many designs from a list: part 9.
 - Everyone uploading pictures. Adding to Your pictures is for people who may change how the business's pages look
   (core's `canAddPictures`), and so is Save to Your pictures. Anyone else designs with the pictures already there
   and downloads the file.

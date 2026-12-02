@@ -168,6 +168,7 @@ export function CalendarDesignModule({
                 shownAuto={shownColour(shown[DESIGN_TOKEN[c.key]])}
                 onChange={(next) => set({ colors: { [c.key]: next } })}
                 testId={`design-color-${c.key}`}
+                brandColors={brand.colors}
                 hint={c.hint}
               />
             ))}

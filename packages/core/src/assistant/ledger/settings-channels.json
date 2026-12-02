@@ -1,7 +1,7 @@
 {
   "area": "settings-channels",
   "title": "Settings: texting, email, website chat, Facebook and Instagram, templates and lead intake",
-  "checkedOn": "2026-12-01",
+  "checkedOn": "2026-12-02",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "1bc740e47407",
     "apps/mobile/src/app/app/w/[workspaceId]/chat-setup.tsx": "4a2af3014be3",
@@ -34,7 +34,7 @@
     "apps/web/src/components/settings/brand-appeal.tsx": "e63ecebc1c4d",
     "apps/web/src/components/settings/chat-design.tsx": "160cb091cb88",
     "apps/web/src/components/settings/chat-install.tsx": "000b8ddf3f39",
-    "apps/web/src/components/settings/chat-look-parts.tsx": "f7a53fa395ae",
+    "apps/web/src/components/settings/chat-look-parts.tsx": "dbb4fe6a8659",
     "apps/web/src/components/settings/email-addresses.tsx": "d659ab5262a1",
     "apps/web/src/components/settings/email-look.tsx": "56047bb1d96e",
     "apps/web/src/components/settings/email-page.tsx": "5d9ea64a9161",

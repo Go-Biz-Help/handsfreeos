@@ -359,6 +359,11 @@ words.
   presses **Start over from your brand kit**. The Font list's first choice, "Your brand kit’s", is null. The brand
   kit's own **Match my website** (`/v1/look/website-style`, `workspace.update`) fills its colour, font and corners at
   once and keeps them; the Assistant does the same with `read_website_brand_kit`, then `look.set`.
+- **Headings take the brand kit's heading font** (`look.headingFont`, Design Studio's part 8) while the form has no
+  font of its own: `formLook` sets `--form-heading-font`, which `.form-look :is(h1, h2, h3)` reads, and the font's
+  stylesheet link carries both families (`fontsHref`). A form with its own font keeps that for its headings too.
+  The kit's more colours (`look.moreColors`) are offered as swatches beside the design's colour pickers, under
+  "Your brand colours"; nothing follows them. See "The bigger brand kit" in `docs/designstudio.md`.
 - **A form on a website is see-through** unless its design gives it a background, so it sits on whatever part of the
   site it's in. Its page is always in the light colour scheme there, because a browser paints a solid backdrop behind
   a frame whose scheme differs from the page around it.
@@ -544,7 +549,8 @@ payment plan, document to sign and appointment page follow the brand kit, and en
 
 - **They follow the kit's font and corners** as well as its colour (`kitLook` in `apps/web/src/lib/look.ts`, from
   core's `pageKitOf` in `look/page-kit.ts`). The font comes from Google Fonts through one stylesheet link, and the
-  corners set the page's radius tokens. A kit with neither changes nothing. The booking site's other pages follow it
+  corners set the page's radius tokens. A kit with neither changes nothing. Their headings take the kit's heading
+  font when it has one (`--kit-heading-font`). The booking site's other pages follow it
   too (`PublicFrame`), except a booking page with a design of its own (part 3), which keeps that.
 - **The footer** (`components/look/business-footer.tsx`) shows the business name and license number, the postal
   address, the phone, the website and the social links. The worker fills it with `customerFooterOf` (core's

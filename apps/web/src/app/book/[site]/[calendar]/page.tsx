@@ -69,8 +69,10 @@ export default async function CalendarBookingPage({ params, searchParams }: Prop
       />
     );
   const kit = page.business.look ?? null;
-  // A calendar without a design of its own wears the brand kit's font and corners, once the kit has them.
-  const design = page.calendar.design ?? (kit?.font || kit?.corners ? DEFAULT_FORM_DESIGN : null);
+  // A calendar without a design of its own wears the brand kit's fonts and corners, once the kit has them.
+  const design =
+    page.calendar.design ??
+    (kit?.font || kit?.corners || kit?.headingFont ? DEFAULT_FORM_DESIGN : null);
   const businessColor = kit?.color ?? null;
   if (!embedded) {
     const frame = (
