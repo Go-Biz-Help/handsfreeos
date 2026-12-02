@@ -175,27 +175,35 @@ describe('a page drawn for a phone to look at', () => {
     expect(Math.max(small.width!, small.height!)).toBeLessThanOrEqual(PREVIEW_SIDE);
   });
 
-  it('leaves a small picture that’s up to date, and brings one that’s behind up to date', async () => {
+  it('leaves a small picture that’s up to date, and brings one that’s behind or gone up to date', async () => {
     const { designId, revision, doc } = await madeCard('Proof card');
     const theEditors = 'data:image/jpeg;base64,AAAA';
     await run('design.design.keep_preview', { designId, revision, picture: theEditors });
     await draw({ designId });
     expect((await smallPicture(designId)).preview).toBe(theEditors);
-    // Its words change, as they do from the phone: the small picture is a revision behind.
+    // The editor saves again, and is closed before it draws its small picture: that's a revision behind.
+    await run('design.design.save', { designId, revision, doc });
+    expect((await smallPicture(designId)).preview_revision).toBe(revision);
+    const next = await draw({ designId });
+    expect(next.revision).toBe(revision + 1);
+    const caughtUp = await smallPicture(designId);
+    expect(caughtUp.preview_revision).toBe(revision + 1);
+    expect(caughtUp.preview).not.toBe(theEditors);
+    // Its words change, as they do from the phone: no browser drew that, so the small picture is taken away.
     const changed = await run('design.design.change', {
       designId,
       steps: [
         { do: 'change', thingId: doc.pages[0]!.layers[0]!.id, text: 'Bayou Plumbing & Drain' },
       ],
     });
-    expect(changed.revision).toBe(revision + 1);
-    expect((await smallPicture(designId)).preview_revision).toBe(revision);
+    expect(changed.revision).toBe(revision + 2);
+    expect(await smallPicture(designId)).toEqual({ preview: null, preview_revision: null });
     // The next look at its first page draws the new words, and keeps them as the small picture.
     const again = await draw({ designId });
-    expect(again.revision).toBe(revision + 1);
+    expect(again.revision).toBe(revision + 2);
     const kept = await smallPicture(designId);
-    expect(kept.preview_revision).toBe(revision + 1);
-    expect(kept.preview).not.toBe(theEditors);
+    expect(kept.preview_revision).toBe(revision + 2);
+    expect(kept.preview).not.toBe(caughtUp.preview);
     expect(kept.preview!.startsWith('data:image/jpeg;base64,')).toBe(true);
   });
 
