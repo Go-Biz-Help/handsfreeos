@@ -4,6 +4,10 @@ import {
   CHAT_BLOCKED_NOTE,
   checkRich,
   COMPOSER_WORDS,
+  REPLY_WORDS,
+  replyAllCopies,
+  SEND_LATER_WORDS,
+  composerKeySends,
   EMAIL_SIGNATURE_WORDS,
   emailSignatureFilled,
   composerPlaceholder,
@@ -54,6 +58,7 @@ import {
   Send,
   Video,
   X,
+  CornerUpLeft,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -76,14 +81,17 @@ import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { apiBrowser, ApiError, errorMessage, unwrap } from '@/lib/api/client';
 import type { ConversationGet, EmailComposeOptions, PhoneSetupStatus } from '@/lib/api/types';
+import type { ComposerReplyTo } from '@/lib/assistant/drafts';
 import { useFocusOnOpen } from '@/lib/focus-on-open';
 import { formatDate } from '@/lib/format';
+import { useIsMac } from '@/lib/keys';
 import { readDraft, writeDraft } from '@/lib/inbox-drafts';
 import { useLiveVersion } from '@/lib/realtime/live-provider';
 import { cn } from '@/lib/utils';
 import { useWorkspaceShell } from '@/components/shell/workspace-shell';
 import { AttachmentChip } from './attachment-chip';
 import { ChannelIcon, QuietStrip, SegmentCounter, Words } from './bits';
+import { SendLaterMenu } from './send-later-menu';
 import type { PendingText } from './hooks';
 import { newRichDraft, RichEditor } from './rich-editor';
 import { SocialMark } from './social-bits';
@@ -280,10 +288,16 @@ function emailNote(
   );
 }
 
+/** The copies a box starts with: Reply all's people, or a cancelled email's Cc. */
+const startingCc = (
+  replyTo: ComposerReplyTo | undefined,
+  cc: readonly string[] | undefined,
+): readonly string[] => (replyTo?.all ? replyTo.people : (cc ?? []));
+
 /**
  * Write a text or an email. Texts: Enter sends and Shift+Enter adds a line, photos ride along as a picture
  * message, and quiet hours ask "send it now anyway?". Email: from a workspace address (or a connected
- * mailbox), a subject, copies and any file. `variant` picks the desktop box (with the Text / Email switch),
+ * mailbox), a subject, copies and any file; Enter starts a new line and Ctrl/⌘+Enter sends. `variant` picks the desktop box (with the Text / Email switch),
  * the phone's rounded input, or the record page's sheet; the last two write in the thread's own channel.
  */
 export function Composer({
@@ -299,11 +313,17 @@ export function Composer({
   initialText,
   initialSubject,
   initialMode,
+  initialCc,
+  initialReplyTo,
   draftScope = null,
 }: {
   target: ComposerTarget;
   variant: 'desktop' | 'phone' | 'sheet';
-  /** The conversation full screen or in a window of its own: the box grows to half the window, and an email's starts taller. */
+  /**
+   * The conversation full screen or in a window of its own: the box grows with the words up to half the window. An
+   * email's starts at four lines, not eight, so the emails above keep the room to be read (the customer, 1 Dec: "I
+   * popped it out. All I see is this and then my signature").
+   */
   roomy?: boolean;
   /** Kept up to date with what's typed, so Open in a new window can take it along. */
   typedRef?: RefObject<{ text: string; subject?: string; mode?: 'sms' | 'email' } | null>;
@@ -319,6 +339,13 @@ export function Composer({
   initialSubject?: string;
   /** Text or email to start on, when the draft was written as the other one; only where the switch is offered. */
   initialMode?: 'sms' | 'email';
+  /** An email's copies to start with (an email sent later, cancelled, back in the box). */
+  initialCc?: readonly string[];
+  /**
+   * Reply or Reply all on one email in the thread (the owner, 2 Dec 2026): the answer goes in that email's thread, and
+   * Reply all copies in the others who were on it (`people`), less the business's own addresses.
+   */
+  initialReplyTo?: ComposerReplyTo;
   /**
    * Where what's typed is kept on this device until it's sent (`composerDraftKey`): coming back to the conversation
    * finds the reply as it was left. Left out, nothing is kept.
@@ -338,8 +365,9 @@ export function Composer({
   const [opts, setOpts] = useState<EmailComposeOptions | null>(null);
   const [optsNonce, setOptsNonce] = useState(0);
   const [subject, setSubject] = useState<string | null>(initialSubject ?? null);
-  const [cc, setCc] = useState('');
-  const [ccOpen, setCcOpen] = useState(false);
+  const [replyTo, setReplyTo] = useState<ComposerReplyTo | null>(initialReplyTo ?? null);
+  const [cc, setCc] = useState(() => startingCc(initialReplyTo, initialCc).join(', '));
+  const [ccOpen, setCcOpen] = useState(() => startingCc(initialReplyTo, initialCc).length > 0);
   const [fromKey, setFromKey] = useState<string | null>(null);
   // The Signature button, pressed for this email: null follows "Add it to every email I write".
   const [signaturePick, setSignaturePick] = useState<boolean | null>(null);
@@ -352,6 +380,7 @@ export function Composer({
   const previews = useRef(new Set<string>());
   const ccId = useId();
   const email = mode === 'email';
+  const onMac = useIsMac();
 
   // A half-written reply (1 Dec 2026): kept on this device as it's typed, and found again when the person comes back.
   // The first pass reads what was kept (unless the box was handed a draft of its own); later ones keep what's typed,
@@ -453,6 +482,30 @@ export function Composer({
       cancelled = true;
     };
   }, [email, optsConversation, optsPerson, target.workspaceId, emailLive, optsNonce]);
+
+  // Reply or Reply all pressed on an email: the cursor goes in the box, ready for the answer (not on a phone's).
+  useEffect(() => {
+    if (initialReplyTo && variant !== 'phone') requestAnimationFrame(() => area.current?.focus());
+  }, [initialReplyTo, variant]);
+  // Reply all: the business's own addresses come out of Cc once the box knows them (once, so it never undoes an edit).
+  const ccCleaned = useRef(false);
+  useEffect(() => {
+    if (!opts || !replyTo?.all || ccCleaned.current) return;
+    ccCleaned.current = true;
+    const ours = [
+      ...opts.addresses.map((a) => a.address),
+      ...opts.mailboxes.map((m) => m.accountEmail),
+    ];
+    setCc((typed) => {
+      const kept = replyAllCopies(
+        { fromAddress: null, toAddresses: typed.split(/[\s,;]+/), ccAddresses: [], subject: null },
+        opts.to ?? null,
+        ours,
+      );
+      if (!kept.length) setCcOpen(false);
+      return kept.join(', ');
+    });
+  }, [opts, replyTo]);
 
   // Photo previews are local object URLs: let them go with the component.
   useEffect(() => {
@@ -720,7 +773,8 @@ export function Composer({
     }
   }
 
-  async function sendEmail(body: string) {
+  /** An email, now or (Send later) at `sendAt`, when it waits in the thread instead of showing as sending. */
+  async function sendEmail(body: string, sendAt?: Date) {
     if (!opts || !from) return;
     // A new email with no subject goes out under the business name.
     const subj = emailSubjectOf(subjectValue, {
@@ -729,7 +783,7 @@ export function Composer({
     });
     const copies = cc.split(/[\s,;]+/).filter(Boolean);
     const clientId = crypto.randomUUID();
-    if (!cross)
+    if (!cross && !sendAt)
       onPending?.({
         clientId,
         body,
@@ -759,15 +813,22 @@ export function Composer({
               : { emailAddressId: from.emailAddressId }),
             ...(hasSignature ? { signature: signatureOn } : {}),
             attachmentFileIds: files.map((f) => f.fileId),
+            ...(replyTo && !cross ? { inReplyToMessageId: replyTo.messageId } : {}),
+            ...(sendAt ? { sendAt: sendAt.toISOString() } : {}),
             clientId,
           },
         }),
       );
-      if (!cross) onSettled?.(clientId, { messageId: out.messageId });
+      if (!cross && !sendAt) onSettled?.(clientId, { messageId: out.messageId });
       setFiles([]);
       setCc('');
       setCcOpen(false);
       setSubject(null);
+      setReplyTo(null);
+      if (out.scheduledFor)
+        toast.success(
+          SEND_LATER_WORDS.scheduled(who ?? opts.to ?? '', out.scheduledFor, target.timeZone),
+        );
       setSignaturePick(null);
       setOptsNonce((n) => n + 1);
       if (cross) toast.success(SENT_WORDS.emailElsewhere(opts.to ?? ''));
@@ -777,12 +838,19 @@ export function Composer({
         crossChannel: cross,
       });
     } catch (e) {
-      if (!cross) onDropPending?.(clientId);
+      if (!cross && !sendAt) onDropPending?.(clientId);
       setText(body);
       toast.error(errorMessage(e));
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Send later on an email: it waits in the thread until `at`, and can be cancelled until then. */
+  function sendLater(at: Date) {
+    const body = text.trim();
+    if (!body || busy || off || !email) return;
+    void sendEmail(body, at);
   }
 
   /**
@@ -873,8 +941,17 @@ export function Composer({
           : sendText(body, when));
   }
 
+  // An email's Enter starts a new line, as in any mail app; Ctrl/⌘+Enter or Send sends it. A text sends on Enter.
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+    const press = {
+      key: e.key,
+      shiftKey: e.shiftKey,
+      ctrlKey: e.ctrlKey,
+      metaKey: e.metaKey,
+      altKey: e.altKey,
+      isComposing: e.nativeEvent.isComposing,
+    };
+    if (composerKeySends(press, email)) {
       e.preventDefault();
       send();
     }
@@ -1039,7 +1116,7 @@ export function Composer({
             disabled={off}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKeyDown}
-            enterKeyHint="send"
+            enterKeyHint={email ? 'enter' : 'send'}
             aria-label="Message"
             placeholder={placeholder}
             className="min-h-11 flex-1 resize-none rounded-[22px] border border-border-strong bg-card px-4 py-[10px] text-base leading-[1.4] placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-ring disabled:border-border disabled:bg-card-2"
@@ -1208,6 +1285,34 @@ export function Composer({
         (!email && !chat && !social && target.quiet.quiet ? (
           <QuietStrip>{quietLine}</QuietStrip>
         ) : null)}
+      {email && replyTo && !cross && !off ? (
+        <div
+          className="flex items-center gap-1.5 text-xs text-text-2"
+          data-testid="composer-replying"
+        >
+          <CornerUpLeft className="h-3.5 w-3.5 flex-none text-text-3" strokeWidth={1.75} />
+          <span className="min-w-0 flex-1 truncate">
+            {REPLY_WORDS.replyingTo(replyTo.all, replyTo.subject)}
+          </span>
+          <button
+            type="button"
+            aria-label={REPLY_WORDS.stopReplying}
+            title={REPLY_WORDS.stopReplying}
+            onClick={() => {
+              if (replyTo.all) {
+                setCc('');
+                setCcOpen(false);
+              }
+              setSubject(null);
+              setReplyTo(null);
+            }}
+            className="rounded-control p-0.5 text-text-3 hover:bg-card-2 hover:text-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+            data-testid="composer-replying-stop"
+          >
+            <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </button>
+        </div>
+      ) : null}
       {email && !off && variant === 'desktop' ? (
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2 text-[13px]">
@@ -1234,7 +1339,7 @@ export function Composer({
               <Input
                 id={ccId}
                 inputSize="sm"
-                autoFocus
+                autoFocus={!replyTo?.all}
                 value={cc}
                 onChange={(e) => setCc(e.target.value)}
                 placeholder="name@example.com"
@@ -1273,7 +1378,7 @@ export function Composer({
         {hidden}
         <textarea
           ref={area}
-          rows={roomy && email ? 8 : variant === 'sheet' ? 3 : 2}
+          rows={roomy && email ? 4 : variant === 'sheet' ? 3 : 2}
           value={text}
           disabled={off}
           onChange={(e) => setText(e.target.value)}
@@ -1377,8 +1482,11 @@ export function Composer({
             </button>
           ) : null}
           {variant === 'desktop' ? (
-            <span className="hidden pl-0.5 text-xs text-text-3 lg:inline">
-              {COMPOSER_WORDS.enterSends}
+            <span
+              className="hidden pl-0.5 text-xs text-text-3 lg:inline"
+              data-testid="composer-enter-hint"
+            >
+              {email ? COMPOSER_WORDS.emailEnterSends(onMac) : COMPOSER_WORDS.enterSends}
             </span>
           ) : null}
           <span className="flex-1" />
@@ -1403,16 +1511,28 @@ export function Composer({
               photos={files.length}
             />
           )}
-          <Button
-            size="sm"
-            disabled={sendDisabled}
-            loading={busy}
-            onClick={() => send()}
-            data-testid="composer-send"
-          >
-            {busy ? null : <Send className="h-3.5 w-3.5" strokeWidth={1.5} />}
-            {sendLabel(mode, target.quiet.quiet, off)}
-          </Button>
+          <div className="flex items-center">
+            <Button
+              size="sm"
+              disabled={sendDisabled}
+              loading={busy}
+              onClick={() => send()}
+              title={email ? COMPOSER_WORDS.emailSendTitle(onMac) : undefined}
+              className={cn(email && !off && 'rounded-r-none')}
+              data-testid="composer-send"
+            >
+              {busy ? null : <Send className="h-3.5 w-3.5" strokeWidth={1.5} />}
+              {sendLabel(mode, target.quiet.quiet, off)}
+            </Button>
+            {/* Send later, on an email (a customer, 1 Dec 2026: "My ass sending emails at 1am"). */}
+            {email && !off ? (
+              <SendLaterMenu
+                timeZone={target.timeZone}
+                disabled={sendDisabled}
+                onPick={sendLater}
+              />
+            ) : null}
+          </div>
         </div>
       </div>
       {email && (chips || (variant === 'desktop' && !cross && !off)) ? (

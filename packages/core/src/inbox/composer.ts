@@ -459,6 +459,10 @@ export const COMPOSER_WORDS = {
     'Replies show in their portal. If they don’t read one within 10 minutes, they get an email with a link.',
   repliesHere: 'Replies come back to this thread.',
   enterSends: 'Enter sends · Shift+Enter adds a line',
+  /** An email's box: Enter starts a new line, as in any mail app (`composerKeySends`). */
+  emailEnterSends: (mac: boolean) => `${mac ? '⌘' : 'Ctrl'}+Enter sends · Enter adds a line`,
+  /** The Send button's tooltip on an email. */
+  emailSendTitle: (mac: boolean) => `Send (${mac ? '⌘' : 'Ctrl'}+Enter)`,
   addingFile: 'Adding the file…',
   addingPhoto: 'Adding the photo…',
   attachPhoto: 'Attach a photo',
@@ -478,6 +482,32 @@ export const COMPOSER_WORDS = {
  * A reply written on the phone that hasn't reached HandsFreeOS, under its bubble (the Inbox canvas's "A text written
  * with no signal"): when it goes on its own, or what it waits for.
  */
+/** A key pressed in the message box, as much of it as decides whether it sends. */
+export interface ComposerKeyPress {
+  readonly key: string;
+  readonly shiftKey: boolean;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly altKey: boolean;
+  /** Still choosing a character (Japanese, Chinese, an accent): Enter picks it, and never sends. */
+  readonly isComposing?: boolean;
+}
+
+/**
+ * Whether a key sends what's in the message box (a customer, 1 Dec 2026: "I pressed enter to space a row and it sent
+ * the damn email. Like in what email does that happen"; it was a big pitch to a client).
+ *
+ * - **An email is written like a letter**, as in Gmail and Outlook: Enter starts a new line, and only Ctrl+Enter
+ *   (⌘+Enter on a Mac) or the Send button sends it.
+ * - **A text, a website chat or a Messenger reply is a quick line**: Enter sends it and Shift+Enter adds a line.
+ *   Ctrl/⌘+Enter sends those too, so the one habit works everywhere.
+ */
+export function composerKeySends(e: ComposerKeyPress, email: boolean): boolean {
+  if (e.key !== 'Enter' || e.isComposing || e.altKey || e.shiftKey) return false;
+  if (e.ctrlKey || e.metaKey) return true;
+  return !email;
+}
+
 export const PENDING_REPLY_WORDS = {
   /** "Waiting for signal — sends by 10:42 AM". */
   waiting: (goesBy: string) => `Waiting for signal — sends by ${goesBy}`,

@@ -563,6 +563,8 @@ export const emailReceive = defineCommand({
               snoozedUntil: null,
               closedAt: null,
               closedBy: null,
+              // Back in the Inbox, still in its folder (20261027039300).
+              filedAt: null,
             }
           : {}),
         ...(nudge

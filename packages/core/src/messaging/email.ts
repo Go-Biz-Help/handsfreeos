@@ -171,6 +171,7 @@ export async function sendableMailboxes(tx: Tx, workspaceId: string, userId: str
 export async function threadHeaders(
   tx: Tx,
   conversationId: string,
+  opts: { readonly replyTo?: string | null } = {},
 ): Promise<{ inReplyTo: string | null; references: string[]; subject: string | null }> {
   const [last] = await tx
     .select({
@@ -179,9 +180,19 @@ export async function threadHeaders(
       subject: messages.subject,
     })
     .from(messages)
-    .where(and(eq(messages.conversationId, conversationId), isNotNull(messages.messageIdHeader)))
+    .where(
+      and(
+        eq(messages.conversationId, conversationId),
+        isNotNull(messages.messageIdHeader),
+        // An email that hasn't gone (one sent later, still waiting, or cancelled) isn't in the customer's mail.
+        eq(messages.went, true),
+        // Reply on one email in the thread: that one, when it's there.
+        opts.replyTo ? eq(messages.id, opts.replyTo) : undefined,
+      ),
+    )
     .orderBy(desc(messages.occurredAt), desc(messages.id))
     .limit(1);
+  if (!last && opts.replyTo) return threadHeaders(tx, conversationId);
   if (!last?.header) return { inReplyTo: null, references: [], subject: last?.subject ?? null };
   return {
     inReplyTo: last.header,

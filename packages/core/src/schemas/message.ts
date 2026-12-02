@@ -81,9 +81,16 @@ export const MessageSendInput = z
     campaignRecipientId: uuid.optional(),
     /**
      * The customer's message this answers. In quiet hours the AI teammate may text only a direct reply to the
-     * latest text in the conversation, soon after it arrived.
+     * latest text in the conversation, soon after it arrived. An email (Reply or Reply all on one in the thread) goes
+     * in that email's thread in the customer's mail, under its subject.
      */
     inReplyToMessageId: uuid.optional(),
+    /**
+     * Email: send it later, at this moment (a customer, 1 Dec 2026: "a delay where you tell it what time to send the
+     * email"). It waits in the conversation, shown with when it goes and cancellable, and HandsFreeOS sends it then.
+     * A moment a minute away or less sends it now. A person only, up to a year ahead.
+     */
+    sendAt: isoDateTime.optional(),
     /**
      * Texts: buttons, a card or a carousel to go with the words (0103). It goes as RCS where the customer's
      * phone can show it and as a text with the choices written out where it can't; nobody picks which.
@@ -147,6 +154,14 @@ export const MessageSendInput = z
     path: ['sendAfterQuietHours'],
     error: 'Only texts wait for quiet hours to end.',
   })
+  .refine((v) => v.channel === 'email' || !v.sendAt, {
+    path: ['sendAt'],
+    error: 'Only emails can be sent later. A text in quiet hours can wait for them to end.',
+  })
+  .refine((v) => !v.sendAt || !v.campaignRecipientId, {
+    path: ['sendAt'],
+    error: 'A campaign sends on its own schedule.',
+  })
   .refine((v) => v.channel === 'sms' || !v.rich, {
     path: ['rich'],
     error: 'Buttons, cards and carousels go in texts.',
@@ -164,7 +179,7 @@ export const MessageSendOutput = z.object({
   conversationId: uuid,
   status: z.string(),
   duplicate: z.boolean(),
-  /** A text held until quiet hours end: when it goes. */
+  /** A text held until quiet hours end, or an email sent later: when it goes. */
   scheduledFor: isoDateTime.optional(),
 });
 export const MessageRetryInput = z.object({ workspaceId: uuid, messageId: uuid });
@@ -173,7 +188,7 @@ export const MessageRetryOutput = z.object({
   /** A text tried again in quiet hours waits for them to end: when it goes. */
   scheduledFor: isoDateTime.optional(),
 });
-/** A text waiting for quiet hours to end, cancelled: it never goes. */
+/** A text waiting for quiet hours to end, or an email waiting for its time, cancelled: it never goes. */
 export const MessageCancelScheduledInput = z.object({ workspaceId: uuid, messageId: uuid });
 export const MessageCancelScheduledOutput = z.object({
   messageId: uuid,
@@ -288,7 +303,7 @@ export const MessageAttachMediaInput = z.object({
   media: z.array(MediaRefSchema).min(1).max(10),
 });
 export const MessageAttachMediaOutput = z.object({ messageId: uuid });
-/** Worker: a text held until quiet hours end, when they do. */
+/** Worker: a text held until quiet hours end, when they do; an email sent later, at its time. */
 export const MessageReleaseScheduledInput = z.object({ workspaceId: uuid, messageId: uuid });
 export const MessageReleaseScheduledOutput = z.object({
   messageId: uuid,
@@ -340,7 +355,7 @@ export const ThreadItem = z.object({
   recordingSeconds: z.number().int().nullable(),
   /** 'bridge': a call through the teammate's own cell (answeredBy is who pressed 1 to place it). */
   answeredVia: z.enum(['browser', 'forwarding', 'bridge', 'ai']).nullable(),
-  /** A text waiting for quiet hours to end: when it goes (it can still be cancelled). */
+  /** A text waiting for quiet hours to end, or an email sent later: when it goes (it can still be cancelled). */
   scheduledFor: isoDateTime.nullable(),
   transcript: z.string().nullable(),
   /** Where the words got to: null before anything was asked, then pending, completed or failed. */
@@ -380,8 +395,14 @@ export const ThreadItem = z.object({
   editedAt: isoDateTime.nullable(),
   /** The customer took it back: nothing of what it said is kept. */
   unsentAt: isoDateTime.nullable(),
-  /** Email a person wrote (20261027038000): the plain text of the signature it went with. */
-  signature: z.object({ text: z.string() }).nullable().optional(),
+  /**
+   * Email a person wrote (20261027038000): the signature it went with, its plain text and its HTML (null when it went
+   * as the plain text drawn as HTML), so the thread can show the email as it was delivered.
+   */
+  signature: z
+    .object({ text: z.string(), html: z.string().nullable().optional() })
+    .nullable()
+    .optional(),
 });
 export type ThreadItem = z.infer<typeof ThreadItem>;
 export const ConversationThreadInput = ListInput.extend({

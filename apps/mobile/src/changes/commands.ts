@@ -80,6 +80,8 @@ import {
   ConversationHandToAiOutput,
   ConversationLinkPersonInput,
   ConversationLinkPersonOutput,
+  ConversationFileInput,
+  ConversationFileOutput,
   ConversationMoveInput,
   ConversationMoveOutput,
   ConversationOpenInput,
@@ -135,6 +137,8 @@ import {
   LookSetOutput,
   LookUseUploadInput,
   LookUseUploadOutput,
+  MailFolderCreateInput,
+  MailFolderCreateOutput,
   MainOfferPublishInput,
   MainOfferPublishOutput,
   MainOfferSaveDirectionInput,
@@ -680,6 +684,9 @@ export const PHONE_COMMANDS = {
   // Moving an email thread between the Inbox, Other mail and Spam, and sharing someone's own mail with the team
   // (M19): online only, so the thread is where the person put it when they look again.
   'conversation.move': command(ONLINE, ConversationMoveInput, ConversationMoveOutput),
+  // Into one of the business's folders, or back to the Inbox, and a new folder to move into (2 Dec 2026, "Like
+  // Gmail"): online only, like the move above, so the folder the person picked is where it is when they look again.
+  'conversation.move_to_folder': command(ONLINE, ConversationFileInput, ConversationFileOutput),
   'conversation.mark_unread': command(ANYTIME, ConversationRefInput, ConversationRefOutput),
   'conversation.open': command(ANYTIME, ConversationOpenInput, ConversationOpenOutput),
   'conversation.reopen': command(ANYTIME, ConversationRefInput, ConversationRefOutput),
@@ -731,6 +738,7 @@ export const PHONE_COMMANDS = {
   'look.use_upload': command(ONLINE, LookUseUploadInput, LookUseUploadOutput),
   // Settings → Main offer: a part edited, the direction, a list for content, and going live. Online, since each is for the draft as the
   // server has it now (its revision) and the score the worker gave it.
+  'mail_folder.create': command(ONLINE, MailFolderCreateInput, MailFolderCreateOutput),
   'main_offer.publish': command(ONLINE, MainOfferPublishInput, MainOfferPublishOutput),
   'main_offer.save_direction': command(
     ONLINE,

@@ -127,6 +127,10 @@ export const ConversationSummary = z.object({
   private: z.boolean(),
   /** The record a thread is about: a portal thread's deal (Real Estate round two). */
   record: z.object({ id: uuid, name: z.string() }).nullable().default(null),
+  /** The business's folder it is in (20261027039300), or null. */
+  mailFolder: z.object({ id: uuid, name: z.string() }).nullable().default(null),
+  /** Moved into its folder and out of the Inbox; false again once the customer writes. */
+  filed: z.boolean().default(false),
 });
 export type ConversationSummary = z.infer<typeof ConversationSummary>;
 
@@ -148,6 +152,17 @@ export const InboxListInput = ListInput.extend({
   unread: z.boolean().optional(),
   /** One customer's conversations in any status (the record page); `status` is ignored with it. */
   personId: uuid.optional(),
+  /**
+   * Only email on this one of the business's addresses, as the Inbox's address menu picks it (a customer, 1 Dec 2026:
+   * "I've got a blake@ and an office@"). Texts and chats aren't on an address, so they step aside.
+   */
+  address: z.string().trim().toLowerCase().max(320).optional(),
+  /**
+   * One of the business's folders (20261027039300): every conversation in it that isn't archived, whatever its box
+   * and status, as a Gmail label shows. Without it, a conversation filed in a folder is out of every box but Archived
+   * and the customer's record, until the customer writes again.
+   */
+  folderId: uuid.optional(),
 });
 export const InboxListOutput = z.object({
   items: z.array(ConversationSummary),
@@ -182,6 +197,25 @@ export const InboxSummaryOutput = z.object({
     spam: z.number().int(),
     own: z.boolean(),
   }),
+  /**
+   * The business's email addresses the Inbox can be narrowed to, the default first: the team's, and the viewer's own.
+   * Somebody else's own address isn't one: its mail is theirs alone.
+   */
+  addresses: z.array(z.string()),
+  /**
+   * The business's folders, A to Z (20261027039300): how many customers are in each, and how many of those have
+   * something unread, counted as the folder's list shows them.
+   */
+  folders: z
+    .array(
+      z.object({
+        id: uuid,
+        name: z.string(),
+        count: z.number().int(),
+        unread: z.number().int(),
+      }),
+    )
+    .default([]),
 });
 
 export const canTextReason = z.enum([
@@ -413,6 +447,45 @@ export const EmailSenderRuleRemoveInput = z.object({
   address: z.string().trim().toLowerCase().min(3).max(320),
 });
 export const EmailSenderRuleRemoveOutput = z.object({ address: z.string(), removed: z.boolean() });
+/**
+ * The business's own Inbox folders (a customer, 1 Dec 2026: "As long as I can create folders…"), shared by the team and
+ * worked like Gmail's: a conversation moved into one leaves the Inbox, and comes back to it, still in the folder, when
+ * the customer writes again.
+ */
+const mailFolderName = z
+  .string()
+  .trim()
+  .min(1, 'Give the folder a name, like Clients or Invoices.')
+  .max(60, 'Keep a folder’s name to 60 characters.');
+export const MailFolderRef = z.object({ id: uuid, name: z.string() });
+export type MailFolderRef = z.infer<typeof MailFolderRef>;
+export const MailFolderCreateInput = z.object({ workspaceId: uuid, name: mailFolderName });
+export const MailFolderCreateOutput = z.object({ folderId: uuid, name: z.string() });
+export const MailFolderRenameInput = z.object({
+  workspaceId: uuid,
+  folderId: uuid,
+  name: mailFolderName,
+});
+export const MailFolderRenameOutput = z.object({
+  folderId: uuid,
+  name: z.string(),
+  changed: z.boolean(),
+});
+export const MailFolderDeleteInput = z.object({ workspaceId: uuid, folderId: uuid });
+export const MailFolderDeleteOutput = z.object({
+  folderId: uuid,
+  deleted: z.boolean(),
+  /** How many conversations went back to the Inbox with it gone. */
+  backInInbox: z.number().int(),
+});
+/** Moving a conversation into one of the business's folders, or (folderId null) back to the Inbox and out of it. */
+export const ConversationFileInput = z.object({ ...conversationRef, folderId: uuid.nullable() });
+export const ConversationFileOutput = z.object({
+  conversationId: uuid,
+  folderId: uuid.nullable(),
+  /** False when it was already there, so a double-click is visibly a no-op. */
+  changed: z.boolean(),
+});
 export const ConversationLinkPersonOutput = z.object({
   conversationId: uuid,
   personId: uuid,

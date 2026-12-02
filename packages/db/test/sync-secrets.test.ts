@@ -38,6 +38,8 @@ const PUBLISHED = [
   'portal_access',
   // What the bell lists: a person's own notifications (20261027012600).
   'notifications',
+  // The Inbox's own folders, the team's (20261027039300).
+  'mail_folders',
   'ai_teammate_drafts',
   'ai_teammates',
   'appointment_attendees',

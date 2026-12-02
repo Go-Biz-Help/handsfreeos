@@ -28,6 +28,10 @@ export interface InboxFilters {
   readonly q?: string;
   /** Only customers with something unread. */
   readonly unread?: boolean;
+  /** Only email on this one of the business's addresses (the address menu). */
+  readonly address?: string;
+  /** One of the business's folders: everything in it, whatever the box and status. */
+  readonly folderId?: string;
 }
 
 const PAGE = 30;
@@ -56,7 +60,7 @@ export function useInboxList(workspaceId: string, filters: InboxFilters, off = f
   );
   const inTurn = useInTurn();
   const mailbox = filters.mailbox ?? 'team';
-  const key = `${off ? 'off' : ''}|${mailbox}|${filters.box}|${filters.status}${filters.otherStatuses ? '+others' : ''}|${filters.channel ?? ''}|${filters.q ?? ''}|${filters.unread ? 'unread' : ''}`;
+  const key = `${off ? 'off' : ''}|${mailbox}|${filters.box}|${filters.status}${filters.otherStatuses ? '+others' : ''}|${filters.channel ?? ''}|${filters.q ?? ''}|${filters.unread ? 'unread' : ''}|${filters.address ?? ''}|${filters.folderId ?? ''}`;
   const [state, setState] = useState<{
     key: string;
     items: ConversationSummary[];
@@ -78,6 +82,8 @@ export function useInboxList(workspaceId: string, filters: InboxFilters, off = f
       ...(filters.channel ? { channel: filters.channel } : {}),
       ...(filters.q ? { q: filters.q } : {}),
       ...(filters.unread ? { unread: true } : {}),
+      ...(filters.address ? { address: filters.address } : {}),
+      ...(filters.folderId ? { folderId: filters.folderId } : {}),
     }),
     [
       workspaceId,
@@ -88,6 +94,8 @@ export function useInboxList(workspaceId: string, filters: InboxFilters, off = f
       filters.channel,
       filters.q,
       filters.unread,
+      filters.address,
+      filters.folderId,
     ],
   );
 

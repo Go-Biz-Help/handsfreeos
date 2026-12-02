@@ -1,5 +1,6 @@
 'use client';
-import { ImageOff } from 'lucide-react';
+import { MAIL_BODY_WORDS } from '@hfos/core';
+import { ExternalLink, ImageOff } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { publicEnv } from '@/lib/env';
@@ -34,20 +35,24 @@ function frameDoc(html: string, inline: readonly (string | null)[], remote: bool
 }
 
 /**
- * A received email's HTML, in a sandboxed frame (never allow-scripts) sized to its content. Email HTML
- * assumes white, so the frame stays white in dark mode too.
+ * An email's HTML, in a sandboxed frame (never allow-scripts) sized to its content: a received one as it came, or one
+ * we sent as it was delivered. Email HTML assumes white, so the frame stays white in dark mode too. Open in a new tab
+ * shows it alone, full size, the way the browser would.
  */
 export function MailBody({
   html,
   media,
   title,
+  imagesOn = false,
 }: {
   html: string;
   media: readonly Media[];
   title: string;
+  /** An email we sent: its pictures (a signature's logo) are the sender's own, so they show at once. */
+  imagesOn?: boolean;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const [remote, setRemote] = useState(false);
+  const [remote, setRemote] = useState(imagesOn);
   const [inline, setInline] = useState<(string | null)[]>([]);
   const hasRemote = html.includes('data-remote-src=');
   const hasInline = html.includes('data-hfos-media=');
@@ -117,6 +122,30 @@ export function MailBody({
           className="block h-16 w-full border-0"
         />
       </div>
+      <div className="flex justify-end">
+        <Button
+          variant="ghost"
+          className="h-6 gap-1 px-1.5 text-xs text-text-3"
+          onClick={() => openAlone(doc, title)}
+          data-testid="mail-open-tab"
+        >
+          <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
+          {MAIL_BODY_WORDS.openTab}
+        </Button>
+      </div>
     </div>
   );
+}
+
+/**
+ * The email alone in a new tab. Its document keeps the frame's policy (no scripts at all, the same pictures), so a
+ * page on our own address can't run anything the email carried. The tab's address is let go once it has loaded.
+ */
+function openAlone(doc: string, title: string) {
+  const safe = title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const titled = doc.replace('<head>', `<head><title>${safe}</title>`);
+  const url = URL.createObjectURL(new Blob([titled], { type: 'text/html' }));
+  const tab = window.open(url, '_blank', 'noopener');
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return tab;
 }

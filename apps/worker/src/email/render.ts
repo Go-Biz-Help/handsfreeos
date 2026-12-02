@@ -5,6 +5,7 @@
 import {
   emailHtml,
   emailSignatureHtml,
+  withoutBoldStars,
   withSignatureText,
   type EmailBlocksDraw,
   type EmailBrand,
@@ -43,7 +44,8 @@ export function emailParts(
   const body = m.bodyText ?? '';
   const signature = sendableSignature(m.signature);
   return {
-    text: withSignatureText(body, signature),
+    // `**bold**` stars, pasted from an AI tool, are bold in the HTML and left off the plain text.
+    text: withSignatureText(withoutBoldStars(body), signature),
     html: renderEmailHtml(body, brand, blocks, emailSignatureHtml(signature)),
   };
 }

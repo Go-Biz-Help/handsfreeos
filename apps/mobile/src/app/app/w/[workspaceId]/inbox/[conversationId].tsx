@@ -19,8 +19,12 @@ import {
   mailMoves,
   nameProblem,
   PENDING_REPLY_WORDS,
+  replyAllCopies,
   replySubject,
+  replySubjectOf,
+  REPLY_WORDS,
   rowName,
+  SEND_LATER_WORDS,
   SENDER_WORDS,
   SENT_WORDS,
   SOCIAL_CHANNEL_NAMES,
@@ -40,6 +44,7 @@ import {
   type MailMove,
   type RichDraft,
   type StageRef,
+  type ThreadItemShape,
   VIDEO_LINK_WORDS,
 } from '@hfos/core';
 import { useQuery } from '@powersync/react-native';
@@ -83,6 +88,7 @@ import { LinkPersonSheet } from '@/components/inbox/link-person-sheet';
 import { LaneSwitcher } from '@/components/inbox/lane-switcher';
 import { OwnMailDraftCard, OwnMailDraftUsed } from '@/components/inbox/own-mail-draft';
 import { PendingReplyBubble } from '@/components/inbox/pending-reply';
+import { MoveToFolderSheet } from '@/components/inbox/folder-sheet';
 import { CallCard, DayDivider, EmailCard, MessageBubble } from '@/components/inbox/thread-items';
 import { ReplyFeedback } from '@/components/ai-team/reply-feedback';
 import { DeleteSheet } from '@/components/bin/delete-sheet';
@@ -103,7 +109,7 @@ import { savePerson, saveTags, type PersonEdit } from '@/customers/actions';
 import { TAGS_OF_SQL, TAGS_SQL } from '@/customers/queries';
 import { moveLead, setNextAction } from '@/pipeline/actions';
 import { useStagesOf } from '@/pipeline/use-pipeline';
-import { conversationActions } from '@/inbox/actions';
+import { conversationActions, moveToFolder } from '@/inbox/actions';
 import { readPhoneDraft, writePhoneDraft } from '@/inbox/drafts';
 import { startCall } from '@/inbox/calls';
 import { inputOf, type PendingReply } from '@/inbox/outbox';
@@ -114,7 +120,7 @@ import { useEmailFacts } from '@/inbox/use-email';
 import { useMySignature } from '@/inbox/use-my-signature';
 import { useOwnMailDraft, type OwnMailDraft } from '@/inbox/use-own-mail-draft';
 import { useSender } from '@/inbox/use-sender';
-import { useLanes, useMembers, useNow } from '@/inbox/use-inbox';
+import { useInboxAddresses, useLanes, useMailFolders, useMembers, useNow } from '@/inbox/use-inbox';
 import { api, errorMessage, unwrap } from '@/lib/api';
 import { config } from '@/lib/config';
 import { useGrants } from '@/lib/grants';
@@ -221,6 +227,13 @@ function Thread() {
   const [sending, setSending] = React.useState(false);
   const [boxKey, setBoxKey] = React.useState(0);
   const [editing, setEditing] = React.useState<OutboxRow | null>(null);
+  // Reply or Reply all on one email in the thread (the owner, 2 Dec 2026): the email, and whether it's to all.
+  const [replyTo, setReplyTo] = React.useState<{ item: ThreadItemShape; all: boolean } | null>(
+    null,
+  );
+  // The business's folders and its own addresses: Move to folder lists the one, Reply all leaves the other out.
+  const folders = useMailFolders();
+  const ourAddresses = useInboxAddresses();
   const sentHere = React.useRef(new Set<string>());
   const asked = React.useRef(new Set<string>());
 
@@ -238,6 +251,7 @@ function Thread() {
     | 'add-person'
     | 'link-person'
     | 'delete'
+    | 'folder'
     | null
   >(null);
   const [busy, setBusy] = React.useState<'take' | 'back' | null>(null);
@@ -581,7 +595,7 @@ function Thread() {
     }
   };
 
-  const send = async () => {
+  const send = async (sendAt?: Date) => {
     const text = body.trim();
     if (!text) return;
     // The draft's first problem, before anything goes (as on the web).
@@ -604,12 +618,17 @@ function Thread() {
         setBody('');
         return;
       }
+      // Replying to one email: under that email's subject, in its thread in their mail, and to all on it when asked.
+      const answering = current === 'email' && sameChannel ? replyTo : null;
       const subjectLine =
         current === 'email'
-          ? sameChannel
-            ? (replySubject(lastEmailSubject) ??
-              emailSubjectOf(subject, { businessName: business.name }))
-            : emailSubjectOf(subject, { businessName: business.name })
+          ? answering
+            ? replySubjectOf(answering.item) ||
+              emailSubjectOf(subject, { businessName: business.name })
+            : sameChannel
+              ? (replySubject(lastEmailSubject) ??
+                emailSubjectOf(subject, { businessName: business.name }))
+              : emailSubjectOf(subject, { businessName: business.name })
           : null;
       const extras = richCheck?.ok ? richCheck.value : null;
       const carousel = extras?.kind === 'carousel';
@@ -624,6 +643,9 @@ function Thread() {
         quiet: null,
         emailAddressId: current === 'email' ? email.fromAddressId : null,
         signature: current === 'email' && mySignature ? signatureOn : undefined,
+        sendAt: current === 'email' && sendAt ? sendAt.toISOString() : null,
+        inReplyToMessageId: answering?.item.id ?? null,
+        cc: answering?.all ? replyAllCopies(answering.item, c.counterpart, ourAddresses) : [],
         rich: extras,
         cardPhotos: carousel
           ? (rich?.cards ?? []).flatMap((card) => {
@@ -638,6 +660,9 @@ function Thread() {
       setSubject('');
       setPhotos([]);
       setSignaturePick(null);
+      setReplyTo(null);
+      if (current === 'email' && sendAt)
+        toast.show(SEND_LATER_WORDS.scheduled(who, sendAt.toISOString(), data.timeZone));
       if (extras) {
         // A carousel's pictures went with it; any taken for cards of a draft that became something else go.
         if (!carousel) for (const photo of Object.values(cardPhotos)) dropReplyPhoto(userId, photo);
@@ -655,6 +680,29 @@ function Thread() {
     } finally {
       setSending(false);
     }
+  };
+
+  /**
+   * Cancel send on an email sent later: it doesn't go, and its words come back to the box, as on the web. A held text
+   * is cancelled as before.
+   */
+  const cancelScheduled = async (messageId: string) => {
+    const held = thread.items.find((i) => i.id === messageId);
+    if (held?.channel !== 'email') {
+      void actions.cancelHeld(messageId);
+      return;
+    }
+    const done = await actions.cancelHeld(messageId, SEND_LATER_WORDS.cancelled(held.media.length));
+    if (!done) return;
+    setMode('email');
+    setBody((was) => [held.body ?? '', was.trim()].filter(Boolean).join('\n\n'));
+    if (held.subject && !sameChannel) setSubject(held.subject);
+  };
+
+  /** Reply or Reply all on one email: the box answers it, under its subject. */
+  const replyToEmail = (item: ThreadItemShape, toAll: boolean) => {
+    setMode('email');
+    setReplyTo({ item, all: toAll });
   };
 
   const takeOver = async () => {
@@ -881,6 +929,10 @@ function Thread() {
               item={i}
               customerName={person?.fullName ?? null}
               onRetry={(messageId) => void actions.retry(messageId, who, data.timeZone)}
+              timeZone={data.timeZone}
+              onCancelScheduled={(messageId) => void cancelScheduled(messageId)}
+              customer={channel === 'email' ? c.counterpart : null}
+              onReply={all || channel !== 'email' ? undefined : replyToEmail}
             />
           ) : (
             <MessageBubble
@@ -1098,6 +1150,19 @@ function Thread() {
               }}
               busy={sending}
               onSend={() => void send()}
+              sendLater={
+                current === 'email'
+                  ? { timeZone: data.timeZone, onPick: (at) => void send(at) }
+                  : null
+              }
+              replying={
+                replyTo && current === 'email' && sameChannel
+                  ? {
+                      label: REPLY_WORDS.replyingTo(replyTo.all, replyTo.item.subject),
+                      onStop: () => setReplyTo(null),
+                    }
+                  : null
+              }
               boxKey={boxKey}
               rich={rich}
               onRich={changeRich}
@@ -1160,9 +1225,31 @@ function Thread() {
         moves={moves}
         onMove={(m) => void moveTo(m)}
         onShare={priv ? () => void share() : null}
+        onFolder={all ? null : () => setSheet('folder')}
+        onToInbox={
+          all || !c.mailFolder
+            ? null
+            : () =>
+                void moveToFolder(
+                  business.id,
+                  lanes.length ? lanes.map((l) => l.id) : [conversationId],
+                  null,
+                )
+        }
+        onArchive={all ? null : () => void actions.archive().then((ok) => ok && backToList())}
         onDelete={
           canDelete ? () => (online ? setSheet('delete') : toast.error(BIN_WORDS.offline)) : null
         }
+      />
+      <MoveToFolderSheet
+        open={sheet === 'folder'}
+        onClose={() => setSheet(null)}
+        workspaceId={business.id}
+        folders={folders}
+        // Every lane of the customer, as the web's: their row moves as one.
+        conversationIds={lanes.length ? lanes.map((l) => l.id) : [conversationId]}
+        current={c.mailFolder?.id ?? null}
+        onMoved={backToList}
       />
       <AssignSheet
         open={sheet === 'assign'}

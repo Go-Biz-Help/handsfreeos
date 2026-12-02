@@ -2202,7 +2202,7 @@ export const assistantTools = [
   define({
     name: 'send_email',
     description:
-      'Draft an email to a customer from the business address, with a subject. It goes to their main email unless to names another of their emails (from get_customer). from picks another address it goes from, as the composer’s From does: one of the business’s addresses, or the person’s own connected Gmail or Outlook; when one can’t, the answer lists those that can. cc copies other people.',
+      'Draft an email to a customer from the business address, with a subject. It goes to their main email unless to names another of their emails (from get_customer). from picks another address it goes from, as the composer’s From does: one of the business’s addresses, or the person’s own connected Gmail or Outlook; when one can’t, the answer lists those that can. cc copies other people. sendAt sends it later, as Send later on the Send button does: it waits in the conversation until then, and manage_conversation cancel_held_text (messageId from unsent_messages) cancels it. inReplyToMessageId answers one email in the thread, as Reply on it does.',
     input: z.object({
       personId: uuid.optional(),
       conversationId: uuid.optional(),
@@ -2226,6 +2226,14 @@ export const assistantTools = [
         .optional()
         .describe(
           'The signature that goes with where it’s from on it (true) or left off this one (false), as the composer’s Signature button does: a team address’s or shared mailbox’s own, or the asker’s own from their own address or mailbox. Leave out for as it’s set',
+        ),
+      sendAt: when
+        .optional()
+        .describe('Send it later, at this time (up to a year ahead); leave out to send it now'),
+      inReplyToMessageId: uuid
+        .optional()
+        .describe(
+          'The email in the thread this answers (its id from get_conversation), as Reply on it does',
         ),
     }),
     autonomy: 'confirm',
