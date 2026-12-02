@@ -70,6 +70,8 @@ begin
     values (ws, '+1512' || lpad((floor(random() * 1e7))::int::text, 7, '0'), 'local', 'active');
   insert into app.email_addresses (workspace_id, local_part, address, display_name)
     values (ws, 'office' || suffix, 'office' || suffix || '@example.test', 'Lopez Office');
+  -- One of the Inbox's folders (20261027039300), so business_v1's mail_folders has something to send.
+  insert into app.mail_folders (workspace_id, name) values (ws, 'Clients ' || suffix);
 
   insert into app.attention_items (workspace_id, kind, subject_type, subject_id, lead_id, title, fingerprint)
     values (ws, 'hot_lead', 'lead', lead, lead, 'Hot lead', 'hot:' || lead);
