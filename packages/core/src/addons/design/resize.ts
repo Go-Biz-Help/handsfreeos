@@ -44,9 +44,12 @@ export const samePage = (a: PageSize, b: PageSize): boolean =>
 const within = (n: number, least: number, most: number) => Math.min(most, Math.max(least, n));
 const share4 = (n: number) => Math.round(n * 10_000) / 10_000;
 
-/** A shape or a picture standing straight may be stretched to the page's edge; words, icons and QR codes never. */
+/**
+ * A shape or a picture standing straight may be stretched to the page's edge; words, icons and QR codes never, nor a
+ * picture cut to a circle or a drawn shape.
+ */
 const stretches = (l: DesignLayer): boolean =>
-  (l.kind === 'shape' || (l.kind === 'image' && l.frame !== 'oval')) && !l.rotation;
+  (l.kind === 'shape' || (l.kind === 'image' && (!l.frame || l.frame === 'box'))) && !l.rotation;
 
 /**
  * The part of a picture that shows once its box changed shape: the middle of what showed before, as wide or as tall
@@ -126,6 +129,8 @@ function resizedLayer(l: DesignLayer, from: PageSize, to: PageSize): DesignLayer
     height: tidy(within(y1 - y0, 1, 20_000)),
   };
   if (l.kind === 'shape') return { ...l, ...round, ...line, ...box };
+  // A picture in a frame shows as much of itself as fits, whatever shape the frame is now (./frames.ts).
+  if (l.inFrame) return { ...l, ...round, ...box };
   const { crop: _was, ...rest } = l;
   const crop = cropFor(l, { width: l.width, height: l.height }, box);
   return { ...rest, ...round, ...box, ...(crop ? { crop } : {}) };

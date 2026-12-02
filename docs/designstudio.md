@@ -1,8 +1,8 @@
 # Design Studio
 
 An add-on (`design`) where a business makes its own flyers, social posts, newsletters, business cards, postcards,
-posters and signs, in its own brand. A person picks a size, puts words, pictures, shapes, icons, graphics, QR codes
-and free photos on the page, and downloads a picture or a PDF to post or print. Or they start from a ready-made template that already wears their logo, color,
+posters and signs, in its own brand. A person picks a size, puts words, pictures, shapes, icons, graphics, frames,
+photo grids, QR codes and free photos on the page, and downloads a picture or a PDF to post or print. Or they start from a ready-made template that already wears their logo, color,
 font and details. A design holds up to 12 pages, keeps its earlier versions, and goes on a customer's page as a
 file. Any design can be saved as a template of their own, and the next one started from it. One design can be made
 for each of many customers, with their own name and address in its blanks.
@@ -19,8 +19,10 @@ words; part 11, picking, locking, shapes and fonts: a box dragged on the page to
 right-click menu, a locked thing that's picked and unlocked on the page, 16 more shapes, and a font list that tries
 a font on the page before it's kept; part 12, sizes: Change size changes the design itself, every page or
 only one, so one design holds pages of different sizes; part 13, more for words: eight more word effects,
-each on a tile that shows it, and twelve ready-made looks; part 13b, curved and wavy words; and part 14, graphics:
-59 small drawings of our own (seals, ribbons, lines, backdrops, doodles and borders) in up to three colors. The add-on is in
+each on a tile that shows it, and twelve ready-made looks; part 13b, curved and wavy words; part 14, graphics:
+59 small drawings of our own (seals, ribbons, lines, backdrops, doodles and borders) in up to three colors; and
+part 14b, frames and photo grids: a shape that waits for a picture and cuts it to itself, and 14 layouts of them.
+The add-on is in
 `development`, offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
 business.
 
@@ -39,6 +41,7 @@ business.
 | The drawn shapes: a star, an arrow, a heart and the rest        | `shapes.ts` (pure)                                                                   |
 | The ready-made looks for words                                  | `looks.ts` (pure)                                                                    |
 | The graphics: every one's drawing, colors, and finding one      | `graphics.ts` (pure; drawn by its own sums, nothing brought in)                      |
+| Frames and photo grids: filling, emptying, and what one shows   | `frames.ts` (pure)                                                                   |
 | The icons, and finding one by a word                            | `icons.ts` (pure; written by `scripts/design-icons.mjs`, never by hand)              |
 | Free photos: the library's addresses, credits and search shapes | `photos.ts` (pure)                                                                   |
 | A design as a PDF, with a print shop's edges                    | `pdf.ts` (pure; whoever makes the file hands the writer in)                          |
@@ -500,6 +503,52 @@ a word finds one ("ribbon", "seal", "arrow"), and the row of kinds narrows the l
   colors, size and place like any other thing's. It refuses a second or third color for a graphic that hasn't
   one, and says how many it has.
 
+## Frames and photo grids
+
+A frame is a shape that holds a picture. A photo grid is several of them laid out together: a collage. **Frames**
+in the rail lists both: a frame in every shape but a line (a box, a rounded box, a circle and the 16 drawn
+shapes), and 14 grids, each tile a small picture of its layout.
+
+- **An empty frame is a shape marked `forPicture`.** It's a pale box, circle or star (`FRAME_FILL`) with no fill
+  or outline of its own to set: the panel offers Choose a picture, its shape, and corners for a box.
+- **A filled frame is a picture marked `inFrame`,** cut to the frame's shape (`frame`). Putting a picture in and
+  taking it out change which of the two the thing is (`frameFilled`, `frameEmptied`). Its id, its box, its turn
+  and its group stay, so a grid stays a grid.
+- **A frame keeps its own box, whatever shape the picture is.** As much of the picture as fits fills it, about
+  its middle, worked out as it's drawn (`frameShows`). So a picture in a frame is never stretched, and a frame
+  resizes freely, by its sides too. Keep shape holds it, as for a shape.
+- **Choose the part that shows** opens the Crop box held to the frame's own shape. Only the part changes
+  (`frameCropped`); the frame stays where it is and as big. Show as much as fits takes the choice back.
+- **A chosen picture goes in the frame that's picked** (`frameToFill`): from Your pictures, the logo, a free
+  photo or a picture the AI made. A filled frame takes the new one in place of its own. With a photo grid picked
+  whole, it goes in the grid's next empty frame, in reading order, so a grid fills by clicking pictures one after
+  another. With nothing like that picked, a picture is a new thing on the page, as before. A locked frame is left
+  alone.
+- **A double-click on an empty frame** picks it alone, even inside a grid, and opens Pictures. On a filled one it
+  opens Choose the part that shows.
+- **Take the picture out** leaves the empty frame where it was. **Choose another picture** opens Pictures.
+- **The picture mark in an empty frame is drawn only on the page being worked on** (`marks`). A download, a PDF
+  and a file the worker draws show the pale shape alone, so a frame left empty never prints a symbol.
+- **A photo grid is box frames in one group.** Nothing new is kept in a drawing for it. A new one fills the page a
+  little in from its edges (`gridBoxOn`), with an even gap between its frames and none at its own edges
+  (`gridBoxes`). It's picked, moved, resized and turned as one, like any group; a double-click reaches one frame.
+- **The 14 layouts** (`PHOTO_GRIDS`): two side by side, two one above the other, three side by side, three in a
+  column, four, one big with two beside or under it (either way round), one big with three under or beside it,
+  one beside two columns, six, and nine.
+- **Any picture can be cut to a drawn shape,** not only one in a frame: Cut to in the panel offers Its box, A
+  circle, and a list of the drawn shapes. A plain picture cut to a star is stretched to its box like any plain
+  picture; a frame is what fits a picture without stretching.
+- **Rounded corners are for a box only,** on a frame as on a picture.
+- **In an email, a frame is a picture of what the page shows,** filled or empty, like a cropped picture.
+- **Change size carries a frame over as a frame:** its box is laid out for the new page, and the picture fits
+  itself again.
+- **An editor newer than its API doesn't offer them.** An API from before part 14b would drop `forPicture` and
+  `inFrame` from a saved drawing and refuse a picture cut to a star. `design.design.get` says `frames: true`
+  when it knows them; the rail shows Frames, and the panel the drawn shapes under Cut to, only then.
+- **The Assistant adds a frame or a grid by a step** (`add_frame`, `add_grid`), with pictures already in them
+  when it says which, and puts a picture in a frame, swaps it or takes it out with `change`. See "The Assistant
+  changes a design".
+
 ## QR codes
 
 A square code that opens a link when a phone's camera reads it: a booking page on a yard sign, a review page on a
@@ -528,10 +577,12 @@ receipt, the phone number on a truck.
 - **Cropping never zooms.** The picture stays as big on the page and where it was; only its box changes to the
   part that shows (`cropped` in `things.ts`). That holds for a turned picture too. Show all of it brings the rest
   back.
-- **Cut to: Its box, or A circle.** `frame: 'oval'` cuts the picture to an oval as big as its box, a circle when
-  the box is square. Rounded corners are for a box only.
+- **Cut to: Its box, A circle, or a drawn shape.** `frame: 'oval'` cuts the picture to an oval as big as its box,
+  a circle when the box is square; a drawn shape's key (`star`, `heart`: see "Shapes") cuts it to that shape,
+  stretched to the box. Rounded corners are for a box only.
+- **A picture in a frame is cropped the frame's way:** see "Frames and photo grids".
 - **A new picture swapped in shows whole.** The old crop was of the old picture.
-- **In an email, a cropped picture or one in a circle is a picture of what the page shows,** drawn like any other
+- **In an email, a cropped picture or one cut to a shape is a picture of what the page shows,** drawn like any other
   part that can't be a row of its own.
 
 ## Word effects
@@ -889,6 +940,8 @@ words are words, whose buttons are buttons and whose links work.
   - a picture from Your pictures, not turned or rounded, is used as it is, at its own width;
   - a filled box at least half the page across is a band of colour behind the rows it reaches (the page's own colour
     too, when it isn't white); the room a band has above and below its words is kept as spaces in its colour;
+  - a frame, filled or empty, is never a band, a button or a picture used as it is: it's part of a picture of the
+    page, like a circle;
   - anything else (words over a photo, a turned thing, the logo, a circle) becomes a picture of that part of the
     page: drawn at twice its email size, kept in Your pictures with its words as the words read out for it.
     Gaps between rows become spaces, less the 12 pixels blocks leave under them. Past the 40-block limit, spaces go
@@ -939,11 +992,13 @@ dragging things about the page.
   its words or its shape, and where it is and how big, in the page's own units, with the page's size. A long
   design is cut to fit, saying how much was left off (`outlineToRead`).
 - **A step does one thing** (`DESIGN_STEP_KINDS`): add words, a shape (a box, a circle, a line or a drawn one by its key: see "Shapes"), a picture from Your pictures, the logo, an
-  icon (by what it shows: "phone"), a QR code for a link, or a free photo exactly as `design_search_photos`
-  answered it; change a thing (its words, font, size, bold, italic, underline, lining up, spacing, color, fill,
+  icon (by what it shows: "phone"), a QR code for a link, a free photo exactly as `design_search_photos`
+  answered it, a frame (`add_frame`, in any shape but a line, empty or with a picture said) or a photo grid
+  (`add_grid`, by its layout's key, with up to nine pictures said in reading order); change a thing (its words, font, size, bold, italic, underline, lining up, spacing, color, fill,
   outline, corners, place, size, turn, how see-through, lock, which ways it's held (left to right, up and down,
   its angle, its shape), what it's in front of, where it lines up on the page; an effect on words; a picture's crop, to a square, tall, wide or story shape around its middle, and its
-  cut, a box or an oval; which icon; a QR code's link); group things or take their group apart; copy or remove a
+  cut, a box, an oval or a drawn shape; a frame's picture, put in, swapped or taken out (`takeOut`); which icon; a
+  QR code's link); group things or take their group apart; copy or remove a
   thing; add, copy, recolor, move or remove a page. A color or a font said as `brand` follows the brand kit.
 - **Up to 40 steps in one change** (`DESIGN_STEPS_MOST`), done in order, **all or none.** A step that can't be done
   refuses the whole change with which step and why (`design_step_refused`): "Step 3: there's no thing with that id
@@ -952,6 +1007,13 @@ dragging things about the page.
 - **It waits on a Confirm card** that lists what each step does, in words (`said`).
 - **What was there is kept first,** as an earlier version ("As it was left"), every time. So Earlier versions can
   always bring it back.
+- **A frame is read as one** (`is: 'frame'`, with `empty: true`, or a picture with `inFrame: true`), with what
+  it's cut to, so the Assistant knows where a picture can go. A picture said for a frame goes in it, where the
+  frame is and as big; a width and a height said with it change the frame, never the picture's shape. A frame's
+  crop is only `whole`: the part that shows is chosen by eye, in the editor. An empty frame has no color or
+  outline to change, and the refusal says to put a picture in it or add a shape.
+- **A grid's pictures are `pictureIds`** (Your pictures) **then `photos`** (free ones), up to as many as it has
+  frames; more is refused, saying how many it holds. A grid past the page's 200 things is refused whole.
 - **It places by numbers, never by eye.** The Assistant can't see the page. Its descriptions say so, and the
   editor is where a person looks and nudges.
 - **The editor shows it at once.** See "The Assistant beside the editor" under "The editor".
@@ -1043,8 +1105,10 @@ Assistant's `design_resize_design`).
 - **Whatever reached an edge still does.** A background, a band of color or a photo to the edge is stretched to
   the same edge of the new page, as far past it as it ran. A picture stretched that way shows a little less of
   itself rather than being squashed.
-- **Words, icons, QR codes, turned things and pictures cut to a circle are never stretched.** A line never gets
-  thicker.
+- **Words, icons, QR codes, turned things and pictures cut to a circle or a drawn shape are never stretched.** A
+  line never gets thicker.
+- **A box frame that reached an edge still does,** and its picture fits itself to the frame's new shape as it's
+  drawn. Nothing is cropped for it.
 - **A very different shape leaves room** (a story made into a wide post). The box says so before anything
   changes, and so does the Assistant's card (`resizeLeavesRoom`: the design fills under two thirds of the page).
 - **No AI, and nothing charged.**
@@ -1305,6 +1369,20 @@ link to Templates opens the web.
 - **What a graphic's second and third colors start as is in the list (`more`), never in the drawing.** A drawing
   keeps `color2` or `color3` only when a person picked one, so a graphic's own colors can be put right for every
   design at once.
+- **A frame is a mark on a shape or a picture** (`forPicture`, `inFrame`), never a kind of thing of its own, and
+  a photo grid is a group of frames. Don't add a `frame` or a `grid` kind, and don't keep a grid's layout in the
+  drawing: every tool that reads shapes, pictures and groups already works on them.
+- **Filling and emptying a frame go through `frameFilled` and `frameEmptied`,** which keep its id, box, turn and
+  group. Swap the thing in with `withLayerReplaced`; don't remove one and add another, or a grid loses its frame's
+  place in the pile and Undo takes two steps.
+- **What a frame shows is worked out as it's drawn** (`frameShows`), never kept. A frame's `crop` is the part a
+  person chose, of the whole picture; the frame's own shape is fitted inside that each time. Don't write a
+  frame's fitted crop back into the drawing: resizing the frame would then lose the rest of the picture.
+- **An empty frame's picture mark is the editor's alone** (`marks`). The worker and a download never pass it.
+- **A grid's key is said to the Assistant.** Never rename or reuse one; a test holds the list. A new one goes at
+  the end of `PHOTO_GRID_KEYS`. A grid's cells are in reading order: the first picture goes in the first.
+- **`PICTURE_FRAMES` is kept in saved drawings.** It's `box`, `oval` and the drawn shapes' keys, so a new drawn
+  shape is a new cut too. Never rename or remove one.
 - **A locked thing is picked alone.** Nothing can be done to it with other things, so it never joins them: not by
   Shift and a click, a dragged box, or Ctrl or ⌘ with A. Only its own group brings it along, and leaves it where
   it is.
@@ -1375,6 +1453,7 @@ link to Templates opens the web.
 - **Unsplash,** picked by the owner on 2 Dec 2026. Its photos stay at its own address, so nothing of them is
   stored here.
 - **A picture inside a shape is a circle or an oval.** Other shapes (a star, a letter) wait until someone asks.
+  (Part 14b added the drawn shapes.)
 - **A QR code takes any link,** with the website and the phone number one click away. Picking a booking page or a
   form from a list waits: an add-on can't read core's pages of links yet, and a pasted link does the job.
 - **Grouping came with picking several things,** which the plan didn't name and grouping needs.
@@ -1513,8 +1592,34 @@ link to Templates opens the web.
 - **Frames and photo grids are their own part (14b).** A frame changes what a picture is cut to, which Crop and
   a download both read.
 
+## Where part 14b differs from the plan
+
+- **Not in the plan.** It's the next two of the owner's second batch of notes of 2 Dec 2026 ("element
+  categories we can add. create multiple of each"), covered our own way: our shapes, our layouts, our names.
+- **No new kind of thing.** A frame is a shape or a picture with a mark on it, and a grid is a group. So
+  locking, lining up, typed sizes, the right-click menu, Layers, Change size and the phone's picture all work on
+  them with nothing added.
+- **The frames are the shapes we already draw.** No frames shaped like letters, phones or torn paper: each would
+  be a drawing brought in or traced. A new drawn shape is a new frame for free.
+- **A grid's frames are plain boxes with an even gap.** Rounding them, or making one a circle, is each frame's
+  own setting once it's on the page.
+- **A picture is put in by picking, not by dragging.** Pick the frame, click the picture. Dragging a picture
+  from the list onto a frame waits (see "Not yet").
+- **Nothing new is kept but three marks:** `forPicture` on a shape, `inFrame` and `lockRatio` on a picture, and
+  the drawn shapes' keys as cuts. The drawing's `v` stays 1: no migration, and no `dataMigrations` step. An API
+  from before part 14b would drop the marks, which is why the editor asks before offering them.
+
 ## Not yet
 
+- A picture dragged from the list, or from the computer, onto a frame. Pick the frame, then click the picture.
+- A picture moved or made bigger inside its frame on the page itself. Choose the part that shows does it in a box.
+- A video in a frame, and a frame that holds a color or a graphic.
+- Frames in the shape of a letter, a number, a phone or a torn edge, and a person's own frame shapes.
+- A grid of the person's own layout, a gap or rounded corners set for a whole grid at once, and a grid that
+  lays itself out again when a frame is removed. Each frame is resized on its own.
+- Pictures swapped between two frames by dragging one onto the other.
+- A ready-made template with frames in it, and a design made from words that uses a grid.
+- Frames on the phone's list of things to change. The phone shows them; it changes words.
 - A person's own graphics, brought in as an SVG, and graphics drawn by AI.
 - Drawn pictures of things (a house, a van, a cake) and people. The graphics are decoration; an icon or a free
   photo shows a thing.
@@ -1574,7 +1679,6 @@ link to Templates opens the web.
 - Searching the ready-made templates by a word. There are 42, sorted by kind.
 - Following one of the kit's shades from the editor. A person can set a thing to the brand color itself; the soft
   and deep shades come only on a ready-made template.
-- Pictures inside shapes other than a circle or an oval: a photo in a star or a heart.
 - A QR code picked from a list of the business's booking pages, forms and review page, and counting its scans.
 - Free photos in the ready-made templates, and searching them by color.
 - Cropping by eye for the Assistant: it crops to a shape around the picture's middle.

@@ -423,11 +423,11 @@ export const MIN_SIDE = 4;
 
 /**
  * Whether a thing's width and height stay in step as it's resized. A picture, an icon and a QR code always do
- * (a picture changes shape by cropping); a shape and a graphic do once they're told to (`lockRatio`); words and a
- * line never.
+ * (a picture changes shape by cropping); a shape, a graphic and a picture in a frame do once they're told to
+ * (`lockRatio`: a frame is any shape it's made, and shows as much of its picture as fits); words and a line never.
  */
 export const keepsShape = (l: DesignLayer): boolean =>
-  l.kind === 'image' ||
+  (l.kind === 'image' && (!l.inFrame || !!l.lockRatio)) ||
   l.kind === 'icon' ||
   l.kind === 'qr' ||
   (l.kind === 'graphic' && !!l.lockRatio) ||
@@ -680,6 +680,15 @@ export const withLayerChanged = (
       for (const key of Object.keys(patch)) if (patch[key] === undefined) delete next[key];
       return next as DesignLayer;
     }),
+  );
+
+/**
+ * The drawing with one thing swapped for another in its place, under the same id: a frame filled or emptied, which
+ * changes what kind of thing it is.
+ */
+export const withLayerReplaced = (doc: DesignDoc, id: string, layer: DesignLayer): DesignDoc =>
+  onPage(doc, pageIndexOf(doc, id), (layers) =>
+    layers.map((l) => (l.id === id ? { ...layer, id } : l)),
   );
 
 /** The drawing with several things changed at once, each by its own patch: one step back for undo. */

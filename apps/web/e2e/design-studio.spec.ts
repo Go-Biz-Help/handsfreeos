@@ -65,6 +65,11 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  * - Graphics: all 59 are on tiles, a kind narrows them, and a word finds one or says none matches. A seal lands
  *   keeping its shape, with a second color of its own that a typed one replaces, and no third. Bunting has three
  *   colors and stretches freely. Both are in Layers by name, and the seal's colors are kept after a reload.
+ * - Frames and photo grids: a frame in every shape but a line, and 14 grids. A circle frame lands empty, with a
+ *   picture to choose and no fill of its own. A free photo clicked goes in it; made wider, it keeps its height, and
+ *   Choose the part that shows opens the Crop box with no shapes to pick. Cut to a heart, another photo takes the
+ *   first one's place; Take the picture out leaves the heart empty and Undo puts the photo back. A photo grid's
+ *   three frames are filled by three clicks, and the next photo is a new thing. It's all kept after a reload.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -1470,4 +1475,133 @@ test('an owner dresses a post with a seal and bunting, finds a graphic by a word
   await expect(editor.getByTestId('design-color-hex')).toHaveValue('#e03131');
   await expect(editor.getByTestId('design-color-2-hex')).toHaveValue('#f2c200');
   await expect(width).toHaveValue('300');
+});
+
+test('an owner puts a photo in a frame, chooses its part, takes it out, and fills a photo grid click by click', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-frames');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+  await page.route('https://images.unsplash.com/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      headers: { 'access-control-allow-origin': '*' },
+      body: STAND_IN_PHOTO,
+    }),
+  );
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  // A square post, measured in pixels: the sizes typed below are pixels.
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Before and after');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const title = editor.getByTestId('design-props-title');
+  const width = editor.getByTestId('design-width');
+  const height = editor.getByTestId('design-height');
+
+  // Frames: one in every shape but a line, and 14 photo grids.
+  await editor.getByTestId('design-rail-frames').click();
+  await expect(editor.getByTestId('design-frames').getByRole('button')).toHaveCount(19);
+  await expect(editor.getByTestId('design-grids').getByRole('button')).toHaveCount(14);
+
+  // A circle frame lands empty and picked: a picture to choose, and no fill of its own.
+  await editor.getByTestId('design-add-frame-ellipse').click();
+  await expect(title).toHaveText('Empty frame');
+  await expect(editor.getByTestId('design-frame-shape')).toHaveValue('oval');
+  await expect(editor.getByTestId('design-fill')).toHaveCount(0);
+  await editor.getByTestId('design-frame-choose').click();
+  const into = editor.getByTestId('design-pictures-into-frame');
+  await expect(into).toHaveText('Click a picture to put it in the frame that’s picked.');
+
+  // A free photo clicked goes in it: still one thing, now a picture in a frame.
+  const photos = editor.getByTestId('design-add-photo');
+  const findPhotos = async () => {
+    await editor.getByTestId('design-pictures-free').click();
+    await editor.getByTestId('design-photo-search').fill('kitchen');
+    await editor.getByTestId('design-photo-go').click();
+    await expect(photos).toHaveCount(3);
+  };
+  await findPhotos();
+  await expect(into).toBeVisible();
+  await photos.first().click();
+  await expect(title).toHaveText('Picture in a frame');
+  await expect(editor.getByTestId('design-props').getByTestId('design-photo-credit')).toHaveText(
+    'Photo by Ana Lima on Unsplash',
+  );
+
+  // A frame is any shape it's made: wider, it keeps its height, and its picture is fitted, not stretched.
+  const tall = await height.inputValue();
+  await width.fill('700');
+  await expect(width).toHaveValue('700');
+  await expect(height).toHaveValue(tall);
+
+  // Choose the part that shows: the Crop box held to the frame's shape, with no shapes to pick.
+  await expect(editor.getByTestId('design-show-all')).toHaveCount(0);
+  await editor.getByTestId('design-crop').click();
+  const part = page.getByRole('dialog', { name: 'Choose the part that shows' });
+  await expect(part.getByTestId('design-crop-box')).toBeVisible();
+  await expect(part.getByTestId('design-crop-shape-square')).toHaveCount(0);
+  await part.getByTestId('design-crop-box').press('ArrowLeft');
+  await expect(part.getByTestId('design-crop-done')).toHaveText('Show this part');
+  await part.getByTestId('design-crop-done').click();
+  await expect(part).toHaveCount(0);
+  await expect(width).toHaveValue('700');
+  await expect(height).toHaveValue(tall);
+
+  // Cut to a heart, and another photo takes the first one's place.
+  await editor.getByTestId('design-frame-more').selectOption('heart');
+  await expect(editor.getByTestId('design-frame-more')).toHaveValue('heart');
+  await photos.nth(1).click();
+  await expect(editor.getByTestId('design-props').getByTestId('design-photo-credit')).toHaveText(
+    'Photo by Sam Okafor on Unsplash',
+  );
+  await expect(title).toHaveText('Picture in a frame');
+  await expect(width).toHaveValue('700');
+
+  // Taken out, the heart is an empty frame where it was. Undo puts the photo back.
+  await editor.getByTestId('design-frame-take-out').click();
+  await expect(title).toHaveText('Empty frame');
+  await expect(editor.getByTestId('design-frame-shape')).toHaveValue('heart');
+  await expect(width).toHaveValue('700');
+  await editor.getByTestId('design-undo').click();
+  await expect(title).toHaveText('Picture in a frame');
+
+  // A photo grid: three frames in a group, picked as one, filled one after the next by clicking photos.
+  await editor.getByTestId('design-rail-frames').click();
+  await editor.getByTestId('design-add-grid-big-left').click();
+  await expect(title).toHaveText('3 things picked');
+  await editor.getByTestId('design-rail-pictures').click();
+  await findPhotos();
+  await expect(into).toBeVisible();
+  await photos.nth(0).click();
+  await photos.nth(1).click();
+  await expect(into).toBeVisible();
+  await photos.nth(2).click();
+  // Full: nothing is left to fill, so the next photo clicked is a new thing on the page.
+  await expect(into).toHaveCount(0);
+  await expect(title).toHaveText('3 things picked');
+  await photos.nth(0).click();
+  await expect(title).toHaveText('Photo');
+  await saved(page);
+
+  // It's all kept: the heart with its photo, the grid's three in their group, and the photo on its own.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(5);
+  await expect(editor.getByTestId('design-layers').getByLabel('In a group')).toHaveCount(3);
+  await layers.last().click();
+  await expect(title).toHaveText('Picture in a frame');
+  await expect(editor.getByTestId('design-frame-more')).toHaveValue('heart');
+  await expect(width).toHaveValue('700');
+  await layers.nth(1).click();
+  await expect(title).toHaveText('Picture in a frame');
+  await expect(editor.getByTestId('design-props')).toContainText('Part of a group');
 });
