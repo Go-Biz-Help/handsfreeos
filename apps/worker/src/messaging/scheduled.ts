@@ -1,6 +1,7 @@
 /**
  * Texts that wait for quiet hours to end (M10): a person's "Send at 8:00 AM", or a failed text they tried again in
- * quiet hours (message.retry). The command keeps the text in its conversation as scheduled, and
+ * quiet hours (message.retry). Emails a person sends later (a customer, 1 Dec 2026) wait the same way, for the time
+ * they picked, and go through the same job. The command keeps the text in its conversation as scheduled, and
  * `message.scheduled` queues `message.send_scheduled` for the moment quiet hours end.
  * The job asks message.release_scheduled, which reads the text again under its lock and runs every check a text
  * passes as of then — the way the Action Center's held texts go out — before handing it to the sender
@@ -25,7 +26,7 @@ const isUuid = (v: unknown): v is string =>
   typeof v === 'string' &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
-/** A person chose "Send at 8:00 AM": the job waits for that moment. */
+/** A person chose "Send at 8:00 AM", or a time for an email to go: the job waits for that moment. */
 export const onTextScheduled: EventHandler = async (ctx) => {
   const messageId = ctx.event.entityId;
   const sendAt = Date.parse(String((ctx.event.payload as Record<string, unknown>)['sendAt'] ?? ''));
