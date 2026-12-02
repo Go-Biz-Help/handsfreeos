@@ -10,6 +10,7 @@ import { Link2 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Callout } from '@/components/crm/chips';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -179,8 +180,10 @@ export function LinkedDealsCard({
                     type="button"
                     className="text-[13px] text-text-2 hover:text-text"
                     disabled={busy === `unlink-${l.otherDealId}`}
-                    onClick={() =>
-                      confirm(`Unlink ${l.name}? Neither deal shows the other’s dates after.`) &&
+                    onClick={async () =>
+                      (await askFirstText(
+                        `Unlink ${l.name}? Neither deal shows the other’s dates after.`,
+                      )) &&
                       void act(
                         `unlink-${l.otherDealId}`,
                         async () =>

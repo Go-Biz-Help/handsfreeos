@@ -175,7 +175,11 @@ export const PersonListInput = ListInput.extend({
   /** Only the leads, or only the clients (crm/clients.ts says who is which). */
   standing: Standing.optional(),
   includeArchived: z.boolean().default(false),
-  sort: z.enum(['name', 'recent']).default('name'),
+  /**
+   * Name (A to Z), recently changed, newest added, or last heard from (their newest timeline entry; never heard from
+   * last). The Contacts list's Sort.
+   */
+  sort: z.enum(['name', 'recent', 'newest', 'activity']).default('name'),
 });
 export const PersonListOutput = z.object({
   /** `client`: someone the business works or worked for, or who has paid it; otherwise a lead. */

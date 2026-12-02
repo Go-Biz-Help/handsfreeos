@@ -164090,7 +164090,9 @@
                     "type": "string",
                     "enum": [
                       "name",
-                      "recent"
+                      "recent",
+                      "newest",
+                      "activity"
                     ]
                   }
                 },

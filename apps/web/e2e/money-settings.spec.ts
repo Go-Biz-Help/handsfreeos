@@ -332,9 +332,10 @@ test('Settings → Products: an item added, changed, archived and put back', asy
   expect((await list())[0]).toMatchObject({ unitPriceCents: 29900, archivedAt: null });
 
   // Archiving keeps it on the documents it is already on, and takes it out of the picker.
-  page.once('dialog', (d) => void d.accept());
   await row.click();
   await page.getByTestId('product-archive').click();
+  // The app's own Are you sure? box (components/ui/ask-first.tsx).
+  await page.getByTestId('ask-first-yes').click();
   await expect(page.getByTestId('products')).toContainText('1 archived item');
   await expect(row).toHaveCount(0);
   await expect.poll(async () => (await list())[0]!.archivedAt).not.toBeNull();

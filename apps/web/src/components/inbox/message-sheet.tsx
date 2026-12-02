@@ -1,5 +1,11 @@
 'use client';
-import { CONVERSATION_DONE, firstName, formatPhone, normalizePhone } from '@hfos/core';
+import {
+  composerDraftKey,
+  CONVERSATION_DONE,
+  firstName,
+  formatPhone,
+  normalizePhone,
+} from '@hfos/core';
 import { X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -227,6 +233,7 @@ function SheetThread({
         onEditPerson={onEditPerson}
         initialText={initialText}
         initialSubject={initialSubject}
+        draftScope={composerDraftKey.conversation(data.conversation.id)}
         onSent={() => {
           t.refresh();
           router.refresh();

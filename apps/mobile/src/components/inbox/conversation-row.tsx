@@ -4,6 +4,7 @@ import {
   conversationChips,
   isSocialChannel,
   listTime,
+  MY_DRAFT_WORDS,
   previewLine,
   rowName,
   unreadLabel,
@@ -21,6 +22,7 @@ import {
   Lock,
   Mail,
   MessageCircle,
+  PencilLine,
   Phone,
   Sparkles,
   UserRound,
@@ -134,16 +136,22 @@ export const ConversationRow = React.memo(function ConversationRow({
   waitThreshold,
   timeZone,
   draftWaiting,
+  hasDraft = false,
   now,
   onPress,
+  onLongPress,
 }: {
   c: ConversationShape;
   myUserId: string;
   waitThreshold: number;
   timeZone: string;
   draftWaiting: boolean;
+  /** A reply was started here and not sent (kept while the app is open, `inbox/drafts.ts`). */
+  hasDraft?: boolean;
   now: number;
   onPress: (id: string) => void;
+  /** Its actions in a sheet (1 Dec 2026, app 1.0.3). */
+  onLongPress?: (id: string) => void;
 }) {
   // The row is the customer (0089): its badge counts what is unread on every line of theirs, as the web's does.
   const unreadCount = c.unreadTotal ?? c.unreadCount;
@@ -170,6 +178,7 @@ export const ConversationRow = React.memo(function ConversationRow({
       accessibilityLabel={`${name}. ${previewLine(c, myUserId)}`}
       testID={`conversation-row-${c.id}`}
       onPress={() => onPress(c.id)}
+      onLongPress={onLongPress ? () => onLongPress(c.id) : undefined}
       className="min-h-[76px] flex-row gap-3 border-b border-border bg-card px-4 py-3 active:bg-card-2"
     >
       <View className="pt-0.5">
@@ -212,8 +221,17 @@ export const ConversationRow = React.memo(function ConversationRow({
         >
           {previewLine(c, myUserId)}
         </Text>
-        {chips.some((chip) => chip.kind !== 'stage') || c.assignee || unread ? (
+        {hasDraft || chips.some((chip) => chip.kind !== 'stage') || c.assignee || unread ? (
           <View className="mt-[7px] min-h-[22px] flex-row flex-wrap items-center gap-1.5">
+            {hasDraft ? (
+              <View
+                className="h-[22px] flex-row items-center gap-1 rounded-[6px] bg-card-2 px-1.5"
+                testID="row-my-draft"
+              >
+                <Icon as={PencilLine} className="size-3 text-danger-text" strokeWidth={1.75} />
+                <Text className="text-xs font-medium text-danger-text">{MY_DRAFT_WORDS.tag}</Text>
+              </View>
+            ) : null}
             {chips.map((chip, i) => (
               <RowChipView key={`${chip.kind}-${i}`} chip={chip} />
             ))}

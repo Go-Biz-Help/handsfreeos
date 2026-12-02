@@ -3,6 +3,7 @@ import { RefreshCw, Star, ThumbsDown, ThumbsUp, Unplug } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -166,11 +167,11 @@ export function ReviewsBoard({
                         variant="ghost"
                         aria-label={`Disconnect ${PROVIDER_LABEL[provider]}`}
                         disabled={busy === `off-${c.id}`}
-                        onClick={() => {
+                        onClick={async () => {
                           if (
-                            !confirm(
+                            !(await askFirstText(
                               `Stop reading ${PROVIDER_LABEL[provider]} reviews? The ones already here stay, and every one of them stays on ${PROVIDER_LABEL[provider]}.`,
-                            )
+                            ))
                           )
                             return;
                           void call(

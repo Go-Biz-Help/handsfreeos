@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { DayStart } from '@/lib/api/types';
 
@@ -57,6 +58,7 @@ export function DayStartPart({
 
   return (
     <div data-testid="day-start">
+      <LeaveGuard dirty={dirty} />
       <Field
         label={isSelf ? 'Where your day starts' : `Where ${firstName}’s day starts`}
         htmlFor="day-start-address"

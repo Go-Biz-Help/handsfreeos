@@ -95,7 +95,25 @@ export const TEAM = (alias: 'p' | 'c') => sql`(
   from unnest(${sql.raw(alias)}.team_user_ids) with ordinality as t(id, n)
   left join app.users tu on tu.id = t.id)`;
 
-const base = (workspaceId: string, sort: 'name' | 'recent') => sql`
+type PersonSort = 'name' | 'recent' | 'newest' | 'activity';
+
+/** When someone was last heard from or written to: their newest timeline entry (one index probe). */
+const LAST_ACTIVITY = sql`(select max(a.occurred_at) from app.activities a where a.workspace_id = p.workspace_id and a.person_id = p.id)`;
+/** A time as text that sorts the way the time does. */
+const sortableTime = (t: ReturnType<typeof sql>) =>
+  sql`to_char(${t} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+
+const sortKey = (sort: PersonSort) =>
+  sort === 'name'
+    ? sql`lower(p.last_name || ' ' || p.first_name)`
+    : sort === 'recent'
+      ? sortableTime(sql`p.updated_at`)
+      : sort === 'newest'
+        ? sortableTime(sql`p.created_at`)
+        : // Never heard from sorts after everyone who has been.
+          sortableTime(sql`coalesce(${LAST_ACTIVITY}, '1970-01-01'::timestamptz)`);
+
+const base = (workspaceId: string, sort: PersonSort) => sql`
   select p.id, p.first_name, p.last_name, p.email::text as email, p.phone_e164, p.phone_alt, p.address_line1, p.address_line2, p.city, p.state, p.postal_code, p.country,
     p.other_emails, p.other_phones, p.other_addresses, p.source, p.notes, p.owner_user_id, u.full_name as owner_name, u.email::text as owner_email,
     ${TEAM('p')} as team,
@@ -103,9 +121,9 @@ const base = (workspaceId: string, sort: 'name' | 'recent') => sql`
     (select count(*) from app.leads l where l.person_id = p.id and l.status = 'open' and l.archived_at is null)::int as open_leads,
     ${personIsClient('p')} as client,
     -- workspace_id first so activities_person_idx serves it as one index probe, not a platform-wide scan
-    (select max(a.occurred_at) from app.activities a where a.workspace_id = p.workspace_id and a.person_id = p.id) as last_activity_at,
+    ${LAST_ACTIVITY} as last_activity_at,
     p.archived_at, p.created_at, p.updated_at,
-    ${sort === 'name' ? sql`lower(p.last_name || ' ' || p.first_name)` : sql`to_char(p.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`} as sort_key
+    ${sortKey(sort)} as sort_key
   from app.people p
   left join app.users u on u.id = p.owner_user_id
   left join app.companies c on c.id = p.company_id
@@ -123,6 +141,8 @@ export const personList = defineQuery({
   scope: (i) => ({ kind: 'workspace', workspaceId: i.workspaceId }),
   async handler(ctx, input) {
     const recent = input.sort === 'recent';
+    // Newest added and last heard from: newest first, by their time as text (it sorts the way the time does).
+    const latest = input.sort === 'newest' || input.sort === 'activity';
     const cursor = recent ? decodeTimeCursor(input.cursor) : decodeCursor(input.cursor);
     const q = input.q ? `%${input.q.toLowerCase()}%` : null;
     const list = await rows<Row>(
@@ -137,8 +157,8 @@ export const personList = defineQuery({
           ${input.withoutTagId ? sql`and not exists (select 1 from app.record_tags rt where rt.record_type = 'person' and rt.record_id = p.id and rt.tag_id = ${input.withoutTagId})` : sql``}
           ${input.standing === 'client' ? sql`and ${personIsClient('p')}` : input.standing === 'lead' ? sql`and not ${personIsClient('p')}` : sql``}
         ) x
-        ${cursor ? (recent ? sql`where (x.updated_at, x.id) < (${cursor.sort}::timestamptz, ${cursor.id}::uuid)` : sql`where (x.sort_key, x.id) > (${cursor.sort}, ${cursor.id}::uuid)`) : sql``}
-        order by ${recent ? sql`x.updated_at desc, x.id desc` : sql`x.sort_key, x.id`}
+        ${cursor ? (recent ? sql`where (x.updated_at, x.id) < (${cursor.sort}::timestamptz, ${cursor.id}::uuid)` : latest ? sql`where (x.sort_key, x.id) < (${cursor.sort}, ${cursor.id}::uuid)` : sql`where (x.sort_key, x.id) > (${cursor.sort}, ${cursor.id}::uuid)`) : sql``}
+        order by ${recent ? sql`x.updated_at desc, x.id desc` : latest ? sql`x.sort_key desc, x.id desc` : sql`x.sort_key, x.id`}
         limit ${input.limit + 1}`,
     );
     const tags = await tagsByRecord(

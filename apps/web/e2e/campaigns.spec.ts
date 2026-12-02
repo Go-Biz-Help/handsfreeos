@@ -82,8 +82,9 @@ test('Campaigns: pick by tag, the AI writes each text, edit one, approve all', a
     'Ana, the fall tune-up is back at $89. Want a spot?',
   );
 
-  page.once('dialog', (d) => void d.accept());
   await page.getByTestId('campaign-approve').click();
+  // The app's own Are you sure? box (components/ui/ask-first.tsx).
+  await page.getByTestId('ask-first-yes').click();
   // Sending (or paused by itself when this test business can't text yet): no longer waiting for review.
   await expect(view).not.toHaveAttribute('data-status', 'review');
   await page.goto(`/app/w/${ws}/campaigns`);

@@ -5,6 +5,7 @@ import { InvoiceDocument } from '@/components/money/document-page';
 import { draftOfInvoice } from '@/components/money/draft';
 import { MoneyCrumbs } from '@/components/money/subnav';
 import { unwrapPage } from '@/lib/api/server';
+import { RememberViewed } from '@/lib/recently-viewed';
 import { loadEditorCatalogs, loadMoneyShell } from '../../load';
 
 export const metadata: Metadata = { title: 'Invoice' };
@@ -24,25 +25,37 @@ export default async function InvoicePage({
     loadEditorCatalogs(shell.api, workspaceId),
   ]);
   const inv = data.invoice;
+  // Recently viewed in Search everything's box: its number, and who it's for.
+  const viewed = (
+    <RememberViewed
+      kind="invoice"
+      id={inv.id}
+      name={`${inv.number ?? 'Invoice'} · ${inv.person.fullName}`}
+    />
+  );
   const editable = shell.canBill && inv.status === 'draft' && !inv.sentAt;
   // Delete it, through the 30-day Deleted bin (20261027037500): owners, unless one gives it out.
   const canDelete = can(shell.permissions, 'records.delete');
 
   if (!editable)
     return (
-      <InvoiceDocument
-        workspaceId={workspaceId}
-        data={data}
-        canBill={shell.canBill}
-        canManage={shell.canManage}
-        canDelete={canDelete}
-        timeZone={shell.timeZone}
-        now={shell.now}
-      />
+      <>
+        {viewed}
+        <InvoiceDocument
+          workspaceId={workspaceId}
+          data={data}
+          canBill={shell.canBill}
+          canManage={shell.canManage}
+          canDelete={canDelete}
+          timeZone={shell.timeZone}
+          now={shell.now}
+        />
+      </>
     );
 
   return (
     <>
+      {viewed}
       <MoneyCrumbs workspaceId={workspaceId} tab="invoices" current="Draft" />
       <DocumentEditor
         workspaceId={workspaceId}

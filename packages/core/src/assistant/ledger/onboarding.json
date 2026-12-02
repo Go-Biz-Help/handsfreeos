@@ -1,7 +1,7 @@
 {
   "area": "onboarding",
   "title": "Onboarding and getting set up",
-  "checkedOn": "2026-11-30",
+  "checkedOn": "2026-12-01",
   "files": {
     "apps/mobile/src/app/app/index.tsx": "73fbf8b3712b",
     "apps/mobile/src/app/app/w/[workspaceId]/email-setup.tsx": "e0a5aca6094a",
@@ -41,7 +41,7 @@
     "apps/web/src/components/ai-team/teammate-tab.tsx": "b615137a6e7f",
     "apps/web/src/components/booking/business-page.tsx": "2638ffe26ea9",
     "apps/web/src/components/calendars/booking-site-form.tsx": "f9c406f07de7",
-    "apps/web/src/components/calendars/services-page.tsx": "b24ab458a23f",
+    "apps/web/src/components/calendars/services-page.tsx": "0a4ba246cf8c",
     "apps/web/src/components/calendars/weekly-hours.tsx": "86cab98e3be1",
     "apps/web/src/components/email-setup/guided-flow.tsx": "2f2c5ab754a5",
     "apps/web/src/components/email-setup/guided-last.tsx": "1c6ffc7892bb",

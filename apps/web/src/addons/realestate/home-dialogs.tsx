@@ -20,6 +20,7 @@ import { Check, ExternalLink, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { Callout } from '@/components/crm/chips';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -964,10 +965,10 @@ export function HomeDialog({
             <button
               type="button"
               className="text-[12.5px] text-text-3 hover:text-danger-text hover:underline"
-              onClick={() =>
-                confirm(
+              onClick={async () =>
+                (await askFirstText(
                   `Take ${street(home.address)} off this deal? It’s kept in the deal’s history.`,
-                ) && void status('removed')
+                )) && void status('removed')
               }
             >
               Take it off the deal

@@ -12,6 +12,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type {
   CalendarConnection,
@@ -181,6 +182,7 @@ export function MyCalendar({
 
   return (
     <Card className="p-5 md:px-6 md:py-5" data-testid="my-calendar">
+      <LeaveGuard dirty={dirty} />
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">
