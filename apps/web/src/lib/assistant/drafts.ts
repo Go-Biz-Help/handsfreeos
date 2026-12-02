@@ -12,6 +12,8 @@ export interface ComposerDraft {
   readonly subject?: string;
   /** Text or email, when the box should start on the other one (a draft carried into a new window). */
   readonly mode?: 'sms' | 'email';
+  /** An email's copies (an email sent later, cancelled, back in the box). */
+  readonly cc?: readonly string[];
   /** Reply or Reply all on one email in the thread: the answer goes in that email's thread. */
   readonly replyTo?: ComposerReplyTo;
   /** Once the person sends their version. */

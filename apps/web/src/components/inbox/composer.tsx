@@ -288,6 +288,12 @@ function emailNote(
   );
 }
 
+/** The copies a box starts with: Reply all's people, or a cancelled email's Cc. */
+const startingCc = (
+  replyTo: ComposerReplyTo | undefined,
+  cc: readonly string[] | undefined,
+): readonly string[] => (replyTo?.all ? replyTo.people : (cc ?? []));
+
 /**
  * Write a text or an email. Texts: Enter sends and Shift+Enter adds a line, photos ride along as a picture
  * message, and quiet hours ask "send it now anyway?". Email: from a workspace address (or a connected
@@ -307,6 +313,7 @@ export function Composer({
   initialText,
   initialSubject,
   initialMode,
+  initialCc,
   initialReplyTo,
   draftScope = null,
 }: {
@@ -332,6 +339,8 @@ export function Composer({
   initialSubject?: string;
   /** Text or email to start on, when the draft was written as the other one; only where the switch is offered. */
   initialMode?: 'sms' | 'email';
+  /** An email's copies to start with (an email sent later, cancelled, back in the box). */
+  initialCc?: readonly string[];
   /**
    * Reply or Reply all on one email in the thread (the owner, 2 Dec 2026): the answer goes in that email's thread, and
    * Reply all copies in the others who were on it (`people`), less the business's own addresses.
@@ -357,10 +366,8 @@ export function Composer({
   const [optsNonce, setOptsNonce] = useState(0);
   const [subject, setSubject] = useState<string | null>(initialSubject ?? null);
   const [replyTo, setReplyTo] = useState<ComposerReplyTo | null>(initialReplyTo ?? null);
-  const [cc, setCc] = useState(() => (initialReplyTo?.all ? initialReplyTo.people.join(', ') : ''));
-  const [ccOpen, setCcOpen] = useState(
-    () => !!initialReplyTo?.all && initialReplyTo.people.length > 0,
-  );
+  const [cc, setCc] = useState(() => startingCc(initialReplyTo, initialCc).join(', '));
+  const [ccOpen, setCcOpen] = useState(() => startingCc(initialReplyTo, initialCc).length > 0);
   const [fromKey, setFromKey] = useState<string | null>(null);
   // The Signature button, pressed for this email: null follows "Add it to every email I write".
   const [signaturePick, setSignaturePick] = useState<boolean | null>(null);

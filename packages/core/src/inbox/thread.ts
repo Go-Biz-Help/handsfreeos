@@ -170,6 +170,8 @@ export const MAIL_BODY_WORDS = {
   openTab: 'Open in a new tab',
   /** The frame's name for a screen reader, on an email we sent. */
   asDelivered: (subject: string) => `${subject}, as it was delivered`,
+  /** An email sent later, still waiting to go. */
+  asItWillGo: (subject: string) => `${subject}, as it will be delivered`,
 } as const;
 
 export const THREAD_WORDS = {

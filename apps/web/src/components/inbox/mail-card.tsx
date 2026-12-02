@@ -5,11 +5,14 @@ import {
   emailStatusLine,
   FAILED_STATUSES,
   MAIL_BODY_WORDS,
+  offersReplyAll,
+  REPLY_WORDS,
+  SEND_LATER_WORDS,
   THREAD_WORDS,
   writtenEmailHtml,
 } from '@hfos/core';
 import { useMemo } from 'react';
-import { CheckCheck, CircleAlert } from 'lucide-react';
+import { CheckCheck, CircleAlert, Clock, Reply, ReplyAll } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { ThreadItem } from '@/lib/api/types';
 import { cn } from '@/lib/utils';
@@ -32,6 +35,10 @@ export function MailCard({
   compact,
   wide,
   onRetry,
+  timeZone,
+  onCancelScheduled,
+  customer = null,
+  onReply,
 }: {
   item: ThreadItem;
   time: string;
@@ -40,10 +47,23 @@ export function MailCard({
   compact?: boolean;
   wide?: boolean;
   onRetry?: (messageId: string) => void;
+  /** The business's time zone: an email sent later says when it goes on the business's clock. */
+  timeZone?: string;
+  /** Cancel send on an email waiting to go. */
+  onCancelScheduled?: (messageId: string) => void;
+  /** The customer's address, which Reply all leaves out (the reply goes to them). */
+  customer?: string | null;
+  /** Reply or Reply all on this email (the owner, 2 Dec 2026). */
+  onReply?: (item: ThreadItem, all: boolean) => void;
 }) {
   const out = item.direction === 'outbound';
-  const state = out ? emailStatusLine(item) : null;
+  // Send later: it waits, with when it goes and Cancel send, until then.
+  const waiting = out && item.scheduledFor ? item.scheduledFor : null;
+  const state = out && !waiting ? emailStatusLine(item) : null;
   const failed = out && FAILED_STATUSES.has(item.status);
+  // Reply on what reached someone: anything received, and what we sent that isn't waiting or failed.
+  const canReply = !!onReply && !compact && !waiting && !failed && item.status !== 'bounced';
+  const replyAll = canReply && offersReplyAll(item, customer);
   const bad = !!state?.bad;
   // The AI teammate's email reads "Ava (AI)", with "approved by Chris" when a person's OK sent it.
   const sender = emailSender(item, customerName);
@@ -68,7 +88,7 @@ export function MailCard({
       data-testid={`message-${item.id}`}
       data-kind="email"
       data-direction={item.direction}
-      data-status={item.status}
+      data-status={waiting ? 'scheduled' : item.status}
       className={cn(
         'mt-2 flex flex-col gap-[3px]',
         out ? 'items-end self-end' : 'self-start',
@@ -81,9 +101,11 @@ export function MailCard({
           compact ? 'w-full' : wide ? MAIL_WIDE : MAIL_NARROW,
           bad
             ? 'border-danger-soft'
-            : out
-              ? 'border-[color-mix(in_oklab,var(--accent)_35%,var(--border))]'
-              : 'border-border',
+            : waiting
+              ? 'border-dashed border-[color-mix(in_oklab,var(--accent)_55%,transparent)]'
+              : out
+                ? 'border-[color-mix(in_oklab,var(--accent)_35%,var(--border))]'
+                : 'border-border',
         )}
       >
         {/* Desktop: subject and from line, time at the right. Phones: the time joins the from line. */}
@@ -110,7 +132,9 @@ export function MailCard({
           <MailBody
             html={delivered}
             media={item.media}
-            title={MAIL_BODY_WORDS.asDelivered(subject)}
+            title={
+              waiting ? MAIL_BODY_WORDS.asItWillGo(subject) : MAIL_BODY_WORDS.asDelivered(subject)
+            }
             imagesOn
           />
         ) : item.bodyHtml ? (
@@ -143,8 +167,55 @@ export function MailCard({
             ))}
           </div>
         ) : null}
+        {canReply ? (
+          <div
+            className="-mb-1 flex flex-wrap gap-1.5 pt-0.5"
+            data-testid={`mail-reply-${item.id}`}
+          >
+            <Button
+              variant="secondary"
+              size="sm"
+              className="h-7 px-2.5 text-xs"
+              onClick={() => onReply?.(item, false)}
+              data-testid={`reply-${item.id}`}
+            >
+              <Reply className="h-3.5 w-3.5" strokeWidth={1.75} />
+              {REPLY_WORDS.reply}
+            </Button>
+            {replyAll ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-7 px-2.5 text-xs"
+                onClick={() => onReply?.(item, true)}
+                data-testid={`reply-all-${item.id}`}
+              >
+                <ReplyAll className="h-3.5 w-3.5" strokeWidth={1.75} />
+                {REPLY_WORDS.replyAll}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </article>
-      {out && !compact ? (
+      {waiting ? (
+        <div className="flex flex-wrap items-center justify-end gap-x-[5px] px-1 text-[11.5px] text-text-3">
+          <Clock className="h-3 w-3 text-accent-text" strokeWidth={1.75} />
+          <span data-testid={`held-${item.id}`}>
+            {SEND_LATER_WORDS.line(item.sentBy, waiting, timeZone ?? 'UTC')}
+          </span>
+          {onCancelScheduled ? (
+            <Button
+              variant="ghost"
+              className="h-6 px-1.5 text-xs"
+              onClick={() => onCancelScheduled(item.id)}
+              data-testid={`cancel-held-${item.id}`}
+            >
+              {SEND_LATER_WORDS.cancel}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {out && !compact && !waiting ? (
         <div className="flex items-center gap-[5px] whitespace-nowrap px-1 text-[11.5px] text-text-3 max-md:hidden">
           {bad ? (
             <span className="inline-flex items-center gap-[3px] font-medium text-danger-text">

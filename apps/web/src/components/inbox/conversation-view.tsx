@@ -9,6 +9,9 @@ import {
   composerDraftKey,
   CONVERSATION_ACTIONS,
   CONVERSATION_DONE,
+  replyAllPeople,
+  replySubjectOf,
+  SEND_LATER_WORDS,
   customerFirstName,
   customerSinceLine,
   DRAFT_AFTER,
@@ -446,8 +449,12 @@ export function ConversationView({
     }
   }
 
-  /** Cancel on a text held for quiet hours: it never goes. A failed text sent again goes back as it was. */
+  /**
+   * Cancel on a text held for quiet hours: it never goes. A failed text sent again goes back as it was. Cancel send on
+   * an email sent later puts its words back in the message box, to change or send now.
+   */
   async function cancelHeld(messageId: string) {
+    const held = t.items.find((i) => i.id === messageId);
     try {
       const out = unwrap(
         await apiBrowser().POST('/v1/commands/message.cancel_scheduled', {
@@ -457,11 +464,40 @@ export function ConversationView({
       // A failed text tried again goes back to its old place, which may be further back than the newest page.
       if (out.stays) void t.bringBack(messageId);
       else t.forget(messageId);
+      if (held?.channel === 'email' && !out.stays && out.changed) {
+        const now = typed.current?.text.trim();
+        handDraft(c.id, {
+          text: [held.body ?? '', now].filter(Boolean).join('\n\n'),
+          ...(held.subject ? { subject: held.subject } : {}),
+          ...(held.ccAddresses.length ? { cc: held.ccAddresses } : {}),
+          mode: 'email',
+        });
+        toast.success(SEND_LATER_WORDS.cancelled(held.media.length));
+        return;
+      }
       toast.success(out.stays ? CONVERSATION_DONE.retryCancelled : CONVERSATION_DONE.heldCancelled);
     } catch (e) {
       toast.error(errorMessage(e));
       t.refresh();
     }
+  }
+
+  /**
+   * Reply or Reply all on an email in the thread (the owner, 2 Dec 2026): the box answers that email, under its subject
+   * and in its thread, keeping what was typed. Reply all copies in the others who were on it.
+   */
+  function replyToEmail(item: ThreadItem, all: boolean) {
+    handDraft(c.id, {
+      text: typed.current?.text ?? '',
+      subject: replySubjectOf(item),
+      mode: 'email',
+      replyTo: {
+        messageId: item.id,
+        subject: item.subject,
+        all,
+        people: all ? replyAllPeople(item, c.counterpart) : [],
+      },
+    });
   }
 
   /** Try again: the teammate writes a new draft for the same messages, with the reason. */
@@ -629,6 +665,8 @@ export function ConversationView({
       onEditPerson={person ? () => void editPerson() : undefined}
       initialText={handedDraft?.text ?? usedDraft?.text ?? (poppedOut ? '' : undefined)}
       initialSubject={handedDraft?.subject}
+      initialCc={handedDraft?.cc}
+      initialReplyTo={handedDraft?.replyTo}
       onSent={(out) => {
         if (!out.crossChannel && c.status !== 'open') toast.success(SENT_WORDS.reopened);
         if (handedDraft) {
@@ -1294,6 +1332,8 @@ export function ConversationView({
               onLoadEarlier={() => void t.loadEarlier()}
               onRetry={(id) => void retryMessage(id)}
               onCancelScheduled={(id) => void cancelHeld(id)}
+              customerAddress={c.channel === 'email' ? c.counterpart : null}
+              onReply={allLanes ? undefined : replyToEmail}
               tail={tail}
               timeZone={timezone}
               wide={!!focus}
