@@ -12,8 +12,10 @@ the editor; part 2, the ready-made templates and following the brand kit; part 3
 and files the worker draws; part 4, the Assistant making and changing designs, and AI words; part 5, icons,
 QR codes, cropping, groups, word effects, free photos and finding a design by its words; part 6, AI pictures,
 Remove background and Make it another size; part 7, the phone app: see a design, share it and change its
-words; part 8, the bigger brand kit: more colors, a font for headings and more logos, kept in core; and part 9,
-one for each customer: blanks in a design's words, filled for each of many. The add-on is in
+words; part 8, the bigger brand kit: more colors, a font for headings and more logos, kept in core; part 9,
+one for each customer: blanks in a design's words, filled for each of many; and part 10, size and place: the size
+and the angle said on the page and typed in the panel, Keep shape, a lock for X, Y and the angle, and Fit box to
+words. The add-on is in
 `development`, offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
 business.
 
@@ -225,8 +227,8 @@ the drawing engine (Konva) needs the browser.
   and to other things. Drag a corner to resize, and the round handle to turn. Double-click words, or press Enter,
   to type over them. Double-click a picture to crop it. Shift and a click picks several things (see "Picking
   several things, and groups").
-- **On the right:** what can change about the thing picked, or the page's color when nothing is. A box of words
-  starts with AI words (see "AI words").
+- **On the right:** what can change about the thing picked, or the page's color when nothing is. One thing picked
+  starts with its size, place and angle (see "Size and place"); a box of words has AI words next (see "AI words").
 - **Keys:** arrows nudge (Shift for a bigger step), Delete removes, Ctrl or ⌘ with Z, Y, C, V and D undo, redo,
   copy, paste and copy in place, with A pick everything on the page, with G group and with Shift and G ungroup,
   Escape lets go. They act on everything picked.
@@ -276,6 +278,38 @@ newsletter's pages.
   left with one thing is no group.
 - **A locked thing stays put.** It's left out when several are picked on the page, and a move of its group leaves
   it where it is.
+
+## Size and place
+
+At the top of the right-hand panel when one thing is picked: its width, height, X, Y and angle, to read and to
+type. Part 10, from the owner's notes of 2 Dec 2026.
+
+- **Pixels on a design to post, inches on one to print.** The drawing keeps its own units either way, 96 to an
+  inch; `shownLength` and `lengthTyped` (`sizes.ts`) turn them into what's shown and back. X and Y are how far the
+  thing's top left corner is from the page's, before it's turned.
+- **The page says the size while a thing is resized, and the angle while it's turned,** in a small dark label
+  under the thing: "320 × 180", "2.5 × 1.25 in", "45°". Several things picked show the size of the block of them.
+  The label is `stage.ts`'s (`measure`), and shows only during the drag.
+- **A typed size.** Words take a width, and stand as tall as their lines need. A line takes a length. A picture, an
+  icon and a QR code always keep their shape, so typing one side works out the other (`sizedTo`).
+- **Keep shape** is the link between a box's or a circle's width and height: `lockRatio` on the shape. With it on,
+  typing one side works out the other, and on the page the shape resizes by its corners only. It's off for a new
+  shape, as shapes always were.
+- **A typed angle turns the thing about its middle** (`turnedAboutMiddle`), as the round handle does, so its X and
+  Y change with it and come back when it's turned back. Angles are kept from -180 to 180 (`tidyTurn`).
+- **A lock beside X, Y or the angle holds just that** (`lockX`, `lockY`, `lockTurn`). Held left to right, a thing
+  can't be dragged, nudged with the arrow keys, lined up or snapped that way, and still moves up and down
+  (`heldMove`). Held both ways it can't be dragged at all. With its angle held, the round handle goes; several
+  things picked can't be turned while one of them is held. The box beside a closed lock is greyed.
+- **A hold is not Lock.** A locked thing can't be picked on the page or changed at all. A held thing can still be
+  resized, typed in and recolored, and resizing it from its left or its top still moves that side.
+- **Fit box to words** brings a box of words in to its widest line (`fitWidthOf`; the browser measures the line,
+  `wordsWidthOf`). Words on the left stay where they start, centered ones keep their middle and ones on the right
+  keep where they end, turned or not (`widthInPlace`). One Undo takes it back.
+- **The Assistant** sets `lockX`, `lockY`, `lockTurn` and `lockRatio` in a `change` step, and reads them back as
+  `held` on a thing. Sizes, places and angles it could always set; a step's `rotation` now turns a thing about its
+  middle too, unless the same step says where it goes (before part 10 it swung about its top left corner). It
+  can't fit a box to its words exactly: only a browser measures words, so it sets a width by numbers.
 
 ## Icons
 
@@ -623,8 +657,8 @@ dragging things about the page.
 - **A step does one thing** (`DESIGN_STEP_KINDS`): add words, a shape, a picture from Your pictures, the logo, an
   icon (by what it shows: "phone"), a QR code for a link, or a free photo exactly as `design_search_photos`
   answered it; change a thing (its words, font, size, bold, italic, underline, lining up, spacing, color, fill,
-  outline, corners, place, size, turn, how see-through, lock, what it's in front of, where it lines up on the
-  page; an effect on words; a picture's crop, to a square, tall, wide or story shape around its middle, and its
+  outline, corners, place, size, turn, how see-through, lock, which ways it's held (left to right, up and down,
+  its angle, its shape), what it's in front of, where it lines up on the page; an effect on words; a picture's crop, to a square, tall, wide or story shape around its middle, and its
   cut, a box or an oval; which icon; a QR code's link); group things or take their group apart; copy or remove a
   thing; add, copy, recolor, move or remove a page. A color or a font said as `brand` follows the brand kit.
 - **Up to 40 steps in one change** (`DESIGN_STEPS_MOST`), done in order, **all or none.** A step that can't be done
@@ -896,6 +930,13 @@ link to Templates opens the web.
 - **`fontFrom` is `brand` or `heading`, kept in saved drawings.** Never rename one. A drawing saved before part 8
   has `brand` on its headings, which keep following the kit's font until someone sets them to the heading font.
 - **The main logo is never a light one.** It stands on white. A white logo lives among the more logos.
+- **`lockX`, `lockY`, `lockTurn` and `lockRatio` are kept in saved drawings.** Never rename or reuse one. They're
+  left out when off, so a drawing saved before part 10 reads as it did and `v` stays 1.
+- **A hold stops moving, never changing.** `lockX` and `lockY` are checked wherever a thing is moved by hand: the
+  drag, the arrow keys, Line up and snapping (`heldMove`, and `stage.ts`). A new way to move a thing by hand checks
+  them too. A typed number, a resize and the Assistant's steps still go through.
+- **Sizes are shown and typed through `sizes.ts`** (`shownLength`, `lengthTyped`, `sizeShown`), so the panel and
+  the label on the page say the same number for the same thing.
 - **A blank's path is kept in saved drawings.** Never rename or reuse one; a test holds the list. A new one goes
   at the end of `DESIGN_BLANKS`.
 - **A blank is written and filled core's way** (`parseTag`, `render`). Don't add a second way to write one, and
@@ -1010,8 +1051,28 @@ link to Templates opens the web.
 - **"Put on a customer" fills blanks too.** One customer is just the smallest list.
 - **No migration, and nothing new on the phone.**
 
+## Where part 10 differs from the plan
+
+- **Part 10 wasn't in the first plan.** It's the first of the owner's notes of 2 Dec 2026, after all nine parts
+  were live: the angle while turning, the size while resizing and typed, Keep shape, a lock for X, Y and the
+  angle, and Fit box to words. The rest of those notes are parts 11 and 12, and the two after (see the plan).
+- **A lock holds against moving by hand, not against a typed number.** The owner asked to "lock one of the x or y
+  axis and or the angle"; a person who types a new X means it, so the box is greyed until the lock is opened
+  rather than refusing.
+- **Pictures, icons and QR codes always keep their shape,** so Keep shape is shown on for them and can't be turned
+  off. A picture changes shape by cropping.
+- **The Assistant's turn changed with it.** A step's `rotation` turns a thing about its middle, as the handle and
+  the Angle box do. It used to turn about the top left corner, which swung the thing across the page.
+- **No migration, and nothing new on the phone.** The new marks are inside the drawing.
+
 ## Not yet
 
+- The numbers in the panel following a drag as it happens. The label on the page does; the panel catches up when
+  the drag ends.
+- Typed sizes, places and angles for several things at once. One thing picked has them.
+- A lock for a thing's size alone, and a hold the Assistant's own steps respect. Its steps place by numbers.
+- The Assistant fitting a box to its words exactly, and Fit box to words for the height of a box: words already
+  stand as tall as their lines need.
 - Posts (the Content Creator) and the email builder using the heading font, the more colors or the more logos.
   They read the kit's main color, font and logo.
 - Following one of the kit's more colors, so a design changes when that color does. They're kept as picked.

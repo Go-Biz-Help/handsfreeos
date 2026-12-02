@@ -39853,6 +39853,14 @@ export interface operations {
                         /** @description For add_qr, or a QR code’s new link: the web address a phone opens when its camera reads the code. */
                         link?: string;
                         locked?: boolean;
+                        /** @description For a box or a circle: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do. */
+                        lockRatio?: boolean;
+                        /** @description Held so it can’t be turned in the editor. */
+                        lockTurn?: boolean;
+                        /** @description Held so a person can’t drag or nudge it left or right in the editor; false lets it go. */
+                        lockX?: boolean;
+                        /** @description Held so it can’t be dragged or nudged up or down. */
+                        lockY?: boolean;
                         /** @description For add_logo: which of the brand kit’s logos. Left out or 1 is the main logo, which changes on the design when the kit’s logo does. 2 and up are its more logos, in the order get_settings lists them under look.moreLogos (a white one for dark backgrounds is marked light); one of those stays as it is. */
                         logo?: number;
                         /** @description 1 is solid, 0 can’t be seen. */
@@ -39884,7 +39892,7 @@ export interface operations {
                         pictureId?: string;
                         /** @description Rounded corners, for a box or a picture. */
                         radius?: number;
-                        /** @description Turned, in degrees clockwise. */
+                        /** @description Turned to this many degrees clockwise, about its middle, so it stays where it is unless x or y is given too. */
                         rotation?: number;
                         /**
                          * @description For add_shape. Left out: rect.
@@ -40367,6 +40375,9 @@ export interface operations {
                                 lineHeight?: number;
                                 /** @default false */
                                 locked?: boolean;
+                                lockTurn?: boolean;
+                                lockX?: boolean;
+                                lockY?: boolean;
                                 /** @default 1 */
                                 opacity?: number;
                                 /** @default 0 */
@@ -40398,6 +40409,9 @@ export interface operations {
                                 kind: "image";
                                 /** @default false */
                                 locked?: boolean;
+                                lockTurn?: boolean;
+                                lockX?: boolean;
+                                lockY?: boolean;
                                 /** @default 1 */
                                 opacity?: number;
                                 picture: {
@@ -40442,6 +40456,10 @@ export interface operations {
                                 kind: "shape";
                                 /** @default false */
                                 locked?: boolean;
+                                lockRatio?: boolean;
+                                lockTurn?: boolean;
+                                lockX?: boolean;
+                                lockY?: boolean;
                                 /** @default 1 */
                                 opacity?: number;
                                 /** @default 0 */
@@ -40472,6 +40490,9 @@ export interface operations {
                                 kind: "icon";
                                 /** @default false */
                                 locked?: boolean;
+                                lockTurn?: boolean;
+                                lockX?: boolean;
+                                lockY?: boolean;
                                 /** @default 1 */
                                 opacity?: number;
                                 /** @default 0 */
@@ -40494,6 +40515,9 @@ export interface operations {
                                 link: string;
                                 /** @default false */
                                 locked?: boolean;
+                                lockTurn?: boolean;
+                                lockX?: boolean;
+                                lockY?: boolean;
                                 /** @default 1 */
                                 opacity?: number;
                                 /** @default 0 */
@@ -40789,6 +40813,9 @@ export interface operations {
                                     lineHeight: number;
                                     /** @default false */
                                     locked: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
                                     /** @default 1 */
                                     opacity: number;
                                     /** @default 0 */
@@ -40820,6 +40847,9 @@ export interface operations {
                                     kind: "image";
                                     /** @default false */
                                     locked: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
                                     /** @default 1 */
                                     opacity: number;
                                     picture: {
@@ -40864,6 +40894,10 @@ export interface operations {
                                     kind: "shape";
                                     /** @default false */
                                     locked: boolean;
+                                    lockRatio?: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
                                     /** @default 1 */
                                     opacity: number;
                                     /** @default 0 */
@@ -40894,6 +40928,9 @@ export interface operations {
                                     kind: "icon";
                                     /** @default false */
                                     locked: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
                                     /** @default 1 */
                                     opacity: number;
                                     /** @default 0 */
@@ -40916,6 +40953,9 @@ export interface operations {
                                     link: string;
                                     /** @default false */
                                     locked: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
                                     /** @default 1 */
                                     opacity: number;
                                     /** @default 0 */
@@ -88493,6 +88533,9 @@ export interface operations {
                                     lineHeight: number;
                                     /** @default false */
                                     locked: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
                                     /** @default 1 */
                                     opacity: number;
                                     /** @default 0 */
@@ -88524,6 +88567,9 @@ export interface operations {
                                     kind: "image";
                                     /** @default false */
                                     locked: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
                                     /** @default 1 */
                                     opacity: number;
                                     picture: {
@@ -88568,6 +88614,10 @@ export interface operations {
                                     kind: "shape";
                                     /** @default false */
                                     locked: boolean;
+                                    lockRatio?: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
                                     /** @default 1 */
                                     opacity: number;
                                     /** @default 0 */
@@ -88598,6 +88648,9 @@ export interface operations {
                                     kind: "icon";
                                     /** @default false */
                                     locked: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
                                     /** @default 1 */
                                     opacity: number;
                                     /** @default 0 */
@@ -88620,6 +88673,9 @@ export interface operations {
                                     link: string;
                                     /** @default false */
                                     locked: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
                                     /** @default 1 */
                                     opacity: number;
                                     /** @default 0 */
@@ -88964,6 +89020,9 @@ export interface operations {
                                         lineHeight: number;
                                         /** @default false */
                                         locked: boolean;
+                                        lockTurn?: boolean;
+                                        lockX?: boolean;
+                                        lockY?: boolean;
                                         /** @default 1 */
                                         opacity: number;
                                         /** @default 0 */
@@ -88995,6 +89054,9 @@ export interface operations {
                                         kind: "image";
                                         /** @default false */
                                         locked: boolean;
+                                        lockTurn?: boolean;
+                                        lockX?: boolean;
+                                        lockY?: boolean;
                                         /** @default 1 */
                                         opacity: number;
                                         picture: {
@@ -89039,6 +89101,10 @@ export interface operations {
                                         kind: "shape";
                                         /** @default false */
                                         locked: boolean;
+                                        lockRatio?: boolean;
+                                        lockTurn?: boolean;
+                                        lockX?: boolean;
+                                        lockY?: boolean;
                                         /** @default 1 */
                                         opacity: number;
                                         /** @default 0 */
@@ -89069,6 +89135,9 @@ export interface operations {
                                         kind: "icon";
                                         /** @default false */
                                         locked: boolean;
+                                        lockTurn?: boolean;
+                                        lockX?: boolean;
+                                        lockY?: boolean;
                                         /** @default 1 */
                                         opacity: number;
                                         /** @default 0 */
@@ -89091,6 +89160,9 @@ export interface operations {
                                         link: string;
                                         /** @default false */
                                         locked: boolean;
+                                        lockTurn?: boolean;
+                                        lockX?: boolean;
+                                        lockY?: boolean;
                                         /** @default 1 */
                                         opacity: number;
                                         /** @default 0 */
@@ -89190,6 +89262,9 @@ export interface operations {
                                     lineHeight: number;
                                     /** @default false */
                                     locked: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
                                     /** @default 1 */
                                     opacity: number;
                                     /** @default 0 */
@@ -89221,6 +89296,9 @@ export interface operations {
                                     kind: "image";
                                     /** @default false */
                                     locked: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
                                     /** @default 1 */
                                     opacity: number;
                                     picture: {
@@ -89265,6 +89343,10 @@ export interface operations {
                                     kind: "shape";
                                     /** @default false */
                                     locked: boolean;
+                                    lockRatio?: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
                                     /** @default 1 */
                                     opacity: number;
                                     /** @default 0 */
@@ -89295,6 +89377,9 @@ export interface operations {
                                     kind: "icon";
                                     /** @default false */
                                     locked: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
                                     /** @default 1 */
                                     opacity: number;
                                     /** @default 0 */
@@ -89317,6 +89402,9 @@ export interface operations {
                                     link: string;
                                     /** @default false */
                                     locked: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
                                     /** @default 1 */
                                     opacity: number;
                                     /** @default 0 */

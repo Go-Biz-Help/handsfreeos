@@ -94,6 +94,27 @@ the newest file and go to the live database before the merge.
 
 Parts 1 to 3 make the first version a business can use. The owner decides when it goes on the Add-ons page.
 
+### Round 2: the owner's notes (2 Dec 2026)
+
+With all nine parts live, the owner used the editor and sent eleven notes: show the angle when turning; videos,
+with animations and audio; resize the whole design, to a ready size or one typed in; group things; lock a thing;
+pages of different sizes in one design; the AI teammate makes a design both it and the person can edit; show a
+thing's size while resizing, type a size, lock its shape, lock X or Y and the angle; more shapes; fonts that
+preview on hover and change only on a click; and a button that fits a box to its words.
+
+Group, Lock, Make it another size (a copy) and the Assistant making and changing designs were already built, so
+this round makes them easier to find and fills what's missing. The owner picked "merge each when green" for these
+parts.
+
+10. **Size and place (built).** The angle shown while turning and the size while resizing, typed width, height, X,
+    Y and angle, Keep shape, a lock for X, Y and the angle, and Fit box to words.
+11. **Picking and more to pick from.** Drag a box to pick several things, a right-click menu with Group and Lock,
+    click a locked thing to pick it and unlock it, about 16 more shapes, and a font list that previews on hover.
+12. **Sizes.** Change a design's own size in place, and pages of different sizes in one design.
+13. **AI designs.** Questions to the owner first: what's missing from what the Assistant makes and changes today.
+14. **Video, with animation and audio.** Questions to the owner first: it's a big build, with choices that cost
+    money.
+
 ## Part 1 as built
 
 - **Where it differs from the first plan.** The browser draws the downloaded file, from the same code that draws
@@ -267,6 +288,21 @@ Parts 1 to 3 make the first version a business can use. The owner decides when i
 - **Where it differs from the first plan.** The list is customers ticked on screen, not a spreadsheet. The box
   ticks customers; companies, leads and records are the Assistant's. The browser draws the downloads and the
   worker draws the files on each page, through the job it already had. No migration, and nothing new on the phone.
+
+## Part 10 as built
+
+- **Said on the page.** Resizing shows the size under the thing, and turning shows the angle: "320 × 180",
+  "2.5 × 1.25 in", "45°". Pixels on a design to post, inches on one to print.
+- **Typed in the panel.** Width, height, X, Y and angle, at the top of the right-hand panel for the thing picked.
+  A typed angle turns it about its middle.
+- **Keep shape.** A box or a circle keeps its width and height in step, typed or dragged. Pictures, icons and QR
+  codes always do.
+- **A lock for X, for Y and for the angle.** Held left to right, a thing can't be dragged, nudged, lined up or
+  snapped that way, and still moves up and down. With the angle held it can't be turned.
+- **Fit box to words.** A box of words comes in to its widest line, with the words staying where they are.
+- **The Assistant** sets the holds and Keep shape in a change, and reads them on each thing.
+- **Where it differs from the notes.** A lock holds against moving by hand, not against a typed number: the box
+  is greyed until the lock is opened. No migration, and nothing new on the phone.
 
 ## Staying clear of Canva
 

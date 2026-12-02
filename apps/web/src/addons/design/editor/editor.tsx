@@ -40,6 +40,8 @@ import {
 } from '@hfos/core/addons/design/doc';
 import {
   alignOnPage,
+  turnedAboutMiddle,
+  widthInPlace,
   zoomStep,
   type PageAlign,
   type SnapGuide,
@@ -54,6 +56,8 @@ import {
   copyOfPage,
   cropped,
   DESIGN_BLUE,
+  fitWidthOf,
+  heldMove,
   newIcon,
   newImage,
   newPage,
@@ -62,6 +66,7 @@ import {
   newText,
   onePage,
   pageAt,
+  sizedTo,
   withBackground,
   withGroup,
   withLayerChanged,
@@ -346,13 +351,14 @@ export default function DesignEditor({
         placed: () => says.current.placed(),
       },
       accent,
+      design.unit,
     );
     stage.current = made;
     return () => {
       made.destroy();
       stage.current = null;
     };
-  }, [page]);
+  }, [page, design.unit]);
 
   useEffect(() => {
     stage.current?.render(first, pickedIds, editingId);
@@ -657,7 +663,7 @@ export default function DesignEditor({
         (d) => withBackground(d, color, followsBrandColor(color, kit), first.id),
         key && `page:${first.id}:${key}`,
       ),
-    // Several picked line up as one: they keep their places among themselves.
+    // Several picked line up as one: they keep their places among themselves. One held a way stays put that way.
     lineUp: (how: PageAlign) => {
       const free = pickedAll.filter((l) => !l.locked);
       const box = stage.current?.boxOfAll(free.map((l) => l.id));
@@ -666,9 +672,53 @@ export default function DesignEditor({
       change((d) =>
         withLayersChanged(
           d,
-          Object.fromEntries(free.map((l) => [l.id, { x: tidy(l.x + dx), y: tidy(l.y + dy) }])),
+          Object.fromEntries(
+            free.map((l) => {
+              const go = heldMove(l, dx, dy);
+              return [l.id, { x: tidy(l.x + go.dx), y: tidy(l.y + go.dy) }];
+            }),
+          ),
         ),
       );
+    },
+    // A size typed in: whatever keeps its shape has its other side worked out.
+    resize: (ask, key) => {
+      if (!pickedId) return;
+      change((d) => {
+        const l = thingIn(d, pickedId);
+        return l ? withLayerChanged(d, pickedId, sizedTo(l, ask)) : d;
+      }, `${pickedId}:${key}`);
+    },
+    // An angle typed in turns it about its middle, as the round handle does.
+    turnTo: (degrees, key) => {
+      if (!pickedId) return;
+      const drawnTall = stage.current?.heightOf(pickedId) ?? 0;
+      change((d) => {
+        const l = thingIn(d, pickedId);
+        if (!l) return d;
+        const height =
+          l.kind === 'text' ? drawnTall : l.kind === 'shape' && l.shape === 'line' ? 0 : l.height;
+        return withLayerChanged(
+          d,
+          pickedId,
+          turnedAboutMiddle(
+            { x: l.x, y: l.y, width: l.width, height, rotation: l.rotation },
+            degrees,
+          ),
+        );
+      }, `${pickedId}:${key}`);
+    },
+    // The box made as wide as its words, which stay where they are on the page.
+    fitWords: () => {
+      if (picked?.kind !== 'text') return;
+      const widest = stage.current?.wordsWidthOf(picked.id);
+      if (!widest) return;
+      const width = fitWidthOf(widest);
+      if (Math.abs(width - picked.width) < 0.5) return;
+      change((d) => {
+        const l = thingIn(d, picked.id);
+        return l?.kind === 'text' ? withLayerChanged(d, l.id, widthInPlace(l, l.align, width)) : d;
+      });
     },
     order: (how: Order) => pickedId && change((d) => withLayerMoved(d, pickedId, how)),
     canOrder: (how: Order) => !!pickedId && canMove(doc, pickedId, how),
@@ -822,7 +872,11 @@ export default function DesignEditor({
             withLayersChanged(
               was,
               Object.fromEntries(
-                thingsIn(was, ids).map((l) => [l.id, { x: tidy(l.x + d[0]), y: tidy(l.y + d[1]) }]),
+                thingsIn(was, ids).map((l) => {
+                  // One held a way stays put that way.
+                  const go = heldMove(l, d[0], d[1]);
+                  return [l.id, { x: tidy(l.x + go.dx), y: tidy(l.y + go.dy) }];
+                }),
               ),
             ),
           `${ids.join(',')}:nudge`,
@@ -1332,6 +1386,7 @@ export default function DesignEditor({
           moreColors={kit.moreColors}
           brandFont={brandFont}
           headingFont={headingFont}
+          unit={design.unit}
           ai={ai}
           cutOut={
             cutOutFrom && pickedId && aiPictures.can?.cutout

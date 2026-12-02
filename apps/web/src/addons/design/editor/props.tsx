@@ -4,7 +4,9 @@
  * changed about it. Words get their font, size, weight, lining up, spacing, color and an effect (a shadow, a glow, an
  * outline, hollow letters, a highlight); shapes their fill, outline and corners; pictures Crop, a circle to be cut to,
  * and their corners; an icon its color; a QR code its link and colors; and everything how see-through it is, where it
- * lines up on the page, what it's in front of, and Lock, Copy and Remove. With several picked it's what can be done to
+ * lines up on the page, what it's in front of, and Lock, Copy and Remove. Every one thing starts with Size and place:
+ * its width, height, X, Y and angle to type, Keep shape, a lock on each of X, Y and the angle, and Fit box to words
+ * for a box of words. With several picked it's what can be done to
  * them together: Group, lining up, Copy and Remove. With nothing picked it's the page's own color. A box of words
  * starts with AI words (./ai-words.tsx): new words, or the ones there written again, to pick from.
  */
@@ -21,7 +23,11 @@ import {
   type TextAlign,
 } from '@hfos/core/addons/design/doc';
 import { PAGE_ALIGNS, type PageAlign } from '@hfos/core/addons/design/layout';
+import { lengthTyped, shownLength, type DesignUnit } from '@hfos/core/addons/design/sizes';
 import {
+  keepsShape,
+  MIN_SIDE,
+  MIN_TEXT_WIDTH,
   newEffect,
   ORDERS,
   qrLinkOf,
@@ -44,8 +50,11 @@ import {
   Crop,
   Group,
   Italic,
+  Link2,
+  Link2Off,
   Lock,
   LockOpen,
+  MoveHorizontal,
   SendToBack,
   TextAlignCenter,
   TextAlignEnd,
@@ -97,6 +106,12 @@ export interface PropsActions {
   patch(patch: Record<string, unknown>, key?: string): void;
   background(color: string, key?: string): void;
   lineUp(how: PageAlign): void;
+  /** A width or a height typed in, in the page's own units. */
+  resize(ask: { width?: number; height?: number }, key: string): void;
+  /** An angle typed in, in degrees: it turns about its middle. */
+  turnTo(degrees: number, key: string): void;
+  /** Makes the picked box of words as wide as its words. */
+  fitWords(): void;
   order(how: Order): void;
   canOrder(how: Order): boolean;
   copy(): void;
@@ -130,6 +145,7 @@ export function PropsPanel({
   moreColors,
   brandFont,
   headingFont,
+  unit,
   ai,
   cutOut,
   actions,
@@ -147,6 +163,8 @@ export function PropsPanel({
   brandFont: string | null;
   /** The brand kit's heading font, when it has one that isn't its font. */
   headingFont: string | null;
+  /** What the design is measured in: sizes and places are typed in it. */
+  unit: DesignUnit;
   /** What AI words goes by for the box of words that's picked; null with anything else picked. */
   ai: AiWordsFor | null;
   /** Remove background, where it's offered for the picture that's picked; null otherwise. */
@@ -257,6 +275,8 @@ export function PropsPanel({
       <h2 className="text-[13.5px] font-semibold text-text" data-testid="design-props-title">
         {title}
       </h2>
+
+      <SizeAndPlace layer={layer} unit={unit} actions={actions} />
 
       {layer.kind === 'text' ? (
         <>
@@ -846,6 +866,144 @@ function GroupButtons({ actions }: { actions: PropsActions }) {
 }
 
 /**
+ * A thing's size, place and angle, to read and to type (docs/designstudio.md, "Size and place"): in pixels on a
+ * design to post and inches on one to print. Keep shape ties a shape's width and height together; a lock beside X,
+ * Y or the angle holds it that way while the rest stays free. A box of words has Fit box to words.
+ */
+function SizeAndPlace({
+  layer,
+  unit,
+  actions,
+}: {
+  layer: DesignLayer;
+  unit: DesignUnit;
+  actions: PropsActions;
+}) {
+  const line = layer.kind === 'shape' && layer.shape === 'line';
+  const words = layer.kind === 'text';
+  const off = layer.locked;
+  const kept = keepsShape(layer);
+  // Only a shape can be let go of its shape: a picture changes shape by cropping.
+  const canFree = layer.kind === 'shape' && !line;
+  const step = unit === 'in' ? 0.05 : 1;
+  const far = shownLength(20_000, unit);
+  const least = (units: number) => (unit === 'in' ? 0.01 : units);
+  return (
+    <Section title={P.sizePlace(unit)}>
+      <div className="grid grid-cols-[minmax(0,1fr)_32px_minmax(0,1fr)_32px] items-end gap-1.5">
+        <Num
+          label={line ? P.length : P.width}
+          value={shownLength(layer.width, unit)}
+          min={least(words ? MIN_TEXT_WIDTH : line ? MIN_SIDE : 1)}
+          max={far}
+          step={step}
+          disabled={off}
+          onChange={(w) => actions.resize({ width: lengthTyped(w, unit) }, 'width')}
+          testId="design-width"
+        />
+        {words || line ? (
+          <span aria-hidden />
+        ) : (
+          <Toggle
+            label={canFree ? P.keepShape : P.keepsShape}
+            icon={kept ? Link2 : Link2Off}
+            on={kept}
+            disabled={off || !canFree}
+            onClick={() => actions.patch({ lockRatio: kept ? undefined : true })}
+            testId="design-keep-shape"
+          />
+        )}
+        {words || line ? (
+          <span aria-hidden />
+        ) : (
+          <Num
+            label={P.height}
+            value={shownLength(layer.height, unit)}
+            min={least(1)}
+            max={far}
+            step={step}
+            disabled={off}
+            onChange={(h) => actions.resize({ height: lengthTyped(h, unit) }, 'height')}
+            testId="design-height"
+          />
+        )}
+        <span aria-hidden />
+        <Num
+          label={P.x}
+          title={P.xHint}
+          value={shownLength(layer.x, unit)}
+          min={-far}
+          max={far}
+          step={step}
+          disabled={off || !!layer.lockX}
+          onChange={(x) => actions.patch({ x: lengthTyped(x, unit) }, 'x')}
+          testId="design-x"
+        />
+        <Toggle
+          label={P.lockX}
+          icon={layer.lockX ? Lock : LockOpen}
+          on={!!layer.lockX}
+          disabled={off}
+          onClick={() => actions.patch({ lockX: layer.lockX ? undefined : true })}
+          testId="design-lock-x"
+        />
+        <Num
+          label={P.y}
+          title={P.yHint}
+          value={shownLength(layer.y, unit)}
+          min={-far}
+          max={far}
+          step={step}
+          disabled={off || !!layer.lockY}
+          onChange={(y) => actions.patch({ y: lengthTyped(y, unit) }, 'y')}
+          testId="design-y"
+        />
+        <Toggle
+          label={P.lockY}
+          icon={layer.lockY ? Lock : LockOpen}
+          on={!!layer.lockY}
+          disabled={off}
+          onClick={() => actions.patch({ lockY: layer.lockY ? undefined : true })}
+          testId="design-lock-y"
+        />
+        <Num
+          label={P.angle}
+          title={P.angleHint}
+          value={layer.rotation}
+          min={-360}
+          max={360}
+          step={1}
+          disabled={off || !!layer.lockTurn}
+          onChange={(degrees) => actions.turnTo(degrees, 'turn')}
+          testId="design-angle"
+        />
+        <Toggle
+          label={P.lockTurn}
+          icon={layer.lockTurn ? Lock : LockOpen}
+          on={!!layer.lockTurn}
+          disabled={off}
+          onClick={() => actions.patch({ lockTurn: layer.lockTurn ? undefined : true })}
+          testId="design-lock-turn"
+        />
+      </div>
+      {words ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={off}
+          onClick={actions.fitWords}
+          title={P.fitWordsHint}
+          data-testid="design-fit-words"
+        >
+          <MoveHorizontal className="h-3.5 w-3.5" aria-hidden />
+          {P.fitWords}
+        </Button>
+      ) : null}
+    </Section>
+  );
+}
+
+/**
  * Where a QR code goes: kept as it's typed, and sent on once it's a link the code can hold. Left empty or too long,
  * it says so and the code stays as it was.
  */
@@ -902,17 +1060,20 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
 function Labeled({
   label,
   hint,
+  title,
   children,
 }: {
   label: string;
   hint?: string;
+  /** What the label means, said on hover: for one as short as "X". */
+  title?: string | undefined;
   children: (id: string) => ReactNode;
 }) {
   const id = useId();
   return (
     <div className="min-w-0">
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="text-[12.5px] font-medium text-text">
+        <label htmlFor={id} title={title} className="text-[12.5px] font-medium text-text">
           {label}
         </label>
         {hint ? <span className="text-[12px] text-text-3">{hint}</span> : null}
@@ -925,18 +1086,22 @@ function Labeled({
 /** A number someone types or steps: kept as they type, and sent on once it's a number inside its limits. */
 function Num({
   label,
+  title,
   value,
   min,
   max,
   step,
+  disabled,
   onChange,
   testId,
 }: {
   label: string;
+  title?: string;
   value: number;
   min: number;
   max: number;
   step: number;
+  disabled?: boolean;
   onChange: (value: number) => void;
   testId: string;
 }) {
@@ -944,7 +1109,7 @@ function Num({
   const [typed, setTyped] = useState(shown);
   useEffect(() => setTyped(shown), [shown]);
   return (
-    <Labeled label={label}>
+    <Labeled label={label} title={title}>
       {(id) => (
         <input
           id={id}
@@ -953,6 +1118,7 @@ function Num({
           min={min}
           max={max}
           step={step}
+          disabled={disabled}
           value={typed}
           onChange={(e) => {
             setTyped(e.target.value);
@@ -969,7 +1135,7 @@ function Num({
               if (kept !== value) onChange(kept);
             }
           }}
-          className={selectClass}
+          className={cn(selectClass, 'disabled:cursor-not-allowed disabled:opacity-60')}
           data-testid={testId}
         />
       )}
