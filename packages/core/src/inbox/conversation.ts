@@ -210,6 +210,8 @@ export const CONVERSATION_ACTIONS = {
   reopen: 'Reopen',
   markUnread: 'Mark as unread',
   archive: 'Archive this conversation',
+  /** The button beside Close, out where a Gmail user looks for it (a customer, 1 Dec 2026: "can I archive emails?"). */
+  archiveButton: 'Archive',
   restore: 'Bring it back',
   copyPhone: 'Copy phone number',
   copyEmail: 'Copy email address',
@@ -235,6 +237,8 @@ export const CONVERSATION_ACTIONS = {
   /** A conversation bigger than the inbox's pane (a customer, 1 Dec 2026), on a computer: this tab, or its own window. */
   fullScreen: 'Full screen',
   exitFullScreen: 'Exit full screen',
+  /** Full screen's way out, at the top left where people look for it (the customer, 1 Dec: "how the hell do I get back to my inbox"). */
+  backToInbox: 'Back to Inbox',
   newWindow: 'Open in a new window',
   newWindowBlocked:
     'The new window didn’t open because your browser blocks pop-ups here. Allow pop-ups for HandsFreeOS (the icon at the right of the address bar), then try again.',

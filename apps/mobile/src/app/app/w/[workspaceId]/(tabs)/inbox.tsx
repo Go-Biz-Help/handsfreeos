@@ -2,6 +2,7 @@ import {
   boxLabel,
   BULK_WORDS,
   CALL_RINGS_WORDS,
+  CONVERSATION_ACTIONS,
   CONVERSATION_DONE,
   COMPOSE_WORDS,
   holds,
@@ -10,6 +11,7 @@ import {
   inboxEmptyWords,
   inboxShowOf,
   inboxShowPick,
+  MAIL_FOLDER_WORDS,
   NEEDS_PERSON,
   OTHER_STATUSES_WORDS,
   ROW_MENU_WORDS,
@@ -27,8 +29,10 @@ import { FlatList, Pressable, View } from 'react-native';
 import { hasCallingKit } from '@/calls/kit';
 import { useAiColors } from '@/components/drafts';
 import {
+  Archive,
   CheckCheck,
   CircleCheck,
+  Folder,
   Grip,
   Inbox as InboxIcon,
   Mail,
@@ -39,10 +43,12 @@ import {
   UserRound,
   X,
 } from '@/components/icons';
+import { AddressPicker } from '@/components/inbox/address-picker';
 import { ConversationRow } from '@/components/inbox/conversation-row';
+import { MoveToFolderSheet } from '@/components/inbox/folder-sheet';
 import { useActionsSheet, type SheetAction } from '@/components/ui/actions-sheet';
 import { SwipeRow, type SwipeAction } from '@/components/ui/swipe-row';
-import { conversationActions } from '@/inbox/actions';
+import { conversationActions, moveToFolder } from '@/inbox/actions';
 import { usePhoneDraftIds } from '@/inbox/drafts';
 import { NewMessageSheet } from '@/components/inbox/new-message-sheet';
 import { ShowPicker } from '@/components/inbox/show-picker';
@@ -55,6 +61,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { Text } from '@/components/ui/text';
 import {
   useBusinessSettings,
+  useInboxAddresses,
   useInboxList,
   useNow,
   useTeammate,
@@ -90,14 +97,37 @@ export default function Inbox() {
   const [box, setBox] = React.useState<InboxBoxKey>('all');
   const [status, setStatus] = React.useState<InboxStatus>(INBOX_STATUS_HOME);
   const [unread, setUnread] = React.useState(false);
+  // One of the business's folders (2 Dec 2026, "Like Gmail"), or one of its addresses (1 Dec): either narrows the list.
+  const [folderId, setFolderId] = React.useState<string | null>(null);
+  const [address, setAddress] = React.useState<string | null>(null);
+  // The row whose Move to folder is open: every lane of it, and the folder it's in.
+  const [moving, setMoving] = React.useState<{ ids: string[]; current: string | null } | null>(
+    null,
+  );
   const [typed, setTyped] = React.useState('');
   const [q, setQ] = React.useState('');
   React.useEffect(() => {
     const timer = setTimeout(() => setQ(typed.trim()), 300);
     return () => clearTimeout(timer);
   }, [typed]);
-  const filter = React.useMemo(() => ({ box, status, q, unread }), [box, status, q, unread]);
-  const { items, others, counts, loading } = useInboxList(filter);
+  const filter = React.useMemo(
+    () => ({
+      box,
+      status,
+      q,
+      unread,
+      ...(folderId ? { folderId } : {}),
+      ...(address ? { address } : {}),
+    }),
+    [box, status, q, unread, folderId, address],
+  );
+  const { items, others, counts, folders, loading } = useInboxList(filter);
+  const addresses = useInboxAddresses();
+  const folder = folderId ? (folders.find((f) => f.id === folderId) ?? null) : null;
+  // A folder taken away elsewhere: back to the Inbox.
+  React.useEffect(() => {
+    if (folderId && !loading && !folders.some((f) => f.id === folderId)) setFolderId(null);
+  }, [folderId, folders, loading]);
   // The first part, then the other statuses under their line; a line above that when nothing came first.
   const entries = React.useMemo<readonly Entry[]>(
     () =>
@@ -119,12 +149,17 @@ export default function Inbox() {
     [business.id],
   );
   const showTeammateBoxes = !!teammate || counts.needsPerson > 0 || counts.ai > 0;
-  const empty = inboxEmptyWords(box, status, q, teammate?.name ?? 'The AI teammate', unread);
+  const empty =
+    folderId && !q && !unread
+      ? { title: MAIL_FOLDER_WORDS.emptyTitle, body: MAIL_FOLDER_WORDS.emptyBodyPhone }
+      : inboxEmptyWords(box, status, q, teammate?.name ?? 'The AI teammate', unread);
   const segmentBox = box === 'mine' || box === 'unassigned' ? box : 'all';
   // The counts are open conversations in the three boxes and Other mail; anywhere else the chip has no number. All
-  // shows them too: new mail opens a snoozed or closed conversation again, so what's unread is nearly always open.
-  const unreadCount =
-    status !== 'open' && status !== 'all'
+  // shows them too: new mail opens a snoozed or closed conversation again, so what's unread is nearly always open. A
+  // folder says how many of its customers have something unread.
+  const unreadCount = folder
+    ? folder.unread
+    : status !== 'open' && status !== 'all'
       ? null
       : box === 'mine' || box === 'unassigned' || box === 'all'
         ? counts.unread[box]
@@ -134,8 +169,13 @@ export default function Inbox() {
   const show = inboxShowOf(box, status);
   const pickShow = (key: InboxShowKey) => {
     const next = inboxShowPick(key, box, 'all');
+    setFolderId(null);
     setBox(next.box);
     setStatus(next.status);
+  };
+  const pickBox = (next: 'mine' | 'unassigned' | 'all') => {
+    setFolderId(null);
+    setBox(next);
   };
 
   // Replies started and not sent (1 Dec 2026): a Draft tag on their rows.
@@ -198,13 +238,41 @@ export default function Inbox() {
         icon: a.icon,
         onPress: a.onSwipe,
       });
+      const ids = (c.lanes ?? [c]).map((l) => l.id);
+      const act = conversationActions({
+        workspaceId: business.id,
+        conversationId: c.id,
+        myUserId: me.user.id,
+      });
       showActions(rowName(c), [
         { key: 'open', label: ROW_MENU_WORDS.open, onPress: () => open(c.id) },
         asSheet(read),
         asSheet(close),
+        {
+          key: 'folder',
+          label: MAIL_FOLDER_WORDS.moveTo,
+          icon: Folder,
+          onPress: () => setMoving({ ids, current: c.mailFolder?.id ?? null }),
+        },
+        ...(c.mailFolder
+          ? [
+              {
+                key: 'to-inbox',
+                label: MAIL_FOLDER_WORDS.moveToInbox,
+                icon: InboxIcon,
+                onPress: () => void moveToFolder(business.id, ids, null),
+              },
+            ]
+          : []),
+        {
+          key: 'archive',
+          label: CONVERSATION_ACTIONS.archiveButton,
+          icon: Archive,
+          onPress: () => void act.archive(),
+        },
       ]);
     },
-    [rowActions, showActions, open],
+    [rowActions, showActions, open, business.id, me.user.id],
   );
 
   const renderItem = React.useCallback(
@@ -236,6 +304,7 @@ export default function Inbox() {
           timeZone={timeZone}
           draftWaiting={item.draftWaiting}
           hasDraft={myDrafts.has(item.conversation.id)}
+          folderShown={folderId}
           now={now}
           onPress={open}
           onLongPress={canAct ? () => longPress(item.conversation) : undefined}
@@ -253,6 +322,7 @@ export default function Inbox() {
       me.user.id,
       counts.waitingThresholdMinutes,
       timeZone,
+      folderId,
       now,
       open,
       myDrafts,
@@ -326,8 +396,9 @@ export default function Inbox() {
         />
         <Segmented<'mine' | 'unassigned' | 'all'>
           label="Whose conversations"
-          value={segmentBox}
-          onChange={setBox}
+          // Nothing picked while a folder is on screen: a folder lists everything in it, whoever has it.
+          value={(folderId ? '' : segmentBox) as typeof segmentBox}
+          onChange={pickBox}
           options={[
             { value: 'mine', label: boxLabel('mine', counts.open.mine), testID: 'box-mine' },
             {
@@ -343,7 +414,13 @@ export default function Inbox() {
             value={show}
             counts={{ other: counts.mail.other, spam: counts.mail.spam }}
             onPick={pickShow}
+            folders={folders}
+            folderId={folderId}
+            onPickFolder={setFolderId}
           />
+          {addresses.length > 1 || address ? (
+            <AddressPicker addresses={addresses} value={address} onPick={setAddress} />
+          ) : null}
           <View className="flex-1" />
           <FilterChip
             label={unreadFilterLabel(unreadCount)}
@@ -371,7 +448,26 @@ export default function Inbox() {
           ) : null}
         </View>
       </View>
-      {show === 'other' || show === 'spam' ? (
+      {folderId ? (
+        <View
+          className="flex-row items-start gap-2.5 border-b border-border bg-card-2 px-3.5 py-2.5"
+          testID="inbox-folder-note"
+        >
+          <Text className="min-w-0 flex-1 text-[13px] leading-[19px] text-text-2">
+            {MAIL_FOLDER_WORDS.note(folder?.name ?? MAIL_FOLDER_WORDS.heading)}
+          </Text>
+          <Pressable
+            role="button"
+            onPress={() => setFolderId(null)}
+            hitSlop={10}
+            testID="inbox-folder-back"
+          >
+            <Text className="text-[13px] font-semibold text-accent-text">
+              {MAIL_FOLDER_WORDS.back}
+            </Text>
+          </Pressable>
+        </View>
+      ) : show === 'other' || show === 'spam' ? (
         <View
           className="flex-row items-start gap-2.5 border-b border-border bg-card-2 px-3.5 py-2.5"
           testID="inbox-show-note"
@@ -429,6 +525,16 @@ export default function Inbox() {
         <NewMessageSheet open={composing} onClose={() => setComposing(false)} onOpened={open} />
       ) : null}
       {actionsSheet.sheet}
+      {canAct ? (
+        <MoveToFolderSheet
+          open={!!moving}
+          onClose={() => setMoving(null)}
+          workspaceId={business.id}
+          folders={folders}
+          conversationIds={moving?.ids ?? []}
+          current={moving?.current ?? null}
+        />
+      ) : null}
     </Screen>
   );
 }

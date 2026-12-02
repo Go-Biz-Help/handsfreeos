@@ -10,6 +10,8 @@ import {
   PHOTO_CHOICE_WORDS,
   photosSavedLine,
   portalReplyLine,
+  REPLY_WORDS,
+  SEND_LATER_WORDS,
   sendLabel,
   SOCIAL_CHANNEL_NAMES,
   textFromLine,
@@ -36,6 +38,7 @@ import {
   PenLine,
   Phone,
   RectangleEllipsis,
+  Reply,
   Video,
   Send,
   Sparkles,
@@ -51,6 +54,7 @@ import { keptPhotoUri } from '@/sync/kept-uri';
 import { useColors } from '@/theme';
 
 import { newRichDraft, RichEditor } from './rich-editor';
+import { SendLaterSheet } from './send-later-sheet';
 
 /**
  * A website chat's and a client portal's replies stay where they were written: no switch, no photos. So do a
@@ -160,6 +164,8 @@ export function Composer({
   onAskVideo,
   counter = null,
   signature = null,
+  sendLater = null,
+  replying = null,
 }: {
   userId: string;
   mode: ComposerMode;
@@ -211,9 +217,17 @@ export function Composer({
   counter?: { readonly label: string | null; readonly over: boolean } | null;
   /** An email's Signature button, for someone with a signature here: on for this one or not. */
   signature?: { readonly on: boolean; readonly onToggle: () => void } | null;
+  /**
+   * An email's Send later (a customer, 1 Dec 2026: "My ass sending emails at 1am"): the times on the business's clock,
+   * and what sends it then.
+   */
+  sendLater?: { readonly timeZone: string; readonly onPick: (at: Date) => void } | null;
+  /** Reply or Reply all on one email in the thread (the owner, 2 Dec 2026): which, and the way out of it. */
+  replying?: { readonly label: string; readonly onStop: () => void } | null;
 }) {
   const colors = useColors();
   const [choosing, setChoosing] = React.useState(false);
+  const [later, setLater] = React.useState(false);
   const placeholder = composerPlaceholder({
     mode,
     off,
@@ -305,6 +319,24 @@ export function Composer({
               {from}
             </Text>
           ) : null}
+        </View>
+      ) : null}
+      {replying && mode === 'email' && !off ? (
+        <View className="flex-row items-center gap-1.5 px-1" testID="composer-replying">
+          <Icon as={Reply} className="size-3.5 text-accent-text" />
+          <Text numberOfLines={1} className="min-w-0 flex-1 text-xs font-medium text-accent-text">
+            {replying.label}
+          </Text>
+          <Pressable
+            role="button"
+            accessibilityLabel={REPLY_WORDS.stopReplying}
+            onPress={replying.onStop}
+            hitSlop={12}
+            className="size-7 items-center justify-center"
+            testID="composer-replying-stop"
+          >
+            <Icon as={X} className="size-3.5 text-accent-text" />
+          </Pressable>
         </View>
       ) : null}
       {elsewhere && !off ? (
@@ -467,6 +499,22 @@ export function Composer({
             testID="composer-body"
           />
         </View>
+        {sendLater && mode === 'email' && !off && !editing ? (
+          <Pressable
+            role="button"
+            accessibilityLabel={SEND_LATER_WORDS.title}
+            accessibilityState={{ disabled: !ready }}
+            disabled={!ready}
+            onPress={() => setLater(true)}
+            className={cn(
+              'size-11 items-center justify-center rounded-full active:bg-card-2',
+              !ready && 'opacity-50',
+            )}
+            testID="composer-send-later"
+          >
+            <Icon as={Clock} className="size-5 text-accent-text" />
+          </Pressable>
+        ) : null}
         <Pressable
           role="button"
           accessibilityLabel={sendLabel(mode, false, off)}
@@ -502,6 +550,14 @@ export function Composer({
         <Text className="px-1 text-xs leading-[17px] text-text-3" testID="composer-social">
           {COMPOSER_WORDS.socialReplies(SOCIAL_CHANNEL_NAMES[mode])}
         </Text>
+      ) : null}
+      {sendLater ? (
+        <SendLaterSheet
+          open={later}
+          onClose={() => setLater(false)}
+          timeZone={sendLater.timeZone}
+          onPick={sendLater.onPick}
+        />
       ) : null}
       <Sheet
         open={choosing}

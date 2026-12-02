@@ -288,6 +288,11 @@ describe('registry', () => {
       'conversation.move',
       'email_sender_rule.remove',
       'conversation.share',
+      // The Inbox's folders, "Like Gmail" (20261027039300): the team's, and a conversation moved into one.
+      'mail_folder.create',
+      'mail_folder.rename',
+      'mail_folder.delete',
+      'conversation.move_to_folder',
       // The AI teammate's draft on someone's own mail: kept by the worker, put away by its person.
       'conversation.ai_draft_save',
       'conversation.ai_draft_dismiss',

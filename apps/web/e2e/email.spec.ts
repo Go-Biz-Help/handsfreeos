@@ -132,10 +132,46 @@ test('email: send from the workspace address, the reply lands in the thread, ans
     .getByTestId('message-log')
     .locator('[data-kind="email"][data-direction="outbound"]')
     .last();
-  await expect(answer).toContainText('Great, see you Thursday.');
+  // A sent email shows as it was delivered, in its own frame.
+  await expect(answer.frameLocator('iframe').locator('body')).toContainText(
+    'Great, see you Thursday.',
+  );
   await expect(answer).toHaveAttribute('data-status', 'delivered', { timeout: 20_000 });
   await expect(answer).toContainText('Delivered');
   await waitForMail(mike, 'Re: Your roof estimate', { after: again });
+
+  // Reply on Mike's email answers that one, under its subject (the owner, 2 Dec 2026).
+  const theirs = conversation
+    .getByTestId('message-log')
+    .locator('[data-kind="email"][data-direction="inbound"]')
+    .last();
+  await theirs.getByRole('button', { name: 'Reply', exact: true }).click();
+  await expect(composer.getByTestId('composer-replying')).toContainText(
+    'Replying to “Re: Your roof estimate”',
+  );
+  await expect(composer.getByTestId('composer-subject')).toHaveValue('Re: Your roof estimate');
+  // Nobody else was on it, so there's no Reply all.
+  await expect(theirs.getByRole('button', { name: 'Reply all' })).toHaveCount(0);
+
+  // Send later: it waits in the thread with when it goes, and Cancel send puts the words back in the box.
+  const box = composer.getByRole('textbox', { name: 'Message', exact: true });
+  await box.fill('One more thing: we start at 9.');
+  await composer.getByTestId('composer-send-later').click();
+  await page.getByTestId('send-later-morning').click();
+  await expect(
+    page.getByText(/Your email to Mike will go (today|tomorrow) at 8:00 AM\./),
+  ).toBeVisible();
+  const waiting = conversation
+    .getByTestId('message-log')
+    .locator('[data-kind="email"][data-status="scheduled"]');
+  await expect(waiting).toHaveCount(1);
+  await expect(waiting).toContainText(/Sends (today|tomorrow) at 8:00 AM/);
+  await expect(box).toHaveValue('');
+  await waiting.getByRole('button', { name: 'Cancel send' }).click();
+  await expect(waiting).toHaveCount(0);
+  await expect(page.getByText('Cancelled. Your words are back in the message box.')).toBeVisible();
+  await expect(box).toHaveValue('One more thing: we start at 9.');
+  await box.fill('');
 
   // The More menu copies the address, not a number.
   await conversation.getByRole('button', { name: 'More', exact: true }).click();
@@ -422,7 +458,9 @@ test('email: Ava drafts an answer to my own mail once I let her, and I send it',
     .getByTestId('message-log')
     .locator('[data-kind="email"][data-direction="outbound"]')
     .last();
-  await expect(answer).toContainText('The quote is on its way today.');
+  await expect(answer.frameLocator('iframe').locator('body')).toContainText(
+    'The quote is on its way today.',
+  );
   await expect(answer).toHaveAttribute('data-status', 'delivered', { timeout: 20_000 });
   const sent = await mailDetail(
     (await waitForMail(kim, 'Re: A quote for the patio', { after: started })).id,

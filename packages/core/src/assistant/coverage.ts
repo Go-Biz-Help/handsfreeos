@@ -85,6 +85,17 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   // ---- Inbox and a conversation ----
   'conversation.close_all': {},
   'conversation.move': {},
+  // The Inbox's own folders, like Gmail's (2026-12-02): folderIds from read_inbox_summary's folders.
+  'conversation.move_to_folder': {
+    about:
+      'folderId from read_inbox_summary’s folders, or null to move it back to the Inbox and out of its folder. A customer with more than one conversation (lanes) is one row on the screen: move each one the person means.',
+  },
+  'mail_folder.create': {},
+  'mail_folder.rename': { about: 'folderId from read_inbox_summary’s folders.' },
+  'mail_folder.delete': {
+    about:
+      'folderId from read_inbox_summary’s folders. Its conversations go back to the Inbox; nothing in them is deleted.',
+  },
   'conversation.open': {},
   'conversation.share': {},
   // "No thanks" on the draft the AI teammate left on someone's own mail (2026-11-22). Nothing was sent.

@@ -28,6 +28,7 @@ const CONVERSATION_BASE = `
     l.next_action AS lead_next_action, l.next_action_at AS lead_next_action_at,
     pn.e164 AS line_e164, pn.label AS line_label, ea.address AS line_address,
     c.folder, c.private_to, cr.id AS record_id, cr.name AS record_name,
+    c.mail_folder_id, mf.name AS mail_folder_name, c.filed_at,
     EXISTS (SELECT 1 FROM ai_teammate_drafts d
             WHERE d.conversation_id = c.id AND d.status = 'pending' AND d.kind = 'reply') AS draft_waiting
   FROM conversations c
@@ -36,6 +37,7 @@ const CONVERSATION_BASE = `
     AND cr.id = substr(c.counterpart, -36)
   LEFT JOIN phone_numbers pn ON pn.id = c.phone_number_id
   LEFT JOIN email_addresses ea ON ea.id = c.email_address_id
+  LEFT JOIN mail_folders mf ON mf.id = c.mail_folder_id
   LEFT JOIN users au ON au.id = c.assignee_user_id
   LEFT JOIN ai_teammates t ON t.id = c.ai_teammate_id
   LEFT JOIN users tu ON tu.id = c.taken_over_by
@@ -71,6 +73,22 @@ export const CONVERSATIONS_SQL = `${CONVERSATION_BASE} AND c.archived_at IS NULL
 export const OWN_ADDRESS_SQL = `
   SELECT EXISTS (SELECT 1 FROM email_addresses WHERE workspace_id = ? AND owner_user_id = ?) AS own`;
 
+/**
+ * The business's own Inbox folders (2 Dec 2026, "Like Gmail"), A to Z, as `inbox.summary` lists them. Parameter: the
+ * business.
+ */
+export const MAIL_FOLDERS_SQL = `
+  SELECT id, name FROM mail_folders WHERE workspace_id = ? ORDER BY lower(name), id LIMIT 100`;
+
+/**
+ * The addresses the Inbox can be narrowed to (a customer, 1 Dec 2026: "I've got a blake@ and an office@"): the team's
+ * and the viewer's own, the default first, as `inbox.summary` lists them. Parameters: the business, the viewer.
+ */
+export const INBOX_ADDRESSES_SQL = `
+  SELECT DISTINCT lower(address) AS address, is_default, created_at FROM email_addresses
+  WHERE workspace_id = ? AND (owner_user_id IS NULL OR owner_user_id = ?) AND address IS NOT NULL
+  ORDER BY is_default DESC, created_at, address LIMIT 50`;
+
 /** One conversation, archived or not: this is how an archived one is opened to be brought back. */
 export const CONVERSATION_SQL = `${CONVERSATION_BASE} AND c.id = ?`;
 
@@ -100,7 +118,7 @@ export const MESSAGES_SQL = `
   SELECT m.id, m.conversation_id, m.channel, m.direction, m.status, m.from_address, m.to_addresses, m.cc_addresses,
     m.subject, m.body_text, m.media, m.error_code, m.error_message, m.sent_by, ${userName('su')} AS sent_by_name,
     m.sent_by_teammate_id, t.name AS teammate_name, m.approved_by, ${userName('ab')} AS approved_name,
-    m.client_id, m.occurred_at, m.delivered_at, m.transport, m.read_at, m.rich, m.button_reply
+    m.client_id, m.occurred_at, m.delivered_at, m.transport, m.read_at, m.rich, m.button_reply, m.signature
   FROM messages m
   LEFT JOIN users su ON su.id = m.sent_by
   LEFT JOIN ai_teammates t ON t.id = m.sent_by_teammate_id

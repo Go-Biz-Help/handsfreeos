@@ -258,6 +258,10 @@ const ONLINE_COMMANDS = [
   'outreach.hands.keep',
   // Buttons on Today's Plan (decision 195, step 3), with signal: Do now, Skip today, Move to a time, and Put back.
   'outreach.plan.change',
+  // The Inbox's own folders (2 Dec 2026, "Like Gmail"), with signal: a conversation moved into one or back to the
+  // Inbox, and a folder made on the spot to move it into.
+  'conversation.move_to_folder',
+  'mail_folder.create',
 ];
 /**
  * Commands only the browser extension sends, which can wait in it as long as the browser is offline (Social

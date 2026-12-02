@@ -1,5 +1,6 @@
 import {
   arrived,
+  boldRuns,
   callCardWords,
   clockTime,
   deliveryStateOf,
@@ -11,7 +12,10 @@ import {
   isSocialChannel,
   keywordLine,
   mediaOnlyLine,
+  offersReplyAll,
   readLine,
+  REPLY_WORDS,
+  SEND_LATER_WORDS,
   senderOf,
   socialDeliveryWords,
   socialFailureHelp,
@@ -32,6 +36,7 @@ import {
   CheckCheck,
   ChevronDown,
   CircleAlert,
+  Clock,
   FileText,
   Image as ImageIcon,
   Moon,
@@ -40,6 +45,8 @@ import {
   PhoneMissed,
   PhoneOutgoing,
   Play,
+  Reply,
+  ReplyAll,
   Sparkles,
   Voicemail,
 } from '@/components/icons';
@@ -367,21 +374,41 @@ export function MessageBubble({
   );
 }
 
-/** An email in the thread: its subject, who it's from, the words (the phone keeps the plain text), files, and where it is. */
+/**
+ * An email in the thread: its subject, who it's from, the words (the phone keeps the plain text, with `**bold**` drawn
+ * bold as the HTML that went out has it), the signature an email we wrote went with, files, and where it is. One sent
+ * later waits with when it goes and Cancel send; anything that reached someone has Reply, and Reply all when others
+ * were on it (the owner, 2 Dec 2026).
+ */
 export function EmailCard({
   item,
   customerName,
   onRetry,
+  timeZone,
+  onCancelScheduled,
+  customer = null,
+  onReply,
 }: {
   item: ThreadItemShape;
   customerName: string | null;
   /** Try again on an email that didn't go out. A bounce or a complaint can't go again: the address is stopped. */
   onRetry?: (messageId: string) => void;
+  /** The business's time zone: an email sent later says when it goes on the business's clock. */
+  timeZone?: string;
+  /** Cancel send on an email waiting to go. */
+  onCancelScheduled?: (messageId: string) => void;
+  /** The customer's address, which Reply all leaves out (the reply goes to them). */
+  customer?: string | null;
+  onReply?: (item: ThreadItemShape, all: boolean) => void;
 }) {
   const out = item.direction === 'outbound';
-  const status = out ? emailStatusLine(item) : null;
+  const waiting = out && item.scheduledFor ? item.scheduledFor : null;
+  const status = out && !waiting ? emailStatusLine(item) : null;
   const failed = out && FAILED_STATUSES.has(item.status);
   const sender = emailSender(item, customerName);
+  const canReply = !!onReply && !waiting && !failed && item.status !== 'bounced';
+  const replyAll = canReply && offersReplyAll(item, customer);
+  const runs = React.useMemo(() => boldRuns(item.body ?? ''), [item.body]);
   return (
     <View
       className={cn('mt-2 max-w-[94%] gap-[3px]', out ? 'items-end self-end' : 'self-start')}
@@ -390,7 +417,13 @@ export function EmailCard({
       <View
         className={cn(
           'w-full gap-2 rounded-dialog border bg-card px-4 py-3.5',
-          status?.bad ? 'border-danger-soft' : out ? 'border-accent-soft-2' : 'border-border',
+          status?.bad
+            ? 'border-danger-soft'
+            : waiting
+              ? 'border-dashed border-accent-soft-2'
+              : out
+                ? 'border-accent-soft-2'
+                : 'border-border',
         )}
       >
         <View>
@@ -402,9 +435,28 @@ export function EmailCard({
         <Text
           selectable
           className={cn('text-[14.5px] leading-[21px]', status?.bad && 'text-text-2')}
+          testID="email-body"
         >
-          {item.body ?? ''}
+          {runs.map((r, i) =>
+            r.bold ? (
+              <Text key={i} className="font-semibold">
+                {r.text}
+              </Text>
+            ) : (
+              r.text
+            ),
+          )}
         </Text>
+        {/* The sender's own signature, as it went with this email (20261027038000). */}
+        {out && item.signature?.text ? (
+          <Text
+            selectable
+            className="border-t border-dashed border-border pt-2 text-[13px] leading-[19px] text-text-3"
+            testID="sent-signature"
+          >
+            {item.signature.text}
+          </Text>
+        ) : null}
         {item.media.length > 0 ? (
           <View className="flex-row flex-wrap gap-1.5">
             {item.media.map((m) => (
@@ -412,7 +464,46 @@ export function EmailCard({
             ))}
           </View>
         ) : null}
+        {canReply ? (
+          <View className="flex-row flex-wrap gap-1.5 pt-0.5" testID={`mail-reply-${item.id}`}>
+            <ReplyButton
+              icon={Reply}
+              label={REPLY_WORDS.reply}
+              onPress={() => onReply?.(item, false)}
+              testID={`reply-${item.id}`}
+            />
+            {replyAll ? (
+              <ReplyButton
+                icon={ReplyAll}
+                label={REPLY_WORDS.replyAll}
+                onPress={() => onReply?.(item, true)}
+                testID={`reply-all-${item.id}`}
+              />
+            ) : null}
+          </View>
+        ) : null}
       </View>
+      {waiting ? (
+        <View className="flex-row flex-wrap items-center justify-end gap-x-[5px] px-1">
+          <Icon as={Clock} className="size-3 text-accent-text" strokeWidth={1.75} />
+          <Text className="shrink text-right text-xs text-text-3" testID={`held-${item.id}`}>
+            {SEND_LATER_WORDS.line(item.sentBy, waiting, timeZone ?? 'UTC')}
+          </Text>
+          {onCancelScheduled ? (
+            <Pressable
+              role="button"
+              onPress={() => onCancelScheduled(item.id)}
+              hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+              className="h-7 justify-center px-1.5"
+              testID={`cancel-held-${item.id}`}
+            >
+              <Text className="text-[13px] font-semibold text-accent-text">
+                {SEND_LATER_WORDS.cancel}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
       {status ? (
         <View className="flex-row items-center gap-[3px] px-1">
           {status.bad ? (
@@ -438,6 +529,32 @@ export function EmailCard({
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** Reply or Reply all under an email, with room around it for a thumb. */
+function ReplyButton({
+  icon,
+  label,
+  onPress,
+  testID,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onPress: () => void;
+  testID: string;
+}) {
+  return (
+    <Pressable
+      role="button"
+      onPress={onPress}
+      hitSlop={{ top: 6, bottom: 6 }}
+      className="h-8 flex-row items-center gap-1.5 rounded-control border border-border-strong bg-card px-3 active:bg-card-2"
+      testID={testID}
+    >
+      <Icon as={icon} className="size-3.5 text-text-2" strokeWidth={1.75} />
+      <Text className="text-[13px] font-medium text-text">{label}</Text>
+    </Pressable>
   );
 }
 

@@ -568,9 +568,18 @@ export const conversationReopen = defineCommand({
   async handler(ctx, input) {
     const c = await loadConversation(ctx, input.conversationId);
     if (c.status === 'open') return { conversationId: c.id };
+    // A snooze ending brings it back to the Inbox, out of its folder's keeping as Gmail's does (20261027039300); a
+    // person reopening one in a folder leaves it where they're looking at it.
+    const backToInbox = ctx.actor.type === 'system' && c.status === 'snoozed';
     await ctx.tx
       .update(conversations)
-      .set({ status: 'open', closedAt: null, closedBy: null, snoozedUntil: null })
+      .set({
+        status: 'open',
+        closedAt: null,
+        closedBy: null,
+        snoozedUntil: null,
+        ...(backToInbox ? { filedAt: null } : {}),
+      })
       .where(eq(conversations.id, c.id));
     await ctx.emit({
       type: 'conversation.reopened',

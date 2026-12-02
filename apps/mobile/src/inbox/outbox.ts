@@ -113,7 +113,8 @@ export function withOwnChanges(
 }
 
 /**
- * Email threads moved between the Inbox, Other mail and Spam, or shared with the team, on this phone (M19). Both are
+ * Email threads moved between the Inbox, Other mail and Spam, or shared with the team, on this phone (M19), and
+ * conversations moved into one of the business's folders or back to the Inbox (2 Dec 2026, "Like Gmail"). All are
  * online commands, so no change waits in the outbox to stand in for the server's row, and a thread just moved to Spam
  * would stay in the Inbox for the moment the synced row takes to arrive. Each stands until the synced row agrees, or
  * for a minute at most, since someone may have moved it again since.
@@ -121,6 +122,8 @@ export function withOwnChanges(
 interface MovedHere {
   readonly folder?: ConversationFolderValue;
   readonly shared?: boolean;
+  /** Into this folder and out of the Inbox; null, back to the Inbox and out of its folder. */
+  readonly mailFolder?: { readonly id: string; readonly name: string } | null;
   readonly at: number;
 }
 const movedHere = new Map<string, MovedHere>();
@@ -131,7 +134,11 @@ const MOVED_STANDS_MS = 60_000;
 /** A thread moved or shared here: the list and the thread show it so at once. */
 export function markMovedHere(
   conversationId: string,
-  moved: { readonly folder?: ConversationFolderValue; readonly shared?: boolean },
+  moved: {
+    readonly folder?: ConversationFolderValue;
+    readonly shared?: boolean;
+    readonly mailFolder?: { readonly id: string; readonly name: string } | null;
+  },
   now = Date.now(),
 ): void {
   movedHere.set(conversationId, { ...movedHere.get(conversationId), ...moved, at: now });
@@ -158,8 +165,14 @@ export function forgetMovedHere(): void {
 export function withMovedHere(c: ConversationShape, now = Date.now()): ConversationShape {
   const moved = movedHere.get(c.id);
   if (!moved) return c;
+  const filing = moved.mailFolder !== undefined;
   const agrees =
-    (!moved.folder || c.folder === moved.folder) && (!moved.shared || c.privateTo === null);
+    (!moved.folder || c.folder === moved.folder) &&
+    (!moved.shared || c.privateTo === null) &&
+    (!filing ||
+      (moved.mailFolder
+        ? c.mailFolder?.id === moved.mailFolder.id && !!c.filed
+        : !c.mailFolder && !c.filed));
   if (agrees || now - moved.at > MOVED_STANDS_MS) {
     movedHere.delete(c.id);
     return c;
@@ -168,6 +181,7 @@ export function withMovedHere(c: ConversationShape, now = Date.now()): Conversat
     ...c,
     ...(moved.folder ? { folder: moved.folder } : {}),
     ...(moved.shared ? { privateTo: null, private: false } : {}),
+    ...(filing ? { mailFolder: moved.mailFolder ?? null, filed: !!moved.mailFolder } : {}),
   };
 }
 

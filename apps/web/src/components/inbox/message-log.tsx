@@ -63,14 +63,20 @@ export function MessageLog({
   tail,
   timeZone,
   aiFeedback,
+  customerAddress = null,
+  onReply,
 }: {
   items: ThreadItem[];
+  /** The customer's email address, which Reply all leaves out (the reply goes to them). */
+  customerAddress?: string | null;
+  /** Reply or Reply all on an email in the thread. */
+  onReply?: (item: ThreadItem, all: boolean) => void;
   /** Under each message the AI teammate wrote: the thumbs and what came of them. */
   aiFeedback?: (item: ThreadItem) => ReactNode;
   /** The notes the business wrote about this customer, folded into the thread by time (M10 step 15). */
   notes?: readonly NoteEntry[];
   pending: PendingText[];
-  /** Cancel on a text held for quiet hours: it never goes. */
+  /** Cancel on a text held for quiet hours, or an email sent later: it never goes. */
   onCancelScheduled?: (messageId: string) => void;
   /** After the newest message: the AI teammate's draft, or what became of it. */
   tail?: ReactNode;
@@ -139,6 +145,8 @@ export function MessageLog({
               onCancelScheduled={onCancelScheduled}
               timeZone={timeZone}
               aiFeedback={aiFeedback}
+              customerAddress={customerAddress}
+              onReply={onReply}
             />
           ),
         )}
@@ -184,6 +192,8 @@ function ThreadEntry({
   onCancelScheduled,
   timeZone,
   aiFeedback,
+  customerAddress,
+  onReply,
 }: {
   item: ThreadItem;
   day: string | null;
@@ -196,6 +206,8 @@ function ThreadEntry({
   onCancelScheduled?: (messageId: string) => void;
   timeZone: string;
   aiFeedback?: (item: ThreadItem) => ReactNode;
+  customerAddress: string | null;
+  onReply?: (item: ThreadItem, all: boolean) => void;
 }) {
   return (
     <>
@@ -217,6 +229,10 @@ function ThreadEntry({
           compact={compact}
           wide={wide}
           onRetry={onRetry}
+          timeZone={timeZone}
+          onCancelScheduled={onCancelScheduled}
+          customer={customerAddress}
+          onReply={onReply}
         />
       ) : (
         <MessageEntry

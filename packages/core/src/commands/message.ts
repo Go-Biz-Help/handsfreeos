@@ -37,6 +37,7 @@ import { formatPhone } from '../crm/phone';
 import { fullName, requirePerson } from '../crm/records';
 import { HfosError } from '../errors';
 import { emailSubjectOf } from '../inbox/composer';
+import { SEND_LATER_MAX_MS, SEND_LATER_MIN_MS } from '../inbox/send-later';
 import { FRESH_MINUTES } from '../mobile';
 import { aiEmployeeOf } from '../kernel/actor';
 import { defineCommand } from '../kernel/define';
@@ -736,6 +737,18 @@ function afterOutbound(keep: boolean, created: boolean, now: Date) {
  */
 async function sendEmail(ctx: CommandContext, input: z.infer<typeof MessageSendInput>) {
   const workspaceId = ctx.scope.workspaceId!;
+  // Send later: a moment a minute away or less goes now, as does one that passed while a phone was offline.
+  const sendAt = input.sendAt ? new Date(input.sendAt) : null;
+  if (sendAt && ctx.actor.type !== 'human')
+    throw HfosError.validation([
+      { path: 'sendAt', message: 'Only a person picks a time for an email to go.' },
+    ]);
+  if (sendAt && sendAt.getTime() > Date.now() + SEND_LATER_MAX_MS)
+    throw HfosError.validation(
+      [{ path: 'sendAt', message: 'Pick a time within the next year.' }],
+      'An email can wait up to a year. Pick a time within the next year.',
+    );
+  const later = sendAt && sendAt.getTime() > Date.now() + SEND_LATER_MIN_MS ? sendAt : null;
   // First, before a customer or a conversation is made for the address: a business with no plan sends no email.
   await assertPlanAllowsSpending(ctx.tx, workspaceId, 'email');
   const me = ctx.actor.type === 'human' ? ctx.actor.userId : null;
@@ -767,11 +780,24 @@ async function sendEmail(ctx: CommandContext, input: z.infer<typeof MessageSendI
     );
   if (input.clientId) {
     const [dup] = await ctx.tx
-      .select({ id: messages.id, status: messages.status })
+      .select({
+        id: messages.id,
+        status: messages.status,
+        errorCode: messages.errorCode,
+        occurredAt: messages.occurredAt,
+      })
       .from(messages)
       .where(and(eq(messages.conversationId, conv.id), eq(messages.clientId, input.clientId)));
-    if (dup)
-      return { messageId: dup.id, conversationId: conv.id, status: dup.status, duplicate: true };
+    if (dup) {
+      const scheduledFor = scheduledForOf(dup);
+      return {
+        messageId: dup.id,
+        conversationId: conv.id,
+        status: dup.status,
+        duplicate: true,
+        ...(scheduledFor ? { scheduledFor } : {}),
+      };
+    }
   }
   const ai = aiEmployeeOf(ctx.actor);
   const claim = ai ? await assertAiMaySend(ctx, ai, conv, created) : false;
@@ -875,7 +901,8 @@ async function sendEmail(ctx: CommandContext, input: z.infer<typeof MessageSendI
     };
   }
 
-  const thread = await threadHeaders(ctx.tx, conv.id);
+  // Reply or Reply all on one email in the thread goes in that email's thread in the customer's mail.
+  const thread = await threadHeaders(ctx.tx, conv.id, { replyTo: input.inReplyToMessageId });
   // With no subject written and none on the thread (a customer who wrote without one), it goes out under the
   // business's name, as the web's and the phone's composers already send it. Refused instead, the AI teammate
   // couldn't answer a customer who left the subject blank: its reply never names one.
@@ -911,6 +938,93 @@ async function sendEmail(ctx: CommandContext, input: z.infer<typeof MessageSendI
       payload: { channel: 'email', personId: conv.personId, ...(sealed ? { private: true } : {}) },
       after: sealed ? { channel: 'email' } : { with: conv.counterpart, channel: 'email' },
     });
+  if (later) {
+    // Send later: the email waits in the conversation, shown with when it goes and cancellable. Nothing reaches the
+    // timeline or the conversation's preview until it goes; the worker sends it then (message.release_scheduled),
+    // with the plan, the address and the reply thread checked again as of that moment.
+    const goesAt = later.toISOString();
+    await ctx.emit({
+      type: 'message.scheduled',
+      entityType: 'message',
+      entityId: messageId,
+      payload: {
+        conversationId: conv.id,
+        personId: conv.personId,
+        channel: 'email',
+        mediaCount: media.length,
+        via: from.mailboxConnectionId ? 'mailbox' : 'address',
+        sendAt: goesAt,
+      },
+      after: sealed
+        ? { mediaCount: media.length, sendAt: goesAt }
+        : {
+            to: conv.counterpart,
+            from: from.address,
+            subject,
+            mediaCount: media.length,
+            sendAt: goesAt,
+          },
+    });
+    await ctx.tx.insert(messages).values({
+      id: messageId,
+      workspaceId,
+      conversationId: conv.id,
+      channel: 'email',
+      direction: 'outbound',
+      status: 'queued',
+      fromAddress: from.address,
+      toAddresses: [conv.counterpart],
+      ccAddresses: input.cc,
+      subject,
+      bodyText: input.body,
+      media,
+      provider: from.provider,
+      dedupeKey: emailDedupeKey(header),
+      messageIdHeader: header,
+      inReplyToHeader: thread.inReplyTo,
+      referencesHeaders: thread.references,
+      emailAddressId: from.emailAddressId,
+      mailboxConnectionId: from.mailboxConnectionId,
+      ...senderColumns(ctx),
+      clientId: input.clientId ?? null,
+      errorCode: SCHEDULED_TEXT,
+      occurredAt: later,
+      went: false,
+      activityId: null,
+      signature,
+    });
+    if (input.sealedParts.length)
+      await ctx.tx.insert(messageSealedParts).values(
+        input.sealedParts.map((part, i) => ({
+          messageId,
+          position: i + 1,
+          workspaceId,
+          marker: part.marker,
+          valueEnc: part.sealed,
+          addonId: part.addonId,
+          key: part.key,
+        })),
+      );
+    const keep = {
+      ...(!conv.emailAddressId && from.emailAddressId
+        ? { emailAddressId: from.emailAddressId }
+        : {}),
+      // They answered: the draft the AI teammate left on their own mail has done its work, used or not.
+      ...(sealed && conv.aiDraft ? { aiDraft: null } : {}),
+    };
+    if (Object.keys(keep).length)
+      await ctx.tx.update(conversations).set(keep).where(eq(conversations.id, conv.id));
+    // The person answered it themselves: the AI teammate stops answering it now, not when it goes.
+    await personWroteIn(ctx, conv);
+    if (!sealed) await claimOnReply(ctx, conv);
+    return {
+      messageId,
+      conversationId: conv.id,
+      status: 'queued',
+      duplicate: false,
+      scheduledFor: goesAt,
+    };
+  }
   const eventId = await ctx.emit({
     type: sealed ? 'email.private_queued' : 'message.queued',
     entityType: 'message',
@@ -1683,11 +1797,11 @@ export const messageSend = defineCommand({
 });
 
 /**
- * A held text going for the first time (`went` was false): from this moment it is the conversation's latest, with
- * or without a customer, and on the customer's timeline (a conversation without one gets the entry when it's
- * linked). message.release_scheduled does this when quiet hours end, credited to whoever wrote it; message.retry
- * does it for a held text that was refused then (the customer opted out overnight), credited to the person who
- * pressed Retry, since a person only ever writes their own timeline entries.
+ * A held text, or an email sent later, going for the first time (`went` was false): from this moment it is the
+ * conversation's latest, with or without a customer, and on the customer's timeline (a conversation without one gets
+ * the entry when it's linked). message.release_scheduled does this when its time comes, credited to whoever wrote
+ * it; message.retry does it for one that was refused then (the customer opted out overnight), credited to the person
+ * who pressed Retry, since a person only ever writes their own timeline entries.
  */
 async function goesFirstTime(
   ctx: CommandContext,
@@ -1695,25 +1809,41 @@ async function goesFirstTime(
   conv: typeof conversations.$inferSelect,
   eventId: string,
   now: Date,
-  whenQuietHoursEnded: boolean,
+  scheduled: boolean,
 ) {
-  const activityId = await logChannelActivity(ctx, {
-    kind: 'sms',
-    subtype: 'outbound',
-    personId: conv.personId,
-    body: m.bodyText,
-    occurredAt: now,
-    eventId,
-    ...(ctx.actor.type === 'human' ? {} : { authorUserId: m.sentBy }),
-    meta: {
-      direction: 'outbound',
-      messageId: m.id,
-      conversationId: conv.id,
-      status: 'queued',
-      mediaCount: m.media.length,
-      ...(whenQuietHoursEnded ? { scheduled: true } : {}),
-    },
-  });
+  const email = m.channel === 'email';
+  // Their own mail (M19) keeps who and what out of the timeline the team reads.
+  const activityId =
+    email && conv.privateTo !== null
+      ? null
+      : await logChannelActivity(ctx, {
+          kind: email ? 'email' : 'sms',
+          subtype: 'outbound',
+          personId: conv.personId,
+          body: m.bodyText,
+          occurredAt: now,
+          eventId,
+          ...(ctx.actor.type === 'human' ? {} : { authorUserId: m.sentBy }),
+          meta: {
+            direction: 'outbound',
+            messageId: m.id,
+            conversationId: conv.id,
+            status: 'queued',
+            ...(email
+              ? {
+                  subject: m.subject,
+                  from: m.fromAddress,
+                  attachments: m.media.map(({ name, bucket, objectPath }) => ({
+                    name,
+                    bucket,
+                    objectPath,
+                  })),
+                }
+              : {}),
+            mediaCount: m.media.length,
+            ...(scheduled ? { scheduled: true } : {}),
+          },
+        });
   await ctx.tx
     .update(messages)
     .set({ occurredAt: now, activityId, went: true })
@@ -1723,7 +1853,9 @@ async function goesFirstTime(
     .set({
       lastMessageAt: now,
       lastOutboundAt: now,
-      lastPreview: messagePreview(m.bodyText, m.media.length),
+      lastPreview: email
+        ? emailPreview(m.subject, m.bodyText, m.media.length)
+        : messagePreview(m.bodyText, m.media.length),
       lastDirection: 'outbound',
       ...afterOutbound(false, false, now),
     })
@@ -1883,7 +2015,7 @@ export const messageRetry = defineCommand({
 export const messageCancelScheduled = defineCommand({
   name: 'message.cancel_scheduled',
   description:
-    'Cancel a text waiting for quiet hours to end. It never goes: a new text leaves the conversation, and a failed text that was tried again goes back as it was, not delivered.',
+    'Cancel a text waiting for quiet hours to end, or an email sent later that hasn’t gone yet. It never goes: a new one leaves the conversation, and a failed text that was tried again goes back as it was, not delivered.',
   risk: 1,
   input: MessageCancelScheduledInput,
   output: MessageCancelScheduledOutput,
@@ -1902,7 +2034,7 @@ export const messageCancelScheduled = defineCommand({
       .for('update');
     if (!m)
       throw HfosError.notFound(
-        'That text isn’t there anymore. Refresh the conversation and try again.',
+        'That message isn’t there anymore. Refresh the conversation and try again.',
       );
     if (m.errorCode === CANCELLED_TEXT && m.direction === 'outbound')
       return { messageId: m.id, changed: false, stays: false };
@@ -1913,7 +2045,7 @@ export const messageCancelScheduled = defineCommand({
       throw HfosError.rule(
         'not_scheduled',
         409,
-        'This text isn’t waiting any more: it already went, so it can’t be cancelled.',
+        `This ${m.channel === 'email' ? 'email' : 'text'} isn’t waiting any more: it already went, so it can’t be cancelled.`,
       );
     // A failed text tried again (message.retry) was in the conversation, not delivered, before it waited: it goes
     // back as it was, reason and place and all, to be tried again later. A new text never went, so it leaves.
@@ -1952,16 +2084,107 @@ export const messageCancelScheduled = defineCommand({
  */
 const WALLET_WAIT_MS = 60 * 60_000;
 
+/**
+ * An email sent later, at its time (message.release_scheduled). The plan and the stopped addresses are checked again
+ * as of now: one that can't go is "Not delivered" and says why, so a person can see it and send it again. It answers
+ * the customer's latest email as of now, so a reply that came in while it waited keeps the thread together. Then it is
+ * on the timeline and the conversation's latest, and the worker sends it. Nothing returned: it went.
+ */
+async function releaseEmail(
+  ctx: CommandContext,
+  m: typeof messages.$inferSelect,
+  conv: typeof conversations.$inferSelect,
+  now: Date,
+): Promise<{ messageId: string; outcome: 'refused'; retryAt: null } | null> {
+  const workspaceId = ctx.scope.workspaceId!;
+  const sealed = conv.privateTo !== null;
+  let refusal: { errorCode: string; errorMessage: string } | null = null;
+  try {
+    await assertPlanAllowsSpending(ctx.tx, workspaceId, 'email');
+  } catch (e) {
+    if (!(e instanceof HfosError) || e.status >= 500) throw e;
+    refusal = { errorCode: e.rule ?? e.code, errorMessage: e.message };
+  }
+  if (!refusal) {
+    const stopped = await activeSuppression(ctx.tx, workspaceId, conv.counterpart);
+    if (stopped)
+      refusal = {
+        errorCode: 'recipient_suppressed',
+        errorMessage: suppressionMessage(stopped.reason),
+      };
+  }
+  if (!refusal)
+    for (const address of m.ccAddresses)
+      if (await activeSuppression(ctx.tx, workspaceId, address)) {
+        refusal = {
+          errorCode: 'recipient_suppressed',
+          errorMessage: `Email to ${address} is stopped, so this email didn’t go. Take ${address} out of Cc and send it again.`,
+        };
+        break;
+      }
+  if (refusal) {
+    await ctx.tx
+      .update(messages)
+      .set({ status: 'failed', ...refusal, failedAttempt: null })
+      .where(eq(messages.id, m.id));
+    await ctx.emit({
+      type: 'message.failed',
+      entityType: 'message',
+      entityId: m.id,
+      payload: { conversationId: m.conversationId, status: 'failed', errorCode: refusal.errorCode },
+      before: { status: 'queued' },
+      after: { status: 'failed', channel: 'email', ...refusal },
+    });
+    return { messageId: m.id, outcome: 'refused', retryAt: null };
+  }
+  // The latest email as of now: one that came in while this waited is the one it answers.
+  const thread = await threadHeaders(ctx.tx, conv.id);
+  const eventId = await ctx.emit({
+    type: sealed ? 'email.private_queued' : 'message.queued',
+    entityType: 'message',
+    entityId: m.id,
+    payload: {
+      conversationId: conv.id,
+      personId: conv.personId,
+      channel: 'email',
+      mediaCount: m.media.length,
+      via: m.mailboxConnectionId ? 'mailbox' : 'address',
+      scheduled: true,
+    },
+    after: sealed
+      ? { mediaCount: m.media.length }
+      : {
+          to: conv.counterpart,
+          from: m.fromAddress,
+          subject: m.subject,
+          mediaCount: m.media.length,
+        },
+  });
+  await ctx.tx
+    .update(messages)
+    .set({
+      errorCode: null,
+      errorMessage: null,
+      failedAttempt: null,
+      ...(thread.inReplyTo
+        ? { inReplyToHeader: thread.inReplyTo, referencesHeaders: thread.references }
+        : {}),
+    })
+    .where(eq(messages.id, m.id));
+  await goesFirstTime(ctx, m, conv, eventId, now, true);
+  return null;
+}
+
 export const messageReleaseScheduled = defineCommand({
   name: 'message.release_scheduled',
   description:
-    'Worker: quiet hours ended, and a text held for them goes: every check a text passes runs again first, and one that can’t go says why.',
+    'Worker: quiet hours ended, and a text held for them goes; or an email sent later reaches its time. Every check it passes runs again first, and one that can’t go says why.',
   risk: 2,
   input: MessageReleaseScheduledInput,
   output: MessageReleaseScheduledOutput,
   permission: 'inbox.use',
   scope: inWorkspace,
-  emits: ['message.queued', 'message.failed'],
+  emits: ['message.queued', 'message.failed', 'email.private_queued'],
   actors: ['system'],
   async handler(ctx, input) {
     const workspaceId = ctx.scope.workspaceId!;
@@ -1974,7 +2197,8 @@ export const messageReleaseScheduled = defineCommand({
       .from(messages)
       .where(and(eq(messages.id, input.messageId), eq(messages.workspaceId, workspaceId)))
       .for('update');
-    if (!m || m.direction !== 'outbound' || m.channel !== 'sms') return outcome('gone');
+    if (!m || m.direction !== 'outbound' || (m.channel !== 'sms' && m.channel !== 'email'))
+      return outcome('gone');
     if (m.errorCode === CANCELLED_TEXT) {
       // Cancelled before it went: it ends there.
       if (m.status === 'queued')
@@ -1985,6 +2209,7 @@ export const messageReleaseScheduled = defineCommand({
     const now = new Date();
     if (m.occurredAt.getTime() > now.getTime() + 1000) return outcome('waiting', m.occurredAt);
     const conv = await loadConversation(ctx, m.conversationId);
+    if (m.channel === 'email') return (await releaseEmail(ctx, m, conv, now)) ?? outcome('sent');
     const settings = await workspaceMessaging(ctx.tx, workspaceId);
     // Quiet hours again (their times changed, or this ran very late): it waits for these to end too.
     const again = quietHoursEndAt(settings.settings.quietHours, settings.timezone, now);
@@ -2355,6 +2580,8 @@ export const messageReceive = defineCommand({
               snoozedUntil: null,
               closedAt: null,
               closedBy: null,
+              // Back in the Inbox, still in its folder (20261027039300).
+              filedAt: null,
             }),
         ...(needsReply
           ? {

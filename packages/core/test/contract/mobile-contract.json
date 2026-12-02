@@ -3444,6 +3444,34 @@
         "required": ["workspaceId", "conversationId", "folder"]
       }
     },
+    "conversation.move_to_folder": {
+      "offline": "online",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "folderId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["workspaceId", "conversationId", "folderId"]
+      }
+    },
     "conversation.open": {
       "offline": "anytime",
       "input": {
@@ -5710,6 +5738,24 @@
         "required": ["workspaceId", "objectPath"]
       }
     },
+    "mail_folder.create": {
+      "offline": "online",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "required": ["workspaceId", "name"]
+      }
+    },
     "main_offer.publish": {
       "offline": "online",
       "input": {
@@ -6120,6 +6166,10 @@
           "inReplyToMessageId": {
             "type": "string",
             "format": "uuid"
+          },
+          "sendAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "rich": {
             "oneOf": [
@@ -20349,7 +20399,9 @@
         "created_at": "timestamp with time zone",
         "updated_at": "timestamp with time zone",
         "folder": "app.conversation_folder",
-        "private_to": "uuid"
+        "private_to": "uuid",
+        "mail_folder_id": "uuid",
+        "filed_at": "timestamp with time zone"
       }
     },
     "business_v1.email_addresses": {
@@ -20583,6 +20635,16 @@
         "updated_at": "timestamp with time zone"
       }
     },
+    "business_v1.mail_folders": {
+      "columns": {
+        "id": "uuid",
+        "workspace_id": "uuid",
+        "name": "text",
+        "created_by": "uuid",
+        "created_at": "timestamp with time zone",
+        "updated_at": "timestamp with time zone"
+      }
+    },
     "business_v1.messages": {
       "columns": {
         "id": "uuid",
@@ -20613,6 +20675,7 @@
         "rich": "jsonb",
         "button_reply": "jsonb",
         "failed_attempt": "jsonb",
+        "signature": "jsonb",
         "created_at": "timestamp with time zone",
         "updated_at": "timestamp with time zone"
       }
@@ -21086,7 +21149,9 @@
         "created_at": "timestamp with time zone",
         "updated_at": "timestamp with time zone",
         "folder": "app.conversation_folder",
-        "private_to": "uuid"
+        "private_to": "uuid",
+        "mail_folder_id": "uuid",
+        "filed_at": "timestamp with time zone"
       }
     },
     "me_v1.estimate_lines": {
@@ -21238,6 +21303,7 @@
         "rich": "jsonb",
         "button_reply": "jsonb",
         "failed_attempt": "jsonb",
+        "signature": "jsonb",
         "created_at": "timestamp with time zone",
         "updated_at": "timestamp with time zone"
       }
@@ -21522,7 +21588,9 @@
         "created_at": "timestamp with time zone",
         "updated_at": "timestamp with time zone",
         "folder": "app.conversation_folder",
-        "private_to": "uuid"
+        "private_to": "uuid",
+        "mail_folder_id": "uuid",
+        "filed_at": "timestamp with time zone"
       }
     },
     "records_v1.custom_record_types": {
@@ -21609,6 +21677,7 @@
         "rich": "jsonb",
         "button_reply": "jsonb",
         "failed_attempt": "jsonb",
+        "signature": "jsonb",
         "created_at": "timestamp with time zone",
         "updated_at": "timestamp with time zone"
       }

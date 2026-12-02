@@ -367,6 +367,8 @@ export const syncedTables = {
       updated_at: column.text,
       folder: column.text,
       private_to: column.text,
+      mail_folder_id: column.text,
+      filed_at: column.text,
     },
     { indexes: { workspace: ['workspace_id'] } },
   ),
@@ -650,6 +652,17 @@ export const syncedTables = {
     },
     { indexes: { workspace: ['workspace_id'] } },
   ),
+  /** business_v1 */
+  mail_folders: new Table(
+    {
+      workspace_id: column.text,
+      name: column.text,
+      created_by: column.text,
+      created_at: column.text,
+      updated_at: column.text,
+    },
+    { indexes: { workspace: ['workspace_id'] } },
+  ),
   /** business_v1, me_v1, records_v1 */
   messages: new Table(
     {
@@ -680,6 +693,7 @@ export const syncedTables = {
       rich: column.text,
       button_reply: column.text,
       failed_attempt: column.text,
+      signature: column.text,
       created_at: column.text,
       updated_at: column.text,
     },
@@ -1771,6 +1785,10 @@ export interface ConversationsRow {
   readonly folder: string | null;
   /** uuid */
   readonly private_to: string | null;
+  /** uuid */
+  readonly mail_folder_id: string | null;
+  /** timestamp with time zone: ISO 8601 text here */
+  readonly filed_at: string | null;
 }
 
 /** A row of `custom_record_types` (records_v1). */
@@ -2197,6 +2215,20 @@ export interface LeadsRow {
   readonly updated_at: string | null;
 }
 
+/** A row of `mail_folders` (business_v1). */
+export interface MailFoldersRow {
+  readonly id: string;
+  /** uuid */
+  readonly workspace_id: string | null;
+  readonly name: string | null;
+  /** uuid */
+  readonly created_by: string | null;
+  /** timestamp with time zone: ISO 8601 text here */
+  readonly created_at: string | null;
+  /** timestamp with time zone: ISO 8601 text here */
+  readonly updated_at: string | null;
+}
+
 /** A row of `messages` (business_v1, me_v1, records_v1). */
 export interface MessagesRow {
   readonly id: string;
@@ -2248,6 +2280,8 @@ export interface MessagesRow {
   readonly button_reply: string | null;
   /** jsonb: JSON text here */
   readonly failed_attempt: string | null;
+  /** jsonb: JSON text here */
+  readonly signature: string | null;
   /** timestamp with time zone: ISO 8601 text here */
   readonly created_at: string | null;
   /** timestamp with time zone: ISO 8601 text here */
@@ -3085,6 +3119,7 @@ export interface SyncedRows {
   invoices: InvoicesRow;
   jobs: JobsRow;
   leads: LeadsRow;
+  mail_folders: MailFoldersRow;
   messages: MessagesRow;
   my_profile: MyProfileRow;
   notifications: NotificationsRow;

@@ -39,7 +39,7 @@ test('a conversation goes full screen, or opens in a new window with what was ty
   await expect(list).toBeVisible();
   await expect(box).toHaveAttribute('rows', '2');
 
-  // Full screen: the menu and the list step aside, the message box starts taller, and a reload keeps it.
+  // Full screen: the menu and the list step aside, the message box starts a little taller, and a reload keeps it.
   const fullScreen = page.getByTestId('thread-full-screen');
   await expect(fullScreen).toHaveAccessibleName('Full screen');
   await fullScreen.click();
@@ -47,20 +47,39 @@ test('a conversation goes full screen, or opens in a new window with what was ty
   await expect(menu).toBeHidden();
   await expect(list).toBeHidden();
   await expect(fullScreen).toHaveAccessibleName('Exit full screen');
-  await expect(box).toHaveAttribute('rows', '8');
+  await expect(box).toHaveAttribute('rows', '4');
   await page.reload();
   await expect(page.getByTestId('thread-name')).toContainText('Dana Smith');
   await expect(menu).toBeHidden();
   await expect(list).toBeHidden();
 
-  // What's typed stays put going in and out of full screen.
+  // In an email, Enter starts a new line and never sends (a customer sent a pitch by accident): Ctrl/⌘+Enter sends.
+  await expect(composer.getByTestId('composer-enter-hint')).toContainText(
+    '+Enter sends · Enter adds a line',
+  );
+  await box.click();
+  await box.pressSequentially('Hi Dana,');
+  await box.press('Enter');
+  await box.pressSequentially('Here it is.');
+  await expect(box).toHaveValue('Hi Dana,\nHere it is.');
+
+  // What's typed stays put going in and out of full screen. Back to Inbox, at the top left, is the way out.
   await composer.getByTestId('composer-subject').fill('Your water heater quote');
   await box.fill('Hi Dana, here is the quote we talked about.');
-  await fullScreen.click();
+  await page.getByTestId('thread-back-to-inbox').click();
   await expect(page).not.toHaveURL(/view=/);
   await expect(menu).toBeVisible();
   await expect(list).toBeVisible();
+  await expect(page.getByTestId('thread-back-to-inbox')).toHaveCount(0);
   await expect(box).toHaveValue('Hi Dana, here is the quote we talked about.');
+
+  // Esc leaves full screen too, once the cursor is out of the box.
+  await fullScreen.click();
+  await expect(page).toHaveURL(/[?&]view=full/);
+  await page.getByTestId('thread-name').click();
+  await page.keyboard.press('Escape');
+  await expect(page).not.toHaveURL(/view=/);
+  await expect(list).toBeVisible();
 
   // Open in a new window: the conversation alone, with the draft, which leaves this tab's box.
   const opening = page.waitForEvent('popup');

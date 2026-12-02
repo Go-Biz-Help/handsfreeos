@@ -101,6 +101,21 @@ export function inboxShowPick(
   return { box: box === 'archived' || box === 'other' || box === 'spam' ? home : box, status: key };
 }
 
+/**
+ * The Inbox narrowed to one of the business's email addresses (a customer, 1 Dec 2026: "I've got a blake@ and an
+ * office@. Can I click on…"). Offered once the business has two or more; texts and chats step aside while it's on.
+ */
+export const ADDRESS_MENU_WORDS = {
+  all: 'All addresses',
+  /** The phone's sheet of them. */
+  title: 'Show email to',
+  /** The menu's name for a screen reader, with what it's on. */
+  label: (on: string | null) => `Show email to: ${on ?? 'All addresses'}`,
+  /** Under the list's filters while one is picked. */
+  only: (address: string) => `Only email to ${address}`,
+  clear: 'Show all',
+} as const;
+
 /** The two statuses besides one: Snoozed and Closed besides Open. */
 export const otherStatuses = (picked: ConversationStatus): ConversationStatus[] =>
   CONVERSATION_STATUSES.filter((s) => s !== picked);
@@ -187,6 +202,8 @@ export interface RowFacts {
   readonly sameAs?: { readonly fullName: string } | null;
   /** Someone's own mail (M19): never a customer while it's theirs, so nothing offers to make it one. */
   readonly private?: boolean;
+  /** The business's folder it is in (2 Dec 2026, "Like Gmail"), or null. */
+  readonly mailFolder?: { readonly id: string; readonly name: string } | null;
 }
 
 /** Who a row is: the customer, or the number, address or chat visitor nobody has linked. */
@@ -216,13 +233,15 @@ export type RowChip =
   | { readonly kind: 'lanes'; readonly label: string }
   | { readonly kind: 'same_as'; readonly label: string }
   | { readonly kind: 'snoozed'; readonly label: string }
-  | { readonly kind: 'closed'; readonly label: string };
+  | { readonly kind: 'closed'; readonly label: string }
+  | { readonly kind: 'folder'; readonly label: string };
 
 /**
  * What needs attention on a row: the viewer's own mail first ("Only you", M19: it sits among the team's threads, and
  * this is what tells them apart), how long the customer has waited (amber once past the reminder threshold), the AI
  * teammate ("Ava", "Ava · draft waiting", or "Needs a person" with how long since), a chat visitor still on the site,
- * the open lead's stage, a number that isn't a customer yet, and snoozed or closed.
+ * the open lead's stage, a number that isn't a customer yet, snoozed or closed, and the folder it's in (as Gmail shows a
+ * label) when the list isn't that folder's.
  */
 export function conversationChips(
   c: RowFacts,
@@ -239,6 +258,8 @@ export function conversationChips(
      * (its canvas). Either way a draft waiting reads "Ava · draft waiting".
      */
     readonly teammateChip?: 'name' | 'handling';
+    /** The folder whose list this is, so its own rows don't each say so. */
+    readonly folderShown?: string | null;
   },
 ): RowChip[] {
   const now = opts.now ?? Date.now();
@@ -303,6 +324,8 @@ export function conversationChips(
       label: `Snoozed until ${zonedWhen(new Date(c.snoozedUntil), opts.timeZone, new Date(now))}`,
     });
   if (c.status === 'closed') chips.push({ kind: 'closed', label: 'Closed' });
+  if (c.mailFolder && c.mailFolder.id !== opts.folderShown)
+    chips.push({ kind: 'folder', label: c.mailFolder.name });
   return chips;
 }
 

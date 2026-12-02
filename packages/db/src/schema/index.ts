@@ -1736,6 +1736,21 @@ export const conversations = app.table('conversations', {
   }),
   /** In the Deleted bin with a customer, conversation or booking (20261027000400): hidden until it comes back. */
   binItemId: binItemRef(),
+  /** The Inbox folder it is in (20261027039300), or null. conversation.move_to_folder sets it. */
+  mailFolderId: uuid('mail_folder_id').references((): AnyPgColumn => mailFolders.id, {
+    onDelete: 'set null',
+  }),
+  /** When it was moved into its folder, which took it out of the Inbox; null while it shows in the Inbox. */
+  filedAt: ts('filed_at'),
+});
+
+/** The business's Inbox folders (20261027039300), shared by the team, like Gmail's labels. */
+export const mailFolders = app.table('mail_folders', {
+  id: id(),
+  workspaceId: workspaceRef(),
+  name: text('name').notNull(),
+  createdBy: userRef('created_by'),
+  ...timestamps(),
 });
 
 /** M19: where new mail from a sender goes, as a person chose when they moved one of that sender's threads. */
