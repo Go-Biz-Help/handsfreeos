@@ -39849,8 +39849,12 @@ export interface operations {
                         /** @description A page’s color: for change_page and add_page. */
                         background?: string;
                         bold?: boolean;
-                        /** @description The color of words, of a shape, of a line, of an icon, or of a QR code’s squares: "brand", "white", "black", or hex like #1c7ed6. */
+                        /** @description The color of words, of a shape, of a line, of an icon, of a QR code’s squares, or a graphic’s main color: "brand", "white", "black", or hex like #1c7ed6. */
                         color?: string;
+                        /** @description A graphic’s second color, for one drawn in two or three: the ring on a seal, the small sparkles, every second flag. Left out, the one the graphic starts in. */
+                        color2?: string;
+                        /** @description A graphic’s third color, for one drawn in three (bunting, confetti). */
+                        color3?: string;
                         /**
                          * @description The part of a picture that shows, around its middle: square, tall (4:5), wide (16:9), story (9:16), or whole for all of it.
                          * @enum {string}
@@ -39859,10 +39863,10 @@ export interface operations {
                         /** @description How far words bend round a circle: 0 is straight, 0.25 a gentle arch (a quarter of the way round), 0.5 half way round, 1 a full ring; below 0 they dip instead, their middle lowest. The box keeps its place and stays as wide as its words need. A short line reads best: a badge, a stamp, words round a logo. Curved words stop being wavy. */
                         curve?: number;
                         /**
-                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_qr (a QR code for a link), add_photo (a free photo from design_search_photos): put a new thing on a page. change, copy, remove: one thing, by its thingId. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.
+                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos): put a new thing on a page. change, copy, remove: one thing, by its thingId. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.
                          * @enum {string}
                          */
-                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_qr" | "add_photo" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page";
+                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_graphic" | "add_qr" | "add_photo" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page";
                         /**
                          * @description An effect on words: shadow, glow, outline, hollow (the letters’ outline alone), highlight (a band of color behind them), soft (a wide soft shadow below), solid (a shadow with a hard edge), block (letters with depth), trail (fainter copies behind), split (a copy in two opposite colors either side), neon (pale letters glowing in their own color), sticker (a thick edge all round and a little shadow) or shifted (the letters’ outline with their fill a step away); none takes it off.
                          * @enum {string}
@@ -39881,6 +39885,8 @@ export interface operations {
                          * @enum {string}
                          */
                         frame?: "box" | "oval";
+                        /** @description For add_graphic, or to swap a graphic: its key, or a word for what it shows. Seals and labels: seal-burst, seal-scallop, seal-dotted, rosette, price-tag, ticket, label-notched, shield, stamp, check-seal. Ribbons and banners: ribbon, ribbon-wavy, corner-sash, pennant, bunting, banner-hanging. Lines and dividers: wavy-line, zigzag-line, dotted-line, dashed-line, double-line, swoosh, scribble-underline, divider-diamond, divider-star, divider-dots, brush-stroke. Backdrops: blob, blob-bean, blob-wobbly, arch, half-circle, quarter-circle, sunburst, slanted-bars, dot-grid, rings, waves. Doodles: sparkles, arrow-curved, arrow-loop, ring-drawn, pop-lines, shine-lines, squiggle, crown, lightning, hearts, confetti, five-stars, cloud, sun, sprig, flower, snowflake. Borders and wreaths: corner-marks, border-double, border-stitched, laurel. A graphic sits behind or beside words: put a seal or a ribbon down first, then the words on top of it. */
+                        graphic?: string;
                         /** @description Not for words: they’re as tall as they need. */
                         height?: number;
                         /** @description For add_icon, or to swap an icon: what it shows, in a word or two, like phone, check, star, house, wrench, calendar or heart. */
@@ -39895,7 +39901,7 @@ export interface operations {
                         /** @description For add_qr, or a QR code’s new link: the web address a phone opens when its camera reads the code. */
                         link?: string;
                         locked?: boolean;
-                        /** @description For a box or a circle: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do. */
+                        /** @description For a box, a circle or a graphic: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do. */
                         lockRatio?: boolean;
                         /** @description Held so it can’t be turned in the editor. */
                         lockTurn?: boolean;
@@ -40585,6 +40591,34 @@ export interface operations {
                                 width: number;
                                 x: number;
                                 y: number;
+                            } | {
+                                /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                color: string;
+                                /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                color2?: string;
+                                /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                color3?: string;
+                                /** @enum {string} */
+                                colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                graphic: string;
+                                group?: string;
+                                height: number;
+                                id: string;
+                                /** @enum {string} */
+                                kind: "graphic";
+                                /** @default false */
+                                locked?: boolean;
+                                lockRatio?: boolean;
+                                lockTurn?: boolean;
+                                lockX?: boolean;
+                                lockY?: boolean;
+                                /** @default 1 */
+                                opacity?: number;
+                                /** @default 0 */
+                                rotation?: number;
+                                width: number;
+                                x: number;
+                                y: number;
                             })[];
                             size?: {
                                 height: number;
@@ -41023,6 +41057,34 @@ export interface operations {
                                     link: string;
                                     /** @default false */
                                     locked: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color2?: string;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color3?: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    graphic: string;
+                                    group?: string;
+                                    height: number;
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "graphic";
+                                    /** @default false */
+                                    locked: boolean;
+                                    lockRatio?: boolean;
                                     lockTurn?: boolean;
                                     lockX?: boolean;
                                     lockY?: boolean;
@@ -88810,6 +88872,34 @@ export interface operations {
                                     width: number;
                                     x: number;
                                     y: number;
+                                } | {
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color2?: string;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color3?: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    graphic: string;
+                                    group?: string;
+                                    height: number;
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "graphic";
+                                    /** @default false */
+                                    locked: boolean;
+                                    lockRatio?: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
                                 })[];
                                 size?: {
                                     height: number;
@@ -88823,6 +88913,8 @@ export interface operations {
                             v: 1;
                         };
                         editedBy: string | null;
+                        /** @enum {boolean} */
+                        graphics: true;
                         /** @enum {string} */
                         group: "post" | "print";
                         height: number;
@@ -89309,6 +89401,34 @@ export interface operations {
                                         width: number;
                                         x: number;
                                         y: number;
+                                    } | {
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color: string;
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color2?: string;
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color3?: string;
+                                        /** @enum {string} */
+                                        colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                        graphic: string;
+                                        group?: string;
+                                        height: number;
+                                        id: string;
+                                        /** @enum {string} */
+                                        kind: "graphic";
+                                        /** @default false */
+                                        locked: boolean;
+                                        lockRatio?: boolean;
+                                        lockTurn?: boolean;
+                                        lockX?: boolean;
+                                        lockY?: boolean;
+                                        /** @default 1 */
+                                        opacity: number;
+                                        /** @default 0 */
+                                        rotation: number;
+                                        width: number;
+                                        x: number;
+                                        y: number;
                                     })[];
                                     size?: {
                                         height: number;
@@ -89551,6 +89671,34 @@ export interface operations {
                                     link: string;
                                     /** @default false */
                                     locked: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color2?: string;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color3?: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    graphic: string;
+                                    group?: string;
+                                    height: number;
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "graphic";
+                                    /** @default false */
+                                    locked: boolean;
+                                    lockRatio?: boolean;
                                     lockTurn?: boolean;
                                     lockX?: boolean;
                                     lockY?: boolean;

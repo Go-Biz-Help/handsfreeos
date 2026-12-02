@@ -19,6 +19,7 @@ import {
   TEXT_ALIGNS,
   TEXT_EFFECTS,
 } from './doc';
+import { DESIGN_GRAPHIC_GROUP_NAMES, DESIGN_GRAPHIC_GROUPS, DESIGN_GRAPHICS } from './graphics';
 import { PAGE_ALIGNS } from './layout';
 import { StockPhotoFound } from './photos';
 import { DESIGN_GROUPS, DESIGN_SIZE_KEYS, DESIGN_UNITS } from './sizes';
@@ -97,6 +98,8 @@ export const DesignGetOutput = DesignRow.extend({
    * `curve`, `wave` and `waves`.
    */
   curvedWords: z.literal(true),
+  /** The same for graphics (docs/designstudio.md, "Graphics"): this API keeps a graphic on a page. */
+  graphics: z.literal(true),
 });
 export type DesignGetOutput = z.infer<typeof DesignGetOutput>;
 
@@ -532,6 +535,7 @@ export const DESIGN_STEP_KINDS = [
   'add_picture',
   'add_logo',
   'add_icon',
+  'add_graphic',
   'add_qr',
   'add_photo',
   'change',
@@ -549,6 +553,16 @@ export type DesignStepKind = (typeof DESIGN_STEP_KINDS)[number];
 
 const ColorSaid = z.string().trim().max(30);
 
+/** Every graphic by its key, kind by kind, as the Assistant is told them. */
+const GRAPHIC_SAID = `For add_graphic, or to swap a graphic: its key, or a word for what it shows. ${DESIGN_GRAPHIC_GROUPS.map(
+  (g) =>
+    `${DESIGN_GRAPHIC_GROUP_NAMES[g]}: ${DESIGN_GRAPHICS.filter((x) => x.group === g)
+      .map((x) => x.key)
+      .join(', ')}.`,
+).join(
+  ' ',
+)} A graphic sits behind or beside words: put a seal or a ribbon down first, then the words on top of it.`;
+
 /**
  * One step of a change to a drawing (./steps.ts). Flat, so the Assistant can fill it in: `do` says which, and each
  * kind of step reads only the parts that belong to it. Places and sizes are in the page's own units, from its top
@@ -558,7 +572,7 @@ export const DesignStep = z.object({
   do: z
     .enum(DESIGN_STEP_KINDS)
     .describe(
-      'add_words, add_shape, add_picture, add_logo, add_icon, add_qr (a QR code for a link), add_photo (a free photo from design_search_photos): put a new thing on a page. change, copy, remove: one thing, by its thingId. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.',
+      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos): put a new thing on a page. change, copy, remove: one thing, by its thingId. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.',
     ),
   thingId: z
     .string()
@@ -628,7 +642,13 @@ export const DesignStep = z.object({
       'How many waves cross a wavy box of words: 1 to 8, two when it’s left out. More waves are lower ones. Said with `wave`, or for words that are wavy already.',
     ),
   color: ColorSaid.optional().describe(
-    'The color of words, of a shape, of a line, of an icon, or of a QR code’s squares: "brand", "white", "black", or hex like #1c7ed6.',
+    'The color of words, of a shape, of a line, of an icon, of a QR code’s squares, or a graphic’s main color: "brand", "white", "black", or hex like #1c7ed6.',
+  ),
+  color2: ColorSaid.optional().describe(
+    'A graphic’s second color, for one drawn in two or three: the ring on a seal, the small sparkles, every second flag. Left out, the one the graphic starts in.',
+  ),
+  color3: ColorSaid.optional().describe(
+    'A graphic’s third color, for one drawn in three (bunting, confetti).',
   ),
   shape: z
     .enum(SHAPE_STARTERS)
@@ -668,6 +688,7 @@ export const DesignStep = z.object({
     .describe(
       'For add_icon, or to swap an icon: what it shows, in a word or two, like phone, check, star, house, wrench, calendar or heart.',
     ),
+  graphic: z.string().trim().max(40).optional().describe(GRAPHIC_SAID),
   link: z
     .string()
     .trim()
@@ -740,7 +761,7 @@ export const DesignStep = z.object({
     .boolean()
     .optional()
     .describe(
-      'For a box or a circle: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do.',
+      'For a box, a circle or a graphic: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do.',
     ),
   order: z
     .enum(ORDERS)

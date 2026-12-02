@@ -704,7 +704,7 @@ export class DesignStage {
     if (layers.length === 1) {
       const layer = layers[0]!;
       const line = layer.kind === 'shape' && layer.shape === 'line';
-      const free = layer.kind === 'shape' && !layer.lockRatio;
+      const free = (layer.kind === 'shape' || layer.kind === 'graphic') && !layer.lockRatio;
       this.frame.setAttrs({
         resizeEnabled: !layer.locked,
         rotateEnabled: !layer.locked && !layer.lockTurn,

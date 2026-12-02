@@ -144,7 +144,7 @@ function layerWithBrand(l: DesignLayer, kit: BrandKit, page: PageSize): DesignLa
       ...(l.effect && fx ? { effect: { ...l.effect, color: fx } } : {}),
     };
   }
-  if (l.kind === 'icon' || l.kind === 'qr') {
+  if (l.kind === 'icon' || l.kind === 'qr' || l.kind === 'graphic') {
     const color = l.colorFrom ? brandColor(l.colorFrom, kit) : l.color;
     return color === l.color ? l : { ...l, color };
   }

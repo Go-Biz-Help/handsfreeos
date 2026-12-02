@@ -24,6 +24,13 @@ import {
   type TextEffect,
 } from './doc';
 import { isFontName } from '../../look/fonts';
+import {
+  designGraphic,
+  designGraphicName,
+  findDesignGraphics,
+  graphicColors,
+  graphicInks,
+} from './graphics';
 import { designIcon, designIconName, findDesignIcons } from './icons';
 import { alignOnPage, turnedAboutMiddle, turnedBox, type PageSize } from './layout';
 import { newLookText, wordLook } from './looks';
@@ -38,8 +45,10 @@ import {
   cropInShape,
   cropped,
   cropShapeRatio,
+  graphicSwapped,
   MIN_TEXT_WIDTH,
   newEffect,
+  newGraphic,
   newIcon,
   newImage,
   newPage,
@@ -155,6 +164,21 @@ function iconOf(said: string, refuse: (why: string) => never): string {
   );
 }
 
+/** A graphic by its key, or by a word for what it shows: the best one that word finds. */
+function graphicOf(said: string, refuse: (why: string) => never): string {
+  const t = said.trim().toLowerCase();
+  const found = designGraphic(t)?.key ?? findDesignGraphics(t)[0]?.key;
+  return (
+    found ??
+    refuse(
+      W.noGraphic(
+        said.trim(),
+        ['seal-burst', 'ribbon', 'wavy-line', 'blob', 'sparkles', 'laurel'].map(designGraphicName),
+      ),
+    )
+  );
+}
+
 /** About how tall a box of words comes out, in the page's units: a bent one as tall as its arc's frame. */
 export function wordsTall(l: Extract<DesignLayer, { kind: 'text' }>): number {
   const bend = bendOf(l.width, l);
@@ -203,7 +227,9 @@ function patchFor(
             ? W.notForIcon(what)
             : l.kind === 'qr'
               ? W.notForQr(what)
-              : W.notForPicture(what),
+              : l.kind === 'graphic'
+                ? W.notForGraphic(what)
+                : W.notForPicture(what),
     );
 
   if (s.text !== undefined) {
@@ -236,7 +262,7 @@ function patchFor(
   if (s.color !== undefined) {
     if (l.kind === 'image') not('color');
     const c = colorOf(s.color, ctx.kit, refuse);
-    if (l.kind === 'text' || l.kind === 'icon' || l.kind === 'qr') {
+    if (l.kind === 'text' || l.kind === 'icon' || l.kind === 'qr' || l.kind === 'graphic') {
       patch.color = c.color;
       patch.colorFrom = c.from;
     } else if (l.kind === 'shape' && l.shape === 'line') {
@@ -294,6 +320,26 @@ function patchFor(
     if (l.kind !== 'icon') not('icon to swap');
     patch.icon = iconOf(s.icon, refuse);
     parts.push(W.parts.icon);
+  }
+  if (s.graphic !== undefined) {
+    if (l.kind !== 'graphic') not('graphic to swap');
+    // The new one in the old one's place: as wide, in its own shape, its other colors its own again.
+    Object.assign(
+      patch,
+      graphicSwapped(l as Extract<DesignLayer, { kind: 'graphic' }>, graphicOf(s.graphic, refuse)),
+    );
+    parts.push(W.parts.graphic);
+  }
+  if (s.color2 !== undefined || s.color3 !== undefined) {
+    if (l.kind !== 'graphic') not('second or third color');
+    const now = (patch.graphic as string | undefined) ?? (l as { graphic: string }).graphic;
+    const has = graphicColors(now);
+    const asked = s.color3 !== undefined ? 3 : 2;
+    if (asked > has) refuse(W.graphicColors(designGraphicName(now), has));
+    // Kept as picked: only a graphic's main color follows the brand kit.
+    if (s.color2 !== undefined) patch.color2 = colorOf(s.color2, ctx.kit, refuse).color;
+    if (s.color3 !== undefined) patch.color3 = colorOf(s.color3, ctx.kit, refuse).color;
+    parts.push(W.parts.colors);
   }
   if (s.link !== undefined) {
     if (l.kind !== 'qr') not('link');
@@ -362,6 +408,19 @@ function patchFor(
       const side = tidy(s.width ?? s.height!);
       patch.width = side;
       patch.height = side;
+    } else if (l.kind === 'graphic') {
+      // One that keeps its shape has its other side worked out, from the graphic it is by now; the width decides.
+      const keeps = s.lockRatio ?? (patch.graphic ? !!patch.lockRatio : !!l.lockRatio);
+      const wide = (patch.width as number | undefined) ?? l.width;
+      const tall = (patch.height as number | undefined) ?? l.height;
+      if (keeps) {
+        const width = s.width ?? (s.height! * wide) / tall;
+        patch.width = tidy(Math.max(1, width));
+        patch.height = tidy(Math.max(1, (width * tall) / wide));
+      } else {
+        if (s.width !== undefined) patch.width = tidy(s.width);
+        if (s.height !== undefined) patch.height = tidy(s.height);
+      }
     } else {
       if (s.width !== undefined) patch.width = tidy(s.width);
       if (s.height !== undefined) {
@@ -428,8 +487,10 @@ function patchFor(
     parts.push(W.parts.held);
   }
   if (s.lockRatio !== undefined) {
-    if (l.kind !== 'shape' || l.shape === 'line')
-      not('shape to keep or let go: a box or a circle has, and a picture always keeps its own');
+    if (l.kind !== 'graphic' && (l.kind !== 'shape' || l.shape === 'line'))
+      not(
+        'shape to keep or let go: a box, a circle or a graphic has, and a picture always keeps its own',
+      );
     patch.lockRatio = s.lockRatio || undefined;
     parts.push(W.parts.ratio);
   }
@@ -575,6 +636,24 @@ export function applySteps(
         );
         putAs(layer, index, no, W.addIcon(designIconName(icon)), {
           icon: undefined,
+          color: undefined,
+        });
+        break;
+      }
+      case 'add_graphic': {
+        if (!s.graphic) refuse(W.graphicNeeded);
+        const key = graphicOf(s.graphic!, refuse);
+        const { index, no } = pageAtStep();
+        const c = colorOf(s.color ?? 'brand', ctx.kit, refuse);
+        const layer = newGraphic(
+          on(index).page,
+          key,
+          c.color,
+          doc.pages[index]!.layers.length,
+          !!c.from,
+        );
+        putAs(layer, index, no, W.addGraphic(designGraphicName(key)), {
+          graphic: undefined,
           color: undefined,
         });
         break;
@@ -745,6 +824,7 @@ export interface OutlineThing {
     | 'logo'
     | 'photo'
     | 'icon'
+    | 'graphic'
     | 'qr'
     | 'box'
     | 'circle'
@@ -773,6 +853,11 @@ export interface OutlineThing {
   readonly effect?: string;
   /** Which icon, by what it shows. */
   readonly icon?: string;
+  /** Which graphic, by its key: seal-burst, ribbon, wavy-line and the rest. */
+  readonly graphic?: string;
+  /** A graphic's second and third colors, when it has them. */
+  readonly color2?: string;
+  readonly color3?: string;
   /** The link a QR code opens. */
   readonly link?: string;
   /** Who took a free photo. */
@@ -812,7 +897,9 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
         ...(l.lockX ? (['x'] as const) : []),
         ...(l.lockY ? (['y'] as const) : []),
         ...(l.lockTurn ? (['turn'] as const) : []),
-        ...(l.kind === 'shape' && l.lockRatio ? (['ratio'] as const) : []),
+        ...((l.kind === 'shape' || l.kind === 'graphic') && l.lockRatio
+          ? (['ratio'] as const)
+          : []),
       ];
       const rest = {
         ...(l.rotation ? { turned: whole(l.rotation) } : {}),
@@ -863,6 +950,21 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
           ...(l.colorFrom ? { followsBrand: true as const } : {}),
           ...rest,
         };
+      if (l.kind === 'graphic') {
+        const inks = graphicInks(l.graphic, l.color, l.color2, l.color3);
+        const has = graphicColors(l.graphic);
+        return {
+          ...at,
+          is: 'graphic',
+          graphic: l.graphic,
+          height: whole(l.height),
+          color: l.color,
+          ...(has > 1 ? { color2: inks[1] } : {}),
+          ...(has > 2 ? { color3: inks[2] } : {}),
+          ...(l.colorFrom ? { followsBrand: true as const } : {}),
+          ...rest,
+        };
+      }
       if (l.kind === 'qr')
         return {
           ...at,

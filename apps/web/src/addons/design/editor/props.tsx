@@ -34,6 +34,7 @@ import {
   wavesOf,
   wavyTo,
 } from '@hfos/core/addons/design/curve';
+import { graphicColors, graphicInks } from '@hfos/core/addons/design/graphics';
 import { PAGE_ALIGNS, type Box, type PageAlign } from '@hfos/core/addons/design/layout';
 import { lengthTyped, shownLength, type DesignUnit } from '@hfos/core/addons/design/sizes';
 import {
@@ -369,11 +370,13 @@ export function PropsPanel({
             : P.image
         : layer.kind === 'icon'
           ? P.icon
-          : layer.kind === 'qr'
-            ? P.qr
-            : line
-              ? P.line
-              : P.shape;
+          : layer.kind === 'graphic'
+            ? P.graphic
+            : layer.kind === 'qr'
+              ? P.qr
+              : line
+                ? P.line
+                : P.shape;
   const effect = layer.kind === 'text' ? layer.effect : undefined;
   // Curved words aren't wavy as well: a box that says both is curved.
   const wavy = layer.kind === 'text' && !curveOf(layer.curve) ? waveOf(layer.wave) : 0;
@@ -880,6 +883,46 @@ export function PropsPanel({
         </Section>
       ) : null}
 
+      {layer.kind === 'graphic' ? (
+        <Section>
+          <ColorPick
+            label={P.color}
+            value={layer.color}
+            onChange={(color, key) => color && actions.patch({ color }, key)}
+            brand={brandColor}
+            more={moreColors}
+            follows={!!layer.colorFrom}
+            testId="design-color"
+          />
+          {/* Its other colors, as picked or as the graphic starts them. They're kept as picked: only the main one
+              follows the brand kit. */}
+          {graphicColors(layer.graphic) > 1 ? (
+            <ColorPick
+              label={P.color2}
+              value={graphicInks(layer.graphic, layer.color, layer.color2, layer.color3)[1]}
+              onChange={(color2, key) =>
+                color2 && actions.patch({ color2 }, key ? `${key}-2` : undefined)
+              }
+              brand={brandColor}
+              more={moreColors}
+              testId="design-color-2"
+            />
+          ) : null}
+          {graphicColors(layer.graphic) > 2 ? (
+            <ColorPick
+              label={P.color3}
+              value={graphicInks(layer.graphic, layer.color, layer.color2, layer.color3)[2]}
+              onChange={(color3, key) =>
+                color3 && actions.patch({ color3 }, key ? `${key}-3` : undefined)
+              }
+              brand={brandColor}
+              more={moreColors}
+              testId="design-color-3"
+            />
+          ) : null}
+        </Section>
+      ) : null}
+
       {layer.kind === 'qr' ? (
         <Section>
           <LinkBox
@@ -1149,8 +1192,8 @@ function SizeAndPlace({
   const words = layer.kind === 'text';
   const off = layer.locked;
   const kept = keepsShape(layer);
-  // Only a shape can be let go of its shape: a picture changes shape by cropping.
-  const canFree = layer.kind === 'shape' && !line;
+  // Only a shape and a graphic can be let go of their shape: a picture changes shape by cropping.
+  const canFree = (layer.kind === 'shape' && !line) || layer.kind === 'graphic';
   const step = unit === 'in' ? 0.05 : 1;
   const far = shownLength(20_000, unit);
   const least = (units: number) => (unit === 'in' ? 0.01 : units);

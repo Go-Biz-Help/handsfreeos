@@ -62,6 +62,9 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  * - Curved and wavy words: Curve bends a heading into an arch, a full ring and a dip, its box keeping its middle.
  *   Wavy takes the curve off and offers how many waves; both are kept after a reload. Curving again takes the waves
  *   off, and Straighten gives back the box the words started in.
+ * - Graphics: all 59 are on tiles, a kind narrows them, and a word finds one or says none matches. A seal lands
+ *   keeping its shape, with a second color of its own that a typed one replaces, and no third. Bunting has three
+ *   colors and stretches freely. Both are in Layers by name, and the seal's colors are kept after a reload.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -1384,4 +1387,87 @@ test('an owner curves a heading into an arch and a full ring, makes it wavy, and
   await expect.poll(async () => Math.abs((await wide()) - straight)).toBeLessThan(1.5);
   expect(Math.abs((await middle()) - middleWas)).toBeLessThan(1.5);
   await saved(page);
+});
+
+test('an owner dresses a post with a seal and bunting, finds a graphic by a word, and gives the seal its colors', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-graphics');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  // A square post, measured in pixels: the sizes typed below are pixels.
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Grand opening');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const title = editor.getByTestId('design-props-title');
+
+  // Graphics: every one of ours on a tile, and a kind narrows them.
+  await editor.getByTestId('design-rail-graphics').click();
+  const panel = editor.getByTestId('design-panel-graphics');
+  const tiles = editor.getByTestId('design-graphics').getByRole('button');
+  await expect(tiles).toHaveCount(59);
+  const ribbons = editor.getByTestId('design-graphic-group-ribbons');
+  await ribbons.click();
+  await expect(ribbons).toHaveAttribute('aria-pressed', 'true');
+  await expect(tiles).toHaveCount(6);
+  await ribbons.click();
+  await expect(tiles).toHaveCount(59);
+
+  // One is found by a word for what it shows, and a word that finds none says so.
+  const search = editor.getByTestId('design-graphic-search');
+  await search.fill('zzzz');
+  await expect(panel).toContainText('No graphic matches “zzzz”');
+  await search.fill('prize');
+  await expect(editor.getByTestId('design-add-graphic-rosette')).toBeVisible();
+
+  // A seal lands picked, keeping its shape, with its ring in a second color of its own and no third.
+  await search.fill('seal');
+  await editor.getByTestId('design-add-graphic-seal-burst').click();
+  await expect(title).toHaveText('Graphic');
+  const keep = editor.getByTestId('design-keep-shape');
+  await expect(keep).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-color')).toBeVisible();
+  const second = editor.getByTestId('design-color-2-hex');
+  await expect(second).toHaveValue('#ffffff');
+  await expect(editor.getByTestId('design-color-3')).toHaveCount(0);
+  const width = editor.getByTestId('design-width');
+  const height = editor.getByTestId('design-height');
+  await width.fill('300');
+  await expect(height).toHaveValue('300');
+
+  // Its colors are its own to set.
+  await editor.getByTestId('design-color-hex').fill('#e03131');
+  await second.fill('#f2c200');
+  await expect(second).toHaveValue('#f2c200');
+  await expect(editor.getByTestId('design-color-hex')).toHaveValue('#e03131');
+
+  // Bunting has three colors, and stretches: it doesn't start by keeping its shape.
+  await search.fill('');
+  await ribbons.click();
+  await editor.getByTestId('design-add-graphic-bunting').click();
+  await expect(title).toHaveText('Graphic');
+  await expect(keep).toHaveAttribute('aria-pressed', 'false');
+  await expect(editor.getByTestId('design-color-2-hex')).toHaveValue('#f2c200');
+  await expect(editor.getByTestId('design-color-3-hex')).toHaveValue('#e03131');
+  await saved(page);
+
+  // Both are in Layers by name, the newest in front, and the seal's colors are kept after a reload.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(2);
+  await expect(layers.first()).toContainText('Bunting');
+  await expect(layers.last()).toContainText('Burst seal');
+  await layers.last().click();
+  await expect(title).toHaveText('Graphic');
+  await expect(editor.getByTestId('design-color-hex')).toHaveValue('#e03131');
+  await expect(editor.getByTestId('design-color-2-hex')).toHaveValue('#f2c200');
+  await expect(width).toHaveValue('300');
 });
