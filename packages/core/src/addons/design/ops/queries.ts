@@ -142,6 +142,7 @@ export const designGet = defineAddonQuery(designAddon, {
       pageSizes: true as const,
       curvedWords: true as const,
       graphics: true as const,
+      frames: true as const,
     };
   },
 });

@@ -4,7 +4,7 @@
  * opens. Words (a heading, a subheading, body words, and the business's own details), Pictures (Your pictures, with
  * uploading and Make a picture for people who may, and Free photos where they're on), Shapes (a box, a circle, a line
  * and the drawn ones, each a tile of its own outline), Icons, Graphics (seals, ribbons, dividers, backdrops, doodles
- * and borders, each a tile of its own drawing), QR code, Brand kit (the logo, color and font), and Layers (what's on
+ * and borders, each a tile of its own drawing), Frames (shapes that hold a picture, and photo grids of them), QR code, Brand kit (the logo, color and font), and Layers (what's on
  * the page, the front first, each with a lock).
  */
 import { blankTag, DESIGN_BLANKS, MAILING_ADDRESS } from '@hfos/core/addons/design/blanks';
@@ -17,6 +17,12 @@ import {
   type DesignLayer,
   type DesignPicture,
 } from '@hfos/core/addons/design/doc';
+import {
+  FRAME_STARTERS,
+  frameStarterName,
+  PHOTO_GRIDS,
+  type FrameStarter,
+} from '@hfos/core/addons/design/frames';
 import {
   DESIGN_GRAPHIC_GROUP_NAMES,
   DESIGN_GRAPHIC_GROUPS,
@@ -61,6 +67,7 @@ import {
   Group,
   Image as ImageIcon,
   Layers,
+  LayoutDashboard,
   Lock,
   LockOpen,
   Minus,
@@ -97,6 +104,7 @@ export const RAIL = [
   'shapes',
   'icons',
   'graphics',
+  'frames',
   'qr',
   'kit',
   'layers',
@@ -109,6 +117,7 @@ const RAIL_ICONS: Readonly<Record<RailKey, LucideIcon>> = {
   shapes: Shapes,
   icons: Star,
   graphics: Sticker,
+  frames: LayoutDashboard,
   qr: QrCode,
   kit: Palette,
   layers: Layers,
@@ -136,7 +145,11 @@ export interface RailActions {
   /** Words in a ready-made look, saying its own sample. */
   addLook(key: WordLookKey): void;
   addShape(kind: ShapeStarter): void;
+  /** A picture chosen: into the frame that's picked, or onto the page as a new picture. */
   addPicture(picture: DesignPicture): void;
+  /** An empty frame, and a photo grid of them by its key. */
+  addFrame(kind: FrameStarter): void;
+  addGrid(key: string): void;
   /** One of the brand kit's more logos, put down as it is. */
   addMoreLogo(logo: { path: string; width: number; height: number }): void;
   addIcon(icon: string): void;
@@ -162,6 +175,8 @@ export function Rail({
   actions,
   ai,
   canGraphics,
+  canFrames,
+  intoFrame,
 }: {
   workspaceId: string;
   open: RailKey | null;
@@ -178,8 +193,14 @@ export function Rail({
   ai: AiPictures;
   /** Whether graphics can go on a page here: the API reached keeps one (see `graphics` on `design.design.get`). */
   canGraphics: boolean;
+  /** The same for frames and photo grids (see `frames` on `design.design.get`). */
+  canFrames: boolean;
+  /** Whether a picture chosen now goes in a frame that's picked, and not on the page as a new one. */
+  intoFrame: boolean;
 }) {
-  const rail = RAIL.filter((key) => key !== 'graphics' || canGraphics);
+  const rail = RAIL.filter(
+    (key) => (key !== 'graphics' || canGraphics) && (key !== 'frames' || canFrames),
+  );
   return (
     <div className="flex flex-none border-r border-border bg-card">
       <nav
@@ -228,11 +249,18 @@ export function Rail({
           </div>
           {open === 'words' ? <WordsPanel kit={kit} actions={actions} /> : null}
           {open === 'pictures' ? (
-            <PicturesPanel workspaceId={workspaceId} kit={kit} actions={actions} ai={ai} />
+            <PicturesPanel
+              workspaceId={workspaceId}
+              kit={kit}
+              actions={actions}
+              ai={ai}
+              intoFrame={intoFrame}
+            />
           ) : null}
           {open === 'shapes' ? <ShapesPanel actions={actions} /> : null}
           {open === 'icons' ? <IconsPanel kit={kit} actions={actions} /> : null}
           {open === 'graphics' ? <GraphicsPanel kit={kit} actions={actions} /> : null}
+          {open === 'frames' ? <FramesPanel actions={actions} /> : null}
           {open === 'qr' ? <QrPanel kit={kit} actions={actions} /> : null}
           {open === 'kit' ? (
             <KitPanel workspaceId={workspaceId} kit={kit} picked={picked} actions={actions} />
@@ -431,11 +459,13 @@ function PicturesPanel({
   kit,
   actions,
   ai,
+  intoFrame,
 }: {
   workspaceId: string;
   kit: DesignKit;
   actions: RailActions;
   ai: AiPictures;
+  intoFrame: boolean;
 }) {
   const [list, setList] = useState<PictureRow[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -512,16 +542,27 @@ function PicturesPanel({
       ))}
     </div>
   ) : null;
+  // With a frame picked, the next picture clicked goes in it: said on both lists, before anything is clicked.
+  const into = intoFrame ? (
+    <p
+      className="rounded-control bg-accent-soft px-2.5 py-2 text-[12.5px] leading-snug text-accent-text"
+      data-testid="design-pictures-into-frame"
+    >
+      {W.pictures.hintFrame}
+    </p>
+  ) : null;
   if (freeOn && tab === 'free')
     return (
       <div className="flex flex-col gap-2.5">
         {tabs}
+        {into}
         <FreePhotos workspaceId={workspaceId} actions={actions} />
       </div>
     );
   return (
     <div className="flex flex-col gap-2.5">
       {tabs}
+      {into}
       {kit.canChangeKit ? (
         <>
           <input
@@ -560,7 +601,7 @@ function PicturesPanel({
         <Hint>{W.pictures.empty}</Hint>
       ) : (
         <>
-          <Hint>{W.pictures.hint}</Hint>
+          {intoFrame ? null : <Hint>{W.pictures.hint}</Hint>}
           <div className="grid grid-cols-2 gap-2" data-testid="design-pictures">
             {/* One for each AI picture on its way: it takes its place here when it lands. */}
             {Array.from({ length: ai.making }, (_, i) => (
@@ -1044,6 +1085,103 @@ function GraphicsPanel({ kit, actions }: { kit: DesignKit; actions: RailActions 
       ) : (
         <Hint>{W.graphics.none(typed.trim())}</Hint>
       )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ frames
+
+/** The side of the square a frame's or a grid's tile is drawn in. */
+const FRAME_TILE = 40;
+
+/**
+ * Shapes that hold a picture, and photo grids of them (docs/designstudio.md, "Frames and photo grids"). A frame's
+ * tile is its own outline, filled pale as it lands on the page; a grid's is its frames, laid out as they land.
+ */
+function FramesPanel({ actions }: { actions: RailActions }) {
+  return (
+    <div className="flex flex-col gap-2.5">
+      <Hint>{W.frames.hint}</Hint>
+      <div className="grid grid-cols-4 gap-1.5" data-testid="design-frames">
+        {FRAME_STARTERS.map((kind) => {
+          const drawn = drawnShape(kind);
+          // As wide for its height as a new one starts, inside the tile's square.
+          const wide = drawn ? Math.min(FRAME_TILE, FRAME_TILE * drawn.aspect) : FRAME_TILE;
+          const tall = drawn ? Math.min(FRAME_TILE, FRAME_TILE / drawn.aspect) : FRAME_TILE;
+          const name = frameStarterName(kind);
+          return (
+            <button
+              key={kind}
+              type="button"
+              title={name}
+              aria-label={W.frames.add(name)}
+              onClick={() => actions.addFrame(kind)}
+              className={cn(tile, 'flex aspect-square items-center justify-center')}
+              data-testid={`design-add-frame-${kind}`}
+            >
+              <svg
+                viewBox={`-2 -2 ${FRAME_TILE + 4} ${FRAME_TILE + 4}`}
+                className="h-9 w-9 text-text-2"
+                fill="currentColor"
+                fillOpacity={0.16}
+                stroke="currentColor"
+                strokeWidth={1.5}
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                {drawn ? (
+                  <path
+                    d={shapePath(kind, wide, tall)}
+                    transform={`translate(${(FRAME_TILE - wide) / 2} ${(FRAME_TILE - tall) / 2})`}
+                  />
+                ) : kind === 'ellipse' ? (
+                  <circle cx={FRAME_TILE / 2} cy={FRAME_TILE / 2} r={FRAME_TILE / 2} />
+                ) : (
+                  <rect
+                    width={FRAME_TILE}
+                    height={FRAME_TILE}
+                    rx={kind === 'rounded' ? FRAME_TILE * 0.18 : 0}
+                  />
+                )}
+              </svg>
+            </button>
+          );
+        })}
+      </div>
+      <h3 className="mt-1.5 text-[12.5px] font-medium text-text">{W.frames.grids}</h3>
+      <Hint>{W.frames.gridsHint}</Hint>
+      <div className="grid grid-cols-3 gap-1.5" data-testid="design-grids">
+        {PHOTO_GRIDS.map((grid) => (
+          <button
+            key={grid.key}
+            type="button"
+            title={grid.name}
+            aria-label={W.frames.addGrid(grid.name)}
+            onClick={() => actions.addGrid(grid.key)}
+            className={cn(tile, 'flex aspect-square items-center justify-center')}
+            data-testid={`design-add-grid-${grid.key}`}
+          >
+            <svg
+              viewBox={`0 0 ${FRAME_TILE} ${FRAME_TILE}`}
+              className="h-12 w-12 text-text-2"
+              fill="currentColor"
+              fillOpacity={0.3}
+              aria-hidden
+            >
+              {grid.cells.map(([x, y, width, height], i) => (
+                <rect
+                  key={i}
+                  x={x * FRAME_TILE + 1}
+                  y={y * FRAME_TILE + 1}
+                  width={width * FRAME_TILE - 2}
+                  height={height * FRAME_TILE - 2}
+                  rx={1.5}
+                />
+              ))}
+            </svg>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

@@ -316,6 +316,7 @@ export const DESIGN_WORDS = {
       shapes: 'Shapes',
       icons: 'Icons',
       graphics: 'Graphics',
+      frames: 'Frames',
       qr: 'QR code',
       kit: 'Brand kit',
       layers: 'Layers',
@@ -353,6 +354,8 @@ export const DESIGN_WORDS = {
     },
     pictures: {
       hint: 'Click a picture to add it to the page.',
+      /** With a frame picked, or a photo grid with an empty frame in it. */
+      hintFrame: 'Click a picture to put it in the frame that’s picked.',
       loading: 'Getting your pictures…',
       loadFailed: 'Your pictures didn’t load. Check your connection and open this panel again.',
       uploaded: (n: number) => (n === 1 ? 'Picture uploaded.' : `${n} pictures uploaded.`),
@@ -447,6 +450,16 @@ export const DESIGN_WORDS = {
         `No graphic matches “${typed}”. Try a plainer word, like ribbon, seal or arrow.`,
       add: (name: string) => `Add the ${name} graphic`,
     },
+    /** Frames and photo grids (docs/designstudio.md, "Frames and photo grids"). */
+    frames: {
+      hint: 'A frame holds a picture in a shape. Click one to add it, then choose its picture.',
+      frames: 'Frames',
+      grids: 'Photo grids',
+      gridsHint:
+        'Several frames laid out together. Add one, then click pictures to fill it, one frame after the next.',
+      add: (name: string) => `Add a frame: ${name}`,
+      addGrid: (name: string) => `Add a photo grid: ${name}`,
+    },
     qr: {
       hint: 'A QR code opens a link when someone points their phone’s camera at it. Handy on anything printed.',
       link: 'Where it goes',
@@ -532,6 +545,21 @@ export const DESIGN_WORDS = {
       frame: 'Cut to',
       frameBox: 'Its box',
       frameOval: 'A circle',
+      /** The drawn shapes a picture can be cut to, after its box and a circle. */
+      frameMore: 'Another shape',
+      frameMorePick: 'Pick a shape…',
+      /** A frame's own: a shape that holds a picture. */
+      emptyFrame: 'Empty frame',
+      framed: 'Picture in a frame',
+      frameHint: 'This frame waits for a picture. Choose one, and it’s cut to this shape.',
+      frameChoose: 'Choose a picture',
+      frameChooseHint: 'Or double-click the frame on the page.',
+      frameAnother: 'Choose another picture',
+      frameTakeOut: 'Take the picture out',
+      framePart: 'Choose the part that shows',
+      framePartHint:
+        'Or double-click it on the page. Make the frame any shape you like: its picture is never stretched.',
+      frameShape: 'Shape',
       /** Words' own. */
       effect: 'Effect',
       effectNone: 'None',
@@ -673,6 +701,12 @@ export const DESIGN_WORDS = {
       corner: 'Drag to change the size of the part that shows',
       done: 'Crop',
       whole: 'Show all of it',
+      /** For a picture in a frame: the box keeps the frame's own shape. */
+      titleFrame: 'Choose the part that shows',
+      subFrame:
+        'Drag the box to the part you want in the frame. It keeps the frame’s shape. Drag a corner to make it bigger or smaller.',
+      doneFrame: 'Show this part',
+      wholeFrame: 'Show as much as fits',
       loading: 'Getting the picture…',
       loadFailed: 'The picture didn’t load. Check your connection and open this again.',
     },
@@ -1082,6 +1116,14 @@ export const DESIGN_STEP_WORDS = {
   addGraphic: (name: string) => `Add a graphic: ${name}`,
   addQr: (link: string) => `Add a QR code that opens ${quoted(link, 60)}`,
   addPhoto: (by: string) => `Add a free photo by ${by}`,
+  /** "Add a circle frame", "Add an arrow frame with a picture in it". */
+  addFrame: (name: string, filled: boolean) => {
+    const said = name.toLowerCase();
+    return `Add ${/^[aeiou]/.test(said) ? 'an' : 'a'} ${said}${filled ? ' with a picture in it' : ''}`;
+  },
+  /** "Add a photo grid: four", "Add a photo grid with 3 pictures in it: one big, two beside it". */
+  addGrid: (name: string, pictures: number) =>
+    `Add a photo grid${pictures ? ` with ${pictures} ${pictures === 1 ? 'picture' : 'pictures'} in it` : ''}: ${name.toLowerCase()}`,
   group: (n: number) => `Group ${n} things, so they’re picked and moved as one`,
   ungroup: (n: number) => `Take ${n} things out of their group`,
   /** "Change “Spring special”: its words and color". */
@@ -1115,6 +1157,7 @@ export const DESIGN_STEP_WORDS = {
     outline: 'its outline',
     corners: 'its corners',
     picture: 'its picture',
+    takeOut: 'its picture, taken out',
     effect: 'its effect',
     frame: 'the shape it’s cut to',
     crop: 'the part of it that shows',
@@ -1166,6 +1209,18 @@ export const DESIGN_STEP_WORDS = {
     `That’s a QR code, so it has no ${what}. Its link, its colors, its size and its place can change.`,
   notForGraphic: (what: string) =>
     `That’s a graphic, so it has no ${what}. Its colors, size and place can change, or it can be swapped for another graphic.`,
+  notForFrame: (what: string) =>
+    `That’s an empty frame, so it has no ${what}. Put a picture in it with pictureId or photo, or change its shape, size and place.`,
+  frameNotLine:
+    'A frame can’t be a line: it has to hold a picture. Pick a box, a circle or a drawn shape like a star or a heart.',
+  frameEmpty: 'That frame is empty already. To take the frame itself off the page, remove it.',
+  notAFrame:
+    'That isn’t a frame with a picture in it, so there’s nothing to take out. To take a thing off the page, remove it.',
+  frameCrop:
+    'A picture in a frame shows as much of itself as fits the frame. Say whole to show it from its middle again, or change the frame’s width and height to change its shape.',
+  gridNeeded: (keys: readonly string[]) => `Say which photo grid, by its key: ${keys.join(', ')}.`,
+  gridTooMany: (name: string, frames: number, pictures: number) =>
+    `“${name}” has ${frames} frames, and that’s ${pictures} pictures. Give ${frames} or fewer, or pick a grid with more frames.`,
   graphicNeeded: 'Say which graphic: its key, or what it shows, like ribbon, seal or wavy line.',
   noGraphic: (said: string, some: readonly string[]) =>
     `No graphic here shows “${said}”. Try one like ${some.join(', ')}.`,

@@ -199,6 +199,8 @@ export function emailFromDesign(input: {
     if (
       l.kind === 'shape' &&
       l.shape === 'rect' &&
+      // An empty frame is a place for a picture, never a band of the page's colour.
+      !l.forPicture &&
       l.fill &&
       solid(l) &&
       !turned(l) &&
@@ -280,9 +282,10 @@ export function emailFromDesign(input: {
         !turned(l) &&
         solid(l) &&
         l.radius <= 1 &&
-        // A cropped picture, or one cut to an oval, is a picture of what the page shows.
+        // A cropped picture, one cut to a circle or a shape, or one in a frame, is a picture of what the page shows.
         !l.crop &&
-        l.frame !== 'oval'
+        (!l.frame || l.frame === 'box') &&
+        !l.inFrame
       )
         return {
           id: nextId(),
@@ -303,6 +306,7 @@ export function emailFromDesign(input: {
       if (
         box0.kind === 'shape' &&
         box0.shape === 'rect' &&
+        !box0.forPicture &&
         box0.fill &&
         !turned(box0) &&
         text.kind === 'text' &&

@@ -4,9 +4,11 @@
  * is dragged to another part and its corners make it bigger or smaller, free or held to a shape (square, 4:5, 16:9,
  * a story). Nothing changes on the page until Crop is pressed, and then the picture stays as big as it was: only the
  * part that shows changes (`cropped`, in core). The keys work too: the arrows move the box, and with Shift they
- * change its size.
+ * change its size. A picture in a frame keeps its frame: the box is held to the frame's own shape, and only the part
+ * of the picture inside it changes (`frameCropped`).
  */
 import type { ImageLayer, PictureCrop } from '@hfos/core/addons/design/doc';
+import { frameShows } from '@hfos/core/addons/design/frames';
 import {
   CROP_SHAPE_NAMES,
   CROP_SHAPES,
@@ -87,7 +89,12 @@ export function CropDialog({
   const layerId = layer?.id ?? null;
   useEffect(() => {
     if (!layer) return;
-    setCrop(cropOf(layer));
+    // A frame starts on what it shows now: as much of its picture as fits its shape.
+    setCrop(
+      layer.inFrame
+        ? frameShows(layer.picture, layer.width / layer.height, layer.crop)
+        : cropOf(layer),
+    );
     setShape('free');
     setState('loading');
     // Only as a picture starts being cropped: not again as the page behind it changes.
@@ -101,7 +108,9 @@ export function CropDialog({
     ? { width: Math.round(picture.width * by), height: Math.round(picture.height * by) }
     : ROOM;
   /** The shape the box is held to, as its width's share over its height's. */
+  const inFrame = !!layer?.inFrame;
   const held = (() => {
+    if (layer && inFrame) return layer.width / layer.height / own;
     const ratio = picture ? cropShapeRatio(shape, picture) : null;
     return ratio ? ratio / own : null;
   })();
@@ -183,8 +192,8 @@ export function CropDialog({
   return (
     <Dialog open={!!layer} onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent
-        title={C.title}
-        description={C.sub}
+        title={inFrame ? C.titleFrame : C.title}
+        description={inFrame ? C.subFrame : C.sub}
         className="w-[min(640px,calc(100vw-32px))]"
         // The cursor starts on the box itself, so the arrow keys move it at once.
         onOpenAutoFocus={(e) => {
@@ -195,28 +204,30 @@ export function CropDialog({
           );
         }}
       >
-        <fieldset className="mt-4">
-          <legend className="mb-1.5 text-[12.5px] font-medium text-text">{C.shape}</legend>
-          <div className="flex flex-wrap gap-1.5">
-            {CROP_SHAPES.map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={shape === s}
-                onClick={() => pickShape(s)}
-                className={cn(
-                  'h-7 rounded-full border px-2.5 text-[12.5px] font-medium focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-                  shape === s
-                    ? 'border-accent-soft bg-accent-soft text-accent-text'
-                    : 'border-border-strong bg-card text-text-2 hover:bg-card-2 hover:text-text',
-                )}
-                data-testid={`design-crop-shape-${s}`}
-              >
-                {CROP_SHAPE_NAMES[s]}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        {inFrame ? null : (
+          <fieldset className="mt-4">
+            <legend className="mb-1.5 text-[12.5px] font-medium text-text">{C.shape}</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {CROP_SHAPES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={shape === s}
+                  onClick={() => pickShape(s)}
+                  className={cn(
+                    'h-7 rounded-full border px-2.5 text-[12.5px] font-medium focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+                    shape === s
+                      ? 'border-accent-soft bg-accent-soft text-accent-text'
+                      : 'border-border-strong bg-card text-text-2 hover:bg-card-2 hover:text-text',
+                  )}
+                  data-testid={`design-crop-shape-${s}`}
+                >
+                  {CROP_SHAPE_NAMES[s]}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <div className="mt-4 flex min-h-[200px] items-center justify-center rounded-control bg-card-2 p-3">
           {picture ? (
             <div
@@ -310,14 +321,14 @@ export function CropDialog({
             disabled={!layer?.crop}
             data-testid="design-crop-whole"
           >
-            {C.whole}
+            {inFrame ? C.wholeFrame : C.whole}
           </Button>
           <Button
             onClick={() => onCrop(crop)}
             disabled={state !== 'ready'}
             data-testid="design-crop-done"
           >
-            {C.done}
+            {inFrame ? C.doneFrame : C.done}
           </Button>
         </div>
       </DialogContent>

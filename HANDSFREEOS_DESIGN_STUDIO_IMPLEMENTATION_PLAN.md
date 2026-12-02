@@ -128,7 +128,8 @@ from the first batch, the order is:
     labels, ribbons and banners, lines and dividers, backdrops, doodles, and borders and wreaths. Drawn here by
     code, like the shapes; nothing brought in.
 
-    14b. **Frames and photo grids.** A shape that waits for a picture, and a layout of them.
+    14b. **Frames and photo grids (built).** A shape that waits for a picture and cuts it to itself, in every shape
+    we draw but a line, and 14 layouts of them for a collage.
 
 15. **Charts and tables.**
 16. **Animations, and a video to download with sound.** For words, for things and between pages.
@@ -420,6 +421,28 @@ what the Assistant makes and changes today).
 - **Where it differs from the notes.** The notes asked for several of each kind of thing, with a picture of
   another tool's list. Graphics is the first kind; the drawings, their names and their six kinds are ours. Frames
   and photo grids follow as part 14b. No migration.
+
+## Part 14b as built
+
+- **Frames, in the rail.** A frame in each of 19 shapes: a box, a rounded box, a circle and the 16 drawn shapes
+  (a star, a heart, a hexagon). Press one and a pale shape is on the page, waiting for a picture.
+- **Pick the frame, click a picture.** From Your pictures, the logo, a free photo or one the AI made. It's cut
+  to the frame's shape and fills it. A double-click on an empty frame opens Pictures for it.
+- **Never stretched.** A frame is whatever size and shape it's dragged to, and shows as much of its picture as
+  fits, about the middle. Choose the part that shows moves that; Choose another picture swaps it; Take the
+  picture out leaves the frame.
+- **Photo grids.** 14 layouts, from two side by side to nine, with one-big-and-some-small ones between. A grid is
+  its frames in a group: moved and resized as one, and filled by clicking pictures one after another.
+- **Any picture can be cut to a drawn shape** too: Cut to offers the shapes beside Its box and A circle.
+- **Things like any other.** Frames snap, lock, group, fade, copy, turn and take typed sizes. The pale shape is
+  what a download shows for a frame left empty; its picture mark is on the working page only.
+- **The same on screen, in a download, a PDF, a file on a customer and the phone's picture.** In an email a frame
+  is part of a picture.
+- **The Assistant** adds a frame or a grid, with pictures in them when it's told which (`add_frame`, `add_grid`),
+  and fills, swaps and empties frames with the step it already has, on the card it already uses.
+- **Where it differs from the notes.** The notes asked for several of each kind, with a picture of another
+  tool's list. The frames are the shapes we already draw, and the layouts and their names are ours: nothing
+  shaped like a phone, a letter or torn paper, which would each be a drawing brought in. No migration.
 
 ## Staying clear of Canva
 

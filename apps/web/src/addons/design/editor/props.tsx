@@ -18,6 +18,7 @@ import {
   fontWeightsOf,
   nearestWeight,
   QR_LINK_MOST,
+  SHAPE_NAMES,
   TEXT_EFFECTS,
   TEXT_WEIGHT_NAMES,
   type DesignLayer,
@@ -34,8 +35,15 @@ import {
   wavesOf,
   wavyTo,
 } from '@hfos/core/addons/design/curve';
+import {
+  frameCutOf,
+  frameShapeOf,
+  isEmptyFrame,
+  isFilledFrame,
+} from '@hfos/core/addons/design/frames';
 import { graphicColors, graphicInks } from '@hfos/core/addons/design/graphics';
 import { PAGE_ALIGNS, type Box, type PageAlign } from '@hfos/core/addons/design/layout';
+import { DRAWN_SHAPE_KEYS, type DrawnShapeKey } from '@hfos/core/addons/design/shapes';
 import { lengthTyped, shownLength, type DesignUnit } from '@hfos/core/addons/design/sizes';
 import {
   effectHasColor,
@@ -63,6 +71,8 @@ import {
   Copy,
   Crop,
   Group,
+  ImageMinus,
+  ImagePlus,
   Italic,
   Link2,
   Link2Off,
@@ -153,6 +163,10 @@ export interface PropsActions {
   showAll(): void;
   /** Asks for the picked picture's background to be removed. */
   cutOut(): void;
+  /** Opens Pictures for the frame that's picked: the one clicked there goes in it. */
+  choosePicture(): void;
+  /** Takes the picture out of the frame that's picked, and leaves the empty frame. */
+  takeOut(): void;
 }
 
 /** What Size and place says of several things picked, or a group: the box they fill together, and what holds them. */
@@ -198,6 +212,7 @@ export function PropsPanel({
   ai,
   cutOut,
   canCurve,
+  canFrames,
   actions,
 }: {
   /** The one thing picked; null with nothing picked, or several. */
@@ -227,6 +242,8 @@ export function PropsPanel({
   cutOut: CutOutFor | null;
   /** Whether words can be curved here: the API reached keeps a curve (see `curvedWords` on `design.design.get`). */
   canCurve: boolean;
+  /** Whether a picture can be cut to a drawn shape here: the API reached keeps one (see `frames` on `design.design.get`). */
+  canFrames: boolean;
   actions: PropsActions;
 }) {
   const lineUp = (locked: boolean) => (
@@ -359,24 +376,29 @@ export function PropsPanel({
       </aside>
     );
   const line = layer.kind === 'shape' && layer.shape === 'line';
+  const emptyFrame = isEmptyFrame(layer);
   const title =
     layer.kind === 'text'
       ? P.text
-      : layer.kind === 'image'
-        ? layer.picture.from === 'logo'
-          ? P.logo
-          : layer.picture.from === 'stock'
-            ? P.photo
-            : P.image
-        : layer.kind === 'icon'
-          ? P.icon
-          : layer.kind === 'graphic'
-            ? P.graphic
-            : layer.kind === 'qr'
-              ? P.qr
-              : line
-                ? P.line
-                : P.shape;
+      : emptyFrame
+        ? P.emptyFrame
+        : isFilledFrame(layer)
+          ? P.framed
+          : layer.kind === 'image'
+            ? layer.picture.from === 'logo'
+              ? P.logo
+              : layer.picture.from === 'stock'
+                ? P.photo
+                : P.image
+            : layer.kind === 'icon'
+              ? P.icon
+              : layer.kind === 'graphic'
+                ? P.graphic
+                : layer.kind === 'qr'
+                  ? P.qr
+                  : line
+                    ? P.line
+                    : P.shape;
   const effect = layer.kind === 'text' ? layer.effect : undefined;
   // Curved words aren't wavy as well: a box that says both is curved.
   const wavy = layer.kind === 'text' && !curveOf(layer.curve) ? waveOf(layer.wave) : 0;
@@ -702,7 +724,59 @@ export function PropsPanel({
         </>
       ) : null}
 
-      {layer.kind === 'shape' && !line ? (
+      {emptyFrame ? (
+        <Section>
+          <p className="text-[12px] leading-snug text-text-3">{P.frameHint}</p>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={layer.locked}
+            onClick={actions.choosePicture}
+            data-testid="design-frame-choose"
+          >
+            <ImagePlus className="h-3.5 w-3.5" aria-hidden />
+            {P.frameChoose}
+          </Button>
+          <p className="text-[12px] leading-snug text-text-3">{P.frameChooseHint}</p>
+          <Labeled label={P.frameShape}>
+            {(id) => (
+              <select
+                id={id}
+                value={frameCutOf(layer)}
+                disabled={layer.locked}
+                onChange={(e) => {
+                  const shape = frameShapeOf(e.target.value as 'box' | 'oval' | DrawnShapeKey);
+                  // Only a box has corners to round.
+                  actions.patch(shape === 'rect' ? { shape } : { shape, radius: 0 });
+                }}
+                className={selectClass}
+                data-testid="design-frame-shape"
+              >
+                <option value="box">{SHAPE_NAMES.rect}</option>
+                <option value="oval">{SHAPE_NAMES.ellipse}</option>
+                {DRAWN_SHAPE_KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    {SHAPE_NAMES[key]}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Labeled>
+          {layer.shape === 'rect' ? (
+            <Num
+              label={P.corners}
+              value={layer.radius}
+              min={0}
+              max={Math.round(Math.min(layer.width, layer.height) / 2)}
+              step={1}
+              onChange={(radius) => actions.patch({ radius }, 'radius')}
+              testId="design-corners"
+            />
+          ) : null}
+        </Section>
+      ) : null}
+
+      {layer.kind === 'shape' && !line && !emptyFrame ? (
         <Section>
           <ColorPick
             label={P.fill}
@@ -799,28 +873,67 @@ export function PropsPanel({
 
       {layer.kind === 'image' ? (
         <Section>
-          <div className="grid grid-cols-2 gap-1.5">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={layer.locked}
-              onClick={actions.crop}
-              data-testid="design-crop"
-            >
-              <Crop className="h-3.5 w-3.5" aria-hidden />
-              {P.crop}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={layer.locked || !layer.crop}
-              onClick={actions.showAll}
-              data-testid="design-show-all"
-            >
-              {P.showAll}
-            </Button>
-          </div>
-          <p className="text-[12px] leading-snug text-text-3">{P.cropHint}</p>
+          {layer.inFrame ? (
+            // A frame's own: another picture, another part of it, or none. All of it showing again is in the
+            // box that chooses the part.
+            <div className="flex flex-col gap-1.5">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={layer.locked}
+                onClick={actions.choosePicture}
+                data-testid="design-frame-choose"
+              >
+                <ImagePlus className="h-3.5 w-3.5" aria-hidden />
+                {P.frameAnother}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={layer.locked}
+                onClick={actions.crop}
+                data-testid="design-crop"
+              >
+                <Crop className="h-3.5 w-3.5" aria-hidden />
+                {P.framePart}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={layer.locked}
+                onClick={actions.takeOut}
+                data-testid="design-frame-take-out"
+              >
+                <ImageMinus className="h-3.5 w-3.5" aria-hidden />
+                {P.frameTakeOut}
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-1.5">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={layer.locked}
+                onClick={actions.crop}
+                data-testid="design-crop"
+              >
+                <Crop className="h-3.5 w-3.5" aria-hidden />
+                {P.crop}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={layer.locked || !layer.crop}
+                onClick={actions.showAll}
+                data-testid="design-show-all"
+              >
+                {P.showAll}
+              </Button>
+            </div>
+          )}
+          <p className="text-[12px] leading-snug text-text-3">
+            {layer.inFrame ? P.framePartHint : P.cropHint}
+          </p>
           {cutOut ? (
             <RemoveBackground
               busy={cutOut.busy}
@@ -834,9 +947,9 @@ export function PropsPanel({
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
-                aria-pressed={layer.frame !== 'oval'}
+                aria-pressed={!layer.frame || layer.frame === 'box'}
                 onClick={() => actions.patch({ frame: undefined })}
-                className={chipClass(layer.frame !== 'oval')}
+                className={chipClass(!layer.frame || layer.frame === 'box')}
                 data-testid="design-frame-box"
               >
                 {P.frameBox}
@@ -851,8 +964,26 @@ export function PropsPanel({
                 {P.frameOval}
               </button>
             </div>
+            {canFrames ? (
+              <select
+                aria-label={P.frameMore}
+                value={
+                  layer.frame && layer.frame !== 'box' && layer.frame !== 'oval' ? layer.frame : ''
+                }
+                onChange={(e) => e.target.value && actions.patch({ frame: e.target.value })}
+                className={cn(selectClass, 'mt-1.5')}
+                data-testid="design-frame-more"
+              >
+                <option value="">{P.frameMorePick}</option>
+                {DRAWN_SHAPE_KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    {SHAPE_NAMES[key]}
+                  </option>
+                ))}
+              </select>
+            ) : null}
           </fieldset>
-          {layer.frame === 'oval' ? null : (
+          {layer.frame && layer.frame !== 'box' ? null : (
             <Num
               label={P.corners}
               value={layer.radius}
@@ -1192,8 +1323,9 @@ function SizeAndPlace({
   const words = layer.kind === 'text';
   const off = layer.locked;
   const kept = keepsShape(layer);
-  // Only a shape and a graphic can be let go of their shape: a picture changes shape by cropping.
-  const canFree = (layer.kind === 'shape' && !line) || layer.kind === 'graphic';
+  // Only a shape, a graphic and a frame can be let go of their shape: a picture changes shape by cropping.
+  const canFree =
+    (layer.kind === 'shape' && !line) || layer.kind === 'graphic' || isFilledFrame(layer);
   const step = unit === 'in' ? 0.05 : 1;
   const far = shownLength(20_000, unit);
   const least = (units: number) => (unit === 'in' ? 0.01 : units);

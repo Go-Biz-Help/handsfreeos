@@ -39856,17 +39856,17 @@ export interface operations {
                         /** @description A graphic’s third color, for one drawn in three (bunting, confetti). */
                         color3?: string;
                         /**
-                         * @description The part of a picture that shows, around its middle: square, tall (4:5), wide (16:9), story (9:16), or whole for all of it.
+                         * @description The part of a picture that shows, around its middle: square, tall (4:5), wide (16:9), story (9:16), or whole for all of it. A picture in a frame takes only whole: its frame’s own width and height decide its shape.
                          * @enum {string}
                          */
                         crop?: "whole" | "square" | "tall" | "wide" | "story";
                         /** @description How far words bend round a circle: 0 is straight, 0.25 a gentle arch (a quarter of the way round), 0.5 half way round, 1 a full ring; below 0 they dip instead, their middle lowest. The box keeps its place and stays as wide as its words need. A short line reads best: a badge, a stamp, words round a logo. Curved words stop being wavy. */
                         curve?: number;
                         /**
-                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos): put a new thing on a page. change, copy, remove: one thing, by its thingId. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.
+                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.
                          * @enum {string}
                          */
-                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_graphic" | "add_qr" | "add_photo" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page";
+                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_graphic" | "add_qr" | "add_photo" | "add_frame" | "add_grid" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page";
                         /**
                          * @description An effect on words: shadow, glow, outline, hollow (the letters’ outline alone), highlight (a band of color behind them), soft (a wide soft shadow below), solid (a shadow with a hard edge), block (letters with depth), trail (fainter copies behind), split (a copy in two opposite colors either side), neon (pale letters glowing in their own color), sticker (a thick edge all round and a little shadow) or shifted (the letters’ outline with their fill a step away); none takes it off.
                          * @enum {string}
@@ -39881,12 +39881,17 @@ export interface operations {
                         /** @description "brand" for the brand kit’s font, "heading" for its heading font, or a font’s name. Either of the kit’s follows it from then on. */
                         font?: string;
                         /**
-                         * @description A picture cut to an oval as big as its box (a circle when it’s square), or box.
+                         * @description The shape a picture is cut to: oval (a circle when it’s square), a drawn shape’s key (star, heart, hexagon…), or box for none. On an empty frame, the shape the frame is.
                          * @enum {string}
                          */
-                        frame?: "box" | "oval";
+                        frame?: "box" | "oval" | "triangle" | "right-triangle" | "diamond" | "pentagon" | "hexagon" | "octagon" | "star" | "burst" | "arrow" | "double-arrow" | "chevron" | "heart" | "speech-bubble" | "plus" | "parallelogram" | "trapezoid";
                         /** @description For add_graphic, or to swap a graphic: its key, or a word for what it shows. Seals and labels: seal-burst, seal-scallop, seal-dotted, rosette, price-tag, ticket, label-notched, shield, stamp, check-seal. Ribbons and banners: ribbon, ribbon-wavy, corner-sash, pennant, bunting, banner-hanging. Lines and dividers: wavy-line, zigzag-line, dotted-line, dashed-line, double-line, swoosh, scribble-underline, divider-diamond, divider-star, divider-dots, brush-stroke. Backdrops: blob, blob-bean, blob-wobbly, arch, half-circle, quarter-circle, sunburst, slanted-bars, dot-grid, rings, waves. Doodles: sparkles, arrow-curved, arrow-loop, ring-drawn, pop-lines, shine-lines, squiggle, crown, lightning, hearts, confetti, five-stars, cloud, sun, sprig, flower, snowflake. Borders and wreaths: corner-marks, border-double, border-stitched, laurel. A graphic sits behind or beside words: put a seal or a ribbon down first, then the words on top of it. */
                         graphic?: string;
+                        /**
+                         * @description For add_grid: which layout. two-across (two side by side, 2 frames), two-down (two, one above the other, 2 frames), three-across (three side by side, 3 frames), three-down (three in a column, 3 frames), four (four, 4 frames), big-left (one big, two beside it, 3 frames), big-right (two, and one big beside them, 3 frames), big-top (one big, two under it, 3 frames), big-bottom (two, and one big under them, 3 frames), big-top-three (one big, three under it, 4 frames), big-left-three (one big, three beside it, 4 frames), one-two (one beside two columns, 5 frames), six (six, 6 frames), nine (nine, 9 frames). It fills the page a little in from its edges; x, y, width and height say another place for the whole grid. radius rounds every frame’s corners. Its frames are one group.
+                         * @enum {string}
+                         */
+                        grid?: "two-across" | "two-down" | "three-across" | "three-down" | "four" | "big-left" | "big-right" | "big-top" | "big-bottom" | "big-top-three" | "big-left-three" | "one-two" | "six" | "nine";
                         /** @description Not for words: they’re as tall as they need. */
                         height?: number;
                         /** @description For add_icon, or to swap an icon: what it shows, in a word or two, like phone, check, star, house, wrench, calendar or heart. */
@@ -39901,7 +39906,7 @@ export interface operations {
                         /** @description For add_qr, or a QR code’s new link: the web address a phone opens when its camera reads the code. */
                         link?: string;
                         locked?: boolean;
-                        /** @description For a box, a circle or a graphic: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do. */
+                        /** @description For a box, a circle, a graphic or a frame: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do. */
                         lockRatio?: boolean;
                         /** @description Held so it can’t be turned in the editor. */
                         lockTurn?: boolean;
@@ -39928,7 +39933,7 @@ export interface operations {
                         outlineWidth?: number;
                         /** @description Which page, counted from 1. Left out, a new thing goes on page 1. */
                         page?: number;
-                        /** @description For add_photo: one photo from design_search_photos, exactly as it answered it. */
+                        /** @description For add_photo, or to put a free photo in a frame (add_frame, or change on a frame): one photo from design_search_photos, exactly as it answered it. */
                         photo?: {
                             alt?: string;
                             by: string;
@@ -39938,17 +39943,29 @@ export interface operations {
                             url: string;
                             width: number;
                         };
+                        /** @description For add_grid: free photos from design_search_photos to fill its frames with, after any pictureIds. */
+                        photos?: {
+                            alt?: string;
+                            by: string;
+                            byLink: string;
+                            height: number;
+                            id: string;
+                            url: string;
+                            width: number;
+                        }[];
                         /**
                          * Format: uuid
-                         * @description One of Your pictures, by its id from read_picture_list: for add_picture, or to swap a picture.
+                         * @description One of Your pictures, by its id from read_picture_list: for add_picture, to swap a picture, or to put in a frame (add_frame, or change on a frame, empty or filled).
                          */
                         pictureId?: string;
+                        /** @description For add_grid: Your pictures to fill its frames with, in reading order. Frames left over stay empty. */
+                        pictureIds?: string[];
                         /** @description Rounded corners, for a box or a picture. */
                         radius?: number;
                         /** @description Turned to this many degrees clockwise, about its middle, so it stays where it is unless x or y is given too. */
                         rotation?: number;
                         /**
-                         * @description For add_shape. Left out: rect. A drawn shape (star, arrow, heart…) is filled and outlined like a box.
+                         * @description For add_shape and add_frame. Left out: rect. A drawn shape (star, arrow, heart…) is filled and outlined like a box. A frame is any of them but line.
                          * @enum {string}
                          */
                         shape?: "rect" | "rounded" | "ellipse" | "line" | "triangle" | "right-triangle" | "diamond" | "pentagon" | "hexagon" | "octagon" | "star" | "burst" | "arrow" | "double-arrow" | "chevron" | "heart" | "speech-bubble" | "plus" | "parallelogram" | "trapezoid";
@@ -39961,6 +39978,8 @@ export interface operations {
                          * @enum {string}
                          */
                         style?: "heading" | "subheading" | "body";
+                        /** @description For change on a frame with a picture in it: true takes the picture out and leaves the empty frame where it is. */
+                        takeOut?: boolean;
                         /** @description The words: for add_words, or new words for a box of words. */
                         text?: string;
                         /** @description The thing to change, copy or remove: its id from design_get_design. */
@@ -40467,14 +40486,16 @@ export interface operations {
                                     y: number;
                                 };
                                 /** @enum {string} */
-                                frame?: "box" | "oval";
+                                frame?: "box" | "oval" | "triangle" | "right-triangle" | "diamond" | "pentagon" | "hexagon" | "octagon" | "star" | "burst" | "arrow" | "double-arrow" | "chevron" | "heart" | "speech-bubble" | "plus" | "parallelogram" | "trapezoid";
                                 group?: string;
                                 height: number;
                                 id: string;
+                                inFrame?: boolean;
                                 /** @enum {string} */
                                 kind: "image";
                                 /** @default false */
                                 locked?: boolean;
+                                lockRatio?: boolean;
                                 lockTurn?: boolean;
                                 lockX?: boolean;
                                 lockY?: boolean;
@@ -40515,6 +40536,7 @@ export interface operations {
                                 fill: string | null;
                                 /** @enum {string} */
                                 fillFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                forPicture?: boolean;
                                 group?: string;
                                 height: number;
                                 id: string;
@@ -40943,14 +40965,16 @@ export interface operations {
                                         y: number;
                                     };
                                     /** @enum {string} */
-                                    frame?: "box" | "oval";
+                                    frame?: "box" | "oval" | "triangle" | "right-triangle" | "diamond" | "pentagon" | "hexagon" | "octagon" | "star" | "burst" | "arrow" | "double-arrow" | "chevron" | "heart" | "speech-bubble" | "plus" | "parallelogram" | "trapezoid";
                                     group?: string;
                                     height: number;
                                     id: string;
+                                    inFrame?: boolean;
                                     /** @enum {string} */
                                     kind: "image";
                                     /** @default false */
                                     locked: boolean;
+                                    lockRatio?: boolean;
                                     lockTurn?: boolean;
                                     lockX?: boolean;
                                     lockY?: boolean;
@@ -40991,6 +41015,7 @@ export interface operations {
                                     fill: string | null;
                                     /** @enum {string} */
                                     fillFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    forPicture?: boolean;
                                     group?: string;
                                     height: number;
                                     id: string;
@@ -88748,14 +88773,16 @@ export interface operations {
                                         y: number;
                                     };
                                     /** @enum {string} */
-                                    frame?: "box" | "oval";
+                                    frame?: "box" | "oval" | "triangle" | "right-triangle" | "diamond" | "pentagon" | "hexagon" | "octagon" | "star" | "burst" | "arrow" | "double-arrow" | "chevron" | "heart" | "speech-bubble" | "plus" | "parallelogram" | "trapezoid";
                                     group?: string;
                                     height: number;
                                     id: string;
+                                    inFrame?: boolean;
                                     /** @enum {string} */
                                     kind: "image";
                                     /** @default false */
                                     locked: boolean;
+                                    lockRatio?: boolean;
                                     lockTurn?: boolean;
                                     lockX?: boolean;
                                     lockY?: boolean;
@@ -88796,6 +88823,7 @@ export interface operations {
                                     fill: string | null;
                                     /** @enum {string} */
                                     fillFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    forPicture?: boolean;
                                     group?: string;
                                     height: number;
                                     id: string;
@@ -88913,6 +88941,8 @@ export interface operations {
                             v: 1;
                         };
                         editedBy: string | null;
+                        /** @enum {boolean} */
+                        frames: true;
                         /** @enum {boolean} */
                         graphics: true;
                         /** @enum {string} */
@@ -89277,14 +89307,16 @@ export interface operations {
                                             y: number;
                                         };
                                         /** @enum {string} */
-                                        frame?: "box" | "oval";
+                                        frame?: "box" | "oval" | "triangle" | "right-triangle" | "diamond" | "pentagon" | "hexagon" | "octagon" | "star" | "burst" | "arrow" | "double-arrow" | "chevron" | "heart" | "speech-bubble" | "plus" | "parallelogram" | "trapezoid";
                                         group?: string;
                                         height: number;
                                         id: string;
+                                        inFrame?: boolean;
                                         /** @enum {string} */
                                         kind: "image";
                                         /** @default false */
                                         locked: boolean;
+                                        lockRatio?: boolean;
                                         lockTurn?: boolean;
                                         lockX?: boolean;
                                         lockY?: boolean;
@@ -89325,6 +89357,7 @@ export interface operations {
                                         fill: string | null;
                                         /** @enum {string} */
                                         fillFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                        forPicture?: boolean;
                                         group?: string;
                                         height: number;
                                         id: string;
@@ -89557,14 +89590,16 @@ export interface operations {
                                         y: number;
                                     };
                                     /** @enum {string} */
-                                    frame?: "box" | "oval";
+                                    frame?: "box" | "oval" | "triangle" | "right-triangle" | "diamond" | "pentagon" | "hexagon" | "octagon" | "star" | "burst" | "arrow" | "double-arrow" | "chevron" | "heart" | "speech-bubble" | "plus" | "parallelogram" | "trapezoid";
                                     group?: string;
                                     height: number;
                                     id: string;
+                                    inFrame?: boolean;
                                     /** @enum {string} */
                                     kind: "image";
                                     /** @default false */
                                     locked: boolean;
+                                    lockRatio?: boolean;
                                     lockTurn?: boolean;
                                     lockX?: boolean;
                                     lockY?: boolean;
@@ -89605,6 +89640,7 @@ export interface operations {
                                     fill: string | null;
                                     /** @enum {string} */
                                     fillFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    forPicture?: boolean;
                                     group?: string;
                                     height: number;
                                     id: string;
