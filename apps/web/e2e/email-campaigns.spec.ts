@@ -107,8 +107,9 @@ test('Email campaign: one email, edit it, approve; the unsubscribe page', async 
     'Fall tune-up: $89 this month',
   );
 
-  page.once('dialog', (d) => void d.accept());
   await page.getByTestId('campaign-approve').click();
+  // The app's own Are you sure? box (components/ui/ask-first.tsx).
+  await page.getByTestId('ask-first-yes').click();
   await expect(view).not.toHaveAttribute('data-status', 'review');
 
   // The email's own unsubscribe link: opening it asks; pressing the button does it.

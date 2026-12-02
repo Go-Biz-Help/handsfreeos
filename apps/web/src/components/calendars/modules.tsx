@@ -30,6 +30,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { SetRow } from '@/components/settings/set-row';
 import { useWorkspaceShell } from '@/components/shell/workspace-shell';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -1528,7 +1529,7 @@ function WaitingForTimes({
 
   async function remove(e: WaitlistEntry) {
     const first = firstName(e.fullName);
-    if (!confirm(`Take ${first} off the waitlist?`)) return;
+    if (!(await askFirstText(`Take ${first} off the waitlist?`))) return;
     setRemoving(e.id);
     try {
       unwrap(

@@ -16,3 +16,4 @@ export * from './call-rings';
 export * from './notes';
 export * from './contact';
 export * from './compose';
+export * from './drafts';

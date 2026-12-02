@@ -10,6 +10,7 @@ import { Field, Label } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { Textarea } from '@/components/ui/textarea';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { fieldErrors } from '@/lib/api/field-errors';
 import type { KnowledgeItemDetail, KnowledgeItemKind } from '@/lib/api/types';
@@ -189,6 +190,7 @@ export function ItemEditor({
 
   return (
     <div className="flex max-w-[760px] flex-col gap-3.5" data-testid="item-editor">
+      <LeaveGuard dirty={dirty} />
       <Link
         href={`${base}/items`}
         className="inline-flex items-center gap-1.5 self-start text-[13px] font-medium text-text-2 hover:text-text"

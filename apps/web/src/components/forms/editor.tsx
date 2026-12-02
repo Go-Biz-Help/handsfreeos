@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Segmented } from '@/components/ui/segmented';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { FormCatalogsOut, FormGet, FormResultsOut } from '@/lib/api/types';
 import { cueErrorMessage, questionsWanting, writeCues } from '@/lib/forms/poll-cues';
@@ -127,6 +128,7 @@ export function FormEditor({
 
   return (
     <div className="space-y-4">
+      <LeaveGuard dirty={editor.dirty} />
       <div className="flex flex-wrap items-center gap-3">
         <Segmented
           value={tab}

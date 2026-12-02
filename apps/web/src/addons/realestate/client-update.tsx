@@ -13,6 +13,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { Callout } from '@/components/crm/chips';
 import { PageHeader } from '@/components/shell/page-header';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
@@ -107,8 +108,8 @@ export function ClientUpdate({
               <Button
                 variant="ghost"
                 loading={busy === 'discard'}
-                onClick={() =>
-                  confirm('Throw this update away? It isn’t sent.') &&
+                onClick={async () =>
+                  (await askFirstText('Throw this update away? It isn’t sent.')) &&
                   void act(
                     'discard',
                     async () => {

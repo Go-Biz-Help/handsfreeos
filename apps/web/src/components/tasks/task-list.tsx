@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { askFirst } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,7 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useBusinessZone } from '@/components/shell/workspace-shell';
-import { dueLabel, TASK_WORDS, taskRelatedLine } from '@hfos/core';
+import { dueLabel, TASK_WORDS, taskRelatedLine, UNDO_WORDS } from '@hfos/core';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { Task } from '@/lib/api/types';
 import { cn } from '@/lib/utils';
@@ -35,6 +36,7 @@ export function TaskList({
   showRelated,
   emptyTitle = TASK_WORDS.emptyTitle,
   emptyHint = TASK_WORDS.emptyBody,
+  pick,
 }: {
   workspaceId: string;
   tasks: Task[];
@@ -46,6 +48,11 @@ export function TaskList({
   showRelated?: boolean;
   emptyTitle?: string;
   emptyHint?: string;
+  /** Select on the Tasks page: a box on each row, Shift-click ticking a run across the page's lists. */
+  pick?: {
+    readonly ticked: ReadonlySet<string>;
+    readonly onTick: (id: string, on: boolean, shift: boolean) => void;
+  };
 }) {
   const router = useRouter();
   // Due words on the business's clock, as the task was set and as "today" and "overdue" are worked out.
@@ -69,7 +76,10 @@ export function TaskList({
             body: { workspaceId, taskId: t.id },
           }),
         );
-        toast.success(TASK_WORDS.completed);
+        // Undo, as Home's Today card offers (1 Dec 2026): a tick in the wrong row is one click to take back.
+        toast.success(TASK_WORDS.completed, {
+          action: { label: UNDO_WORDS.undo, onClick: () => void reopen(t) },
+        });
       }
       router.refresh();
     } catch (e) {
@@ -78,8 +88,29 @@ export function TaskList({
       setBusyId(null);
     }
   }
+  async function reopen(t: Task) {
+    try {
+      unwrap(
+        await apiBrowser().POST('/v1/commands/task.reopen', {
+          body: { workspaceId, taskId: t.id },
+        }),
+      );
+      toast.success(UNDO_WORDS.reopened);
+      router.refresh();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  }
   async function remove(t: Task) {
-    if (!confirm(`Delete the task "${t.title}"?`)) return;
+    if (
+      !(await askFirst({
+        title: TASK_WORDS.deleteAsk(t.title),
+        body: TASK_WORDS.deleteAskBody,
+        yes: TASK_WORDS.deleteYes,
+        danger: true,
+      }))
+    )
+      return;
     try {
       unwrap(
         await apiBrowser().POST('/v1/commands/task.delete', {
@@ -124,6 +155,22 @@ export function TaskList({
                 className="flex items-start gap-3.5 py-3"
                 data-testid={`task-row-${t.id}`}
               >
+                {pick ? (
+                  <input
+                    type="checkbox"
+                    checked={pick.ticked.has(t.id)}
+                    onChange={(e) =>
+                      pick.onTick(
+                        t.id,
+                        e.target.checked,
+                        (e.nativeEvent as MouseEvent).shiftKey === true,
+                      )
+                    }
+                    aria-label={`Select ${t.title}`}
+                    className="mt-[3px] h-[18px] w-[18px] flex-none cursor-pointer accent-accent"
+                    data-testid={`task-pick-${t.id}`}
+                  />
+                ) : null}
                 <button
                   type="button"
                   aria-label={t.doneAt ? TASK_WORDS.reopen : TASK_WORDS.complete}

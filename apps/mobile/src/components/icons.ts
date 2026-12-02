@@ -131,6 +131,7 @@ export { default as PartyPopper } from 'lucide-react-native/icons/party-popper';
 export { default as Pause } from 'lucide-react-native/icons/pause';
 export { default as PenLine } from 'lucide-react-native/icons/pen-line';
 export { default as Pencil } from 'lucide-react-native/icons/pencil';
+export { default as PencilLine } from 'lucide-react-native/icons/pencil-line';
 export { default as Percent } from 'lucide-react-native/icons/percent';
 export { default as Phone } from 'lucide-react-native/icons/phone';
 export { default as PhoneCall } from 'lucide-react-native/icons/phone-call';

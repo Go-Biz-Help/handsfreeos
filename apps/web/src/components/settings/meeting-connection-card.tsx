@@ -4,6 +4,7 @@ import { meetingSettingsWords } from '@hfos/core';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -95,9 +96,9 @@ export function MeetingConnectionCard({
   const disconnect = (c: MeetingConnection) =>
     void run('disconnect', async () => {
       if (
-        !confirm(
+        !(await askFirstText(
           `Disconnect Zoom (${c.accountEmail ?? 'this account'})? Meetings already made stay in Zoom.`,
-        )
+        ))
       ) {
         setBusy(null);
         return;

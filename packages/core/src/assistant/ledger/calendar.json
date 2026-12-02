@@ -1,7 +1,7 @@
 {
   "area": "calendar",
   "title": "Calendar, appointments, My calendar and booking links",
-  "checkedOn": "2026-11-27",
+  "checkedOn": "2026-12-01",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/calendar.tsx": "bf2926675f7a",
     "apps/mobile/src/app/app/w/[workspaceId]/calendar/[appointmentId].tsx": "99f851115c11",
@@ -44,7 +44,7 @@
     "apps/web/src/components/calendar/add-attendee-dialog.tsx": "502e321ab7da",
     "apps/web/src/components/calendar/agenda.tsx": "5a875937bc8b",
     "apps/web/src/components/calendar/appointment-dialog.tsx": "203927cbd1b4",
-    "apps/web/src/components/calendar/appointment-sheet.tsx": "1651500dbcbd",
+    "apps/web/src/components/calendar/appointment-sheet.tsx": "58e1425a1597",
     "apps/web/src/components/calendar/appt.ts": "762bf72583c0",
     "apps/web/src/components/calendar/calendar-page.tsx": "a78d17e5678e",
     "apps/web/src/components/calendar/call-review.tsx": "f69afb7ea4c8",
@@ -66,11 +66,11 @@
     "apps/web/src/components/calendar/zone-field.tsx": "bb70cbad3575",
     "apps/web/src/components/calendars/weekly-hours.tsx": "86cab98e3be1",
     "apps/web/src/components/my-calendar-setup/my-calendar-setup-flow.tsx": "f5cdfcb4a43c",
-    "apps/web/src/components/settings/calendar-connection-card.tsx": "fb70eee130ed",
-    "apps/web/src/components/settings/day-start.tsx": "6eece1cc5610",
-    "apps/web/src/components/settings/meeting-connection-card.tsx": "c35907e2fc0b",
+    "apps/web/src/components/settings/calendar-connection-card.tsx": "1aa903b6dffb",
+    "apps/web/src/components/settings/day-start.tsx": "eeed77398b45",
+    "apps/web/src/components/settings/meeting-connection-card.tsx": "64ae4f10b65b",
     "apps/web/src/components/settings/my-calendar-overview.tsx": "4346bb9225b4",
-    "apps/web/src/components/settings/my-calendar.tsx": "b3a3033240a1",
+    "apps/web/src/components/settings/my-calendar.tsx": "dc20643219ab",
     "apps/web/src/components/settings/zoom-coach-card.tsx": "53c1cd48f3f4",
     "apps/web/src/components/video-call/call-chat-log.tsx": "f5b02e51b3c9"
   },

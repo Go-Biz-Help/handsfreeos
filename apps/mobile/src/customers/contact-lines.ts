@@ -22,6 +22,8 @@ export interface ContactLine {
   readonly key: string;
   readonly text: string;
   readonly onPress?: () => void;
+  /** What a long press copies, when it isn't the whole line (the number, without its label). */
+  readonly copy?: string;
 }
 
 export interface DetailLine {
@@ -35,6 +37,7 @@ export function otherPhoneLines(r: Pick<Reachable, 'otherPhones'>): ContactLine[
   return r.otherPhones.map((p) => ({
     key: `phone-${p.phoneE164}`,
     text: `${p.phone} · ${contactLabelWords(p.label, 'phone')}`,
+    copy: p.phone,
     onPress: () => {
       const href = telHref(p.phoneE164);
       if (href) void Linking.openURL(href);

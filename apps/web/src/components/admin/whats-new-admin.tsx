@@ -13,6 +13,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { dayWords, KindPill, PlainText } from '@/components/ideas/idea-bits';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
@@ -131,9 +132,10 @@ export function WhatsNewAdmin({
     }
   };
 
-  const publish = (e: WhatsNewEntry) => {
+  const publish = async (e: WhatsNewEntry) => {
     const linked = e.ideas.filter((i) => i.status !== 'done').length;
-    if (!window.confirm(WHATS_NEW_TEAM_WORDS.publishQuestion(e.title, linked, markDone))) return;
+    if (!(await askFirstText(WHATS_NEW_TEAM_WORDS.publishQuestion(e.title, linked, markDone))))
+      return;
     void run(
       `publish-${e.id}`,
       () => command('/v1/commands/whats_new.publish', { id: e.id, markIdeasDone: markDone }),
@@ -358,7 +360,7 @@ export function WhatsNewAdmin({
                     <Button
                       size="sm"
                       loading={busy === `publish-${e.id}`}
-                      onClick={() => publish(e)}
+                      onClick={() => void publish(e)}
                       data-testid="wn-publish"
                     >
                       {WHATS_NEW_TEAM_WORDS.publish}
@@ -367,8 +369,8 @@ export function WhatsNewAdmin({
                       size="sm"
                       variant="ghost"
                       loading={busy === `delete-${e.id}`}
-                      onClick={() => {
-                        if (window.confirm(WHATS_NEW_TEAM_WORDS.deleteQuestion(e.title)))
+                      onClick={async () => {
+                        if (await askFirstText(WHATS_NEW_TEAM_WORDS.deleteQuestion(e.title)))
                           void run(
                             `delete-${e.id}`,
                             () => command('/v1/commands/whats_new.delete', { id: e.id }),

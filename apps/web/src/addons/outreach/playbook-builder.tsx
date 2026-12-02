@@ -143,6 +143,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { Stepper } from '@/components/ui/stepper';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { apiBrowser, ApiError, errorMessage, unwrap } from '@/lib/api/client';
 import { workerPost } from '@/lib/api/worker';
 import { usePublicOrigin } from '@/lib/use-origin';
@@ -656,8 +657,8 @@ export function PlaybookBuilder({
     top.current?.scrollIntoView({ block: 'start' });
   }, [at]);
 
-  // Closing the tab with changes not saved asks first: a saved playbook's changes not saved yet. A new one's are kept in
-  // the browser (`LocalDraft`), so closing it loses nothing.
+  // Leaving with changes not saved asks first (`<LeaveGuard>`, below): a saved playbook's changes not saved yet. A new
+  // one's are kept in the browser (`LocalDraft`), so closing it loses nothing.
   const dirty = useMemo(
     () =>
       !saved &&
@@ -666,16 +667,6 @@ export function PlaybookBuilder({
         Object.values(typing).some((t) => t?.trim())),
     [draft, playbook, saved, start, typing],
   );
-  useEffect(() => {
-    if (!dirty) return;
-    const stay = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      // Older browsers need a return value to show the "leave site?" prompt.
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', stay);
-    return () => window.removeEventListener('beforeunload', stay);
-  }, [dirty]);
 
   const issues = useMemo<Issue[]>(() => {
     const kept = withTyping(draft, typing);
@@ -1716,6 +1707,7 @@ export function PlaybookBuilder({
 
   return (
     <div ref={top} className="scroll-mt-6" data-testid="playbook-builder">
+      <LeaveGuard dirty={dirty} />
       <Link
         href={home}
         className="mb-3 inline-flex items-center gap-1.5 text-[13px] text-accent-text hover:underline"

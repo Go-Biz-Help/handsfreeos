@@ -32,6 +32,7 @@ import { Timeline } from '@/components/timeline/timeline';
 import { AddonSlot } from '@/components/addons/slot';
 import { useBusinessZone } from '@/components/shell/workspace-shell';
 import { DeleteDialog } from '@/components/bin/delete-dialog';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { PersonFunnelLine } from '@/components/funnels/person-funnel';
 import { Card } from '@/components/ui/card';
@@ -256,9 +257,9 @@ export function LeadDetail({
   async function archive(restore: boolean) {
     if (
       !restore &&
-      !confirm(
+      !(await askFirstText(
         `Archive ${lead.title}? It leaves the pipeline but keeps its history. Recorded in the audit log.`,
-      )
+      ))
     )
       return;
     try {

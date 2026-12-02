@@ -1,6 +1,7 @@
 'use client';
 import {
   BIN_WORDS,
+  BULK_WORDS,
   invoiceDueLabel,
   invoicesEmpty,
   money,
@@ -24,6 +25,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { apiBrowser, unwrap } from '@/lib/api/client';
 import type { InvoiceListOut, InvoiceSummary } from '@/lib/api/types';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
+import { useTicks } from '@/lib/ticks';
 import { cn } from '@/lib/utils';
 import { CustomerCell, ListNote, listState, RowLink, ShowMore, Td, Th, useMore } from './list-bits';
 import type { MoneyFilters } from './list-options';
@@ -68,7 +70,7 @@ export function InvoicesList({
   accountNames?: Readonly<Record<string, string>> | null;
 }) {
   const router = useRouter();
-  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
+  const [deleting, setDeleting] = useState<{ ids: string[]; names: string[] } | null>(null);
   useLiveRefresh(['invoice', 'payment', 'refund']);
   const key = JSON.stringify({
     filters,
@@ -77,6 +79,10 @@ export function InvoicesList({
   });
   const more = useMore<InvoiceSummary>(key, initial.nextCursor);
   const items = [...initial.invoices, ...more.items];
+  // Ticked to delete several at once (Shift-click ticks a run); only those still shown count.
+  const ticks = useTicks(items.map((inv) => inv.id));
+  const picked = items.filter((inv) => ticks.ticked.has(inv.id));
+  const nameOf = (inv: InvoiceSummary) => inv.number ?? inv.title ?? 'This draft';
   const href = (inv: InvoiceSummary) => `/app/w/${workspaceId}/money/invoices/${inv.id}`;
   const paidInto = (inv: InvoiceSummary) =>
     inv.payOutside
@@ -109,10 +115,44 @@ export function InvoicesList({
 
   return (
     <>
+      {picked.length > 0 ? (
+        <div
+          className="mb-2 hidden items-center gap-2 rounded-card border border-border bg-card px-3.5 py-2 text-[13px] shadow-1 md:flex"
+          data-testid="invoices-picked"
+        >
+          <span className="font-medium">{BULK_WORDS.selected(picked.length)}</span>
+          <span className="flex-1" />
+          <Button
+            variant="secondary"
+            size="sm"
+            className="text-danger-text hover:text-danger-text"
+            onClick={() => setDeleting({ ids: picked.map((i) => i.id), names: picked.map(nameOf) })}
+            data-testid="invoices-delete-picked"
+          >
+            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+            {BIN_WORDS.menu}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={ticks.clear}>
+            {BULK_WORDS.done}
+          </Button>
+        </div>
+      ) : null}
       <Card className="overflow-hidden">
         <table className="hidden w-full text-[13px] md:table" data-testid="invoices-table">
           <thead>
             <tr>
+              {canDelete ? (
+                <Th className="w-10 pr-0">
+                  <input
+                    type="checkbox"
+                    checked={ticks.all}
+                    onChange={(e) => ticks.setAll(e.target.checked)}
+                    aria-label={BULK_WORDS.selectAll}
+                    className="h-4 w-4 cursor-pointer accent-accent"
+                    data-testid="invoices-select-all"
+                  />
+                </Th>
+              ) : null}
               <Th>Invoice</Th>
               <Th>Customer</Th>
               <Th>What</Th>
@@ -137,8 +177,24 @@ export function InvoicesList({
                 onClick={() => router.push(href(inv))}
                 onKeyDown={(e) => e.key === 'Enter' && router.push(href(inv))}
                 data-testid={`invoice-row-${inv.number ?? inv.id}`}
+                // J and K move through the invoices, ↵ opens one (keyboard-shortcuts.tsx).
+                data-nav-row
                 className="cursor-pointer hover:bg-card-2 focus-visible:bg-card-2 focus-visible:outline-none"
               >
+                {canDelete ? (
+                  <Td className="w-10 py-0 pr-0">
+                    <span onClick={stay} onKeyDown={stay} className="flex items-center">
+                      <input
+                        type="checkbox"
+                        checked={ticks.ticked.has(inv.id)}
+                        onChange={ticks.onTick(inv.id)}
+                        aria-label={`Select ${nameOf(inv)}`}
+                        className="h-4 w-4 cursor-pointer accent-accent"
+                        data-testid={`invoice-select-${inv.id}`}
+                      />
+                    </span>
+                  </Td>
+                ) : null}
                 <Td className="whitespace-nowrap font-mono text-[12.5px]">{inv.number ?? '—'}</Td>
                 <Td>
                   <CustomerCell person={inv.person} />
@@ -190,12 +246,7 @@ export function InvoicesList({
                         <DropdownMenuContent>
                           <DropdownMenuItem
                             danger
-                            onSelect={() =>
-                              setDeleting({
-                                id: inv.id,
-                                name: inv.number ?? inv.title ?? 'This draft',
-                              })
-                            }
+                            onSelect={() => setDeleting({ ids: [inv.id], names: [nameOf(inv)] })}
                             data-testid="invoice-row-delete"
                           >
                             <Trash2 className="h-4 w-4" strokeWidth={1.5} />
@@ -268,11 +319,14 @@ export function InvoicesList({
         <DeleteDialog
           workspaceId={workspaceId}
           kind="invoice"
-          ids={deleting ? [deleting.id] : []}
-          names={deleting ? [deleting.name] : []}
+          ids={deleting?.ids ?? []}
+          names={deleting?.names ?? []}
           open={deleting !== null}
           onOpenChange={(next) => !next && setDeleting(null)}
-          onDeleted={() => router.refresh()}
+          onDeleted={() => {
+            ticks.clear();
+            router.refresh();
+          }}
         />
       ) : null}
     </>

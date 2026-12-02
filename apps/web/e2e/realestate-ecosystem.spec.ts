@@ -46,6 +46,8 @@ test('connections, the MLS, e-sign, showings and vendors', async ({ page, browse
     api<T>(token, 'queries', name, { workspaceId, ...input });
   const base = `/app/w/${workspaceId}/a/realestate`;
   page.on('dialog', (d) => void d.accept());
+  // The app's own Are you sure? box (components/ui/ask-first.tsx): yes to each, as the browser's box got above.
+  await page.addLocatorHandler(page.getByTestId('ask-first-yes'), (yes) => yes.click());
 
   // 1. Connections. HandsFreeOS staff turn on its own Repliers account here (the owner is staff, from handing the
   // add-on over).

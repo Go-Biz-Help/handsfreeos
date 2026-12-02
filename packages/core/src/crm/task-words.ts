@@ -137,6 +137,10 @@ export const TASK_WORDS = {
   unassigned: 'Unassigned',
   completed: 'Task completed.',
   deleted: 'Task deleted.',
+  /** Before deleting one (the app's own box, 1 Dec 2026, in place of the browser's). */
+  deleteAsk: (title: string) => `Delete the task “${title}”?`,
+  deleteAskBody: 'It’s gone for good: tasks don’t wait in the Deleted bin.',
+  deleteYes: 'Delete task',
   emptyTitle: 'No tasks',
   emptyBody: 'Nothing to do here yet.',
   nothingOnYourList: 'Nothing on your list',
