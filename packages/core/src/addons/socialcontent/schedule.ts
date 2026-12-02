@@ -24,6 +24,7 @@ import {
 import {
   CALENDAR,
   POSTING_NETWORKS,
+  postsAWeek,
   WEEKDAYS_FOR,
   type ContentState,
   type NetworkPlan,
@@ -470,6 +471,186 @@ export function movesFor(input: {
     }
   }
   return out;
+}
+
+/**
+ * Update the calendar (the owner, 2 Dec: "there should be a prompt that asks do i want to update the calendar
+ * immediately and if i say yes it should just reshuffle some of the existing posts into the future. if it were the
+ * other way around it would condense them"): what one network's waiting posts come to when laid out again on its plan.
+ */
+export interface ReshuffleNetwork {
+  readonly network: PostingNetwork;
+  /** Posts waiting to go up that the AI placed: the ones it lays out again. */
+  readonly waiting: number;
+  /** How many of them go to another day, and how many of those to a later one (more than the plan has room for). */
+  readonly moving: number;
+  readonly later: number;
+  /** The last day a waiting post goes now, and after; YYYY-MM-DD, null with none. */
+  readonly lastNow: string | null;
+  readonly lastAfter: string | null;
+  /** Posts a week in the plan. */
+  readonly perWeek: number;
+}
+
+export interface Reshuffle {
+  /** Each post that changes time: its network, the time it has and the time it gets. */
+  readonly moves: readonly { id: string; network: PostingNetwork; from: number; to: number }[];
+  /** The networks with waiting posts, in POSTING_NETWORKS's order. */
+  readonly networks: readonly ReshuffleNetwork[];
+}
+
+/**
+ * Whether a change to a network's plan changes which days its posts go (posts a week, AI picks or I pick, or I pick's
+ * times), so the screens ask whether to update the calendar now. The hours alone are `movesFor`'s, on their own.
+ */
+export const changesPostDays = (change: Partial<NetworkPlan>): boolean =>
+  change.perWeek !== undefined || change.mode !== undefined || change.week !== undefined;
+
+/** It lays posts out at most this many weeks ahead; any left after stay where they are. */
+export const RESHUFFLE_WEEKS_MOST = 520;
+
+const clockOfMinutes = (m: number) =>
+  `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/**
+ * The plan's places on one week's days, around the posts that hold theirs (as `openSlots` counts them): AI picks' each
+ * week's posts a week spread over its days, each post already in the week taking the nearest spread day's place; I
+ * pick's times on each day, less the nearest one for each post already that day. Minutes past midnight for I pick;
+ * how many for AI picks.
+ */
+function weekPlaces(
+  p: NetworkPlan,
+  dates: readonly string[],
+  held: readonly Busy[],
+): { count: number; minutes: number[] }[] {
+  if (p.mode === 'mine')
+    return dates.map((date) => {
+      const left = [...(p.week[weekdayOf(date)] ?? [])].map(parseClock);
+      for (const b of held.filter((x) => x.date === date)) {
+        if (!left.length) break;
+        let at = 0;
+        left.forEach((m, i) => {
+          if (Math.abs(m - b.minutes) < Math.abs(left[at]! - b.minutes)) at = i;
+        });
+        left.splice(at, 1);
+      }
+      return { count: left.length, minutes: left.sort((a, b) => a - b) };
+    });
+  const spread = perWeekday(p.perWeek);
+  const left = dates.map((date) => spread[weekdayOf(date)]!);
+  for (const b of held
+    .filter((x) => x.date >= dates[0]! && x.date <= dates[6]!)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.minutes - b.minutes)) {
+    const i = dates.indexOf(b.date);
+    let at = -1;
+    for (let j = 0; j < 7; j++)
+      if (left[j]! > 0 && (at < 0 || Math.abs(j - i) < Math.abs(at - i))) at = j;
+    if (at >= 0) left[at]!--;
+  }
+  return left.map((count) => ({ count, minutes: [] }));
+}
+
+/**
+ * Update the calendar: each network's waiting posts the AI placed, laid out again on its plan in the order they
+ * were in, from today on. Fewer a week spreads them further out; more a week packs them closer, and the open days
+ * after them fill as usual. Nothing is deleted, and OK'd posts keep their OK. A post a person set the time of, one going
+ * up within half an hour, and what went up or didn't hold their places and count toward their week (decision 27);
+ * skipped and hidden ones don't count. Each day's hours are the AI's for that day (`timesFor`), as `movesFor` would
+ * put them, so the two agree; I pick's are the person's times. A network with no posts a week keeps its posts where
+ * they are.
+ */
+export function reshuffleFor(input: {
+  readonly plan: Readonly<Record<PostingNetwork, NetworkPlan>>;
+  readonly times: LearnedTimes;
+  readonly posts: readonly MovablePost[];
+  readonly timeZone: string;
+  readonly now: number;
+  /** Only these networks; all when left out. */
+  readonly networks?: readonly PostingNetwork[];
+}): Reshuffle {
+  const { plan, times, timeZone, now } = input;
+  const soon = now + SCHEDULE.moveLeadMs;
+  const today = localDateOf(now, timeZone);
+  const moves: { id: string; network: PostingNetwork; from: number; to: number }[] = [];
+  const networks: ReshuffleNetwork[] = [];
+  for (const network of POSTING_NETWORKS) {
+    if (input.networks && !input.networks.includes(network)) continue;
+    const p = plan[network];
+    const on = input.posts.filter(
+      (x) => x.network === network && x.postAt !== null && x.state !== 'skipped',
+    );
+    const movable = (x: MovablePost) =>
+      x.placedBy === 'ai' &&
+      (x.state === 'draft' || x.state === 'ready') &&
+      instant(x.postAt!) > soon;
+    const waiting = on
+      .filter(movable)
+      .map((x) => ({ id: x.id, from: instant(x.postAt!) }))
+      .sort((a, b) => a.from - b.from || a.id.localeCompare(b.id));
+    if (!waiting.length) continue;
+    const held = busyOf(
+      on.filter((x) => !movable(x)),
+      timeZone,
+    );
+    const perWeek = postsAWeek(p);
+    const to = new Map<string, number>();
+    let k = 0;
+    for (
+      let week = mondayOf(today), w = 0;
+      perWeek > 0 && k < waiting.length && w < RESHUFFLE_WEEKS_MOST;
+      week = addDays(week, 7), w++
+    ) {
+      const dates = Array.from({ length: 7 }, (_, i) => addDays(week, i));
+      const places = weekPlaces(p, dates, held);
+      dates.forEach((date, i) => {
+        const room = places[i]!.count;
+        if (date < today || room <= 0 || k >= waiting.length) return;
+        const want = Math.min(room, waiting.length - k);
+        let ats: number[];
+        if (p.mode === 'mine') {
+          ats = places[i]!.minutes.map((m) => localInstant(date, clockOfMinutes(m), timeZone));
+        } else {
+          const taken = held.filter((b) => b.date === date).map((b) => Math.floor(b.minutes / 60));
+          // Today only has the hours still more than half an hour off.
+          ats = timesFor(network, date, p, times[network], date === today ? room : want, taken).map(
+            (t) => localInstant(date, t.time, timeZone),
+          );
+        }
+        for (const at of ats
+          .filter((a) => a > soon)
+          .sort((a, b) => a - b)
+          .slice(0, want))
+          to.set(waiting[k++]!.id, at);
+      });
+    }
+    let moving = 0;
+    let later = 0;
+    let lastNow: number | null = null;
+    let lastAfter: number | null = null;
+    for (const x of waiting) {
+      const after = to.get(x.id) ?? x.from;
+      lastNow = Math.max(lastNow ?? x.from, x.from);
+      lastAfter = Math.max(lastAfter ?? after, after);
+      if (after === x.from) continue;
+      moves.push({ id: x.id, network, from: x.from, to: after });
+      const was = localDateOf(x.from, timeZone);
+      const day = localDateOf(after, timeZone);
+      if (day !== was) {
+        moving++;
+        if (day > was) later++;
+      }
+    }
+    networks.push({
+      network,
+      waiting: waiting.length,
+      moving,
+      later,
+      lastNow: lastNow === null ? null : localDateOf(lastNow, timeZone),
+      lastAfter: lastAfter === null ? null : localDateOf(lastAfter, timeZone),
+      perWeek,
+    });
+  }
+  return { moves, networks };
 }
 
 /** What AI picks learned on a network, in a few facts the pages show: its best hours between the plan's, and from what. */

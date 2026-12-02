@@ -4,7 +4,13 @@
  * in 5 times, and moving its posts that haven't gone up. No database.
  */
 import { describe, expect, it } from 'vitest';
-import { localDateOf, localInstant, zonedParts } from '../../src/calendar/engine/zoned';
+import {
+  addDays,
+  localDateOf,
+  localInstant,
+  weekdayOf,
+  zonedParts,
+} from '../../src/calendar/engine/zoned';
 import { planOf, type PostedTo } from '../../src/addons/socialcontent/calendar';
 import {
   learnedShown,
@@ -14,6 +20,7 @@ import {
   ownSamples,
   perWeekday,
   rankedHours,
+  reshuffleFor,
   SCHEDULE,
   timesFor,
   type MovablePost,
@@ -340,5 +347,171 @@ describe('moving the AI’s posts to better hours (decision 27)', () => {
       posts: [post('new', slot!.at)],
     });
     expect(moves).toEqual([]);
+  });
+});
+
+describe('updating the calendar to fit the plan (the owner, 2 Dec)', () => {
+  const post = (
+    id: string,
+    postAt: number,
+    extra: Partial<MovablePost> = {},
+    network: MovablePost['network'] = 'instagram',
+  ): MovablePost => ({ id, network, postAt, state: 'draft', placedBy: 'ai', ...extra });
+  /** Two a day on Instagram from this Tuesday evening for two weeks, after 3 that went up this week. */
+  const twoADay = (): MovablePost[] => [
+    post('up-1', at('2026-11-09', 12), { state: 'posted' }),
+    post('up-2', at('2026-11-09', 19), { state: 'posted' }),
+    post('up-3', at('2026-11-10', 9), { state: 'posted' }),
+    post('okd', at('2026-11-10', 19), { state: 'ready' }),
+    ...Array.from({ length: 14 }, (_, d) => addDays('2026-11-11', d)).flatMap((date) => [
+      post(`${date}-a`, at(date, 12)),
+      post(`${date}-b`, at(date, 19)),
+    ]),
+  ];
+  const dayOf = (t: number) => localDateOf(t, TZ);
+
+  it('spreads the waiting posts out to 3 a week, in their order, deleting none (14 a week down to 3)', () => {
+    const posts = twoADay();
+    const out = reshuffleFor({
+      plan: only('instagram', { mode: 'ai', perWeek: 3 }),
+      times: {},
+      posts,
+      timeZone: TZ,
+      now: NOW,
+    });
+    const waiting = posts.filter((p) => p.state === 'draft' || p.state === 'ready');
+    const to = new Map(out.moves.map((m) => [m.id, m.to]));
+    const after = waiting.map((p) => to.get(p.id) ?? (p.postAt as number));
+    // This week had 3 already, so the first waiting post goes next Monday; then Monday, Wednesday and Friday.
+    expect(dayOf(after[0]!)).toBe('2026-11-16');
+    expect(after.every((t) => [1, 3, 5].includes(weekdayOf(dayOf(t))))).toBe(true);
+    expect(new Set(after.map(dayOf)).size).toBe(waiting.length);
+    expect([...after].sort((a, b) => a - b)).toEqual(after);
+    expect(out.networks).toEqual([
+      {
+        network: 'instagram',
+        waiting: 29,
+        moving: 29,
+        later: 29,
+        lastNow: '2026-11-24',
+        lastAfter: '2027-01-20',
+        perWeek: 3,
+      },
+    ]);
+    // What went up never moves.
+    expect(out.moves.some((m) => m.id.startsWith('up-'))).toBe(false);
+  });
+
+  it('lays them out at the AI’s hours, so a second update or a move to better hours changes nothing', () => {
+    const plan = only('instagram', { mode: 'ai', perWeek: 3 });
+    const learned = learnTimes(
+      Array.from({ length: 8 }, () => sample(18, 4)),
+      TZ,
+    );
+    const first = reshuffleFor({ plan, times: learned, posts: twoADay(), timeZone: TZ, now: NOW });
+    const to = new Map(first.moves.map((m) => [m.id, m.to]));
+    const moved = twoADay().map((p) => ({ ...p, postAt: to.get(p.id) ?? p.postAt }));
+    const again = reshuffleFor({ plan, times: learned, posts: moved, timeZone: TZ, now: NOW });
+    expect(again.moves).toEqual([]);
+    expect(again.networks[0]).toMatchObject({ moving: 0, later: 0 });
+    expect(movesFor({ plan, times: learned, posts: moved, timeZone: TZ, now: NOW })).toEqual([]);
+  });
+
+  it('packs them closer when there are more a week, from today’s hours still ahead (3 a week up to 7)', () => {
+    const mwf = Array.from({ length: 4 }, (_, w) => addDays('2026-11-16', 7 * w)).flatMap(
+      (monday) => [0, 2, 4].map((d) => post(`${addDays(monday, d)}`, at(addDays(monday, d), 9))),
+    );
+    const out = reshuffleFor({
+      plan: only('instagram', { mode: 'ai', perWeek: 7 }),
+      times: {},
+      posts: mwf,
+      timeZone: TZ,
+      now: NOW,
+    });
+    const to = new Map(out.moves.map((m) => [m.id, m.to]));
+    const days = mwf.map((p) => dayOf(to.get(p.id) ?? (p.postAt as number)));
+    // Noon on Tuesday: today's 9 AM is past, so the first goes Wednesday, then one a day.
+    expect(days).toEqual(Array.from({ length: 12 }, (_, d) => addDays('2026-11-11', d)));
+    expect(out.networks[0]).toMatchObject({
+      later: 0,
+      lastNow: '2026-12-11',
+      lastAfter: '2026-11-22',
+    });
+  });
+
+  it('keeps a person’s times, what went up and one going up soon where they are, counting them in their week', () => {
+    const out = reshuffleFor({
+      plan: only('instagram', { mode: 'ai', perWeek: 3 }),
+      times: {},
+      timeZone: TZ,
+      now: NOW,
+      posts: [
+        post('soon', NOW + 10 * 60_000),
+        post('theirs', at('2026-11-17', 9), { placedBy: 'person' }),
+        post('skipped', at('2026-11-18', 9), { state: 'skipped' }),
+        post('a', at('2026-11-11', 9)),
+        post('b', at('2026-11-12', 9)),
+        post('c', at('2026-11-13', 9)),
+        post('d', at('2026-11-14', 9)),
+      ],
+    });
+    const to = new Map(out.moves.map((m) => [m.id, dayOf(m.to)]));
+    expect(to.has('soon')).toBe(false);
+    expect(to.has('theirs')).toBe(false);
+    expect(to.has('skipped')).toBe(false);
+    // This week the post going up soon (Tuesday) holds Monday's place, leaving Wednesday and Friday; next week the
+    // person's Tuesday post holds Monday's, and the skipped one holds nothing.
+    const days = ['a', 'b', 'c', 'd'].map((id) => to.get(id) ?? '2026-11-11');
+    expect(days).toEqual(['2026-11-11', '2026-11-13', '2026-11-18', '2026-11-20']);
+    expect(out.networks[0]).toMatchObject({ waiting: 4, moving: 3, later: 3 });
+  });
+
+  it('puts them at the person’s own times on I pick, and keeps them where they are with none a week', () => {
+    const mine = reshuffleFor({
+      plan: only('instagram', { mode: 'mine', week: [[], ['08:30'], [], [], ['17:00'], [], []] }),
+      times: {},
+      timeZone: TZ,
+      now: NOW,
+      posts: [
+        post('a', at('2026-11-11', 9)),
+        post('b', at('2026-11-12', 9)),
+        post('c', at('2026-11-13', 9)),
+      ],
+    });
+    expect(mine.moves.map((m) => [m.id, new Date(m.to).toISOString()])).toEqual([
+      ['a', new Date(localInstant('2026-11-12', '17:00', TZ)).toISOString()],
+      ['b', new Date(localInstant('2026-11-16', '08:30', TZ)).toISOString()],
+      ['c', new Date(localInstant('2026-11-19', '17:00', TZ)).toISOString()],
+    ]);
+    const none = reshuffleFor({
+      plan: only('instagram', { mode: 'ai', perWeek: 0 }),
+      times: {},
+      timeZone: TZ,
+      now: NOW,
+      posts: [post('a', at('2026-11-11', 9))],
+    });
+    expect(none.moves).toEqual([]);
+    expect(none.networks[0]).toMatchObject({ waiting: 1, moving: 0, perWeek: 0 });
+  });
+
+  it('touches only the networks asked for', () => {
+    const out = reshuffleFor({
+      plan: planOf({
+        instagram: { mode: 'ai', perWeek: 1 },
+        facebook: { mode: 'ai', perWeek: 1 },
+      }),
+      times: {},
+      timeZone: TZ,
+      now: NOW,
+      networks: ['facebook'],
+      posts: [
+        post('ig', at('2026-11-11', 9)),
+        post('ig2', at('2026-11-12', 9)),
+        post('fb', at('2026-11-11', 9), {}, 'facebook'),
+        post('fb2', at('2026-11-12', 9), {}, 'facebook'),
+      ],
+    });
+    expect(out.networks.map((n) => n.network)).toEqual(['facebook']);
+    expect(out.moves.every((m) => m.network === 'facebook')).toBe(true);
   });
 });

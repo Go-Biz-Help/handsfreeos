@@ -616,6 +616,8 @@ describe('Settings', () => {
       tryWatching: jest.fn(),
       stop: jest.fn(),
       setPlan: jest.fn(),
+      previewReshuffle: jest.fn().mockResolvedValue(null),
+      reshuffle: jest.fn(),
       autoFill: jest.fn(),
       autoPick: jest.fn(),
       pictureLook: jest.fn(),
@@ -795,6 +797,51 @@ describe('Settings', () => {
     expect(actions.autoFill).toHaveBeenCalledWith(false);
   });
 
+  it('asks whether to update the calendar now after posts a week change, saying how they’d move (the owner, 2 Dec)', async () => {
+    const actions = settingsActionsMock();
+    actions.setPlan.mockResolvedValue(true);
+    actions.previewReshuffle.mockResolvedValue({
+      network: 'instagram',
+      waiting: 30,
+      moving: 30,
+      later: 30,
+      lastNow: '2026-12-16',
+      lastAfter: '2027-02-12',
+      perWeek: 2,
+    });
+    await render(body({ actions }));
+    // The hours alone don't change which days posts go: no question.
+    await fireEvent.press(screen.getByTestId('socialcontent-plan-instagram-from-08:00'));
+    await waitFor(() =>
+      expect(actions.setPlan).toHaveBeenCalledWith('instagram', { from: '08:00' }),
+    );
+    expect(actions.previewReshuffle).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('socialcontent-plan-instagram-per-week-2'));
+    await waitFor(() => expect(actions.previewReshuffle).toHaveBeenCalledWith('instagram'));
+    await waitFor(() =>
+      expect(screen.getByTestId('socialcontent-reshuffle-sheet')).toHaveTextContent(
+        /Update your calendar now\?.*You have 30 Instagram posts waiting\. To fit 2 a week, 30 posts would move later.*Fri, Feb 12 instead of Wed, Dec 16.*Nothing is deleted/,
+      ),
+    );
+    await fireEvent.press(screen.getByTestId('socialcontent-reshuffle-yes'));
+    expect(actions.reshuffle).toHaveBeenCalledWith(['instagram']);
+  });
+
+  it('updates the calendar through its command, and asks how posts would move for the network changed', async () => {
+    const act = jest.fn(async (_key: string, run: () => Promise<unknown>, _done?: unknown) =>
+      run(),
+    );
+    const actions = settingsActions(WS, ME, ['instagram'], act as never);
+    actions.reshuffle(['instagram']);
+    await waitFor(() =>
+      expect(change).toHaveBeenCalledWith('socialcontent.calendar.reshuffle', {
+        workspaceId: WS,
+        networks: ['instagram'],
+      }),
+    );
+    expect(await actions.setPlan('instagram', { perWeek: 3 })).toBe(true);
+  });
+
   it('starts Threads and X off, and turns one on at the 5 a week suggested (decision 41)', async () => {
     const actions = settingsActionsMock();
     await render(body({ actions }));
@@ -941,6 +988,39 @@ describe('the Calendar', () => {
       `${tomorrow}T12:00:00.000Z`,
       `open:facebook:${tomorrow}`,
     );
+  });
+
+  it('offers to update the calendar when more posts wait than the plan has room for (the owner, 2 Dec)', async () => {
+    const over = {
+      waiting: 30,
+      moving: 30,
+      later: 30,
+      lastNow: '2026-12-16',
+      lastAfter: '2027-02-12',
+      perWeek: 3,
+    };
+    const onReshuffle = jest.fn();
+    await render(
+      body({
+        onReshuffle,
+        data: calendarView({
+          overPlan: [
+            { network: 'instagram', ...over },
+            { network: 'facebook', ...over },
+          ],
+        }),
+      }),
+    );
+    expect(screen.getByTestId('socialcontent-calendar-over-plan')).toHaveTextContent(
+      /^Instagram and Facebook have more posts waiting than your plan has room for\..*Nothing is deleted/,
+    );
+    await fireEvent.press(screen.getByTestId('socialcontent-calendar-reshuffle'));
+    expect(onReshuffle).toHaveBeenCalledWith(['instagram', 'facebook']);
+    await fireEvent.press(screen.getByTestId('socialcontent-calendar-reshuffle-later'));
+    expect(screen.queryByTestId('socialcontent-calendar-over-plan')).toBeNull();
+    // Nothing over the plan: no notice.
+    await render(body({ onReshuffle }));
+    expect(screen.queryByTestId('socialcontent-calendar-over-plan')).toBeNull();
   });
 
   it('shows Threads’ and X’s posts and open days (decision 41; the owner’s Calendar, 13 Nov)', async () => {

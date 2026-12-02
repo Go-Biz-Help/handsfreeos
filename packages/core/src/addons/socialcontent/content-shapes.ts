@@ -253,6 +253,39 @@ export const CalendarGetInput = z.object({
    */
   look: z.enum(['week', 'month']).optional(),
 });
+/**
+ * Update the calendar (the owner, 2 Dec): what one network's waiting posts come to when laid out again on its plan
+ * (`ReshuffleNetwork` in schedule.ts).
+ */
+export const ReshuffleNetworkShape = z.object({
+  network: PostingNetwork,
+  /** Posts waiting to go up that the AI placed: the ones it lays out again. */
+  waiting: z.number().int(),
+  /** How many go to another day, and how many of those to a later one (more than the plan has room for). */
+  moving: z.number().int(),
+  later: z.number().int(),
+  /** The last day a waiting post goes now, and after. */
+  lastNow: LocalDate.nullable(),
+  lastAfter: LocalDate.nullable(),
+  perWeek: z.number().int(),
+});
+export type ReshuffleNetworkView = z.infer<typeof ReshuffleNetworkShape>;
+
+export const CalendarReshuffleInput = z.object({
+  workspaceId: uuid,
+  /** Only these networks; every one when left out. */
+  networks: z.array(PostingNetwork).max(POSTING_NETWORKS.length).optional(),
+});
+export const CalendarReshufflePreviewOutput = z.object({
+  /** Each network asked about that has posts waiting, moving or not. */
+  networks: z.array(ReshuffleNetworkShape),
+});
+export const CalendarReshuffleOutput = z.object({
+  /** Posts given a new time. */
+  moved: z.number().int(),
+  networks: z.array(ReshuffleNetworkShape),
+});
+
 export const CalendarGetOutput = z.object({
   timeZone: z.string(),
   today: LocalDate,
@@ -300,6 +333,11 @@ export const CalendarGetOutput = z.object({
   /** The business's link from the Playbook page, and where it goes on each network. Defaults, for an older API. */
   link: z.string().nullable().default(null),
   linkPlaces: LinkPlacesShape.optional(),
+  /**
+   * The networks with more posts waiting than their plan has room for (the owner, 2 Dec): Update the calendar spreads
+   * them out. Defaults, for an older API.
+   */
+  overPlan: z.array(ReshuffleNetworkShape).default([]),
   mayManage: z.boolean(),
 });
 export type CalendarView = z.infer<typeof CalendarGetOutput>;

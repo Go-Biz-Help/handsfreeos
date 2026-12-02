@@ -299,6 +299,7 @@ export function calendarView(over: Partial<CalendarView> = {}): CalendarView {
     poster: { name: 'Chris', mine: true, seenAt: ago(1), version: '0.134.0' },
     postsOn: ['facebook', 'linkedin', 'instagram'],
     facebookPage: null,
+    overPlan: [],
     mayManage: true,
     ...over,
   };

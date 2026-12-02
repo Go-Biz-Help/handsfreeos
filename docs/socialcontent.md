@@ -495,6 +495,17 @@ and the worker share):
   (`placed_by = 'person'`: changing its time on its sheet or screen, or writing one at a time that isn't a plan's
   place), one going up within half an hour, and I pick's networks are never moved; a post changed meanwhile isn't
   either, as the move names the time it had.
+- **Update the calendar** (the owner, 2 Dec): when a network's posts a week, its plan or I pick's times change, the
+  posts already waiting no longer fit. Saving the change asks "Update your calendar now?" on the web and the phone,
+  saying how many posts would move, to later days or closer together, and the last day one would go
+  (`socialcontent.calendar.reshuffle_preview`); Update the calendar runs `socialcontent.calendar.reshuffle`. It lays the
+  waiting posts AI picks placed (drafts and OK'd ones, keeping the OK) out again on the plan in the order they were in,
+  from today on (`reshuffleFor` in `schedule.ts`, with the same `timesFor` hours, so the worker's moves agree after).
+  Fewer a week spreads them into the weeks ahead; more packs them closer, and the open days after them fill as usual.
+  Posts a person set the time of, ones going up within half an hour, and what went up, is going up or didn't go stay
+  where they are and count toward their week; skipped ones don't. Nothing is deleted, and 0 a week moves nothing. The
+  Calendar shows a notice with the same button while a network has more waiting than its plan has room for
+  (`overPlan` on `socialcontent.calendar.get`), and Not now hides it until the page opens again. Hours alone never ask.
 
 ## Setting up on its own
 
@@ -800,6 +811,9 @@ The same help Social Outreach's steps get (decision 142 in docs/outreach.md), fo
   it writes waits for an OK (decision 33).
 - **A time a person set is theirs** (decision 27): AI picks moves only the posts it placed, never one a person set
   the time of, and never on I pick's networks. Moving keeps a post's OK, by the owner's pick (7b, 12 Nov).
+- **Updating the calendar never deletes a post and waits for the person** (the owner, 2 Dec): changing posts a week
+  only asks; the posts move when a person presses Update the calendar (risk 1, a Confirm card from the Assistant), and
+  only the AI's waiting posts move, in their order.
 - **At most 3 posts a day on one network**, whoever picks (decision 21): more from one account risks a network's
   limits.
 - **Nothing the business posts goes up without a person's OK** (decision 15). The AI writes drafts; OKing one is risk

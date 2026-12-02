@@ -8,6 +8,7 @@ import { fmtDateLong, fmtDateShort, fmtTime } from '../../calendar/when';
 import { EXTENSION_DOWNLOAD_WORDS } from '../../extension-download';
 import type { PostedTo, PostPlace } from './calendar';
 import { repliesWithLink } from './links';
+import { networkName, type ContentNetwork } from './networks';
 import { hasNumbers, OWN, type DoneWell, type OwnNumbers, type OwnNumbersRead } from './own';
 import { SOCIALCONTENT_PAGES } from './pages';
 import { DONE_WELL, STANDOUT } from './standouts';
@@ -1268,6 +1269,50 @@ export const SOCIALCONTENT_WORDS = {
     watchKeep: 'Keep it off',
     /** A post's words handed to the phone's share sheet (Copy, or the network's own app). */
     shareWords: 'Share the words',
+  },
+  /**
+   * Update the calendar (the owner, 2 Dec): the question after posts a week change, the Calendar's notice when more
+   * posts wait than the plan has room for, and how it went.
+   */
+  reshuffle: {
+    askTitle: 'Update your calendar now?',
+    ask: (
+      network: string,
+      r: {
+        readonly waiting: number;
+        readonly moving: number;
+        readonly later: number;
+        readonly lastNow: string | null;
+        readonly lastAfter: string | null;
+        readonly perWeek: number;
+      },
+    ) => {
+      const waiting = `You have ${count(r.waiting, `${network} post`)} waiting.`;
+      const keep = 'Nothing is deleted, and OK’d posts keep their OK.';
+      const last =
+        r.lastAfter && r.lastNow && r.lastAfter !== r.lastNow
+          ? ` The last one would go ${fmtDateShort(r.lastAfter)} instead of ${fmtDateShort(r.lastNow)}.`
+          : '';
+      return r.later > 0
+        ? `${waiting} To fit ${r.perWeek} a week, ${count(r.moving, 'post')} would move later, spread out over the weeks ahead.${last} ${keep}`
+        : `${waiting} To fit ${r.perWeek} a week, ${count(r.moving, 'post')} would move sooner, closer together.${last} The open days after that fill as usual. ${keep}`;
+    },
+    yes: 'Update the calendar',
+    no: 'Not now',
+    /** The Calendar's notice, for the networks with more posts waiting than their plan has room for. */
+    over: (networks: readonly string[]) =>
+      `${listShown(networks)} ${networks.length === 1 ? 'has' : 'have'} more posts waiting than your plan has room for.`,
+    overHint:
+      'Update the calendar to spread them out over the weeks ahead, in the same order. Nothing is deleted, and OK’d posts keep their OK.',
+    done: (moved: number) =>
+      moved
+        ? `Updated. ${count(moved, 'post')} moved to fit your plan, and nothing was deleted.`
+        : 'Your calendar already fits your plan.',
+    /** What the Assistant's card asks. */
+    what: (networks: readonly string[]) =>
+      networks.length
+        ? `Update the calendar to fit the plan on ${listShown(networks.map((n) => networkName(n as ContentNetwork)))}`
+        : 'Update the calendar to fit the plan',
   },
   /** What HandsFreeOS says about a post that didn't go up (part 9), on the post and the Calendar. */
   posting: {

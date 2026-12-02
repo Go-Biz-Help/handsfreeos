@@ -1,26 +1,41 @@
 /**
  * The schedule's facts, read the same way by the server and the worker (decisions 21 to 27; docs/socialcontent.md,
  * "The schedule"): the posts it learns the hours from (the creators' and the business's own), the posts already on the
- * calendar, and moving the AI's posts that haven't gone up to better hours. The math is ../schedule.ts. Server-only.
+ * calendar, moving the AI's posts that haven't gone up to better hours, and Update the calendar, which lays the waiting
+ * posts out again on the plan (the owner, 2 Dec). The math is ../schedule.ts. Server-only.
  */
 import { rows, sql, type Db, type Tx } from '@hfos/db/client';
 import { z } from 'zod';
-import { defineAddonCommand } from '../../server';
-import { isPostingNetwork, type ContentState, type PostedTo } from '../calendar';
+import { requireHuman } from '../../../kernel/actor';
+import { defineAddonCommand, defineAddonQuery } from '../../server';
+import {
+  isPostingNetwork,
+  type ContentState,
+  type PostedTo,
+  type PostingNetwork,
+} from '../calendar';
+import {
+  CalendarReshuffleInput,
+  CalendarReshuffleOutput,
+  CalendarReshufflePreviewOutput,
+} from '../content-shapes';
 import { socialcontentAddon } from '../manifest';
 import type { OwnNumbers } from '../own';
 import {
   learnTimes,
   mondayOf,
   ownSamples,
+  reshuffleFor,
   type LearnedTimes,
   type MovablePost,
+  type Reshuffle,
   type TimeSample,
 } from '../schedule';
 import { uuid } from '../shapes';
+import { SOCIALCONTENT_WORDS as W } from '../words';
 import { addDays, localDateOf, localInstant } from '../../../calendar/engine/zoned';
 import { changeMoment } from '../../../kernel/moment';
-import { inWorkspace } from './common';
+import { inWorkspace, settingsOf, timeZoneOf, type Ctx } from './common';
 
 /** How many of the creators' posts, and of its own, it learns the hours from: the latest. */
 const CREATOR_POSTS_MOST = 3000;
@@ -155,4 +170,99 @@ export const contentRetime = defineAddonCommand(socialcontentAddon, {
   },
 });
 
-export const scheduleCommands = [contentRetime] as const;
+/** Update the calendar's layout for the business now, from its plan, its hours and the posts on its calendar. */
+export async function reshuffleOf(
+  ctx: Ctx,
+  networks?: readonly PostingNetwork[],
+): Promise<Reshuffle> {
+  const ws = ctx.scope.workspaceId!;
+  const timeZone = await timeZoneOf(ctx);
+  const now = Date.now();
+  const s = await settingsOf(ctx);
+  return reshuffleFor({
+    plan: s.plan,
+    times: await learnedTimesOf(ctx.tx, ws, timeZone),
+    posts: await postsOnCalendar(ctx.tx, ws, timeZone, now),
+    timeZone,
+    now,
+    networks,
+  });
+}
+
+export const calendarReshufflePreview = defineAddonQuery(socialcontentAddon, {
+  name: 'socialcontent.calendar.reshuffle_preview',
+  description:
+    'What Update the calendar would do (the owner, 2 Dec): for each posting network asked about (every one when none is named) that has posts waiting to go up that the AI placed, how many there are, how many would move to another day to fit its plan (and how many of those to a later day, because the plan has room for fewer), the last day one goes now and would go after, and its posts a week. Ask it after changing how many posts a week, before offering to update the calendar.',
+  input: CalendarReshuffleInput,
+  output: CalendarReshufflePreviewOutput,
+  permission: 'socialcontent.use',
+  scope: inWorkspace,
+  ai: { tool: 'socialcontent_preview_calendar_update' },
+  async handler(ctx, input) {
+    const { networks } = await reshuffleOf(ctx, input.networks);
+    return { networks: [...networks] };
+  },
+});
+
+export const calendarReshuffle = defineAddonCommand(socialcontentAddon, {
+  name: 'socialcontent.calendar.reshuffle',
+  description:
+    'Update the calendar to fit the plan (the owner, 2 Dec): the posts waiting to go up that the AI placed, drafts and OK’d ones, laid out again on each network’s plan in the order they were in, from today on. Fewer posts a week spreads them out into the weeks ahead; more packs them closer, and the open days after them fill as usual. Nothing is deleted, OK’d posts keep their OK, and posts a person set the time of, ones going up within half an hour, and what went up or didn’t stay where they are and count toward their week.',
+  risk: 1,
+  input: CalendarReshuffleInput,
+  output: CalendarReshuffleOutput,
+  permission: 'socialcontent.use',
+  scope: inWorkspace,
+  ai: {
+    tool: 'socialcontent_update_calendar',
+    autonomy: 'confirm',
+    what: (input) => {
+      const i = input as Partial<z.infer<typeof CalendarReshuffleInput>>;
+      return W.reshuffle.what(i.networks ?? []);
+    },
+    description:
+      'Update the calendar to fit the plan: the waiting posts the AI placed on each network named in `networks` (every network when left out) are laid out again on its plan, in the order they were in, from today on: fewer posts a week spreads them into the weeks ahead, more packs them closer. Nothing is deleted, OK’d posts keep their OK, and posts a person set the time of stay where they are. Offer it after the plan’s posts a week change, saying what socialcontent_preview_calendar_update says would move.',
+    outcome: (out) => ({
+      words: W.reshuffle.done((out as z.infer<typeof CalendarReshuffleOutput>).moved),
+      path: 'a/socialcontent/calendar',
+    }),
+  },
+  emits: ['socialcontent.content.moved'],
+  async handler(ctx, input) {
+    requireHuman(ctx);
+    const ws = ctx.scope.workspaceId!;
+    const at = changeMoment(ctx.meta);
+    const { moves, networks } = await reshuffleOf(ctx, input.networks);
+    let moved = 0;
+    // A post a person changed, OK'd away or that started going up meanwhile keeps its time: the move names the time it
+    // had, and only the AI's waiting posts move.
+    for (let i = 0; i < moves.length; i += 500) {
+      const part = moves.slice(i, i + 500);
+      const done = await rows<{ id: string }>(
+        ctx.tx,
+        sql`update addon_socialcontent.content c
+            set post_at = m.to_at, updated_at = ${at.toISOString()}::timestamptz
+            from unnest(
+              ${`{${part.map((m) => m.id).join(',')}}`}::uuid[],
+              ${`{${part.map((m) => new Date(m.from).toISOString()).join(',')}}`}::timestamptz[],
+              ${`{${part.map((m) => new Date(m.to).toISOString()).join(',')}}`}::timestamptz[]
+            ) as m(id, from_at, to_at)
+            where c.record_id = m.id and c.workspace_id = ${ws}::uuid and c.post_at = m.from_at
+              and c.placed_by = 'ai' and c.state in ('draft', 'ready') and c.hidden_at is null
+            returning c.record_id as id`,
+      );
+      moved += done.length;
+    }
+    if (moved)
+      await ctx.emit({
+        type: 'socialcontent.content.moved',
+        entityType: 'socialcontent_settings',
+        entityId: ws,
+        payload: { moved, reshuffled: true, networks: networks.map((n) => n.network) },
+      });
+    return { moved, networks: [...networks] };
+  },
+});
+
+export const scheduleCommands = [contentRetime, calendarReshuffle] as const;
+export const scheduleQueries = [calendarReshufflePreview] as const;
