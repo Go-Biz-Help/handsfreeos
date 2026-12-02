@@ -1307,6 +1307,21 @@ was reported. From 0.126.2:
 - When that chat ends with the person's own message, the step ends there: no draft, nothing reported, and the read
   takes them off Today's replies (`yoursLast` in `src/hfos/saves.ts`).
 
+### Instagram posts went up with no caption (0.160.5)
+
+Every Content Creator post on Instagram from 16 Nov to 2 Dec 2026 went up with its picture but no caption and no
+hashtags, though the extension typed them and the caption box showed them, count and all. Instagram's caption box
+(Lexical) hands its words to the post only when it loses the focus. A person's press on Share moves the focus first, so
+it never shows for a person; a script's click on Share doesn't, so Instagram shared the empty caption it last kept.
+Tried in Instagram's own Create new post on 2 Dec 2026 (closed with Discard): the caption it would share stayed empty
+until the box was left, then held every word. #622 had blamed the hashtags. From 0.160.5
+(`src/research/post-here.ts`, `igLeaveCaption`):
+
+- After the words are in, the caption box is left (`blur`), then Share is pressed.
+- A window behind the person's may not let the box take the focus, so it's never left either: then the box is told it
+  was left, as its page would tell it, which Instagram takes the same way. The steps say which (`caption:left`,
+  `caption:told`).
+
 ### Your own LinkedIn messages read as theirs (0.160.4)
 
 The check of 1 Dec 2026 on 0.160.3 found LinkedIn chats reading the open conversation, but the owner's own messages

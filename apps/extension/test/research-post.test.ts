@@ -359,6 +359,8 @@ function instagram(
     shapes?: readonly string[];
     /** Instagram's Turn on Notifications over the page, the page hidden under it (the owner's post, 21 Nov 2026). */
     asks?: boolean;
+    /** A window behind the person's: its caption box never takes the focus, so it's never left either. */
+    behind?: boolean;
   } = {},
 ) {
   const { window } = new JSDOM(
@@ -374,6 +376,8 @@ function instagram(
   const doc = window.document;
   (window as unknown as { DataTransfer: unknown }).DataTransfer = FakeTransfer;
   const shared: { text: string; files: string[]; shape: string }[] = [];
+  /** How many times the caption box heard it was left. */
+  let blurs = 0;
   let turnedOn = false;
   if (opts.asks) {
     const page = doc.createElement('div');
@@ -422,15 +426,24 @@ function instagram(
       };
       const caption = () => {
         box.innerHTML = `<h1>Create new post</h1>
-          <div role="textbox" contenteditable="true" aria-label="Write a caption..." id="caption">${opts.written ?? ''}</div>
+          <div role="textbox" contenteditable="true" tabindex="0" aria-label="Add a caption..." id="caption">${opts.written ?? ''}</div>
           <div role="button" id="share">Share</div>`;
-        const words = box.querySelector('#caption')!;
+        const words = box.querySelector<HTMLElement>('#caption')!;
+        // In a window behind the person's, the box never takes the focus.
+        if (opts.behind) words.focus = () => undefined;
         doc.execCommand = (_c: string, _u?: boolean, text?: string) => {
           words.textContent = text ?? '';
           return true;
         };
+        // As Instagram's own (Lexical, 2 Dec 2026): the caption the post takes is what the box held when it last
+        // lost the focus, not what it shows, so a box never left shares none.
+        let kept = '';
+        words.addEventListener('blur', () => {
+          kept = words.textContent ?? '';
+          blurs++;
+        });
         box.querySelector('#share')!.addEventListener('click', () => {
-          shared.push({ text: words.textContent ?? '', files: files.map((f) => f.type), shape });
+          shared.push({ text: kept, files: files.map((f) => f.type), shape });
           box.innerHTML = '<h1>Sharing</h1>';
           setTimeout(() => {
             box.innerHTML = opts.fails
@@ -487,7 +500,13 @@ function instagram(
     doc
       .getElementById('create')!
       .addEventListener('click', () => menu.setAttribute('aria-hidden', 'false'));
-    return { doc, shared, commentPressed: () => commentPressed, turnedOn: () => turnedOn };
+    return {
+      doc,
+      shared,
+      blurs: () => blurs,
+      commentPressed: () => commentPressed,
+      turnedOn: () => turnedOn,
+    };
   }
   doc.getElementById('create')!.addEventListener('click', () => {
     if (!opts.menu) return dialog();
@@ -499,7 +518,13 @@ function instagram(
       dialog();
     });
   });
-  return { doc, shared, commentPressed: () => commentPressed, turnedOn: () => turnedOn };
+  return {
+    doc,
+    shared,
+    blurs: () => blurs,
+    commentPressed: () => commentPressed,
+    turnedOn: () => turnedOn,
+  };
 }
 
 describe('putting one of the business’s posts up on Instagram (part 10)', () => {
@@ -525,6 +550,29 @@ describe('putting one of the business’s posts up on Instagram (part 10)', () =
       expect.arrayContaining(['start', 'kind', 'media:field', 'next', 'typed', 'post']),
     );
     expect(done.steps.filter((s) => s === 'next')).toHaveLength(2);
+  });
+
+  it('leaves the caption box before Share, so Instagram keeps the caption and hashtags (the owner, 2 Dec)', async () => {
+    const ig = instagram();
+    const done = await postHere(ig.doc, ask('instagram'));
+    expect(done).toMatchObject({ result: 'done', pressed: true });
+    expect(ig.shared[0]!.text).toBe('Three ways to save time.\n\n#crm');
+    // Left once: never told as well.
+    expect(ig.blurs()).toBe(1);
+    const steps = done.steps;
+    expect(steps).toContain('caption:left');
+    expect(steps.indexOf('caption:left')).toBeGreaterThan(steps.indexOf('typed'));
+    expect(steps.indexOf('caption:left')).toBeLessThan(steps.indexOf('post'));
+  });
+
+  it('tells the caption box it was left when the window is behind and the box never had the focus', async () => {
+    const ig = instagram({ behind: true });
+    const done = await postHere(ig.doc, ask('instagram'));
+    expect(done).toMatchObject({ result: 'done', pressed: true });
+    expect(ig.shared[0]!.text).toBe('Three ways to save time.\n\n#crm');
+    expect(done.steps).toContain('caption:told');
+    expect(done.steps).not.toContain('caption:left');
+    expect(ig.blurs()).toBe(1);
   });
 
   it('keeps the picture’s own shape, not Instagram’s square, so nothing is cut off (the owner, 14 Nov)', async () => {
