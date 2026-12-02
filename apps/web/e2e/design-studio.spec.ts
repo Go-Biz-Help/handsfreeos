@@ -1399,6 +1399,8 @@ test('an owner dresses a post with a seal and bunting, finds a graphic by a word
 
   await page.goto(`/app/w/${workspaceId}/a/design`);
   await page.getByTestId('design-new').click();
+  // A square post, measured in pixels: the sizes typed below are pixels.
+  await page.getByTestId('design-size-square').check({ force: true });
   await page.getByTestId('design-new-name').fill('Grand opening');
   await page.getByTestId('design-start').click();
   const editor = page.getByTestId('design-editor');
