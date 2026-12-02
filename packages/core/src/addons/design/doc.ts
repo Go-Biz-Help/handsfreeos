@@ -12,7 +12,8 @@
  * Part 5 added icons, QR codes, a picture's crop and frame, word effects and groups; part 10 a thing held one way
  * (`lockX`, `lockY`, `lockTurn`) and a shape that keeps its shape (`lockRatio`). Each is something a thing may carry
  * and an older drawing simply lacks, so the drawing's shape (`v`) is the same. Part 11 added the drawn shapes
- * (./shapes.ts): more values a shape's `shape` may hold, which no older drawing has.
+ * (./shapes.ts): more values a shape's `shape` may hold, which no older drawing has. Part 13 added eight word
+ * effects the same way: more values an effect's `kind` may hold.
  */
 import { z } from 'zod';
 import { FORM_DEFAULT_FONT, FORM_FONTS, isFontName } from '../../look/fonts';
@@ -156,15 +157,41 @@ export const TEXT_ALIGNS = ['left', 'center', 'right'] as const;
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
 
 /**
- * What can be done to words beyond their color: a shadow behind them, a glow around them, an outline, hollow letters
- * (the outline alone, in the words' own color), or a band of color behind them. One at a time.
+ * What can be done to words beyond their color (docs/designstudio.md, "Word effects"). One at a time.
+ *
+ * - `shadow`, `glow`, `outline`, `highlight` (a band of color behind each line): in the effect's own color.
+ * - `hollow`: the letters' outline alone, in the words' own color.
+ * - `soft`: a wide soft shadow straight below, as if the words stood off the page.
+ * - `solid`: a shadow with a hard edge, down and to the right.
+ * - `block`: the letters with depth, like blocks seen from a little above.
+ * - `trail`: three fainter copies trailing off behind.
+ * - `split`: a copy in the effect's color to the left and one in its opposite to the right, behind the letters.
+ * - `neon`: the letters pale and glowing in the words' own color, like a lit tube.
+ * - `sticker`: a thick edge all round, and a little shadow under it.
+ * - `shifted`: the letters' outline in the words' own color, with their fill in the effect's color a step away.
+ *
+ * A key is kept in drawings and said to the Assistant: never rename or reuse one.
  */
-export const TEXT_EFFECTS = ['shadow', 'glow', 'outline', 'hollow', 'highlight'] as const;
+export const TEXT_EFFECTS = [
+  'shadow',
+  'glow',
+  'outline',
+  'hollow',
+  'highlight',
+  'soft',
+  'solid',
+  'block',
+  'trail',
+  'split',
+  'neon',
+  'sticker',
+  'shifted',
+] as const;
 export type TextEffectKind = (typeof TEXT_EFFECTS)[number];
 
 export const TextEffect = z.object({
   kind: z.enum(TEXT_EFFECTS),
-  /** The shadow's, glow's, outline's or band's color. Hollow letters are in the words' own, so it isn't read there. */
+  /** The effect's own color. Hollow and neon letters are in the words' own, so it isn't read there. */
   color: DesignColor,
   colorFrom: ColorFrom,
   /** How much of it: 0 is barely there, 1 is a lot. */

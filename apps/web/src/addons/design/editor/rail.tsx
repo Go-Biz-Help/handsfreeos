@@ -35,6 +35,7 @@ import {
   type StockPhotoFound,
   type StockShape,
 } from '@hfos/core/addons/design/photos';
+import { newLookText, WORD_LOOKS, type WordLookKey } from '@hfos/core/addons/design/looks';
 import { drawnShape, shapePath } from '@hfos/core/addons/design/shapes';
 import {
   qrLinkOf,
@@ -75,6 +76,7 @@ import { PICTURE_ACCEPT, pictureActions } from '@/lib/picture-actions';
 import { cn } from '@/lib/utils';
 import type { DesignKit } from '../types';
 import { MakePicture, type AiPictures } from './ai-pictures';
+import { useWordsShots } from './shots';
 
 const W = DESIGN_WORDS.editor;
 
@@ -110,6 +112,8 @@ const TEXT_WORDS: Readonly<Record<TextStarter, { add: string; text: string }>> =
 
 export interface RailActions {
   addText(kind: TextStarter, text: string): void;
+  /** Words in a ready-made look, saying its own sample. */
+  addLook(key: WordLookKey): void;
   addShape(kind: ShapeStarter): void;
   addPicture(picture: DesignPicture): void;
   /** One of the brand kit's more logos, put down as it is. */
@@ -247,6 +251,9 @@ function WordsPanel({ kit, actions }: { kit: DesignKit; actions: RailActions }) 
           {TEXT_WORDS[kind].add}
         </button>
       ))}
+      <h3 className="mt-3 text-[12.5px] font-medium text-text">{W.words.looks}</h3>
+      <Hint>{W.words.looksHint}</Hint>
+      <LookTiles kit={kit} onAdd={actions.addLook} />
       <h3 className="mt-3 text-[12.5px] font-medium text-text">{W.words.details}</h3>
       <Hint>{details.length > 1 ? W.words.detailsHint : W.words.detailsNone}</Hint>
       {details.map(([key, value]) => (
@@ -287,6 +294,58 @@ function WordsPanel({ kit, actions }: { kit: DesignKit; actions: RailActions }) 
       >
         {W.words.mailing}
       </button>
+    </div>
+  );
+}
+
+/** A look's tile: half the panel wide, and its small picture's own shape. */
+const LOOK_TILE = { width: 112, height: 56 } as const;
+/** The page a look's sample is sized for: only so its words come out a size the tile then fits. */
+const LOOK_PAGE = { width: 1080, height: 1080 } as const;
+/** What a look is shown on: pale paper, so a white edge and a soft shadow both show. */
+const LOOK_PAPER = '#f1f3f5';
+
+/**
+ * Every ready-made look on a tile, each a small picture of its own sample words in the brand kit as it is, drawn
+ * by the page's own drawing code (./shots.ts).
+ */
+function LookTiles({ kit, onAdd }: { kit: DesignKit; onAdd(key: WordLookKey): void }) {
+  const samples = useMemo(() => WORD_LOOKS.map((look) => newLookText(LOOK_PAGE, look, kit)), [kit]);
+  const shots = useWordsShots(
+    samples,
+    kit.color ?? '',
+    LOOK_TILE.width,
+    LOOK_TILE.height,
+    LOOK_PAPER,
+  );
+  return (
+    <div className="grid grid-cols-2 gap-1.5">
+      {WORD_LOOKS.map((look, i) => (
+        <button
+          key={look.key}
+          type="button"
+          onClick={() => onAdd(look.key)}
+          aria-label={W.words.addLook(look.name)}
+          className={cn(
+            tile,
+            'flex flex-col items-stretch gap-1 p-1 text-center text-[11.5px] leading-tight text-text-2',
+          )}
+          data-testid={`design-add-look-${look.key}`}
+        >
+          <span
+            className="block overflow-hidden rounded-[5px]"
+            style={{
+              aspectRatio: `${LOOK_TILE.width} / ${LOOK_TILE.height}`,
+              backgroundColor: LOOK_PAPER,
+            }}
+          >
+            {shots[i] ? (
+              <img src={shots[i]} alt="" className="h-full w-full" draggable={false} />
+            ) : null}
+          </span>
+          {look.name}
+        </button>
+      ))}
     </div>
   );
 }

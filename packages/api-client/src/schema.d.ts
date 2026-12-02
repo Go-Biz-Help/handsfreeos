@@ -39862,13 +39862,13 @@ export interface operations {
                          */
                         do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_qr" | "add_photo" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page";
                         /**
-                         * @description An effect on words: shadow, glow, outline, hollow (the letters’ outline alone) or highlight (a band of color behind them); none takes it off.
+                         * @description An effect on words: shadow, glow, outline, hollow (the letters’ outline alone), highlight (a band of color behind them), soft (a wide soft shadow below), solid (a shadow with a hard edge), block (letters with depth), trail (fainter copies behind), split (a copy in two opposite colors either side), neon (pale letters glowing in their own color), sticker (a thick edge all round and a little shadow) or shifted (the letters’ outline with their fill a step away); none takes it off.
                          * @enum {string}
                          */
-                        effect?: "none" | "shadow" | "glow" | "outline" | "hollow" | "highlight";
+                        effect?: "none" | "shadow" | "glow" | "outline" | "hollow" | "highlight" | "soft" | "solid" | "block" | "trail" | "split" | "neon" | "sticker" | "shifted";
                         /** @description How much of the effect: 0 is barely there, 1 is a lot. Left out: about half. */
                         effectAmount?: number;
-                        /** @description The effect’s color. Left out, one that suits the words’ own color. */
+                        /** @description The effect’s color. Left out, one that suits the words’ own color. Hollow and neon have none: they’re in the words’ own color. */
                         effectColor?: string;
                         /** @description A shape’s fill: a color, or "none" for an outline only. For a QR code, the color behind its squares, or "none". */
                         fill?: string;
@@ -39903,6 +39903,11 @@ export interface operations {
                         lockY?: boolean;
                         /** @description For add_logo: which of the brand kit’s logos. Left out or 1 is the main logo, which changes on the design when the kit’s logo does. 2 and up are its more logos, in the order get_settings lists them under look.moreLogos (a white one for dark backgrounds is marked light); one of those stays as it is. */
                         logo?: number;
+                        /**
+                         * @description For add_words: a ready-made look, which is a font, a color and an effect that go together. poster (heavy letters with depth), neon (a glowing sign), sticker (a thick pale edge), elegant (an italic serif, lifted off the page), retro (orange with a hard shadow), pop (yellow with a dark outline), open (outlined letters in the brand color), marker (a band of yellow behind), speed (slanted, with a trail), colorsplit (two colors either side), raised (the brand color over a soft shadow), misprint (an outline with its fill a step away). Left out: plain words. A font, color or effect said in the same step wins over the look’s.
+                         * @enum {string}
+                         */
+                        look?: "poster" | "neon" | "sticker" | "elegant" | "retro" | "pop" | "open" | "marker" | "speed" | "colorsplit" | "raised" | "misprint";
                         /** @description 1 is solid, 0 can’t be seen. */
                         opacity?: number;
                         /**
@@ -39944,7 +39949,7 @@ export interface operations {
                         /** @description Space between letters: 0 to 0.2. */
                         spacing?: number;
                         /**
-                         * @description For add_words: how big they start. Left out: body.
+                         * @description For add_words: how big they start. Left out: body, or heading for words in a look.
                          * @enum {string}
                          */
                         style?: "heading" | "subheading" | "body";
@@ -40406,7 +40411,7 @@ export interface operations {
                                     /** @enum {string} */
                                     colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                     /** @enum {string} */
-                                    kind: "shadow" | "glow" | "outline" | "hollow" | "highlight";
+                                    kind: "shadow" | "glow" | "outline" | "hollow" | "highlight" | "soft" | "solid" | "block" | "trail" | "split" | "neon" | "sticker" | "shifted";
                                 };
                                 font: string;
                                 /** @enum {string} */
@@ -40851,7 +40856,7 @@ export interface operations {
                                         /** @enum {string} */
                                         colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                         /** @enum {string} */
-                                        kind: "shadow" | "glow" | "outline" | "hollow" | "highlight";
+                                        kind: "shadow" | "glow" | "outline" | "hollow" | "highlight" | "soft" | "solid" | "block" | "trail" | "split" | "neon" | "sticker" | "shifted";
                                     };
                                     font: string;
                                     /** @enum {string} */
@@ -88623,7 +88628,7 @@ export interface operations {
                                         /** @enum {string} */
                                         colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                         /** @enum {string} */
-                                        kind: "shadow" | "glow" | "outline" | "hollow" | "highlight";
+                                        kind: "shadow" | "glow" | "outline" | "hollow" | "highlight" | "soft" | "solid" | "block" | "trail" | "split" | "neon" | "sticker" | "shifted";
                                     };
                                     font: string;
                                     /** @enum {string} */
@@ -89119,7 +89124,7 @@ export interface operations {
                                             /** @enum {string} */
                                             colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                             /** @enum {string} */
-                                            kind: "shadow" | "glow" | "outline" | "hollow" | "highlight";
+                                            kind: "shadow" | "glow" | "outline" | "hollow" | "highlight" | "soft" | "solid" | "block" | "trail" | "split" | "neon" | "sticker" | "shifted";
                                         };
                                         font: string;
                                         /** @enum {string} */
@@ -89368,7 +89373,7 @@ export interface operations {
                                         /** @enum {string} */
                                         colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                         /** @enum {string} */
-                                        kind: "shadow" | "glow" | "outline" | "hollow" | "highlight";
+                                        kind: "shadow" | "glow" | "outline" | "hollow" | "highlight" | "soft" | "solid" | "block" | "trail" | "split" | "neon" | "sticker" | "shifted";
                                     };
                                     font: string;
                                     /** @enum {string} */

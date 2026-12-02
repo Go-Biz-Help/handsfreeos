@@ -23,6 +23,7 @@ import { PAGE_ALIGNS } from './layout';
 import { StockPhotoFound } from './photos';
 import { DESIGN_GROUPS, DESIGN_SIZE_KEYS, DESIGN_UNITS } from './sizes';
 import { STARTER_KINDS } from './starters/def';
+import { WORD_LOOK_KEYS } from './looks';
 import { ORDERS, SHAPE_STARTERS, TEXT_STARTERS } from './things';
 
 const uuid = z.uuid();
@@ -574,7 +575,13 @@ export const DesignStep = z.object({
   style: z
     .enum(TEXT_STARTERS)
     .optional()
-    .describe('For add_words: how big they start. Left out: body.'),
+    .describe('For add_words: how big they start. Left out: body, or heading for words in a look.'),
+  look: z
+    .enum(WORD_LOOK_KEYS)
+    .optional()
+    .describe(
+      'For add_words: a ready-made look, which is a font, a color and an effect that go together. poster (heavy letters with depth), neon (a glowing sign), sticker (a thick pale edge), elegant (an italic serif, lifted off the page), retro (orange with a hard shadow), pop (yellow with a dark outline), open (outlined letters in the brand color), marker (a band of yellow behind), speed (slanted, with a trail), colorsplit (two colors either side), raised (the brand color over a soft shadow), misprint (an outline with its fill a step away). Left out: plain words. A font, color or effect said in the same step wins over the look’s.',
+    ),
   font: z
     .string()
     .trim()
@@ -646,10 +653,10 @@ export const DesignStep = z.object({
     .enum(['none', ...TEXT_EFFECTS])
     .optional()
     .describe(
-      'An effect on words: shadow, glow, outline, hollow (the letters’ outline alone) or highlight (a band of color behind them); none takes it off.',
+      'An effect on words: shadow, glow, outline, hollow (the letters’ outline alone), highlight (a band of color behind them), soft (a wide soft shadow below), solid (a shadow with a hard edge), block (letters with depth), trail (fainter copies behind), split (a copy in two opposite colors either side), neon (pale letters glowing in their own color), sticker (a thick edge all round and a little shadow) or shifted (the letters’ outline with their fill a step away); none takes it off.',
     ),
   effectColor: ColorSaid.optional().describe(
-    'The effect’s color. Left out, one that suits the words’ own color.',
+    'The effect’s color. Left out, one that suits the words’ own color. Hollow and neon have none: they’re in the words’ own color.',
   ),
   effectAmount: z
     .number()

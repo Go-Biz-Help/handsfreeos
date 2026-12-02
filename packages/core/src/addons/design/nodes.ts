@@ -10,9 +10,12 @@
  *
  * An icon, a QR code, a picture in an oval, highlighted words and the drawn shapes (a triangle, a star, an arrow:
  * ./shapes.ts) are drawn by hand here, with the engine's pen (`Pen`): each is one of the engine's five shapes given
- * its own drawing, so the worker still loads only those five.
+ * its own drawing, so the worker still loads only those five. Words drawn more than once (a solid shadow, depth,
+ * a trail, a color split, a shifted fill) are the engine's own drawing of them, asked for once for each copy
+ * (`drawWords`).
  */
 import type { DesignLayer, DesignPage, DesignPicture, PictureCrop, TextLayer } from './doc';
+import { mixColors } from '../../look/colour';
 import { ICON_GRID, ICON_LINE, iconStrokes } from './icons';
 import { turnedBox, type Box, type PageSize } from './layout';
 import { drawnShape } from './shapes';
@@ -30,6 +33,8 @@ export interface DrawnNode {
   scaleX(): number;
   scaleY(): number;
   rotation(): number;
+  /** How many times its own size it's drawn, with everything it sits in counted. */
+  getAbsoluteScale?(): { x: number; y: number };
 }
 
 type Maker<T = DrawnNode> = new (config: Record<string, unknown>) => T;
@@ -110,6 +115,13 @@ interface Pen {
   drawImage(image: unknown, ...where: number[]): void;
   setAttr(name: string, value: unknown): void;
   fillStrokeShape(shape: unknown): void;
+  save(): void;
+  restore(): void;
+  translate(x: number, y: number): void;
+  /** How see-through the pen is drawing now. */
+  readonly globalAlpha?: number;
+  /** What it draws on: how many of its pixels make one of the page's. */
+  getCanvas?(): { getPixelRatio?(): number } | undefined;
 }
 /** What a shape's own drawing is handed: the pen, and the shape. */
 type Draw = (pen: Pen, shape: DrawnNode) => void;
@@ -249,6 +261,121 @@ const drawHighlight: Draw = (pen, shape) => {
   own._sceneFunc?.(pen);
 };
 
+/** One go at drawing a thing's words: where from their own place, in what, and how faint. */
+interface WordsPass {
+  readonly dx?: number;
+  readonly dy?: number;
+  /** What the letters are filled with. Left out: not filled. */
+  readonly fill?: string;
+  /** The letters' edge, and how thick. Left out: none. */
+  readonly edge?: string;
+  readonly edgeWidth?: number;
+  /** How much of it shows, of what the thing itself does. Left out: all of it. */
+  readonly alpha?: number;
+}
+
+/**
+ * Draws a thing's words once for each pass, bottom one first, each the engine's own drawing of them (its lines,
+ * spacing, lining up and underline) inked the pass's way instead of the thing's own.
+ *
+ * The engine draws words by setting each line down and asking the pen to fill and outline it (`fillStrokeShape`),
+ * and its underline in whatever the pen says words are drawn in (`_applyDecorationStyle`). So each pass hands it a
+ * pen that answers those two its own way, and is the same pen in everything else.
+ */
+function drawWords(pen: Pen, shape: DrawnNode, passes: readonly WordsPass[]): void {
+  const own = shape as DrawnNode & {
+    _sceneFunc?(pen: Pen): void;
+    _fillFunc?(pen: Pen): void;
+    _strokeFunc?(pen: Pen): void;
+  };
+  const shows = pen.globalAlpha ?? 1;
+  for (const pass of passes) {
+    const inked = Object.create(pen, {
+      fillStrokeShape: {
+        value: () => {
+          if (pass.edge && pass.edgeWidth) {
+            pen.setAttr('strokeStyle', pass.edge);
+            pen.setAttr('lineWidth', pass.edgeWidth);
+            own._strokeFunc?.(pen);
+          }
+          if (pass.fill) {
+            pen.setAttr('fillStyle', pass.fill);
+            own._fillFunc?.(pen);
+          }
+        },
+      },
+      _applyDecorationStyle: {
+        value: () => {
+          pen.setAttr('strokeStyle', pass.fill ?? pass.edge);
+          return true;
+        },
+      },
+    }) as Pen;
+    pen.save();
+    if (pass.dx || pass.dy) pen.translate(pass.dx ?? 0, pass.dy ?? 0);
+    if (pass.alpha !== undefined) pen.setAttr('globalAlpha', shows * pass.alpha);
+    own._sceneFunc?.(inked);
+    pen.restore();
+  }
+}
+
+/** The color opposite one: what a color split puts on the other side. */
+const oppositeOf = (color: string): string =>
+  `#${(0xffffff ^ Number.parseInt(color.slice(1), 16)).toString(16).padStart(6, '0')}`;
+
+/** The most copies a block's depth is made of: past this they'd only slow the page. */
+const BLOCK_MOST = 200;
+
+/**
+ * Words drawn more than once (`fxKind`): copies behind in the effect's color (`fxColor`), as far off as `fxReach`,
+ * then the words themselves in their own.
+ *
+ * - `solid`: one, down and to the right: a shadow with a hard edge. A copy rather than the engine's own shadow,
+ *   which would show through see-through letters.
+ * - `block`: a copy for every pixel of the way from the far corner to the words, so they read as one solid depth
+ *   however big the page is drawn.
+ * - `trail`: three, each further off and fainter.
+ * - `split`: one to the left, and one in the opposite color to the right.
+ * - `shifted`: one, down and to the right, and over it the letters' edge alone.
+ */
+const drawEffect: Draw = (pen, shape) => {
+  const kind = String(shape.getAttr('fxKind') ?? '');
+  const ink = String(shape.getAttr('ink') ?? '#000000');
+  const color = String(shape.getAttr('fxColor') ?? ink);
+  const reach = num(shape, 'fxReach');
+  const words: WordsPass = { fill: ink };
+  if (kind === 'block') {
+    const fine = (shape.getAbsoluteScale?.().x ?? 1) * (pen.getCanvas?.()?.getPixelRatio?.() ?? 1);
+    const steps = Math.min(BLOCK_MOST, Math.max(2, Math.ceil(reach * Math.abs(fine))));
+    const depth = Array.from({ length: steps }, (_, i): WordsPass => {
+      const off = (reach * (steps - i)) / steps;
+      return { dx: off, dy: off, fill: color };
+    });
+    return drawWords(pen, shape, [...depth, words]);
+  }
+  if (kind === 'solid')
+    return drawWords(pen, shape, [{ dx: reach, dy: reach, fill: color }, words]);
+  if (kind === 'trail')
+    return drawWords(pen, shape, [
+      { dx: 3 * reach, dy: 3 * reach, fill: color, alpha: 0.18 },
+      { dx: 2 * reach, dy: 2 * reach, fill: color, alpha: 0.34 },
+      { dx: reach, dy: reach, fill: color, alpha: 0.55 },
+      words,
+    ]);
+  if (kind === 'split')
+    return drawWords(pen, shape, [
+      { dx: -reach, fill: color },
+      { dx: reach, fill: oppositeOf(color) },
+      words,
+    ]);
+  if (kind === 'shifted')
+    return drawWords(pen, shape, [
+      { dx: reach, dy: reach, fill: color },
+      { edge: ink, edgeWidth: num(shape, 'fxEdge') },
+    ]);
+  drawWords(pen, shape, [words]);
+};
+
 /** The part of a picture that shows, in the picture's own pixels as it came: every part of it when it isn't cropped. */
 function cropAttrs(crop: PictureCrop | null | undefined, image: unknown): Record<string, unknown> {
   const none = { cropX: undefined, cropY: undefined, cropWidth: undefined, cropHeight: undefined };
@@ -264,6 +391,9 @@ function cropAttrs(crop: PictureCrop | null | undefined, image: unknown): Record
     cropHeight: crop.height * height,
   };
 }
+
+/** An edge too thin to see. See `again` in `effectAttrs`. */
+const HAIR = 0.001;
 
 /**
  * What an effect puts on words (docs/designstudio.md, "Word effects"), as the engine's settings; every one of them
@@ -288,8 +418,29 @@ function effectAttrs(l: TextLayer): Record<string, unknown> {
     sceneFunc: undefined,
     band: undefined,
     bandReach: 0,
+    fxKind: undefined,
+    fxColor: undefined,
+    fxReach: 0,
+    fxEdge: 0,
+    ink: undefined,
   };
   if (!fx) return off;
+  /**
+   * Words drawn more than once. They carry an edge too thin to see, which is never drawn (each copy is inked its
+   * own way): the engine draws a see-through thing that has both a fill and an edge off to one side first and then
+   * fades it whole, so see-through words don't show their copies through themselves.
+   */
+  const again = (reach: number, edge = 0) => ({
+    ...off,
+    sceneFunc: drawEffect,
+    fxKind: fx.kind,
+    fxColor: fx.color,
+    fxReach: reach,
+    fxEdge: edge,
+    ink: l.color,
+    stroke: l.color,
+    strokeWidth: HAIR,
+  });
   switch (fx.kind) {
     case 'shadow':
       return {
@@ -327,6 +478,51 @@ function effectAttrs(l: TextLayer): Record<string, unknown> {
       };
     case 'highlight':
       return { ...off, sceneFunc: drawHighlight, band: fx.color, bandReach: l.size * (0.08 + 0.3 * much) };
+    case 'soft':
+      // Straight below, wide and faint: the words look lifted off the page.
+      return {
+        ...off,
+        shadowEnabled: true,
+        shadowColor: fx.color,
+        shadowBlur: l.size * (0.12 + 0.4 * much),
+        shadowOffsetY: l.size * (0.05 + 0.12 * much),
+        shadowOpacity: 0.3 + 0.35 * much,
+      };
+    case 'neon':
+      // A lit tube: pale in the middle, its own color at the edge, and that color glowing round it.
+      return {
+        ...off,
+        fill: mixColors(l.color, '#ffffff', 0.72),
+        stroke: l.color,
+        strokeWidth: l.size * 0.025,
+        fillAfterStrokeEnabled: true,
+        shadowEnabled: true,
+        shadowColor: l.color,
+        shadowBlur: l.size * (0.1 + 0.45 * much),
+      };
+    case 'sticker':
+      // The edge goes behind the letters, like an outline; the shadow is the whole sticker's.
+      return {
+        ...off,
+        stroke: fx.color,
+        strokeWidth: l.size * (0.1 + 0.2 * much),
+        fillAfterStrokeEnabled: true,
+        shadowEnabled: true,
+        shadowColor: '#000000',
+        shadowBlur: l.size * 0.1,
+        shadowOffsetY: l.size * 0.04,
+        shadowOpacity: 0.3,
+      };
+    case 'solid':
+      return again(l.size * (0.03 + 0.1 * much));
+    case 'block':
+      return again(l.size * (0.03 + 0.15 * much));
+    case 'trail':
+      return again(l.size * (0.015 + 0.06 * much));
+    case 'split':
+      return again(l.size * (0.01 + 0.06 * much));
+    case 'shifted':
+      return again(l.size * (0.02 + 0.1 * much), l.size * 0.03);
   }
 }
 

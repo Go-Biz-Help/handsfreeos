@@ -50,6 +50,7 @@ import {
   type PageAlign,
   type SnapGuide,
 } from '@hfos/core/addons/design/layout';
+import { newLookText, wordLook } from '@hfos/core/addons/design/looks';
 import { withPagesSized, withSizesSaid } from '@hfos/core/addons/design/resize';
 import {
   pageSizeOf,
@@ -674,20 +675,25 @@ export default function DesignEditor({
     [first.layers, page, picked, workspaceId],
   );
 
+  /** New words, under the words already on the page with a little air while there's room: never on top of them. */
+  const underWords = (made: TextLayer): TextLayer => {
+    const lowest = Math.max(
+      0,
+      ...first.layers.flatMap((l) => {
+        const box = l.kind === 'text' ? stage.current?.boxOf(l.id) : null;
+        return box ? [box.y + box.height] : [];
+      }),
+    );
+    const y = lowest + made.size * 0.5;
+    const fits = lowest > 0 && y + made.size * made.lineHeight <= page.height;
+    return fits ? { ...made, y: tidy(y) } : made;
+  };
   const rail: RailActions = {
-    addText: (kind: TextStarter, text: string) => {
-      // Under the words already on the page, with a little air, while there's room: never on top of them.
-      const lowest = Math.max(
-        0,
-        ...first.layers.flatMap((l) => {
-          const box = l.kind === 'text' ? stage.current?.boxOf(l.id) : null;
-          return box ? [box.y + box.height] : [];
-        }),
-      );
-      const made = newText(page, kind, { text, count, ...wordsStart(kind, kit) });
-      const y = lowest + made.size * 0.5;
-      const fits = lowest > 0 && y + made.size * made.lineHeight <= page.height;
-      add(fits ? { ...made, y: tidy(y) } : made);
+    addText: (kind: TextStarter, text: string) =>
+      add(underWords(newText(page, kind, { text, count, ...wordsStart(kind, kit) }))),
+    addLook: (key) => {
+      const look = wordLook(key);
+      if (look) add(underWords(newLookText(page, look, kit, { count })));
     },
     addShape: (kind: ShapeStarter) => {
       const color = brandColorOf(kit);

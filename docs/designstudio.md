@@ -17,8 +17,9 @@ one for each customer: blanks in a design's words, filled for each of many; part
 and the angle said on the page and typed in the panel, Keep shape, a lock for X, Y and the angle, and Fit box to
 words; part 11, picking, locking, shapes and fonts: a box dragged on the page to pick several things, a
 right-click menu, a locked thing that's picked and unlocked on the page, 16 more shapes, and a font list that tries
-a font on the page before it's kept; and part 12, sizes: Change size changes the design itself, every page or
-only one, so one design holds pages of different sizes. The add-on is in
+a font on the page before it's kept; part 12, sizes: Change size changes the design itself, every page or
+only one, so one design holds pages of different sizes; and part 13, more for words: eight more word effects,
+each on a tile that shows it, and twelve ready-made looks. The add-on is in
 `development`, offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
 business.
 
@@ -35,6 +36,7 @@ business.
 | New words, pictures, shapes and pages, and changing a drawing   | `things.ts` (pure)                                                                   |
 | Drawing a thing, and laying a page out off-screen               | `nodes.ts` (pure; whoever draws hands the engine in)                                 |
 | The drawn shapes: a star, an arrow, a heart and the rest        | `shapes.ts` (pure)                                                                   |
+| The ready-made looks for words                                  | `looks.ts` (pure)                                                                    |
 | The icons, and finding one by a word                            | `icons.ts` (pure; written by `scripts/design-icons.mjs`, never by hand)              |
 | Free photos: the library's addresses, credits and search shapes | `photos.ts` (pure)                                                                   |
 | A design as a PDF, with a print shop's edges                    | `pdf.ts` (pure; whoever makes the file hands the writer in)                          |
@@ -68,6 +70,7 @@ business.
 | The editor, its pages strip, AI words, Download and its dialogs | `apps/web/src/addons/design/editor/`                                                 |
 | The Crop box, and where a picture is shown from                 | `editor/crop-dialog.tsx`, `editor/src.ts`                                            |
 | The right-click menu, and the font list                         | `editor/page-menu.tsx`, `editor/font-pick.tsx`                                       |
+| Small pictures of words, for an effect's tile and a look's      | `editor/shots.ts` (drawn by `wordsShots` in `editor/stage.ts`)                       |
 | Make a picture, Remove background, and Change size              | `editor/ai-pictures.tsx`, `editor/resize-dialog.tsx`, `size-picker.tsx`              |
 | Make one for each customer, and handing a file to the browser   | `editor/many-dialog.tsx`, `editor/save-file.ts`                                      |
 | The Assistant's checklist for its screens                       | `packages/core/src/assistant/ledger/design.json`                                     |
@@ -494,15 +497,67 @@ receipt, the phone number on a truck.
 
 ## Word effects
 
-Shadow, Glow, Outline, Hollow (the letters' edges alone) and Highlight (a band of color behind each line), each
-with a color and how much.
+Thirteen of them, each with how much, and most with a color of its own. One at a time.
+
+| Effect       | Key         | What it is                                                                        |
+| ------------ | ----------- | --------------------------------------------------------------------------------- |
+| Shadow       | `shadow`    | A blurred shadow, down and to the right                                           |
+| Glow         | `glow`      | A blur of color all round                                                         |
+| Outline      | `outline`   | An edge round the letters                                                         |
+| Hollow       | `hollow`    | The letters' edges alone, in the words' own color                                 |
+| Highlight    | `highlight` | A band of color behind each line                                                  |
+| Soft shadow  | `soft`      | A wide, faint shadow straight below: the words look lifted off the page           |
+| Solid shadow | `solid`     | A copy with a hard edge, down and to the right                                    |
+| Block        | `block`     | Depth behind the letters, like blocks seen from a little above                    |
+| Trail        | `trail`     | Three fainter copies trailing off behind                                          |
+| Color split  | `split`     | A copy to the left in the effect's color, and one to the right in its opposite    |
+| Neon         | `neon`      | Pale letters, edged and glowing in the words' own color                           |
+| Sticker      | `sticker`   | A thick edge all round, and a little shadow under the whole                       |
+| Shifted fill | `shifted`   | The letters' edge in the words' own color, their fill in the effect's a step away |
 
 - **A box of words holds one effect or none:** `effect: { kind, color, amount }`, with `amount` from 0 to 1.
+- **A key is kept in drawings and said to the Assistant.** Add to the end of `TEXT_EFFECTS`; never rename or
+  reuse one. A test holds the list.
 - **Each starts in a color that suits the words** (`newEffect`): a pale outline on dark words, a dark one on pale.
+- **Hollow and neon have no color of their own.** They're in the words' own, so the panel offers none
+  (`effectHasColor`).
 - **They're sized from the words' own size** (`effectAttrs` in `nodes.ts`), so an effect looks the same on a
   business card and a banner, and a file matches the screen.
-- **An outline is drawn behind the letters,** so a thick one never eats into them.
+- **An outline and a sticker's edge are drawn behind the letters,** so a thick one never eats into them.
+- **Words drawn more than once are the engine's own drawing, each time** (`drawWords`). A solid shadow, a block,
+  a trail, a color split and a shifted fill ask the engine to draw the words once for each copy, inked the copy's
+  way: its lines, spacing, lining up and underline are never worked out a second time here.
+- **A block is a copy for every pixel of its depth,** counted in the pixels it's drawn in, so it's one solid depth
+  on the screen and in a file four times the size. Never more than 200.
+- **See-through words fade as one thing.** Words with copies carry an edge too thin to see, so the engine draws
+  them off to one side and fades the whole: no copy shows through the letters. A blurred shadow is the engine's
+  own, and does show through see-through letters, as Shadow always has.
+- **The panel shows each on a tile:** two letters in the picked words' own font and color, on the page's color,
+  with the effect as it first comes. The tiles are drawn by the page's own drawing code (`wordsShots` in
+  `stage.ts`), never a second way in CSS.
 - **Words with an effect become a picture in an email.** An email's own words can't carry one.
+
+## Ready-made looks for words
+
+Twelve looks in the Words panel, each a font, a weight, a color and an effect that go together: Poster, Neon
+sign, Sticker, Elegant, Retro, Pop, Open letters, Marker, Speed, Color split, Raised and Misprint. Press one and
+its sample words are on the page, sized like a heading, ready to type over.
+
+- **Ours, written as code** (`looks.ts`): nothing traced, adapted or brought in from anywhere, sample words
+  included.
+- **Words made from a look are ordinary words.** Nothing remembers which look they came from, so every setting
+  changes like any other words', and a look can change later without changing a design already made.
+- **A look in the brand color follows the brand kit** (Sticker, Open letters, Speed, Raised): the words carry
+  `colorFrom: 'brand'`, and Speed's trail does too. With no brand color yet they're HandsFreeOS's blue and follow
+  nothing.
+- **The others are in colors of their own,** picked to read on most pages. A look made for a dark page (Neon
+  sign) still wants one.
+- **Each tile is the look's own sample, drawn by the page's own drawing code,** as small as fits. A sample is at
+  most ten letters so it reads there.
+- **The Assistant asks for one by its key** (`add_words` with `look`). Its words are a headline unless the step
+  says `style`, and a font, color or effect said in the same step wins over the look's.
+- **A key is said to the Assistant.** Add to the end of `WORD_LOOK_KEYS`; never rename or reuse one. A test holds
+  the list.
 
 ## Free photos
 
@@ -998,7 +1053,8 @@ link to Templates opens the web.
   photos (`design_search_photos`), which changes nothing, asking what AI pictures are set up
   (`design_can_make_pictures`), and reading how the ones asked for came out (`design_read_ai_pictures`).
 - **Waits on a Confirm card:** starting a blank design, starting from a ready-made template or one of the
-  business's own, making a whole design from words, changing one in steps, renaming, copying, saving as a
+  business's own, making a whole design from words, changing one in steps (words in a ready-made look and
+  every word effect among them), renaming, copying, saving as a
   template, bringing an earlier version back, putting a design on a customer as a PDF or a PNG, putting one on
   each of up to 100 customers, companies, leads or records with their own details filled in
   (`design_put_on_each`), keeping one in Your pictures, changing a design's size or making a copy in another size, removing one, and the two
@@ -1036,6 +1092,10 @@ link to Templates opens the web.
   from anywhere. Their words are written here too. No stock photos.
 - **A template's key is kept on events and said to the Assistant.** Never rename or reuse one; a test holds the
   list. The same goes for a kind (`flyer`, `newsletter`, `social`, `card`, `postcard`, `sign`).
+- **A word effect's key is kept in drawings, and a look's is said to the Assistant.** Add to the end of
+  `TEXT_EFFECTS` or `WORD_LOOK_KEYS`; never rename or reuse one. A test holds each list.
+- **Never draw an effect a second way.** A tile, a file and the page all come from `effectAttrs` and `drawWords`
+  in `nodes.ts`. A CSS shadow that looks about right would drift from what's downloaded.
 - **A template uses the brand's colors by role, never by value.** Draw with `BRAND`, `SOFT`, `DEEP`, `BRAND_TEXT`,
   `ON_BRAND` and `ON_DEEP` from `sketch.ts`. A hex typed in for a brand color would stay behind when the kit
   changes, and the test above fails.
@@ -1303,8 +1363,29 @@ link to Templates opens the web.
 - **A tab left open from before part 12 drops a page's own size when it saves.** It doesn't know the word. It's
   asked to reload as soon as anyone else saves, and the earlier version has the sizes.
 
+## Where part 13 differs from the plan
+
+- **Part 13 wasn't in the first plan.** It's from the owner's second batch of notes of 2 Dec 2026, "text
+  effects", with a screenshot of what to cover. What it shows is covered our own way: our names, our drawing, our
+  looks, nothing traced.
+- **Eight effects were added to the five, not nine new ones.** Shadow, Outline, Hollow and Highlight were already
+  there. The eight are the looks the five couldn't make.
+- **No new kind of thing in a drawing.** An effect's `kind` may hold eight more values, and a look leaves ordinary
+  words. The drawing's `v` stays 1: no migration, and no `dataMigrations` step.
+- **An API from before part 13 refuses a drawing with a new effect,** since it doesn't know the key. The browser
+  gets a push minutes before the API does, so for those minutes a save with a new effect says it couldn't save,
+  and saves once the API is there. Nothing is lost or dropped.
+- **Curved words are their own part.** Words on an arc change the box a thing fills, which picking, snapping,
+  typed sizes and Make it an email all read.
+
 ## Not yet
 
+- Curved words: words along an arc or round a circle.
+- More than one effect on the same words, and an effect on part of a box of words.
+- An effect's tile showing it as it's tuned. A tile shows the effect as it first comes.
+- A ready-made look put on words already on the page, and a business's own looks, kept to use again. A look adds
+  new words; copy a box of words to use its settings again.
+- Looks that pair a heading with a line under it, as one thing.
 - Picking which pages change size, other than all of them or the one showing. Change one at a time.
 - A page's size changed by dragging the paper's edge, and turning a page on its side with one button. Type the
   size the other way round.
@@ -1318,7 +1399,8 @@ link to Templates opens the web.
   grouped.
 - Rounded corners on a drawn shape, and a star with more or fewer points. Each is one outline.
 - A person's own shape, drawn with a pen or brought in as an SVG.
-- Trying a color, a size or an effect on the page before it's kept, the way a font is tried.
+- Trying a color, a size or an effect on the page before it's kept, the way a font is tried. An effect's tile
+  shows it in small.
 - The right-click menu on the pages strip, in Layers, and on the phone.
 - A dragged box that picks only what's wholly inside it.
 - The numbers in the panel following a drag as it happens. The label on the page does; the panel catches up when
@@ -1342,7 +1424,7 @@ link to Templates opens the web.
 - Putting a design on a customer from the customer's own page. It's asked from the editor.
 - Words kept as words in a PDF, and print colors (CMYK). A PDF's pages are pictures at 300 dots an inch.
 - Print edges on a file the worker draws. They're in the browser's Download.
-- Pages of different sizes in one design, and ready-made templates of more than one page.
+- Ready-made templates of more than one page.
 - An italic the worker draws when Google has none for that font: it falls back to upright.
 - Ready-made templates with photos in them, and ones made for more lines of work than the trades' yard sign.
 - Searching the ready-made templates by a word. There are 42, sorted by kind.

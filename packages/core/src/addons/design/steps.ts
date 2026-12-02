@@ -25,6 +25,7 @@ import {
 import { isFontName } from '../../look/fonts';
 import { designIcon, designIconName, findDesignIcons } from './icons';
 import { alignOnPage, turnedAboutMiddle, turnedBox, type PageSize } from './layout';
+import { newLookText, wordLook } from './looks';
 import type { DesignStep } from './schemas';
 import type { DrawnShapeKey } from './shapes';
 import { pageSizeOf, pageSizeOn, sizeWords } from './sizes';
@@ -494,13 +495,14 @@ export function applySteps(
       case 'add_words': {
         if (!s.text?.trim()) refuse(W.wordsNeeded);
         const { index, no } = pageAtStep();
-        const style = s.style ?? 'body';
-        const layer = newText(on(index).page, style, {
-          text: s.text!,
-          ...wordsStart(style, ctx.kit),
-          count: doc.pages[index]!.layers.length,
-        });
-        put(layer, index, no, W.addWords(style, s.text!));
+        const look = s.look ? wordLook(s.look) : undefined;
+        // Words in a look are a headline unless the step says smaller.
+        const style = s.style ?? (look ? 'heading' : 'body');
+        const count = doc.pages[index]!.layers.length;
+        const layer = look
+          ? newLookText(on(index).page, look, ctx.kit, { text: s.text!, kind: style, count })
+          : newText(on(index).page, style, { text: s.text!, ...wordsStart(style, ctx.kit), count });
+        put(layer, index, no, look ? W.addLook(look.name, s.text!) : W.addWords(style, s.text!));
         break;
       }
       case 'add_shape': {
@@ -736,7 +738,7 @@ export interface OutlineThing {
   readonly locked?: true;
   /** The ways it's held in the editor: "x" (not left or right), "y" (not up or down), "turn", and "ratio" (it keeps its shape). */
   readonly held?: readonly ('x' | 'y' | 'turn' | 'ratio')[];
-  /** The effect on words: shadow, glow, outline, hollow or highlight. */
+  /** The effect on words, by its key: shadow, glow, outline, block, neon and the rest (`TEXT_EFFECTS`). */
   readonly effect?: string;
   /** Which icon, by what it shows. */
   readonly icon?: string;
