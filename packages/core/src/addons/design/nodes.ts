@@ -15,8 +15,16 @@
  * (`drawWords`). Curved and wavy words (./curve.ts) are the engine's own drawing too: it draws them a letter at a
  * time, and each letter is moved onto the arc or the wave and turned as it goes (`bendLetters`).
  */
-import type { DesignLayer, DesignPage, DesignPicture, PictureCrop, TextLayer } from './doc';
+import {
+  chartWeights,
+  type DesignLayer,
+  type DesignPage,
+  type DesignPicture,
+  type PictureCrop,
+  type TextLayer,
+} from './doc';
 import { mixColors } from '../../look/colour';
+import { chartMarks, type ChartMeasure, type ChartSpec } from './charts';
 import {
   bendMiddle,
   bendOf,
@@ -140,6 +148,9 @@ interface Pen {
   translate(x: number, y: number): void;
   rotate(angle: number): void;
   arc(x: number, y: number, radius: number, from: number, to: number, back?: boolean): void;
+  /** Words, in the font, lining up and baseline the pen is set to. */
+  fillText(text: string, x: number, y: number): void;
+  measureText(text: string): { width: number };
   /** How see-through the pen is drawing now. */
   readonly globalAlpha?: number;
   /** What it draws on: how many of its pixels make one of the page's. */
@@ -209,6 +220,98 @@ const drawGraphic: Draw = (pen, shape) => {
       pen.fill();
     }
   }
+};
+
+/** A box with its corners rounded, as a path. */
+function roundBox(pen: Pen, x: number, y: number, width: number, height: number, corners: number) {
+  const r = Math.max(0, Math.min(corners, width / 2, height / 2));
+  pen.beginPath();
+  if (r > 0) {
+    const quarter = Math.PI / 2;
+    pen.moveTo(x + r, y);
+    pen.lineTo(x + width - r, y);
+    pen.arc(x + width - r, y + r, r, -quarter, 0);
+    pen.lineTo(x + width, y + height - r);
+    pen.arc(x + width - r, y + height - r, r, 0, quarter);
+    pen.lineTo(x + r, y + height);
+    pen.arc(x + r, y + height - r, r, quarter, 2 * quarter);
+    pen.lineTo(x, y + r);
+    pen.arc(x + r, y + r, r, 2 * quarter, 3 * quarter);
+  } else pen.rect(x, y, width, height);
+  pen.closePath();
+}
+
+/** The words `base` a chart asks for, as the canvas calls them. */
+const CHART_BASE = { top: 'top', middle: 'middle', bottom: 'bottom' } as const;
+
+/**
+ * A chart (./charts.ts): laid out in its box as it's drawn, so its words are measured in the very font they're
+ * drawn in, and then each mark is put on with the pen. Nothing of the layout is kept: a chart made wider is laid
+ * out again for its new box.
+ */
+const drawChart: Draw = (pen, shape) => {
+  const spec = shape.getAttr('spec') as ChartSpec | undefined;
+  if (!spec) return;
+  const family = `"${String(shape.getAttr('font') ?? 'Inter')}", sans-serif`;
+  const [regular, bold] = (shape.getAttr('weights') as readonly number[] | undefined) ?? [400, 700];
+  const fontOf = (size: number, strong: boolean) =>
+    `${strong ? bold : regular} ${Math.max(1, size)}px ${family}`;
+  const measure: ChartMeasure = (text, size, strong) => {
+    pen.setAttr('font', fontOf(size, strong));
+    return pen.measureText(text).width;
+  };
+  const shows = pen.globalAlpha ?? 1;
+  for (const m of chartMarks(spec, shape.width(), shape.height(), measure)) {
+    pen.setAttr('globalAlpha', shows * (m.alpha ?? 1));
+    if (m.is === 'box') {
+      roundBox(pen, m.x, m.y, m.width, m.height, m.radius);
+      pen.setAttr('fillStyle', m.color);
+      pen.fill();
+    } else if (m.is === 'shape') {
+      pen.beginPath();
+      m.points.forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y)));
+      pen.closePath();
+      pen.setAttr('fillStyle', m.color);
+      pen.fill();
+    } else if (m.is === 'line') {
+      pen.beginPath();
+      m.points.forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y)));
+      pen.setAttr('lineWidth', m.thick);
+      pen.setAttr('lineCap', 'round');
+      pen.setAttr('lineJoin', 'round');
+      pen.setAttr('strokeStyle', m.color);
+      pen.stroke();
+    } else if (m.is === 'slice') {
+      pen.beginPath();
+      pen.arc(m.cx, m.cy, m.r, m.from, m.to);
+      if (m.inner > 0) pen.arc(m.cx, m.cy, m.inner, m.to, m.from, true);
+      else pen.lineTo(m.cx, m.cy);
+      pen.closePath();
+      pen.setAttr('fillStyle', m.color);
+      pen.fill();
+    } else if (m.is === 'arc') {
+      const whole = m.to - m.from >= Math.PI * 2 - 0.0001;
+      pen.beginPath();
+      pen.arc(m.cx, m.cy, m.r, m.from, m.to);
+      pen.setAttr('lineWidth', m.thick);
+      pen.setAttr('lineCap', whole ? 'butt' : 'round');
+      pen.setAttr('strokeStyle', m.color);
+      pen.stroke();
+    } else if (m.is === 'dot') {
+      pen.beginPath();
+      pen.arc(m.cx, m.cy, m.r, 0, Math.PI * 2);
+      pen.closePath();
+      pen.setAttr('fillStyle', m.color);
+      pen.fill();
+    } else {
+      pen.setAttr('font', fontOf(m.size, m.bold));
+      pen.setAttr('textAlign', m.align);
+      pen.setAttr('textBaseline', CHART_BASE[m.base]);
+      pen.setAttr('fillStyle', m.color);
+      pen.fillText(m.text, m.x, m.y);
+    }
+  }
+  pen.setAttr('globalAlpha', shows);
 };
 
 /**
@@ -947,7 +1050,7 @@ export const classOf = (l: DesignLayer): NodeClass =>
     ? 'Text'
     : l.kind === 'image'
       ? 'Image'
-      : l.kind === 'icon' || l.kind === 'qr' || l.kind === 'graphic'
+      : l.kind === 'icon' || l.kind === 'qr' || l.kind === 'graphic' || l.kind === 'chart'
         ? 'Rect'
         : l.shape === 'line'
           ? 'Line'
@@ -968,6 +1071,7 @@ export function makeNode(kit: NodeKit, l: DesignLayer): DrawnNode {
   if (l.kind === 'qr') return new kit.Rect({ ...base, sceneFunc: drawQr, hitFunc: hitBox });
   if (l.kind === 'graphic')
     return new kit.Rect({ ...base, sceneFunc: drawGraphic, hitFunc: hitBox });
+  if (l.kind === 'chart') return new kit.Rect({ ...base, sceneFunc: drawChart, hitFunc: hitBox });
   if (l.forPicture && l.shape !== 'line') return new kit.Rect(base);
   if (l.shape === 'ellipse') return new kit.Ellipse({ ...base, radiusX: 1, radiusY: 1 });
   if (l.shape === 'line') return new kit.Line({ ...base, lineCap: 'round' });
@@ -1073,6 +1177,21 @@ export function dressNode(
       inks: graphicInks(l.graphic, l.color, l.color2, l.color3),
       // A fill and an edge too thin to see, neither of them drawn: with both, the engine draws a see-through
       // graphic off to one side and fades the result, so one part never shows through another.
+      fill: l.color,
+      stroke: l.color,
+      strokeWidth: HAIR,
+    });
+    return;
+  }
+  if (l.kind === 'chart') {
+    node.setAttrs({
+      width: l.width,
+      height: l.height,
+      // The chart itself is what's laid out, each time it's drawn.
+      spec: l,
+      font: l.font,
+      weights: chartWeights(l.font),
+      // As for a graphic: a see-through chart fades as one thing, its bars never showing through its lines.
       fill: l.color,
       stroke: l.color,
       strokeWidth: HAIR,

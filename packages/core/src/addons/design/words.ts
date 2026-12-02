@@ -317,6 +317,7 @@ export const DESIGN_WORDS = {
       icons: 'Icons',
       graphics: 'Graphics',
       frames: 'Frames',
+      charts: 'Charts',
       qr: 'QR code',
       kit: 'Brand kit',
       layers: 'Layers',
@@ -450,6 +451,13 @@ export const DESIGN_WORDS = {
         `No graphic matches “${typed}”. Try a plainer word, like ribbon, seal or arrow.`,
       add: (name: string) => `Add the ${name} graphic`,
     },
+    /** Charts (docs/designstudio.md, "Charts"). */
+    charts: {
+      hint: 'Click a chart to add it to the page, then type your own names and numbers over ours.',
+      lists: 'For a few numbers',
+      one: 'For one number',
+      add: (name: string) => `Add a ${name.toLowerCase()}`,
+    },
     /** Frames and photo grids (docs/designstudio.md, "Frames and photo grids"). */
     frames: {
       hint: 'A frame holds a picture in a shape. Click one to add it, then choose its picture.',
@@ -528,6 +536,7 @@ export const DESIGN_WORDS = {
       line: 'Line',
       icon: 'Icon',
       graphic: 'Graphic',
+      chart: 'Chart',
       qr: 'QR code',
       photo: 'Photo',
       /** With several things picked. */
@@ -560,6 +569,33 @@ export const DESIGN_WORDS = {
       framePartHint:
         'Or double-click it on the page. Make the frame any shape you like: its picture is never stretched.',
       frameShape: 'Shape',
+      /** A chart's own. */
+      chartKind: 'Kind of chart',
+      chartData: 'Names and numbers',
+      chartName: 'Name',
+      chartNumber: 'Number',
+      chartNameOf: (row: number) => `Name ${row}`,
+      chartNumberOf: (row: number) => `Number ${row}`,
+      chartRemove: (row: number) => `Take out row ${row}`,
+      chartAdd: 'Add a row',
+      chartFull: (most: number) => `A chart holds up to ${most} numbers.`,
+      chartPaste: 'Copied rows from a spreadsheet? Paste them into a Name box to fill every row.',
+      chartPasted: (rows: number) => `${rows} ${rows === 1 ? 'row' : 'rows'} filled in.`,
+      chartOf: 'Out of',
+      chartOfHint: 'Leave it empty to show a percent.',
+      chartOfDots: (most: number) => `A whole number, up to ${most}: one dot for each.`,
+      chartShow: 'What shows',
+      chartNames: 'Names',
+      chartNumbers: 'Numbers',
+      chartBefore: 'Before a number',
+      chartBeforeHint: '$',
+      chartAfter: 'After a number',
+      chartAfterHint: '%',
+      chartColor: 'Color',
+      chartMany: 'A color for each one',
+      chartInk: 'Color of its words',
+      chartFont: 'Font',
+      chartScale: 'Size of its words',
       /** Words' own. */
       effect: 'Effect',
       effectNone: 'None',
@@ -1114,6 +1150,11 @@ export const DESIGN_STEP_WORDS = {
   addMoreLogo: (which: number) => `Add logo ${which} from the brand kit`,
   addIcon: (name: string) => `Add an icon: ${name}`,
   addGraphic: (name: string) => `Add a graphic: ${name}`,
+  /** "Add a column chart of 4 numbers", "Add a progress ring: 72%". */
+  addChart: (name: string, numbers: number, one: string | null) =>
+    one === null
+      ? `Add a ${name.toLowerCase()} of ${numbers} ${numbers === 1 ? 'number' : 'numbers'}`
+      : `Add a ${name.toLowerCase()}: ${one}`,
   addQr: (link: string) => `Add a QR code that opens ${quoted(link, 60)}`,
   addPhoto: (by: string) => `Add a free photo by ${by}`,
   /** "Add a circle frame", "Add an arrow frame with a picture in it". */
@@ -1158,6 +1199,9 @@ export const DESIGN_STEP_WORDS = {
     corners: 'its corners',
     picture: 'its picture',
     takeOut: 'its picture, taken out',
+    chart: 'the kind of chart it is',
+    numbers: 'its names and numbers',
+    shows: 'what it shows',
     effect: 'its effect',
     frame: 'the shape it’s cut to',
     crop: 'the part of it that shows',
@@ -1211,6 +1255,17 @@ export const DESIGN_STEP_WORDS = {
     `That’s a graphic, so it has no ${what}. Its colors, size and place can change, or it can be swapped for another graphic.`,
   notForFrame: (what: string) =>
     `That’s an empty frame, so it has no ${what}. Put a picture in it with pictureId or photo, or change its shape, size and place.`,
+  notForChart: (what: string) =>
+    `That’s a chart, so it has no ${what}. Its names and numbers (data), its kind, colors, font, size and place can change.`,
+  chartNeeded: (kinds: readonly string[]) => `Say which kind of chart: ${kinds.join(', ')}.`,
+  chartDataNeeded:
+    'Say the chart’s names and numbers: data, with a label and a value for each. A chart is never added with made-up numbers.',
+  chartOneNumber: (name: string) =>
+    `A ${name.toLowerCase()} shows one number. Give data one label and value, and say what it’s out of with of.`,
+  chartOfNotHere: (name: string) =>
+    `A ${name.toLowerCase()} has nothing its numbers are out of. of is for a progress bar, a progress ring or progress dots.`,
+  chartDotsOf: (most: number) =>
+    `Progress dots count out of a whole number up to ${most}: one dot for each. Use a progress bar or ring for a bigger number.`,
   frameNotLine:
     'A frame can’t be a line: it has to hold a picture. Pick a box, a circle or a drawn shape like a star or a heart.',
   frameEmpty: 'That frame is empty already. To take the frame itself off the page, remove it.',

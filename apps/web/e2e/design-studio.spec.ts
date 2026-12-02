@@ -70,6 +70,11 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   Choose the part that shows opens the Crop box with no shapes to pick. Cut to a heart, another photo takes the
  *   first one's place; Take the picture out leaves the heart empty and Undo puts the photo back. A photo grid's
  *   three frames are filled by three clicks, and the next photo is a new thing. It's all kept after a reload.
+ * - Charts: seven kinds for a few numbers and three for one, each on a tile. A column chart lands with numbers to
+ *   type over: a name and a number typed, a number that isn't one put back, a row added with the cursor in it and
+ *   one removed. Rows pasted from a spreadsheet fill the chart, and Undo takes them back in one step. Made a pie
+ *   it keeps its rows and loses Before and After; made a progress ring it keeps its first number, and says what
+ *   it's out of. It's all kept after a reload.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -1604,4 +1609,112 @@ test('an owner puts a photo in a frame, chooses its part, takes it out, and fill
   await layers.nth(1).click();
   await expect(title).toHaveText('Picture in a frame');
   await expect(editor.getByTestId('design-props')).toContainText('Part of a group');
+});
+
+test('an owner adds a chart, types and pastes its numbers, and makes the columns a pie and then a progress ring', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(240_000);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { email } = await signUpAndConfirm(page, 'design-charts');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Our year in numbers');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const title = editor.getByTestId('design-props-title');
+
+  // Charts: seven kinds for a few numbers and three for one, each on a tile.
+  await editor.getByTestId('design-rail-charts').click();
+  await expect(editor.getByTestId('design-charts').getByRole('button')).toHaveCount(7);
+  await expect(editor.getByTestId('design-charts-one').getByRole('button')).toHaveCount(3);
+
+  // A column chart lands picked, with a few plain numbers to type over.
+  await editor.getByTestId('design-add-chart-column').click();
+  await expect(title).toHaveText('Chart');
+  const kind = editor.getByTestId('design-chart-kind');
+  await expect(kind).toHaveValue('column');
+  const names = editor.getByTestId('design-chart-rows').locator('input[data-chart-name]');
+  await expect(names).toHaveCount(4);
+  const name = (row: number) => editor.getByTestId(`design-chart-name-${row}`);
+  const number = (row: number) => editor.getByTestId(`design-chart-number-${row}`);
+
+  // A name and a number typed, the number as a person writes one.
+  await name(1).fill('Repairs');
+  await number(1).fill('1,250');
+  await expect(number(1)).toHaveValue('1250');
+
+  // What isn't a number is marked, and goes back to the last one that was.
+  await number(2).fill('lots');
+  await expect(number(2)).toHaveAttribute('aria-invalid', 'true');
+  await name(2).click();
+  await expect(number(2)).toHaveValue('38');
+
+  // A new row starts with the cursor in it; a row is taken out by its own button.
+  await editor.getByTestId('design-chart-add-row').click();
+  await expect(names).toHaveCount(5);
+  await expect(name(5)).toBeFocused();
+  await page.keyboard.type('Decks');
+  await number(5).fill('640');
+  await editor.getByTestId('design-chart-remove-3').click();
+  await expect(names).toHaveCount(4);
+  await expect(name(3)).toHaveValue('Winter');
+  await expect(name(4)).toHaveValue('Decks');
+
+  // Rows copied from a spreadsheet fill the chart, and Undo takes them back in one step.
+  await page.evaluate(() =>
+    navigator.clipboard.writeText('Mon\t3\nTue\t7\nWed\t5\nThu\t9\nFri\t12\n'),
+  );
+  await name(1).focus();
+  await page.keyboard.press('ControlOrMeta+V');
+  await expect(names).toHaveCount(5);
+  await expect(name(5)).toHaveValue('Fri');
+  await expect(number(5)).toHaveValue('12');
+  await expect(editor.getByTestId('design-chart-pasted')).toHaveText('5 rows filled in.');
+  await editor.getByTestId('design-undo').click();
+  await expect(names).toHaveCount(4);
+  await expect(name(1)).toHaveValue('Repairs');
+
+  // What shows: a dollar sign before each number, and a color for each column.
+  await editor.getByTestId('design-chart-before').fill('$');
+  await editor.getByTestId('design-chart-many').check();
+  await expect(editor.getByTestId('design-chart-many')).toBeChecked();
+
+  // A pie keeps the rows. It shows shares, so it has nothing to write before or after a number.
+  await kind.selectOption('pie');
+  await expect(names).toHaveCount(4);
+  await expect(editor.getByTestId('design-chart-before')).toHaveCount(0);
+  await expect(editor.getByTestId('design-chart-many')).toBeChecked();
+
+  // A progress ring shows one number: the first row's, out of what's typed.
+  await kind.selectOption('ring');
+  await expect(names).toHaveCount(1);
+  await expect(name(1)).toHaveValue('Repairs');
+  await expect(number(1)).toHaveValue('1250');
+  await expect(editor.getByTestId('design-chart-add-row')).toHaveCount(0);
+  await expect(editor.getByTestId('design-chart-many')).toHaveCount(0);
+  const of = editor.getByTestId('design-chart-of');
+  await of.fill('5000');
+  await expect(of).toHaveValue('5000');
+  await expect(editor.getByTestId('design-chart-before')).toHaveValue('$');
+  await saved(page);
+
+  // It's kept: the ring in Layers by name, with its number and what it's out of.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(1);
+  await expect(layers.first()).toContainText('Progress ring');
+  await layers.first().click();
+  await expect(title).toHaveText('Chart');
+  await expect(kind).toHaveValue('ring');
+  await expect(number(1)).toHaveValue('1250');
+  await expect(of).toHaveValue('5000');
 });

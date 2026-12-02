@@ -4,17 +4,20 @@
  * see-through PNG leaves the page's color out; a PDF has a page for each page, at its real size, and says where a
  * print shop cuts; and a picture that isn't the business's own is never read. So are an icon, a QR code a phone can
  * read, a cropped picture, one cut to a circle, words with an effect, curved and wavy words, a graphic in its colors,
- * a frame (empty, and with a picture that's never stretched), a photo grid, and a free photo from the photo library's own address and nowhere else. No database, and no network: fonts come from
- * the files the worker ships.
+ * a frame (empty, and with a picture that's never stretched), a photo grid, a chart with its bars and its words, and a
+ * free photo from the photo library's own address and nowhere else. No database, and no network: fonts come from the
+ * files the worker ships.
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CHART_KINDS, type ChartKind } from '@hfos/core/addons/design/charts';
 import {
   blankDoc,
   TEXT_EFFECTS,
+  type ChartLayer,
   type DesignDoc,
   type DesignPicture,
   type GraphicLayer,
@@ -38,6 +41,7 @@ import { downloadSizeOf, pageSizeOf, workerSizeOf } from '@hfos/core/addons/desi
 import { STARTERS, starterDoc, starterSize } from '@hfos/core/addons/design/starters/index';
 import {
   cropped,
+  newChart,
   newEffect,
   newGraphic,
   newIcon,
@@ -1145,6 +1149,156 @@ describe('frames and photo grids', () => {
     expect(b).toBeGreaterThan(115);
     expect(b).toBeLessThan(140);
     expect(await rgb(drawn, 40, 40)).toEqual([...ORANGE]);
+  });
+});
+
+describe('charts', () => {
+  const page = pageSizeOf(POST);
+  const ORANGE = [226, 87, 43] as const;
+  const WHITE = [255, 255, 255] as const;
+  const INK = [26, 29, 35] as const;
+  const whole = { left: 0, top: 0, width: 1080, height: 1080 };
+  const box = { left: 240, top: 340, width: 600, height: 400 };
+
+  /** One chart on a white page: in the middle, 600 by 400, with its starting numbers and no words, unless said. */
+  const one = (kind: ChartKind, over: Partial<ChartLayer> = {}): DesignDoc =>
+    withLayer(blankDoc(), {
+      ...newChart(page, kind, { color: '#e2572b', font: 'Poppins' }),
+      x: box.left,
+      y: box.top,
+      width: box.width,
+      height: box.height,
+      names: false,
+      numbers: false,
+      ...over,
+    });
+  const png = async (doc: DesignDoc, scale = 1): Promise<Buffer> =>
+    (await drawPages({ doc, page, scale, type: 'image/png' }, deps()))[0]!.bytes;
+
+  it('draws columns in its color, each as tall as its number, in its box and nowhere else', async () => {
+    const drawn = await png(one('column'));
+    // Spring 24, Summer 38, Fall 30, Winter 16, against a ruler to 40: four columns 96 wide in a box 400 tall.
+    const inked = await count(drawn, box, ORANGE);
+    const tall = (24 + 38 + 30 + 16) / 40;
+    expect(inked).toBeGreaterThan(96 * 400 * tall * 0.93);
+    expect(inked).toBeLessThan(96 * 400 * tall * 1.01);
+    expect(await count(drawn, whole, ORANGE)).toBe(inked);
+    // Summer's column reaches nearly to the top; Winter's is short, and the page shows above it.
+    expect((await pixel(drawn, 240 + 225, 340 + 60)).slice(0, 3)).toEqual([...ORANGE]);
+    expect((await pixel(drawn, 240 + 525, 340 + 300)).slice(0, 3)).toEqual([...ORANGE]);
+    const above = await pixel(drawn, 240 + 525, 340 + 60);
+    expect(above[0]).toBeGreaterThan(245);
+    expect(above[2]).toBeGreaterThan(245);
+  });
+
+  it('writes its names and numbers in its ink and its font, and leaves them off when they’re hidden', async () => {
+    // The bottom of the box is where the names go, under the columns.
+    const names = { left: 240, top: 340 + 345, width: 600, height: 55 };
+    const bare = await png(one('column'));
+    expect(await count(bare, whole, INK, 30)).toBe(0);
+    const worded = await png(one('column', { names: true, numbers: true }));
+    expect(await count(worded, names, INK, 30)).toBeGreaterThan(400);
+    // And its numbers over the columns: Summer's 38 sits above the tallest.
+    const over = { left: 240 + 150, top: 340, width: 150, height: 60 };
+    expect(await count(worded, over, INK, 30)).toBeGreaterThan(60);
+    // In another color when it's said.
+    const white = await png(
+      withBackground(one('column', { names: true, numbers: true, ink: '#ffffff' }), '#101828'),
+    );
+    expect(await count(white, names, WHITE, 8)).toBeGreaterThan(400);
+  });
+
+  it('draws a pie as a whole circle of slices: the first in its color, the rest paler', async () => {
+    const drawn = await png(one('pie'));
+    // With no list beside it, the pie is in the middle of its box, 400 across.
+    const r = 200;
+    const blank = await count(drawn, box, WHITE, 2);
+    const inked = 600 * 400 - blank;
+    expect(inked).toBeGreaterThan(Math.PI * r * r * 0.96);
+    expect(inked).toBeLessThan(Math.PI * r * r * 1.01);
+    // Up and to the right of the middle is the first slice; left of it, a paler one.
+    expect((await pixel(drawn, 540 + 100, 540 - 100)).slice(0, 3)).toEqual([...ORANGE]);
+    const [pr, pg, pb] = await pixel(drawn, 540 - 100, 540 - 60);
+    expect(pr).toBeGreaterThanOrEqual(ORANGE[0]);
+    expect(pg).toBeGreaterThan(ORANGE[1] + 30);
+    expect(pb).toBeGreaterThan(ORANGE[2] + 30);
+    expect(pb).toBeLessThan(250);
+    // The box's corners are the page.
+    expect((await pixel(drawn, 245, 345)).slice(0, 3)).toEqual([...WHITE]);
+    // A donut is the same with its middle left to the page.
+    const donut = await png(one('donut'));
+    expect((await pixel(donut, 540 + 30, 540 - 30)).slice(0, 3)).toEqual([...WHITE]);
+    expect((await pixel(donut, 540 + 115, 540 - 115)).slice(0, 3)).toEqual([...ORANGE]);
+  });
+
+  it('fills a progress bar as far as its number, over a faint track the whole way', async () => {
+    const bar = { left: 240, top: 480, width: 600, height: 120 };
+    const drawn = await png(
+      one('progress', { x: bar.left, y: bar.top, width: bar.width, height: bar.height }),
+    );
+    // 72 out of 100: solid for 432 of its 600, then the track, which is the same color a good deal fainter.
+    expect((await pixel(drawn, 240 + 200, 540)).slice(0, 3)).toEqual([...ORANGE]);
+    expect((await pixel(drawn, 240 + 400, 540)).slice(0, 3)).toEqual([...ORANGE]);
+    const [tr, tg, tb] = await pixel(drawn, 240 + 520, 540);
+    expect(tr).toBeGreaterThan(244);
+    expect(tg).toBeGreaterThan(215);
+    expect(tg).toBeLessThan(235);
+    expect(tb).toBeGreaterThan(205);
+    expect(tb).toBeLessThan(228);
+    // Half as much is half as long.
+    const half = await png(
+      one('progress', {
+        x: bar.left,
+        y: bar.top,
+        width: bar.width,
+        height: bar.height,
+        data: [{ label: '', value: 36 }],
+      }),
+    );
+    const full = await count(drawn, bar, ORANGE);
+    const less = await count(half, bar, ORANGE);
+    expect(less / full).toBeGreaterThan(0.46);
+    expect(less / full).toBeLessThan(0.54);
+  });
+
+  it('fills as many dots as its number says, of as many as it’s out of', async () => {
+    const strip = { left: 240, top: 490, width: 600, height: 100 };
+    const dots = (value: number) =>
+      png(
+        one('dots', {
+          x: strip.left,
+          y: strip.top,
+          width: strip.width,
+          height: strip.height,
+          data: [{ label: '', value }],
+          of: 10,
+        }),
+      );
+    const nine = await count(await dots(9), strip, ORANGE);
+    const three = await count(await dots(3), strip, ORANGE);
+    expect(nine).toBeGreaterThan(0);
+    expect(three / nine).toBeGreaterThan(0.31);
+    expect(three / nine).toBeLessThan(0.36);
+    expect(await count(await dots(0), strip, ORANGE)).toBe(0);
+  });
+
+  it('turns with its box', async () => {
+    // Turned half way round about its top left corner, its columns are above and left of it, hanging down.
+    const drawn = await png(one('column', { x: 840, y: 740, rotation: 180 }));
+    const inked = await count(drawn, box, ORANGE);
+    expect(inked).toBeGreaterThan(96 * 400 * 2.7 * 0.93);
+    expect(await count(drawn, whole, ORANGE)).toBe(inked);
+    // Summer's column, now second from the right, reaches nearly to the bottom of the box.
+    expect((await pixel(drawn, 840 - 225, 740 - 60)).slice(0, 3)).toEqual([...ORANGE]);
+  });
+
+  it('draws every kind of chart, each with something to show', async () => {
+    for (const kind of CHART_KINDS) {
+      const l = { ...newChart(page, kind, { color: '#e2572b', font: 'Poppins' }) };
+      const drawn = await png(withLayer(blankDoc(), l), 0.25);
+      const blank = await count(drawn, { left: 0, top: 0, width: 270, height: 270 }, WHITE, 0);
+      expect(270 * 270 - blank, kind).toBeGreaterThan(200);
+    }
   });
 });
 

@@ -18,6 +18,14 @@ import {
   type DesignPicture,
 } from '@hfos/core/addons/design/doc';
 import {
+  CHART_KINDS,
+  CHART_NAMES,
+  CHART_USES,
+  chartTile,
+  isOneNumber,
+  type ChartKind,
+} from '@hfos/core/addons/design/charts';
+import {
   FRAME_STARTERS,
   frameStarterName,
   PHOTO_GRIDS,
@@ -63,6 +71,7 @@ import {
 import { DESIGN_REFUSALS, DESIGN_WORDS } from '@hfos/core/addons/design/words';
 import { PICTURE_UPLOAD_AT_ONCE, type PictureRow } from '@hfos/core';
 import {
+  ChartColumn,
   Circle,
   Group,
   Image as ImageIcon,
@@ -105,6 +114,7 @@ export const RAIL = [
   'icons',
   'graphics',
   'frames',
+  'charts',
   'qr',
   'kit',
   'layers',
@@ -118,6 +128,7 @@ const RAIL_ICONS: Readonly<Record<RailKey, LucideIcon>> = {
   icons: Star,
   graphics: Sticker,
   frames: LayoutDashboard,
+  charts: ChartColumn,
   qr: QrCode,
   kit: Palette,
   layers: Layers,
@@ -154,6 +165,8 @@ export interface RailActions {
   addMoreLogo(logo: { path: string; width: number; height: number }): void;
   addIcon(icon: string): void;
   addGraphic(key: string): void;
+  /** A chart of a kind, with a few numbers to type over. */
+  addChart(kind: ChartKind): void;
   addQr(link: string): void;
   /** One of the brand kit's colors on what's picked: its main color follows the kit, the others are kept as picked. */
   useKitColor(color: string): void;
@@ -176,6 +189,7 @@ export function Rail({
   ai,
   canGraphics,
   canFrames,
+  canCharts,
   intoFrame,
 }: {
   workspaceId: string;
@@ -195,11 +209,16 @@ export function Rail({
   canGraphics: boolean;
   /** The same for frames and photo grids (see `frames` on `design.design.get`). */
   canFrames: boolean;
+  /** The same for charts (see `charts` on `design.design.get`). */
+  canCharts: boolean;
   /** Whether a picture chosen now goes in a frame that's picked, and not on the page as a new one. */
   intoFrame: boolean;
 }) {
   const rail = RAIL.filter(
-    (key) => (key !== 'graphics' || canGraphics) && (key !== 'frames' || canFrames),
+    (key) =>
+      (key !== 'graphics' || canGraphics) &&
+      (key !== 'frames' || canFrames) &&
+      (key !== 'charts' || canCharts),
   );
   return (
     <div className="flex flex-none border-r border-border bg-card">
@@ -261,6 +280,7 @@ export function Rail({
           {open === 'icons' ? <IconsPanel kit={kit} actions={actions} /> : null}
           {open === 'graphics' ? <GraphicsPanel kit={kit} actions={actions} /> : null}
           {open === 'frames' ? <FramesPanel actions={actions} /> : null}
+          {open === 'charts' ? <ChartsPanel kit={kit} actions={actions} /> : null}
           {open === 'qr' ? <QrPanel kit={kit} actions={actions} /> : null}
           {open === 'kit' ? (
             <KitPanel workspaceId={workspaceId} kit={kit} picked={picked} actions={actions} />
@@ -824,6 +844,7 @@ const LAYER_ICONS: Readonly<Record<DesignLayer['kind'], LucideIcon>> = {
   shape: Shapes,
   icon: Star,
   graphic: Sticker,
+  chart: ChartColumn,
   qr: QrCode,
 };
 
@@ -1182,6 +1203,59 @@ function FramesPanel({ actions }: { actions: RailActions }) {
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ charts
+
+/** The faint lines on a chart's tile: a gray that shows on a light panel and on a dark one. */
+const CHART_TILE_INK = '#868e96';
+
+/**
+ * The kinds of chart (docs/designstudio.md, "Charts"): the ones for a few numbers, then the ones for one. Each
+ * tile is the chart it starts as, drawn from the same marks as the page's (`chartTile`) in the brand color, so a
+ * tile can't drift from what lands on the page.
+ */
+function ChartsPanel({ kit, actions }: { kit: DesignKit; actions: RailActions }) {
+  const color = kit.color ?? DESIGN_BLUE;
+  const tiles = (kinds: readonly ChartKind[], testId: string) => (
+    <div className="grid grid-cols-2 gap-1.5" data-testid={testId}>
+      {kinds.map((kind) => (
+        <button
+          key={kind}
+          type="button"
+          title={CHART_USES[kind]}
+          aria-label={W.charts.add(CHART_NAMES[kind])}
+          onClick={() => actions.addChart(kind)}
+          className={cn(tile, 'flex flex-col items-center gap-1.5 px-2 pb-2 pt-2.5')}
+          data-testid={`design-add-chart-${kind}`}
+        >
+          <span className="flex h-[54px] w-full items-center justify-center">
+            <img
+              src={`data:image/svg+xml;utf8,${encodeURIComponent(chartTile(kind, color, CHART_TILE_INK))}`}
+              alt=""
+              className="max-h-full max-w-full"
+              draggable={false}
+            />
+          </span>
+          <span className="text-[12px] font-medium leading-tight text-text-2">
+            {CHART_NAMES[kind]}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-2.5">
+      <Hint>{W.charts.hint}</Hint>
+      <h3 className="text-[12.5px] font-medium text-text">{W.charts.lists}</h3>
+      {tiles(
+        CHART_KINDS.filter((k) => !isOneNumber(k)),
+        'design-charts',
+      )}
+      <h3 className="mt-1.5 text-[12.5px] font-medium text-text">{W.charts.one}</h3>
+      {tiles(CHART_KINDS.filter(isOneNumber), 'design-charts-one')}
     </div>
   );
 }

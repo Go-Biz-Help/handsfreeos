@@ -3,7 +3,8 @@
  * The editor's right-hand panel (docs/designstudio.md, "The editor"): what's picked, and everything that can be
  * changed about it. Words get their font, size, weight, lining up, spacing, color and an effect (a shadow, a glow, an
  * outline, depth, neon and the rest, each on a tile that shows it); shapes their fill, outline and corners; pictures Crop, a circle to be cut to,
- * and their corners; an icon its color; a QR code its link and colors; and everything how see-through it is, where it
+ * and their corners; an icon its color; a QR code its link and colors; a chart its kind, its names and numbers, what
+ * shows, its colors and its font; and everything how see-through it is, where it
  * lines up on the page, what it's in front of, and Lock, Copy and Remove. Every one thing starts with Size and place:
  * its width, height, X, Y and angle to type, Keep shape, a lock on each of X, Y and the angle, and Fit box to words
  * for a box of words. A locked thing says so first, with Unlock beside it. A font is picked from a list that tries
@@ -14,6 +15,20 @@
  */
 import { DESIGN_BLANKS, wordsWithBlank } from '@hfos/core/addons/design/blanks';
 import {
+  CHART_DOTS_MOST,
+  CHART_KINDS,
+  CHART_LABEL_MOST,
+  CHART_NAMES,
+  CHART_NUMBER_MOST,
+  CHART_POINTS_MOST,
+  CHART_UNIT_MOST,
+  chartDataFromText,
+  isChartKind,
+  isOneNumber,
+  typedNumber,
+  type ChartPoint,
+} from '@hfos/core/addons/design/charts';
+import {
   DESIGN_LIMITS,
   fontWeightsOf,
   nearestWeight,
@@ -21,6 +36,7 @@ import {
   SHAPE_NAMES,
   TEXT_EFFECTS,
   TEXT_WEIGHT_NAMES,
+  type ChartLayer,
   type DesignLayer,
   type TextAlign,
   type TextEffectKind,
@@ -46,6 +62,7 @@ import { PAGE_ALIGNS, type Box, type PageAlign } from '@hfos/core/addons/design/
 import { DRAWN_SHAPE_KEYS, type DrawnShapeKey } from '@hfos/core/addons/design/shapes';
 import { lengthTyped, shownLength, type DesignUnit } from '@hfos/core/addons/design/sizes';
 import {
+  chartSwapped,
   effectHasColor,
   keepsShape,
   MIN_SIDE,
@@ -68,6 +85,7 @@ import {
   ArrowUp,
   Bold,
   BringToFront,
+  ClipboardPaste,
   Copy,
   Crop,
   Group,
@@ -80,6 +98,7 @@ import {
   LockOpen,
   Maximize2,
   MoveHorizontal,
+  Plus,
   SendToBack,
   TextAlignCenter,
   TextAlignEnd,
@@ -87,10 +106,20 @@ import {
   Trash2,
   Underline,
   Ungroup,
+  X,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type ReactNode,
+} from 'react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 import { RemoveBackground } from './ai-pictures';
 import { AiWords, type AiWordsFor } from './ai-words';
@@ -394,11 +423,13 @@ export function PropsPanel({
               ? P.icon
               : layer.kind === 'graphic'
                 ? P.graphic
-                : layer.kind === 'qr'
-                  ? P.qr
-                  : line
-                    ? P.line
-                    : P.shape;
+                : layer.kind === 'chart'
+                  ? P.chart
+                  : layer.kind === 'qr'
+                    ? P.qr
+                    : line
+                      ? P.line
+                      : P.shape;
   const effect = layer.kind === 'text' ? layer.effect : undefined;
   // Curved words aren't wavy as well: a box that says both is curved.
   const wavy = layer.kind === 'text' && !curveOf(layer.curve) ? waveOf(layer.wave) : 0;
@@ -1054,6 +1085,19 @@ export function PropsPanel({
         </Section>
       ) : null}
 
+      {layer.kind === 'chart' ? (
+        <ChartProps
+          // A new one for each chart: a number half typed for one never lands in another.
+          key={layer.id}
+          layer={layer}
+          brandColor={brandColor}
+          moreColors={moreColors}
+          brandFont={brandFont}
+          headingFont={headingFont}
+          actions={actions}
+        />
+      ) : null}
+
       {layer.kind === 'qr' ? (
         <Section>
           <LinkBox
@@ -1323,9 +1367,12 @@ function SizeAndPlace({
   const words = layer.kind === 'text';
   const off = layer.locked;
   const kept = keepsShape(layer);
-  // Only a shape, a graphic and a frame can be let go of their shape: a picture changes shape by cropping.
+  // Only a shape, a graphic, a chart and a frame can be let go of their shape: a picture changes shape by cropping.
   const canFree =
-    (layer.kind === 'shape' && !line) || layer.kind === 'graphic' || isFilledFrame(layer);
+    (layer.kind === 'shape' && !line) ||
+    layer.kind === 'graphic' ||
+    layer.kind === 'chart' ||
+    isFilledFrame(layer);
   const step = unit === 'in' ? 0.05 : 1;
   const far = shownLength(20_000, unit);
   const least = (units: number) => (unit === 'in' ? 0.01 : units);
@@ -1616,6 +1663,375 @@ function LinkBox({ value, onChange }: { value: string; onChange: (link: string) 
         </>
       )}
     </Labeled>
+  );
+}
+
+/**
+ * A chart's own part of the panel (docs/designstudio.md, "Charts"): the kind of chart it is; its names and numbers,
+ * a row each, typed in or pasted from a spreadsheet; what a one-number chart is out of; what shows; its colors; and
+ * its font. Every change is drawn on the page as it's typed.
+ */
+function ChartProps({
+  layer,
+  brandColor,
+  moreColors,
+  brandFont,
+  headingFont,
+  actions,
+}: {
+  layer: ChartLayer;
+  brandColor: string | null;
+  moreColors: readonly string[];
+  brandFont: string | null;
+  headingFont: string | null;
+  actions: PropsActions;
+}) {
+  const one = isOneNumber(layer.chart);
+  const dots = layer.chart === 'dots';
+  // A pie and a donut say each slice's share: there's no number of the person's own to write "$" before.
+  const shares = layer.chart === 'pie' || layer.chart === 'donut';
+  const full = layer.data.length >= CHART_POINTS_MOST;
+  /** How many rows a paste just filled in: said under the rows until something else changes. */
+  const [pasted, setPasted] = useState<number | null>(null);
+  /** The row to put the cursor in, once it's drawn: the one Add a row just made. */
+  const [focusAt, setFocusAt] = useState<number | null>(null);
+  const rows = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusAt === null) return;
+    rows.current?.querySelectorAll<HTMLInputElement>('input[data-chart-name]')[focusAt]?.focus();
+    setFocusAt(null);
+  }, [focusAt, layer.data.length]);
+
+  const setData = (data: readonly ChartPoint[], key?: string) => {
+    setPasted(null);
+    actions.patch({ data }, key);
+  };
+  const setRow = (i: number, change: Partial<ChartPoint>, key: string) =>
+    setData(
+      layer.data.map((p, at) => (at === i ? { ...p, ...change } : p)),
+      `chart-${key}-${i}`,
+    );
+  /** Rows copied from a spreadsheet, pasted into any box: one row fills this row, more fill the whole chart. */
+  const paste = (e: ClipboardEvent<HTMLInputElement>, i: number) => {
+    const text = e.clipboardData.getData('text');
+    if (!/[\t\n]/.test(text.trim())) return;
+    const found = chartDataFromText(text);
+    if (!found.length) return;
+    e.preventDefault();
+    if (found.length === 1 || one) {
+      actions.patch({ data: layer.data.map((p, at) => (at === i ? found[0]! : p)) });
+      setPasted(1);
+    } else {
+      actions.patch({ data: found });
+      setPasted(found.length);
+    }
+  };
+  const scale = Math.round((layer.scale ?? 1) * 100);
+  return (
+    <>
+      <Section>
+        <Labeled label={P.chartKind}>
+          {(id) => (
+            <select
+              id={id}
+              value={layer.chart}
+              onChange={(e) => {
+                if (!isChartKind(e.target.value) || e.target.value === layer.chart) return;
+                setPasted(null);
+                actions.patch(chartSwapped(layer, e.target.value));
+              }}
+              className={selectClass}
+              data-testid="design-chart-kind"
+            >
+              <optgroup label={W.charts.lists}>
+                {CHART_KINDS.filter((k) => !isOneNumber(k)).map((k) => (
+                  <option key={k} value={k}>
+                    {CHART_NAMES[k]}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label={W.charts.one}>
+                {CHART_KINDS.filter(isOneNumber).map((k) => (
+                  <option key={k} value={k}>
+                    {CHART_NAMES[k]}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          )}
+        </Labeled>
+      </Section>
+
+      <Section title={P.chartData}>
+        <div ref={rows} className="flex flex-col gap-1.5" data-testid="design-chart-rows">
+          {layer.data.map((p, i) => (
+            <div key={i} className="flex items-center gap-1.5">
+              <input
+                type="text"
+                data-chart-name
+                aria-label={P.chartNameOf(i + 1)}
+                placeholder={P.chartName}
+                value={p.label}
+                maxLength={CHART_LABEL_MOST}
+                onChange={(e) => setRow(i, { label: e.target.value }, 'name')}
+                onPaste={(e) => paste(e, i)}
+                className={cn(selectClass, 'flex-1')}
+                data-testid={`design-chart-name-${i + 1}`}
+              />
+              <NumberBox
+                label={P.chartNumberOf(i + 1)}
+                placeholder={P.chartNumber}
+                value={p.value}
+                onChange={(value) => value !== null && setRow(i, { value }, 'number')}
+                onPaste={(e) => paste(e, i)}
+                className="w-[76px] flex-none"
+                testId={`design-chart-number-${i + 1}`}
+              />
+              {one ? null : (
+                <button
+                  type="button"
+                  title={P.chartRemove(i + 1)}
+                  aria-label={P.chartRemove(i + 1)}
+                  disabled={layer.data.length < 2}
+                  onClick={() => setData(layer.data.filter((_, at) => at !== i))}
+                  className="flex h-8 w-6 flex-none items-center justify-center rounded-control text-text-3 hover:bg-card-2 hover:text-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+                  data-testid={`design-chart-remove-${i + 1}`}
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+        {one ? (
+          <>
+            <Labeled label={P.chartOf}>
+              {(id) => (
+                <NumberBox
+                  id={id}
+                  placeholder={dots ? '10' : '100'}
+                  value={layer.of ?? null}
+                  // Dots are counted: a whole number of them, and not too many to read.
+                  fits={(n) => n > 0 && (!dots || (Number.isInteger(n) && n <= CHART_DOTS_MOST))}
+                  onChange={(of) => actions.patch({ of: of ?? undefined }, 'chart-of')}
+                  testId="design-chart-of"
+                />
+              )}
+            </Labeled>
+            <p className="text-[12px] leading-snug text-text-3">
+              {dots ? P.chartOfDots(CHART_DOTS_MOST) : P.chartOfHint}
+            </p>
+          </>
+        ) : (
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="self-start"
+              disabled={full}
+              onClick={() => {
+                setData([...layer.data, { label: '', value: 0 }]);
+                setFocusAt(layer.data.length);
+              }}
+              data-testid="design-chart-add-row"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+              {P.chartAdd}
+            </Button>
+            {pasted !== null ? (
+              <p
+                className="text-[12px] leading-snug text-text-2"
+                role="status"
+                data-testid="design-chart-pasted"
+              >
+                {P.chartPasted(pasted)}
+              </p>
+            ) : (
+              <p className="flex gap-1.5 text-[12px] leading-snug text-text-3">
+                <ClipboardPaste className="mt-px h-3.5 w-3.5 flex-none" aria-hidden />
+                {full ? P.chartFull(CHART_POINTS_MOST) : P.chartPaste}
+              </p>
+            )}
+          </>
+        )}
+      </Section>
+
+      <Section title={P.chartShow}>
+        <div className="flex gap-5">
+          <Checkbox
+            label={P.chartNames}
+            checked={layer.names}
+            onChange={(e) => actions.patch({ names: e.target.checked })}
+            data-testid="design-chart-names"
+          />
+          <Checkbox
+            label={P.chartNumbers}
+            checked={layer.numbers}
+            onChange={(e) => actions.patch({ numbers: e.target.checked })}
+            data-testid="design-chart-numbers"
+          />
+        </div>
+        {shares ? null : (
+          <div className="grid grid-cols-2 gap-2.5">
+            <Labeled label={P.chartBefore}>
+              {(id) => (
+                <input
+                  id={id}
+                  type="text"
+                  placeholder={P.chartBeforeHint}
+                  value={layer.before ?? ''}
+                  maxLength={CHART_UNIT_MOST}
+                  onChange={(e) =>
+                    actions.patch({ before: e.target.value || undefined }, 'chart-before')
+                  }
+                  className={selectClass}
+                  data-testid="design-chart-before"
+                />
+              )}
+            </Labeled>
+            <Labeled label={P.chartAfter}>
+              {(id) => (
+                <input
+                  id={id}
+                  type="text"
+                  placeholder={P.chartAfterHint}
+                  value={layer.after ?? ''}
+                  maxLength={CHART_UNIT_MOST}
+                  onChange={(e) =>
+                    actions.patch({ after: e.target.value || undefined }, 'chart-after')
+                  }
+                  className={selectClass}
+                  data-testid="design-chart-after"
+                />
+              )}
+            </Labeled>
+          </div>
+        )}
+      </Section>
+
+      <Section>
+        <ColorPick
+          label={P.chartColor}
+          value={layer.color}
+          onChange={(color, key) => color && actions.patch({ color }, key)}
+          brand={brandColor}
+          more={moreColors}
+          follows={!!layer.colorFrom}
+          testId="design-color"
+        />
+        {one ? null : (
+          <Checkbox
+            label={P.chartMany}
+            checked={!!layer.many}
+            onChange={(e) => actions.patch({ many: e.target.checked || undefined })}
+            data-testid="design-chart-many"
+          />
+        )}
+        {/* Kept as picked: only a chart's main color follows the brand kit. */}
+        <ColorPick
+          label={P.chartInk}
+          value={layer.ink}
+          onChange={(ink, key) => ink && actions.patch({ ink }, key ? `${key}-ink` : undefined)}
+          brand={brandColor}
+          more={moreColors}
+          testId="design-chart-ink"
+        />
+      </Section>
+
+      <Section>
+        <Labeled label={P.chartFont}>
+          {(id) => (
+            <FontPick
+              id={id}
+              value={layer.font}
+              brandFont={brandFont}
+              headingFont={headingFont}
+              onTry={actions.tryFont}
+              onPick={(font) => actions.patch({ font })}
+            />
+          )}
+        </Labeled>
+        {layer.fontFrom ? <Follows testId="design-font-follows" /> : null}
+        <Labeled label={P.chartScale} hint={`${scale}%`}>
+          {(id) => (
+            <input
+              id={id}
+              type="range"
+              min={50}
+              max={200}
+              step={10}
+              value={scale}
+              onChange={(e) => {
+                const to = Number(e.target.value);
+                actions.patch({ scale: to === 100 ? undefined : to / 100 }, 'chart-scale');
+              }}
+              className="w-full accent-[var(--accent)]"
+              data-testid="design-chart-scale"
+            />
+          )}
+        </Labeled>
+      </Section>
+    </>
+  );
+}
+
+/**
+ * A number someone types as they'd write it ("1,200", "$45", "-3.5"): kept as they type, and sent on once it's a
+ * number that fits. With `value` null it may be left empty, which sends null on.
+ */
+function NumberBox({
+  id,
+  label,
+  placeholder,
+  value,
+  fits = () => true,
+  onChange,
+  onPaste,
+  className,
+  testId,
+}: {
+  id?: string;
+  /** Said to a screen reader, for a box with no label of its own beside it. */
+  label?: string;
+  placeholder?: string;
+  value: number | null;
+  fits?: (n: number) => boolean;
+  onChange: (value: number | null) => void;
+  onPaste?: (e: ClipboardEvent<HTMLInputElement>) => void;
+  className?: string;
+  testId: string;
+}) {
+  const shown = value === null ? '' : String(Math.round(value * 100) / 100);
+  const [typed, setTyped] = useState(shown);
+  useEffect(() => setTyped(shown), [shown]);
+  const read = (from: string): number | null | undefined => {
+    if (from.trim() === '') return value === null ? null : undefined;
+    const n = typedNumber(from);
+    return n !== null && Math.abs(n) <= CHART_NUMBER_MOST && fits(n) ? n : undefined;
+  };
+  const wrong = read(typed) === undefined;
+  return (
+    <input
+      id={id}
+      type="text"
+      inputMode="decimal"
+      aria-label={label}
+      aria-invalid={wrong}
+      placeholder={placeholder}
+      value={typed}
+      onChange={(e) => {
+        setTyped(e.target.value);
+        const n = read(e.target.value);
+        if (n !== undefined && n !== value) onChange(n);
+      }}
+      onBlur={() => {
+        // What isn't a number goes back to the last one that was.
+        if (wrong) setTyped(shown);
+      }}
+      onPaste={onPaste}
+      className={cn(selectClass, wrong && 'border-danger', className)}
+      data-testid={testId}
+    />
   );
 }
 

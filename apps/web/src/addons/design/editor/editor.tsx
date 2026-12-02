@@ -19,13 +19,16 @@
 import { blanksIn } from '@hfos/core/addons/design/blanks';
 import {
   brandColorOf,
+  brandFontOf,
   brandFontFor,
   brandHeadingFontOf,
   followsBrandColor,
   patchWithMarks,
   wordsStart,
 } from '@hfos/core/addons/design/brand';
+import type { ChartKind } from '@hfos/core/addons/design/charts';
 import {
+  chartWeights,
   DESIGN_LIMITS,
   fontsIn,
   PREVIEW_SIDE,
@@ -81,6 +84,7 @@ import {
   DESIGN_BLUE,
   fitToWords,
   heldMove,
+  newChart,
   newGraphic,
   newIcon,
   newImage,
@@ -441,8 +445,8 @@ export default function DesignEditor({
     // A page of another size is another sheet of paper: laid out afresh, and fitted to the screen.
   }, [page, unit]);
 
-  // A font being tried from the font list: the picked words are drawn in it, and the drawing isn't touched, so
-  // there's nothing to save or undo until one is clicked.
+  // A font being tried from the font list: the picked words (or the picked chart's) are drawn in it, and the drawing
+  // isn't touched, so there's nothing to save or undo until one is clicked.
   const [fontTry, setFontTry] = useState<{ id: string; font: string } | null>(null);
   const drawn = useMemo(() => {
     // Only while those words are still the one thing picked: picking something else ends the try.
@@ -450,20 +454,26 @@ export default function DesignEditor({
     return {
       ...first,
       layers: first.layers.map((l) =>
-        l.id === fontTry.id && l.kind === 'text'
-          ? { ...l, font: fontTry.font, weight: nearestWeight(fontTry.font, l.weight) }
-          : l,
+        l.id !== fontTry.id
+          ? l
+          : l.kind === 'text'
+            ? { ...l, font: fontTry.font, weight: nearestWeight(fontTry.font, l.weight) }
+            : l.kind === 'chart'
+              ? { ...l, font: fontTry.font }
+              : l,
       ),
     };
   }, [first, fontTry, pickedId]);
   useEffect(() => {
     if (!fontTry) return;
     const l = drawn.layers.find((x) => x.id === fontTry.id);
-    if (l?.kind !== 'text') return;
+    if (l?.kind !== 'text' && l?.kind !== 'chart') return;
     let on = true;
-    void fontsReady([{ font: l.font, weight: l.weight, italic: l.italic }]).then(
-      () => on && stage.current?.fontsArrived(),
-    );
+    void fontsReady(
+      l.kind === 'text'
+        ? [{ font: l.font, weight: l.weight, italic: l.italic }]
+        : chartWeights(l.font).map((weight) => ({ font: l.font, weight, italic: false })),
+    ).then(() => on && stage.current?.fontsArrived());
     return () => {
       on = false;
     };
@@ -752,6 +762,18 @@ export default function DesignEditor({
       const color = brandColorOf(kit);
       add(newGraphic(page, key, color, count, followsBrandColor(color, kit)));
     },
+    addChart: (kind: ChartKind) => {
+      const color = brandColorOf(kit);
+      add(
+        newChart(page, kind, {
+          color,
+          font: brandFontOf(kit),
+          count,
+          brand: followsBrandColor(color, kit),
+          brandFont: !!kit.font,
+        }),
+      );
+    },
     addQr: (link: string) => add(newQr(page, link, count)),
     useKitColor: (color: string) => {
       if (!picked || picked.kind === 'image') return;
@@ -764,19 +786,18 @@ export default function DesignEditor({
       change((d) => withLayerChanged(d, picked.id, patchWithMarks(patch, kit)));
     },
     useBrandFont: (role: BrandFontRole = 'brand') => {
-      if (picked?.kind !== 'text') return;
+      if (picked?.kind !== 'text' && picked?.kind !== 'chart') return;
       const font = brandFontFor(role, kit);
       // Said outright which of the kit's fonts it follows: the two are the same font while the kit has no heading font.
       const fontFrom = (role === 'heading' ? kit.headingFont || kit.font : kit.font)
         ? role
         : undefined;
-      change((d) =>
-        withLayerChanged(
-          d,
-          picked.id,
-          patchWithMarks({ font, weight: nearestWeight(font, picked.weight), fontFrom }, kit),
-        ),
-      );
+      // A chart's names and numbers are in its font's own regular and bold: it has no weight to keep.
+      const patch =
+        picked.kind === 'text'
+          ? { font, weight: nearestWeight(font, picked.weight), fontFrom }
+          : { font, fontFrom };
+      change((d) => withLayerChanged(d, picked.id, patchWithMarks(patch, kit)));
     },
     // From Layers, a thing is picked on its own: the way to change one thing that's in a group.
     pick: (id: string) => {
@@ -1020,7 +1041,12 @@ export default function DesignEditor({
         return l?.kind === 'text' ? withLayerChanged(d, l.id, fitToWords(l, widest)) : d;
       });
     },
-    tryFont: (font) => setFontTry(font && picked?.kind === 'text' ? { id: picked.id, font } : null),
+    tryFont: (font) =>
+      setFontTry(
+        font && (picked?.kind === 'text' || picked?.kind === 'chart')
+          ? { id: picked.id, font }
+          : null,
+      ),
     order: (how: Order) => pickedId && change((d) => withLayerMoved(d, pickedId, how)),
     canOrder: (how: Order) => !!pickedId && canMove(doc, pickedId, how),
     copy: copyPicked,
@@ -1670,6 +1696,7 @@ export default function DesignEditor({
           onOpen={setPanel}
           canGraphics={design.graphics === true}
           canFrames={design.frames === true}
+          canCharts={design.charts === true}
           intoFrame={frameToFill(pickedAll) !== null}
           kit={kit}
           layers={first.layers}

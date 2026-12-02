@@ -1,8 +1,8 @@
 /**
  * Changing a drawing a step at a time (docs/designstudio.md, "The Assistant changes a design"): what the Assistant
  * does in place of dragging things about the page. A change is a short list of steps, done in order, all or none:
- * add words, a shape, a picture, the logo, an icon, a QR code, a free photo, a frame or a photo grid; put a picture
- * in a frame or take it out; change, copy or remove a thing; group things or take a group apart; add, copy, recolor,
+ * add words, a shape, a picture, the logo, an icon, a chart, a QR code, a free photo, a frame or a photo grid; put a
+ * picture in a frame or take it out; change, copy or remove a thing; group things or take a group apart; add, copy, recolor,
  * move or remove a page. And a design read as a list of what's on each page, each thing with its id, so a step can name one.
  *
  * Pure: it answers a new drawing and what each step did, in words for the card that waits for the person's OK. A
@@ -10,6 +10,15 @@
  * how tall words come out comes from the ready-made templates' own (./starters/sketch.ts).
  */
 import { brandColorOf, brandFontOf, brandHeadingFontOf, wordsStart, type BrandKit } from './brand';
+import {
+  CHART_DOTS_MOST,
+  CHART_KINDS,
+  CHART_NAMES,
+  chartOneNumber,
+  isOneNumber,
+  type ChartKind,
+  type ChartPoint,
+} from './charts';
 import { bendOf, bentTall, curvedTo, curveOf, waveOf, wavesOf, wavyTo, wrapAt } from './curve';
 import {
   DESIGN_FONTS,
@@ -19,6 +28,7 @@ import {
   layerName,
   nearestWeight,
   tidy,
+  type ChartLayer,
   type DesignDoc,
   type DesignLayer,
   type DesignPicture,
@@ -58,6 +68,7 @@ import { pageSizeOf, pageSizeOn, sizeWords } from './sizes';
 import { wordsLines } from './starters/sketch';
 import {
   canGroup,
+  chartSwapped,
   copyOfLayer,
   copyOfPage,
   cropInShape,
@@ -65,6 +76,7 @@ import {
   cropShapeRatio,
   graphicSwapped,
   MIN_TEXT_WIDTH,
+  newChart,
   newEffect,
   newGraphic,
   newIcon,
@@ -200,6 +212,38 @@ function graphicOf(said: string, refuse: (why: string) => never): string {
   );
 }
 
+/** The parts of a step that only a chart has. */
+const CHART_KEYS = [
+  'chart',
+  'data',
+  'of',
+  'many',
+  'ink',
+  'names',
+  'numbers',
+  'before',
+  'after',
+  'scale',
+] as const;
+
+/**
+ * A chart's names and numbers as a step may leave them: a list has at least one, a one-number kind exactly one, only
+ * a one-number kind is out of anything, and dots count out of a whole number that isn't too many to read. `of` is as
+ * a step says it: 0 is out of nothing said, a percent again.
+ */
+function chartChecked(
+  kind: ChartKind,
+  data: readonly ChartPoint[],
+  of: number | undefined,
+  refuse: (why: string) => never,
+): void {
+  if (!data.length) refuse(W.chartDataNeeded);
+  if (isOneNumber(kind) && data.length !== 1) refuse(W.chartOneNumber(CHART_NAMES[kind]));
+  if (!isOneNumber(kind) && of !== undefined) refuse(W.chartOfNotHere(CHART_NAMES[kind]));
+  if (kind === 'dots' && of && (!Number.isInteger(of) || of > CHART_DOTS_MOST))
+    refuse(W.chartDotsOf(CHART_DOTS_MOST));
+}
+
 /** About how tall a box of words comes out, in the page's units: a bent one as tall as its arc's frame. */
 export function wordsTall(l: Extract<DesignLayer, { kind: 'text' }>): number {
   const bend = bendOf(l.width, l);
@@ -252,7 +296,9 @@ function patchFor(
                 ? W.notForQr(what)
                 : l.kind === 'graphic'
                   ? W.notForGraphic(what)
-                  : W.notForPicture(what),
+                  : l.kind === 'chart'
+                    ? W.notForChart(what)
+                    : W.notForPicture(what),
     );
 
   if (s.text !== undefined) {
@@ -261,7 +307,7 @@ function patchFor(
     parts.push(W.newWords(s.text));
   }
   if (s.font !== undefined) {
-    if (l.kind !== 'text') not('font');
+    if (l.kind !== 'text' && l.kind !== 'chart') not('font');
     const f = fontOf(s.font, ctx.kit, refuse);
     patch.font = f.font;
     patch.fontFrom = f.from;
@@ -291,7 +337,13 @@ function patchFor(
   if (s.color !== undefined) {
     if (l.kind === 'image') not('color');
     const c = colorOf(s.color, ctx.kit, refuse);
-    if (l.kind === 'text' || l.kind === 'icon' || l.kind === 'qr' || l.kind === 'graphic') {
+    if (
+      l.kind === 'text' ||
+      l.kind === 'icon' ||
+      l.kind === 'qr' ||
+      l.kind === 'graphic' ||
+      l.kind === 'chart'
+    ) {
       patch.color = c.color;
       patch.colorFrom = c.from;
     } else if (l.kind === 'shape' && l.shape === 'line') {
@@ -369,6 +421,46 @@ function patchFor(
     if (s.color2 !== undefined) patch.color2 = colorOf(s.color2, ctx.kit, refuse).color;
     if (s.color3 !== undefined) patch.color3 = colorOf(s.color3, ctx.kit, refuse).color;
     parts.push(W.parts.colors);
+  }
+  if (CHART_KEYS.some((k) => s[k] !== undefined)) {
+    if (l.kind !== 'chart') not('names, numbers or other parts of a chart');
+    const chart = l as ChartLayer;
+    // Another kind first: the names and numbers said with it are the new kind's.
+    const swapped = s.chart !== undefined && s.chart !== chart.chart;
+    if (swapped) {
+      Object.assign(patch, chartSwapped(chart, s.chart!));
+      parts.push(W.parts.chart);
+    }
+    const kind = swapped ? s.chart! : chart.chart;
+    if (s.data !== undefined) patch.data = s.data.map((p) => ({ ...p }));
+    // Out of 0 is out of nothing said: a bar and a ring say a percent again, and dots are out of ten.
+    if (s.of !== undefined) patch.of = s.of || undefined;
+    if (swapped || s.data !== undefined || s.of !== undefined) {
+      chartChecked(
+        kind,
+        (patch.data as ChartPoint[] | undefined) ?? chart.data,
+        s.of ?? ('of' in patch ? (patch.of as number | undefined) : chart.of),
+        refuse,
+      );
+      if (s.data !== undefined || s.of !== undefined) parts.push(W.parts.numbers);
+    }
+    if (s.ink !== undefined) {
+      // Kept as picked: only a chart's main color follows the brand kit.
+      patch.ink = colorOf(s.ink, ctx.kit, refuse).color;
+      parts.push(W.parts.colors);
+    }
+    if (s.many !== undefined) {
+      patch.many = s.many || undefined;
+      if (s.ink === undefined) parts.push(W.parts.colors);
+    }
+    if ([s.names, s.numbers, s.before, s.after, s.scale].some((said) => said !== undefined)) {
+      if (s.names !== undefined) patch.names = s.names;
+      if (s.numbers !== undefined) patch.numbers = s.numbers;
+      if (s.before !== undefined) patch.before = s.before || undefined;
+      if (s.after !== undefined) patch.after = s.after || undefined;
+      if (s.scale !== undefined) patch.scale = s.scale === 1 ? undefined : s.scale;
+      parts.push(W.parts.shows);
+    }
   }
   if (s.link !== undefined) {
     if (l.kind !== 'qr') not('link');
@@ -459,8 +551,9 @@ function patchFor(
       const side = tidy(s.width ?? s.height!);
       patch.width = side;
       patch.height = side;
-    } else if (l.kind === 'graphic') {
-      // One that keeps its shape has its other side worked out, from the graphic it is by now; the width decides.
+    } else if (l.kind === 'graphic' || l.kind === 'chart') {
+      // One that keeps its shape has its other side worked out, from the graphic or the kind of chart it is by now;
+      // the width decides.
       const keeps = s.lockRatio ?? (patch.graphic ? !!patch.lockRatio : !!l.lockRatio);
       const wide = (patch.width as number | undefined) ?? l.width;
       const tall = (patch.height as number | undefined) ?? l.height;
@@ -538,9 +631,14 @@ function patchFor(
     parts.push(W.parts.held);
   }
   if (s.lockRatio !== undefined) {
-    if (l.kind !== 'graphic' && !isFilledFrame(l) && (l.kind !== 'shape' || l.shape === 'line'))
+    if (
+      l.kind !== 'graphic' &&
+      l.kind !== 'chart' &&
+      !isFilledFrame(l) &&
+      (l.kind !== 'shape' || l.shape === 'line')
+    )
       not(
-        'shape to keep or let go: a box, a circle, a graphic or a frame has, and a picture always keeps its own',
+        'shape to keep or let go: a box, a circle, a graphic, a chart or a frame has, and a picture always keeps its own',
       );
     patch.lockRatio = s.lockRatio || undefined;
     parts.push(W.parts.ratio);
@@ -557,6 +655,12 @@ function linedUp(l: DesignLayer, how: NonNullable<DesignStep['lineUp']>, page: P
   const { dx, dy } = alignOnPage(box, page, how);
   return { x: tidy(l.x + dx), y: tidy(l.y + dy) };
 }
+
+/** What a step says is written before and after a chart's numbers, for the line that says what was added. */
+const unitsOf = (s: DesignStep): { before?: string; after?: string } => ({
+  ...(s.before ? { before: s.before } : {}),
+  ...(s.after ? { after: s.after } : {}),
+});
 
 const thingOf = (doc: DesignDoc, id: string): DesignLayer | null => {
   for (const p of doc.pages) for (const l of p.layers) if (l.id === id) return l;
@@ -714,6 +818,39 @@ export function applySteps(
           graphic: undefined,
           color: undefined,
         });
+        break;
+      }
+      case 'add_chart': {
+        const kind = s.chart ?? refuse(W.chartNeeded(CHART_KINDS));
+        // Its numbers are the person's own: a chart is never put down with ours standing in.
+        const data = s.data ?? refuse(W.chartDataNeeded);
+        chartChecked(kind, data, s.of, refuse);
+        const { index, no } = pageAtStep();
+        const c = colorOf(s.color ?? 'brand', ctx.kit, refuse);
+        const f = fontOf(s.font ?? 'brand', ctx.kit, refuse);
+        const layer: ChartLayer = {
+          ...newChart(on(index).page, kind, {
+            color: c.color,
+            font: f.font,
+            count: doc.pages[index]!.layers.length,
+            data,
+            of: s.of || undefined,
+          }),
+          ...(c.from ? { colorFrom: c.from } : {}),
+          ...(f.from ? { fontFrom: f.from } : {}),
+        };
+        const one = isOneNumber(kind) ? chartOneNumber({ ...layer, ...unitsOf(s) }) : null;
+        putAs(
+          layer,
+          index,
+          no,
+          W.addChart(
+            CHART_NAMES[kind],
+            data.length,
+            one && `${one.number}${one.of ? ` ${one.of}` : ''}`,
+          ),
+          { chart: undefined, data: undefined, of: undefined, color: undefined, font: undefined },
+        );
         break;
       }
       case 'add_qr': {
@@ -972,6 +1109,7 @@ export interface OutlineThing {
     | 'photo'
     | 'icon'
     | 'graphic'
+    | 'chart'
     | 'qr'
     | 'frame'
     | 'box'
@@ -1006,6 +1144,21 @@ export interface OutlineThing {
   /** A graphic's second and third colors, when it has them. */
   readonly color2?: string;
   readonly color3?: string;
+  /** Which kind of chart, by its key: column, bar, line, area, pie, donut, funnel, progress, ring or dots. */
+  readonly chart?: ChartKind;
+  /** A chart's names and numbers, in the order they're drawn. */
+  readonly data?: readonly ChartPoint[];
+  /** What a progress bar's, ring's or dots' number is out of, when it's said. */
+  readonly of?: number;
+  /** A chart whose columns, bars, slices or steps each have a color of their own. */
+  readonly many?: true;
+  /** The color of a chart's names and numbers. */
+  readonly ink?: string;
+  /** What a chart hides: its names, its numbers. */
+  readonly hides?: readonly ('names' | 'numbers')[];
+  /** What's written before and after a chart's numbers. */
+  readonly before?: string;
+  readonly after?: string;
   /** The link a QR code opens. */
   readonly link?: string;
   /** Who took a free photo. */
@@ -1052,7 +1205,11 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
         ...(l.lockX ? (['x'] as const) : []),
         ...(l.lockY ? (['y'] as const) : []),
         ...(l.lockTurn ? (['turn'] as const) : []),
-        ...((l.kind === 'shape' || l.kind === 'graphic' || isFilledFrame(l)) && l.lockRatio
+        ...((l.kind === 'shape' ||
+          l.kind === 'graphic' ||
+          l.kind === 'chart' ||
+          isFilledFrame(l)) &&
+        l.lockRatio
           ? (['ratio'] as const)
           : []),
       ];
@@ -1121,6 +1278,29 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
           ...(has > 1 ? { color2: inks[1] } : {}),
           ...(has > 2 ? { color3: inks[2] } : {}),
           ...(l.colorFrom ? { followsBrand: true as const } : {}),
+          ...rest,
+        };
+      }
+      if (l.kind === 'chart') {
+        const hides = [
+          ...(l.names ? [] : (['names'] as const)),
+          ...(l.numbers ? [] : (['numbers'] as const)),
+        ];
+        return {
+          ...at,
+          is: 'chart',
+          chart: l.chart,
+          data: l.data,
+          ...(l.of ? { of: l.of } : {}),
+          height: whole(l.height),
+          color: l.color,
+          ...(l.many ? { many: true as const } : {}),
+          ink: l.ink,
+          font: l.font,
+          ...(hides.length ? { hides } : {}),
+          ...(l.before ? { before: l.before } : {}),
+          ...(l.after ? { after: l.after } : {}),
+          ...(l.colorFrom || l.fontFrom ? { followsBrand: true as const } : {}),
           ...rest,
         };
       }

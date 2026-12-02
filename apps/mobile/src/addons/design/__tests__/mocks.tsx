@@ -99,6 +99,7 @@ export function design(over: Partial<DesignGetOutput> = {}): DesignGetOutput {
     curvedWords: true,
     graphics: true,
     frames: true,
+    charts: true,
   };
 }
 

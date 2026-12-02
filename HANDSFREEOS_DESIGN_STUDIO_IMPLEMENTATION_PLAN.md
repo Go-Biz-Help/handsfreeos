@@ -131,7 +131,12 @@ from the first batch, the order is:
     14b. **Frames and photo grids (built).** A shape that waits for a picture and cuts it to itself, in every shape
     we draw but a line, and 14 layouts of them for a collage.
 
-15. **Charts and tables.**
+15. **Charts (built).** Ten kinds of our own, drawn from the names and numbers a person types or pastes in:
+    columns, bars, a line, an area, a pie, a donut and a funnel for a few numbers, and a bar, a ring and dots
+    that are part full for one.
+
+    15b. **Tables.**
+
 16. **Animations, and a video to download with sound.** For words, for things and between pages.
 
 Then, each after the owner's picks, since they cost money or are big builds: stock videos and music (never Pexels
@@ -443,6 +448,30 @@ what the Assistant makes and changes today).
 - **Where it differs from the notes.** The notes asked for several of each kind, with a picture of another
   tool's list. The frames are the shapes we already draw, and the layouts and their names are ours: nothing
   shaped like a phone, a letter or torn paper, which would each be a drawing brought in. No migration.
+
+## Part 15 as built
+
+- **Charts, in the rail.** Ten kinds, each tile a small picture of the chart. Seven for a few numbers: Column,
+  Bar, Line, Area, Pie, Donut and Funnel. Three for one number: a Progress bar, a Progress ring and Progress
+  dots ("72%", "9 of 10"). Press one and it's on the page with a few plain numbers to type over.
+- **Names and numbers, in the panel.** A row for each, up to 12. Type them, add and remove rows, or paste rows
+  copied from a spreadsheet and they fill the chart.
+- **Ours, every one.** Each is laid out by code in `charts.ts` and drawn by the page's own pen. No charting
+  library, so the editor, a download, a PDF and the worker's files are the same chart.
+- **How it looks.** One color, or a color for each column, bar, slice or step from our set of ten. A pie, a
+  donut and a funnel in one color are shades of it. Names and numbers each show or hide, "$" or "%" goes before
+  or after the numbers, and the words have their own color, font and size.
+- **In the brand.** A new chart comes in the brand color and the brand font and follows the brand kit after.
+- **A thing like any other.** It moves, resizes, turns, snaps, locks, groups, fades, copies and takes a typed
+  size. Made wider or taller it lays itself out again, words and all. Another kind takes its place and keeps
+  the numbers.
+- **The same on screen, in a download, a PDF, a file on a customer and the phone's picture.** In an email it
+  becomes a picture.
+- **The Assistant** adds a chart from the numbers it's given (`add_chart`), never from numbers of its own, and
+  changes its numbers, kind, colors and what shows, on the card it already uses for changing a design.
+- **Where it differs from the notes.** The notes asked for several of each kind of thing, with a picture of
+  another tool's list. The kinds, their names and their colors are ours. Tables follow as part 15b. The numbers
+  are typed or pasted, never read from the business's own figures. No migration.
 
 ## Staying clear of Canva
 

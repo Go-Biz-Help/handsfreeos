@@ -7,6 +7,16 @@ import { LOOK_MORE_LOGOS_MAX } from '../../look/look';
 import { attachableRecordType } from '../../schemas/crm';
 import { DESIGN_MANY } from './blanks';
 import {
+  CHART_DOTS_MOST,
+  CHART_KINDS,
+  CHART_NAMES,
+  CHART_NUMBER_MOST,
+  CHART_POINTS_MOST,
+  CHART_UNIT_MOST,
+  CHART_USES,
+  ChartPoint,
+} from './charts';
+import {
   DESIGN_FILE_KINDS,
   DESIGN_LIMITS,
   DESIGN_LOOKS,
@@ -103,6 +113,8 @@ export const DesignGetOutput = DesignRow.extend({
   graphics: z.literal(true),
   /** Frames and photo grids: a shape that holds a picture (./frames.ts). A page from before them doesn't offer them. */
   frames: z.literal(true),
+  /** The same for charts (docs/designstudio.md, "Charts"): this API keeps a chart on a page. */
+  charts: z.literal(true),
 });
 export type DesignGetOutput = z.infer<typeof DesignGetOutput>;
 
@@ -539,6 +551,7 @@ export const DESIGN_STEP_KINDS = [
   'add_logo',
   'add_icon',
   'add_graphic',
+  'add_chart',
   'add_qr',
   'add_photo',
   'add_frame',
@@ -568,6 +581,13 @@ const GRAPHIC_SAID = `For add_graphic, or to swap a graphic: its key, or a word 
   ' ',
 )} A graphic sits behind or beside words: put a seal or a ribbon down first, then the words on top of it.`;
 
+/** Every kind of chart, and what each is for, as the Assistant is told them. */
+const CHART_SAID = `For add_chart, or to make a chart another kind. ${CHART_KINDS.map(
+  (k) => `${k} (${CHART_NAMES[k].toLowerCase()}: ${CHART_USES[k].toLowerCase()})`,
+).join(
+  ', ',
+)}. progress, ring and dots show one number out of another; the rest show a list of them. A chart made another kind keeps its names and numbers as far as the new kind holds them.`;
+
 /** Every photo grid by its key, as the Assistant is told them. */
 const GRID_SAID = `For add_grid: which layout. ${PHOTO_GRIDS.map(
   (g) => `${g.key} (${g.name.toLowerCase()}, ${g.cells.length} frames)`,
@@ -584,7 +604,7 @@ export const DesignStep = z.object({
   do: z
     .enum(DESIGN_STEP_KINDS)
     .describe(
-      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.',
+      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.',
     ),
   thingId: z
     .string()
@@ -619,7 +639,7 @@ export const DesignStep = z.object({
     .max(60)
     .optional()
     .describe(
-      '"brand" for the brand kit’s font, "heading" for its heading font, or a font’s name. Either of the kit’s follows it from then on.',
+      '"brand" for the brand kit’s font, "heading" for its heading font, or a font’s name. Either of the kit’s follows it from then on. For words, or for a chart’s names and numbers.',
     ),
   size: z.number().min(4).max(2000).optional().describe('The words’ size, in the page’s units.'),
   bold: z.boolean().optional(),
@@ -654,7 +674,7 @@ export const DesignStep = z.object({
       'How many waves cross a wavy box of words: 1 to 8, two when it’s left out. More waves are lower ones. Said with `wave`, or for words that are wavy already.',
     ),
   color: ColorSaid.optional().describe(
-    'The color of words, of a shape, of a line, of an icon, of a QR code’s squares, or a graphic’s main color: "brand", "white", "black", or hex like #1c7ed6.',
+    'The color of words, of a shape, of a line, of an icon, of a QR code’s squares, a graphic’s main color, or a chart’s: "brand", "white", "black", or hex like #1c7ed6.',
   ),
   color2: ColorSaid.optional().describe(
     'A graphic’s second color, for one drawn in two or three: the ring on a seal, the small sparkles, every second flag. Left out, the one the graphic starts in.',
@@ -708,6 +728,57 @@ export const DesignStep = z.object({
       'For add_icon, or to swap an icon: what it shows, in a word or two, like phone, check, star, house, wrench, calendar or heart.',
     ),
   graphic: z.string().trim().max(40).optional().describe(GRAPHIC_SAID),
+  chart: z.enum(CHART_KINDS).optional().describe(CHART_SAID),
+  data: z
+    .array(ChartPoint)
+    .max(CHART_POINTS_MOST, { error: `A chart holds up to ${CHART_POINTS_MOST} numbers.` })
+    .optional()
+    .describe(
+      `For add_chart, or a chart’s new names and numbers: a label and a value for each, in the order they’re drawn, up to ${CHART_POINTS_MOST}. Always the person’s own numbers, or ones read from the business: never made up. A progress bar, ring or dots takes one. New data replaces all of the old.`,
+    ),
+  of: z
+    .number()
+    .min(0)
+    .max(CHART_NUMBER_MOST)
+    .optional()
+    .describe(
+      `For a progress bar, ring or dots: what its number is out of, like 10000 for a goal of $10,000. Left out, a bar and a ring are out of 100 and say a percent (“72%”); said, they say both (“$7,200 of $10,000”). Dots are out of a whole number up to ${CHART_DOTS_MOST}, ten when it’s left out, one dot for each. 0 takes it off again: back to a percent.`,
+    ),
+  many: z
+    .boolean()
+    .optional()
+    .describe(
+      'For a chart: true gives each column, bar, slice or step a color of its own, from a ready set that starts with the chart’s color. False, or left out: the one color, in shades for a pie, a donut and a funnel.',
+    ),
+  ink: ColorSaid.optional().describe(
+    'The color of a chart’s names and numbers, and of its faint lines: pick one that reads on the page behind it, like "white" on a dark page.',
+  ),
+  names: z.boolean().optional().describe('For a chart: false hides its names.'),
+  numbers: z.boolean().optional().describe('For a chart: false hides its numbers.'),
+  before: z
+    .string()
+    .max(CHART_UNIT_MOST, {
+      error: `Keep what’s written before a number to ${CHART_UNIT_MOST} letters, like $.`,
+    })
+    .optional()
+    .describe('For a chart: written before each number, like "$". "" takes it off.'),
+  after: z
+    .string()
+    .max(CHART_UNIT_MOST, {
+      error: `Keep what’s written after a number to ${CHART_UNIT_MOST} letters, like %.`,
+    })
+    .optional()
+    .describe(
+      'For a chart: written after each number, like "%" or " jobs" (with its space). "" takes it off.',
+    ),
+  scale: z
+    .number()
+    .min(0.5)
+    .max(2)
+    .optional()
+    .describe(
+      'For a chart: how big its names and numbers are, beside the size the chart picks for its box. 1 is as picked, 1.5 half as big again, 0.5 half the size.',
+    ),
   link: z
     .string()
     .trim()
@@ -798,7 +869,7 @@ export const DesignStep = z.object({
     .boolean()
     .optional()
     .describe(
-      'For a box, a circle, a graphic or a frame: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do.',
+      'For a box, a circle, a graphic, a chart or a frame: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do.',
     ),
   order: z
     .enum(ORDERS)
