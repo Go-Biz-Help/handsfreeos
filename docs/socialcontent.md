@@ -545,7 +545,8 @@ Instagram from 0.133.0, Threads and X from 0.138.0. The post's sheet offers **Co
   (Facebook last of those due at the same time, since it goes to two places and waits on Business Suite, so the rest
   never wait behind it: the owner's 12 PM posts of 16 Nov 2026),
   with its words as they go up (`postText`: the words, a blank line, then the hashtags, within what the network
-  takes: on Instagram no more than 5 hashtags, words included, since a caption with more goes up without its words;
+  takes: on Instagram no more than 5 hashtags, words included, all Instagram takes (#622 thought a caption with more
+  went up without its words; the real reason captions went missing was the box never being left, below);
   words written a line to a paragraph, with no blank line anywhere, get one between each, as decision 158 in
   `docs/outreach.md` asks, except on Threads and X, and the writer saves them that way too: `withParagraphs`),
   its pictures (or the person's video, on a video post), the places it still goes, and the Page's link. It's
@@ -589,8 +590,16 @@ Instagram from 0.133.0, Threads and X from 0.138.0. The post's sheet offers **Co
   which hid Create on 21 Nov 2026) is closed with it, never with Turn On (extension 0.150.2); then **Create** on its
   home page (then **Post** when it asks which kind), the pictures or the person's video into Create new post, **OK**
   when it says a video goes up as a reel, **Original** under cropping's **Select crop** (else 4:5: Instagram starts on a square, which cut the bottom off a 4:5 picture's words; extension
-  0.140.1), **Next** past cropping and editing, then the words in the caption box and **Share**. Its link comes from the person's own newest posts, as
+  0.140.1), **Next** past cropping and editing, then the words in the caption box, the box left, and **Share**. Its link comes from the person's own newest posts, as
   Instagram's page asks for them, by its first words.
+  - **The caption box is left before Share** (extension 0.160.5, `igLeaveCaption`). Instagram's caption box (Lexical)
+    hands its words to the post only when it loses the focus (its `PolarisCreationLexicalUpdateOnBlurPlugin`). A
+    person's press on Share moves the focus first; a script's click doesn't, so every Instagram post from 16 Nov to
+    2 Dec 2026 went up with no caption and no hashtags, though the box and its count showed them. Tried in
+    Instagram's own Create new post on 2 Dec 2026 (closed with Discard): the caption it would share stayed empty
+    until the box was left, then held all the words. In a window behind the person's, where the box may never have
+    had the focus, the box is told it was left (a `blur` event), which Instagram takes the same way. The steps say
+    `caption:left` or `caption:told`.
 - **Threads and X** (part 16, decision 41; `post-short.ts`): X's compose page (x.com/compose/post) or Threads' home
   page ("What's new?", else Create): the words in its first box, the pictures, then each post of the chain in a box of
   its own after **Add post** (X) or **Add to thread** (Threads), then **Post** (**Post all** with a chain). Its link
