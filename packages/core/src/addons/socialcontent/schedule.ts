@@ -245,7 +245,8 @@ const clockOfHour = (h: number) => `${String(h).padStart(2, '0')}:00`;
 /**
  * The AI's hours for `count` posts on one network on one day, around the hours already taken that day: the best it
  * knows, apart from each other when the plan's hours have room; and about 1 in 5 the hour it knows least about
- * (decision 26). `first` is how many posts that day came before them, so the same post keeps the same hour.
+ * (decision 26). `first` is how many posts that day came before them, so the same post keeps the same hour. `from`
+ * leaves out the hours before it (today's gone ones); with none left there are none.
  */
 export function timesFor(
   network: PostingNetwork,
@@ -255,8 +256,10 @@ export function timesFor(
   count: number,
   taken: readonly number[] = [],
   first = taken.length,
+  from = 0,
 ): PickedTime[] {
-  const ranked = rankedHours(plan, times);
+  const ranked = rankedHours(plan, times).filter((h) => h >= from);
+  if (!ranked.length) return [];
   const used = [...taken];
   const out: PickedTime[] = [];
   for (let i = 0; i < count; i++) {
@@ -506,6 +509,8 @@ export interface Reshuffle {
 export const changesPostDays = (change: Partial<NetworkPlan>): boolean =>
   change.perWeek !== undefined || change.mode !== undefined || change.week !== undefined;
 
+const HOURS = Array.from({ length: 24 }, (_, h) => h);
+
 /** It lays posts out at most this many weeks ahead; any left after stay where they are. */
 export const RESHUFFLE_WEEKS_MOST = 520;
 
@@ -551,13 +556,16 @@ function weekPlaces(
 }
 
 /**
- * Update the calendar: each network's waiting posts the AI placed, laid out again on its plan in the order they
- * were in, from today on. Fewer a week spreads them further out; more a week packs them closer, and the open days
- * after them fill as usual. Nothing is deleted, and OK'd posts keep their OK. A post a person set the time of, one going
- * up within half an hour, and what went up or didn't hold their places and count toward their week (decision 27);
- * skipped and hidden ones don't count. Each day's hours are the AI's for that day (`timesFor`), as `movesFor` would
- * put them, so the two agree; I pick's are the person's times. A network with no posts a week keeps its posts where
- * they are.
+ * Update the calendar: each network's waiting posts the AI placed, laid out again on its plan in the order they were
+ * in, from today on, as if the plan had always been this one (the owner, 2 Dec: "if it would have posted 1 post on mon,
+ * wed, fri. it should just now post one on wed and fri ignoring monday and tues"): what already went up, is going up or
+ * didn't go stays where it is, earlier days' count for nothing and today's fill only today's places, so this week's
+ * places still ahead are filled like any other week's. Fewer a week spreads them further out; more a week packs them
+ * closer, and the open days after them fill as usual. Nothing is deleted, and OK'd posts keep their OK. A post a person
+ * set the time of and one going up within half an hour hold their places and count toward their week (decision 27);
+ * skipped and hidden ones don't count. A day never gets more than 3 with what went up that day (decision 21). Each
+ * day's hours are the AI's for that day (`timesFor`), as `movesFor` would put them, so the two agree; I pick's are the
+ * person's times. A network with no posts a week keeps its posts where they are.
  */
 export function reshuffleFor(input: {
   readonly plan: Readonly<Record<PostingNetwork, NetworkPlan>>;
@@ -588,10 +596,16 @@ export function reshuffleFor(input: {
       .map((x) => ({ id: x.id, from: instant(x.postAt!) }))
       .sort((a, b) => a.from - b.from || a.id.localeCompare(b.id));
     if (!waiting.length) continue;
+    // What went up, is going up or didn't go is the past: it stays, but the plan starts again around it. Earlier
+    // days' don't count at all; today's fill today's own places, never another day's.
+    const happened = (x: MovablePost) =>
+      (x.state !== 'draft' && x.state !== 'ready') || instant(x.postAt!) <= now;
     const held = busyOf(
-      on.filter((x) => !movable(x)),
+      on.filter((x) => !movable(x) && !happened(x)),
       timeZone,
     );
+    const past = busyOf(on.filter(happened), timeZone);
+    const pastToday = past.filter((b) => b.date === today);
     const perWeek = postsAWeek(p);
     const to = new Map<string, number>();
     let k = 0;
@@ -601,18 +615,29 @@ export function reshuffleFor(input: {
       week = addDays(week, 7), w++
     ) {
       const dates = Array.from({ length: 7 }, (_, i) => addDays(week, i));
-      const places = weekPlaces(p, dates, held);
+      // I pick's times are each day's own, so today's past posts take today's nearest; AI picks' would take the
+      // nearest spread day's, so they come off today's alone.
+      const places = weekPlaces(p, dates, p.mode === 'mine' ? [...held, ...pastToday] : held);
       dates.forEach((date, i) => {
-        const room = places[i]!.count;
+        const onDay = (b: Busy) => b.date === date;
+        const room = Math.min(
+          places[i]!.count - (p.mode === 'ai' && date === today ? pastToday.length : 0),
+          CALENDAR.perDayMost - held.filter(onDay).length - past.filter(onDay).length,
+        );
         if (date < today || room <= 0 || k >= waiting.length) return;
         const want = Math.min(room, waiting.length - k);
         let ats: number[];
         if (p.mode === 'mine') {
           ats = places[i]!.minutes.map((m) => localInstant(date, clockOfMinutes(m), timeZone));
         } else {
-          const taken = held.filter((b) => b.date === date).map((b) => Math.floor(b.minutes / 60));
-          // Today only has the hours still more than half an hour off.
-          ats = timesFor(network, date, p, times[network], date === today ? room : want, taken).map(
+          const taken = [...held, ...past].filter(onDay).map((b) => Math.floor(b.minutes / 60));
+          // Today's place goes at the best hour still more than half an hour off (the owner, 2 Dec: "post one on wed"),
+          // where `movesFor` leaves it, as the hour it would pick has gone.
+          const from =
+            date === today
+              ? (HOURS.find((h) => localInstant(date, clockOfHour(h), timeZone) > soon) ?? 24)
+              : 0;
+          ats = timesFor(network, date, p, times[network], want, taken, taken.length, from).map(
             (t) => localInstant(date, t.time, timeZone),
           );
         }

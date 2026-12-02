@@ -207,7 +207,7 @@ export const calendarReshufflePreview = defineAddonQuery(socialcontentAddon, {
 export const calendarReshuffle = defineAddonCommand(socialcontentAddon, {
   name: 'socialcontent.calendar.reshuffle',
   description:
-    'Update the calendar to fit the plan (the owner, 2 Dec): the posts waiting to go up that the AI placed, drafts and OK’d ones, laid out again on each network’s plan in the order they were in, from today on. Fewer posts a week spreads them out into the weeks ahead; more packs them closer, and the open days after them fill as usual. Nothing is deleted, OK’d posts keep their OK, and posts a person set the time of, ones going up within half an hour, and what went up or didn’t stay where they are and count toward their week.',
+    'Update the calendar to fit the plan (the owner, 2 Dec): the posts waiting to go up that the AI placed, drafts and OK’d ones, laid out again on each network’s plan in the order they were in, from today on, as if the plan had always been this one: earlier days’ posts don’t count, today’s posts that went up take today’s place, and today’s place goes at the best hour still ahead. Fewer posts a week spreads them out into the weeks ahead; more packs them closer, and the open days after them fill as usual. Nothing is deleted, OK’d posts keep their OK, what went up or didn’t stays where it is, and posts a person set the time of and ones going up within half an hour stay where they are and count toward their week.',
   risk: 1,
   input: CalendarReshuffleInput,
   output: CalendarReshuffleOutput,

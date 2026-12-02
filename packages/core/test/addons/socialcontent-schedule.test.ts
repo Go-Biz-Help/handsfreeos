@@ -382,8 +382,10 @@ describe('updating the calendar to fit the plan (the owner, 2 Dec)', () => {
     const waiting = posts.filter((p) => p.state === 'draft' || p.state === 'ready');
     const to = new Map(out.moves.map((m) => [m.id, m.to]));
     const after = waiting.map((p) => to.get(p.id) ?? (p.postAt as number));
-    // This week had 3 already, so the first waiting post goes next Monday; then Monday, Wednesday and Friday.
-    expect(dayOf(after[0]!)).toBe('2026-11-16');
+    // As if it had always been 3 a week: the 3 that went up this week don't count, so this week's Wednesday and Friday
+    // are still ahead; then Monday, Wednesday and Friday.
+    expect(dayOf(after[0]!)).toBe('2026-11-11');
+    expect(dayOf(after[2]!)).toBe('2026-11-16');
     expect(after.every((t) => [1, 3, 5].includes(weekdayOf(dayOf(t))))).toBe(true);
     expect(new Set(after.map(dayOf)).size).toBe(waiting.length);
     expect([...after].sort((a, b) => a - b)).toEqual(after);
@@ -394,7 +396,7 @@ describe('updating the calendar to fit the plan (the owner, 2 Dec)', () => {
         moving: 29,
         later: 29,
         lastNow: '2026-11-24',
-        lastAfter: '2027-01-20',
+        lastAfter: '2027-01-15',
         perWeek: 3,
       },
     ]);
@@ -430,22 +432,32 @@ describe('updating the calendar to fit the plan (the owner, 2 Dec)', () => {
     });
     const to = new Map(out.moves.map((m) => [m.id, m.to]));
     const days = mwf.map((p) => dayOf(to.get(p.id) ?? (p.postAt as number)));
-    // Noon on Tuesday: today's 9 AM is past, so the first goes Wednesday, then one a day.
-    expect(days).toEqual(Array.from({ length: 12 }, (_, d) => addDays('2026-11-11', d)));
+    // Noon on Tuesday: today's 9 AM is past, so today's goes at the best hour still ahead, then one a day.
+    expect(days).toEqual(Array.from({ length: 12 }, (_, d) => addDays('2026-11-10', d)));
+    expect(to.get(mwf[0]!.id)).toBeGreaterThan(NOW + 30 * 60_000);
     expect(out.networks[0]).toMatchObject({
       later: 0,
       lastNow: '2026-12-11',
-      lastAfter: '2026-11-22',
+      lastAfter: '2026-11-21',
     });
+    // Moving to better hours and a second update leave today's where it is.
+    const plan = only('instagram', { mode: 'ai', perWeek: 7 });
+    const moved = mwf.map((p) => ({ ...p, postAt: to.get(p.id) ?? p.postAt }));
+    expect(movesFor({ plan, times: {}, posts: moved, timeZone: TZ, now: NOW })).toEqual([]);
+    expect(reshuffleFor({ plan, times: {}, posts: moved, timeZone: TZ, now: NOW }).moves).toEqual(
+      [],
+    );
   });
 
-  it('keeps a person’s times, what went up and one going up soon where they are, counting them in their week', () => {
+  it('keeps a person’s times and one going up soon where they are, counting them in their week, and what went up without', () => {
     const out = reshuffleFor({
       plan: only('instagram', { mode: 'ai', perWeek: 3 }),
       times: {},
       timeZone: TZ,
       now: NOW,
       posts: [
+        post('went-up', at('2026-11-09', 9), { state: 'posted' }),
+        post('missed', at('2026-11-10', 8), { state: 'failed' }),
         post('soon', NOW + 10 * 60_000),
         post('theirs', at('2026-11-17', 9), { placedBy: 'person' }),
         post('skipped', at('2026-11-18', 9), { state: 'skipped' }),
@@ -456,14 +468,57 @@ describe('updating the calendar to fit the plan (the owner, 2 Dec)', () => {
       ],
     });
     const to = new Map(out.moves.map((m) => [m.id, dayOf(m.to)]));
+    expect(to.has('went-up')).toBe(false);
+    expect(to.has('missed')).toBe(false);
     expect(to.has('soon')).toBe(false);
     expect(to.has('theirs')).toBe(false);
     expect(to.has('skipped')).toBe(false);
-    // This week the post going up soon (Tuesday) holds Monday's place, leaving Wednesday and Friday; next week the
-    // person's Tuesday post holds Monday's, and the skipped one holds nothing.
+    // This week what went up and didn't go hold nothing, and the post going up soon (Tuesday) holds Monday's place,
+    // leaving Wednesday and Friday; next week the person's Tuesday post holds Monday's, and the skipped one nothing.
     const days = ['a', 'b', 'c', 'd'].map((id) => to.get(id) ?? '2026-11-11');
     expect(days).toEqual(['2026-11-11', '2026-11-13', '2026-11-18', '2026-11-20']);
     expect(out.networks[0]).toMatchObject({ waiting: 4, moving: 3, later: 3 });
+  });
+
+  it('lets a post that went up today fill today’s place, and never another day’s (the owner, 2 Dec)', () => {
+    const plan = only('instagram', { mode: 'ai', perWeek: 7 });
+    const learned = learnTimes(
+      Array.from({ length: 8 }, () => sample(18, 4)),
+      TZ,
+    );
+    const out = reshuffleFor({
+      plan,
+      times: learned,
+      timeZone: TZ,
+      now: NOW,
+      posts: [
+        post('monday', at('2026-11-09', 9), { state: 'posted' }),
+        post('this-morning', at('2026-11-10', 9), { state: 'posted' }),
+        ...['2026-11-10', '2026-11-12', '2026-11-14', '2026-11-16'].map((d) => post(d, at(d, 18))),
+      ],
+    });
+    const to = new Map(out.moves.map((m) => [m.id, dayOf(m.to)]));
+    const days = ['2026-11-10', '2026-11-12', '2026-11-14', '2026-11-16'].map(
+      (id) => to.get(id) ?? id,
+    );
+    // One a day: this morning's took today's place, so this evening's goes tomorrow, then one a day from there.
+    expect(days).toEqual(['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14']);
+  });
+
+  it('never puts a 4th on a day with the ones that went up that day (decision 21)', () => {
+    const out = reshuffleFor({
+      plan: only('instagram', { mode: 'ai', perWeek: 21 }),
+      times: {},
+      timeZone: TZ,
+      now: NOW,
+      posts: [
+        post('up-6', at('2026-11-10', 6), { state: 'posted' }),
+        post('up-7', at('2026-11-10', 7), { state: 'posted' }),
+        post('up-8', at('2026-11-10', 8), { state: 'posted' }),
+        post('evening', at('2026-11-10', 18)),
+      ],
+    });
+    expect(out.moves.map((m) => [m.id, dayOf(m.to)])).toEqual([['evening', '2026-11-11']]);
   });
 
   it('puts them at the person’s own times on I pick, and keeps them where they are with none a week', () => {

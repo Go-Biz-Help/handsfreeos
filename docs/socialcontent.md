@@ -501,9 +501,13 @@ and the worker share):
   (`socialcontent.calendar.reshuffle_preview`); Update the calendar runs `socialcontent.calendar.reshuffle`. It lays the
   waiting posts AI picks placed (drafts and OK'd ones, keeping the OK) out again on the plan in the order they were in,
   from today on (`reshuffleFor` in `schedule.ts`, with the same `timesFor` hours, so the worker's moves agree after).
-  Fewer a week spreads them into the weeks ahead; more packs them closer, and the open days after them fill as usual.
-  Posts a person set the time of, ones going up within half an hour, and what went up, is going up or didn't go stay
-  where they are and count toward their week; skipped ones don't. Nothing is deleted, and 0 a week moves nothing. The
+  It lays them out as if the plan had always been this one (the owner: "if it would have posted 1 post on mon, wed,
+  fri. it should just now post one on wed and fri ignoring monday and tues"): what went up, is going up or didn't go
+  stays where it is, earlier days' count for nothing, today's fill only today's places, and today's place goes at the
+  best hour still more than half an hour off (where `movesFor` leaves it). Fewer a week spreads them into the weeks
+  ahead; more packs them closer, and the open days after them fill as usual. Posts a person set the time of and ones
+  going up within half an hour stay where they are and count toward their week; skipped ones don't. A day never gets
+  more than 3 with what went up that day. Nothing is deleted, and 0 a week moves nothing. The
   Calendar shows a notice with the same button while a network has more waiting than its plan has room for
   (`overPlan` on `socialcontent.calendar.get`), and Not now hides it until the page opens again. Hours alone never ask.
 
