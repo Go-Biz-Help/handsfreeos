@@ -191,6 +191,8 @@ export const NOT_FOR_THE_ASSISTANT: Readonly<Record<string, string>> = {
     'the small pictures on Design Studio’s Designs page, which say nothing in words; design_list_designs and design_get_design say what a design is',
   'design.kit.get':
     'the editor’s copy of the brand kit and the business’s details, which get_settings reads',
+  'design.version.get':
+    'an earlier version’s whole drawing, for the editor to show; design_list_versions says which versions there are, and design_bring_back_version brings one back',
   'pm.lease.list': 'an add-on’s, which reaches the Assistant through its own `ai`',
   'platform.view_as.current':
     'which business a staff member is looking at, which this screen shows',

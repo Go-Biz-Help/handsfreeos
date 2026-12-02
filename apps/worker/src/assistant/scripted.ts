@@ -2,6 +2,7 @@ import { ScriptedProvider, type ScriptRule } from '@hfos/ai';
 import { addDays, localDateOf, localInstant, weekdayOf } from '@hfos/core/server';
 import { isoWithOffset } from './calendar-format';
 import { attentionRules } from './scripted-attention';
+import { designRules } from './scripted-design';
 import { moneyRules } from './scripted-money';
 import { settingsRules } from './scripted-settings';
 import { workflowRules } from './scripted-workflows';
@@ -105,6 +106,7 @@ const MOVE =
   /^move (?:it|his appointment|her appointment|their appointment) to tomorrow at (\d{1,2})(?::(\d{2}))? ?(am|pm)$/i;
 
 const rules: ScriptRule[] = [
+  ...designRules,
   ...attentionRules,
   ...moneyRules,
   ...settingsRules,

@@ -10,3 +10,4 @@ export type DesignDetail = Ok<'/v1/queries/design.design.get'>;
 export type DesignKit = Ok<'/v1/queries/design.kit.get'>;
 export type StarterList = Ok<'/v1/queries/design.starter.list'>;
 export type StarterRow = StarterList['starters'][number];
+export type DesignVersion = Ok<'/v1/queries/design.version.list'>['versions'][number];

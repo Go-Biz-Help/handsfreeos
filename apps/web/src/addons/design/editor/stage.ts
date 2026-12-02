@@ -1,9 +1,10 @@
 /**
  * The page in Design Studio's editor (docs/designstudio.md, "The editor"): the drawing engine's side of it. It draws a
- * design's drawing, lets a thing be picked, moved, resized and turned, snaps a dragged thing to the page and to the
- * others, and draws the same drawing off-screen for a download or a small picture, so a file always matches the
- * screen. Everything it's told and everything it says is in the page's own units; React owns the drawing itself
- * (./editor.tsx) and hands it here to draw.
+ * page of a design's drawing, lets a thing be picked, moved, resized and turned, snaps a dragged thing to the page and
+ * to the others, and draws the same drawing off-screen for a download or a small picture, so a file always matches the
+ * screen. How each thing is drawn is core's (`@hfos/core/addons/design/nodes`), which this file hands the engine to:
+ * the worker draws from the same code. Everything it's told and everything it says is in the page's own units; React
+ * owns the drawing itself (./editor.tsx) and hands it here to draw.
  */
 import {
   type DesignDoc,
@@ -13,7 +14,6 @@ import {
 } from '@hfos/core/addons/design/doc';
 import {
   snapTo,
-  turnedBox,
   ZOOM_MAX,
   ZOOM_MIN,
   zoomToFit,
@@ -21,9 +21,22 @@ import {
   type PageSize,
   type SnapGuide,
 } from '@hfos/core/addons/design/layout';
+import {
+  classOf,
+  dressNode,
+  layOutPage,
+  makeNode,
+  nodeBox,
+  picturesReady,
+  type PictureSource,
+  type StageKit,
+} from '@hfos/core/addons/design/nodes';
 import Konva from 'konva';
 
 type Shape = Konva.Shape;
+
+/** The drawing engine, handed to the one copy of the drawing code (core's ./nodes.ts). */
+const KIT = Konva as unknown as StageKit;
 
 /** How near, in screen pixels, a dragged thing snaps. */
 const SNAP_PX = 6;
@@ -62,119 +75,14 @@ export function loadPicture(src: string): Promise<HTMLImageElement> {
   return wait;
 }
 
-// ------------------------------------------------------------------------------------------------ a thing, drawn
-
 export type SrcOf = (picture: DesignPicture) => string;
 
-const classOf = (l: DesignLayer): string =>
-  l.kind === 'text'
-    ? 'Text'
-    : l.kind === 'image'
-      ? 'Image'
-      : l.shape === 'rect'
-        ? 'Rect'
-        : l.shape === 'ellipse'
-          ? 'Ellipse'
-          : 'Line';
-
-function make(l: DesignLayer): Shape {
-  const base = { id: l.id, name: 'thing' };
-  if (l.kind === 'text') return new Konva.Text({ ...base, wrap: 'word', padding: 0 });
-  if (l.kind === 'image') return new Konva.Image({ ...base, image: undefined });
-  if (l.shape === 'rect') return new Konva.Rect(base);
-  if (l.shape === 'ellipse') return new Konva.Ellipse({ ...base, radiusX: 1, radiusY: 1 });
-  return new Konva.Line({ ...base, lineCap: 'round' });
-}
-
-/** Puts a thing's every setting on its shape. `redraw` is asked for once a picture arrives. */
-function dress(node: Shape, l: DesignLayer, srcOf: SrcOf, redraw: () => void): void {
-  node.setAttrs({
-    x: l.x,
-    y: l.y,
-    rotation: l.rotation,
-    opacity: l.opacity,
-    scaleX: 1,
-    scaleY: 1,
-  });
-  if (l.kind === 'text') {
-    (node as Konva.Text).setAttrs({
-      width: l.width,
-      text: l.text,
-      fontFamily: l.font,
-      fontSize: l.size,
-      fontStyle: `${l.italic ? 'italic ' : ''}${l.weight}`,
-      textDecoration: l.underline ? 'underline' : '',
-      align: l.align,
-      fill: l.color,
-      lineHeight: l.lineHeight,
-      letterSpacing: l.spacing * l.size,
-    });
-    return;
-  }
-  if (l.kind === 'image') {
-    const img = node as Konva.Image;
-    img.width(l.width);
-    img.height(l.height);
-    img.cornerRadius(Math.min(l.radius, l.width / 2, l.height / 2));
-    const src = srcOf(l.picture);
-    if (img.getAttr('src') !== src) {
-      img.setAttr('src', src);
-      const have = loaded.get(src);
-      img.image(have);
-      if (!have)
-        void loadPicture(src).then(
-          (ready) => {
-            if (img.getAttr('src') !== src) return;
-            img.image(ready);
-            redraw();
-          },
-          () => undefined,
-        );
-    }
-    return;
-  }
-  const stroke = l.stroke && l.strokeWidth > 0 ? l.stroke : undefined;
-  if (l.shape === 'line') {
-    (node as Konva.Line).setAttrs({
-      points: [0, 0, l.width, 0],
-      stroke: l.stroke ?? l.fill ?? '#000000',
-      strokeWidth: Math.max(1, l.strokeWidth),
-      hitStrokeWidth: Math.max(l.strokeWidth, 16),
-    });
-    return;
-  }
-  const common = {
-    fill: l.fill ?? undefined,
-    stroke,
-    // An outline with nothing inside is still picked by clicking inside it: Konva's hit test fills every shape.
-    strokeWidth: stroke ? l.strokeWidth : 0,
-  };
-  if (l.shape === 'rect') {
-    (node as Konva.Rect).setAttrs({
-      ...common,
-      width: l.width,
-      height: l.height,
-      cornerRadius: Math.min(l.radius, l.width / 2, l.height / 2),
-    });
-    return;
-  }
-  // A circle is kept by the corner of its box, like everything else: its middle is half its size in.
-  (node as Konva.Ellipse).setAttrs({
-    ...common,
-    radiusX: l.width / 2,
-    radiusY: l.height / 2,
-    offsetX: -l.width / 2,
-    offsetY: -l.height / 2,
-  });
-}
-
-/** The straight box a drawn thing fills on the page, turned as it is. */
-function boxOf(node: Shape): Box {
-  const line = node.getClassName() === 'Line';
-  const width = line ? ((node as Konva.Line).points()[2] ?? 0) * node.scaleX() : node.width() * node.scaleX();
-  const height = line ? 0 : node.height() * node.scaleY();
-  return turnedBox(node.x(), node.y(), width, height, node.rotation());
-}
+/** A design's pictures as the drawing code asks for them: each from Storage, by its address. */
+const picturesFrom = (srcOf: SrcOf): PictureSource => ({
+  srcOf,
+  have: (src) => loaded.get(src),
+  load: loadPicture,
+});
 
 const turn = (deg: number): number => {
   let d = deg % 360;
@@ -191,46 +99,70 @@ export interface DrawnFile {
   readonly height: number;
 }
 
+export interface DrawOptions {
+  readonly scale: number;
+  readonly type: 'image/png' | 'image/jpeg';
+  readonly quality?: number;
+  /** Which page, counted from 0. Left out: the first. */
+  readonly page?: number;
+  /** A see-through picture: the page's own color is left out (a PNG only). */
+  readonly clear?: boolean;
+  /**
+   * Print edges: how far, in the page's own units, the picture runs past the cut on every side. The page's edges
+   * are mirrored outward, so whatever touches an edge carries on past it.
+   */
+  readonly bleed?: number;
+}
+
+/** A canvas with `from` in its middle and its edges mirrored `by` pixels outward on every side. */
+function mirroredOut(from: HTMLCanvasElement, by: number): HTMLCanvasElement {
+  const w = from.width;
+  const h = from.height;
+  const out = document.createElement('canvas');
+  out.width = w + 2 * by;
+  out.height = h + 2 * by;
+  const ctx = out.getContext('2d');
+  if (!ctx) throw new Error('no canvas to draw on');
+  // Nine copies: the page itself, and around it the page flipped over each edge it shares.
+  for (const i of [-1, 0, 1])
+    for (const j of [-1, 0, 1]) {
+      ctx.save();
+      ctx.translate(by + (i === 1 ? 2 * w : 0), by + (j === 1 ? 2 * h : 0));
+      ctx.scale(i === 0 ? 1 : -1, j === 0 ? 1 : -1);
+      ctx.drawImage(from, 0, 0);
+      ctx.restore();
+    }
+  return out;
+}
+
+const blobOf = (canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob | null> =>
+  new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+
 /**
- * Draws a design off-screen at `scale` times its page and answers it as a picture file: the same shapes, fonts and
- * pictures the editor shows. Its pictures are waited for first; one that can't load fails the whole drawing, so a
- * file is never missing something without saying.
+ * Draws one page of a design off-screen at `scale` times its size and answers it as a picture file: the same shapes,
+ * fonts and pictures the editor shows. Its pictures are waited for first; one that can't load fails the whole
+ * drawing, so a file is never missing something without saying.
  */
 export async function drawFile(
   doc: DesignDoc,
   page: PageSize,
   srcOf: SrcOf,
-  opts: { scale: number; type: 'image/png' | 'image/jpeg'; quality?: number },
+  opts: DrawOptions,
 ): Promise<DrawnFile> {
-  const first = doc.pages[0]!;
-  await Promise.all(
-    first.layers.flatMap((l) => (l.kind === 'image' ? [loadPicture(srcOf(l.picture))] : [])),
-  );
-  const holder = document.createElement('div');
-  const stage = new Konva.Stage({ container: holder, width: page.width, height: page.height });
+  const which = doc.pages[opts.page ?? 0] ?? doc.pages[0]!;
+  const pictures = picturesFrom(srcOf);
+  await picturesReady(which, pictures);
+  const { stage } = layOutPage<Konva.Stage>(KIT, which, page, pictures, {
+    paper: !(opts.clear && opts.type === 'image/png'),
+    stage: { container: document.createElement('div') },
+  });
   try {
-    const layer = new Konva.Layer({ listening: false });
-    stage.add(layer);
-    layer.add(
-      new Konva.Rect({ width: page.width, height: page.height, fill: first.background }),
-    );
-    for (const l of first.layers) {
-      const node = make(l);
-      dress(node, l, srcOf, () => undefined);
-      layer.add(node);
-    }
-    layer.draw();
-    const blob = (await stage.toBlob({
-      pixelRatio: opts.scale,
-      mimeType: opts.type,
-      ...(opts.quality === undefined ? {} : { quality: opts.quality }),
-    })) as Blob | null;
+    const bleed = Math.max(0, Math.round((opts.bleed ?? 0) * opts.scale));
+    const drawn = stage.toCanvas({ pixelRatio: opts.scale });
+    const canvas = bleed ? mirroredOut(drawn, bleed) : drawn;
+    const blob = await blobOf(canvas, opts.type, opts.quality);
     if (!blob) throw new Error('nothing was drawn');
-    return {
-      blob,
-      width: Math.round(page.width * opts.scale),
-      height: Math.round(page.height * opts.scale),
-    };
+    return { blob, width: canvas.width, height: canvas.height };
   } finally {
     stage.destroy();
   }
@@ -246,9 +178,10 @@ export interface MeasuredDesign {
 }
 
 /**
- * Lays a design out off-screen, as the editor draws it, for Make it an email (../email/make-email.ts): it needs the
- * real height of each box of words, which only the drawing engine knows, and pictures of the parts that can't be
- * words or buttons in an email. Pictures are waited for first, as for a file.
+ * Lays a design's first page out off-screen, as the editor draws it, for Make it an email (../email/make-email.ts):
+ * it needs the real height of each box of words, which only the drawing engine knows, and pictures of the parts that
+ * can't be words or buttons in an email. Pictures are waited for first, as for a file. For another page, hand it the
+ * design narrowed to that page (`onePage`).
  */
 export async function measureDesign(
   doc: DesignDoc,
@@ -256,22 +189,11 @@ export async function measureDesign(
   srcOf: SrcOf,
 ): Promise<MeasuredDesign> {
   const first = doc.pages[0]!;
-  await Promise.all(
-    first.layers.flatMap((l) => (l.kind === 'image' ? [loadPicture(srcOf(l.picture))] : [])),
-  );
-  const holder = document.createElement('div');
-  const stage = new Konva.Stage({ container: holder, width: page.width, height: page.height });
-  const layer = new Konva.Layer({ listening: false });
-  stage.add(layer);
-  layer.add(new Konva.Rect({ width: page.width, height: page.height, fill: first.background }));
-  const boxes: Record<string, Box> = {};
-  for (const l of first.layers) {
-    const node = make(l);
-    dress(node, l, srcOf, () => undefined);
-    layer.add(node);
-    boxes[l.id] = boxOf(node);
-  }
-  layer.draw();
+  const pictures = picturesFrom(srcOf);
+  await picturesReady(first, pictures);
+  const { stage, boxes } = layOutPage<Konva.Stage>(KIT, first, page, pictures, {
+    stage: { container: document.createElement('div') },
+  });
   return {
     boxes,
     async slice(box, scale) {
@@ -312,7 +234,13 @@ export class DesignStage {
   private readonly main = new Konva.Layer();
   private readonly ui = new Konva.Layer();
   private readonly world = new Konva.Group();
-  private readonly paper = new Konva.Rect({ name: 'paper', shadowColor: '#0f172a', shadowOpacity: 0.16, shadowBlur: 24, shadowOffsetY: 6 });
+  private readonly paper = new Konva.Rect({
+    name: 'paper',
+    shadowColor: '#0f172a',
+    shadowOpacity: 0.16,
+    shadowBlur: 24,
+    shadowOffsetY: 6,
+  });
   private readonly things = new Konva.Group();
   private readonly frame: Konva.Transformer;
   private readonly lines = new Konva.Group({ listening: false });
@@ -327,14 +255,16 @@ export class DesignStage {
   private readonly watch: ResizeObserver;
   private gone = false;
   private placedAt = '';
+  private readonly pictures: PictureSource;
 
   constructor(
     private readonly holder: HTMLDivElement,
     private readonly page: PageSize,
-    private readonly srcOf: SrcOf,
+    srcOf: SrcOf,
     private readonly says: StageSays,
     accent: string,
   ) {
+    this.pictures = picturesFrom(srcOf);
     this.stage = new Konva.Stage({
       container: holder,
       width: Math.max(1, holder.clientWidth),
@@ -391,7 +321,11 @@ export class DesignStage {
   }
 
   private fitZoom(): number {
-    return zoomToFit(this.page, { width: this.stage.width(), height: this.stage.height() }, PAGE_PAD);
+    return zoomToFit(
+      this.page,
+      { width: this.stage.width(), height: this.stage.height() },
+      PAGE_PAD,
+    );
   }
 
   /** Puts the page where the zoom and the scrolling say: in the middle when it fits, else as far as it's scrolled. */
@@ -401,13 +335,18 @@ export class DesignStage {
     const cw = this.page.width * this.zoom;
     const ch = this.page.height * this.zoom;
     const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-    this.panX = cw + 2 * PAGE_PAD <= vw ? (vw - cw) / 2 : clamp(this.panX, vw - cw - PAGE_PAD, PAGE_PAD);
-    this.panY = ch + 2 * PAGE_PAD <= vh ? (vh - ch) / 2 : clamp(this.panY, vh - ch - PAGE_PAD, PAGE_PAD);
+    this.panX =
+      cw + 2 * PAGE_PAD <= vw ? (vw - cw) / 2 : clamp(this.panX, vw - cw - PAGE_PAD, PAGE_PAD);
+    this.panY =
+      ch + 2 * PAGE_PAD <= vh ? (vh - ch) / 2 : clamp(this.panY, vh - ch - PAGE_PAD, PAGE_PAD);
     this.world.position({ x: this.panX, y: this.panY });
     this.world.scale({ x: this.zoom, y: this.zoom });
     for (const node of this.nodes.values())
       if (node.getClassName() === 'Line')
-        node.setAttr('hitStrokeWidth', Math.max(node.getAttr('strokeWidth') as number, 16 / this.zoom));
+        node.setAttr(
+          'hitStrokeWidth',
+          Math.max(node.getAttr('strokeWidth') as number, 16 / this.zoom),
+        );
     this.frame.forceUpdate();
     this.stage.batchDraw();
     const at = `${this.panX}|${this.panY}|${this.zoom}`;
@@ -479,12 +418,12 @@ export class DesignStage {
         node = undefined;
       }
       if (!node) {
-        node = make(l);
+        node = makeNode(KIT, l) as unknown as Shape;
         this.listen(node);
         this.nodes.set(l.id, node);
         this.things.add(node);
       }
-      dress(node, l, this.srcOf, () => this.stage.batchDraw());
+      dressNode(node, l, this.pictures, () => this.stage.batchDraw());
       node.draggable(!l.locked);
       node.listening(!l.locked);
       node.visible(l.id !== editingId);
@@ -517,7 +456,8 @@ export class DesignStage {
 
   /** Shows the frame around what's picked, with the handles its kind of thing has. */
   private pick(): void {
-    const node = this.pickedId && this.pickedId !== this.hiddenId ? this.nodes.get(this.pickedId) : null;
+    const node =
+      this.pickedId && this.pickedId !== this.hiddenId ? this.nodes.get(this.pickedId) : null;
     const layer = this.layers.find((l) => l.id === this.pickedId);
     if (!node || !layer) {
       this.frame.nodes([]);
@@ -618,8 +558,8 @@ export class DesignStage {
   private snap(node: Shape): void {
     const others = [...this.nodes.entries()]
       .filter(([id, n]) => id !== node.id() && n.visible())
-      .map(([, n]) => boxOf(n));
-    const got = snapTo(boxOf(node), others, this.page, SNAP_PX / this.zoom);
+      .map(([, n]) => nodeBox(n));
+    const got = snapTo(nodeBox(node), others, this.page, SNAP_PX / this.zoom);
     if (got.dx) node.x(node.x() + got.dx);
     if (got.dy) node.y(node.y() + got.dy);
     this.showGuides(got.guides);
@@ -649,7 +589,7 @@ export class DesignStage {
   /** The straight box a thing fills on the page now: its words as tall as they came out. */
   boxOf(id: string): Box | null {
     const node = this.nodes.get(id);
-    return node ? boxOf(node) : null;
+    return node ? nodeBox(node) : null;
   }
 
   /** Where a thing's corner is on screen, inside the page's holder, and the zoom: for typing over its words. */

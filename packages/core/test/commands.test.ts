@@ -1024,6 +1024,7 @@ describe('registry', () => {
       'picture.update',
       'picture.remove',
       'picture.note_made',
+      'picture.store',
     ]);
     expect(registry.queries.filter((q) => !q.addon).map((q) => q.name)).toEqual([
       'migration.list',

@@ -18,12 +18,14 @@ export const designAddonServer: AddonServerModule = {
   // A person's operations the Assistant never runs, with why (every other one declares `ai`).
   notForTheAssistant: {
     'design.design.save':
-      'The editor’s own save: a whole drawing, placed by eye. The Assistant makes and changes drawings in part 4, through operations made for it.',
+      'The editor’s own save: a whole drawing, placed by eye. The Assistant makes a design with design_make_design and changes one a step at a time with design_change_design.',
     'design.design.keep_preview':
       'The small picture the editor draws after a save, in the browser. Nothing for the Assistant to draw.',
     'design.design.previews':
       'The Designs page’s small pictures: image data, which says nothing in words. design_list_designs and design_get_design say what a design is.',
     'design.kit.get':
       'The editor’s copy of the brand kit and the business’s details. The Assistant reads those with core’s own look-ups.',
+    'design.version.get':
+      'An earlier version’s whole drawing, for the editor to show. design_list_versions says which versions there are, and design_bring_back_version brings one back.',
   },
 };

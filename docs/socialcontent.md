@@ -341,7 +341,9 @@ Part 8 (decisions 13 to 20). The business's own posts, written by the AI from th
     16 Nov). After the
     first 39 posts (13 Nov), 9 designs had failed only for a mark or items their layout never draws, or for the body
     that list and before and after pages left out; they now draw it.
-  - **Your own**: **Add your photo** uploads to the post's files. A video post needs the person's own video: they
+  - **Your own**: **Add your photo** uploads to the post's files, and **From Your pictures** picks one from the
+    business's library (Settings → Workspace → Your pictures) and keeps a copy of it on the post the same way, so a
+    finished design saved there can be a post's picture. A video post needs the person's own video: they
     record it from the script and add it with **Add your video** (up to 25 MB, core's most for a file), which takes
     the place of one it had (part 10). Core's files take MP4, QuickTime and WebM videos for this (`ATTACHMENT_TYPES`,
     and the attachments bucket from `20261027025150_attachments_take_videos.sql`).

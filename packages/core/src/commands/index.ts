@@ -407,6 +407,7 @@ import {
   pictureBeginUpload,
   pictureNoteMade,
   pictureRemove,
+  pictureStore,
   pictureUpdate,
   pictureUseUpload,
 } from './picture';
@@ -1426,6 +1427,7 @@ export const commands: readonly CommandDef[] = [
   pictureUpdate,
   pictureRemove,
   pictureNoteMade,
+  pictureStore,
 ] as unknown as readonly CommandDef[];
 export { callPreview } from './call';
 export { VERIFY_CALLS_PER_DAY, VERIFY_CALLS_PER_HOUR } from './user-phone';

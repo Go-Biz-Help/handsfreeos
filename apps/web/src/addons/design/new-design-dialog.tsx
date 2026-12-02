@@ -227,8 +227,10 @@ function NewDesignForm({ workspaceId, onClose }: { workspaceId: string; onClose:
         </div>
 
         <Field label={W.name} htmlFor="design-name" hint={W.nameHint} error={errors.name}>
+          {/* Click, then type: the cursor starts here. In Width it would pick "Your own size" before anyone asked. */}
           <Input
             id="design-name"
+            data-autofocus
             value={name}
             maxLength={DESIGN_LIMITS.name}
             placeholder={W.untitled(picked?.name ?? null)}

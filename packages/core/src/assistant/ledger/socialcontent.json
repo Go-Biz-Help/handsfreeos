@@ -1677,6 +1677,13 @@
       "by": "an upload from the person’s own device; the Assistant can say where"
     },
     {
+      "path": "Post → Picture → From Your pictures (pick one of the business’s own pictures; a copy is kept on the post, like a photo they added)",
+      "kind": "do",
+      "file": "apps/web/src/addons/socialcontent/post-sheet.tsx:1144",
+      "covered": "no",
+      "by": "no tool yet: the person’s browser copies the picture from Your pictures onto the post (gap socialcontent-1). The Assistant reads Your pictures and the post, and says where the button is"
+    },
+    {
       "path": "Post → Save",
       "kind": "do",
       "file": "apps/web/src/addons/socialcontent/post-sheet.tsx:962",
@@ -1901,5 +1908,16 @@
       "by": "socialcontent_words_on_own_photo (words: true, ask), on its own; socialcontent_words_on_own_photo (words: false); socialcontent_get_own_post (ownPhotoId)"
     }
   ],
-  "gaps": []
+  "gaps": [
+    {
+      "id": "socialcontent-1",
+      "severity": "low",
+      "kind": "do",
+      "where": "AI Social Media Content Creator → Calendar → a post → Picture → From Your pictures",
+      "gap": "A picture from Your pictures becomes a post’s picture only in the person’s browser, which fetches it and uploads a copy to the post’s files. The Assistant can’t put one of Your pictures on a post.",
+      "fix": "A command in Content Creator that asks the worker to copy a picture from Your pictures onto a post’s files, then keeps it as the post’s picture; the Assistant runs it on a Confirm card. It goes with part 4 of HANDSFREEOS_DESIGN_STUDIO_IMPLEMENTATION_PLAN.md, where the Assistant learns to keep a design as a picture.",
+      "status": "open",
+      "pr": null
+    }
+  ]
 }
