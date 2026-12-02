@@ -5,6 +5,7 @@
  * can't be words or a button drawn and kept in Your pictures. Both ways in use it: the editor's Make it an email, and
  * Use a design in a campaign's email.
  */
+import { filledDoc } from '@hfos/core/addons/design/blanks';
 import { fontsIn, type DesignDoc } from '@hfos/core/addons/design/doc';
 import {
   EMAIL_FROM_DESIGN_WIDTH,
@@ -30,7 +31,9 @@ export async function readDesign(
   page: PageSize,
 ): Promise<{ plan: EmailFromDesign; slice: (box: EmailFromDesign['slices'][number]['box']) => Promise<Blob>; done: () => void }> {
   await fontsReady(fontsIn(doc));
-  const measured = await measureDesign(doc, page, srcOf);
+  // A picture can't say a customer's name, so the page is laid out and drawn with each blank saying its default, or
+  // nothing. The words that stay words are read from the design itself, blanks and all, for the campaign to fill.
+  const measured = await measureDesign(filledDoc(doc, {}).doc, page, srcOf);
   const plan = emailFromDesign({ doc, page, boxes: measured.boxes, workspaceId });
   // Drawn twice as sharp as it shows in the email, for sharp screens.
   const scale = (EMAIL_SLICE_SCALE * EMAIL_FROM_DESIGN_WIDTH) / page.width;

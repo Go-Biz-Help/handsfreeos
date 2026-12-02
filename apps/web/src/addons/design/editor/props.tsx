@@ -8,8 +8,10 @@
  * them together: Group, lining up, Copy and Remove. With nothing picked it's the page's own color. A box of words
  * starts with AI words (./ai-words.tsx): new words, or the ones there written again, to pick from.
  */
+import { DESIGN_BLANKS, wordsWithBlank } from '@hfos/core/addons/design/blanks';
 import {
   DESIGN_FONTS,
+  DESIGN_LIMITS,
   fontWeightsOf,
   nearestWeight,
   QR_LINK_MOST,
@@ -267,6 +269,33 @@ export function PropsPanel({
               onUse={(text) => actions.patch({ text })}
             />
           ) : null}
+          <Section>
+            <Labeled label={P.addBlank}>
+              {(id) => (
+                <select
+                  id={id}
+                  value=""
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    actions.patch({
+                      text: wordsWithBlank(layer.text, e.target.value, DESIGN_LIMITS.text),
+                    });
+                  }}
+                  disabled={layer.locked}
+                  className={selectClass}
+                  data-testid="design-add-blank"
+                >
+                  <option value="">{P.addBlankPick}</option>
+                  {DESIGN_BLANKS.filter((b) => b.offered).map((b) => (
+                    <option key={b.path} value={b.path}>
+                      {b.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Labeled>
+            <p className="text-[12px] leading-snug text-text-3">{P.addBlankHint}</p>
+          </Section>
           <Section>
             <Labeled label={P.font}>
               {(id) => (

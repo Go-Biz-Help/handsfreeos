@@ -4,6 +4,8 @@
  * - **A design put on a customer**: `design.design.attach` asks, the worker draws the file and keeps it on the
  *   customer with core's `file.store`. A PDF holds every page at its real size; a PNG is the first page; the brand kit
  *   is the one the business has when the file is drawn; and a job run again keeps one file.
+ * - **One design for each of many**: `design.design.attach_many` asks once for each, and each one's file says their
+ *   own details where the design has a blank, or nothing where they have none.
  * - **A design kept in Your pictures**: `design.design.keep_picture` asks, the worker draws the page and keeps it
  *   ready in the library with core's `picture.store`, once.
  */
@@ -276,6 +278,81 @@ describe('a design put on a customer', () => {
     );
     expect(job?.status).toBe('done');
   }, 60_000);
+});
+
+describe('one design for each of many', () => {
+  const add = (input: Record<string, unknown>): Promise<string> =>
+    executeCommand(
+      api(),
+      personCreate,
+      { workspaceId: ws, ...input } as Any,
+      human(owner),
+      meta(),
+    ).then((r) => r.output.personId);
+  /** How much of a drawn file is ink: its dark dots, on white paper. */
+  async function ink(fileId: string, on: string): Promise<number> {
+    const file = await kept(fileId);
+    expect(file).toMatchObject({
+      name: 'Name card.png',
+      mime_type: 'image/png',
+      record_type: 'person',
+      record_id: on,
+    });
+    const { data, info } = await sharp(file!.bytes).raw().toBuffer({ resolveWithObject: true });
+    let dark = 0;
+    for (let i = 0; i < data.length; i += info.channels) if (data[i]! < 128) dark++;
+    return dark;
+  }
+
+  it('draws each customer a file of their own, with their details in its blanks', async () => {
+    const ana = await add({ firstName: 'Ana', lastName: 'Diaz' });
+    const bartholomew = await add({ firstName: 'Bartholomew', lastName: 'Diaz' });
+    // Nothing on file for the blank: only a last name.
+    const lee = await add({ lastName: 'Lee' });
+    // White paper, and a first name in black: all the ink there is.
+    const doc = withLayer(
+      withBackground(blankDoc(), '#ffffff'),
+      newText(CARD, 'heading', {
+        text: '{{person.first_name}}',
+        font: 'Poppins',
+        color: '#000000',
+      }),
+    );
+    const { designId } = await run('design.design.create', { sizeKey: 'card', name: 'Name card' });
+    await run('design.design.save', { designId, revision: 1, doc });
+
+    const asked = await run('design.design.attach_many', {
+      designId,
+      recordIds: [ana, bartholomew, lee],
+      kind: 'png',
+    });
+    expect(asked).toMatchObject({
+      count: 3,
+      fileName: 'Name card.png',
+      blanks: ['First name'],
+      missing: [{ blank: 'First name', who: ['Lee'] }],
+    });
+    await drain();
+    const [forAna, forBartholomew, forLee] = asked.files as { recordId: string; fileId: string }[];
+    expect([forAna!.recordId, forBartholomew!.recordId, forLee!.recordId]).toEqual([
+      ana,
+      bartholomew,
+      lee,
+    ]);
+    // Each is on their own page, saying their own name: a longer one takes more ink.
+    const short = await ink(forAna!.fileId, ana);
+    const long = await ink(forBartholomew!.fileId, bartholomew);
+    expect(short).toBeGreaterThan(0);
+    expect(long).toBeGreaterThan(short);
+    // And where a customer has nothing for a blank, nothing is printed: never the braces.
+    expect(await ink(forLee!.fileId, lee)).toBe(0);
+    // The design itself still holds its blank, for the next time.
+    const [saved] = await rows<{ doc: DesignDoc }>(
+      admin(),
+      sql`select doc from addon_design.designs where record_id = ${designId}`,
+    );
+    expect(JSON.stringify(saved!.doc)).toContain('{{person.first_name}}');
+  }, 90_000);
 });
 
 describe('a design kept in Your pictures', () => {

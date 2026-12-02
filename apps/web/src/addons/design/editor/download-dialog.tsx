@@ -25,6 +25,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { pictureActions } from '@/lib/picture-actions';
 import { cn } from '@/lib/utils';
 import { fontsReady } from './fonts';
+import { bytesOf, hand } from './save-file';
 import { srcOf } from './src';
 import { drawFile } from './stage';
 import { makeZip } from './zip';
@@ -33,20 +34,6 @@ const L = DESIGN_WORDS.download;
 const KINDS = ['png', 'jpg', 'pdf'] as const;
 type Kind = (typeof KINDS)[number];
 const HINTS: Readonly<Record<Kind, string>> = { png: L.pngHint, jpg: L.jpgHint, pdf: L.pdfHint };
-
-const bytesOf = async (blob: Blob): Promise<Uint8Array> => new Uint8Array(await blob.arrayBuffer());
-
-/** Hands a file to the browser to save. */
-function hand(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-}
 
 export function DownloadDialog({
   open,

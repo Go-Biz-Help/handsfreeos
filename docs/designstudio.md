@@ -4,14 +4,16 @@ An add-on (`design`) where a business makes its own flyers, social posts, newsle
 posters and signs, in its own brand. A person picks a size, puts words, pictures, shapes, icons, QR codes and free
 photos on the page, and downloads a picture or a PDF to post or print. Or they start from a ready-made template that already wears their logo, color,
 font and details. A design holds up to 12 pages, keeps its earlier versions, and goes on a customer's page as a
-file. Any design can be saved as a template of their own, and the next one started from it.
+file. Any design can be saved as a template of their own, and the next one started from it. One design can be made
+for each of many customers, with their own name and address in its blanks.
 
 The owner's decisions and the build order are in `HANDSFREEOS_DESIGN_STUDIO_IMPLEMENTATION_PLAN.md`. Built: part 1,
 the editor; part 2, the ready-made templates and following the brand kit; part 3, pages, PDF, earlier versions
 and files the worker draws; part 4, the Assistant making and changing designs, and AI words; part 5, icons,
 QR codes, cropping, groups, word effects, free photos and finding a design by its words; part 6, AI pictures,
 Remove background and Make it another size; part 7, the phone app: see a design, share it and change its
-words; and part 8, the bigger brand kit: more colors, a font for headings and more logos, kept in core. The add-on is in
+words; part 8, the bigger brand kit: more colors, a font for headings and more logos, kept in core; and part 9,
+one for each customer: blanks in a design's words, filled for each of many. The add-on is in
 `development`, offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
 business.
 
@@ -46,6 +48,8 @@ business.
 | AI words: what's asked of the model, and what's offered back    | `write.ts` (pure)                                                                    |
 | AI pictures: names, shapes, limits, refusals, what's sent       | `aipictures.ts` (pure), `ops/aipictures.ts`                                          |
 | Make it another size: laying a drawing out for another page     | `resize.ts` (pure)                                                                   |
+| A customer's details on a design: the blanks, and filling them  | `blanks.ts` (pure; the editor, the server and the worker all fill with it)           |
+| What each customer, company, lead or record fills a blank with  | `ops/fill.ts`                                                                        |
 | Where the Assistant finds each page                             | `ai-places.ts`                                                                       |
 | The phone: how a page is drawn for it, and its words as a list  | `phone.ts` (pure; the phone's screens and the worker share it)                       |
 | The worker's half: the kit's catch-up, drawing, and AI words    | `apps/worker/src/addons/design/` (`draw.ts`, `files.ts`, `words.ts`)                 |
@@ -58,6 +62,7 @@ business.
 | The editor, its pages strip, AI words, Download and its dialogs | `apps/web/src/addons/design/editor/`                                                 |
 | The Crop box, and where a picture is shown from                 | `editor/crop-dialog.tsx`, `editor/src.ts`                                            |
 | Make a picture, Remove background, and Make it another size     | `editor/ai-pictures.tsx`, `editor/resize-dialog.tsx`, `size-picker.tsx`              |
+| Make one for each customer, and handing a file to the browser   | `editor/many-dialog.tsx`, `editor/save-file.ts`                                      |
 | The Assistant's checklist for its screens                       | `packages/core/src/assistant/ledger/design.json`                                     |
 | The screen boards the owner reviewed                            | `design/designstudio/`                                                               |
 
@@ -462,6 +467,53 @@ there; the box itself searches customers and companies.
 - **The file doesn't follow the design.** A later change to the design leaves it as it was. Put it there again for
   a new one.
 - **A template can't go on a customer** (`design_attach_template`): start a design from it first.
+- **A blank is filled for whoever the file goes on,** as they are when the worker draws it, and the box says so
+  when the design has one. On a company's file a person's details are left out. See "One for each customer".
+
+## One for each customer
+
+One design, a copy for each of many: thank-you cards with each first name, certificates, postcards with each
+address on the back.
+
+- **A blank is written the way the rest of HandsFreeOS writes one:** `{{person.first_name}}`, or
+  `{{person.first_name | default:"neighbor"}}` to say what to write for someone with none. There are twelve
+  (`DESIGN_BLANKS` in `blanks.ts`): first name, last name, full name, email, phone, street address, city, state,
+  ZIP code, company, and a lead's title and a record's name for the Assistant. They're parsed with core's own
+  `parseTag` and filled with core's `render`, so there is no second way to write one.
+- **Adding one.** Words → **A customer's details** puts a blank on the page as a box of words, or **Name and
+  mailing address** puts three lines for a postcard's back. A box's own panel has **Add a customer's detail**, which
+  adds one at the end of its words. A person can also just type one. Until the design is made for somebody, it
+  shows as typed.
+- **Filling** (`fillWords`, `filledDoc`). Only our own blanks are filled; any other braces stay as typed. Someone
+  with nothing on file for a blank, and no default written in, gets nothing there: the spaces around it close up,
+  a comma left hanging goes, and a line left with no letter or number is taken out, so an address with no street
+  has no empty line. A line with nothing missing comes out exactly as typed. A filled drawing is drawn, never
+  saved.
+- **What fills them** (`readFills` in `ops/fill.ts`), from core's own tables as they are then: a customer's own
+  details and their company's name; a company's name; a lead's title, its customer's details and its company's
+  name; a record's name. Phone numbers are written the way the business's screens write them.
+- **⋯ → Make one for each customer** (`many-dialog.tsx`) says which blanks the design fills, or that it has none
+  and where to add them. The person searches customers, narrows by Everyone, Clients or Leads and by a tag, and
+  ticks up to 100. **How it comes out** shows each ticked customer's own copy, one at a time, and a note says who
+  has nothing on file for which blank before anything is made.
+- **What you get:**
+  - **One PDF:** a page for each customer (each of a design's pages, for each), to print.
+  - **Pictures:** a JPG for each, named for its customer, in one zip file. One customer and one page is just the
+    picture.
+  - **On each one's page:** a PDF under Files on each customer's page, and on their timeline.
+- **The browser draws a download,** like every download here: each customer's copy from the same drawing code, at
+  the download's size, up to 200 pages in one go. It reads the customers again just before drawing, so someone
+  changed since they were ticked comes out as they are now, and the person is told how many were left out
+  because they're gone.
+- **The worker draws the files.** `design.design.attach_many` (the Assistant's `design_put_on_each`, on a Confirm
+  card) checks what `design.design.attach` checks, for all of them at once and all or none, then says what was
+  asked for once for each (`design.file.asked`). Each is the same one `design.draw` job a single file is, which
+  fills the design for whoever it goes on (`filledFor` in the worker's `files.ts`). Nothing new is queued or drawn
+  a second way. The command takes companies, leads and records too; the box ticks customers.
+- **`design.fill.list`** is the editor's read of what each ticked customer fills a blank with. It reads as the
+  person, so one who isn't theirs to see doesn't come back. It isn't one of the Assistant's tools.
+- **Elsewhere a blank stays as typed:** in a plain Download, in Save to Your pictures, on the phone and in a
+  design's small picture. In an email it's handled as "A design as an email" says.
 
 ## In Your pictures
 
@@ -528,6 +580,11 @@ words are words, whose buttons are buttons and whose links work.
   to ask. A design where nothing stays words is refused, with why (an email of only pictures often lands in spam).
 - **Fonts.** An email asks for a design's Google font, which iPhones and Apple Mail show; Gmail and Outlook show a
   common one of its kind. The dialog says so before anything is made.
+- **Blanks.** Words that stay words keep the blanks a campaign fills by itself (`EMAIL_BLANKS`: first name, last
+  name, full name, email, phone, city), exactly as typed, and the campaign fills them for each person. Any other
+  blank is taken out (`wordsForEmail`), because a campaign skips a step whose email has a blank it doesn't know. A
+  part that becomes a picture is the same for everyone, so a blank on it shows its default, or nothing. The dialog
+  says so when the design has blanks.
 
 ## A design from words
 
@@ -722,13 +779,19 @@ link to Templates opens the web.
   (`design_can_make_pictures`), and reading how the ones asked for came out (`design_read_ai_pictures`).
 - **Waits on a Confirm card:** starting a blank design, starting from a ready-made template or one of the
   business's own, making a whole design from words, changing one in steps, renaming, copying, saving as a
-  template, bringing an earlier version back, putting a design on a customer as a PDF or a PNG, keeping one in
-  Your pictures, making a copy in another size, removing one, and the two that spend money: making a picture with
-  AI and removing a picture's background, each on a card that says the cost.
+  template, bringing an earlier version back, putting a design on a customer as a PDF or a PNG, putting one on
+  each of up to 100 customers, companies, leads or records with their own details filled in
+  (`design_put_on_each`), keeping one in Your pictures, making a copy in another size, removing one, and the two
+  that spend money: making a picture with AI and removing a picture's background, each on a card that says the
+  cost.
+- **It writes a blank as words.** A step's text may hold `{{person.first_name}}`; the change and put-on-each
+  tools name every blank. `design_put_on_each` answers with the blanks the design has, so with none it can say
+  every copy is the same, and with who had nothing on file for a blank, so it can say whose copy leaves it out.
 - **A picture takes a minute, so the Assistant asks and then reads.** It's told to read the ask until it's ready,
   then put the picture on a design with a step. It never sees the picture.
-- **Never:** saving a drawing, the small picture, one earlier version's drawing, and the editor's copy of the
-  brand kit (`notForTheAssistant` in `server.ts`, with why). The worker's word on a finished picture
+- **Never:** saving a drawing, the small picture, one earlier version's drawing, the editor's copy of the
+  brand kit, and the editor's read of what each customer fills a blank with (`notForTheAssistant` in `server.ts`,
+  with why). The worker's word on a finished picture
   (`design.picture.finish`) is the system's alone.
 - **Still only in the browser:** Make it an email and Use a design (the checklist's gap `design-3`). The worker
   could measure and draw one now, but drawing is a queued job, and a job has no way yet to tell the person how it
@@ -833,6 +896,18 @@ link to Templates opens the web.
 - **`fontFrom` is `brand` or `heading`, kept in saved drawings.** Never rename one. A drawing saved before part 8
   has `brand` on its headings, which keep following the kit's font until someone sets them to the heading font.
 - **The main logo is never a light one.** It stands on white. A white logo lives among the more logos.
+- **A blank's path is kept in saved drawings.** Never rename or reuse one; a test holds the list. A new one goes
+  at the end of `DESIGN_BLANKS`.
+- **A blank is written and filled core's way** (`parseTag`, `render`). Don't add a second way to write one, and
+  don't fill one anywhere but `fillWords`: the editor's picture, a download and the worker's file must say the
+  same.
+- **Braces that aren't one of our blanks are left as typed,** and a filled drawing is never saved.
+- **Only the blanks a campaign fills stay in an email.** `EMAIL_BLANKS` must be core's own (`TEMPLATE_VARIABLES`);
+  a test holds it. One a campaign doesn't know would stop that email being sent.
+- **One file, one job.** Many files are many `design.file.asked` events, each its own `design.draw` job. Don't
+  draw many in one job, and don't draw a download for many in the worker: only `design.page.draw` draws while
+  someone waits.
+- **All or none, up to 100.** When one of them isn't there, or isn't the person's to see, nobody gets a file.
 
 ## Where part 1 differs from the plan
 
@@ -923,6 +998,18 @@ link to Templates opens the web.
   yet".
 - **No migration, and nothing new on the phone.** The phone shows no brand kit.
 
+## Where part 9 differs from the plan
+
+- **The list is customers ticked on screen,** found by search, Everyone, Clients or Leads, and a tag. The plan
+  said "a list of customers or records"; the command takes companies, leads and records too, which is how the
+  Assistant makes one for each of those. No spreadsheet is read.
+- **Blanks are core's own `{{…}}`,** not a new kind of thing on the page, so one typed by hand or by the Assistant
+  works, and a design made into an email keeps the ones a campaign fills.
+- **The browser draws the one PDF and the pictures; the worker draws the files on each page,** through the job it
+  already had. Nothing new is queued.
+- **"Put on a customer" fills blanks too.** One customer is just the smallest list.
+- **No migration, and nothing new on the phone.**
+
 ## Not yet
 
 - Posts (the Content Creator) and the email builder using the heading font, the more colors or the more logos.
@@ -962,7 +1049,14 @@ link to Templates opens the web.
 - On the phone: starting a design, the editor, pictures, pages, templates and earlier versions. Sharing a PDF, or
   every page at once. Pinching the picture bigger. Asking before leaving with words typed and not saved. Designs
   with no signal.
-- Many designs from a list: part 9.
+- Ticking companies, leads or records in Make one for each customer. The Assistant puts one on each of those.
+- A list read from a spreadsheet, and blanks for details a business keeps in fields of its own.
+- A picture or a QR code of each customer's own. A blank is words.
+- More than 100 at a time, more than 200 pages in one download, and print edges on the PDF for many.
+- Sending each customer their copy by email or text in one go. A campaign email fills its own blanks.
+- Blanks filled in a plain Download, in Save to Your pictures or on the phone, and ready-made templates that come
+  with blanks.
+- Telling the person when every file is on its page. Each shows on its customer's timeline as it lands.
 - Everyone uploading pictures. Adding to Your pictures is for people who may change how the business's pages look
   (core's `canAddPictures`), and so is Save to Your pictures. Anyone else designs with the pictures already there
   and downloads the file.

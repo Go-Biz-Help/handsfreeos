@@ -6,7 +6,8 @@
  * its own with the same drawing; anyone who can use Design Studio renames and copies, and only owners and admins
  * remove; the editor is told the business's own details and brand kit; a design holds several pages; the drawing each
  * sitting left is kept as an earlier version, and one comes back with the brand kit as it is now; a design goes on a
- * customer as a file the worker is asked to draw; and none of it works while the add-on is off.
+ * customer as a file the worker is asked to draw, and on each of many with their own details in its blanks; and none
+ * of it works while the add-on is off.
  */
 import { randomUUID } from 'node:crypto';
 import { getTableColumns, getTableName } from 'drizzle-orm';
@@ -36,8 +37,10 @@ import {
 } from '../../src/addons/design/things';
 import {
   addonRef,
+  companyCreate,
   executeCommand,
   executeQuery,
+  leadCreate,
   lookSet,
   organizationCreate,
   personCreate,
@@ -1023,6 +1026,209 @@ describe('putting a design on a customer', () => {
         as(owner, 'design.design.attach', { designId, recordType: 'person', recordId: theirs }),
       ),
     ).toBe('design_attach_gone');
+  });
+});
+
+describe('one design for each of many', () => {
+  /** A customer, a company or a lead, added the way a screen adds one: in the adder's own business. */
+  const add = (def: unknown, input: Record<string, unknown>, by: TestUser = owner): Promise<Any> =>
+    executeCommand(
+      api(),
+      def as CommandDef,
+      { workspaceId: by === stranger ? otherWs : ws, ...input },
+      human(by),
+      meta(),
+    ).then((r) => r.output);
+  const askedFor = (designId: string) =>
+    rows<{ payload: Any }>(
+      admin(),
+      sql`select payload from app.events
+          where workspace_id = ${ws} and event_type = 'design.file.asked' and entity_id = ${designId}`,
+    );
+
+  it('says what each one fills a design’s blanks with, in the order asked', async () => {
+    const { companyId } = await add(companyCreate, { name: 'Lopez Bakery' });
+    const { personId: maria } = await add(personCreate, {
+      firstName: 'Maria',
+      lastName: 'Lopez',
+      email: 'maria.lopez@example.com',
+      phone: '(713) 555-0177',
+      companyId,
+      address: {
+        line1: '120 Elm St',
+        line2: 'Apt 4',
+        city: 'Dallas',
+        state: 'TX',
+        postalCode: '75201',
+      },
+    });
+    const { personId: lee } = await add(personCreate, { lastName: 'Lee' });
+    const { personId: theirs } = await add(
+      personCreate,
+      { firstName: 'Not', lastName: 'Ours' },
+      stranger,
+    );
+    const { leadId } = await add(leadCreate, { title: 'AC replacement', personId: maria });
+    const marias = {
+      'person.first_name': 'Maria',
+      'person.last_name': 'Lopez',
+      'person.name': 'Maria Lopez',
+      'person.email': 'maria.lopez@example.com',
+      'person.phone': '(713) 555-0177',
+      'person.address': '120 Elm St, Apt 4',
+      'person.city': 'Dallas',
+      'person.state': 'TX',
+      'person.zip': '75201',
+      'company.name': 'Lopez Bakery',
+    };
+
+    // Customers are who it's for unless something else is named. One asked for twice comes back once; another
+    // business's customer, and one who was never there, don't come back at all.
+    const people = await as(owner, 'design.fill.list', {
+      recordIds: [lee, theirs, maria, randomUUID(), lee],
+    });
+    expect(people.fills).toEqual([
+      // Only what they have: a blank for anything else comes out empty.
+      { recordId: lee, name: 'Lee', values: { 'person.last_name': 'Lee', 'person.name': 'Lee' } },
+      { recordId: maria, name: 'Maria Lopez', values: marias },
+    ]);
+
+    // A company has no person; a lead says its own title and its customer's details.
+    const companies = await as(owner, 'design.fill.list', {
+      recordType: 'company',
+      recordIds: [companyId],
+    });
+    expect(companies.fills).toEqual([
+      { recordId: companyId, name: 'Lopez Bakery', values: { 'company.name': 'Lopez Bakery' } },
+    ]);
+    const leads = await as(owner, 'design.fill.list', { recordType: 'lead', recordIds: [leadId] });
+    expect(leads.fills).toEqual([
+      {
+        recordId: leadId,
+        name: 'AC replacement',
+        values: { ...marias, 'lead.title': 'AC replacement' },
+      },
+    ]);
+    // A record of one of the business's own kinds says its name. A design is one.
+    const { designId } = await as(owner, 'design.design.create', { sizeKey: 'flyer' });
+    await as(owner, 'design.design.rename', { designId, name: 'Job 1042' });
+    const records = await as(owner, 'design.fill.list', {
+      recordType: 'custom_record',
+      recordIds: [designId],
+    });
+    expect(records.fills).toEqual([
+      { recordId: designId, name: 'Job 1042', values: { 'record.name': 'Job 1042' } },
+    ]);
+
+    // Nobody picked, or more than a hundred of them, is refused before anything is read.
+    expect(await refused(as(owner, 'design.fill.list', { recordIds: [] }))).toBe('validation');
+    expect(
+      await refused(
+        as(owner, 'design.fill.list', {
+          recordIds: Array.from({ length: 101 }, () => randomUUID()),
+        }),
+      ),
+    ).toBe('validation');
+    // Another business can't ask about this one's customers.
+    expect(
+      (await as(stranger, 'design.fill.list', { workspaceId: otherWs, recordIds: [maria] })).fills,
+    ).toEqual([]);
+  });
+
+  it('asks for a file on each of them, all or none', async () => {
+    const { designId } = await as(owner, 'design.design.create', { sizeKey: 'flyer' });
+    await as(owner, 'design.design.rename', { designId, name: 'Thank-you card' });
+    await as(owner, 'design.design.save', {
+      designId,
+      revision: 1,
+      doc: withHeading('Thank you, {{person.first_name}}!\n{{person.city}}'),
+    });
+    const { personId: ana } = await add(personCreate, { firstName: 'Ana', lastName: 'Diaz' });
+    const { personId: ben } = await add(personCreate, { firstName: 'Ben', lastName: 'Okafor' });
+
+    const asked = await as(member, 'design.design.attach_many', {
+      designId,
+      recordIds: [ana, ben, ana],
+    });
+    expect(asked).toMatchObject({
+      designId,
+      fileName: 'Thank-you card.pdf',
+      recordType: 'person',
+      count: 2,
+      // What the design's blanks are called, so whoever asked can be told what gets filled,
+      blanks: ['First name', 'City'],
+      // and who has nothing on file for one: it's left out of their copy.
+      missing: [{ blank: 'City', who: ['Ana Diaz', 'Ben Okafor'] }],
+    });
+    expect(asked.files).toEqual([
+      { recordId: ana, fileId: expect.any(String), onName: 'Ana Diaz' },
+      { recordId: ben, fileId: expect.any(String), onName: 'Ben Okafor' },
+    ]);
+    expect(asked.files[0].fileId).not.toBe(asked.files[1].fileId);
+    // The worker hears once for each of them: it draws each one's own copy, and keeps it on their page.
+    const events = await askedFor(designId);
+    expect(events).toHaveLength(2);
+    expect(events.map((e) => e.payload)).toEqual(
+      expect.arrayContaining(
+        asked.files.map((f: { recordId: string; fileId: string }) =>
+          expect.objectContaining({
+            designId,
+            revision: 2,
+            kind: 'pdf',
+            recordType: 'person',
+            recordId: f.recordId,
+            fileId: f.fileId,
+            fileName: 'Thank-you card.pdf',
+          }),
+        ),
+      ),
+    );
+
+    // One of them gone: nobody gets one, and the refusal says how many.
+    await expect(
+      as(owner, 'design.design.attach_many', { designId, recordIds: [ana, randomUUID(), ben] }),
+    ).rejects.toMatchObject({
+      rule: 'design_attach_gone',
+      message: expect.stringContaining('1 of those 3 customers'),
+    });
+    // Asked about one only, it reads the way putting it on one customer does.
+    await expect(
+      as(owner, 'design.design.attach_many', { designId, recordIds: [randomUUID()] }),
+    ).rejects.toMatchObject({
+      rule: 'design_attach_gone',
+      message: expect.stringContaining('That customer'),
+    });
+    // Someone who can't add to customers is told who can.
+    await expect(
+      as(helper, 'design.design.attach_many', { designId, recordIds: [ana, ben] }),
+    ).rejects.toMatchObject({
+      rule: 'design_attach_forbidden',
+      message: expect.stringContaining('owner'),
+    });
+    expect(
+      await refused(
+        as(owner, 'design.design.attach_many', {
+          designId,
+          recordIds: Array.from({ length: 101 }, () => randomUUID()),
+        }),
+      ),
+    ).toBe('validation');
+    expect(await askedFor(designId)).toHaveLength(2);
+
+    // A design with no blank still goes on each of them, and says every copy will be the same.
+    const plain = await as(owner, 'design.design.create', { sizeKey: 'flyer' });
+    const same = await as(owner, 'design.design.attach_many', {
+      designId: plain.designId,
+      recordIds: [ana],
+      kind: 'png',
+    });
+    expect(same).toMatchObject({ count: 1, blanks: [], missing: [] });
+    expect(same.fileName.endsWith('.png')).toBe(true);
+    // A template is something to start from, not something to hand a customer.
+    const template = await as(owner, 'design.template.save', { designId });
+    await expect(
+      as(owner, 'design.design.attach_many', { designId: template.designId, recordIds: [ana] }),
+    ).rejects.toMatchObject({ rule: 'design_attach_template' });
   });
 });
 

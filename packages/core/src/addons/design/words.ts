@@ -307,6 +307,11 @@ export const DESIGN_WORDS = {
         license: 'License number',
       },
       add: (label: string) => `Add ${label.toLowerCase()}`,
+      /** Blanks (./blanks.ts): a customer's details, filled in when one is made for each customer. */
+      blanks: 'A customer’s details',
+      blanksHint:
+        'Each adds a blank, like {{person.first_name}}. It fills in when you make one for each customer, from the ⋯ menu.',
+      mailing: 'Name and mailing address',
     },
     pictures: {
       hint: 'Click a picture to add it to the page.',
@@ -445,6 +450,10 @@ export const DESIGN_WORDS = {
 
     /** The panel on the right: what's picked, and what can be changed about it. */
     panel: {
+      addBlank: 'Add a customer’s detail',
+      addBlankPick: 'Pick a detail…',
+      addBlankHint:
+        'It goes at the end of these words as a blank, and fills in when you make one for each customer.',
       nothing: 'Nothing picked',
       nothingHint:
         'Click something on the page to change it, or add words, a picture or a shape from the left.',
@@ -640,6 +649,83 @@ export const DESIGN_WORDS = {
       'Your last changes couldn’t be saved, so nothing was brought back. Try again in a moment.',
   },
 
+  /** Make one for each customer: one design, with each customer's details in its blanks (./blanks.ts). */
+  many: {
+    open: 'Make one for each customer',
+    title: 'Make one for each customer',
+    sub: (name: string) =>
+      `Each customer gets their own copy of ${name}, with their details in its blanks.`,
+    noBlanks:
+      'This design has no blanks yet, so every copy comes out the same. To put each customer’s name or address on it, close this and open Words → A customer’s details.',
+    fills: (labels: readonly string[]) => `It fills in: ${labels.join(', ')}.`,
+    who: 'Who gets one',
+    search: 'Search customers',
+    anyTag: 'Any tag',
+    everyone: 'Everyone',
+    leads: 'Leads',
+    clients: 'Clients',
+    tickShown: (n: number) => (n === 1 ? 'Tick the one shown' : `Tick all ${n} shown`),
+    untick: 'Untick all',
+    more: 'Show more',
+    none: 'No customers match. Try another name, or pick Any tag.',
+    loading: 'Getting your customers…',
+    loadFailed:
+      'Your customers didn’t load. Check your connection, then close this and open it again.',
+    picked: (n: number) =>
+      n === 0 ? 'Nobody picked yet' : `${count(n, 'customer', 'customers')} picked`,
+    full: (most: number) =>
+      `A design is made for up to ${most} customers at a time. Make these, then come back for the rest.`,
+    preview: 'How it comes out',
+    previewOf: (name: string, at: number, of: number) => `${name} · ${at} of ${of}`,
+    previewNone: 'Tick a customer to see their copy.',
+    previewFailed: 'This copy couldn’t be shown. It will still be made.',
+    noName: 'No name',
+    drawingOne: 'Drawing their copy…',
+    previous: 'The one before',
+    next: 'The next one',
+    missing: (who: readonly string[], label: string) => {
+      const what = label.toLowerCase();
+      if (who.length === 1) return `${who[0]} has no ${what} on file. It’s left out of their copy.`;
+      const more = who.length - 3;
+      const names = who.slice(0, 3).join(', ');
+      return `${who.length} have no ${what} on file (${names}${more > 0 ? ` and ${more} more` : ''}). It’s left out of their copies.`;
+    },
+    missingFix:
+      'To write something in its place, type the blank like {{person.first_name | default:"neighbor"}}.',
+    get: 'What you get',
+    pdf: 'One PDF',
+    pdfHint: (pages: number) =>
+      pages === 1 ? 'One page, ready to print.' : `${pages} pages in one file, ready to print.`,
+    zip: 'Pictures',
+    zipHint: (pictures: number) =>
+      pictures === 1
+        ? 'One JPG picture, named for its customer.'
+        : `${pictures} JPG pictures in one zip file, each named for its customer.`,
+    files: 'On each one’s page',
+    filesHint: 'A PDF under Files on each customer’s page, and on their timeline.',
+    tooManyPages: (pages: number, most: number) =>
+      `That’s ${pages} pages, and one download holds up to ${most}. Untick some customers, or pick On each one’s page.`,
+    pickFirst: 'Tick at least one customer first.',
+    go: { pdf: 'Download the PDF', zip: 'Download the pictures', files: 'Put it on each page' },
+    drawing: (at: number, of: number) => `Drawing ${at} of ${of}…`,
+    asking: 'Asking for them…',
+    done: (file: string) => `${file} downloaded.`,
+    asked: (n: number, file: string, what: string) =>
+      n === 1
+        ? `${file} will be on that ${what}’s page in about a minute.`
+        : `${file} will be on each of those ${n} pages in a few minutes.`,
+    gone: (n: number) =>
+      n === 1
+        ? 'One of them isn’t there anymore, so they were left out.'
+        : `${n} of them aren’t there anymore, so they were left out.`,
+    failed: 'They couldn’t be made. Check your connection and try again.',
+    unsaved: 'Your last changes couldn’t be saved, so nothing was made. Try again in a moment.',
+    /** A copy's file name: "Thank-you card - Maria Lopez". */
+    copyName: (design: string, who: string) => `${design} - ${who}`,
+    /** The one file that holds them all: "Thank-you card (12 customers)". */
+    allName: (design: string, n: number) => `${design} (${count(n, 'customer', 'customers')})`,
+  },
+
   /** Put on a customer: the design as a file on a customer's or a company's page. */
   attach: {
     open: 'Put on a customer',
@@ -654,6 +740,8 @@ export const DESIGN_WORDS = {
     png: 'PNG',
     pngHint: (pages: number) => (pages > 1 ? 'The first page only, as a picture.' : 'A picture.'),
     pickFirst: 'Pick a customer or a company first.',
+    blanks:
+      'The blanks on this design are filled in with their details. On a company’s file, a person’s details are left out.',
     go: 'Put it there',
     working: 'Asking for it…',
     asked: (file: string, on: string) => `${file} will be on ${on}’s page in about a minute.`,
@@ -675,6 +763,8 @@ export const DESIGN_WORDS = {
     replaces: 'It takes the place of what that email says now. The subject stays.',
     links: 'Where each button goes',
     linkHint: 'A web address starting https://, a phone number as tel:, or an email as mailto:.',
+    blanks:
+      'A customer’s first name, last name, full name, email, phone and city fill in for each person the campaign goes to. Their other details are left out, and a blank inside a part that becomes a picture shows what it says for someone with none.',
     pictures: (n: number) =>
       n === 1
         ? 'One part becomes a picture, kept in Your pictures.'
@@ -822,6 +912,10 @@ export const DESIGN_REFUSALS = {
     `You can’t add files to that ${what}. Ask an owner or admin of this business to put the design there.`,
   attachGone: (what: string) =>
     `That ${what} isn’t there anymore. It may have been deleted or archived. Pick another, and try again.`,
+  attachManyNotYours: (what: string) =>
+    `You can’t add files to ${what}. Ask an owner or admin of this business to put the design there, or download a copy for each instead.`,
+  attachManyGone: (gone: number, of: number, what: string) =>
+    `${gone} of those ${of} ${what} ${gone === 1 ? 'isn’t' : 'aren’t'} there anymore, or ${gone === 1 ? 'isn’t' : 'aren’t'} yours to see. Nothing was made. Pick them again, and try again.`,
   changeWontKeep:
     'That change would put something too far off the page, or make it too big or too small to keep. Give places and sizes in the page’s own units, inside the page, and try again.',
   sameSize: 'This design is that size already. Pick another size for the copy.',
@@ -960,6 +1054,14 @@ export const DESIGN_ON_WORDS = {
   company: 'company',
   lead: 'lead',
   custom_record: 'record',
+} as const;
+
+/** The same, for several of them. */
+export const DESIGN_ON_MANY_WORDS = {
+  person: 'customers',
+  company: 'companies',
+  lead: 'leads',
+  custom_record: 'records',
 } as const;
 
 /** How long ago something changed, for the Designs page and a refusal: "just now", "5 minutes ago", "on Nov 24". */

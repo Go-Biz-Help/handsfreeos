@@ -24,6 +24,7 @@ export function AttachDialog({
   designId,
   name,
   pages,
+  blanks,
   flush,
 }: {
   open: boolean;
@@ -33,6 +34,8 @@ export function AttachDialog({
   name: string;
   /** How many pages the design has. */
   pages: number;
+  /** Whether its words hold a blank for a customer's details. */
+  blanks: boolean;
   /** Saves what the editor hasn't saved yet. False when it couldn't. */
   flush: () => Promise<boolean>;
 }) {
@@ -94,6 +97,14 @@ export function AttachDialog({
             addNew={false}
           />
         </Field>
+        {blanks ? (
+          <p
+            className="mt-2 text-[12.5px] leading-snug text-text-3"
+            data-testid="design-attach-blanks"
+          >
+            {L.blanks}
+          </p>
+        ) : null}
         <fieldset className="mt-4" disabled={busy}>
           <legend className="mb-2 text-[13px] font-medium text-text">{L.kind}</legend>
           <div className="grid grid-cols-2 gap-2">

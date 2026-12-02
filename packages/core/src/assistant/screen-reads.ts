@@ -189,6 +189,8 @@ export const NOT_FOR_THE_ASSISTANT: Readonly<Record<string, string>> = {
     'the phone keyboard’s copy of the person’s other businesses, which the app keeps for it; the Assistant reads templates, calendars and forms themselves',
   'design.design.previews':
     'the small pictures on Design Studio’s Designs page, which say nothing in words; design_list_designs and design_get_design say what a design is',
+  'design.fill.list':
+    'what the editor fills a design’s blanks with to draw a copy for each customer; the Assistant reads a customer with its own look-ups, and design_put_on_each makes one for each',
   'design.kit.get':
     'the editor’s copy of the brand kit and the business’s details, which get_settings reads',
   'design.version.get':

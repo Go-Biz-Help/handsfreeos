@@ -5,6 +5,7 @@
  * uploading and Make a picture for people who may, and Free photos where they're on), Shapes, Icons, QR code, Brand
  * kit (the logo, color and font), and Layers (what's on the page, the front first).
  */
+import { blankTag, DESIGN_BLANKS, MAILING_ADDRESS } from '@hfos/core/addons/design/blanks';
 import { brandHeadingFontOf } from '@hfos/core/addons/design/brand';
 import {
   layerName,
@@ -255,6 +256,31 @@ function WordsPanel({ kit, actions }: { kit: DesignKit; actions: RailActions }) 
           <span className="block truncate text-[13px] text-text">{value}</span>
         </button>
       ))}
+      <h3 className="mt-3 text-[12.5px] font-medium text-text">{W.words.blanks}</h3>
+      <Hint>{W.words.blanksHint}</Hint>
+      <div className="grid grid-cols-2 gap-1.5">
+        {DESIGN_BLANKS.filter((b) => b.offered).map((b) => (
+          <button
+            key={b.path}
+            type="button"
+            onClick={() => actions.addText('body', blankTag(b.path))}
+            aria-label={W.words.add(b.label)}
+            className={cn(tile, 'truncate px-2.5 py-2 text-[13px] text-text')}
+            data-testid={`design-add-blank-${b.path.replace('.', '-')}`}
+          >
+            {b.label}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        onClick={() => actions.addText('body', MAILING_ADDRESS)}
+        aria-label={W.words.add(W.words.mailing)}
+        className={cn(tile, 'px-3 py-2 text-[13px] text-text')}
+        data-testid="design-add-blank-mailing"
+      >
+        {W.words.mailing}
+      </button>
     </div>
   );
 }

@@ -14,6 +14,7 @@
  * The Assistant sits beside it (⌘J, or Ask HandsFreeOS along the top): the editor moves over for its panel, and when
  * the Assistant changes this design the page shows it at once, as one change that Undo takes back.
  */
+import { blanksIn } from '@hfos/core/addons/design/blanks';
 import {
   brandColorOf,
   brandFontFor,
@@ -92,6 +93,7 @@ import {
   Redo2,
   Undo2,
   UserPlus,
+  Users,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
@@ -124,6 +126,7 @@ import { AttachDialog } from './attach-dialog';
 import { CropDialog } from './crop-dialog';
 import { DownloadDialog } from './download-dialog';
 import { fontsReady } from './fonts';
+import { ManyDialog } from './many-dialog';
 import { PagesStrip, type PagesActions } from './pages-strip';
 import { PropsPanel, type PropsActions } from './props';
 import { Rail, type RailActions, type RailKey } from './rail';
@@ -273,6 +276,7 @@ export default function DesignEditor({
   const [emailing, setEmailing] = useState(false);
   const [versions, setVersions] = useState(false);
   const [attaching, setAttaching] = useState(false);
+  const [many, setMany] = useState(false);
   const [resizing, setResizing] = useState(false);
   /** One more whenever fonts arrive, so the pages' small pictures are drawn again in them. */
   const [fontsTick, setFontsTick] = useState(0);
@@ -1228,6 +1232,18 @@ export default function DesignEditor({
                   {DESIGN_WORDS.attach.open}
                 </DropdownMenuItem>
               )}
+              {design.template ? null : (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setEditingId(null);
+                    setMany(true);
+                  }}
+                  data-testid="design-many"
+                >
+                  <Users className="h-4 w-4" aria-hidden />
+                  {DESIGN_WORDS.many.open}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -1377,6 +1393,18 @@ export default function DesignEditor({
         designId={designId}
         name={name.trim() || savedName.current}
         pages={doc.pages.length}
+        blanks={attaching && blanksIn(doc).length > 0}
+        flush={flush}
+      />
+      <ManyDialog
+        open={many}
+        onOpenChange={setMany}
+        workspaceId={workspaceId}
+        designId={designId}
+        name={name.trim() || savedName.current}
+        size={{ unit: design.unit, width: design.width, height: design.height }}
+        page={page}
+        doc={doc}
         flush={flush}
       />
       <ResizeDialog

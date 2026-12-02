@@ -241,6 +241,11 @@ export function MakeEmailDialog({
                 </div>
               </div>
             ) : null}
+            {plan.blanks ? (
+              <p className="text-[12.5px] text-text-3" data-testid="design-email-blanks">
+                {L.blanks}
+              </p>
+            ) : null}
             {plan.slices.length ? (
               <p className="text-[12.5px] text-text-3" data-testid="design-email-pictures">
                 {L.pictures(plan.slices.length)}

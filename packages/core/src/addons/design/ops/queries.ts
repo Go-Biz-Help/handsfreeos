@@ -13,6 +13,8 @@ import { followsBrand, withBrand } from '../brand';
 import { DesignDoc } from '../doc';
 import { designAddon } from '../manifest';
 import {
+  DesignFillListInput,
+  DesignFillListOutput,
   DesignGetOutput,
   DesignInWorkspace,
   DesignKitOutput,
@@ -44,6 +46,7 @@ import {
   rowOut,
   type DesignSqlRow,
 } from './common';
+import { readFills } from './fill';
 
 /** The ready sizes that go on paper (./sizes.ts, `groupOf`), as the database reads a list. */
 const PRINT_KEYS = `{${DESIGN_SIZES.filter((s) => s.group === 'print')
@@ -169,6 +172,21 @@ export const designKit = defineAddonQuery(designAddon, {
   async handler(ctx) {
     const { industry: _industry, ...kit } = await loadKit(ctx);
     return { ...kit, canChangeKit: canAddPictures(ctx.scope) };
+  },
+});
+
+export const fillList = defineAddonQuery(designAddon, {
+  name: 'design.fill.list',
+  description:
+    'What a design’s blanks are filled with for each of up to 100 customers, companies, leads or records: their name, and each detail they have (first name, address, company and the rest). The editor reads it to draw a copy for each. Only the ones the person may see come back.',
+  input: DesignFillListInput,
+  output: DesignFillListOutput,
+  permission: 'design.use',
+  scope: inWorkspace,
+  async handler(ctx, input) {
+    return {
+      fills: await readFills(ctx.tx, ctx.scope.workspaceId!, input.recordType, input.recordIds),
+    };
   },
 });
 
@@ -315,6 +333,7 @@ export const designQueries = [
   designGet,
   designPreviews,
   designKit,
+  fillList,
   starterList,
   versionList,
   versionGet,

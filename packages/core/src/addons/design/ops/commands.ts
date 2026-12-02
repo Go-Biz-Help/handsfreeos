@@ -25,6 +25,7 @@ import { PICTURE_LIBRARY_MAX } from '../../../look/pictures';
 import type { CommandContext } from '../../../kernel/types';
 import { defineAddonCommand } from '../../server';
 import { uuidArray } from '../../../calendar/load';
+import { blankLabel, blanksIn, filledDoc } from '../blanks';
 import { withBrand } from '../brand';
 import { compose, lookFor } from '../compose';
 import {
@@ -42,6 +43,8 @@ import { resizedDoc, resizeLeavesRoom, samePage } from '../resize';
 import {
   BrandFollowOutput,
   DesignAttachInput,
+  DesignAttachManyInput,
+  DesignAttachManyOutput,
   DesignAttachOutput,
   DesignChangeInput,
   DesignChangeOutput,
@@ -80,6 +83,7 @@ import { applySteps, pictureIdsIn, StepRefused } from '../steps';
 import { designs } from '../tables';
 import {
   agoWords,
+  DESIGN_ON_MANY_WORDS,
   DESIGN_ON_WORDS,
   DESIGN_REFUSALS,
   DESIGN_WORDS as W,
@@ -97,6 +101,7 @@ import {
   loadKit,
   type Design,
 } from './common';
+import { readFills } from './fill';
 
 const PATHS = { designs: 'a/design', templates: 'a/design/templates' } as const;
 const str = (v: unknown, key: string) => String((v as Record<string, unknown>)?.[key] ?? '');
@@ -707,7 +712,7 @@ async function nameOfRecord(
 export const designAttach = defineAddonCommand(designAddon, {
   name: 'design.design.attach',
   description:
-    'Put a design on a customer, a company, a lead or a record as a file: every page as one PDF, or its first page as a PNG. HandsFreeOS draws the file, and within a minute or so it’s under Files there and on the timeline. The design itself stays as it is, and a later change to it doesn’t change the file.',
+    'Put a design on a customer, a company, a lead or a record as a file: every page as one PDF, or its first page as a PNG. HandsFreeOS draws the file, with that customer’s details in the design’s blanks, and within a minute or so it’s under Files there and on the timeline. The design itself stays as it is, and a later change to it doesn’t change the file.',
   risk: 1,
   input: DesignAttachInput,
   output: DesignAttachOutput,
@@ -716,7 +721,7 @@ export const designAttach = defineAddonCommand(designAddon, {
   ai: {
     tool: 'design_put_on_record',
     description:
-      'Put a design on a customer (recordType person), a company, a lead or a record (custom_record, a job say) as a file: kind pdf for every page as one PDF, or png for its first page as a picture. It shows under Files on their page, and on the timeline, in about a minute. Asks the person first.',
+      'Put a design on a customer (recordType person), a company, a lead or a record (custom_record, a job say) as a file: kind pdf for every page as one PDF, or png for its first page as a picture. A blank in its words, like {{person.first_name}}, is filled with their own details. It shows under Files on their page, and on the timeline, in about a minute. For several at once, use design_put_on_each. Asks the person first.',
     autonomy: 'confirm',
     keywords: ['attach', 'proof', 'put on the customer', 'file', 'pdf'],
     what: (input) =>
@@ -763,6 +768,117 @@ export const designAttach = defineAddonCommand(designAddon, {
       onName,
       recordType: input.recordType,
       recordId: input.recordId,
+    };
+  },
+});
+
+// ------------------------------------------------------------------------------------------------ one for each
+
+const manyOf = (input: unknown) => {
+  const ids = (input as { recordIds?: unknown })?.recordIds;
+  return Array.isArray(ids) ? new Set(ids).size : 0;
+};
+const manyWords = (v: unknown) =>
+  DESIGN_ON_MANY_WORDS[str(v, 'recordType') as keyof typeof DESIGN_ON_MANY_WORDS] ??
+  DESIGN_ON_MANY_WORDS.person;
+
+export const designAttachMany = defineAddonCommand(designAddon, {
+  name: 'design.design.attach_many',
+  description:
+    'Put a design on each of up to 100 customers, companies, leads or records, as a file of their own: every page as one PDF, or its first page as a PNG. HandsFreeOS draws each one with that customer’s details in the design’s blanks (their name, their address), and within a few minutes each is under Files on their page and on their timeline. All or none: when any of them isn’t there, nothing is made.',
+  risk: 1,
+  input: DesignAttachManyInput,
+  output: DesignAttachManyOutput,
+  permission: 'design.use',
+  scope: inWorkspace,
+  ai: {
+    tool: 'design_put_on_each',
+    description:
+      'Make one design for each of several customers (recordType person), companies, leads or records (custom_record), up to 100 ids of one kind: each gets the design as a file on their own page, kind pdf (every page) or png (the first page). A blank in the design’s words is filled for each one: {{person.first_name}}, {{person.last_name}}, {{person.name}}, {{person.email}}, {{person.phone}}, {{person.address}}, {{person.city}}, {{person.state}}, {{person.zip}}, {{company.name}}, {{lead.title}}, {{record.name}}. Put a blank in a box of words with design_change_design first; {{person.first_name | default:"neighbor"}} says what to write for someone with none. The answer names the blanks the design has: with none, every copy is the same, so say so. It also says who had nothing on file for a blank (missing): that blank is left out of their copy, so tell the person who. They show under Files in a few minutes. Asks the person first.',
+    autonomy: 'confirm',
+    keywords: [
+      'one for each',
+      'for every customer',
+      'mail merge',
+      'personalized',
+      'certificates',
+      'postcards',
+      'each customer',
+    ],
+    what: (input) =>
+      `Put the design on ${manyOf(input)} ${manyWords(input)} as a ${str(input, 'kind') === 'png' ? 'PNG' : 'PDF'}, one each, with their own details filled in`,
+    outcome: (output) => ({
+      words: W.many.asked(
+        Number((output as { count?: number })?.count ?? 0),
+        str(output, 'fileName'),
+        DESIGN_ON_WORDS[str(output, 'recordType') as keyof typeof DESIGN_ON_WORDS] ?? 'customer',
+      ),
+      path: designPath(str(output, 'designId')),
+    }),
+  },
+  emits: ['design.file.asked'],
+  async handler(ctx, input) {
+    const d = await loadDesign(ctx, input.designId);
+    if (d.template)
+      throw HfosError.rule('design_attach_template', 422, DESIGN_REFUSALS.attachTemplate);
+    const many = DESIGN_ON_MANY_WORDS[input.recordType];
+    // The files are kept by the worker; whoever asks must be someone who could add a file there themselves.
+    if (!scopeCan(ctx.scope, 'records.write'))
+      throw HfosError.rule(
+        'design_attach_forbidden',
+        403,
+        DESIGN_REFUSALS.attachManyNotYours(many),
+      );
+    const ids = [...new Set(input.recordIds)];
+    // Read as the person asking: one that's gone, archived or not theirs to see doesn't come back.
+    const fills = await readFills(ctx.tx, ctx.scope.workspaceId!, input.recordType, ids);
+    if (fills.length < ids.length)
+      throw HfosError.rule(
+        'design_attach_gone',
+        404,
+        ids.length === 1
+          ? DESIGN_REFUSALS.attachGone(DESIGN_ON_WORDS[input.recordType])
+          : DESIGN_REFUSALS.attachManyGone(ids.length - fills.length, ids.length, many),
+      );
+    const fileName = designFileName(d.name, input.kind);
+    const doc = DesignDoc.parse(d.doc);
+    const blanks = blanksIn(doc);
+    // Who has nothing on file for which blank: said back, so whoever asked knows whose copy is short of something.
+    const without = new Map<string, string[]>();
+    const files: DesignAttachManyOutput['files'] = [];
+    for (const f of fills) {
+      if (blanks.length)
+        for (const path of filledDoc(doc, f.values).missing)
+          without.set(path, [...(without.get(path) ?? []), f.name]);
+      const fileId = randomUUID();
+      await ctx.emit({
+        type: 'design.file.asked',
+        entityType: 'custom_record',
+        entityId: d.id,
+        payload: {
+          designId: d.id,
+          revision: d.revision,
+          kind: input.kind,
+          recordType: input.recordType,
+          recordId: f.recordId,
+          fileId,
+          fileName,
+        },
+        after: { name: d.name, on: f.name, file: fileName },
+      });
+      files.push({ recordId: f.recordId, fileId, onName: f.name });
+    }
+    return {
+      designId: d.id,
+      fileName,
+      recordType: input.recordType,
+      count: files.length,
+      files,
+      blanks: blanks.map(blankLabel),
+      missing: blanks.flatMap((path) => {
+        const who = without.get(path);
+        return who ? [{ blank: blankLabel(path), who }] : [];
+      }),
     };
   },
 });
@@ -1119,7 +1235,7 @@ export const designChange = defineAddonCommand(designAddon, {
   ai: {
     tool: 'design_change_design',
     description:
-      'Change what’s on a design, in steps done in order (all or none). Read it first with design_get_design: it lists each page’s things with their ids, places and sizes, in the page’s own units from its top left corner. Steps: add_words (text, and style heading, subheading or body), add_shape (shape rect, rounded, ellipse or line), add_picture (pictureId from read_picture_list), add_logo, change, copy or remove a thing by its thingId, and add_page, copy_page, change_page (background), move_page (to earlier or later), remove_page. Any step about a thing may also set its text, font, size, bold, italic, underline, align, color, fill, outline, radius, x, y, width, height, rotation, opacity, locked, order (front, forward, back, toBack) and lineUp (left, center, right, top, middle, bottom). Colors are "brand", "white", "black" or hex. To rewrite words, use change with text. What the design was is kept in Earlier versions. Asks the person first.',
+      'Change what’s on a design, in steps done in order (all or none). Read it first with design_get_design: it lists each page’s things with their ids, places and sizes, in the page’s own units from its top left corner. Steps: add_words (text, and style heading, subheading or body), add_shape (shape rect, rounded, ellipse or line), add_picture (pictureId from read_picture_list), add_logo, change, copy or remove a thing by its thingId, and add_page, copy_page, change_page (background), move_page (to earlier or later), remove_page. Any step about a thing may also set its text, font, size, bold, italic, underline, align, color, fill, outline, radius, x, y, width, height, rotation, opacity, locked, order (front, forward, back, toBack) and lineUp (left, center, right, top, middle, bottom). Colors are "brand", "white", "black" or hex. To rewrite words, use change with text. A thing’s text may hold a blank for a customer’s own details, typed like {{person.first_name}} or {{person.first_name | default:"neighbor"}} (also person.last_name, person.name, person.email, person.phone, person.address, person.city, person.state, person.zip, company.name, lead.title, record.name): it shows as typed until the design is put on a customer (design_put_on_record) or on each of many (design_put_on_each). What the design was is kept in Earlier versions. Asks the person first.',
     autonomy: 'confirm',
     keywords: [
       'change the design',
@@ -1274,6 +1390,7 @@ export const designCommands = [
   designChange,
   versionRestore,
   designAttach,
+  designAttachMany,
   designKeepPicture,
   brandFollow,
   designRemove,
