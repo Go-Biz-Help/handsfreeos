@@ -22,10 +22,10 @@ const PHONE_SHOW = INBOX_SHOW.filter((k) => k !== 'archived');
 const ICONS: Partial<Record<InboxShowKey, typeof Inbox>> = { other: Inbox, spam: ShieldAlert };
 
 /**
- * What the Inbox shows, from one chip (Chris, 2026-11-11), as the web's menu beside its search: Open, Snoozed and
- * Closed, then Other mail and Spam, then the business's own folders (2 Dec 2026, "Like Gmail"). The person's own mail
- * is in each beside the team's, marked "Only you", so nothing here opens a page of its own. A dot on the chip means
- * something unread waits in Other mail.
+ * What the Inbox shows, from one chip (Chris, 2026-11-11), as the web's menu beside its search: All (where it starts,
+ * 2026-12-02), Open, Snoozed and Closed, then Other mail and Spam, then the business's own folders (2 Dec 2026, "Like
+ * Gmail"). The person's own mail is in each beside the team's, marked "Only you", so nothing here opens a page of its
+ * own. A dot on the chip means something unread waits in Other mail.
  */
 export function ShowPicker({
   value,

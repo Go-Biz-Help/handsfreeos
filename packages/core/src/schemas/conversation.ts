@@ -21,6 +21,8 @@ export const conversationChannel = z.enum([
 ]);
 export type ConversationChannel = z.infer<typeof conversationChannel>;
 export const conversationStatus = z.enum(['open', 'snoozed', 'closed']);
+/** What the Inbox lists: one status, or all three together (`all`, where the screens start). */
+export const inboxStatus = z.enum(['all', 'open', 'snoozed', 'closed']);
 /**
  * needs_person: handed to a person and not yet picked up (oldest first); ai: the AI teammate answers. other and
  * spam are the email folders beside the Inbox (M19); every other box is the Inbox's.
@@ -137,7 +139,13 @@ export const InboxListInput = ListInput.extend({
   box: inboxBox.default('all'),
   /** The team's threads, or the person's own mailbox (M19): the same boxes, over their own mail. */
   mailbox: z.enum(['team', 'mine']).default('team'),
-  status: conversationStatus.default('open'),
+  status: inboxStatus.default('open'),
+  /**
+   * With one status and a search: the matches in the other two statuses instead, leaving out the customers with a match
+   * in `status` (its own list shows them). The Inbox lists these under a line after the status's own (Chris,
+   * 2026-12-02).
+   */
+  otherStatuses: z.boolean().optional(),
   channel: conversationChannel.optional(),
   q: z.string().trim().max(100).optional(),
   /** Only threads with something unread, within the box and status (the "Unread" filter). */
@@ -359,6 +367,12 @@ export const ConversationOpenInput = z.object({
    * It has to be one they have on file.
    */
   to: z.string().trim().min(1).max(254).optional(),
+  /**
+   * For an email: the business address it starts from (New message's From). The person's own address (M19) opens
+   * their own mail with this customer, which only they see; a team address opens the customer's thread on that
+   * address (0089). Left out, it's the thread they're already on.
+   */
+  emailAddressId: uuid.optional(),
 });
 export const ConversationOpenOutput = z.object({ conversationId: uuid, created: z.boolean() });
 export const ConversationRefInput = z.object(conversationRef);

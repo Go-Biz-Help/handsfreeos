@@ -5,19 +5,23 @@ import {
   boxLabel,
   can,
   composerDraftKey,
-  CONVERSATION_STATUSES,
   INBOX_BOXES,
   INBOX_SHOW_NOTES,
+  INBOX_STATUS_HOME,
+  INBOX_STATUSES,
   inboxEmptyWords,
   inboxShowOf,
   inboxShowPick,
   MAIL_FOLDER_WORDS,
+  OTHER_STATUSES_WORDS,
   ROW_MENU_WORDS,
   rowName,
+  searchesOtherStatuses,
   unreadFilterLabel,
   unreadLabel,
   type InboxBoxKey,
   type InboxShowKey,
+  type InboxStatus,
   type MailFolderCount,
 } from '@hfos/core';
 import {
@@ -55,7 +59,7 @@ import {
   type TeammateBrief,
 } from '@/lib/ai-team/use-inbox';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
-import type { ConversationStatus, ConversationSummary } from '@/lib/api/types';
+import type { ConversationSummary } from '@/lib/api/types';
 import { useConversationFocus } from '@/lib/conversation-focus';
 import { useDraftScopes } from '@/lib/inbox-drafts';
 import { useUnread } from '@/lib/realtime/unread-provider';
@@ -136,11 +140,10 @@ export function InboxShell({
   const box: InboxBoxKey = (INBOX_BOXES as readonly string[]).includes(boxParam)
     ? (boxParam as InboxBoxKey)
     : home;
-  const status: ConversationStatus = (CONVERSATION_STATUSES as readonly string[]).includes(
-    statusParam,
-  )
-    ? (statusParam as ConversationStatus)
-    : 'open';
+  // All, open, snoozed and closed together, unless one is picked (Chris, 2026-12-02).
+  const status: InboxStatus = (INBOX_STATUSES as readonly string[]).includes(statusParam)
+    ? (statusParam as InboxStatus)
+    : INBOX_STATUS_HOME;
   const q = params.get('q') ?? '';
   const unread = params.get('unread') === '1';
   // One of the business's email addresses, from the address menu: only its email shows.
@@ -164,6 +167,35 @@ export function InboxShell({
     ...(address ? { address } : {}),
     ...(folderId ? { folderId } : {}),
   });
+  // A search with one status picked: its matches first, then, under a line, the other statuses' (Chris, 2026-12-02).
+  // A customer the first part shows isn't in the second. A folder lists everything in it already, whatever the status.
+  const split = !archivedView && !folderId && searchesOtherStatuses(box, status, q);
+  const others = useInboxList(
+    workspaceId,
+    {
+      box,
+      status,
+      otherStatuses: true,
+      ...(q ? { q } : {}),
+      ...(unread ? { unread } : {}),
+      ...(address ? { address } : {}),
+    },
+    !split,
+  );
+  // Both parts of a split search hear this browser's own changes: a conversation reopened moves from one to the other.
+  const { reload: reloadMain, patch: patchMain } = list;
+  const { reload: reloadOthers, patch: patchOthers } = others;
+  const reloadList = useCallback(() => {
+    reloadMain();
+    reloadOthers();
+  }, [reloadMain, reloadOthers]);
+  const patchRow = useCallback(
+    (id: string, change: Partial<ConversationSummary>) => {
+      patchMain(id, change);
+      patchOthers(id, change);
+    },
+    [patchMain, patchOthers],
+  );
   const { summary, refresh: refreshUnread } = useUnread();
   const folders: readonly MailFolderCount[] = summary?.folders ?? [];
   const folder = folderId ? (folders.find((f) => f.id === folderId) ?? null) : null;
@@ -178,10 +210,10 @@ export function InboxShell({
   // (records.delete), each with every lane it carries, as it shows them.
   const canDelete = can(permissions, 'records.delete');
   const [picking, setPicking] = useState(false);
-  const ticks = useTicks(list.items.map((c) => c.id));
+  const ticks = useTicks([...list.items, ...others.items].map((c) => c.id));
   const [deleting, setDeleting] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
-  const picked = list.items.filter((c) => ticks.ticked.has(c.id));
+  const picked = [...list.items, ...others.items].filter((c) => ticks.ticked.has(c.id));
   const laneIds = (c: ConversationSummary) => (c.lanes?.length ? c.lanes.map((l) => l.id) : [c.id]);
   const stopPicking = () => {
     setPicking(false);
@@ -220,7 +252,7 @@ export function InboxShell({
         BULK_WORDS.someFailed(failed.length, ids.length, errorMessage(failed[0]!.reason)),
       );
     refreshUnread();
-    list.reload();
+    reloadList();
     if (rows === picked) stopPicking();
   }
   /** A row's right-click and ⋯: open it in a new tab, mark it read or unread, close it, or delete it. */
@@ -271,7 +303,7 @@ export function InboxShell({
             onSelect: () =>
               void moveToFolder(workspaceId, laneIds(c), null).then(() => {
                 refreshUnread();
-                list.reload();
+                reloadList();
               }),
           },
         ]
@@ -296,10 +328,12 @@ export function InboxShell({
   const showBoxes = !!teammate || needsPerson > 0 || aiCount > 0;
   const mail = summary?.mail ?? { mine: 0, other: 0, spam: 0, own: false };
   const addresses = summary?.addresses ?? [];
-  // The badges count open conversations in the three boxes and Other mail; anywhere else the chip has no number.
+  // The badges count open conversations in the three boxes and Other mail; anywhere else the chip has no number. All
+  // shows them too: new mail opens a snoozed or closed conversation again, so what's unread is nearly always open. A
+  // folder says how many of its customers have something unread.
   const unreadCount = folderId
     ? (folder?.unread ?? null)
-    : status !== 'open' || archivedView
+    : (status !== 'open' && status !== 'all') || archivedView
       ? null
       : box === 'mine' || box === 'unassigned' || box === 'all'
         ? (summary?.unread[box] ?? null)
@@ -314,7 +348,7 @@ export function InboxShell({
     const p = new URLSearchParams();
     if (box !== 'all') p.set('box', box);
     if (archivedView) p.set('status', 'archived');
-    else if (status !== 'open') p.set('status', status);
+    else if (status !== INBOX_STATUS_HOME) p.set('status', status);
     if (q) p.set('q', q);
     if (unread) p.set('unread', '1');
     if (address) p.set('address', address);
@@ -346,7 +380,7 @@ export function InboxShell({
     else
       setFilter({
         box: next.box === home ? null : next.box,
-        status: next.status === 'open' ? null : next.status,
+        status: next.status === INBOX_STATUS_HOME ? null : next.status,
         folder: null,
       });
   };
@@ -379,8 +413,8 @@ export function InboxShell({
       permissions,
       members,
       timezone,
-      reloadList: list.reload,
-      patchRow: list.patch,
+      reloadList,
+      patchRow,
       listQuery,
       teammate,
     }),
@@ -390,11 +424,35 @@ export function InboxShell({
       permissions,
       members,
       timezone,
-      list.reload,
-      list.patch,
+      reloadList,
+      patchRow,
       listQuery,
       teammate,
     ],
+  );
+  const row = (c: ConversationSummary) => (
+    <ConversationRow
+      key={c.id}
+      c={c}
+      href={`${base}/${c.id}${listQuery}`}
+      selected={c.id === selectedId}
+      myUserId={myUserId}
+      waitThreshold={waitThreshold}
+      timezone={timezone}
+      onOpen={() => patchRow(c.id, { unreadCount: 0 })}
+      draftWaiting={withDrafts.has(c.id)}
+      hasDraft={c.id !== selectedId && draftScopes.has(composerDraftKey.conversation(c.id))}
+      menu={picking ? undefined : () => menuOf(c)}
+      folderShown={folderId}
+      pick={
+        picking
+          ? {
+              on: ticks.ticked.has(c.id),
+              toggle: (shift) => ticks.tick(c.id, !ticks.ticked.has(c.id), shift),
+            }
+          : undefined
+      }
+    />
   );
   const empty =
     folderId && !q && !unread
@@ -542,7 +600,7 @@ export function InboxShell({
               <button
                 type="button"
                 className="flex-none pt-px text-[12.5px] font-semibold text-accent-text hover:underline"
-                onClick={() => pickShow('open')}
+                onClick={() => pickShow(INBOX_STATUS_HOME)}
                 data-testid="inbox-show-back"
               >
                 {INBOX_SHOW_NOTES.back}
@@ -680,42 +738,24 @@ export function InboxShell({
               </div>
             ) : null}
             {list.items.length === 0 ? (
-              list.loading ? (
+              list.loading || (split && others.loading) ? (
                 <div className="px-4 py-6 text-center text-[13px] text-text-3">
                   Loading conversations…
                 </div>
               ) : list.error ? (
                 <EmptyState title="The inbox didn’t load">{list.error}</EmptyState>
+              ) : split && others.items.length > 0 ? (
+                <p
+                  className="px-3.5 pb-1 pt-3 text-[13px] text-text-2 md:px-4"
+                  data-testid="inbox-none-in-status"
+                >
+                  {OTHER_STATUSES_WORDS.none(status, q)}
+                </p>
               ) : (
                 <EmptyState title={empty.title}>{empty.body}</EmptyState>
               )
             ) : (
-              list.items.map((c) => (
-                <ConversationRow
-                  key={c.id}
-                  c={c}
-                  href={`${base}/${c.id}${listQuery}`}
-                  selected={c.id === selectedId}
-                  myUserId={myUserId}
-                  waitThreshold={waitThreshold}
-                  timezone={timezone}
-                  onOpen={() => list.patch(c.id, { unreadCount: 0 })}
-                  draftWaiting={withDrafts.has(c.id)}
-                  hasDraft={
-                    c.id !== selectedId && draftScopes.has(composerDraftKey.conversation(c.id))
-                  }
-                  menu={picking ? undefined : () => menuOf(c)}
-                  folderShown={folderId}
-                  pick={
-                    picking
-                      ? {
-                          on: ticks.ticked.has(c.id),
-                          toggle: (shift) => ticks.tick(c.id, !ticks.ticked.has(c.id), shift),
-                        }
-                      : undefined
-                  }
-                />
-              ))
+              list.items.map(row)
             )}
             {list.hasMore ? (
               <div className="flex justify-center p-3">
@@ -728,6 +768,33 @@ export function InboxShell({
                   Show more
                 </Button>
               </div>
+            ) : null}
+            {split && others.items.length > 0 ? (
+              <section
+                aria-labelledby="inbox-other-statuses"
+                data-testid="inbox-other-statuses-list"
+              >
+                <h2
+                  id="inbox-other-statuses"
+                  className="flex items-center gap-3 px-3.5 pb-1.5 pt-4 text-[11.5px] font-semibold uppercase tracking-[0.04em] text-text-3 after:h-px after:flex-1 after:bg-border md:px-4"
+                  data-testid="inbox-other-statuses"
+                >
+                  {OTHER_STATUSES_WORDS.heading(status)}
+                </h2>
+                {others.items.map(row)}
+                {others.hasMore ? (
+                  <div className="flex justify-center p-3">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      loading={others.loadingMore}
+                      onClick={() => void others.loadMore()}
+                    >
+                      Show more
+                    </Button>
+                  </div>
+                ) : null}
+              </section>
             ) : null}
           </div>
         </section>
@@ -760,7 +827,7 @@ export function InboxShell({
         onMoved={() => {
           if (moving === picked) stopPicking();
           refreshUnread();
-          list.reload();
+          reloadList();
         }}
       />
       <FolderNameDialog
@@ -793,7 +860,7 @@ export function InboxShell({
           }}
           onDeleted={(ids) => {
             if (!deletingOne) stopPicking();
-            list.reload();
+            reloadList();
             // The open one went too: back to the list.
             if (selectedId && ids.includes(selectedId)) router.push(`${base}${listQuery}`);
           }}

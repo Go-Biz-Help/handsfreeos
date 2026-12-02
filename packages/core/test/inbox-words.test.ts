@@ -11,6 +11,7 @@ import {
   closedBanner,
   COMPOSE_WORDS,
   composeDefault,
+  composeFromChoices,
   composeMissing,
   composerPlaceholder,
   composeTargets,
@@ -43,6 +44,11 @@ import {
   INBOX_SHOW_NOTES,
   inboxShowOf,
   inboxShowPick,
+  INBOX_STATUS_HOME,
+  INBOX_STATUSES,
+  OTHER_STATUSES_WORDS,
+  otherStatuses,
+  searchesOtherStatuses,
   unreadFilterLabel,
   keywordLine,
   listTime,
@@ -280,6 +286,7 @@ describe('the list', () => {
 
   it('picks what the list shows in one place: the statuses, then Archived, Other mail and Spam', () => {
     expect(INBOX_SHOW.map((k) => INBOX_SHOW_LABELS[k])).toEqual([
+      'All',
       'Open',
       'Snoozed',
       'Closed',
@@ -296,9 +303,38 @@ describe('the list', () => {
     // Out of one of those, a status goes back to the person's usual box.
     expect(inboxShowPick('open', 'spam', 'mine')).toEqual({ box: 'mine', status: 'open' });
     expect(inboxShowPick('snoozed', 'archived', 'all')).toEqual({ box: 'all', status: 'snoozed' });
+    // All is a status choice like the others: it keeps the box, and out of a folder goes back to the usual one.
+    expect(inboxShowOf('mine', 'all')).toBe('all');
+    expect(inboxShowPick('all', 'mine', 'all')).toEqual({ box: 'mine', status: 'all' });
+    expect(inboxShowPick('all', 'other', 'all')).toEqual({ box: 'all', status: 'all' });
     // Each folder says what's in it and how a thread gets out.
     expect(INBOX_SHOW_NOTES.other).toContain('Move to Inbox');
     expect(INBOX_SHOW_NOTES.spam).toContain('Not spam');
+    expect(INBOX_SHOW_NOTES.back).toBe('Back to Inbox');
+  });
+
+  it('starts on All, and a search on one status shows the other statuses under a line (Chris, 2026-12-02)', () => {
+    expect(INBOX_STATUS_HOME).toBe('all');
+    expect(INBOX_STATUSES).toEqual(['all', 'open', 'snoozed', 'closed']);
+    expect(otherStatuses('open')).toEqual(['snoozed', 'closed']);
+    // Only a search, on one status, where statuses apply.
+    expect(searchesOtherStatuses('all', 'open', 'Blake')).toBe(true);
+    expect(searchesOtherStatuses('mine', 'closed', 'Blake')).toBe(true);
+    expect(searchesOtherStatuses('all', 'open', '  ')).toBe(false);
+    expect(searchesOtherStatuses('all', 'all', 'Blake')).toBe(false);
+    expect(searchesOtherStatuses('archived', 'open', 'Blake')).toBe(false);
+    expect(searchesOtherStatuses('other', 'open', 'Blake')).toBe(false);
+    expect(searchesOtherStatuses('spam', 'open', 'Blake')).toBe(false);
+    expect(OTHER_STATUSES_WORDS.heading('open')).toBe('In Snoozed and Closed');
+    expect(OTHER_STATUSES_WORDS.heading('closed')).toBe('In Open and Snoozed');
+    expect(OTHER_STATUSES_WORDS.none('open', 'Blake')).toBe('Nothing open matches “Blake”.');
+    // An empty All has never had a conversation.
+    expect(inboxEmptyWords('all', 'all', '', 'Ava').title).toBe('No conversations yet');
+    expect(inboxEmptyWords('mine', 'all', '', 'Ava').title).toBe('Nothing assigned to you yet');
+    expect(inboxEmptyWords('all', 'all', 'duct', 'Ava').title).toBe('Nothing matches “duct”');
+    expect(inboxEmptyWords('all', 'all', '', 'Ava', false, 'mine').title).toBe(
+      'Nothing in your mail',
+    );
   });
 
   it('labels the Unread filter with its count when there is one', () => {
@@ -831,5 +867,21 @@ describe('New message', () => {
     );
     expect(COMPOSE_WORDS.needsSignal('Mike Johnson')).toContain('Try again when you have signal.');
     expect(COMPOSE_WORDS.channel).toEqual({ sms: 'Text', email: 'Email' });
+  });
+  it('offers an email from the addresses that can send, the person’s own marked (2026-12-02)', () => {
+    expect(
+      composeFromChoices([
+        { id: 'team', address: 'office@lonestarhvac.com', usable: true, mine: false },
+        { id: 'new', address: 'sales@new-domain.com', usable: false, mine: false },
+        { id: 'own', address: 'chris@lonestarhvac.com', usable: true, mine: true },
+        // An API from before it said whose is whose.
+        { id: 'old', address: 'help@lonestarhvac.com', usable: true },
+      ]),
+    ).toEqual([
+      { id: 'team', label: 'office@lonestarhvac.com', mine: false },
+      { id: 'own', label: 'chris@lonestarhvac.com (yours)', mine: true },
+      { id: 'old', label: 'help@lonestarhvac.com', mine: false },
+    ]);
+    expect(COMPOSE_WORDS.fromOwn).toContain('only you see');
   });
 });

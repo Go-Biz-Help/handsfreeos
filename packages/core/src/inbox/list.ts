@@ -48,13 +48,24 @@ export const STATUS_LABELS: Readonly<Record<ConversationStatus, string>> = {
 };
 
 /**
- * What the Inbox shows, picked in one place (Chris, 2026-11-11): the web's menu beside the search and the phone's
- * Open chip. The statuses come first, then where conversations are put away: Archived, and email's Other mail and
- * Spam (M19). The person's own mail is in every one of them beside the team's, marked "Only you", so it has no page
- * of its own. The phone has no Archived: archived conversations never reach it.
+ * Which statuses the list shows: one of them, or all three together (Chris, 2026-12-02: "we need to default to an All
+ * that has closed, open, snoozed etc results in the list"). All is where the Inbox starts, on the web and the phone, so
+ * a search finds a customer whatever their conversation's status. Archived, Other mail and Spam stay apart.
  */
-export type InboxShowKey = ConversationStatus | 'archived' | 'other' | 'spam';
+export type InboxStatus = ConversationStatus | 'all';
+export const INBOX_STATUSES: readonly InboxStatus[] = ['all', ...CONVERSATION_STATUSES];
+/** Where the list starts, with nothing picked. */
+export const INBOX_STATUS_HOME: InboxStatus = 'all';
+
+/**
+ * What the Inbox shows, picked in one place (Chris, 2026-11-11): the web's menu beside the search and the phone's
+ * Show chip. All and the statuses come first, then where conversations are put away: Archived, and email's Other mail
+ * and Spam (M19). The person's own mail is in every one of them beside the team's, marked "Only you", so it has no
+ * page of its own. The phone has no Archived: archived conversations never reach it.
+ */
+export type InboxShowKey = InboxStatus | 'archived' | 'other' | 'spam';
 export const INBOX_SHOW: readonly InboxShowKey[] = [
+  'all',
   'open',
   'snoozed',
   'closed',
@@ -63,28 +74,29 @@ export const INBOX_SHOW: readonly InboxShowKey[] = [
   'spam',
 ];
 export const INBOX_SHOW_LABELS: Readonly<Record<InboxShowKey, string>> = {
+  all: 'All',
   ...STATUS_LABELS,
   archived: 'Archived',
   other: MAIL_BOX_NAMES.other,
   spam: MAIL_BOX_NAMES.spam,
 };
 
-/** Which choice a list is on: Other mail or Spam, Archived, or else its status. */
-export function inboxShowOf(box: InboxBoxKey, status: ConversationStatus): InboxShowKey {
+/** Which choice a list is on: Other mail or Spam, Archived, or else its status (All among them). */
+export function inboxShowOf(box: InboxBoxKey, status: InboxStatus): InboxShowKey {
   if (box === 'other' || box === 'spam' || box === 'archived') return box;
   return status;
 }
 
 /**
  * What picking a choice does to the list. Archived, Other mail and Spam are boxes of their own, their open
- * conversations. A status keeps the box showing (Mine stays Mine), unless that was one of those three: then it's back
- * to the person's usual box, `home`.
+ * conversations. A status, or All, keeps the box showing (Mine stays Mine), unless that was one of those three: then
+ * it's back to the person's usual box, `home`.
  */
 export function inboxShowPick(
   key: InboxShowKey,
   box: InboxBoxKey,
   home: InboxBoxKey,
-): { box: InboxBoxKey; status: ConversationStatus } {
+): { box: InboxBoxKey; status: InboxStatus } {
   if (key === 'archived' || key === 'other' || key === 'spam') return { box: key, status: 'open' };
   return { box: box === 'archived' || box === 'other' || box === 'spam' ? home : box, status: key };
 }
@@ -104,13 +116,42 @@ export const ADDRESS_MENU_WORDS = {
   clear: 'Show all',
 } as const;
 
+/** The two statuses besides one: Snoozed and Closed besides Open. */
+export const otherStatuses = (picked: ConversationStatus): ConversationStatus[] =>
+  CONVERSATION_STATUSES.filter((s) => s !== picked);
+
+/**
+ * Whether a search shows the other statuses' matches too (Chris, 2026-12-02): with one status picked, its matches come
+ * first, and the matches in the other two follow under a line, so somebody looking for Blake while on Open still finds
+ * him when his conversation is closed. Only a search, and only where statuses apply: not Archived, Other mail or Spam.
+ */
+export function searchesOtherStatuses(
+  box: InboxBoxKey,
+  status: InboxStatus,
+  q: string,
+): status is ConversationStatus {
+  return status !== 'all' && !!q.trim() && box !== 'archived' && box !== 'other' && box !== 'spam';
+}
+
+/** What the list says around the other statuses' matches. */
+export const OTHER_STATUSES_WORDS = {
+  /** The line above them: "In Snoozed and Closed". */
+  heading: (picked: ConversationStatus): string =>
+    `In ${otherStatuses(picked)
+      .map((s) => STATUS_LABELS[s])
+      .join(' and ')}`,
+  /** Above that line when nothing in the picked status matches: "Nothing open matches “Blake”." */
+  none: (picked: ConversationStatus, q: string): string =>
+    `Nothing ${STATUS_LABELS[picked].toLowerCase()} matches “${q}”.`,
+} as const;
+
 /** The line above Other mail and Spam: what's in it, and how a conversation gets out. */
 export const INBOX_SHOW_NOTES = {
   other:
     'Email from people who aren’t customers yet, and mail you moved here. Open one and press Move to Inbox to bring it in.',
   spam: 'Email that looks like spam, the team’s and yours. It’s deleted after 30 days. Open one and press Not spam if it isn’t.',
-  /** Back to the open conversations. */
-  back: 'Back to Open',
+  /** Back to the Inbox, as it starts: All. */
+  back: 'Back to Inbox',
   /** What the dot on the menu means: something unread in Other mail. */
   otherUnread: 'Something unread in Other mail',
 } as const;
@@ -318,7 +359,7 @@ export const unreadFilterLabel = (count: number | null): string =>
 /** What an empty list says, for its box, status and search, and whether only unread ones were asked for. */
 export function inboxEmptyWords(
   box: InboxBoxKey,
-  status: ConversationStatus,
+  status: InboxStatus,
   q: string,
   name: string,
   unread = false,
@@ -362,7 +403,7 @@ export function inboxEmptyWords(
       title: 'Nothing archived',
       body: 'Conversations you put away land here, and can be brought back any time.',
     };
-  if (mailbox === 'mine' && status === 'open')
+  if (mailbox === 'mine' && (status === 'open' || status === 'all'))
     return {
       title: 'Nothing in your mail',
       body: 'Mail to your own address lands here. Only you see it, until you share a thread with the team.',
@@ -371,6 +412,17 @@ export function inboxEmptyWords(
     return { title: 'Nothing snoozed', body: 'Conversations you snooze or close show up here.' };
   if (status === 'closed')
     return { title: 'Nothing closed yet', body: 'Conversations you snooze or close show up here.' };
+  // All: open, snoozed and closed together, so an empty one has never had a conversation.
+  if (status === 'all')
+    return box === 'mine'
+      ? {
+          title: 'Nothing assigned to you yet',
+          body: 'Conversations assigned to you show here, open or closed.',
+        }
+      : {
+          title: 'No conversations yet',
+          body: 'New texts, calls and emails land here as they arrive.',
+        };
   return {
     title: box === 'mine' ? 'Nothing waiting on you' : 'All caught up',
     body: 'New texts, calls and emails land here as they arrive.',

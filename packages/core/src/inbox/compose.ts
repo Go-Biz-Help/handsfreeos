@@ -47,6 +47,33 @@ export function composeMissing(channel: ComposeChannel, name: string): string {
     : `${named(name)} has no email address yet. Add one to their details to email them.`;
 }
 
+/** A business address New message can start an email from (`email.compose_options`' addresses). */
+export interface ComposeFromAddress {
+  readonly id: string;
+  readonly address: string;
+  /** Verified, or on the shared subdomain. */
+  readonly usable: boolean;
+  /** The person's own (M19): "Only you" mail. Left out by an API from before it was told. */
+  readonly mine?: boolean;
+}
+
+/**
+ * The addresses New message offers in From, as the server lists them (the default first), the ones that can't send
+ * left out. Someone's own address (M19) is there too, which the conversation's own box can't offer in a team thread
+ * (the owner, 2 Dec 2026: "why can't i send a new email as chris@…").
+ */
+export function composeFromChoices(
+  addresses: readonly ComposeFromAddress[],
+): { readonly id: string; readonly label: string; readonly mine: boolean }[] {
+  return addresses
+    .filter((a) => a.usable)
+    .map((a) => ({
+      id: a.id,
+      label: a.mine ? `${a.address} (yours)` : a.address,
+      mine: a.mine === true,
+    }));
+}
+
 export const COMPOSE_WORDS = {
   /** The Inbox's button, and the title of what it opens. */
   button: 'New message',
@@ -55,6 +82,10 @@ export const COMPOSE_WORDS = {
   to: 'To',
   search: 'Search by name, number or email',
   how: 'How',
+  /** Which business address an email starts from, when there's more than one. */
+  from: 'From',
+  /** Under From, when it's the person's own address (M19). */
+  fromOwn: 'Your own address: only you see this email and the replies.',
   channel: { sms: 'Text', email: 'Email' } as Record<ComposeChannel, string>,
   /** The phone's two buttons, once someone is picked. */
   textThem: 'Text',

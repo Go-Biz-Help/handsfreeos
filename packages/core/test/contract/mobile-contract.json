@@ -3494,6 +3494,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 254
+          },
+          "emailAddressId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": ["workspaceId", "personId"]

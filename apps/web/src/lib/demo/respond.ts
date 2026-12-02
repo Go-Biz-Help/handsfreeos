@@ -1363,7 +1363,9 @@ export async function demoResponse(
       return json({ ...got, items: [...mine, ...got.items] });
     }
     case 'inbox.list': {
-      const open = (body['status'] ?? 'open') === 'open';
+      // The Inbox as it starts (All), or on Open: where a scene's made-up conversations show.
+      const status = body['status'] ?? 'open';
+      const open = (status === 'open' || status === 'all') && !body['otherStatuses'];
       const plain = !body['q'] && !body['mailbox'] && !body['channel'] && !body['cursor'];
       if (!w.conversations.length || !open || !plain) return null;
       const res = await real();

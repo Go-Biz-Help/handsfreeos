@@ -20,6 +20,7 @@ import type {
 import {
   conversationGet,
   conversationLinkPerson,
+  conversationOpen,
   conversationShare,
   emailAddressCreate,
   emailAddressReassign,
@@ -363,6 +364,78 @@ describe('sending from someone’s own address', () => {
     expect(await offered(chris, { conversationId: mine.conversationId })).toEqual([chrisAddress]);
     const teamThread = (await receive(bob, team.id)).conversationId!;
     expect(await offered(chris, { conversationId: teamThread })).not.toContain(chrisAddress);
+  });
+  it('starts from New message as their own mail with the customer, not the team’s thread (2026-12-02)', async () => {
+    const carl = `carl-${token()}@example.com`;
+    const carlId = (
+      await run(
+        personCreate,
+        { workspaceId: wsId, firstName: 'Carl', lastName: 'Reyes', email: carl },
+        owner,
+      )
+    ).personId;
+    const open = (u: TestUser, over: Record<string, unknown> = {}) =>
+      run(conversationOpen, { workspaceId: wsId, personId: carlId, channel: 'email', ...over }, u);
+    // Left out, it's the team's thread, as it always was.
+    const teamThread = (await open(chris)).conversationId;
+    expect((await thread(teamThread)).private_to).toBeNull();
+
+    const mine = await open(chris, { emailAddressId: chrisAddress });
+    expect(mine.created).toBe(true);
+    expect(mine.conversationId).not.toBe(teamThread);
+    expect(await thread(mine.conversationId)).toEqual({
+      private_to: chris.id,
+      person_id: null,
+      email_address_id: chrisAddress,
+    });
+    const events = await eventsOf(mine.conversationId);
+    expect(events.map((e) => e.event_type)).toEqual(['conversation.created']);
+    expect(events[0]!.payload).toMatchObject({ private: true, personId: null });
+    expect(JSON.stringify(events[0]!.after)).not.toContain(carl);
+    // Again, the same one; its box offers only their address, and the email goes in it.
+    expect(await open(chris, { emailAddressId: chrisAddress })).toEqual({
+      conversationId: mine.conversationId,
+      created: false,
+    });
+    expect(
+      (
+        await ask(
+          emailComposeOptions,
+          { workspaceId: wsId, conversationId: mine.conversationId },
+          chris,
+        )
+      ).addresses.map((a) => a.id),
+    ).toEqual([chrisAddress]);
+    const sent = await run(
+      messageSend,
+      {
+        workspaceId: wsId,
+        channel: 'email',
+        conversationId: mine.conversationId,
+        emailAddressId: chrisAddress,
+        subject: 'Hello',
+        body: 'Hi Carl',
+      },
+      chris,
+    );
+    expect(sent.conversationId).toBe(mine.conversationId);
+
+    // A team address picked is that address's thread with them: here the one with no address yet, taken over.
+    const team$ = await open(chris, { emailAddressId: team.id });
+    expect(team$).toEqual({ conversationId: teamThread, created: false });
+    expect(await thread(teamThread)).toMatchObject({ private_to: null, email_address_id: team.id });
+
+    // Nobody else starts from it, and a text has no address.
+    await expectHfos(
+      () => open(member, { emailAddressId: chrisAddress }),
+      'rule_violation',
+      'email_address_private',
+    );
+    await expectHfos(
+      () => open(chris, { channel: 'sms', emailAddressId: team.id }),
+      'rule_violation',
+      'channel_mismatch',
+    );
   });
 });
 

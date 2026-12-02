@@ -272,7 +272,7 @@ describe('the list', () => {
     await render(wrap(<Inbox />));
     expect(screen.getByTestId('conversation-row-c-new')).toBeTruthy();
     // One chip says what the list shows (Other mail and Spam are among its choices); no My mail of its own.
-    expect(screen.getByTestId('inbox-show')).toHaveTextContent('Open');
+    expect(screen.getByTestId('inbox-show')).toHaveTextContent('All');
     expect(screen.queryByTestId('box-my-mail')).toBeNull();
     expect(screen.getByTestId('filter-unread')).toHaveTextContent('Unread · 1');
     await fireEvent.press(screen.getByTestId('filter-unread'));
@@ -287,6 +287,82 @@ describe('the list', () => {
     await fireEvent.press(screen.getByTestId('box-mine'));
     await fireEvent.press(screen.getByTestId('filter-unread'));
     expect(screen.getByTestId('inbox-empty')).toHaveTextContent(/Nothing unread/);
+  });
+});
+
+describe('All, and a search’s other statuses (2026-12-02)', () => {
+  const thread = (id: string, first: string, status: string, at: string, phone: string) => ({
+    id,
+    channel: 'sms',
+    counterpart: phone,
+    status,
+    person_id: `p-${id}`,
+    first_name: first,
+    last_name: 'Burroughs',
+    assignee_user_id: null,
+    unread_count: 0,
+    last_direction: 'inbound',
+    last_preview: 'Hello',
+    awaiting_reply_since: null,
+    snoozed_until: status === 'snoozed' ? '2026-12-20T15:00:00.000Z' : null,
+    created_at: '2026-01-01T12:00:00.000Z',
+    last_message_at: at,
+    handled_by: 'none',
+    ai_teammate_id: null,
+    teammate_name: null,
+    needs_person_since: null,
+    handoff_reason: null,
+    handoff_note: null,
+    taken_over_by: null,
+    draft_waiting: 0,
+  });
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.mocked(useQuery).mockImplementation(((sql: string) => ({
+      data:
+        sql === CONVERSATIONS_SQL
+          ? [
+              thread('c-kim', 'Kim', 'open', '2026-11-30T12:00:00.000Z', '+17135550101'),
+              thread('c-blake', 'Blake', 'closed', '2026-11-20T12:00:00.000Z', '+17135550102'),
+              thread('c-sam', 'Sam', 'snoozed', '2026-11-10T12:00:00.000Z', '+17135550103'),
+            ]
+          : [],
+      isLoading: false,
+      isFetching: false,
+    })) as never);
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('starts on All, with open, snoozed and closed together', async () => {
+    await render(wrap(<Inbox />));
+    expect(screen.getByTestId('inbox-show')).toHaveTextContent('All');
+    expect(screen.getByTestId('conversation-row-c-kim')).toBeTruthy();
+    expect(screen.getByTestId('conversation-row-c-blake')).toBeTruthy();
+    expect(screen.getByTestId('conversation-row-c-sam')).toBeTruthy();
+    expect(screen.queryByTestId('inbox-other-statuses')).toBeNull();
+  });
+
+  it('on Open, a search lists the open match first, then the others under a line', async () => {
+    await render(wrap(<Inbox />));
+    await fireEvent.press(screen.getByTestId('inbox-show'));
+    await fireEvent.press(screen.getByTestId('inbox-show-open'));
+    // Open alone, until somebody searches.
+    expect(screen.queryByTestId('conversation-row-c-blake')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('inbox-search'), 'burroughs');
+    await act(async () => jest.advanceTimersByTime(400));
+    expect(screen.getByTestId('inbox-other-statuses')).toHaveTextContent('In Snoozed and Closed');
+    expect(screen.getByTestId('conversation-row-c-kim')).toBeTruthy();
+    expect(screen.getByTestId('conversation-row-c-blake')).toBeTruthy();
+    expect(screen.getByTestId('conversation-row-c-sam')).toBeTruthy();
+    // Nothing open matches Blake: it says so, and still finds him below the line.
+    await fireEvent.changeText(screen.getByTestId('inbox-search'), 'blake');
+    await act(async () => jest.advanceTimersByTime(400));
+    expect(screen.getByTestId('inbox-none-in-status')).toHaveTextContent(
+      'Nothing open matches “blake”.',
+    );
+    expect(screen.getByTestId('conversation-row-c-blake')).toBeTruthy();
+    expect(screen.queryByTestId('conversation-row-c-kim')).toBeNull();
+    expect(screen.queryByTestId('inbox-empty')).toBeNull();
   });
 });
 
@@ -369,9 +445,9 @@ describe('email’s Other mail and Spam, and the person’s own mail (M19)', () 
     await fireEvent.press(screen.getByTestId('inbox-show-spam'));
     expect(screen.getByTestId('conversation-row-c-prize')).toBeTruthy();
     expect(screen.getByTestId('inbox-show-note')).toHaveTextContent(/Not spam/);
-    // Back to Open: the Inbox again.
+    // Back to Inbox: All again.
     await fireEvent.press(screen.getByTestId('inbox-show-back'));
-    expect(screen.getByTestId('inbox-show')).toHaveTextContent('Open');
+    expect(screen.getByTestId('inbox-show')).toHaveTextContent('All');
     expect(screen.queryByTestId('inbox-show-note')).toBeNull();
     expect(screen.getByTestId('conversation-row-c-kim')).toBeTruthy();
   });

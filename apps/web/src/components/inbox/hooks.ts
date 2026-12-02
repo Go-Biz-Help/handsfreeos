@@ -1,15 +1,16 @@
 'use client';
-import { CONVERSATION_DONE, type InboxBoxKey, type InboxMailbox, type NoteEntry } from '@hfos/core';
+import {
+  CONVERSATION_DONE,
+  type InboxBoxKey,
+  type InboxMailbox,
+  type InboxStatus,
+  type NoteEntry,
+} from '@hfos/core';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
-import type {
-  ConversationStatus,
-  ConversationSummary,
-  ConversationThread,
-  ThreadItem,
-} from '@/lib/api/types';
+import type { ConversationSummary, ConversationThread, ThreadItem } from '@/lib/api/types';
 import { useInTurn } from '@/lib/realtime/in-turn';
 import { DELIVERY_RECEIPTS, useLiveVersion } from '@/lib/realtime/live-provider';
 import { useUnread } from '@/lib/realtime/unread-provider';
@@ -19,7 +20,10 @@ export interface InboxFilters {
   readonly box: InboxBoxKey;
   /** The team's threads with the person's own mail among them (the default), or their own mail alone (M19). */
   readonly mailbox?: InboxMailbox;
-  readonly status: ConversationStatus;
+  /** One status, or all three (All, where the Inbox starts). */
+  readonly status: InboxStatus;
+  /** A search's second part: its matches in the other statuses, without the customers the first part shows. */
+  readonly otherStatuses?: boolean;
   readonly channel?: 'sms' | 'email' | 'chat';
   readonly q?: string;
   /** Only customers with something unread. */
@@ -44,8 +48,9 @@ const RING_MS = 4000;
 /**
  * The conversation list. The first page loads on every filter change; teammates' and customers' changes
  * refetch as many rows as are showing (so "Show more" pages survive a live refresh), one request at a time.
+ * `off` asks for nothing and lists nothing (a search's second part, while there's no search).
  */
-export function useInboxList(workspaceId: string, filters: InboxFilters) {
+export function useInboxList(workspaceId: string, filters: InboxFilters, off = false) {
   // Drafts: a row says when the teammate's reply waits for an OK. A row says nothing of how a message that went
   // out fared, so a run of delivery receipts asks once, not once each (the open thread hears each: useThread).
   const live = useLiveVersion(
@@ -55,7 +60,7 @@ export function useInboxList(workspaceId: string, filters: InboxFilters) {
   );
   const inTurn = useInTurn();
   const mailbox = filters.mailbox ?? 'team';
-  const key = `${mailbox}|${filters.box}|${filters.status}|${filters.channel ?? ''}|${filters.q ?? ''}|${filters.unread ? 'unread' : ''}|${filters.address ?? ''}|${filters.folderId ?? ''}`;
+  const key = `${off ? 'off' : ''}|${mailbox}|${filters.box}|${filters.status}${filters.otherStatuses ? '+others' : ''}|${filters.channel ?? ''}|${filters.q ?? ''}|${filters.unread ? 'unread' : ''}|${filters.address ?? ''}|${filters.folderId ?? ''}`;
   const [state, setState] = useState<{
     key: string;
     items: ConversationSummary[];
@@ -73,6 +78,7 @@ export function useInboxList(workspaceId: string, filters: InboxFilters) {
       box: filters.box,
       ...(mailbox === 'mine' ? { mailbox } : {}),
       status: filters.status,
+      ...(filters.otherStatuses ? { otherStatuses: true } : {}),
       ...(filters.channel ? { channel: filters.channel } : {}),
       ...(filters.q ? { q: filters.q } : {}),
       ...(filters.unread ? { unread: true } : {}),
@@ -84,6 +90,7 @@ export function useInboxList(workspaceId: string, filters: InboxFilters) {
       filters.box,
       mailbox,
       filters.status,
+      filters.otherStatuses,
       filters.channel,
       filters.q,
       filters.unread,
@@ -93,6 +100,7 @@ export function useInboxList(workspaceId: string, filters: InboxFilters) {
   );
 
   useEffect(() => {
+    if (off) return;
     let replaced = false;
     inTurn(key, async () => {
       // Replaced while it waited its turn: the one behind it asks for what both wanted.
@@ -111,7 +119,7 @@ export function useInboxList(workspaceId: string, filters: InboxFilters) {
     return () => {
       replaced = true;
     };
-  }, [body, key, live, nonce, inTurn]);
+  }, [body, key, live, nonce, inTurn, off]);
 
   // A new filter starts from one page again.
   useEffect(() => {
@@ -149,11 +157,11 @@ export function useInboxList(workspaceId: string, filters: InboxFilters) {
     }));
   }, []);
 
-  const current = state.key === key;
+  const current = state.key === key && !off;
   return {
     items: current ? state.items : [],
     hasMore: current && !!state.cursor,
-    loading: !current || !state.loaded,
+    loading: !off && (!current || !state.loaded),
     error: current ? state.error : null,
     loadingMore,
     loadMore,

@@ -5,6 +5,8 @@ import {
   inboxCounts,
   inboxOrder,
   lanesOf,
+  otherStatusRows,
+  searchesOtherStatuses,
   telephonySettingsOf,
   type ConversationListRow,
   type ConversationShape,
@@ -226,10 +228,12 @@ export function useOwnAddress(): boolean {
 
 /**
  * The list for a box, status and search, the team's or the person's own mail, one row per customer, in the web's order,
- * and every box's counts.
+ * and every box's counts. A search on one status has a second part, `others` (Chris, 2026-12-02): the customers whose
+ * matches are all in the other statuses, shown under a line after the first; empty otherwise.
  */
 export function useInboxList(filter: InboxFilter): {
   readonly items: readonly InboxItem[];
+  readonly others: readonly InboxItem[];
   readonly counts: InboxCounts;
   readonly folders: readonly MailFolderCount[];
   readonly loading: boolean;
@@ -241,11 +245,18 @@ export function useInboxList(filter: InboxFilter): {
   const now = useNow();
   // The rows and their order don't read the clock, so they're worked out when a conversation or the filter changes
   // and not on every tick: only who has waited too long, among the counts, moves with the time.
-  const rows = React.useMemo(() => {
+  const { rows, others } = React.useMemo(() => {
     const order = inboxOrder(filter.box);
-    return groupByCustomer(items, filter, me.user.id).sort((a, b) =>
-      order(a.conversation, b.conversation),
-    );
+    const byOrder = (a: InboxItem, b: InboxItem) => order(a.conversation, b.conversation);
+    const first = groupByCustomer(items, filter, me.user.id).sort(byOrder);
+    return {
+      rows: first,
+      // A folder lists everything in it already, whatever the status.
+      others:
+        !filter.folderId && searchesOtherStatuses(filter.box, filter.status, filter.q ?? '')
+        ? otherStatusRows(items, filter, me.user.id, first).sort(byOrder)
+        : [],
+    };
   }, [items, filter, me.user.id]);
   const counts = React.useMemo(
     () =>
@@ -260,8 +271,8 @@ export function useInboxList(filter: InboxFilter): {
   );
   const folders = useFolderCounts(items);
   return React.useMemo(
-    () => ({ items: rows, counts, folders, loading }),
-    [rows, counts, folders, loading],
+    () => ({ items: rows, others, counts, folders, loading }),
+    [rows, others, counts, folders, loading],
   );
 }
 
