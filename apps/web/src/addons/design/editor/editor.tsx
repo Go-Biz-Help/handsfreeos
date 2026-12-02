@@ -3,7 +3,8 @@
  * Design Studio's editor (docs/designstudio.md, "The editor"): one design, full screen. Along the top its name,
  * whether it's saved, undo and redo, the zoom, Download and what else can be done with it; on the left what can go on
  * the page; in the middle the page, with the design's pages in a strip under it; on the right what's picked and what
- * can be changed about it.
+ * can be changed about it. Several things can be picked at once (Shift and a click, or Ctrl+A): they move, copy and go
+ * together, and Group keeps them that way.
  *
  * The drawing lives here, as plain data: every change makes a new one and remembers the last, which is undo. The
  * page (./stage.ts) draws whatever it's handed and says what the person did to it. Saving is on its own: a little
@@ -29,6 +30,8 @@ import {
   type DesignDoc,
   type DesignLayer,
   type DesignPicture,
+  type ImageLayer,
+  type PictureCrop,
   type TextLayer,
 } from '@hfos/core/addons/design/doc';
 import {
@@ -40,21 +43,30 @@ import {
 import { pageSizeOf } from '@hfos/core/addons/design/sizes';
 import {
   canAddPage,
+  canGroup,
   canMove,
-  copyOfLayer,
+  canUngroup,
+  copiesOfLayers,
   copyOfPage,
+  cropped,
   DESIGN_BLUE,
+  newIcon,
   newImage,
   newPage,
+  newQr,
   newShape,
   newText,
   onePage,
   pageAt,
   withBackground,
-  withLayer,
+  withGroup,
   withLayerChanged,
   withLayerMoved,
+  withLayers,
+  withLayersChanged,
+  withoutGroup,
   withoutLayer,
+  withoutLayers,
   withoutPage,
   withPage,
   withPageMoved,
@@ -104,6 +116,7 @@ import { designHref, templatesHref } from '../bits';
 import type { DesignDetail, DesignKit } from '../types';
 import { MakeEmailDialog } from '../email/make-email-dialog';
 import { AttachDialog } from './attach-dialog';
+import { CropDialog } from './crop-dialog';
 import { DownloadDialog } from './download-dialog';
 import { fontsReady } from './fonts';
 import { PagesStrip, type PagesActions } from './pages-strip';
@@ -204,6 +217,12 @@ const thingIn = (doc: DesignDoc, id: string | null): DesignLayer | null => {
   return null;
 };
 
+/** Several things by their ids, bottom to top as their pages hold them. */
+const thingsIn = (doc: DesignDoc, ids: readonly string[]): DesignLayer[] =>
+  doc.pages.flatMap((p) => p.layers.filter((l) => ids.includes(l.id)));
+
+const NONE: readonly string[] = [];
+
 const typingIn = (target: EventTarget | null): boolean => {
   const el = target as HTMLElement | null;
   return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
@@ -236,8 +255,9 @@ export default function DesignEditor({
   const [pageId, setPageId] = useState<string>(doc.pages[0]!.id);
   const pageNo = pageAt(doc, pageId);
   const first = doc.pages[pageNo]!;
-  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [pickedIds, setPickedIds] = useState<readonly string[]>(NONE);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [croppingId, setCroppingId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [fit, setFit] = useState(true);
   const [, setPlaced] = useState(0);
@@ -252,7 +272,17 @@ export default function DesignEditor({
   const [name, setName] = useState(design.name);
   const savedName = useRef(design.name);
 
-  const picked = first.layers.find((l) => l.id === pickedId) ?? null;
+  /** Everything picked on this page, bottom to top; `picked` is the one thing, when it's just one. */
+  const pickedAll = useMemo(
+    () => first.layers.filter((l) => pickedIds.includes(l.id)),
+    [first.layers, pickedIds],
+  );
+  const picked = pickedAll.length === 1 ? pickedAll[0]! : null;
+  const pickedId = picked?.id ?? null;
+  /** The ids of what's picked and still here: something picked may have been undone away. */
+  const liveIds = useMemo(() => pickedAll.map((l) => l.id), [pickedAll]);
+  const cropping =
+    first.layers.find((l): l is ImageLayer => l.id === croppingId && l.kind === 'image') ?? null;
   const editing =
     first.layers.find((l): l is TextLayer => l.id === editingId && l.kind === 'text') ?? null;
 
@@ -267,10 +297,17 @@ export default function DesignEditor({
   const holder = useRef<HTMLDivElement>(null);
   const stage = useRef<DesignStage | null>(null);
   const says = useRef({
-    picked: (id: string | null) => setPickedId(id),
-    changed: (id: string, patch: Record<string, number>) =>
-      change((d) => withLayerChanged(d, id, patch)),
-    editWords: (id: string) => setEditingId(id),
+    picked: (ids: readonly string[]) => setPickedIds(ids.length ? ids : NONE),
+    changed: (patches: Readonly<Record<string, Record<string, number>>>) =>
+      change((d) => withLayersChanged(d, patches)),
+    editWords: (id: string) => {
+      setPickedIds([id]);
+      setEditingId(id);
+    },
+    cropPicture: (id: string) => {
+      setPickedIds([id]);
+      setCroppingId(id);
+    },
     guides: (guides: readonly SnapGuide[]) => setLined(guideWords(guides)),
     zoomed: (z: number, f: boolean) => {
       setZoom(z);
@@ -289,9 +326,10 @@ export default function DesignEditor({
       page,
       srcOf,
       {
-        picked: (id) => says.current.picked(id),
-        changed: (id, patch) => says.current.changed(id, patch),
+        picked: (ids) => says.current.picked(ids),
+        changed: (patches) => says.current.changed(patches),
         editWords: (id) => says.current.editWords(id),
+        cropPicture: (id) => says.current.cropPicture(id),
         guides: (g) => says.current.guides(g),
         zoomed: (z, f) => says.current.zoomed(z, f),
         placed: () => says.current.placed(),
@@ -306,8 +344,8 @@ export default function DesignEditor({
   }, [page]);
 
   useEffect(() => {
-    stage.current?.render(first, pickedId, editingId);
-  }, [first, pickedId, editingId]);
+    stage.current?.render(first, pickedIds, editingId);
+  }, [first, pickedIds, editingId]);
 
   // Its fonts: asked for as they come into use, and its words drawn again as each arrives.
   const fontKey = useMemo(
@@ -444,19 +482,22 @@ export default function DesignEditor({
 
   const pageIdNow = useRef(first.id);
   pageIdNow.current = first.id;
-  const add = useCallback(
-    (layer: DesignLayer) => {
+  /** Puts things on the page that's showing, in front, and picks them. Nothing goes on when they wouldn't all fit. */
+  const addAll = useCallback(
+    (layers: readonly DesignLayer[]) => {
+      if (!layers.length) return;
       const on = docNow.current.pages[pageAt(docNow.current, pageIdNow.current)];
-      if ((on?.layers.length ?? 0) >= DESIGN_LIMITS.layers) {
+      if ((on?.layers.length ?? 0) + layers.length > DESIGN_LIMITS.layers) {
         toast.error(W.full(DESIGN_LIMITS.layers));
         return;
       }
-      change((d) => withLayer(d, layer, pageIdNow.current));
+      change((d) => withLayers(d, layers, pageIdNow.current));
       setEditingId(null);
-      setPickedId(layer.id);
+      setPickedIds(layers.map((l) => l.id));
     },
     [change],
   );
+  const add = useCallback((layer: DesignLayer) => addAll([layer]), [addAll]);
   const count = first.layers.length;
   const brandFont = kit.font ? startingFont(kit.font) : null;
   // AI words, for a box of words: what kind of box it is by its size, and what else this page says.
@@ -497,11 +538,16 @@ export default function DesignEditor({
       add(newShape(page, kind, color, count, followsBrandColor(color, kit)));
     },
     addPicture: (picture: DesignPicture) => add(newImage(page, picture)),
+    addIcon: (icon: string) => {
+      const color = brandColorOf(kit);
+      add(newIcon(page, icon, color, count, followsBrandColor(color, kit)));
+    },
+    addQr: (link: string) => add(newQr(page, link, count)),
     useBrandColor: () => {
       if (!picked || !kit.color || picked.kind === 'image') return;
       const color = kit.color;
       const patch =
-        picked.kind === 'text'
+        picked.kind !== 'shape'
           ? { color }
           : picked.shape === 'line' || picked.fill === null
             ? { stroke: color }
@@ -519,21 +565,35 @@ export default function DesignEditor({
         ),
       );
     },
+    // From Layers, a thing is picked on its own: the way to change one thing that's in a group.
     pick: (id: string) => {
       setEditingId(null);
-      setPickedId(id);
+      setPickedIds([id]);
     },
   };
 
   const removePicked = useCallback(() => {
-    if (!pickedId) return;
-    change((d) => withoutLayer(d, pickedId));
-    setPickedId(null);
-  }, [change, pickedId]);
+    if (!liveIds.length) return;
+    change((d) => withoutLayers(d, liveIds));
+    setPickedIds(NONE);
+  }, [change, liveIds]);
   const copyPicked = useCallback(() => {
-    const from = thingIn(docNow.current, pickedId);
-    if (from) add(copyOfLayer(from, page));
-  }, [add, page, pickedId]);
+    addAll(copiesOfLayers(thingsIn(docNow.current, liveIds), page));
+  }, [addAll, page, liveIds]);
+  const groupPicked = useCallback(() => {
+    change((d) => withGroup(d, liveIds));
+  }, [change, liveIds]);
+  const ungroupPicked = useCallback(() => {
+    change((d) => withoutGroup(d, liveIds));
+  }, [change, liveIds]);
+  const cropTo = useCallback(
+    (id: string, to: PictureCrop | null) =>
+      change((d) => {
+        const l = thingIn(d, id);
+        return l?.kind === 'image' ? withLayerChanged(d, id, cropped(l, to)) : d;
+      }),
+    [change],
+  );
 
   const props: PropsActions = {
     patch: (patch, key) => {
@@ -549,25 +609,36 @@ export default function DesignEditor({
         (d) => withBackground(d, color, followsBrandColor(color, kit), first.id),
         key && `page:${first.id}:${key}`,
       ),
+    // Several picked line up as one: they keep their places among themselves.
     lineUp: (how: PageAlign) => {
-      const box = pickedId ? stage.current?.boxOf(pickedId) : null;
-      if (!picked || !box) return;
+      const free = pickedAll.filter((l) => !l.locked);
+      const box = stage.current?.boxOfAll(free.map((l) => l.id));
+      if (!box) return;
       const { dx, dy } = alignOnPage(box, page, how);
       change((d) =>
-        withLayerChanged(d, picked.id, { x: tidy(picked.x + dx), y: tidy(picked.y + dy) }),
+        withLayersChanged(
+          d,
+          Object.fromEntries(free.map((l) => [l.id, { x: tidy(l.x + dx), y: tidy(l.y + dy) }])),
+        ),
       );
     },
     order: (how: Order) => pickedId && change((d) => withLayerMoved(d, pickedId, how)),
     canOrder: (how: Order) => !!pickedId && canMove(doc, pickedId, how),
     copy: copyPicked,
     remove: removePicked,
+    group: groupPicked,
+    ungroup: ungroupPicked,
+    canGroup: canGroup(doc, liveIds),
+    canUngroup: canUngroup(doc, liveIds),
+    crop: () => pickedId && setCroppingId(pickedId),
+    showAll: () => pickedId && cropTo(pickedId, null),
   };
 
   // ---------------------------------------------------------------- its pages
 
   const showPage = useCallback((id: string) => {
     setEditingId(null);
-    setPickedId(null);
+    setPickedIds(NONE);
     setPageId(id);
   }, []);
   const pages: PagesActions = {
@@ -603,10 +674,11 @@ export default function DesignEditor({
   // ---------------------------------------------------------------- keys
 
   const root = useRef<HTMLDivElement>(null);
-  const clipboard = useRef<DesignLayer | null>(null);
+  const clipboard = useRef<readonly DesignLayer[]>([]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (typingIn(e.target) || downloading || emailing || versions || attaching) return;
+      if (typingIn(e.target) || downloading || emailing || versions || attaching || croppingId)
+        return;
       // Keys pressed in the Assistant's panel or an open menu are theirs, not the page's.
       const from = e.target as Node | null;
       if (from && from !== document.body && !root.current?.contains(from)) return;
@@ -622,13 +694,21 @@ export default function DesignEditor({
         step({ type: 'redo' });
         return;
       }
-      if (mod && key === 'v' && clipboard.current) {
+      if (mod && key === 'v' && clipboard.current.length) {
         e.preventDefault();
-        add(copyOfLayer(clipboard.current, page));
+        addAll(copiesOfLayers(clipboard.current, page));
         return;
       }
-      const now = thingIn(docNow.current, pickedId);
-      if (!now) return;
+      if (mod && key === 'a') {
+        // Everything on the page that isn't locked.
+        e.preventDefault();
+        const on = docNow.current.pages[pageAt(docNow.current, pageIdNow.current)];
+        setEditingId(null);
+        setPickedIds((on?.layers ?? []).filter((l) => !l.locked).map((l) => l.id));
+        return;
+      }
+      const now = thingsIn(docNow.current, liveIds);
+      if (!now.length) return;
       if (mod && key === 'c') {
         clipboard.current = now;
         return;
@@ -638,23 +718,33 @@ export default function DesignEditor({
         copyPicked();
         return;
       }
-      if (e.key === 'Escape') {
-        setPickedId(null);
+      if (mod && key === 'g') {
+        e.preventDefault();
+        if (e.shiftKey) ungroupPicked();
+        else groupPicked();
         return;
       }
-      if (now.locked) return;
+      if (e.key === 'Escape') {
+        setPickedIds(NONE);
+        return;
+      }
+      // A locked thing stays as it is: the keys act on the rest.
+      const free = now.filter((l) => !l.locked);
+      if (!free.length) return;
       // Enter types over the words that are picked: from the page itself, never from a button it would press.
-      if (e.key === 'Enter' && !mod && now.kind === 'text') {
+      if (e.key === 'Enter' && !mod && now.length === 1 && now[0]!.kind === 'text') {
         const on = e.target as Node | null;
         if (on === document.body || (on && holder.current?.contains(on))) {
           e.preventDefault();
-          setEditingId(now.id);
+          setEditingId(now[0]!.id);
         }
         return;
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
-        removePicked();
+        const gone = free.map((l) => l.id);
+        change((d) => withoutLayers(d, gone));
+        setPickedIds((was) => was.filter((id) => !gone.includes(id)));
         return;
       }
       const by = e.shiftKey ? 10 : 1;
@@ -667,26 +757,33 @@ export default function DesignEditor({
       const d = move[e.key];
       if (d) {
         e.preventDefault();
-        change((was) => {
-          const l = thingIn(was, now.id);
-          return l
-            ? withLayerChanged(was, l.id, { x: tidy(l.x + d[0]), y: tidy(l.y + d[1]) })
-            : was;
-        }, `${now.id}:nudge`);
+        const ids = free.map((l) => l.id);
+        change(
+          (was) =>
+            withLayersChanged(
+              was,
+              Object.fromEntries(
+                thingsIn(was, ids).map((l) => [l.id, { x: tidy(l.x + d[0]), y: tidy(l.y + d[1]) }]),
+              ),
+            ),
+          `${ids.join(',')}:nudge`,
+        );
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [
-    add,
+    addAll,
     attaching,
     change,
     copyPicked,
+    croppingId,
     downloading,
     emailing,
+    groupPicked,
+    liveIds,
     page,
-    pickedId,
-    removePicked,
+    ungroupPicked,
     versions,
   ]);
 
@@ -715,7 +812,7 @@ export default function DesignEditor({
     setEditingId(null);
     if (!typed.trim()) {
       change((d) => withoutLayer(d, id));
-      setPickedId(null);
+      setPickedIds(NONE);
     } else change((d) => withLayerChanged(d, id, { text: typed.slice(0, DESIGN_LIMITS.text) }));
   }, [change, editingId, typed]);
   const at = editing ? stage.current?.screenOf(editing.id) : null;
@@ -1097,6 +1194,7 @@ export default function DesignEditor({
           kit={kit}
           layers={first.layers}
           picked={picked}
+          pickedIds={pickedIds}
           actions={rail}
         />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -1144,6 +1242,7 @@ export default function DesignEditor({
         </div>
         <PropsPanel
           layer={picked}
+          several={pickedAll.length > 1 ? pickedAll.length : 0}
           background={first.background}
           backgroundFollows={!!first.backgroundFrom}
           brandColor={kit.color}
@@ -1184,9 +1283,17 @@ export default function DesignEditor({
         timeZone={kit.timeZone}
         flush={flush}
         onRestored={(back) => {
-          setPickedId(null);
+          setPickedIds(NONE);
           setPageId(back.doc.pages[0]!.id);
           take(back, 'replace');
+        }}
+      />
+      <CropDialog
+        layer={cropping}
+        onClose={() => setCroppingId(null)}
+        onCrop={(to) => {
+          if (croppingId) cropTo(croppingId, to);
+          setCroppingId(null);
         }}
       />
       <AttachDialog

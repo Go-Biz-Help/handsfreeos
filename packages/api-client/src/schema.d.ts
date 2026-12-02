@@ -4508,7 +4508,7 @@ export interface paths {
         put?: never;
         /**
          * Change a design’s drawing a step at a time, in place of dragging things about its page: add words, a shape, a picture or the logo; change, copy or remove a thing; add, copy, recolor, move or remove a page. Every step is done, or none is. What the design was is kept as an earlier version first.
-         * @description Risk level 1. Requires design.use. Emits design.design.changed.
+         * @description Risk level 1. Requires design.use. Emits design.design.changed, design.photo.used.
          */
         post: operations["command_design_design_change"];
         delete?: never;
@@ -4668,7 +4668,7 @@ export interface paths {
         put?: never;
         /**
          * Save a design’s drawing from the editor: its page, and the words, pictures and shapes on it. Carries the revision it was changed from, and is refused when someone saved a newer one since.
-         * @description Risk level 1. Requires design.use. Emits design.design.saved.
+         * @description Risk level 1. Requires design.use. Emits design.design.saved, design.photo.used.
          */
         post: operations["command_design_design_save"];
         delete?: never;
@@ -39627,19 +39627,40 @@ export interface operations {
                         /** @description A page’s color: for change_page and add_page. */
                         background?: string;
                         bold?: boolean;
-                        /** @description The color of words, of a shape, or of a line: "brand", "white", "black", or hex like #1c7ed6. */
+                        /** @description The color of words, of a shape, of a line, of an icon, or of a QR code’s squares: "brand", "white", "black", or hex like #1c7ed6. */
                         color?: string;
                         /**
-                         * @description add_words, add_shape, add_picture, add_logo: put a new thing on a page. change, copy, remove: one thing, by its thingId. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.
+                         * @description The part of a picture that shows, around its middle: square, tall (4:5), wide (16:9), story (9:16), or whole for all of it.
                          * @enum {string}
                          */
-                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "change" | "copy" | "remove" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page";
-                        /** @description A shape’s fill: a color, or "none" for an outline only. */
+                        crop?: "whole" | "square" | "tall" | "wide" | "story";
+                        /**
+                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_qr (a QR code for a link), add_photo (a free photo from design_search_photos): put a new thing on a page. change, copy, remove: one thing, by its thingId. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.
+                         * @enum {string}
+                         */
+                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_qr" | "add_photo" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page";
+                        /**
+                         * @description An effect on words: shadow, glow, outline, hollow (the letters’ outline alone) or highlight (a band of color behind them); none takes it off.
+                         * @enum {string}
+                         */
+                        effect?: "none" | "shadow" | "glow" | "outline" | "hollow" | "highlight";
+                        /** @description How much of the effect: 0 is barely there, 1 is a lot. Left out: about half. */
+                        effectAmount?: number;
+                        /** @description The effect’s color. Left out, one that suits the words’ own color. */
+                        effectColor?: string;
+                        /** @description A shape’s fill: a color, or "none" for an outline only. For a QR code, the color behind its squares, or "none". */
                         fill?: string;
                         /** @description "brand" for the brand kit’s font, or a font’s name. */
                         font?: string;
+                        /**
+                         * @description A picture cut to an oval as big as its box (a circle when it’s square), or box.
+                         * @enum {string}
+                         */
+                        frame?: "box" | "oval";
                         /** @description Not for words: they’re as tall as they need. */
                         height?: number;
+                        /** @description For add_icon, or to swap an icon: what it shows, in a word or two, like phone, check, star, house, wrench, calendar or heart. */
+                        icon?: string;
                         italic?: boolean;
                         lineHeight?: number;
                         /**
@@ -39647,6 +39668,8 @@ export interface operations {
                          * @enum {string}
                          */
                         lineUp?: "left" | "center" | "right" | "top" | "middle" | "bottom";
+                        /** @description For add_qr, or a QR code’s new link: the web address a phone opens when its camera reads the code. */
+                        link?: string;
                         locked?: boolean;
                         /** @description 1 is solid, 0 can’t be seen. */
                         opacity?: number;
@@ -39660,6 +39683,16 @@ export interface operations {
                         outlineWidth?: number;
                         /** @description Which page, counted from 1. Left out, a new thing goes on page 1. */
                         page?: number;
+                        /** @description For add_photo: one photo from design_search_photos, exactly as it answered it. */
+                        photo?: {
+                            alt?: string;
+                            by: string;
+                            byLink: string;
+                            height: number;
+                            id: string;
+                            url: string;
+                            width: number;
+                        };
                         /**
                          * Format: uuid
                          * @description One of Your pictures, by its id from read_picture_list: for add_picture, or to swap a picture.
@@ -39687,6 +39720,8 @@ export interface operations {
                         text?: string;
                         /** @description The thing to change, copy or remove: its id from design_get_design. */
                         thingId?: string;
+                        /** @description For group and ungroup: the things, by their ids. */
+                        thingIds?: string[];
                         /**
                          * @description For move_page: one place earlier or later.
                          * @enum {string}
@@ -40071,9 +40106,20 @@ export interface operations {
                                 color: string;
                                 /** @enum {string} */
                                 colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                effect?: {
+                                    /** @default 0.5 */
+                                    amount?: number;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    /** @enum {string} */
+                                    kind: "shadow" | "glow" | "outline" | "hollow" | "highlight";
+                                };
                                 font: string;
                                 /** @enum {string} */
                                 fontFrom?: "brand";
+                                group?: string;
                                 id: string;
                                 /** @default false */
                                 italic?: boolean;
@@ -40099,6 +40145,15 @@ export interface operations {
                                 x: number;
                                 y: number;
                             } | {
+                                crop?: {
+                                    height: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                };
+                                /** @enum {string} */
+                                frame?: "box" | "oval";
+                                group?: string;
                                 height: number;
                                 id: string;
                                 /** @enum {string} */
@@ -40119,6 +40174,15 @@ export interface operations {
                                     height: number;
                                     path: string;
                                     width: number;
+                                } | {
+                                    by: string;
+                                    byLink: string;
+                                    /** @enum {string} */
+                                    from: "stock";
+                                    height: number;
+                                    id: string;
+                                    url: string;
+                                    width: number;
                                 };
                                 /** @enum {string} */
                                 pictureFrom?: "brand";
@@ -40133,6 +40197,7 @@ export interface operations {
                                 fill: string | null;
                                 /** @enum {string} */
                                 fillFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                group?: string;
                                 height: number;
                                 id: string;
                                 /** @enum {string} */
@@ -40153,6 +40218,48 @@ export interface operations {
                                 strokeFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                 /** @default 0 */
                                 strokeWidth?: number;
+                                width: number;
+                                x: number;
+                                y: number;
+                            } | {
+                                /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                color: string;
+                                /** @enum {string} */
+                                colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                group?: string;
+                                height: number;
+                                icon: string;
+                                id: string;
+                                /** @enum {string} */
+                                kind: "icon";
+                                /** @default false */
+                                locked?: boolean;
+                                /** @default 1 */
+                                opacity?: number;
+                                /** @default 0 */
+                                rotation?: number;
+                                width: number;
+                                x: number;
+                                y: number;
+                            } | {
+                                /** @default #ffffff */
+                                background?: string | null;
+                                /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                color: string;
+                                /** @enum {string} */
+                                colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                group?: string;
+                                height: number;
+                                id: string;
+                                /** @enum {string} */
+                                kind: "qr";
+                                link: string;
+                                /** @default false */
+                                locked?: boolean;
+                                /** @default 1 */
+                                opacity?: number;
+                                /** @default 0 */
+                                rotation?: number;
                                 width: number;
                                 x: number;
                                 y: number;
@@ -40336,9 +40443,20 @@ export interface operations {
                                     color: string;
                                     /** @enum {string} */
                                     colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    effect?: {
+                                        /** @default 0.5 */
+                                        amount: number;
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color: string;
+                                        /** @enum {string} */
+                                        colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                        /** @enum {string} */
+                                        kind: "shadow" | "glow" | "outline" | "hollow" | "highlight";
+                                    };
                                     font: string;
                                     /** @enum {string} */
                                     fontFrom?: "brand";
+                                    group?: string;
                                     id: string;
                                     /** @default false */
                                     italic: boolean;
@@ -40364,6 +40482,15 @@ export interface operations {
                                     x: number;
                                     y: number;
                                 } | {
+                                    crop?: {
+                                        height: number;
+                                        width: number;
+                                        x: number;
+                                        y: number;
+                                    };
+                                    /** @enum {string} */
+                                    frame?: "box" | "oval";
+                                    group?: string;
                                     height: number;
                                     id: string;
                                     /** @enum {string} */
@@ -40384,6 +40511,15 @@ export interface operations {
                                         height: number;
                                         path: string;
                                         width: number;
+                                    } | {
+                                        by: string;
+                                        byLink: string;
+                                        /** @enum {string} */
+                                        from: "stock";
+                                        height: number;
+                                        id: string;
+                                        url: string;
+                                        width: number;
                                     };
                                     /** @enum {string} */
                                     pictureFrom?: "brand";
@@ -40398,6 +40534,7 @@ export interface operations {
                                     fill: string | null;
                                     /** @enum {string} */
                                     fillFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    group?: string;
                                     height: number;
                                     id: string;
                                     /** @enum {string} */
@@ -40418,6 +40555,48 @@ export interface operations {
                                     strokeFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                     /** @default 0 */
                                     strokeWidth: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    group?: string;
+                                    height: number;
+                                    icon: string;
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "icon";
+                                    /** @default false */
+                                    locked: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    /** @default #ffffff */
+                                    background: string | null;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    group?: string;
+                                    height: number;
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "qr";
+                                    link: string;
+                                    /** @default false */
+                                    locked: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
                                     width: number;
                                     x: number;
                                     y: number;
@@ -87854,9 +88033,20 @@ export interface operations {
                                     color: string;
                                     /** @enum {string} */
                                     colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    effect?: {
+                                        /** @default 0.5 */
+                                        amount: number;
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color: string;
+                                        /** @enum {string} */
+                                        colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                        /** @enum {string} */
+                                        kind: "shadow" | "glow" | "outline" | "hollow" | "highlight";
+                                    };
                                     font: string;
                                     /** @enum {string} */
                                     fontFrom?: "brand";
+                                    group?: string;
                                     id: string;
                                     /** @default false */
                                     italic: boolean;
@@ -87882,6 +88072,15 @@ export interface operations {
                                     x: number;
                                     y: number;
                                 } | {
+                                    crop?: {
+                                        height: number;
+                                        width: number;
+                                        x: number;
+                                        y: number;
+                                    };
+                                    /** @enum {string} */
+                                    frame?: "box" | "oval";
+                                    group?: string;
                                     height: number;
                                     id: string;
                                     /** @enum {string} */
@@ -87902,6 +88101,15 @@ export interface operations {
                                         height: number;
                                         path: string;
                                         width: number;
+                                    } | {
+                                        by: string;
+                                        byLink: string;
+                                        /** @enum {string} */
+                                        from: "stock";
+                                        height: number;
+                                        id: string;
+                                        url: string;
+                                        width: number;
                                     };
                                     /** @enum {string} */
                                     pictureFrom?: "brand";
@@ -87916,6 +88124,7 @@ export interface operations {
                                     fill: string | null;
                                     /** @enum {string} */
                                     fillFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    group?: string;
                                     height: number;
                                     id: string;
                                     /** @enum {string} */
@@ -87936,6 +88145,48 @@ export interface operations {
                                     strokeFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                     /** @default 0 */
                                     strokeWidth: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    group?: string;
+                                    height: number;
+                                    icon: string;
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "icon";
+                                    /** @default false */
+                                    locked: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    /** @default #ffffff */
+                                    background: string | null;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    group?: string;
+                                    height: number;
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "qr";
+                                    link: string;
+                                    /** @default false */
+                                    locked: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
                                     width: number;
                                     x: number;
                                     y: number;
@@ -88153,9 +88404,20 @@ export interface operations {
                                         color: string;
                                         /** @enum {string} */
                                         colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                        effect?: {
+                                            /** @default 0.5 */
+                                            amount: number;
+                                            /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                            color: string;
+                                            /** @enum {string} */
+                                            colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                            /** @enum {string} */
+                                            kind: "shadow" | "glow" | "outline" | "hollow" | "highlight";
+                                        };
                                         font: string;
                                         /** @enum {string} */
                                         fontFrom?: "brand";
+                                        group?: string;
                                         id: string;
                                         /** @default false */
                                         italic: boolean;
@@ -88181,6 +88443,15 @@ export interface operations {
                                         x: number;
                                         y: number;
                                     } | {
+                                        crop?: {
+                                            height: number;
+                                            width: number;
+                                            x: number;
+                                            y: number;
+                                        };
+                                        /** @enum {string} */
+                                        frame?: "box" | "oval";
+                                        group?: string;
                                         height: number;
                                         id: string;
                                         /** @enum {string} */
@@ -88201,6 +88472,15 @@ export interface operations {
                                             height: number;
                                             path: string;
                                             width: number;
+                                        } | {
+                                            by: string;
+                                            byLink: string;
+                                            /** @enum {string} */
+                                            from: "stock";
+                                            height: number;
+                                            id: string;
+                                            url: string;
+                                            width: number;
                                         };
                                         /** @enum {string} */
                                         pictureFrom?: "brand";
@@ -88215,6 +88495,7 @@ export interface operations {
                                         fill: string | null;
                                         /** @enum {string} */
                                         fillFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                        group?: string;
                                         height: number;
                                         id: string;
                                         /** @enum {string} */
@@ -88235,6 +88516,48 @@ export interface operations {
                                         strokeFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                         /** @default 0 */
                                         strokeWidth: number;
+                                        width: number;
+                                        x: number;
+                                        y: number;
+                                    } | {
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color: string;
+                                        /** @enum {string} */
+                                        colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                        group?: string;
+                                        height: number;
+                                        icon: string;
+                                        id: string;
+                                        /** @enum {string} */
+                                        kind: "icon";
+                                        /** @default false */
+                                        locked: boolean;
+                                        /** @default 1 */
+                                        opacity: number;
+                                        /** @default 0 */
+                                        rotation: number;
+                                        width: number;
+                                        x: number;
+                                        y: number;
+                                    } | {
+                                        /** @default #ffffff */
+                                        background: string | null;
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color: string;
+                                        /** @enum {string} */
+                                        colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                        group?: string;
+                                        height: number;
+                                        id: string;
+                                        /** @enum {string} */
+                                        kind: "qr";
+                                        link: string;
+                                        /** @default false */
+                                        locked: boolean;
+                                        /** @default 1 */
+                                        opacity: number;
+                                        /** @default 0 */
+                                        rotation: number;
                                         width: number;
                                         x: number;
                                         y: number;
@@ -88307,9 +88630,20 @@ export interface operations {
                                     color: string;
                                     /** @enum {string} */
                                     colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    effect?: {
+                                        /** @default 0.5 */
+                                        amount: number;
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color: string;
+                                        /** @enum {string} */
+                                        colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                        /** @enum {string} */
+                                        kind: "shadow" | "glow" | "outline" | "hollow" | "highlight";
+                                    };
                                     font: string;
                                     /** @enum {string} */
                                     fontFrom?: "brand";
+                                    group?: string;
                                     id: string;
                                     /** @default false */
                                     italic: boolean;
@@ -88335,6 +88669,15 @@ export interface operations {
                                     x: number;
                                     y: number;
                                 } | {
+                                    crop?: {
+                                        height: number;
+                                        width: number;
+                                        x: number;
+                                        y: number;
+                                    };
+                                    /** @enum {string} */
+                                    frame?: "box" | "oval";
+                                    group?: string;
                                     height: number;
                                     id: string;
                                     /** @enum {string} */
@@ -88355,6 +88698,15 @@ export interface operations {
                                         height: number;
                                         path: string;
                                         width: number;
+                                    } | {
+                                        by: string;
+                                        byLink: string;
+                                        /** @enum {string} */
+                                        from: "stock";
+                                        height: number;
+                                        id: string;
+                                        url: string;
+                                        width: number;
                                     };
                                     /** @enum {string} */
                                     pictureFrom?: "brand";
@@ -88369,6 +88721,7 @@ export interface operations {
                                     fill: string | null;
                                     /** @enum {string} */
                                     fillFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    group?: string;
                                     height: number;
                                     id: string;
                                     /** @enum {string} */
@@ -88389,6 +88742,48 @@ export interface operations {
                                     strokeFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                     /** @default 0 */
                                     strokeWidth: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    group?: string;
+                                    height: number;
+                                    icon: string;
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "icon";
+                                    /** @default false */
+                                    locked: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    /** @default #ffffff */
+                                    background: string | null;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    group?: string;
+                                    height: number;
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "qr";
+                                    link: string;
+                                    /** @default false */
+                                    locked: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
                                     width: number;
                                     x: number;
                                     y: number;

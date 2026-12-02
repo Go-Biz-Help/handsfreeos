@@ -1,8 +1,8 @@
 /**
  * Changing a drawing a step at a time (docs/designstudio.md, "The Assistant changes a design"): what the Assistant
  * does in place of dragging things about the page. A change is a short list of steps, done in order, all or none:
- * add words, a shape, a picture or the logo; change, copy or remove a thing; add, copy, recolor, move or remove a
- * page. And a design read as a list of what's on each page, each thing with its id, so a step can name one.
+ * add words, a shape, a picture, the logo, an icon, a QR code or a free photo; change, copy or remove a thing; group
+ * things or take a group apart; add, copy, recolor, move or remove a page. And a design read as a list of what's on each page, each thing with its id, so a step can name one.
  *
  * Pure: it answers a new drawing and what each step did, in words for the card that waits for the person's OK. A
  * step that can't be done refuses the whole change, saying which step and why. Read only by the server: a guess at
@@ -20,23 +20,35 @@ import {
   type DesignDoc,
   type DesignLayer,
   type DesignPicture,
+  type TextEffect,
 } from './doc';
 import { isFontName } from '../../look/fonts';
+import { designIcon, designIconName, findDesignIcons } from './icons';
 import { alignOnPage, turnedBox, type PageSize } from './layout';
 import type { DesignStep } from './schemas';
 import { wordsLines } from './starters/sketch';
 import {
+  canGroup,
   copyOfLayer,
   copyOfPage,
+  cropInShape,
+  cropped,
+  cropShapeRatio,
+  newEffect,
+  newIcon,
   newImage,
   newPage,
+  newQr,
   newShape,
   newText,
   pageIndexOf,
+  qrLinkOf,
   withBackground,
+  withGroup,
   withLayer,
   withLayerChanged,
   withLayerMoved,
+  withoutGroup,
   withoutLayer,
   withoutPage,
   withPage,
@@ -113,6 +125,21 @@ function fontOf(
   return { font: known, ...(kit.font && known === brandFontOf(kit) ? { from: 'brand' } : {}) };
 }
 
+/** An icon as a step says it: its own key, or the first the set finds for the word. */
+function iconOf(said: string, refuse: (why: string) => never): string {
+  const t = said.trim().toLowerCase();
+  const found = designIcon(t)?.key ?? findDesignIcons(t)[0]?.key;
+  return (
+    found ??
+    refuse(
+      W.noIcon(
+        said.trim(),
+        ['phone', 'check', 'star', 'house', 'calendar', 'heart'].map(designIconName),
+      ),
+    )
+  );
+}
+
 /** About how tall a box of words comes out, in the page's units. */
 export function wordsTall(l: Extract<DesignLayer, { kind: 'text' }>): number {
   const lines = wordsLines(l.text || ' ', l.width, {
@@ -155,7 +182,11 @@ function patchFor(
         ? W.notForWords(what)
         : l.kind === 'shape'
           ? W.notForShape(what)
-          : W.notForPicture(what),
+          : l.kind === 'icon'
+            ? W.notForIcon(what)
+            : l.kind === 'qr'
+              ? W.notForQr(what)
+              : W.notForPicture(what),
     );
 
   if (s.text !== undefined) {
@@ -188,7 +219,7 @@ function patchFor(
   if (s.color !== undefined) {
     if (l.kind === 'image') not('color');
     const c = colorOf(s.color, ctx.kit, refuse);
-    if (l.kind === 'text') {
+    if (l.kind === 'text' || l.kind === 'icon' || l.kind === 'qr') {
       patch.color = c.color;
       patch.colorFrom = c.from;
     } else if (l.kind === 'shape' && l.shape === 'line') {
@@ -201,10 +232,13 @@ function patchFor(
     parts.push(W.parts.color);
   }
   if (s.fill !== undefined) {
-    if (l.kind !== 'shape') not('fill');
+    if (l.kind !== 'shape' && l.kind !== 'qr') not('fill');
     const c = isNone(s.fill) ? null : colorOf(s.fill, ctx.kit, refuse);
-    patch.fill = c?.color ?? null;
-    patch.fillFrom = c?.from;
+    if (l.kind === 'qr') patch.background = c?.color ?? null;
+    else {
+      patch.fill = c?.color ?? null;
+      patch.fillFrom = c?.from;
+    }
     parts.push(W.parts.fill);
   }
   if (s.outline !== undefined || s.outlineWidth !== undefined) {
@@ -225,7 +259,7 @@ function patchFor(
     parts.push(W.parts.outline);
   }
   if (s.radius !== undefined) {
-    if (l.kind === 'text') not('corners');
+    if (l.kind !== 'shape' && l.kind !== 'image') not('corners');
     patch.radius = tidy(s.radius);
     parts.push(W.parts.corners);
   }
@@ -239,18 +273,78 @@ function patchFor(
       patch.height = tidy(Math.max(1, (l.width * picture.height) / picture.width));
     parts.push(W.parts.picture);
   }
+  if (s.icon !== undefined) {
+    if (l.kind !== 'icon') not('icon to swap');
+    patch.icon = iconOf(s.icon, refuse);
+    parts.push(W.parts.icon);
+  }
+  if (s.link !== undefined) {
+    if (l.kind !== 'qr') not('link');
+    patch.link = qrLinkOf(s.link) || refuse(W.linkNeeded);
+    parts.push(W.parts.link);
+  }
+  if (s.effect !== undefined || s.effectColor !== undefined || s.effectAmount !== undefined) {
+    if (l.kind !== 'text') not('effect');
+    const text = l as Extract<DesignLayer, { kind: 'text' }>;
+    if (s.effect === 'none') patch.effect = undefined;
+    else {
+      const kind = s.effect ?? text.effect?.kind ?? refuse(W.nothingToChange);
+      const words = (patch.color as string | undefined) ?? text.color;
+      const was = text.effect?.kind === kind ? text.effect : newEffect(kind, words);
+      const c = s.effectColor === undefined ? null : colorOf(s.effectColor, ctx.kit, refuse);
+      const { colorFrom: _was, ...plain } = was;
+      const effect: TextEffect = {
+        ...plain,
+        ...(c ? { color: c.color } : was.colorFrom ? { colorFrom: was.colorFrom } : {}),
+        ...(c?.from ? { colorFrom: c.from } : {}),
+        ...(s.effectAmount === undefined ? {} : { amount: s.effectAmount }),
+      };
+      patch.effect = effect;
+    }
+    parts.push(W.parts.effect);
+  }
+  if (s.frame !== undefined) {
+    if (l.kind !== 'image') not('frame');
+    patch.frame = s.frame === 'oval' ? 'oval' : undefined;
+    parts.push(W.parts.frame);
+  }
+  if (s.crop !== undefined) {
+    if (l.kind !== 'image') not('part to show');
+    const image = l as Extract<DesignLayer, { kind: 'image' }>;
+    const picture = (patch.picture as DesignPicture | undefined) ?? image.picture;
+    const ratio = s.crop === 'whole' ? null : cropShapeRatio(s.crop, picture);
+    // From the picture as it is after a swap: whole, in its own shape.
+    const from = patch.picture
+      ? { ...image, crop: undefined, height: (patch.height as number) ?? image.height }
+      : image;
+    Object.assign(patch, cropped(from, ratio === null ? null : cropInShape(picture, ratio)));
+    parts.push(W.parts.crop);
+  } else if (patch.picture && l.kind === 'image' && l.crop) {
+    // A new picture shows whole: the old one's crop was of the old one.
+    patch.crop = undefined;
+  }
   if (s.width !== undefined || s.height !== undefined) {
     if (l.kind === 'text') {
       if (s.height !== undefined && s.width === undefined)
         not('height to set: it’s as tall as its words need');
       patch.width = tidy(s.width!);
     } else if (l.kind === 'image') {
-      // A picture keeps its own shape: the side given decides, the width when both are.
+      // A picture keeps the shape of the part that shows: the side given decides, the width when both are.
       const picture = (patch.picture as DesignPicture | undefined) ?? l.picture;
-      const shape = picture.width / picture.height;
+      const shape =
+        patch.width !== undefined && patch.height !== undefined && s.crop !== undefined
+          ? (patch.width as number) / (patch.height as number)
+          : l.crop && !patch.picture
+            ? l.width / l.height
+            : picture.width / picture.height;
       const width = s.width ?? s.height! * shape;
       patch.width = tidy(Math.max(1, width));
       patch.height = tidy(Math.max(1, width / shape));
+    } else if (l.kind === 'icon' || l.kind === 'qr') {
+      // Square, whichever side is given.
+      const side = tidy(s.width ?? s.height!);
+      patch.width = side;
+      patch.height = side;
     } else {
       if (s.width !== undefined) patch.width = tidy(s.width);
       if (s.height !== undefined) {
@@ -323,13 +417,22 @@ export function applySteps(
       if ((doc.pages[index]?.layers.length ?? 0) >= DESIGN_LIMITS.layers)
         refuse(W.pageFull(DESIGN_LIMITS.layers));
     };
-    /** Puts a new thing on a page, with whatever else the step says about it, and lines it up when asked. */
-    const put = (layer: DesignLayer, index: number, no: number, line: string): void => {
+    /**
+     * Puts a new thing on a page, with whatever else the step says about it, and lines it up when asked. `used` are
+     * the parts of the step that made the thing, so they aren't read again as changes to it.
+     */
+    const putAs = (
+      layer: DesignLayer,
+      index: number,
+      no: number,
+      line: string,
+      used: Partial<DesignStep>,
+    ): void => {
       roomOn(index);
       doc = withLayer(doc, layer, doc.pages[index]!.id);
       const { patch } = patchFor(
         layer,
-        { ...s, text: undefined, pictureId: undefined },
+        { ...s, text: undefined, pictureId: undefined, ...used },
         ctx,
         refuse,
       );
@@ -340,6 +443,8 @@ export function applySteps(
       said.push(`${line}${W.onPage(no, many())}`);
       added.push({ step: n, thingId: layer.id, page: no });
     };
+    const put = (layer: DesignLayer, index: number, no: number, line: string): void =>
+      putAs(layer, index, no, line, {});
 
     switch (s.do) {
       case 'add_words': {
@@ -372,6 +477,53 @@ export function applySteps(
         const picture = ctx.pictures.get(s.pictureId!) ?? refuse(W.noPicture);
         const { index, no } = pageAtStep();
         put(newImage(ctx.page, picture), index, no, W.addPicture);
+        break;
+      }
+      case 'add_icon': {
+        if (!s.icon) refuse(W.iconNeeded);
+        const icon = iconOf(s.icon!, refuse);
+        const { index, no } = pageAtStep();
+        const c = colorOf(s.color ?? 'brand', ctx.kit, refuse);
+        const layer = newIcon(ctx.page, icon, c.color, doc.pages[index]!.layers.length, !!c.from);
+        putAs(layer, index, no, W.addIcon(designIconName(icon)), { icon: undefined, color: undefined });
+        break;
+      }
+      case 'add_qr': {
+        const link = qrLinkOf(s.link ?? '') || refuse(W.linkNeeded);
+        const { index, no } = pageAtStep();
+        const layer = newQr(ctx.page, link, doc.pages[index]!.layers.length);
+        putAs(layer, index, no, W.addQr(link), { link: undefined });
+        break;
+      }
+      case 'add_photo': {
+        const photo = s.photo ?? refuse(W.photoNeeded);
+        const { index, no } = pageAtStep();
+        const { alt: _alt, ...kept } = photo;
+        put(newImage(ctx.page, { from: 'stock', ...kept }), index, no, W.addPhoto(photo.by));
+        break;
+      }
+      case 'group': {
+        const ids = [...new Set(s.thingIds ?? [])];
+        if (ids.length < 2) refuse(W.thingsNeeded);
+        for (const id of ids) if (!thingOf(doc, id)) refuse(W.noThing(id));
+        if (!canGroup(doc, ids)) refuse(W.cantGroup);
+        const no = pageIndexOf(doc, ids[0]!) + 1;
+        doc = withGroup(doc, ids);
+        said.push(`${W.group(ids.length)}${W.onPage(no, many())}`);
+        break;
+      }
+      case 'ungroup': {
+        const ids = [...new Set([...(s.thingIds ?? []), ...(s.thingId ? [s.thingId] : [])])];
+        if (!ids.length) refuse(W.thingsNeeded);
+        for (const id of ids) if (!thingOf(doc, id)) refuse(W.noThing(id));
+        const next = withoutGroup(doc, ids);
+        if (next === doc) refuse(W.notGrouped);
+        const freed = doc.pages
+          .flatMap((p) => p.layers)
+          .filter((l) => l.group && !thingOf(next, l.id)!.group).length;
+        const no = pageIndexOf(doc, ids[0]!) + 1;
+        doc = next;
+        said.push(`${W.ungroup(freed)}${W.onPage(no, many())}`);
         break;
       }
       case 'add_logo': {
@@ -486,7 +638,7 @@ export function applySteps(
 /** A thing as the Assistant reads it: what it is, its id, where it sits and how big it is, in the page's units. */
 export interface OutlineThing {
   readonly id: string;
-  readonly is: 'words' | 'picture' | 'logo' | 'box' | 'circle' | 'line';
+  readonly is: 'words' | 'picture' | 'logo' | 'photo' | 'icon' | 'qr' | 'box' | 'circle' | 'line';
   readonly words?: string;
   readonly x: number;
   readonly y: number;
@@ -504,6 +656,20 @@ export interface OutlineThing {
   readonly turned?: number;
   readonly opacity?: number;
   readonly locked?: true;
+  /** The effect on words: shadow, glow, outline, hollow or highlight. */
+  readonly effect?: string;
+  /** Which icon, by what it shows. */
+  readonly icon?: string;
+  /** The link a QR code opens. */
+  readonly link?: string;
+  /** Who took a free photo. */
+  readonly by?: string;
+  /** Set on a picture cut to an oval. */
+  readonly frame?: 'oval';
+  /** Set on a picture that shows only part of itself. */
+  readonly cropped?: true;
+  /** Things with the same one are grouped: the editor picks and moves them as one. */
+  readonly group?: string;
 }
 
 export interface OutlinePage {
@@ -528,6 +694,7 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
         ...(l.rotation ? { turned: whole(l.rotation) } : {}),
         ...(l.opacity < 1 ? { opacity: l.opacity } : {}),
         ...(l.locked ? { locked: true as const } : {}),
+        ...(l.group ? { group: l.group } : {}),
       };
       const at = { id: l.id, x: whole(l.x), y: whole(l.y), width: whole(l.width) };
       if (l.kind === 'text')
@@ -541,15 +708,39 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
           ...(l.weight >= 600 ? { bold: true } : {}),
           align: l.align,
           color: l.color,
+          ...(l.effect ? { effect: l.effect.kind } : {}),
           ...(l.colorFrom || l.fontFrom ? { followsBrand: true as const } : {}),
           ...rest,
         };
       if (l.kind === 'image')
         return {
           ...at,
-          is: l.picture.from === 'logo' ? 'logo' : 'picture',
+          is: l.picture.from === 'logo' ? 'logo' : l.picture.from === 'stock' ? 'photo' : 'picture',
           height: whole(l.height),
+          ...(l.picture.from === 'stock' ? { by: l.picture.by } : {}),
+          ...(l.frame === 'oval' ? { frame: 'oval' as const } : {}),
+          ...(l.crop ? { cropped: true as const } : {}),
           ...(l.pictureFrom ? { followsBrand: true as const } : {}),
+          ...rest,
+        };
+      if (l.kind === 'icon')
+        return {
+          ...at,
+          is: 'icon',
+          icon: designIconName(l.icon),
+          height: whole(l.height),
+          color: l.color,
+          ...(l.colorFrom ? { followsBrand: true as const } : {}),
+          ...rest,
+        };
+      if (l.kind === 'qr')
+        return {
+          ...at,
+          is: 'qr',
+          link: l.link,
+          height: whole(l.height),
+          color: l.color,
+          ...(l.colorFrom ? { followsBrand: true as const } : {}),
           ...rest,
         };
       return {

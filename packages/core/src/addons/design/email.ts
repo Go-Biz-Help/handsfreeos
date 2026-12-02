@@ -12,7 +12,8 @@
  * - **a picture** for a picture from Your pictures, as it is;
  * - **a band of colour** behind the rows on a wide filled box, or on the page's own colour;
  * - **a picture of that part of the page** for anything else: words laid over a photo, a turned thing, the logo, a
- *   circle. Its words are what a screen reader says for it.
+ *   circle, an icon, a QR code, a free photo, a cropped picture, words with an effect. Its words are what a screen
+ *   reader says for it.
  *
  * Gaps between rows become spaces. What comes out holds no picture of the page itself yet: each such part is a slice
  * (a box on the page), drawn and kept in Your pictures by the editor, then put in its place (`fillEmailSlices`).
@@ -242,7 +243,8 @@ export function emailFromDesign(input: {
     const place = placeOf(box, area);
     if (group.length === 1) {
       const l = group[0]!.layer;
-      if (l.kind === 'text' && !turned(l) && l.text.length <= EMAIL_BLOCK_WORDS_MAX) {
+      // Words with an effect are kept as a picture: an email's own words can't have one.
+      if (l.kind === 'text' && !turned(l) && !l.effect && l.text.length <= EMAIL_BLOCK_WORDS_MAX) {
         // Words as wide as most of their space keep their own lining up; a narrow box goes by where it sits.
         const align = group[0]!.box.width >= area.width * 0.6 ? l.align : place;
         return {
@@ -263,7 +265,10 @@ export function emailFromDesign(input: {
         l.picture.path.startsWith(`${workspaceId}/`) &&
         !turned(l) &&
         solid(l) &&
-        l.radius <= 1
+        l.radius <= 1 &&
+        // A cropped picture, or one cut to an oval, is a picture of what the page shows.
+        !l.crop &&
+        l.frame !== 'oval'
       )
         return {
           id: nextId(),
@@ -288,6 +293,7 @@ export function emailFromDesign(input: {
         !turned(box0) &&
         text.kind === 'text' &&
         !turned(text) &&
+        !text.effect &&
         buttonWords(text.text) &&
         inside(b!.box, a!.box)
       ) {

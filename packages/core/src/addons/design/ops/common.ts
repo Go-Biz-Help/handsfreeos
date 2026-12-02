@@ -119,7 +119,8 @@ export function checkDoc(ctx: Ctx, doc: DesignDoc): void {
     throw HfosError.rule('design_too_big', 413, DESIGN_REFUSALS.tooBig);
   const mine = `${ctx.scope.workspaceId!}/`;
   for (const p of picturesIn(doc))
-    if (!p.path.startsWith(mine))
+    // A free stock photo is no business's own: it's kept as its address at the photo library, and nowhere else.
+    if (p.from !== 'stock' && !p.path.startsWith(mine))
       throw HfosError.rule(
         'design_picture_not_yours',
         400,

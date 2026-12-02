@@ -2,16 +2,37 @@
 /**
  * The editor's left side (docs/designstudio.md, "The editor"): a rail of what can go on the page, and the panel each
  * opens. Words (a heading, a subheading, body words, and the business's own details), Pictures (Your pictures, with
- * uploading for people who may), Shapes, Brand kit (the logo, color and font), and Layers (what's on the page, the
- * front first).
+ * uploading for people who may, and Free photos where they're on), Shapes, Icons, QR code, Brand kit (the logo, color
+ * and font), and Layers (what's on the page, the front first).
  */
 import {
   layerName,
+  QR_LINK_MOST,
   startingFont,
   type DesignLayer,
   type DesignPicture,
 } from '@hfos/core/addons/design/doc';
 import {
+  DESIGN_ICON_GROUP_NAMES,
+  DESIGN_ICON_GROUPS,
+  findDesignIcons,
+  ICON_GRID,
+  ICON_LINE,
+  type DesignIconGroup,
+} from '@hfos/core/addons/design/icons';
+import {
+  STOCK_LIBRARY,
+  STOCK_LIBRARY_HREF,
+  STOCK_SHAPE_NAMES,
+  STOCK_SHAPES,
+  stockPhotoByHref,
+  stockPhotoSrc,
+  type DesignPhotosSearchOutput,
+  type StockPhotoFound,
+  type StockShape,
+} from '@hfos/core/addons/design/photos';
+import {
+  qrLinkOf,
   SHAPE_STARTERS,
   TEXT_STARTERS,
   type ShapeStarter,
@@ -21,23 +42,28 @@ import { DESIGN_REFUSALS, DESIGN_WORDS } from '@hfos/core/addons/design/words';
 import { PICTURE_UPLOAD_AT_ONCE, type PictureRow } from '@hfos/core';
 import {
   Circle,
+  Group,
   Image as ImageIcon,
   Layers,
   Lock,
   Minus,
   Palette,
+  QrCode,
   Shapes,
   Square,
   SquareRoundCorner,
+  Star,
   Type,
   Upload,
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { errorMessage } from '@/lib/api/client';
+import { ApiError, errorMessage } from '@/lib/api/client';
+import { workerPost } from '@/lib/api/worker';
+import { useFocusOnOpen } from '@/lib/focus-on-open';
 import { logoSrc, pictureSrc } from '@/lib/look';
 import { PICTURE_ACCEPT, pictureActions } from '@/lib/picture-actions';
 import { cn } from '@/lib/utils';
@@ -45,13 +71,15 @@ import type { DesignKit } from '../types';
 
 const W = DESIGN_WORDS.editor;
 
-export const RAIL = ['words', 'pictures', 'shapes', 'kit', 'layers'] as const;
+export const RAIL = ['words', 'pictures', 'shapes', 'icons', 'qr', 'kit', 'layers'] as const;
 export type RailKey = (typeof RAIL)[number];
 
 const RAIL_ICONS: Readonly<Record<RailKey, LucideIcon>> = {
   words: Type,
   pictures: ImageIcon,
   shapes: Shapes,
+  icons: Star,
+  qr: QrCode,
   kit: Palette,
   layers: Layers,
 };
@@ -76,6 +104,8 @@ export interface RailActions {
   addText(kind: TextStarter, text: string): void;
   addShape(kind: ShapeStarter): void;
   addPicture(picture: DesignPicture): void;
+  addIcon(icon: string): void;
+  addQr(link: string): void;
   useBrandColor(): void;
   useBrandFont(): void;
   pick(id: string): void;
@@ -88,6 +118,7 @@ export function Rail({
   kit,
   layers,
   picked,
+  pickedIds,
   actions,
 }: {
   workspaceId: string;
@@ -96,13 +127,16 @@ export function Rail({
   kit: DesignKit;
   /** Bottom to top, as the drawing keeps them. */
   layers: readonly DesignLayer[];
+  /** The one thing picked; null with nothing picked, or several. */
   picked: DesignLayer | null;
+  /** Everything picked. */
+  pickedIds: readonly string[];
   actions: RailActions;
 }) {
   return (
     <div className="flex flex-none border-r border-border bg-card">
       <nav
-        className="flex w-[72px] flex-none flex-col gap-1 border-r border-border p-2"
+        className="flex w-[72px] flex-none flex-col gap-1 overflow-y-auto border-r border-border p-2"
         aria-label="Add to the page"
       >
         {RAIL.map((key) => {
@@ -150,11 +184,13 @@ export function Rail({
             <PicturesPanel workspaceId={workspaceId} kit={kit} actions={actions} />
           ) : null}
           {open === 'shapes' ? <ShapesPanel actions={actions} /> : null}
+          {open === 'icons' ? <IconsPanel kit={kit} actions={actions} /> : null}
+          {open === 'qr' ? <QrPanel kit={kit} actions={actions} /> : null}
           {open === 'kit' ? (
             <KitPanel workspaceId={workspaceId} kit={kit} picked={picked} actions={actions} />
           ) : null}
           {open === 'layers' ? (
-            <LayersPanel layers={layers} picked={picked} actions={actions} />
+            <LayersPanel layers={layers} pickedIds={pickedIds} actions={actions} />
           ) : null}
         </section>
       ) : null}
@@ -290,9 +326,50 @@ function PicturesPanel({
     }
   };
 
+  // Free photos are offered only where they're set up: asked once, with nothing to look for.
+  const [tab, setTab] = useState<'yours' | 'free'>('yours');
+  const [freeOn, setFreeOn] = useState(false);
+  useEffect(() => {
+    let on = true;
+    searchPhotos(workspaceId, '', 'any', 1).then(
+      (out) => on && setFreeOn(out.on),
+      () => undefined,
+    );
+    return () => {
+      on = false;
+    };
+  }, [workspaceId]);
+
   const shown = (list ?? []).filter((p) => p.status !== 'failed');
+  const tabs = freeOn ? (
+    <div className="grid grid-cols-2 gap-1 rounded-control bg-card-2 p-1" role="group">
+      {(['yours', 'free'] as const).map((t) => (
+        <button
+          key={t}
+          type="button"
+          aria-pressed={tab === t}
+          onClick={() => setTab(t)}
+          className={cn(
+            'h-7 rounded-[6px] text-[12.5px] font-medium focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+            tab === t ? 'bg-card text-text shadow-1' : 'text-text-2 hover:text-text',
+          )}
+          data-testid={`design-pictures-${t}`}
+        >
+          {W.pictures[t]}
+        </button>
+      ))}
+    </div>
+  ) : null;
+  if (freeOn && tab === 'free')
+    return (
+      <div className="flex flex-col gap-2.5">
+        {tabs}
+        <FreePhotos workspaceId={workspaceId} actions={actions} />
+      </div>
+    );
   return (
     <div className="flex flex-col gap-2.5">
+      {tabs}
       {kit.canChangeKit ? (
         <>
           <input
@@ -472,13 +549,21 @@ function KitPanel({
   );
 }
 
+const LAYER_ICONS: Readonly<Record<DesignLayer['kind'], LucideIcon>> = {
+  text: Type,
+  image: ImageIcon,
+  shape: Shapes,
+  icon: Star,
+  qr: QrCode,
+};
+
 function LayersPanel({
   layers,
-  picked,
+  pickedIds,
   actions,
 }: {
   layers: readonly DesignLayer[];
-  picked: DesignLayer | null;
+  pickedIds: readonly string[];
   actions: RailActions;
 }) {
   const front = [...layers].reverse();
@@ -487,16 +572,17 @@ function LayersPanel({
       <Hint>{front.length ? W.layers.hint : W.layers.empty}</Hint>
       <ul className="flex flex-col gap-1" data-testid="design-layers">
         {front.map((l) => {
-          const Icon = l.kind === 'text' ? Type : l.kind === 'image' ? ImageIcon : Shapes;
+          const Icon = LAYER_ICONS[l.kind];
+          const on = pickedIds.includes(l.id);
           return (
             <li key={l.id}>
               <button
                 type="button"
-                aria-pressed={picked?.id === l.id}
+                aria-pressed={on}
                 onClick={() => actions.pick(l.id)}
                 className={cn(
                   'flex w-full items-center gap-2 rounded-control border px-2.5 py-2 text-left text-[13px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-                  picked?.id === l.id
+                  on
                     ? 'border-accent-soft bg-accent-soft text-accent-text'
                     : 'border-transparent text-text hover:bg-card-2',
                 )}
@@ -504,6 +590,12 @@ function LayersPanel({
               >
                 <Icon className="h-3.5 w-3.5 flex-none text-text-3" aria-hidden />
                 <span className="min-w-0 flex-1 truncate">{layerName(l)}</span>
+                {l.group ? (
+                  <Group
+                    className="h-3.5 w-3.5 flex-none text-text-3"
+                    aria-label={W.layers.grouped}
+                  />
+                ) : null}
                 {l.locked ? (
                   <Lock
                     className="h-3.5 w-3.5 flex-none text-text-3"
@@ -516,5 +608,390 @@ function LayersPanel({
         })}
       </ul>
     </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ icons
+
+const boxClass =
+  'h-8 w-full min-w-0 rounded-control border border-border-strong bg-card px-2 text-[13px] text-text placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-ring';
+const chip = (on: boolean) =>
+  cn(
+    'h-7 rounded-full border px-2.5 text-[12px] font-medium focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+    on
+      ? 'border-accent-soft bg-accent-soft text-accent-text'
+      : 'border-border-strong bg-card text-text-2 hover:bg-card-2 hover:text-text',
+  );
+
+function IconsPanel({ kit, actions }: { kit: DesignKit; actions: RailActions }) {
+  const [typed, setTyped] = useState('');
+  const [group, setGroup] = useState<DesignIconGroup | null>(null);
+  const found = useMemo(() => findDesignIcons(typed, group), [typed, group]);
+  const box = useRef<HTMLInputElement>(null);
+  useFocusOnOpen(box);
+  return (
+    <div className="flex flex-col gap-2.5">
+      <Hint>{kit.color ? W.icons.hintBrand : W.icons.hint}</Hint>
+      <input
+        ref={box}
+        type="search"
+        aria-label={W.icons.search}
+        placeholder={W.icons.searchHint}
+        value={typed}
+        maxLength={40}
+        onChange={(e) => setTyped(e.target.value)}
+        className={boxClass}
+        data-testid="design-icon-search"
+      />
+      <div className="flex flex-wrap gap-1" role="group" aria-label={W.icons.group}>
+        <button
+          type="button"
+          aria-pressed={group === null}
+          onClick={() => setGroup(null)}
+          className={chip(group === null)}
+        >
+          {W.icons.all}
+        </button>
+        {DESIGN_ICON_GROUPS.map((g) => (
+          <button
+            key={g}
+            type="button"
+            aria-pressed={group === g}
+            onClick={() => setGroup(group === g ? null : g)}
+            className={chip(group === g)}
+            data-testid={`design-icon-group-${g}`}
+          >
+            {DESIGN_ICON_GROUP_NAMES[g]}
+          </button>
+        ))}
+      </div>
+      {found.length ? (
+        <div className="grid grid-cols-4 gap-1.5" data-testid="design-icons">
+          {found.map((icon) => (
+            <button
+              key={icon.key}
+              type="button"
+              title={icon.name}
+              aria-label={W.icons.add(icon.name)}
+              onClick={() => actions.addIcon(icon.key)}
+              className={cn(tile, 'flex aspect-square items-center justify-center text-text')}
+              data-testid={`design-add-icon-${icon.key}`}
+            >
+              <svg
+                viewBox={`0 0 ${ICON_GRID} ${ICON_GRID}`}
+                className="h-6 w-6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={ICON_LINE * 0.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <path d={icon.d} />
+              </svg>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Hint>{W.icons.none(typed.trim())}</Hint>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ a QR code
+
+/** A phone number as a link a phone dials: "(512) 555-0100" is "tel:+15125550100". */
+const telOf = (phone: string): string => {
+  const digits = phone.replace(/[^0-9+]/g, '');
+  return `tel:${digits.startsWith('+') ? digits : digits.length === 10 ? `+1${digits}` : digits}`;
+};
+
+function QrPanel({ kit, actions }: { kit: DesignKit; actions: RailActions }) {
+  const [typed, setTyped] = useState('');
+  const [wrong, setWrong] = useState<string | null>(null);
+  const box = useRef<HTMLInputElement>(null);
+  useFocusOnOpen(box);
+  const add = (from: string) => {
+    const link = qrLinkOf(from);
+    if (!link) {
+      setWrong(W.qr.needed);
+      box.current?.focus();
+      return;
+    }
+    if (link.length > QR_LINK_MOST) {
+      setWrong(W.qr.tooLong(QR_LINK_MOST));
+      return;
+    }
+    setWrong(null);
+    actions.addQr(link);
+  };
+  const yours = [
+    kit.business.website
+      ? { key: 'website', label: W.qr.website, link: kit.business.website }
+      : null,
+    kit.business.phone
+      ? {
+          key: 'phone',
+          label: W.qr.phone,
+          link: telOf(kit.business.phone),
+          shows: kit.business.phone,
+        }
+      : null,
+  ].filter((y) => y !== null);
+  return (
+    <div className="flex flex-col gap-2.5">
+      <Hint>{W.qr.hint}</Hint>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add(typed);
+        }}
+      >
+        <label htmlFor="design-qr-link" className="text-[12.5px] font-medium text-text">
+          {W.qr.link}
+        </label>
+        <input
+          ref={box}
+          id="design-qr-link"
+          // Plain text: a bare address ("yourbusiness.com/book") is fine here, and a url box would refuse it.
+          type="text"
+          inputMode="url"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder={W.qr.linkHint}
+          value={typed}
+          maxLength={QR_LINK_MOST}
+          aria-invalid={!!wrong}
+          aria-describedby={wrong ? 'design-qr-wrong' : undefined}
+          onChange={(e) => {
+            setTyped(e.target.value);
+            setWrong(null);
+          }}
+          className={boxClass}
+          data-testid="design-qr-link"
+        />
+        {wrong ? (
+          <p
+            id="design-qr-wrong"
+            className="text-[12.5px] leading-snug text-danger-text"
+            role="alert"
+          >
+            {wrong}
+          </p>
+        ) : null}
+        <Button type="submit" size="sm" data-testid="design-add-qr">
+          <QrCode className="h-3.5 w-3.5" aria-hidden />
+          {W.qr.add}
+        </Button>
+      </form>
+      {yours.length ? (
+        <>
+          <h3 className="mt-3 text-[12.5px] font-medium text-text">{W.qr.yours}</h3>
+          {yours.map((y) => (
+            <button
+              key={y.key}
+              type="button"
+              onClick={() => add(y.link)}
+              className={cn(tile, 'px-3 py-2')}
+              data-testid={`design-add-qr-${y.key}`}
+            >
+              <span className="block text-[11.5px] text-text-3">{y.label}</span>
+              <span className="block truncate text-[13px] text-text">{y.shows ?? y.link}</span>
+            </button>
+          ))}
+        </>
+      ) : null}
+      <Hint>{W.qr.paste}</Hint>
+      <Hint>{W.qr.test}</Hint>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ free photos
+
+const searchPhotos = (
+  workspaceId: string,
+  query: string,
+  shape: StockShape,
+  page: number,
+): Promise<DesignPhotosSearchOutput> =>
+  workerPost<DesignPhotosSearchOutput>('/v1/addons/design/actions/design.photos.search', {
+    workspaceId,
+    input: { query, shape, page },
+  });
+
+/**
+ * Free photos (docs/designstudio.md, "Free photos"): a search of the photo library, asked when Search is pressed
+ * (never with each letter: the library allows only so many searches an hour). Each photo says who took it, with the
+ * links the library's rules ask for, and is shown from the library's own address.
+ */
+function FreePhotos({ workspaceId, actions }: { workspaceId: string; actions: RailActions }) {
+  const [typed, setTyped] = useState('');
+  const [shape, setShape] = useState<StockShape>('any');
+  const [asked, setAsked] = useState<{ query: string; shape: StockShape; page: number } | null>(
+    null,
+  );
+  const [photos, setPhotos] = useState<readonly StockPhotoFound[]>([]);
+  const [more, setMore] = useState(false);
+  const [going, setGoing] = useState(false);
+  const [wrong, setWrong] = useState<string | null>(null);
+  /** Which search is the newest: an answer to an older one is dropped. */
+  const newest = useRef(0);
+  const box = useRef<HTMLInputElement>(null);
+  useFocusOnOpen(box);
+
+  const search = async (query: string, of: StockShape, page: number) => {
+    if (!query) {
+      box.current?.focus();
+      return;
+    }
+    const mine = ++newest.current;
+    setGoing(true);
+    setWrong(null);
+    try {
+      const out = await searchPhotos(workspaceId, query, of, page);
+      if (newest.current !== mine) return;
+      setPhotos((was) => {
+        if (page === 1) return out.photos;
+        const have = new Set(was.map((p) => p.id));
+        return [...was, ...out.photos.filter((p) => !have.has(p.id))];
+      });
+      setMore(out.more);
+      setAsked({ query, shape: of, page });
+    } catch (e) {
+      if (newest.current !== mine) return;
+      // The refusal says what to do: too many searches this hour, or to try again.
+      setWrong(e instanceof ApiError && e.status !== 0 ? errorMessage(e) : W.photos.failed);
+    } finally {
+      if (newest.current === mine) setGoing(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-2.5" data-testid="design-free-photos">
+      <form
+        className="flex gap-1.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!going) void search(typed.trim(), shape, 1);
+        }}
+      >
+        <input
+          ref={box}
+          type="search"
+          aria-label={W.photos.search}
+          placeholder={W.photos.searchHint}
+          value={typed}
+          maxLength={80}
+          onChange={(e) => setTyped(e.target.value)}
+          className={boxClass}
+          data-testid="design-photo-search"
+        />
+        <Button
+          type="submit"
+          size="sm"
+          loading={going && !asked}
+          disabled={going}
+          data-testid="design-photo-go"
+        >
+          {W.photos.go}
+        </Button>
+      </form>
+      <div className="flex flex-wrap gap-1" role="group" aria-label={W.photos.shape}>
+        {STOCK_SHAPES.map((s) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={shape === s}
+            disabled={going}
+            onClick={() => {
+              setShape(s);
+              if (asked) void search(asked.query, s, 1);
+            }}
+            className={chip(shape === s)}
+            data-testid={`design-photo-shape-${s}`}
+          >
+            {STOCK_SHAPE_NAMES[s]}
+          </button>
+        ))}
+      </div>
+      {wrong ? (
+        <p className="text-[12.5px] leading-snug text-danger-text" role="alert">
+          {wrong}
+        </p>
+      ) : going && !photos.length ? (
+        <Hint>{W.photos.going}</Hint>
+      ) : !asked ? (
+        <Hint>{W.photos.start}</Hint>
+      ) : photos.length === 0 ? (
+        <Hint>{W.photos.none(asked.query)}</Hint>
+      ) : null}
+      {photos.length ? (
+        <ul className="columns-2 gap-2" data-testid="design-photos">
+          {photos.map((p) => (
+            <li key={p.id} className="mb-2 break-inside-avoid">
+              <button
+                type="button"
+                aria-label={W.photos.add(p.by, p.alt)}
+                onClick={() =>
+                  actions.addPicture({
+                    from: 'stock',
+                    id: p.id,
+                    url: p.url,
+                    width: p.width,
+                    height: p.height,
+                    by: p.by,
+                    byLink: p.byLink,
+                  })
+                }
+                className={cn(tile, 'block w-full overflow-hidden bg-card-2 p-0')}
+                style={{ aspectRatio: `${p.width} / ${p.height}` }}
+                data-testid="design-add-photo"
+              >
+                <img
+                  src={stockPhotoSrc(p.url, 400)}
+                  alt={p.alt}
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                  draggable={false}
+                />
+              </button>
+              <PhotoCredit by={p.by} byLink={p.byLink} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {more && asked ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={going}
+          onClick={() => void search(asked.query, asked.shape, asked.page + 1)}
+          data-testid="design-photo-more"
+        >
+          {W.photos.more}
+        </Button>
+      ) : null}
+      <Hint>{W.photos.from(STOCK_LIBRARY)}</Hint>
+    </div>
+  );
+}
+
+/** "Photo by Ana Lima on Unsplash", each name a link, as the library's rules ask wherever a photo shows. */
+export function PhotoCredit({ by, byLink }: { by: string; byLink: string }) {
+  const link = 'underline decoration-border-strong underline-offset-2 hover:text-text';
+  return (
+    <p className="mt-1 text-[11px] leading-snug text-text-3" data-testid="design-photo-credit">
+      {W.photos.by}{' '}
+      <a href={stockPhotoByHref(byLink)} target="_blank" rel="noreferrer" className={link}>
+        {by}
+      </a>{' '}
+      {W.photos.on}{' '}
+      <a href={STOCK_LIBRARY_HREF} target="_blank" rel="noreferrer" className={link}>
+        {STOCK_LIBRARY}
+      </a>
+    </p>
   );
 }

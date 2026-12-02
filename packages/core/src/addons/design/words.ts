@@ -256,6 +256,8 @@ export const DESIGN_WORDS = {
       words: 'Words',
       pictures: 'Pictures',
       shapes: 'Shapes',
+      icons: 'Icons',
+      qr: 'QR code',
       kit: 'Brand kit',
       layers: 'Layers',
     },
@@ -291,6 +293,53 @@ export const DESIGN_WORDS = {
       making: 'Getting it ready…',
       add: (name: string) => `Add ${name}`,
       manage: 'They’re kept in Your pictures, in Settings → Workspace.',
+      /** The two lists, when free photos are on. */
+      yours: 'Your pictures',
+      free: 'Free photos',
+    },
+    /** Free photos, inside Pictures (docs/designstudio.md, "Free photos"). */
+    photos: {
+      search: 'Search free photos',
+      searchHint: 'Like “kitchen” or “happy family”',
+      go: 'Search',
+      shape: 'Shape of photo',
+      start: 'Search for a photo. They’re free to use on anything you make, with nothing owed.',
+      going: 'Looking…',
+      none: (typed: string) => `Nothing found for “${typed}”. Try other words.`,
+      more: 'Show more',
+      /** Read out for a photo's button: "Add this photo by Ana Lima: a plumber fixing a sink". */
+      add: (by: string, alt: string) => `Add this photo by ${by}${alt ? `: ${alt}` : ''}`,
+      /** Around the photographer's name and the library's, each a link: "Photo by Ana Lima on Unsplash". */
+      by: 'Photo by',
+      on: 'on',
+      from: (library: string) => `Free photos come from ${library}.`,
+      failed: 'The free photos couldn’t be reached. Check your connection and search again.',
+    },
+    icons: {
+      hint: 'Click an icon to add it to the page.',
+      hintBrand: 'Click an icon to add it to the page, in your brand color.',
+      search: 'Find an icon',
+      searchHint: 'Like phone, star or house',
+      all: 'All',
+      group: 'Kind of icon',
+      none: (typed: string) =>
+        `No icon matches “${typed}”. Try a plainer word, like phone, star or house.`,
+      add: (name: string) => `Add the ${name} icon`,
+    },
+    qr: {
+      hint: 'A QR code opens a link when someone points their phone’s camera at it. Handy on anything printed.',
+      link: 'Where it goes',
+      linkHint: 'Like yourbusiness.com/book',
+      add: 'Add the QR code',
+      yours: 'Your links',
+      website: 'Your website',
+      phone: 'Call your number',
+      paste:
+        'For a booking page, a form or a review page, copy its link where you share it and paste it here.',
+      needed: 'Type or paste the link the code should open.',
+      tooLong: (most: number) =>
+        `Keep the link under ${most} letters, so the code stays easy to scan.`,
+      test: 'Before you print, point your phone’s camera at the code on screen to check it opens the right page.',
     },
     shapes: {
       hint: 'Click one to add it to the page.',
@@ -317,6 +366,7 @@ export const DESIGN_WORDS = {
       hint: 'What’s on the page, the front first.',
       empty: 'Nothing on the page yet.',
       locked: 'Locked',
+      grouped: 'In a group',
     },
 
     /** The panel on the right: what's picked, and what can be changed about it. */
@@ -330,6 +380,36 @@ export const DESIGN_WORDS = {
       logo: 'Logo',
       shape: 'Shape',
       line: 'Line',
+      icon: 'Icon',
+      qr: 'QR code',
+      photo: 'Photo',
+      /** With several things picked. */
+      several: (n: number) => `${n} things picked`,
+      severalHint:
+        'Drag them to move them together. Hold Shift and click a thing to pick it too, or to let it go.',
+      group: 'Group',
+      ungroup: 'Ungroup',
+      groupHint: 'Grouped things are picked, moved and resized as one.',
+      inGroup: 'Part of a group. Click it on the page to pick the whole group.',
+      /** A picture's own. */
+      crop: 'Crop',
+      showAll: 'Show all of it',
+      cropHint: 'Or double-click the picture on the page.',
+      frame: 'Cut to',
+      frameBox: 'Its box',
+      frameOval: 'A circle',
+      /** Words' own. */
+      effect: 'Effect',
+      effectNone: 'None',
+      effectColor: 'Effect color',
+      effectAmount: 'How much',
+      effectAmountValue: (percent: number) => `${percent}%`,
+      /** A QR code's own. */
+      link: 'Where it goes',
+      linkBad: 'A QR code needs a link to open.',
+      behind: 'Behind the code',
+      noBehind: 'Nothing behind it',
+      behindHint: 'With nothing behind it, a code only scans on a pale page.',
       font: 'Font',
       brandFont: 'Brand font',
       size: 'Size',
@@ -376,7 +456,19 @@ export const DESIGN_WORDS = {
       centeredDown: 'Centered top to bottom',
     },
     pageLabel:
-      'The page. Click a thing to pick it and drag to move it, or nudge it with the arrow keys. Double-click words, or press Enter, to type over them.',
+      'The page. Click a thing to pick it and drag to move it, or nudge it with the arrow keys. Hold Shift and click to pick several. Double-click words, or press Enter, to type over them. Double-click a picture to crop it.',
+    /** Crop: the part of a picture that shows (docs/designstudio.md, "Cropping a picture"). */
+    crop: {
+      title: 'Crop the picture',
+      sub: 'Drag the box to the part you want to show. Drag a corner to make it bigger or smaller.',
+      shape: 'Shape',
+      box: 'The part that shows. The arrow keys move it; with Shift held they change its size.',
+      corner: 'Drag to change the size of the part that shows',
+      done: 'Crop',
+      whole: 'Show all of it',
+      loading: 'Getting the picture…',
+      loadFailed: 'The picture didn’t load. Check your connection and open this again.',
+    },
     typeHere: 'Type your words',
 
     /** The strip of pages under the page: both sides of a card, a carousel's slides, a newsletter's pages. */
@@ -621,6 +713,11 @@ export const DESIGN_STEP_WORDS = {
     `Add a ${shape === 'rect' ? 'box' : shape === 'rounded' ? 'rounded box' : shape === 'ellipse' ? 'circle' : 'line'}`,
   addPicture: 'Add a picture',
   addLogo: 'Add the logo',
+  addIcon: (name: string) => `Add an icon: ${name}`,
+  addQr: (link: string) => `Add a QR code that opens ${quoted(link, 60)}`,
+  addPhoto: (by: string) => `Add a free photo by ${by}`,
+  group: (n: number) => `Group ${n} things, so they’re picked and moved as one`,
+  ungroup: (n: number) => `Take ${n} things out of their group`,
   /** "Change “Spring special”: its words and color". */
   change: (name: string, what: readonly string[]) =>
     `Change ${quoted(name, 36)}: ${what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what[what.length - 1]}` : (what[0] ?? 'it')}`,
@@ -648,6 +745,11 @@ export const DESIGN_STEP_WORDS = {
     outline: 'its outline',
     corners: 'its corners',
     picture: 'its picture',
+    effect: 'its effect',
+    frame: 'the shape it’s cut to',
+    crop: 'the part of it that shows',
+    icon: 'which icon it is',
+    link: 'the link it opens',
   },
 
   // A design read with a great deal on it.
@@ -682,6 +784,20 @@ export const DESIGN_STEP_WORDS = {
     `That’s a shape, so it has no ${what}. Its fill, outline, corners, size and place can change.`,
   notForPicture: (what: string) =>
     `That’s a picture, so it has no ${what}. Its size, corners and place can change, or it can be swapped for another picture.`,
+  notForIcon: (what: string) =>
+    `That’s an icon, so it has no ${what}. Its color, size and place can change, or it can be swapped for another icon.`,
+  notForQr: (what: string) =>
+    `That’s a QR code, so it has no ${what}. Its link, its colors, its size and its place can change.`,
+  iconNeeded: 'Say which icon: what it shows, like phone, check or star.',
+  noIcon: (said: string, some: readonly string[]) =>
+    `No icon here shows “${said}”. Try one like ${some.join(', ')}.`,
+  linkNeeded: 'Say the link the QR code opens, like the business’s booking page.',
+  photoNeeded:
+    'Say which photo: one that the free photo search found, exactly as it answered it. Search for one first.',
+  thingsNeeded: 'Say which things, by their ids: two or more on the same page.',
+  cantGroup:
+    'Those can’t be made a group. Pick two or more things on the same page that aren’t one group already.',
+  notGrouped: 'None of those is in a group.',
   colorNeeded: 'Say the page’s new color.',
   toNeeded: 'Say which way to move the page: earlier or later.',
   cantMove: (page: number, to: 'earlier' | 'later') =>
@@ -689,6 +805,13 @@ export const DESIGN_STEP_WORDS = {
   lastPage: 'A design keeps at least one page. To start over, remove what’s on it instead.',
   pagesFull: (most: number) => `A design holds up to ${most} pages. Remove one to add another.`,
   pageFull: (most: number) => `A page holds up to ${most} things. Remove some to add more.`,
+} as const;
+
+/** Search everything's words for a design (ops/search.ts). */
+export const DESIGN_SEARCH_WORDS = {
+  /** Why a design was found, when its name didn't find it. */
+  onIt: 'Words on it',
+  template: 'Template',
 } as const;
 
 /** What each kind of thing a design can go on is called in a sentence. */

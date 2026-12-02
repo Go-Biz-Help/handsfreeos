@@ -1,21 +1,31 @@
 'use client';
 /**
  * The editor's right-hand panel (docs/designstudio.md, "The editor"): what's picked, and everything that can be
- * changed about it. Words get their font, size, weight, lining up, spacing and color; shapes their fill, outline and
- * corners; pictures their corners; and everything how see-through it is, where it lines up on the page, what it's in
- * front of, and Lock, Copy and Remove. With nothing picked it's the page's own color. A box of words starts with AI
- * words (./ai-words.tsx): new words, or the ones there written again, to pick from.
+ * changed about it. Words get their font, size, weight, lining up, spacing, color and an effect (a shadow, a glow, an
+ * outline, hollow letters, a highlight); shapes their fill, outline and corners; pictures Crop, a circle to be cut to,
+ * and their corners; an icon its color; a QR code its link and colors; and everything how see-through it is, where it
+ * lines up on the page, what it's in front of, and Lock, Copy and Remove. With several picked it's what can be done to
+ * them together: Group, lining up, Copy and Remove. With nothing picked it's the page's own color. A box of words
+ * starts with AI words (./ai-words.tsx): new words, or the ones there written again, to pick from.
  */
 import {
   DESIGN_FONTS,
   fontWeightsOf,
   nearestWeight,
+  QR_LINK_MOST,
+  TEXT_EFFECTS,
   TEXT_WEIGHT_NAMES,
   type DesignLayer,
   type TextAlign,
 } from '@hfos/core/addons/design/doc';
 import { PAGE_ALIGNS, type PageAlign } from '@hfos/core/addons/design/layout';
-import { ORDERS, type Order } from '@hfos/core/addons/design/things';
+import {
+  newEffect,
+  ORDERS,
+  qrLinkOf,
+  TEXT_EFFECT_NAMES,
+  type Order,
+} from '@hfos/core/addons/design/things';
 import { DESIGN_WORDS, PAGE_ALIGN_WORDS } from '@hfos/core/addons/design/words';
 import {
   AlignCenterHorizontal,
@@ -29,6 +39,8 @@ import {
   Bold,
   BringToFront,
   Copy,
+  Crop,
+  Group,
   Italic,
   Lock,
   LockOpen,
@@ -38,6 +50,7 @@ import {
   TextAlignStart,
   Trash2,
   Underline,
+  Ungroup,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
@@ -45,6 +58,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { AiWords, type AiWordsFor } from './ai-words';
 import { ColorPick, Follows } from './color';
+import { PhotoCredit } from './rail';
 
 const W = DESIGN_WORDS.editor;
 const P = W.panel;
@@ -84,10 +98,19 @@ export interface PropsActions {
   canOrder(how: Order): boolean;
   copy(): void;
   remove(): void;
+  /** Makes what's picked one group, or takes its groups apart. */
+  group(): void;
+  ungroup(): void;
+  readonly canGroup: boolean;
+  readonly canUngroup: boolean;
+  /** Opens Crop for the picture that's picked; `showAll` shows the whole picture again. */
+  crop(): void;
+  showAll(): void;
 }
 
 export function PropsPanel({
   layer,
+  several,
   background,
   backgroundFollows,
   brandColor,
@@ -95,7 +118,10 @@ export function PropsPanel({
   ai,
   actions,
 }: {
+  /** The one thing picked; null with nothing picked, or several. */
   layer: DesignLayer | null;
+  /** How many things are picked, when it's more than one; else 0. */
+  several: number;
   background: string;
   /** Whether the page's color follows the brand kit. */
   backgroundFollows: boolean;
@@ -105,6 +131,58 @@ export function PropsPanel({
   ai: AiWordsFor | null;
   actions: PropsActions;
 }) {
+  const lineUp = (locked: boolean) => (
+    <Section title={P.lineUp}>
+      <div className="grid grid-cols-6 gap-1">
+        {PAGE_ALIGNS.map((how) => (
+          <Toggle
+            key={how}
+            label={PAGE_ALIGN_WORDS[how]}
+            icon={ALIGN_ICONS[how]}
+            disabled={locked}
+            onClick={() => actions.lineUp(how)}
+            testId={`design-line-up-${how}`}
+          />
+        ))}
+      </div>
+    </Section>
+  );
+  if (several > 1)
+    return (
+      <aside
+        className="flex w-[272px] flex-none flex-col gap-5 overflow-y-auto border-l border-border bg-card p-4"
+        aria-label={P.several(several)}
+        data-testid="design-props"
+      >
+        <div>
+          <h2 className="text-[13.5px] font-semibold text-text" data-testid="design-props-title">
+            {P.several(several)}
+          </h2>
+          <p className="mt-1 text-[12.5px] leading-snug text-text-3">{P.severalHint}</p>
+        </div>
+        <Section>
+          <GroupButtons actions={actions} />
+          <p className="text-[12px] leading-snug text-text-3">{P.groupHint}</p>
+        </Section>
+        {lineUp(false)}
+        <div className="mt-auto grid grid-cols-2 gap-1.5 border-t border-border pt-4">
+          <Button variant="secondary" size="sm" onClick={actions.copy} data-testid="design-copy">
+            <Copy className="h-3.5 w-3.5" aria-hidden />
+            {P.copy}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="text-danger-text"
+            onClick={actions.remove}
+            data-testid="design-remove"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            {P.remove}
+          </Button>
+        </div>
+      </aside>
+    );
   if (!layer)
     return (
       <aside
@@ -135,10 +213,17 @@ export function PropsPanel({
       : layer.kind === 'image'
         ? layer.picture.from === 'logo'
           ? P.logo
-          : P.image
-        : line
-          ? P.line
-          : P.shape;
+          : layer.picture.from === 'stock'
+            ? P.photo
+            : P.image
+        : layer.kind === 'icon'
+          ? P.icon
+          : layer.kind === 'qr'
+            ? P.qr
+            : line
+              ? P.line
+              : P.shape;
+  const effect = layer.kind === 'text' ? layer.effect : undefined;
   const seeThrough = Math.round((1 - layer.opacity) * 100);
   return (
     <aside
@@ -291,6 +376,74 @@ export function PropsPanel({
             />
             <p className="text-[12px] leading-snug text-text-3">{P.editWords}</p>
           </Section>
+          <Section>
+            <fieldset data-testid="design-effect">
+              <legend className="mb-1.5 text-[12.5px] font-medium text-text">{P.effect}</legend>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={!effect}
+                  onClick={() => actions.patch({ effect: undefined })}
+                  className={chipClass(!effect)}
+                  data-testid="design-effect-none"
+                >
+                  {P.effectNone}
+                </button>
+                {TEXT_EFFECTS.map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    aria-pressed={effect?.kind === kind}
+                    onClick={() => actions.patch({ effect: newEffect(kind, layer.color) })}
+                    className={chipClass(effect?.kind === kind)}
+                    data-testid={`design-effect-${kind}`}
+                  >
+                    {TEXT_EFFECT_NAMES[kind]}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            {effect ? (
+              <>
+                {/* Hollow letters are in the words' own color. */}
+                {effect.kind !== 'hollow' ? (
+                  <ColorPick
+                    label={P.effectColor}
+                    value={effect.color}
+                    onChange={(color, key) =>
+                      color && actions.patch({ effect: { ...effect, color } }, key)
+                    }
+                    brand={brandColor}
+                    follows={!!effect.colorFrom}
+                    testId="design-effect-color"
+                  />
+                ) : null}
+                <Labeled
+                  label={P.effectAmount}
+                  hint={P.effectAmountValue(Math.round(effect.amount * 100))}
+                >
+                  {(id) => (
+                    <input
+                      id={id}
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={Math.round(effect.amount * 100)}
+                      onChange={(e) =>
+                        actions.patch(
+                          { effect: { ...effect, amount: Number(e.target.value) / 100 } },
+                          'effect-amount',
+                        )
+                      }
+                      className="w-full accent-[var(--accent)]"
+                      data-testid="design-effect-amount"
+                    />
+                  )}
+                </Labeled>
+              </>
+            ) : null}
+          </Section>
         </>
       ) : null}
 
@@ -388,15 +541,108 @@ export function PropsPanel({
 
       {layer.kind === 'image' ? (
         <Section>
-          <Num
-            label={P.corners}
-            value={layer.radius}
-            min={0}
-            max={Math.round(Math.min(layer.width, layer.height) / 2)}
-            step={1}
-            onChange={(radius) => actions.patch({ radius }, 'radius')}
-            testId="design-corners"
+          <div className="grid grid-cols-2 gap-1.5">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={layer.locked}
+              onClick={actions.crop}
+              data-testid="design-crop"
+            >
+              <Crop className="h-3.5 w-3.5" aria-hidden />
+              {P.crop}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={layer.locked || !layer.crop}
+              onClick={actions.showAll}
+              data-testid="design-show-all"
+            >
+              {P.showAll}
+            </Button>
+          </div>
+          <p className="text-[12px] leading-snug text-text-3">{P.cropHint}</p>
+          <fieldset>
+            <legend className="mb-1.5 text-[12.5px] font-medium text-text">{P.frame}</legend>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                aria-pressed={layer.frame !== 'oval'}
+                onClick={() => actions.patch({ frame: undefined })}
+                className={chipClass(layer.frame !== 'oval')}
+                data-testid="design-frame-box"
+              >
+                {P.frameBox}
+              </button>
+              <button
+                type="button"
+                aria-pressed={layer.frame === 'oval'}
+                onClick={() => actions.patch({ frame: 'oval' })}
+                className={chipClass(layer.frame === 'oval')}
+                data-testid="design-frame-oval"
+              >
+                {P.frameOval}
+              </button>
+            </div>
+          </fieldset>
+          {layer.frame === 'oval' ? null : (
+            <Num
+              label={P.corners}
+              value={layer.radius}
+              min={0}
+              max={Math.round(Math.min(layer.width, layer.height) / 2)}
+              step={1}
+              onChange={(radius) => actions.patch({ radius }, 'radius')}
+              testId="design-corners"
+            />
+          )}
+          {layer.picture.from === 'stock' ? (
+            <PhotoCredit by={layer.picture.by} byLink={layer.picture.byLink} />
+          ) : null}
+        </Section>
+      ) : null}
+
+      {layer.kind === 'icon' ? (
+        <Section>
+          <ColorPick
+            label={P.color}
+            value={layer.color}
+            onChange={(color, key) => color && actions.patch({ color }, key)}
+            brand={brandColor}
+            follows={!!layer.colorFrom}
+            testId="design-color"
           />
+        </Section>
+      ) : null}
+
+      {layer.kind === 'qr' ? (
+        <Section>
+          <LinkBox
+            // A new one for each code: what's half typed for one never lands in another.
+            key={layer.id}
+            value={layer.link}
+            onChange={(link) => actions.patch({ link }, 'link')}
+          />
+          <ColorPick
+            label={P.color}
+            value={layer.color}
+            onChange={(color, key) => color && actions.patch({ color }, key)}
+            brand={brandColor}
+            follows={!!layer.colorFrom}
+            testId="design-color"
+          />
+          <ColorPick
+            label={P.behind}
+            value={layer.background}
+            onChange={(background, key) => actions.patch({ background }, key)}
+            brand={brandColor}
+            none={P.noBehind}
+            testId="design-behind"
+          />
+          {layer.background === null ? (
+            <p className="text-[12px] leading-snug text-text-3">{P.behindHint}</p>
+          ) : null}
         </Section>
       ) : null}
 
@@ -423,20 +669,7 @@ export function PropsPanel({
         </Labeled>
       </Section>
 
-      <Section title={P.lineUp}>
-        <div className="grid grid-cols-6 gap-1">
-          {PAGE_ALIGNS.map((how) => (
-            <Toggle
-              key={how}
-              label={PAGE_ALIGN_WORDS[how]}
-              icon={ALIGN_ICONS[how]}
-              disabled={layer.locked}
-              onClick={() => actions.lineUp(how)}
-              testId={`design-line-up-${how}`}
-            />
-          ))}
-        </div>
-      </Section>
+      {lineUp(layer.locked)}
 
       <Section title={P.order}>
         <div className="grid grid-cols-4 gap-1">
@@ -452,6 +685,21 @@ export function PropsPanel({
           ))}
         </div>
       </Section>
+
+      {actions.canUngroup ? (
+        <Section>
+          <p className="text-[12px] leading-snug text-text-3">{P.inGroup}</p>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={actions.ungroup}
+            data-testid="design-ungroup"
+          >
+            <Ungroup className="h-3.5 w-3.5" aria-hidden />
+            {P.ungroup}
+          </Button>
+        </Section>
+      ) : null}
 
       <div className="mt-auto grid grid-cols-3 gap-1.5 border-t border-border pt-4">
         <Button
@@ -488,6 +736,86 @@ export function PropsPanel({
 
 const selectClass =
   'h-8 w-full min-w-0 rounded-control border border-border-strong bg-card px-2 text-[13px] text-text focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-ring';
+
+const chipClass = (on: boolean) =>
+  cn(
+    'h-7 rounded-full border px-2.5 text-[12.5px] font-medium focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+    on
+      ? 'border-accent-soft bg-accent-soft text-accent-text'
+      : 'border-border-strong bg-card text-text-2 hover:bg-card-2 hover:text-text',
+  );
+
+function GroupButtons({ actions }: { actions: PropsActions }) {
+  return (
+    <div className="grid grid-cols-2 gap-1.5">
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={!actions.canGroup}
+        onClick={actions.group}
+        data-testid="design-group"
+      >
+        <Group className="h-3.5 w-3.5" aria-hidden />
+        {P.group}
+      </Button>
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={!actions.canUngroup}
+        onClick={actions.ungroup}
+        data-testid="design-ungroup"
+      >
+        <Ungroup className="h-3.5 w-3.5" aria-hidden />
+        {P.ungroup}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Where a QR code goes: kept as it's typed, and sent on once it's a link the code can hold. Left empty or too long,
+ * it says so and the code stays as it was.
+ */
+function LinkBox({ value, onChange }: { value: string; onChange: (link: string) => void }) {
+  const [typed, setTyped] = useState(value);
+  useEffect(() => setTyped(value), [value]);
+  const link = qrLinkOf(typed);
+  const wrong = !link ? P.linkBad : link.length > QR_LINK_MOST ? P.linkBad : null;
+  return (
+    <Labeled label={P.link}>
+      {(id) => (
+        <>
+          <input
+            id={id}
+            type="text"
+            inputMode="url"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={typed}
+            maxLength={QR_LINK_MOST}
+            aria-invalid={!!wrong}
+            onChange={(e) => setTyped(e.target.value)}
+            onBlur={() => {
+              if (wrong) setTyped(value);
+              else if (link !== value) onChange(link);
+              else setTyped(value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+            }}
+            className={selectClass}
+            data-testid="design-qr-link-now"
+          />
+          {wrong && typed !== value ? (
+            <p className="mt-1.5 text-[12px] leading-snug text-danger-text" role="alert">
+              {P.linkBad}
+            </p>
+          ) : null}
+        </>
+      )}
+    </Labeled>
+  );
+}
 
 function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (

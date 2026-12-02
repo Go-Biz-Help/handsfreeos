@@ -91,8 +91,19 @@ function layerWithBrand(l: DesignLayer, kit: BrandKit, page: PageSize): DesignLa
   if (l.kind === 'text') {
     const color = l.colorFrom ? brandColor(l.colorFrom, kit) : l.color;
     const font = l.fontFrom ? brandFontOf(kit) : l.font;
-    if (color === l.color && font === l.font) return l;
-    return { ...l, color, font, weight: font === l.font ? l.weight : nearestWeight(font, l.weight) };
+    const fx = l.effect?.colorFrom ? brandColor(l.effect.colorFrom, kit) : l.effect?.color;
+    if (color === l.color && font === l.font && fx === l.effect?.color) return l;
+    return {
+      ...l,
+      color,
+      font,
+      weight: font === l.font ? l.weight : nearestWeight(font, l.weight),
+      ...(l.effect && fx ? { effect: { ...l.effect, color: fx } } : {}),
+    };
+  }
+  if (l.kind === 'icon' || l.kind === 'qr') {
+    const color = l.colorFrom ? brandColor(l.colorFrom, kit) : l.color;
+    return color === l.color ? l : { ...l, color };
   }
   if (l.kind === 'shape') {
     const fill = l.fillFrom && l.fill !== null ? brandColor(l.fillFrom, kit) : l.fill;
@@ -132,10 +143,12 @@ export const followsBrand = (doc: DesignDoc): boolean =>
       !!p.backgroundFrom ||
       p.layers.some((l) =>
         l.kind === 'text'
-          ? !!l.colorFrom || !!l.fontFrom
+          ? !!l.colorFrom || !!l.fontFrom || !!l.effect?.colorFrom
           : l.kind === 'shape'
             ? !!l.fillFrom || !!l.strokeFrom
-            : !!l.pictureFrom,
+            : l.kind === 'image'
+              ? !!l.pictureFrom
+              : !!l.colorFrom,
       ),
   );
 
@@ -161,6 +174,12 @@ export function patchWithMarks(
     if (key in patch) next[mark] = color !== null && patch[key] === color ? 'brand' : undefined;
   if ('font' in patch)
     next.fontFrom = kit.font !== null && patch.font === brandFontOf(kit) ? 'brand' : undefined;
+  // An effect carries its own color, and its own mark.
+  if (patch.effect && typeof patch.effect === 'object') {
+    const { colorFrom: _was, ...effect } = patch.effect as Record<string, unknown>;
+    next.effect =
+      color !== null && effect.color === color ? { ...effect, colorFrom: 'brand' } : effect;
+  }
   return next;
 }
 
