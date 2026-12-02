@@ -240,6 +240,9 @@ const ONLINE_COMMANDS = [
   'socialcontent.content.remove_many',
   'socialcontent.content.mark_posted',
   'socialcontent.content.look',
+  // Update the calendar (the owner, 2 Dec): the AI's waiting posts laid out again on a changed plan, from Settings'
+  // ask after posts a week change or the Calendar's notice.
+  'socialcontent.calendar.reshuffle',
   // Your link on its Playbook (docs/socialcontent.md, "Your link"; the owner, 24 Nov): the link and where it goes.
   'socialcontent.link.save',
   // Contractor Operations in the field (docs/contractor.md, "On the phone"), with signal: a job's own status, and
@@ -406,6 +409,8 @@ const QUERIES = [
   'socialcontent.idea.list',
   'socialcontent.calendar.get',
   'socialcontent.content.get',
+  // What Update the calendar would move, asked after posts a week change (the owner, 2 Dec).
+  'socialcontent.calendar.reshuffle_preview',
   // Design Studio's screens, with signal (docs/designstudio.md, "On the phone"): the designs, their small pictures,
   // and one design whole, for its pages and its words.
   'design.design.list',

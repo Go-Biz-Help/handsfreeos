@@ -502,6 +502,8 @@ import {
   WorkStopInput as SocialcontentWorkStopInput,
 } from '@hfos/core/addons/socialcontent/shapes';
 import {
+  CalendarReshuffleInput as SocialcontentCalendarReshuffleInput,
+  CalendarReshuffleOutput as SocialcontentCalendarReshuffleOutput,
   Content as SocialcontentContent,
   ContentApproveInput as SocialcontentContentApproveInput,
   ContentApproveManyInput as SocialcontentContentApproveManyInput,
@@ -1019,7 +1021,13 @@ export const PHONE_COMMANDS = {
   // AI Social Media Content Creator's screens (part 5), with signal: niches and creators picked, added and found,
   // reading someone again, its settings, trying watching, stopping work, and an idea saved, used or skipped. Its
   // Calendar (part 12): a post saved, OK'd or its OK taken back, the week OK'd, skipped or brought back, Post it now,
-  // Redo posts, and picked posts OK'd, hidden or shown again, deleted, marked as posted or looked for (the owner, 15 Nov).
+  // Redo posts, and picked posts OK'd, hidden or shown again, deleted, marked as posted or looked for (the owner, 15 Nov);
+  // and Update the calendar, laying the waiting posts out again on the plan (the owner, 2 Dec).
+  'socialcontent.calendar.reshuffle': command(
+    ONLINE,
+    SocialcontentCalendarReshuffleInput,
+    SocialcontentCalendarReshuffleOutput,
+  ),
   'socialcontent.content.approve': command(
     ONLINE,
     SocialcontentContentApproveInput,

@@ -28,7 +28,7 @@ import {
   type ContentState,
 } from '../calendar';
 import { lookRange } from '../calendar-looks';
-import { learnedShown, openSlots } from '../schedule';
+import { learnedShown, openSlots, reshuffleFor } from '../schedule';
 import {
   CalendarGetInput,
   CalendarGetOutput,
@@ -357,7 +357,7 @@ const RECENT_DAYS = 30;
 export const calendarGet = defineAddonQuery(socialcontentAddon, {
   name: 'socialcontent.calendar.get',
   description:
-    'The business’s content calendar: its own posts going in the next two weeks (or the days asked for), soonest first, each with its network, format, words, hashtags, slides or script, pictures, when it goes and whether it’s waiting for an OK, OK’d, posted or skipped (and what it still needs before it can be OK’d); drafts with no day yet; what went up, or didn’t go up, in the 30 days before, each that went up with its numbers 2 and 7 days after it went up and whether it did well against the business’s own other posts; the plan’s open places with no post yet (each AI picks hour, and whether it’s an hour the AI is trying out); the plan itself (for each of Instagram, Facebook and LinkedIn: AI picks, with posts a week, the most a day and the hours it posts between, or I pick, with the times picked on each weekday); what AI picks learned (its best hours so far, from the creators’ posts or the business’s own); when it last filled, whether it fills on its own (autoFill) and when it fills again; whether the main offer is live (offerLive: until it is, the AI writes no posts); and how many ideas are saved to write from.',
+    'The business’s content calendar: its own posts going in the next two weeks (or the days asked for), soonest first, each with its network, format, words, hashtags, slides or script, pictures, when it goes and whether it’s waiting for an OK, OK’d, posted or skipped (and what it still needs before it can be OK’d); drafts with no day yet; what went up, or didn’t go up, in the 30 days before, each that went up with its numbers 2 and 7 days after it went up and whether it did well against the business’s own other posts; the plan’s open places with no post yet (each AI picks hour, and whether it’s an hour the AI is trying out); the plan itself (for each of Instagram, Facebook and LinkedIn: AI picks, with posts a week, the most a day and the hours it posts between, or I pick, with the times picked on each weekday); what AI picks learned (its best hours so far, from the creators’ posts or the business’s own); when it last filled, whether it fills on its own (autoFill) and when it fills again; whether the main offer is live (offerLive: until it is, the AI writes no posts); how many ideas are saved to write from; and the networks with more posts waiting than their plan has room for (overPlan), which socialcontent_update_calendar spreads out.',
   input: CalendarGetInput,
   output: CalendarGetOutput,
   permission: 'socialcontent.use',
@@ -393,10 +393,11 @@ export const calendarGet = defineAddonQuery(socialcontentAddon, {
     );
     const ahead = Math.max(0, daysBetween(today, end) - 1);
     const times = await learnedTimesOf(ctx.tx, ws, timeZone);
+    const onCalendar = await postsOnCalendar(ctx.tx, ws, timeZone, now);
     const open = openSlots({
       plan: s.plan,
       times,
-      taken: await postsOnCalendar(ctx.tx, ws, timeZone, now),
+      taken: onCalendar,
       timeZone,
       now,
       days: ahead,
@@ -445,6 +446,14 @@ export const calendarGet = defineAddonQuery(socialcontentAddon, {
       facebookPage: s.facebookPage,
       link: s.link,
       linkPlaces: s.linkPlaces,
+      // More posts waiting than the plan has room for: the Calendar offers Update the calendar (the owner, 2 Dec).
+      overPlan: reshuffleFor({
+        plan: s.plan,
+        times,
+        posts: onCalendar,
+        timeZone,
+        now,
+      }).networks.filter((n) => n.later > 0),
       mayManage: mayManage(ctx),
     };
   },

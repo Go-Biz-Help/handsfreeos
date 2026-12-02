@@ -17158,6 +17158,27 @@
         "required": ["workspaceId", "checkInId", "latitude", "longitude"]
       }
     },
+    "socialcontent.calendar.reshuffle": {
+      "offline": "online",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "networks": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["instagram", "facebook", "linkedin", "threads", "x"]
+            }
+          }
+        },
+        "required": ["workspaceId"]
+      }
+    },
     "socialcontent.content.approve": {
       "offline": "online",
       "input": {
@@ -20350,6 +20371,26 @@
           "look": {
             "type": "string",
             "enum": ["week", "month"]
+          }
+        },
+        "required": ["workspaceId"]
+      }
+    },
+    "socialcontent.calendar.reshuffle_preview": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "networks": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["instagram", "facebook", "linkedin", "threads", "x"]
+            }
           }
         },
         "required": ["workspaceId"]

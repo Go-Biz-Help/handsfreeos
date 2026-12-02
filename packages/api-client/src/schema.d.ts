@@ -17477,6 +17477,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/socialcontent.calendar.reshuffle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update the calendar to fit the plan (the owner, 2 Dec): the posts waiting to go up that the AI placed, drafts and OK’d ones, laid out again on each network’s plan in the order they were in, from today on, as if the plan had always been this one: earlier days’ posts don’t count, today’s posts that went up take today’s place, and today’s place goes at the best hour still ahead. Fewer posts a week spreads them out into the weeks ahead; more packs them closer, and the open days after them fill as usual. Nothing is deleted, OK’d posts keep their OK, what went up or didn’t stays where it is, and posts a person set the time of and ones going up within half an hour stay where they are and count toward their week.
+         * @description Risk level 1. Requires socialcontent.use. Emits socialcontent.content.moved.
+         */
+        post: operations["command_socialcontent_calendar_reshuffle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/socialcontent.content.approve": {
         parameters: {
             query?: never;
@@ -28087,10 +28107,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * The business’s content calendar: its own posts going in the next two weeks (or the days asked for), soonest first, each with its network, format, words, hashtags, slides or script, pictures, when it goes and whether it’s waiting for an OK, OK’d, posted or skipped (and what it still needs before it can be OK’d); drafts with no day yet; what went up, or didn’t go up, in the 30 days before, each that went up with its numbers 2 and 7 days after it went up and whether it did well against the business’s own other posts; the plan’s open places with no post yet (each AI picks hour, and whether it’s an hour the AI is trying out); the plan itself (for each of Instagram, Facebook and LinkedIn: AI picks, with posts a week, the most a day and the hours it posts between, or I pick, with the times picked on each weekday); what AI picks learned (its best hours so far, from the creators’ posts or the business’s own); when it last filled, whether it fills on its own (autoFill) and when it fills again; whether the main offer is live (offerLive: until it is, the AI writes no posts); and how many ideas are saved to write from.
+         * The business’s content calendar: its own posts going in the next two weeks (or the days asked for), soonest first, each with its network, format, words, hashtags, slides or script, pictures, when it goes and whether it’s waiting for an OK, OK’d, posted or skipped (and what it still needs before it can be OK’d); drafts with no day yet; what went up, or didn’t go up, in the 30 days before, each that went up with its numbers 2 and 7 days after it went up and whether it did well against the business’s own other posts; the plan’s open places with no post yet (each AI picks hour, and whether it’s an hour the AI is trying out); the plan itself (for each of Instagram, Facebook and LinkedIn: AI picks, with posts a week, the most a day and the hours it posts between, or I pick, with the times picked on each weekday); what AI picks learned (its best hours so far, from the creators’ posts or the business’s own); when it last filled, whether it fills on its own (autoFill) and when it fills again; whether the main offer is live (offerLive: until it is, the AI writes no posts); how many ideas are saved to write from; and the networks with more posts waiting than their plan has room for (overPlan), which socialcontent_update_calendar spreads out.
          * @description Requires socialcontent.use.
          */
         post: operations["query_socialcontent_calendar_get"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/socialcontent.calendar.reshuffle_preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What Update the calendar would do (the owner, 2 Dec): for each posting network asked about (every one when none is named) that has posts waiting to go up that the AI placed, how many there are, how many would move to another day to fit its plan (and how many of those to a later day, because the plan has room for fewer), the last day one goes now and would go after, and its posts a week. Ask it after changing how many posts a week, before offering to update the calendar.
+         * @description Requires socialcontent.use.
+         */
+        post: operations["query_socialcontent_calendar_reshuffle_preview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -72423,6 +72463,46 @@ export interface operations {
             };
         };
     };
+    command_socialcontent_calendar_reshuffle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    networks?: ("instagram" | "facebook" | "linkedin" | "threads" | "x")[];
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        moved: number;
+                        networks: {
+                            lastAfter: string | null;
+                            lastNow: string | null;
+                            later: number;
+                            moving: number;
+                            /** @enum {string} */
+                            network: "instagram" | "facebook" | "linkedin" | "threads" | "x";
+                            perWeek: number;
+                            waiting: number;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
     command_socialcontent_content_approve: {
         parameters: {
             query?: never;
@@ -113709,6 +113789,17 @@ export interface operations {
                             /** @default false */
                             trying: boolean;
                         }[];
+                        /** @default [] */
+                        overPlan: {
+                            lastAfter: string | null;
+                            lastNow: string | null;
+                            later: number;
+                            moving: number;
+                            /** @enum {string} */
+                            network: "instagram" | "facebook" | "linkedin" | "threads" | "x";
+                            perWeek: number;
+                            waiting: number;
+                        }[];
                         plan: {
                             facebook: {
                                 from: string;
@@ -114130,6 +114221,45 @@ export interface operations {
                             } | null;
                             updatedAt: string;
                             words: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    query_socialcontent_calendar_reshuffle_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    networks?: ("instagram" | "facebook" | "linkedin" | "threads" | "x")[];
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        networks: {
+                            lastAfter: string | null;
+                            lastNow: string | null;
+                            later: number;
+                            moving: number;
+                            /** @enum {string} */
+                            network: "instagram" | "facebook" | "linkedin" | "threads" | "x";
+                            perWeek: number;
+                            waiting: number;
                         }[];
                     };
                 };
