@@ -11,6 +11,7 @@
 import { z } from 'zod';
 import { DESIGN_LIMITS, type DesignDoc } from './doc';
 import type { DesignStep } from './schemas';
+import { pageSizeOn } from './sizes';
 import type { TextStarter } from './things';
 import { designFileName, DESIGN_WORDS } from './words';
 import { wordsKindOf } from './write';
@@ -113,13 +114,15 @@ export interface PhoneWordsBox {
  */
 export function wordsBoxes(doc: DesignDoc, pageNo: number, page: PageSize): PhoneWordsBox[] {
   const layers = doc.pages[pageNo]?.layers ?? [];
+  // `page` is the design's: a page that says a size of its own is read at that size.
+  const on = pageSizeOn(doc.pages[pageNo], page);
   const boxes = layers.flatMap((l) => (l.kind === 'text' && l.text.trim() ? [l] : []));
   // Boxes whose tops are within half a line of each other read as one row.
   const sameRow = (a: (typeof boxes)[number], b: (typeof boxes)[number]) =>
     Math.abs(a.y - b.y) <= Math.min(a.size, b.size) * 0.5;
   return [...boxes]
     .sort((a, b) => (sameRow(a, b) ? a.x - b.x : a.y - b.y))
-    .map((l) => ({ id: l.id, text: l.text, kind: wordsKindOf(l.size, page), locked: l.locked }));
+    .map((l) => ({ id: l.id, text: l.text, kind: wordsKindOf(l.size, on), locked: l.locked }));
 }
 
 /** How many boxes of words a design has, on every page. */

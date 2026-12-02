@@ -190,15 +190,47 @@ export const DESIGN_WORDS = {
   },
   /** Make it another size (./resize.ts): a copy of a design, laid out again for a page of another size. */
   resize: {
-    action: 'Make it another size',
-    title: 'Make it another size',
-    sub: 'You get a copy in the new size. This one stays as it is.',
+    action: 'Change size',
+    title: 'Change size',
+    sub: 'Pick the new size, then what gets it.',
     how: 'Everything keeps its place and is made bigger or smaller to fit. Backgrounds stretch to the new edges.',
+    /** What gets the new size. */
+    what: 'What changes',
+    all: (pages: number) => (pages > 1 ? `Every page (all ${pages})` : 'This design'),
+    allHint: 'The design itself changes. Undo takes it back.',
+    one: (page: number) => `Only page ${page}`,
+    oneHint: 'The other pages stay the size they are. Undo takes it back.',
+    copy: 'A copy',
+    copyHint: 'You get a copy in the new size. This one stays as it is.',
     room: 'That’s a very different shape, so the copy will have room left over. Move things into it, or make them bigger.',
+    roomHere:
+      'That’s a very different shape, so there will be room left over. Move things into it, or make them bigger.',
     unsaved: 'Your last changes couldn’t be saved, so no copy was made. Try again in a moment.',
     confirm: 'Make the copy',
+    confirmHere: 'Change size',
     working: 'Making the copy…',
     cancel: 'Cancel',
+    /** Said once a size changed in the editor: "Page 2 is now Story · 1080 × 1920." */
+    changed: (size: string, page: number | null) =>
+      `${page === null ? 'This design' : `Page ${page}`} is now ${size}. Undo takes it back.`,
+    /** A page's size in the panel, and the button under it. */
+    sizeLabel: 'Size',
+    sizes: (n: number) => `This design has pages of ${n} sizes.`,
+    /** The Assistant's card for a change to the design itself. */
+    cardTitleHere: (name: string) => `Change the size of ${name}?`,
+    toHere: 'It will be',
+    whatAll: 'Every page',
+    whatOne: (page: number) => `Only page ${page}`,
+    before: 'The design as it is now',
+    beforeValue: 'Kept in Earlier versions',
+    doneHere: (name: string, size: string) => `${name} is now ${size}.`,
+    /** What the design's history says of it. */
+    said: (size: string, page: number | null, of: number) =>
+      page === null
+        ? `Made ${of > 1 ? 'every page' : 'the page'} ${size}`
+        : `Made page ${page} ${size}`,
+    /** What a design with pages of more than one size is, on the card. */
+    mixed: 'Pages of different sizes',
     /** "Spring flyer (Square post)", "Spring flyer (5 × 7 in)". */
     name: (name: string, size: string) => {
       const tail = ` (${size})`;
@@ -643,6 +675,8 @@ export const DESIGN_WORDS = {
     /** "2550 × 3300 pixels, 300 dots an inch" or "1080 × 1350 pixels". */
     comesOut: (width: number, height: number, dpi: number | null) =>
       `${width.toLocaleString('en-US')} × ${height.toLocaleString('en-US')} pixels${dpi ? `, ${dpi} dots an inch` : ''}`,
+    /** Pictures of pages that aren't all one size. */
+    comesOutEach: 'Each page comes out at its own size',
     lessSharp: (dpi: number) =>
       `A design this big downloads at ${dpi} dots an inch, not ${DOWNLOAD_DPI}, so the file opens everywhere. That’s still sharp from a few steps back.`,
     go: (kind: 'png' | 'jpg' | 'pdf') => `Download ${kind.toUpperCase()}`,
@@ -962,6 +996,14 @@ export const DESIGN_REFUSALS = {
   changeWontKeep:
     'That change would put something too far off the page, or make it too big or too small to keep. Give places and sizes in the page’s own units, inside the page, and try again.',
   sameSize: 'This design is that size already. Pick another size for the copy.',
+  sameSizeHere: 'This design is that size already. Pick another size.',
+  samePageSize: (page: number) => `Page ${page} is that size already. Pick another size.`,
+  sizePageGone: (page: number, pages: number) =>
+    pages === 1
+      ? `This design has one page, so there’s no page ${page} to change. Leave the page out to change the design.`
+      : `This design has ${pages} pages, so there’s no page ${page} to change. Pick one from 1 to ${pages}.`,
+  copyWholeOnly:
+    'A copy in another size is of the whole design. To change one page’s size, change the design itself (not a copy) and say which page.',
   makePictureGone: (page: number, of: number) =>
     `The picture${of > 1 ? ` for page ${page}` : ''} isn’t in Your pictures, or isn’t ready yet. Pick one that’s there (Settings → Workspace → Your pictures), or leave the picture out.`,
 } as const;

@@ -50,7 +50,15 @@ import {
   type PageAlign,
   type SnapGuide,
 } from '@hfos/core/addons/design/layout';
-import { pageSizeOf } from '@hfos/core/addons/design/sizes';
+import { withPagesSized, withSizesSaid } from '@hfos/core/addons/design/resize';
+import {
+  pageSizeOf,
+  pageSizeOn,
+  sizeOnPage,
+  sizesOf,
+  sizeWords,
+  type DesignSizeKept,
+} from '@hfos/core/addons/design/sizes';
 import {
   canAddPage,
   canGroup,
@@ -261,12 +269,22 @@ export default function DesignEditor({
 }) {
   const router = useRouter();
   const designId = design.id;
-  const page = useMemo(
-    () => pageSizeOf({ unit: design.unit, width: design.width, height: design.height }),
-    [design.unit, design.width, design.height],
+  /**
+   * The design's size as it was when it opened: what a page that says no size of its own was then. The drawing here
+   * has every page's size said on it from the start (docs/designstudio.md, "Pages of different sizes"), so a page
+   * never changes size because another one did, and a size change is undone like any other change.
+   */
+  const opened = useMemo<DesignSizeKept>(
+    () => ({
+      sizeKey: design.sizeKey,
+      unit: design.unit,
+      width: design.width,
+      height: design.height,
+    }),
+    [design.sizeKey, design.unit, design.width, design.height],
   );
   const [state, step] = useReducer(history, null, () => ({
-    doc: design.doc as unknown as DesignDoc,
+    doc: withSizesSaid(design.doc as unknown as DesignDoc, opened),
     past: [],
     future: [],
     key: null,
@@ -277,6 +295,16 @@ export default function DesignEditor({
   const [pageId, setPageId] = useState<string>(doc.pages[0]!.id);
   const pageNo = pageAt(doc, pageId);
   const first = doc.pages[pageNo]!;
+  // Its size, and the page that makes in the editor's own units: each page may be a size of its own.
+  const own = sizeOnPage(first, opened);
+  const size = useMemo<DesignSizeKept>(
+    () => ({ sizeKey: own.sizeKey, unit: own.unit, width: own.width, height: own.height }),
+    [own.sizeKey, own.unit, own.width, own.height],
+  );
+  const page = useMemo(() => pageSizeOf(size), [size]);
+  const unit = size.unit;
+  /** The sizes this design's pages are, each once. */
+  const sizes = useMemo(() => sizesOf(doc.pages, opened), [doc.pages, opened]);
   const [pickedIds, setPickedIds] = useState<readonly string[]>(NONE);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [croppingId, setCroppingId] = useState<string | null>(null);
@@ -290,7 +318,8 @@ export default function DesignEditor({
   const [versions, setVersions] = useState(false);
   const [attaching, setAttaching] = useState(false);
   const [many, setMany] = useState(false);
-  const [resizing, setResizing] = useState(false);
+  /** Change size, and what it opens on: every page, or only the one that's showing. */
+  const [resizing, setResizing] = useState<false | 'all' | 'one'>(false);
   /** The right-click menu: where it's open, on screen. */
   const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   /** One more whenever fonts arrive, so the pages' small pictures are drawn again in them. */
@@ -382,14 +411,15 @@ export default function DesignEditor({
         unlock: (ids) => says.current.unlock(ids),
       },
       accent,
-      design.unit,
+      unit,
     );
     stage.current = made;
     return () => {
       made.destroy();
       stage.current = null;
     };
-  }, [page, design.unit]);
+    // A page of another size is another sheet of paper: laid out afresh, and fitted to the screen.
+  }, [page, unit]);
 
   // A font being tried from the font list: the picked words are drawn in it, and the drawing isn't touched, so
   // there's nothing to save or undo until one is clicked.
@@ -483,10 +513,12 @@ export default function DesignEditor({
     async (of: DesignDoc, revision: number) => {
       try {
         await fontsReady(fontsIn(of));
-        const scale = PREVIEW_SIDE / Math.max(page.width, page.height);
+        // The small picture is of its first page, at that page's own size.
+        const on = pageSizeOn(of.pages[0], pageSizeOf(opened));
+        const scale = PREVIEW_SIDE / Math.max(on.width, on.height);
         let picture = '';
         for (const quality of [0.82, 0.6, 0.4]) {
-          const file = await drawFile(of, page, srcOf, { scale, type: 'image/jpeg', quality });
+          const file = await drawFile(of, on, srcOf, { scale, type: 'image/jpeg', quality });
           picture = await dataUrlOf(file.blob);
           if (picture.length <= DESIGN_LIMITS.previewChars) break;
         }
@@ -498,7 +530,7 @@ export default function DesignEditor({
         // The Designs page shows a plain page for it until the next save draws one.
       }
     },
-    [designId, page, workspaceId],
+    [designId, opened, workspaceId],
   );
 
   const saveNow = useCallback(async (): Promise<boolean> => {
@@ -807,6 +839,11 @@ export default function DesignEditor({
         (d) => withBackground(d, color, followsBrandColor(color, kit), first.id),
         key && `page:${first.id}:${key}`,
       ),
+    // From the page's own part of the panel: about the page that's showing, where there's more than one.
+    pageSize: () => {
+      setEditingId(null);
+      setResizing(doc.pages.length > 1 ? 'one' : 'all');
+    },
     // Several picked line up as one: they keep their places among themselves. One held a way stays put that way.
     lineUp: (how: PageAlign) => {
       const free = pickedAll.filter((l) => !l.locked);
@@ -1272,7 +1309,19 @@ export default function DesignEditor({
           docNow.current === saved.current.doc &&
           !saving.current
         ) {
-          take({ doc: now.doc as unknown as DesignDoc, revision: now.revision }, 'take');
+          take(
+            {
+              // A page of it that says no size is the design's size as it is now.
+              doc: withSizesSaid(now.doc as unknown as DesignDoc, {
+                sizeKey: now.sizeKey,
+                unit: now.unit,
+                width: now.width,
+                height: now.height,
+              }),
+              revision: now.revision,
+            },
+            'take',
+          );
           toast.success(W.assistant.changed);
         }
       } catch (e) {
@@ -1501,7 +1550,7 @@ export default function DesignEditor({
               <DropdownMenuItem
                 onSelect={() => {
                   setEditingId(null);
-                  setResizing(true);
+                  setResizing('all');
                 }}
                 data-testid="design-resize"
               >
@@ -1629,7 +1678,9 @@ export default function DesignEditor({
           moreColors={kit.moreColors}
           brandFont={brandFont}
           headingFont={headingFont}
-          unit={design.unit}
+          unit={unit}
+          size={sizeWords(size)}
+          sizes={sizes.length}
           ai={ai}
           cutOut={
             cutOutFrom && pickedId && aiPictures.can?.cutout
@@ -1652,8 +1703,8 @@ export default function DesignEditor({
         onOpenChange={setDownloading}
         workspaceId={workspaceId}
         name={name.trim() || savedName.current}
-        size={{ unit: design.unit, width: design.width, height: design.height }}
-        sizeWords={design.size}
+        size={size}
+        sizeWords={sizes.length > 1 ? DESIGN_WORDS.resize.mixed : sizeWords(size)}
         page={page}
         doc={doc}
         showing={pageNo}
@@ -1707,18 +1758,28 @@ export default function DesignEditor({
         workspaceId={workspaceId}
         designId={designId}
         name={name.trim() || savedName.current}
-        size={{ unit: design.unit, width: design.width, height: design.height }}
+        size={size}
         page={page}
         doc={doc}
         flush={flush}
       />
       <ResizeDialog
-        open={resizing}
-        onOpenChange={setResizing}
+        open={!!resizing}
+        onOpenChange={(o) => setResizing(o ? 'all' : false)}
         workspaceId={workspaceId}
         designId={designId}
-        size={{ unit: design.unit, width: design.width, height: design.height }}
+        size={size}
+        doc={doc}
+        showing={pageNo}
+        start={resizing === 'one' ? 'one' : 'all'}
+        here={design.pageSizes === true}
         flush={flush}
+        onChange={(to, onlyThisPage) => {
+          setEditingId(null);
+          change((d) =>
+            withPagesSized(d, opened, to, onlyThisPage ? pageAt(d, pageIdNow.current) : null),
+          );
+        }}
       />
     </div>
   );

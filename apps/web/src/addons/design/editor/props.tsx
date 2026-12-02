@@ -55,6 +55,7 @@ import {
   Link2Off,
   Lock,
   LockOpen,
+  Maximize2,
   MoveHorizontal,
   SendToBack,
   TextAlignCenter,
@@ -107,6 +108,8 @@ const TEXT_ALIGN: readonly { value: TextAlign; icon: LucideIcon; label: string }
 export interface PropsActions {
   patch(patch: Record<string, unknown>, key?: string): void;
   background(color: string, key?: string): void;
+  /** Opens Change size, about the page that's showing. */
+  pageSize(): void;
   lineUp(how: PageAlign): void;
   /** A width or a height typed in, in the page's own units. For several picked, the box they fill together. */
   resize(ask: { width?: number; height?: number }, key: string): void;
@@ -176,6 +179,8 @@ export function PropsPanel({
   brandFont,
   headingFont,
   unit,
+  size,
+  sizes,
   ai,
   cutOut,
   actions,
@@ -195,8 +200,12 @@ export function PropsPanel({
   brandFont: string | null;
   /** The brand kit's heading font, when it has one that isn't its font. */
   headingFont: string | null;
-  /** What the design is measured in: sizes and places are typed in it. */
+  /** What the page that's showing is measured in: sizes and places are typed in it. */
   unit: DesignUnit;
+  /** That page's size, in words: "Post · 1080 × 1350". */
+  size: string;
+  /** How many sizes the design's pages are: more than 1 when they aren't all the same. */
+  sizes: number;
   /** What AI words goes by for the box of words that's picked; null with anything else picked. */
   ai: AiWordsFor | null;
   /** Remove background, where it's offered for the picture that's picked; null otherwise. */
@@ -309,6 +318,26 @@ export function PropsPanel({
             follows={backgroundFollows}
             testId="design-page-color"
           />
+        </Section>
+        <Section title={DESIGN_WORDS.resize.sizeLabel}>
+          <p className="text-[13px] text-text" data-testid="design-page-size">
+            {size}
+          </p>
+          {sizes > 1 ? (
+            <p className="text-[12.5px] leading-snug text-text-3" data-testid="design-page-sizes">
+              {DESIGN_WORDS.resize.sizes(sizes)}
+            </p>
+          ) : null}
+          <Button
+            variant="secondary"
+            size="sm"
+            className="self-start"
+            onClick={actions.pageSize}
+            data-testid="design-page-size-change"
+          >
+            <Maximize2 className="h-3.5 w-3.5" aria-hidden />
+            {DESIGN_WORDS.resize.action}
+          </Button>
         </Section>
       </aside>
     );

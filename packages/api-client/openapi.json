@@ -147560,6 +147560,43 @@
                               "type": "string",
                               "pattern": "^[a-z0-9]{8,20}$"
                             },
+                            "size": {
+                              "type": "object",
+                              "properties": {
+                                "sizeKey": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 40
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "unit": {
+                                  "type": "string",
+                                  "enum": [
+                                    "px",
+                                    "in"
+                                  ]
+                                },
+                                "width": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                },
+                                "height": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                }
+                              },
+                              "required": [
+                                "sizeKey",
+                                "unit",
+                                "width",
+                                "height"
+                              ]
+                            },
                             "background": {
                               "default": "#ffffff",
                               "type": "string",
@@ -148567,11 +148604,11 @@
     "/v1/commands/design.design.resize": {
       "post": {
         "operationId": "command_design_design_resize",
-        "summary": "Make it another size: a copy of a design, or of a template, laid out again for a page of another size. Everything keeps its place and is made bigger or smaller to fit, and backgrounds stretch to the new edges. The design it’s made from stays as it is.",
+        "summary": "Change size: a design, or a template, laid out again for a page of another size. Everything keeps its place and is made bigger or smaller to fit, and backgrounds stretch to the new edges. By default a copy is made and the design it’s made from stays as it is; with copy false the design itself changes, every page or only one, and what it was is kept as an earlier version first.",
         "tags": [
           "commands"
         ],
-        "description": "Risk level 1. Requires design.use. Emits design.design.resized.",
+        "description": "Risk level 1. Requires design.use. Emits design.design.resized, design.design.changed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -148593,6 +148630,16 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
+                  },
+                  "copy": {
+                    "description": "Left out or true: a copy is made in the new size, and the design stays as it is. False: the design itself changes size (what it was is kept in Earlier versions).",
+                    "type": "boolean"
+                  },
+                  "page": {
+                    "description": "With copy false: only this page changes size (counted from 1), so one design can hold pages of different sizes. Left out, every page changes.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
                   },
                   "sizeKey": {
                     "description": "A ready size for the copy: post (1080 × 1350), square, story, wide, email (an email header, 1200 × 600), flyer (8.5 × 11 in), newsletter, card (business card), postcard, poster, sign (yard sign).",
@@ -148676,6 +148723,21 @@
                     },
                     "room": {
                       "type": "boolean"
+                    },
+                    "copy": {
+                      "type": "boolean"
+                    },
+                    "page": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -148687,7 +148749,9 @@
                     "fromSize",
                     "size",
                     "pages",
-                    "room"
+                    "room",
+                    "copy",
+                    "page"
                   ],
                   "additionalProperties": false
                 }
@@ -149692,6 +149756,44 @@
                                 "type": "string",
                                 "pattern": "^[a-z0-9]{8,20}$"
                               },
+                              "size": {
+                                "type": "object",
+                                "properties": {
+                                  "sizeKey": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 40
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "unit": {
+                                    "type": "string",
+                                    "enum": [
+                                      "px",
+                                      "in"
+                                    ]
+                                  },
+                                  "width": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "height": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "sizeKey",
+                                  "unit",
+                                  "width",
+                                  "height"
+                                ],
+                                "additionalProperties": false
+                              },
                               "background": {
                                 "default": "#ffffff",
                                 "type": "string",
@@ -150552,6 +150654,25 @@
                         "pages"
                       ],
                       "additionalProperties": false
+                    },
+                    "sizeKey": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "px",
+                        "in"
+                      ]
+                    },
+                    "width": {
+                      "type": "number"
+                    },
+                    "height": {
+                      "type": "number"
                     }
                   },
                   "required": [
@@ -150560,7 +150681,11 @@
                     "template",
                     "revision",
                     "savedAt",
-                    "doc"
+                    "doc",
+                    "sizeKey",
+                    "unit",
+                    "width",
+                    "height"
                   ],
                   "additionalProperties": false
                 }
@@ -303688,6 +303813,44 @@
                                 "type": "string",
                                 "pattern": "^[a-z0-9]{8,20}$"
                               },
+                              "size": {
+                                "type": "object",
+                                "properties": {
+                                  "sizeKey": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 40
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "unit": {
+                                    "type": "string",
+                                    "enum": [
+                                      "px",
+                                      "in"
+                                    ]
+                                  },
+                                  "width": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "height": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "sizeKey",
+                                  "unit",
+                                  "width",
+                                  "height"
+                                ],
+                                "additionalProperties": false
+                              },
                               "background": {
                                 "default": "#ffffff",
                                 "type": "string",
@@ -304551,6 +304714,12 @@
                     },
                     "canRemove": {
                       "type": "boolean"
+                    },
+                    "pageSizes": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
                     }
                   },
                   "required": [
@@ -304569,7 +304738,8 @@
                     "updatedAt",
                     "editedBy",
                     "doc",
-                    "canRemove"
+                    "canRemove",
+                    "pageSizes"
                   ],
                   "additionalProperties": false
                 }
@@ -305069,6 +305239,44 @@
                                     "id": {
                                       "type": "string",
                                       "pattern": "^[a-z0-9]{8,20}$"
+                                    },
+                                    "size": {
+                                      "type": "object",
+                                      "properties": {
+                                        "sizeKey": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "maxLength": 40
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "unit": {
+                                          "type": "string",
+                                          "enum": [
+                                            "px",
+                                            "in"
+                                          ]
+                                        },
+                                        "width": {
+                                          "type": "number",
+                                          "exclusiveMinimum": 0
+                                        },
+                                        "height": {
+                                          "type": "number",
+                                          "exclusiveMinimum": 0
+                                        }
+                                      },
+                                      "required": [
+                                        "sizeKey",
+                                        "unit",
+                                        "width",
+                                        "height"
+                                      ],
+                                      "additionalProperties": false
                                     },
                                     "background": {
                                       "default": "#ffffff",
@@ -306160,6 +306368,44 @@
                                 "type": "string",
                                 "pattern": "^[a-z0-9]{8,20}$"
                               },
+                              "size": {
+                                "type": "object",
+                                "properties": {
+                                  "sizeKey": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 40
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "unit": {
+                                    "type": "string",
+                                    "enum": [
+                                      "px",
+                                      "in"
+                                    ]
+                                  },
+                                  "width": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "height": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "sizeKey",
+                                  "unit",
+                                  "width",
+                                  "height"
+                                ],
+                                "additionalProperties": false
+                              },
                               "background": {
                                 "default": "#ffffff",
                                 "type": "string",
@@ -307020,6 +307266,25 @@
                         "pages"
                       ],
                       "additionalProperties": false
+                    },
+                    "sizeKey": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "px",
+                        "in"
+                      ]
+                    },
+                    "width": {
+                      "type": "number"
+                    },
+                    "height": {
+                      "type": "number"
                     }
                   },
                   "required": [
@@ -307029,7 +307294,11 @@
                     "savedBy",
                     "why",
                     "pages",
-                    "doc"
+                    "doc",
+                    "sizeKey",
+                    "unit",
+                    "width",
+                    "height"
                   ],
                   "additionalProperties": false
                 }

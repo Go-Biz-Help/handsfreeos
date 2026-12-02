@@ -10,6 +10,7 @@ import {
   PREVIEW_SIDE,
   type DesignDoc,
 } from '@hfos/core/addons/design/doc';
+import { pageSizeOn } from '@hfos/core/addons/design/sizes';
 
 const dataUrlOf = (blob: Blob): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -26,7 +27,9 @@ async function draw(doc: DesignDoc, page: { width: number; height: number }): Pr
     import('./editor/src'),
   ]);
   await fontsReady(fontsIn(doc));
-  const scale = PREVIEW_SIDE / Math.max(page.width, page.height);
+  // Its first page, which may be a size of its own.
+  const first = pageSizeOn(doc.pages[0], page);
+  const scale = PREVIEW_SIDE / Math.max(first.width, first.height);
   let picture = '';
   // As sharp as fits in what a small picture may weigh.
   for (const quality of [0.82, 0.6, 0.4]) {
@@ -40,7 +43,10 @@ async function draw(doc: DesignDoc, page: { width: number; height: number }): Pr
 
 let line: Promise<unknown> = Promise.resolve();
 
-/** A drawing's small picture, as a JPEG the page can show as it is. Waits its turn behind the ones asked for first. */
+/**
+ * A drawing's small picture, as a JPEG the page can show as it is. Waits its turn behind the ones asked for first.
+ * `page` is the design's page: a first page that says a size of its own is drawn at that size.
+ */
 export function drawSmall(
   doc: DesignDoc,
   page: { width: number; height: number },

@@ -102,7 +102,7 @@ pages of different sizes in one design; the AI teammate makes a design both it a
 thing's size while resizing, type a size, lock its shape, lock X or Y and the angle; more shapes; fonts that
 preview on hover and change only on a click; and a button that fits a box to its words.
 
-Group, Lock, Make it another size (a copy) and the Assistant making and changing designs were already built, so
+Group, Lock, a copy in another size and the Assistant making and changing designs were already built, so
 this round makes them easier to find and fills what's missing. The owner picked "merge each when green" for these
 parts.
 
@@ -110,10 +110,22 @@ parts.
     Y and angle, Keep shape, a lock for X, Y and the angle, and Fit box to words.
 11. **Picking and more to pick from (built).** Drag a box to pick several things, a right-click menu with Group
     and Lock, click a locked thing to pick it and unlock it, 16 more shapes, and a font list that previews on hover.
-12. **Sizes.** Change a design's own size in place, and pages of different sizes in one design.
-13. **AI designs.** Questions to the owner first: what's missing from what the Assistant makes and changes today.
-14. **Video, with animation and audio.** Questions to the owner first: it's a big build, with choices that cost
-    money.
+12. **Sizes (built).** Change a design's own size in place, and pages of different sizes in one design.
+
+The same day the owner sent a second batch: more kinds of things to add, several of each (shapes, graphics,
+animations, photos, videos, audio, charts, forms, sheets, tables, frames, grids, mockups, 3D), animations for
+words, more effects for words, and more animations. They came as pictures of another tool's lists. Those say what
+to cover, never how it looks or what it's called ("Staying clear of Canva", below). With the notes still open
+from the first batch, the order is:
+
+13. **More word effects.** Our own names and our own drawing of each.
+14. **Graphics, frames and photo grids.** Drawn here, like the shapes.
+15. **Charts and tables.**
+16. **Animations, and a video to download with sound.** For words, for things and between pages.
+
+Then, each after the owner's picks, since they cost money or are big builds: stock videos and music (never Pexels
+or Pixabay), mockups, 3D, whether forms and sheets belong in a design at all, and AI designs (what's missing from
+what the Assistant makes and changes today).
 
 ## Part 1 as built
 
@@ -324,6 +336,22 @@ parts.
   a width, height, X, Y and angle to type, and the locks beside X, Y and the angle. A group that's locked stays
   one thing: a click picks all of it, and one lock unlocks it.
 
+## Part 12 as built
+
+- **Change size.** ⋯ → Change size, or the Size line in the panel with nothing picked. Pick a ready size or type
+  one, then what gets it: the design itself (every page), only the page that's showing, or a copy.
+- **The design itself changes at once,** and Undo takes it back. Everything keeps its place and is made bigger or
+  smaller to fit, and backgrounds stretch to the new edges, as a copy in another size always did.
+- **Pages of different sizes.** Each page may have a size of its own. The strip shows each in its shape, the panel
+  says the size of the one showing, and a new page is the size of the page it comes after.
+- **Every file comes out right.** A PDF's pages are each their own size, pictures in a zip are each their page's,
+  and so are a file on a customer, one for each customer, earlier versions and the phone's picture.
+- **A design's own size is its first page's,** on Designs, in search and on the phone.
+- **The Assistant** changes a design's size in place, every page or one, with the tool that made a copy
+  (`design_resize_design`, `copy: false`), on a card. What the design was is kept in Earlier versions first.
+- **Where it differs from the notes.** Make it another size became Change size, with the copy as one of its three
+  choices. No migration: a page's size is kept in the drawing, and a page that says none is the design's size.
+
 ## Staying clear of Canva
 
 The add-on takes the idea of an easy design tool, which nobody owns, and nothing of Canva's own. This is care, not
@@ -332,7 +360,7 @@ legal advice.
 | What          | The rule                                                                                             |
 | ------------- | ---------------------------------------------------------------------------------------------------- |
 | Name          | Nothing close to Canva or Canvas                                                                     |
-| Feature names | No "Magic" names. Ours stay plain: Write it for me, Remove background, Make it another size          |
+| Feature names | No "Magic" names. Ours stay plain: Write it for me, Remove background, Change size                   |
 | Look          | HandsFreeOS's own colors, icons and layout. Screens come from our own boards, never from screenshots |
 | Templates     | Drawn by us from scratch. Never traced, exported or adapted. No bringing in Canva files or links     |
 | Fonts         | The Google fonts the app already offers                                                              |

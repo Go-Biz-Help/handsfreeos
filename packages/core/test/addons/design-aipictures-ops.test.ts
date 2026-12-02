@@ -1,9 +1,12 @@
 /**
- * Design Studio's AI pictures and Make it another size on the database (docs/designstudio.md, "AI pictures" and "Make
- * it another size"), as the people of a business:
+ * Design Studio's AI pictures and Change size on the database (docs/designstudio.md, "AI pictures" and "Change
+ * size"), as the people of a business:
  *
- *   - Make it another size makes a copy laid out for the new page, named for its size, and leaves the design it was
- *     made from as it was; a template's copy is a template; the same size is refused;
+ *   - Change size makes a copy laid out for the new page, named for its size, and leaves the design it was made from
+ *     as it was; a template's copy is a template; the same size is refused;
+ *   - or it changes the design itself, every page or only one, keeping what it was as an earlier version first; the
+ *     design's own size is its first page's, however that page came to be first; and an earlier version comes back
+ *     in the size it was;
  *   - asking for a picture, or for a background to be removed, only writes the ask down and says so: nothing is in
  *     Your pictures, and nothing is charged, until the worker has made it;
  *   - only people who may add to Your pictures may ask, though anyone who uses Design Studio can see how asks went;
@@ -20,7 +23,14 @@ import { AI_PICTURE_LIMITS, AI_PICTURE_REFUSALS as R } from '../../src/addons/de
 import { blankDoc, type DesignDoc, type TextLayer } from '../../src/addons/design/doc';
 import { designAddon } from '../../src/addons/design/manifest';
 import { designAddonServer } from '../../src/addons/design/server';
-import { newShape, newText, withBackground, withLayer } from '../../src/addons/design/things';
+import {
+  newPage,
+  newShape,
+  newText,
+  withBackground,
+  withLayer,
+  withPage,
+} from '../../src/addons/design/things';
 import { PICTURE_LIBRARY_MAX } from '../../src/look/pictures';
 import {
   executeCommand,
@@ -168,7 +178,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(closeTestDbs);
 
-describe('Make it another size', () => {
+describe('Change size', () => {
   const FLYER = { width: 816, height: 1056 };
   /** A flyer with a heading, and a band of color along its bottom edge. */
   function flyer(): DesignDoc {
@@ -287,6 +297,212 @@ describe('Make it another size', () => {
     expect(await as(member, 'design.design.get', { designId: out.designId })).toMatchObject({
       template: true,
       sizeKey: 'story',
+    });
+  });
+
+  const FLYER_SIZE = { sizeKey: 'flyer', unit: 'in', width: 8.5, height: 11 };
+  const SQUARE_SIZE = { sizeKey: 'square', unit: 'px', width: 1080, height: 1080 };
+  const STORY_SIZE = { sizeKey: 'story', unit: 'px', width: 1080, height: 1920 };
+  const versions = (designId: string) =>
+    as(member, 'design.version.list', { designId }).then((r) => r.versions as Any[]);
+  /** A flyer of two pages: the one above, and a plain one after it. */
+  async function savedTwoPages(name: string): Promise<string> {
+    const { designId } = await as(member, 'design.design.create', { sizeKey: 'flyer', name });
+    const doc = flyer();
+    await as(member, 'design.design.save', {
+      designId,
+      revision: 1,
+      doc: withPage(doc, { ...newPage(doc.pages[0]), background: '#14325c' }),
+    });
+    return designId;
+  }
+
+  it('changes the design itself, every page, and keeps what it was first', async () => {
+    const designId = await saved('Open house');
+    const out = await as(member, 'design.design.resize', {
+      designId,
+      sizeKey: 'square',
+      copy: false,
+    });
+    expect(out).toMatchObject({
+      designId,
+      name: 'Open house',
+      fromDesignId: designId,
+      pages: 1,
+      copy: false,
+      page: null,
+      room: false,
+    });
+    expect(out.fromSize).toContain('8.5');
+    expect(out.size).toContain('1080');
+
+    // The design is that size now, its page says so, and everything on it was laid out again.
+    const now = await as(member, 'design.design.get', { designId });
+    expect(now).toMatchObject({ ...SQUARE_SIZE, name: 'Open house', revision: 3, pageSizes: true });
+    expect(now.doc.pages[0].size).toEqual(SQUARE_SIZE);
+    const [heading, band] = now.doc.pages[0].layers;
+    expect(heading.text).toBe('Spring tune-up');
+    expect([band.x, band.width]).toEqual([0, 1080]);
+    expect(band.y + band.height).toBeCloseTo(1080, 1);
+    // No copy was made, and the business's history says what changed.
+    expect(await eventsOf(designId, 'design.design.resized')).toEqual([]);
+    expect(await eventsOf(designId, 'design.design.changed')).toHaveLength(1);
+
+    // What it was is an earlier version, which still says the size it was drawn for.
+    const kept = await versions(designId);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({ revision: 2 });
+    const was = await as(member, 'design.version.get', { designId, versionId: kept[0].id });
+    expect(was).toMatchObject(SQUARE_SIZE);
+    expect(was.doc.pages[0].size).toEqual(FLYER_SIZE);
+    expect(was.doc.pages[0].layers[1]).toMatchObject({ width: 816, height: 100 });
+
+    // Brought back, the design is a flyer again, and the square one is kept in its turn.
+    const back = await as(member, 'design.version.restore', { designId, versionId: kept[0].id });
+    expect(back).toMatchObject({ ...FLYER_SIZE, revision: 4 });
+    expect(back.doc.pages[0].size).toEqual(FLYER_SIZE);
+    expect(await as(member, 'design.design.get', { designId })).toMatchObject({
+      ...FLYER_SIZE,
+      revision: 4,
+    });
+    const [square] = await versions(designId);
+    expect(
+      (await as(member, 'design.version.get', { designId, versionId: square.id })).doc.pages[0]
+        .size,
+    ).toEqual(SQUARE_SIZE);
+  });
+
+  it('changes only one page, and the design’s size is its first page’s', async () => {
+    const designId = await savedTwoPages('Two sizes');
+    // Page 2 becomes a story: the design is still a flyer, and each page says its size.
+    const out = await as(member, 'design.design.resize', {
+      designId,
+      sizeKey: 'story',
+      copy: false,
+      page: 2,
+    });
+    expect(out).toMatchObject({ copy: false, page: 2, pages: 2 });
+    expect(out.fromSize).toContain('8.5');
+    let now = await as(member, 'design.design.get', { designId });
+    expect(now).toMatchObject(FLYER_SIZE);
+    expect(now.doc.pages.map((p: Any) => p.size)).toEqual([FLYER_SIZE, STORY_SIZE]);
+
+    // A design with pages of two sizes says so, and the first page is changed alone.
+    const first = await as(member, 'design.design.resize', {
+      designId,
+      sizeKey: 'square',
+      copy: false,
+      page: 1,
+    });
+    expect(first.fromSize).toContain('8.5');
+    now = await as(member, 'design.design.get', { designId });
+    expect(now).toMatchObject(SQUARE_SIZE);
+    expect(now.doc.pages.map((p: Any) => p.size)).toEqual([SQUARE_SIZE, STORY_SIZE]);
+
+    // The story moved to the front makes the design a story: its size follows whichever page is first.
+    await as(member, 'design.design.change', {
+      designId,
+      steps: [{ do: 'move_page', page: 2, to: 'earlier' }],
+    });
+    now = await as(member, 'design.design.get', { designId });
+    expect(now).toMatchObject(STORY_SIZE);
+    expect(now.doc.pages.map((p: Any) => p.size)).toEqual([STORY_SIZE, SQUARE_SIZE]);
+
+    // Every page, asked of a design whose pages differ, makes them all that size.
+    const all = await as(member, 'design.design.resize', {
+      designId,
+      sizeKey: 'story',
+      copy: false,
+    });
+    expect(all.fromSize).toBe('Pages of different sizes');
+    now = await as(member, 'design.design.get', { designId });
+    expect(now.doc.pages.map((p: Any) => p.size)).toEqual([STORY_SIZE, STORY_SIZE]);
+
+    // A copy is one size all through, so none of its pages says a size of its own.
+    const copy = await as(member, 'design.design.resize', { designId, sizeKey: 'square' });
+    expect(copy).toMatchObject({ copy: true, page: null, pages: 2 });
+    const made = await as(member, 'design.design.get', { designId: copy.designId });
+    expect(made).toMatchObject(SQUARE_SIZE);
+    expect(made.doc.pages.map((p: Any) => p.size)).toEqual([undefined, undefined]);
+  });
+
+  it('follows the editor’s save: a first page of another size is the design’s size', async () => {
+    const designId = await saved('From the editor');
+    const doc = flyer();
+    const sized = {
+      ...doc,
+      pages: [{ ...doc.pages[0]!, size: { sizeKey: null, unit: 'px', width: 1200, height: 1500 } }],
+    };
+    await as(member, 'design.design.save', { designId, revision: 2, doc: sized });
+    expect(await as(member, 'design.design.get', { designId })).toMatchObject({
+      sizeKey: null,
+      unit: 'px',
+      width: 1200,
+      height: 1500,
+      revision: 3,
+    });
+    // A page saying the size the design already is changes nothing about the design.
+    await as(member, 'design.design.save', { designId, revision: 3, doc: sized });
+    expect(await as(member, 'design.design.get', { designId })).toMatchObject({
+      sizeKey: null,
+      width: 1200,
+      revision: 4,
+    });
+    // A page can't say a ready size it isn't, or one no page can be.
+    const wrong = (size: unknown) => ({ ...doc, pages: [{ ...doc.pages[0]!, size }] });
+    for (const size of [
+      { sizeKey: 'square', unit: 'px', width: 1080, height: 1920 },
+      { sizeKey: null, unit: 'px', width: 5, height: 1080 },
+    ])
+      await expectHfos(
+        () => as(member, 'design.design.save', { designId, revision: 4, doc: wrong(size) }),
+        'validation',
+      );
+  });
+
+  it('refuses the size a page already is, a page that isn’t there, and a copy of one page', async () => {
+    const designId = await savedTwoPages('Refused');
+    await expectHfos(
+      () => as(member, 'design.design.resize', { designId, sizeKey: 'flyer', copy: false }),
+      'design_size_same',
+      409,
+    );
+    await expectHfos(
+      () =>
+        as(member, 'design.design.resize', { designId, sizeKey: 'flyer', copy: false, page: 2 }),
+      'design_size_same',
+      409,
+    );
+    await expectHfos(
+      () =>
+        as(member, 'design.design.resize', { designId, sizeKey: 'square', copy: false, page: 3 }),
+      'design_size_page_gone',
+      404,
+    );
+    await expectHfos(
+      () => as(member, 'design.design.resize', { designId, sizeKey: 'square', page: 2 }),
+      'design_copy_whole_only',
+      400,
+    );
+    // Nothing changed, and nothing was kept.
+    expect(await as(member, 'design.design.get', { designId })).toMatchObject({
+      ...FLYER_SIZE,
+      revision: 2,
+    });
+    expect(await versions(designId)).toEqual([]);
+    // A newsletter is a flyer's measurements under another name: the design itself can take the name, though a
+    // copy that size would be the design again.
+    const named = await as(member, 'design.design.resize', {
+      designId,
+      sizeKey: 'newsletter',
+      copy: false,
+    });
+    expect(named.room).toBe(false);
+    expect(await as(member, 'design.design.get', { designId })).toMatchObject({
+      sizeKey: 'newsletter',
+      unit: 'in',
+      width: 8.5,
+      height: 11,
     });
   });
 });

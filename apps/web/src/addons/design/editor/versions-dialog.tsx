@@ -6,6 +6,8 @@
  */
 import { DESIGN_LIMITS, type DesignDoc } from '@hfos/core/addons/design/doc';
 import type { PageSize } from '@hfos/core/addons/design/layout';
+import { withSizesSaid } from '@hfos/core/addons/design/resize';
+import { pageSizeOf, pageSizeOn } from '@hfos/core/addons/design/sizes';
 import { agoWords, DESIGN_WORDS } from '@hfos/core/addons/design/words';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -39,13 +41,15 @@ export function VersionsDialog({
   timeZone: string;
   /** Saves what the editor hasn't saved yet. False when it couldn't. */
   flush: () => Promise<boolean>;
-  /** An earlier version came back: the design's drawing and revision as they are now. */
+  /** An earlier version came back: the design's drawing, every page saying its size, and its revision now. */
   onRestored: (back: { doc: DesignDoc; revision: number }) => void;
 }) {
   const [list, setList] = useState<DesignVersion[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [pictures, setPictures] = useState<Record<string, string | 'failed'>>({});
+  /** Each drawn version's first page, which may not be the size the page showing is. */
+  const [shapes, setShapes] = useState<Record<string, PageSize>>({});
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
@@ -60,6 +64,7 @@ export function VersionsDialog({
     setFailed(false);
     setPickedId(null);
     setPictures({});
+    setShapes({});
     setNow(new Date());
     void (async () => {
       try {
@@ -95,7 +100,12 @@ export function VersionsDialog({
             body: { workspaceId, designId, versionId: pickedId },
           }),
         );
-        const picture = await drawSmall(got.doc as unknown as DesignDoc, page);
+        const doc = got.doc as unknown as DesignDoc;
+        // A page of it that says no size is the design's size as it is now.
+        const design = pageSizeOf(got);
+        const first = pageSizeOn(doc.pages[0], design);
+        if (on) setShapes((s) => ({ ...s, [pickedId]: first }));
+        const picture = await drawSmall(doc, design);
         if (on) setPictures((p) => ({ ...p, [pickedId]: picture }));
       } catch {
         if (on) setPictures((p) => ({ ...p, [pickedId]: 'failed' }));
@@ -104,7 +114,7 @@ export function VersionsDialog({
     return () => {
       on = false;
     };
-  }, [open, pickedId, pictures, workspaceId, designId, page]);
+  }, [open, pickedId, pictures, workspaceId, designId]);
 
   const picked = list?.find((v) => v.id === pickedId) ?? null;
   const picture = pickedId ? pictures[pickedId] : undefined;
@@ -123,7 +133,15 @@ export function VersionsDialog({
           body: { workspaceId, designId, versionId: picked.id },
         }),
       );
-      onRestored({ doc: back.doc as unknown as DesignDoc, revision: back.revision });
+      onRestored({
+        doc: withSizesSaid(back.doc as unknown as DesignDoc, {
+          sizeKey: back.sizeKey,
+          unit: back.unit,
+          width: back.width,
+          height: back.height,
+        }),
+        revision: back.revision,
+      });
       toast.success(L.restored(name));
       onOpenChange(false);
     } catch (e) {
@@ -188,8 +206,8 @@ export function VersionsDialog({
             </ul>
             <div>
               <DesignPicture
-                width={page.width}
-                height={page.height}
+                width={(pickedId ? shapes[pickedId] : null)?.width ?? page.width}
+                height={(pickedId ? shapes[pickedId] : null)?.height ?? page.height}
                 picture={picture && picture !== 'failed' ? picture : null}
                 empty={picture === 'failed' ? L.drawFailed : L.drawing}
                 className="rounded-control"

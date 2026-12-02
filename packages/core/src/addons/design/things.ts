@@ -742,11 +742,12 @@ export function canMove(doc: DesignDoc, id: string, how: Order): boolean {
 export const canAddPage = (doc: DesignDoc): boolean => doc.pages.length < DESIGN_LIMITS.pages;
 
 /**
- * A new blank page, in the color of the page it comes after (still following the brand kit where that one does), so a
- * carousel or a card's back starts on the same paper.
+ * A new blank page, the size and the color of the page it comes after (still following the brand kit where that one
+ * does), so a carousel or a card's back starts on the same paper.
  */
 export const newPage = (like?: DesignPage): DesignPage => ({
   id: newLayerId(),
+  ...(like?.size ? { size: like.size } : {}),
   background: like?.background ?? '#ffffff',
   ...(like?.backgroundFrom ? { backgroundFrom: like.backgroundFrom } : {}),
   layers: [],

@@ -29,8 +29,8 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  * - AI pictures (the worker's stand-ins for the image model and the cut-out service): Make a picture asks for a few
  *   words first, then the picture lands on the page and in Your pictures while the editor stays free. Remove
  *   background puts the new picture in its place, with both kept in Your pictures.
- * - Make it another size starts on a size the design isn't, refuses its own size, says when the copy will have room
- *   left over, and opens the copy while the first design stays.
+ * - Change size, as a copy: it starts on a size the design isn't, refuses its own size, says when the copy will have
+ *   room left over, and opens the copy while the first design stays.
  * - The bigger brand kit: a new heading starts in the kit's heading font and follows it, while other words stay in
  *   the kit's font. The Brand kit panel offers the kit's other colors, and one used on words is kept as picked.
  * - One for each customer: Make one for each customer says a design has no blanks until Words → A customer's details
@@ -50,6 +50,11 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   together they have a size and a place: a typed X moves them both, a typed width resizes them in step, and the
  *   lock beside X holds them both. Grouped and locked they stay picked as one locked thing, which a click picks
  *   whole and its notice unlocks.
+ * - Change size, on the design itself: with nothing picked the panel says the page's size. A square post made a story
+ *   is a story at once, with what's on it kept, and Undo and Redo take the change back and forth. A design's own
+ *   size is refused. A page added to it is the same size; Change size from the panel changes only that page, so the
+ *   design has pages of two sizes, each shown in its own shape after a reload. Download says each page comes out at
+ *   its own size, and Designs shows the design at its first page's size.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -627,11 +632,12 @@ test('an owner has the AI make a picture, removes its background, and makes the 
   await expect(layers).toHaveCount(1);
   await saved(page);
 
-  // Make it another size starts on a size this flyer isn't, and won't make a copy the same size.
+  // Change size starts on a size this flyer isn't, and won't make a copy the same size.
   await editor.getByTestId('design-editor-more').click();
   await page.getByTestId('design-resize').click();
-  const resize = page.getByRole('dialog', { name: 'Make it another size' });
+  const resize = page.getByRole('dialog', { name: 'Change size' });
   await expect(resize.getByTestId('design-size-square')).toBeChecked();
+  await resize.getByTestId('design-resize-copy').check({ force: true });
   await resize.getByTestId('design-size-flyer').check({ force: true });
   await expect(resize.getByRole('alert')).toHaveText(
     'This design is that size already. Pick another size for the copy.',
@@ -1098,4 +1104,115 @@ test('an owner adds a star, picks things with a dragged box and the right-click 
   await editor.getByTestId('design-rail-layers').click();
   await editor.getByTestId('design-layer').first().click();
   await expect(editor.getByTestId('design-font')).toHaveAttribute('data-font', 'Playfair Display');
+});
+
+test('an owner makes a square post a story and takes it back, then gives the second page a size of its own', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-sizes');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Open house');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+
+  // With nothing picked, the panel says the page's size. A box goes on, and is let go of.
+  const size = editor.getByTestId('design-page-size');
+  await expect(size).toHaveText('Square post · 1080 × 1080');
+  await editor.getByTestId('design-rail-shapes').click();
+  await editor.getByTestId('design-add-rect').click();
+  await expect(editor.getByTestId('design-width')).toBeVisible();
+  await editor.getByTestId('design-page').focus();
+  await page.keyboard.press('Escape');
+  await expect(size).toBeVisible();
+
+  // Change size, from the menu: the design itself, which has one page, or a copy. The size it is already is refused.
+  await editor.getByTestId('design-editor-more').click();
+  await page.getByTestId('design-resize').click();
+  const resize = page.getByRole('dialog', { name: 'Change size' });
+  await expect(resize.getByTestId('design-resize-all')).toBeChecked();
+  await expect(resize.getByTestId('design-resize-one')).toHaveCount(0);
+  await resize.getByTestId('design-size-square').check({ force: true });
+  await expect(resize.getByRole('alert')).toHaveText(
+    'This design is that size already. Pick another size.',
+  );
+  await expect(resize.getByTestId('design-resize-go')).toBeDisabled();
+
+  // A story is a very different shape, and it says so. Changed, the page is a story with the box still on it.
+  await resize.getByTestId('design-size-story').check({ force: true });
+  await expect(resize.getByRole('alert')).toHaveCount(0);
+  await expect(resize.getByTestId('design-resize-room')).toContainText('room left over');
+  await expect(resize.getByTestId('design-resize-go')).toHaveText('Change size');
+  await resize.getByTestId('design-resize-go').click();
+  await expect(
+    page.getByText('This design is now Story · 1080 × 1920. Undo takes it back.'),
+  ).toBeVisible();
+  await expect(resize).toHaveCount(0);
+  await expect(size).toHaveText('Story · 1080 × 1920');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(1);
+
+  // Undo takes the size back, and Redo makes it a story again.
+  await editor.getByTestId('design-undo').click();
+  await expect(size).toHaveText('Square post · 1080 × 1080');
+  await expect(layers).toHaveCount(1);
+  await editor.getByTestId('design-redo').click();
+  await expect(size).toHaveText('Story · 1080 × 1920');
+
+  // A page added to it is a story too. Change size, from the panel, starts on only that page.
+  const strip = editor.getByTestId('design-pages');
+  await strip.getByTestId('design-page-add').click();
+  await expect(strip.getByTestId('design-page-2')).toHaveAttribute('aria-current', 'page');
+  await expect(size).toHaveText('Story · 1080 × 1920');
+  await editor.getByTestId('design-page-size-change').click();
+  await expect(resize.getByTestId('design-resize-one')).toBeChecked();
+  await resize.getByTestId('design-size-story').check({ force: true });
+  await expect(resize.getByRole('alert')).toHaveText(
+    'Page 2 is that size already. Pick another size.',
+  );
+  await resize.getByTestId('design-size-wide').check({ force: true });
+  await resize.getByTestId('design-resize-go').click();
+  await expect(
+    page.getByText('Page 2 is now Wide post · 1200 × 630. Undo takes it back.'),
+  ).toBeVisible();
+  await expect(size).toHaveText('Wide post · 1200 × 630');
+  await expect(editor.getByTestId('design-page-sizes')).toHaveText(
+    'This design has pages of 2 sizes.',
+  );
+  await strip.getByTestId('design-page-1').click();
+  await expect(size).toHaveText('Story · 1080 × 1920');
+  await saved(page);
+
+  // It's all kept: after a reload each page is still its own size.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await expect(size).toHaveText('Story · 1080 × 1920');
+  await strip.getByTestId('design-page-2').click();
+  await expect(size).toHaveText('Wide post · 1200 × 630');
+
+  // Download hands each page over at its own size, as pictures in one zip file.
+  await editor.getByTestId('design-download').click();
+  await page.getByTestId('design-download-png').check({ force: true });
+  await page.getByTestId('design-download-all').check({ force: true });
+  await expect(page.getByTestId('design-download-size')).toContainText(
+    'Each page comes out at its own size',
+  );
+  const [zip] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('design-download-go').click(),
+  ]);
+  expect(zip.suggestedFilename()).toBe('Open house.zip');
+
+  // Designs shows it at its first page's size.
+  await editor.getByTestId('design-back').click();
+  await expect(page.getByTestId('design-designs').getByTestId('design-card')).toContainText(
+    'Story · 1080 × 1920 · 2 pages',
+  );
 });

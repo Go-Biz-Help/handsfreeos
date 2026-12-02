@@ -4687,8 +4687,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Make it another size: a copy of a design, or of a template, laid out again for a page of another size. Everything keeps its place and is made bigger or smaller to fit, and backgrounds stretch to the new edges. The design it’s made from stays as it is.
-         * @description Risk level 1. Requires design.use. Emits design.design.resized.
+         * Change size: a design, or a template, laid out again for a page of another size. Everything keeps its place and is made bigger or smaller to fit, and backgrounds stretch to the new edges. By default a copy is made and the design it’s made from stays as it is; with copy false the design itself changes, every page or only one, and what it was is kept as an earlier version first.
+         * @description Risk level 1. Requires design.use. Emits design.design.resized, design.design.changed.
          */
         post: operations["command_design_design_resize"];
         delete?: never;
@@ -40316,10 +40316,14 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Left out or true: a copy is made in the new size, and the design stays as it is. False: the design itself changes size (what it was is kept in Earlier versions). */
+                    copy?: boolean;
                     /** Format: uuid */
                     designId: string;
                     height?: number;
                     name?: string;
+                    /** @description With copy false: only this page changes size (counted from 1), so one design can hold pages of different sizes. Left out, every page changes. */
+                    page?: number;
                     /**
                      * @description A ready size for the copy: post (1080 × 1350), square, story, wide, email (an email header, 1200 × 600), flyer (8.5 × 11 in), newsletter, card (business card), postcard, poster, sign (yard sign).
                      * @enum {string}
@@ -40344,6 +40348,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        copy: boolean;
                         /** Format: uuid */
                         designId: string;
                         /** Format: uuid */
@@ -40351,6 +40356,7 @@ export interface operations {
                         fromName: string;
                         fromSize: string;
                         name: string;
+                        page: number | null;
                         pages: number;
                         room: boolean;
                         size: string;
@@ -40566,6 +40572,13 @@ export interface operations {
                                 x: number;
                                 y: number;
                             })[];
+                            size?: {
+                                height: number;
+                                sizeKey: string | null;
+                                /** @enum {string} */
+                                unit: "px" | "in";
+                                width: number;
+                            };
                         }[];
                         /** @enum {number} */
                         v: 1;
@@ -41004,14 +41017,26 @@ export interface operations {
                                     x: number;
                                     y: number;
                                 })[];
+                                size?: {
+                                    height: number;
+                                    sizeKey: string | null;
+                                    /** @enum {string} */
+                                    unit: "px" | "in";
+                                    width: number;
+                                };
                             }[];
                             /** @enum {number} */
                             v: 1;
                         };
+                        height: number;
                         name: string;
                         revision: number;
                         savedAt: string;
+                        sizeKey: string | null;
                         template: boolean;
+                        /** @enum {string} */
+                        unit: "px" | "in";
+                        width: number;
                     };
                 };
             };
@@ -88764,6 +88789,13 @@ export interface operations {
                                     x: number;
                                     y: number;
                                 })[];
+                                size?: {
+                                    height: number;
+                                    sizeKey: string | null;
+                                    /** @enum {string} */
+                                    unit: "px" | "in";
+                                    width: number;
+                                };
                             }[];
                             /** @enum {number} */
                             v: 1;
@@ -88776,6 +88808,8 @@ export interface operations {
                         id: string;
                         name: string;
                         pages: number;
+                        /** @enum {boolean} */
+                        pageSizes: true;
                         previewRevision: number | null;
                         revision: number;
                         size: string;
@@ -89251,6 +89285,13 @@ export interface operations {
                                         x: number;
                                         y: number;
                                     })[];
+                                    size?: {
+                                        height: number;
+                                        sizeKey: string | null;
+                                        /** @enum {string} */
+                                        unit: "px" | "in";
+                                        width: number;
+                                    };
                                 }[];
                                 /** @enum {number} */
                                 v: 1;
@@ -89493,18 +89534,30 @@ export interface operations {
                                     x: number;
                                     y: number;
                                 })[];
+                                size?: {
+                                    height: number;
+                                    sizeKey: string | null;
+                                    /** @enum {string} */
+                                    unit: "px" | "in";
+                                    width: number;
+                                };
                             }[];
                             /** @enum {number} */
                             v: 1;
                         };
+                        height: number;
                         /** Format: uuid */
                         id: string;
                         pages: number;
                         revision: number;
                         savedAt: string;
                         savedBy: string | null;
+                        sizeKey: string | null;
+                        /** @enum {string} */
+                        unit: "px" | "in";
                         /** @enum {string} */
                         why: "sitting" | "restore";
+                        width: number;
                     };
                 };
             };

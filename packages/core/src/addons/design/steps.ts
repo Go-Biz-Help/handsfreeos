@@ -27,6 +27,7 @@ import { designIcon, designIconName, findDesignIcons } from './icons';
 import { alignOnPage, turnedAboutMiddle, turnedBox, type PageSize } from './layout';
 import type { DesignStep } from './schemas';
 import type { DrawnShapeKey } from './shapes';
+import { pageSizeOf, pageSizeOn, sizeWords } from './sizes';
 import { wordsLines } from './starters/sketch';
 import {
   canGroup,
@@ -58,6 +59,7 @@ import {
 import { DESIGN_STEP_WORDS as W } from './words';
 
 export interface StepsContext {
+  /** The design's page. A page that says a size of its own is worked on at that size. */
   readonly page: PageSize;
   readonly kit: BrandKit;
   /** The business's pictures the steps name, by id: looked up by whoever runs them. */
@@ -436,6 +438,11 @@ export function applySteps(
       throw new StepRefused(n, why);
     };
     const many = () => doc.pages.length;
+    /** What a step works with on one page: `ctx.page` is the design's, and a page may be a size of its own. */
+    const on = (index: number): StepsContext => ({
+      ...ctx,
+      page: pageSizeOn(doc.pages[index], ctx.page),
+    });
     /** The page a step is about: the one it names, else the first. */
     const pageAtStep = (fallback = 1): { index: number; no: number } => {
       const no = s.page ?? fallback;
@@ -466,12 +473,16 @@ export function applySteps(
       const { patch } = patchFor(
         layer,
         { ...s, text: undefined, pictureId: undefined, ...used },
-        ctx,
+        on(index),
         refuse,
       );
       if (Object.keys(patch).length) doc = withLayerChanged(doc, layer.id, patch);
       if (s.lineUp)
-        doc = withLayerChanged(doc, layer.id, linedUp(thingOf(doc, layer.id)!, s.lineUp, ctx.page));
+        doc = withLayerChanged(
+          doc,
+          layer.id,
+          linedUp(thingOf(doc, layer.id)!, s.lineUp, on(index).page),
+        );
       if (s.order) doc = withLayerMoved(doc, layer.id, s.order);
       said.push(`${line}${W.onPage(no, many())}`);
       added.push({ step: n, thingId: layer.id, page: no });
@@ -484,7 +495,7 @@ export function applySteps(
         if (!s.text?.trim()) refuse(W.wordsNeeded);
         const { index, no } = pageAtStep();
         const style = s.style ?? 'body';
-        const layer = newText(ctx.page, style, {
+        const layer = newText(on(index).page, style, {
           text: s.text!,
           ...wordsStart(style, ctx.kit),
           count: doc.pages[index]!.layers.length,
@@ -500,7 +511,13 @@ export function applySteps(
           said1 && !isNone(said1)
             ? colorOf(said1, ctx.kit, refuse)
             : colorOf('brand', ctx.kit, refuse);
-        const layer = newShape(ctx.page, shape, c.color, doc.pages[index]!.layers.length, !!c.from);
+        const layer = newShape(
+          on(index).page,
+          shape,
+          c.color,
+          doc.pages[index]!.layers.length,
+          !!c.from,
+        );
         put(layer, index, no, W.addShape(shape));
         break;
       }
@@ -508,7 +525,7 @@ export function applySteps(
         if (!s.pictureId) refuse(W.pictureNeeded);
         const picture = ctx.pictures.get(s.pictureId!) ?? refuse(W.noPicture);
         const { index, no } = pageAtStep();
-        put(newImage(ctx.page, picture), index, no, W.addPicture);
+        put(newImage(on(index).page, picture), index, no, W.addPicture);
         break;
       }
       case 'add_icon': {
@@ -516,7 +533,13 @@ export function applySteps(
         const icon = iconOf(s.icon!, refuse);
         const { index, no } = pageAtStep();
         const c = colorOf(s.color ?? 'brand', ctx.kit, refuse);
-        const layer = newIcon(ctx.page, icon, c.color, doc.pages[index]!.layers.length, !!c.from);
+        const layer = newIcon(
+          on(index).page,
+          icon,
+          c.color,
+          doc.pages[index]!.layers.length,
+          !!c.from,
+        );
         putAs(layer, index, no, W.addIcon(designIconName(icon)), {
           icon: undefined,
           color: undefined,
@@ -526,7 +549,7 @@ export function applySteps(
       case 'add_qr': {
         const link = qrLinkOf(s.link ?? '') || refuse(W.linkNeeded);
         const { index, no } = pageAtStep();
-        const layer = newQr(ctx.page, link, doc.pages[index]!.layers.length);
+        const layer = newQr(on(index).page, link, doc.pages[index]!.layers.length);
         putAs(layer, index, no, W.addQr(link), { link: undefined });
         break;
       }
@@ -534,7 +557,7 @@ export function applySteps(
         const photo = s.photo ?? refuse(W.photoNeeded);
         const { index, no } = pageAtStep();
         const { alt: _alt, ...kept } = photo;
-        put(newImage(ctx.page, { from: 'stock', ...kept }), index, no, W.addPhoto(photo.by));
+        put(newImage(on(index).page, { from: 'stock', ...kept }), index, no, W.addPhoto(photo.by));
         break;
       }
       case 'group': {
@@ -572,7 +595,7 @@ export function applySteps(
         const { index, no } = pageAtStep();
         put(
           newImage(
-            ctx.page,
+            on(index).page,
             { from: 'logo', path: logo.path, width: logo.width, height: logo.height },
             which === 1,
           ),
@@ -585,11 +608,15 @@ export function applySteps(
       case 'change': {
         const l = thing();
         const no = pageIndexOf(doc, l.id) + 1;
-        const { patch, parts } = patchFor(l, s, ctx, refuse);
+        const { patch, parts } = patchFor(l, s, on(no - 1), refuse);
         if (!parts.length && !s.order) refuse(W.nothingToChange);
         if (Object.keys(patch).length) doc = withLayerChanged(doc, l.id, patch);
         if (s.lineUp)
-          doc = withLayerChanged(doc, l.id, linedUp(thingOf(doc, l.id)!, s.lineUp, ctx.page));
+          doc = withLayerChanged(
+            doc,
+            l.id,
+            linedUp(thingOf(doc, l.id)!, s.lineUp, on(no - 1).page),
+          );
         if (s.order) {
           doc = withLayerMoved(doc, l.id, s.order);
           parts.push(W.parts.order);
@@ -601,9 +628,9 @@ export function applySteps(
         const l = thing();
         const index = pageIndexOf(doc, l.id);
         roomOn(index);
-        const copy = copyOfLayer(l, ctx.page);
+        const copy = copyOfLayer(l, on(index).page);
         doc = withLayer(doc, copy, doc.pages[index]!.id);
-        const { patch } = patchFor(copy, { ...s, thingId: undefined }, ctx, refuse);
+        const { patch } = patchFor(copy, { ...s, thingId: undefined }, on(index), refuse);
         if (Object.keys(patch).length) doc = withLayerChanged(doc, copy.id, patch);
         said.push(`${W.copy(layerName(l))}${W.onPage(index + 1, many())}`);
         added.push({ step: n, thingId: copy.id, page: index + 1 });
@@ -727,6 +754,10 @@ export interface OutlineThing {
 
 export interface OutlinePage {
   readonly page: number;
+  /** Said by a page with a size of its own: "Story · 1080 × 1920", and that page in its own units. */
+  readonly size?: string;
+  readonly width?: number;
+  readonly height?: number;
   readonly color: string;
   /** Back to front: the last is on top. */
   readonly things: OutlineThing[];
@@ -741,6 +772,7 @@ const whole = (n: number) => Math.round(n);
 export function outlineOf(doc: DesignDoc): OutlinePage[] {
   return doc.pages.map((p, i) => ({
     page: i + 1,
+    ...(p.size ? { size: sizeWords(p.size), ...pageSizeOf(p.size) } : {}),
     color: p.background,
     things: p.layers.map((l): OutlineThing => {
       const held = [

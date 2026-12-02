@@ -16,6 +16,7 @@ import type { DesignLayer, DesignPage, DesignPicture, PictureCrop, TextLayer } f
 import { ICON_GRID, ICON_LINE, iconStrokes } from './icons';
 import { turnedBox, type Box, type PageSize } from './layout';
 import { drawnShape } from './shapes';
+import { pageSizeOn } from './sizes';
 
 /** A shape of the drawing engine's, as far as this file needs to know one. */
 export interface DrawnNode {
@@ -495,15 +496,16 @@ export interface LaidOutPage<S extends DrawnStage = DrawnStage> {
  * Lays one page out off-screen, exactly as the editor draws it: its paper, then each thing bottom to top. Its
  * pictures must be here already (`picturesReady`). `paper: false` leaves the page's own color out, for a see-through
  * picture. `stage` is anything more the engine's stage needs where it's drawn (the browser's wants an element to
- * sit in).
+ * sit in). `design` is the design's page: a page that says a size of its own is laid out at that size.
  */
 export function layOutPage<S extends DrawnStage = DrawnStage>(
   kit: StageKit,
   page: DesignPage,
-  size: PageSize,
+  design: PageSize,
   pictures: PictureSource,
   opts: { readonly paper?: boolean; readonly stage?: Record<string, unknown> } = {},
 ): LaidOutPage<S> {
+  const size = pageSizeOn(page, design);
   const stage = new kit.Stage({ ...opts.stage, width: size.width, height: size.height });
   const layer = new kit.Layer({ listening: false });
   stage.add(layer);

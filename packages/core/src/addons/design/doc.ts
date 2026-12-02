@@ -21,10 +21,11 @@ import { PICTURE_PATH } from '../../look/pictures';
 import { designIconName, isDesignIcon } from './icons';
 import { STOCK_PHOTO_BY_LINK, STOCK_PHOTO_ID, STOCK_PHOTO_URL } from './photos';
 import { DRAWN_SHAPE_KEYS, DRAWN_SHAPES, type DrawnShapeKey } from './shapes';
+import { DESIGN_UNITS, designSizeOf, ownSizeProblem, sameMeasure } from './sizes';
 
 /** The most a design holds, so one always opens quickly and saves in one go. */
 export const DESIGN_LIMITS = {
-  /** Pages in a design: both sides of a card, a carousel's slides, a newsletter's pages. All the same size. */
+  /** Pages in a design: both sides of a card, a carousel's slides, a newsletter's pages. Each may be its own size. */
   pages: 12,
   /** Earlier versions kept of one design; the oldest goes as a new one is kept. */
   versions: 30,
@@ -347,8 +348,35 @@ export const DesignLayer = z.discriminatedUnion('kind', [
 export type DesignLayer = z.infer<typeof DesignLayer>;
 export type DesignLayerKind = DesignLayer['kind'];
 
+/**
+ * A page's own size (docs/designstudio.md, "Pages of different sizes"): a ready one by its key, or one typed in,
+ * measured the way a design's is. The names are kept in every drawing that says one, so they never change.
+ */
+export const PageOwnSize = z
+  .object({
+    /** The ready size it is; null for a size typed in. */
+    sizeKey: z.string().max(40).nullable(),
+    unit: z.enum(DESIGN_UNITS),
+    width: z.number().positive(),
+    height: z.number().positive(),
+  })
+  .superRefine((size, ctx) => {
+    const problem = ownSizeProblem(size);
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+    if (size.sizeKey === null) return;
+    const ready = designSizeOf(size.sizeKey);
+    if (!ready || !sameMeasure(ready, size))
+      ctx.addIssue({ code: 'custom', message: 'A page’s size isn’t the ready size it names.' });
+  });
+export type PageOwnSize = z.infer<typeof PageOwnSize>;
+
 export const DesignPage = z.object({
   id: LayerId,
+  /**
+   * The page's own size. Left out, it's the design's: every page of a drawing kept before pages had sizes, and of one
+   * whose pages have never been made different.
+   */
+  size: PageOwnSize.optional(),
   /** The paper's own color. */
   background: DesignColor.default('#ffffff'),
   backgroundFrom: ColorFrom,

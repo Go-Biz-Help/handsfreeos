@@ -3,7 +3,7 @@
   "title": "The Design Studio add-on: Designs, Templates (ready-made and the business’s own), New design, the editor with its pages, icons, QR codes, free photos, AI pictures, cropping, groups, a box to pick with and a right-click menu, drawn shapes, locks, typed sizes and holds, word effects, AI words, the brand kit’s logos, colors and fonts and the Assistant beside it, Download, Earlier versions, Make it another size, Put on a customer, Make one for each customer and Make it an email; and on the phone, Designs and one design to see, share and reword",
   "checkedOn": "2026-12-02",
   "files": {
-    "apps/mobile/src/addons/design/design.tsx": "58074893d71e",
+    "apps/mobile/src/addons/design/design.tsx": "5016205bd4b0",
     "apps/mobile/src/addons/design/designs.tsx": "ef7bb55939ff",
     "apps/mobile/src/addons/design/kit.tsx": "e6b815fbc2a0",
     "apps/mobile/src/addons/design/more.tsx": "5d357cba50d8",
@@ -19,20 +19,20 @@
     "apps/web/src/addons/design/editor/attach-dialog.tsx": "3469940f7e2a",
     "apps/web/src/addons/design/editor/color.tsx": "f2eb4708faff",
     "apps/web/src/addons/design/editor/crop-dialog.tsx": "1f1874082289",
-    "apps/web/src/addons/design/editor/download-dialog.tsx": "081c9fd60ed8",
-    "apps/web/src/addons/design/editor/editor.tsx": "1ab8625726d3",
+    "apps/web/src/addons/design/editor/download-dialog.tsx": "b5c5f3353307",
+    "apps/web/src/addons/design/editor/editor.tsx": "0799871d9822",
     "apps/web/src/addons/design/editor/font-pick.tsx": "3e85ea362592",
-    "apps/web/src/addons/design/editor/many-dialog.tsx": "da41259c1cdc",
+    "apps/web/src/addons/design/editor/many-dialog.tsx": "52c2faee5555",
     "apps/web/src/addons/design/editor/open.tsx": "177cc1395b84",
     "apps/web/src/addons/design/editor/page-menu.tsx": "a934a9fd3628",
-    "apps/web/src/addons/design/editor/pages-strip.tsx": "1831612088d8",
-    "apps/web/src/addons/design/editor/props.tsx": "2656d0c5e94b",
+    "apps/web/src/addons/design/editor/pages-strip.tsx": "c815e07c043f",
+    "apps/web/src/addons/design/editor/props.tsx": "8510973773d6",
     "apps/web/src/addons/design/editor/rail.tsx": "4b4e9935408c",
-    "apps/web/src/addons/design/editor/resize-dialog.tsx": "a7b42b7509b8",
+    "apps/web/src/addons/design/editor/resize-dialog.tsx": "856ce2285fb5",
     "apps/web/src/addons/design/editor/save-file.ts": "b1858c263463",
     "apps/web/src/addons/design/editor/stage.ts": "61fc4ce81a59",
-    "apps/web/src/addons/design/editor/versions-dialog.tsx": "e2689e5586ae",
-    "apps/web/src/addons/design/email/campaign-email-slot.tsx": "3b611b59e9d1",
+    "apps/web/src/addons/design/editor/versions-dialog.tsx": "3842d7110faa",
+    "apps/web/src/addons/design/email/campaign-email-slot.tsx": "478097cf5f62",
     "apps/web/src/addons/design/email/make-email-dialog.tsx": "badaedaa3c3d",
     "apps/web/src/addons/design/new-design-dialog.tsx": "aca42312ddcd",
     "apps/web/src/addons/design/size-picker.tsx": "e94636c12360",
@@ -417,105 +417,105 @@
     {
       "path": "Editor → ‹ Designs (or ‹ Templates): saves what isn’t saved, then goes back",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1340",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1389",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
     {
       "path": "Editor → the design’s name (type over it; Enter saves, Escape puts it back)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1360",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1409",
       "covered": "yes",
       "by": "design_rename_design"
     },
     {
       "path": "Editor → Template badge, and “You’re changing a template. Designs already started from it stay as they are.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1557",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1606",
       "covered": "yes",
       "by": "design_get_design template: true; the Templates place says the same"
     },
     {
       "path": "Editor → Saving… / Saved / Not saved yet / Couldn’t save, with Try saving again",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1370",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1419",
       "covered": "person",
       "by": "the editor’s own saving as the person works; design.design.save is on the add-on’s notForTheAssistant"
     },
     {
       "path": "Editor → someone saved a newer one: “<name> changed this design 5 minutes ago… Reload the page”, with Reload the page",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1546",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1595",
       "covered": "person",
       "by": "the editor’s own save being refused (design_changed_elsewhere); the Assistant reads the newest with design_get_design"
     },
     {
       "path": "Editor → Undo, Redo (also Ctrl/⌘ Z, and Shift or Y to redo)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1393",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1442",
       "covered": "person",
       "by": "the steps the person took in this window, kept only there"
     },
     {
       "path": "Editor → zoom: −, the percent, +, Fit the page (also Ctrl/⌘ and the wheel)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1409",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1458",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
     {
       "path": "Editor → Download (opens the Download box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1478",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1527",
       "covered": "person",
       "by": "a file drawn in the person’s browser and saved to their computer; the Assistant says where the button is, and can put the PDF or PNG on a customer’s page instead (design_put_on_record)"
     },
     {
-      "path": "Editor → ⋯ (More for this design): Earlier versions, Make it another size, and Put on a customer and Make one for each customer (not on a template)",
+      "path": "Editor → ⋯ (More for this design): Earlier versions, Change size, and Put on a customer and Make one for each customer (not on a template)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1488",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1537",
       "covered": "yes",
       "by": "design_list_versions and design_bring_back_version; design_resize_design; design_put_on_record and design_put_on_each, which refuse a template with design_attach_template; the editor place says where the menu is"
     },
     {
       "path": "Editor → ⋯ → Make one for each customer (opens the box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1531",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1580",
       "covered": "yes",
       "by": "design_put_on_each (Confirm card) puts a file on each one’s page; the editor place says where the box is and what it hands over"
     },
     {
-      "path": "Editor → ⋯ → Make it another size (opens the box)",
+      "path": "Editor → ⋯ → Change size (opens the box, on the design itself)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1508",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1555",
       "covered": "yes",
-      "by": "design_resize_design (Confirm card); the editor place says where it is"
+      "by": "design_resize_design (Confirm card): a copy, or with copy false the design itself; the editor place says where it is"
     },
     {
       "path": "Editor → Ask HandsFreeOS (also Ctrl/⌘ J): the Assistant opens beside the editor, which moves over for it",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1449",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1498",
       "covered": "yes",
       "by": "the Assistant itself; the editor place says where the button is and what it can change from there"
     },
     {
       "path": "Editor → the Assistant changed this design: the page shows it at once (“The Assistant changed this design. Undo takes it back.”), a new name too",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1278",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1327",
       "covered": "yes",
       "by": "design_change_design and design_rename_design answer what was done; the editor place says Undo takes it back and Earlier versions keeps what it was"
     },
     {
       "path": "Editor → a screen too small: “The editor needs a bigger screen…”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1333",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1382",
       "covered": "yes",
       "by": "the editor place says it needs a computer or a tablet turned sideways"
     },
     {
       "path": "Editor → leaving with changes not saved yet: the browser’s own “leave?” question",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:561",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:593",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
@@ -774,7 +774,7 @@
     {
       "path": "Editor → the page: the design itself, drawn",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1589",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1638",
       "covered": "partly",
       "by": "design_get_design says its words, size and how many things are on it; how it looks is a picture"
     },
@@ -851,7 +851,7 @@
     {
       "path": "Editor → the page: guides while dragging one thing, or several together as the box they fill, and “Centered on the page / side to side / top to bottom”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:212",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:220",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
@@ -865,126 +865,140 @@
     {
       "path": "Editor → the page: double-click words, or press Enter, to type over them (emptied words are removed)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1607",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1656",
       "covered": "yes",
       "by": "design_change_design change with text; remove takes a box of words away"
     },
     {
       "path": "Editor → keys: arrows nudge (Shift for 10; not the way a thing is held), Delete removes, Ctrl/⌘ C, V and D copy, Ctrl/⌘ A picks everything, Ctrl/⌘ G groups (with Shift, ungroups), Escape lets go",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1099",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1136",
       "covered": "yes",
       "by": "design_change_design: change x and y to nudge, remove, copy, group and ungroup"
     },
     {
       "path": "Editor → “A page holds up to 200 things. Remove some to add more.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:585",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:617",
       "covered": "yes",
       "by": "design_get_design things; the limit is in the editor place"
     },
     {
-      "path": "Editor → Pages (the strip under the page): each page’s number, the one showing marked; pressing one shows it",
+      "path": "Editor → Pages (the strip under the page): each page as a small picture in its own shape, with its number, the one showing marked; pressing one shows it",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:69",
+      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:71",
       "covered": "partly",
-      "by": "design_get_design pages (how many) and words (what’s written on every page); which page a person is looking at is their own view"
+      "by": "design_get_design pages (how many, and the size of any page that says its own) and words (what’s written on every page); which page a person is looking at is their own view"
     },
     {
       "path": "Editor → Pages → each page’s small picture, drawn a moment after it changes",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:138",
+      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:140",
       "covered": "never",
       "by": "a picture drawn in the person’s browser, which says nothing in words. design_get_design says the words on every page"
     },
     {
       "path": "Editor → Pages → Move this page earlier / later",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:91",
+      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:93",
       "covered": "yes",
       "by": "design_change_design move_page, to earlier or later"
     },
     {
       "path": "Editor → Pages → Copy this page",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:109",
+      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:111",
       "covered": "yes",
       "by": "design_change_design copy_page"
     },
     {
       "path": "Editor → Pages → Remove this page (never the last; “Page 2 was removed. Undo brings it back.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:114",
+      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:116",
       "covered": "yes",
       "by": "design_change_design remove_page; the last page is refused. The design as it was is kept in Earlier versions"
     },
     {
       "path": "Editor → Pages → Add a page (on the same paper as the one showing)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:127",
+      "file": "apps/web/src/addons/design/editor/pages-strip.tsx:129",
       "covered": "yes",
       "by": "design_change_design add_page, on the paper of the page before it unless background says another color"
     },
     {
       "path": "Editor → Pages → “A design holds up to 12 pages. Remove one to add another.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:964",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1001",
       "covered": "yes",
       "by": "design_get_design pages; the limit is in the editor place"
     },
     {
       "path": "Editor → right panel, nothing picked: “Nothing picked…”, and The page → Page color",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:310",
+      "file": "apps/web/src/addons/design/editor/props.tsx:319",
       "covered": "yes",
       "by": "design_change_design change_page with background"
     },
     {
+      "path": "Editor → right panel, nothing picked → Size: the size of the page that’s showing (“Story · 1080 × 1920”), and “This design has pages of 2 sizes.” when they differ",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/props.tsx:323",
+      "covered": "yes",
+      "by": "design_get_design size (the design’s, which is its first page’s), and each page’s own size, width and height when it says one"
+    },
+    {
+      "path": "Editor → right panel, nothing picked → Size → Change size (opens the box: on only the page that’s showing when there’s more than one page, else on the design itself)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/props.tsx:336",
+      "covered": "yes",
+      "by": "design_resize_design with copy: false (Confirm card), with page for one page (counted from 1) or without it for every page"
+    },
+    {
       "path": "Editor → right panel → a locked thing: “Locked: it can’t be moved, resized or turned.”, with Unlock",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:347",
+      "file": "apps/web/src/addons/design/editor/props.tsx:376",
       "covered": "yes",
       "by": "design_get_design says which things are locked; design_change_design change with locked: false unlocks one"
     },
     {
       "path": "Editor → right panel → Size and place, in pixels (in inches on a design to print): Width and Height; Length for a line; a box of words has a width only",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:962",
+      "file": "apps/web/src/addons/design/editor/props.tsx:991",
       "covered": "yes",
       "by": "design_change_design change with width and height, in the page’s own units (96 to an inch; design_get_design says the page’s size and each thing’s). A picture, an icon and a QR code keep their shape, and words are as tall as they need"
     },
     {
       "path": "Editor → right panel → Size and place: Keep shape, between Width and Height (a box or a circle; always on for a picture, an icon and a QR code)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:973",
+      "file": "apps/web/src/addons/design/editor/props.tsx:1002",
       "covered": "yes",
       "by": "design_change_design change with lockRatio; design_get_design held says ratio. It’s for the person’s typing and dragging: a step sets the width and height it’s given"
     },
     {
       "path": "Editor → right panel → Size and place: X and Y, from the page’s top left corner",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:1000",
+      "file": "apps/web/src/addons/design/editor/props.tsx:1029",
       "covered": "yes",
       "by": "design_change_design change with x and y"
     },
     {
       "path": "Editor → right panel → Size and place: the locks beside X and Y (“Lock X: it can’t be moved left or right”): held that way against dragging, the arrow keys, Line up and snapping",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:1008",
+      "file": "apps/web/src/addons/design/editor/props.tsx:1037",
       "covered": "yes",
       "by": "design_change_design change with lockX and lockY; design_get_design held says x and y. A step’s own x and y still place it"
     },
     {
       "path": "Editor → right panel → Size and place: Angle (turns it about its middle), and the lock beside it",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:1038",
+      "file": "apps/web/src/addons/design/editor/props.tsx:1067",
       "covered": "yes",
       "by": "design_change_design change with rotation, which turns it about its middle too, and lockTurn; design_get_design held says turn"
     },
     {
       "path": "Editor → right panel → Words → Fit box to words: the box comes in to its widest line, with the words staying where they are",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:1056",
+      "file": "apps/web/src/addons/design/editor/props.tsx:1085",
       "covered": "partly",
       "by": "design_change_design change with width sets a box’s width by numbers. Fitting it exactly needs the words measured, which only the editor’s browser does"
     },
@@ -1019,7 +1033,7 @@
     {
       "path": "Editor → right panel → Words: Font (a list with every font in its own letters, the brand font first, then the heading font; one click keeps a font), Size, Weight",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:405",
+      "file": "apps/web/src/addons/design/editor/props.tsx:434",
       "covered": "partly",
       "by": "design_change_design change with font (a name, \"brand\" or \"heading\"), size and bold. Weights other than regular and bold are picked in the editor"
     },
@@ -1040,126 +1054,126 @@
     {
       "path": "Editor → right panel → Words → Add a customer’s detail: pick one, and its blank goes at the end of the box’s words",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:389",
+      "file": "apps/web/src/addons/design/editor/props.tsx:418",
       "covered": "yes",
       "by": "a blank typed in a thing’s text, like {{person.first_name}} (design_change_design names every one); the editor place says where the buttons are"
     },
     {
       "path": "Editor → right panel → Words: Bold, Italic, Underline; left, center, right",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:456",
+      "file": "apps/web/src/addons/design/editor/props.tsx:485",
       "covered": "yes",
       "by": "design_change_design change with bold, italic, underline and align"
     },
     {
       "path": "Editor → right panel → Words: Line spacing, Letter spacing",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:492",
+      "file": "apps/web/src/addons/design/editor/props.tsx:521",
       "covered": "yes",
       "by": "design_change_design change with lineHeight and spacing"
     },
     {
       "path": "Editor → right panel → Words: Color, and “Double-click the words on the page to type over them.”",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:515",
+      "file": "apps/web/src/addons/design/editor/props.tsx:544",
       "covered": "yes",
       "by": "design_change_design change with color, and with text for the words themselves"
     },
     {
       "path": "Editor → right panel → Words → Effect: None, Shadow, Glow, Outline, Hollow, Highlight",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:537",
+      "file": "apps/web/src/addons/design/editor/props.tsx:566",
       "covered": "yes",
       "by": "design_change_design change with effect: shadow, glow, outline, hollow, highlight, or none to take it off; design_get_design says which effect a box of words has"
     },
     {
       "path": "Editor → right panel → Words → Effect color, and How much (“50%”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:579",
+      "file": "apps/web/src/addons/design/editor/props.tsx:608",
       "covered": "yes",
       "by": "design_change_design change with effectColor (a color, or \"brand\") and effectAmount, 0 to 1"
     },
     {
       "path": "Editor → right panel → several things picked: “3 things picked”, Group, Ungroup, Line up on the page (as one), Lock, Copy, Remove",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:909",
+      "file": "apps/web/src/addons/design/editor/props.tsx:938",
       "covered": "yes",
       "by": "design_change_design group and ungroup with thingIds, and copy, remove or change (locked among it) for each thing by its id. Lining several up as one block is the editor’s: the Assistant places each by its numbers"
     },
     {
       "path": "Editor → right panel → several things picked → Size and place: Width and Height of the box they fill together (typing one resizes every one of them in step, keeping their shapes; Keep shape shows as always on)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:1100",
+      "file": "apps/web/src/addons/design/editor/props.tsx:1129",
       "covered": "yes",
       "by": "design_change_design change with x, y, width and height (size for words) for each thing. The Assistant has no step for several things as one: it reads each thing’s place, size and angle with design_get_design and sets each by its id in one design_change_design"
     },
     {
       "path": "Editor → right panel → several things picked → Size and place: X and Y of the box they fill together (typing one moves them all)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:1130",
+      "file": "apps/web/src/addons/design/editor/props.tsx:1159",
       "covered": "yes",
       "by": "design_change_design change with x and y for each thing. The Assistant has no step for several things as one: it reads each thing’s place, size and angle with design_get_design and sets each by its id in one design_change_design"
     },
     {
       "path": "Editor → right panel → several things picked → Size and place: the locks beside X, Y and the angle hold every one of them, or let them all go (closed when any is held)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:1138",
+      "file": "apps/web/src/addons/design/editor/props.tsx:1167",
       "covered": "yes",
       "by": "design_change_design change with lockX, lockY and lockTurn for each thing by its id; design_get_design held says which way each is held"
     },
     {
       "path": "Editor → right panel → several things picked → Size and place: Angle (theirs is the bottom one’s; typing one turns them as one about the middle of the box they fill)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:1168",
+      "file": "apps/web/src/addons/design/editor/props.tsx:1197",
       "covered": "yes",
       "by": "design_change_design change with rotation, x and y for each thing. The Assistant has no step for several things as one: it reads each thing’s place, size and angle with design_get_design and sets each by its id in one design_change_design"
     },
     {
       "path": "Editor → right panel → several things picked → Fit boxes to words: every box of words among them comes in to its widest line",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:1186",
+      "file": "apps/web/src/addons/design/editor/props.tsx:1215",
       "covered": "partly",
       "by": "design_change_design change with width sets a box’s width by numbers. Fitting it exactly needs the words measured, which only the editor’s browser does"
     },
     {
       "path": "Editor → right panel → a group locked whole: “Locked: they can’t be moved, resized or turned.”, with Unlock for all of it",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:238",
+      "file": "apps/web/src/addons/design/editor/props.tsx:247",
       "covered": "yes",
       "by": "design_get_design says which things are locked; design_change_design change with locked: false for each thing unlocks the group"
     },
     {
       "path": "Editor → right panel → one thing of a group: “Part of a group…”, with Ungroup",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:844",
+      "file": "apps/web/src/addons/design/editor/props.tsx:873",
       "covered": "yes",
       "by": "design_get_design group on each thing; design_change_design ungroup with any of the group’s thingIds"
     },
     {
       "path": "Editor → right panel → Shape: Fill or No fill, Outline or No outline, Thickness, Rounded corners",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:611",
+      "file": "apps/web/src/addons/design/editor/props.tsx:640",
       "covered": "yes",
       "by": "design_change_design change with fill and outline (a color, \"brand\" or \"none\"), outlineWidth and radius; a shape left with neither is refused"
     },
     {
       "path": "Editor → right panel → Line: Color, Thickness",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:641",
+      "file": "apps/web/src/addons/design/editor/props.tsx:670",
       "covered": "yes",
       "by": "design_change_design change with outline (its color) and outlineWidth"
     },
     {
       "path": "Editor → right panel → Picture, Photo or Logo: Rounded corners (not on one cut to a circle)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:652",
+      "file": "apps/web/src/addons/design/editor/props.tsx:681",
       "covered": "yes",
       "by": "design_change_design change with radius"
     },
     {
       "path": "Editor → right panel → Picture, Photo or Logo: Crop (opens the Crop box), and Show all of it on a cropped one",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:692",
+      "file": "apps/web/src/addons/design/editor/props.tsx:721",
       "covered": "partly",
       "by": "design_change_design change with crop: square, tall, wide or story around the picture’s middle, and whole for all of it; design_get_design says cropped on one that shows only part. A part picked by eye is the Crop box’s own"
     },
@@ -1180,7 +1194,7 @@
     {
       "path": "Editor → right panel → Picture, Photo or Logo → Cut to: Its box, A circle",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:733",
+      "file": "apps/web/src/addons/design/editor/props.tsx:762",
       "covered": "yes",
       "by": "design_change_design change with frame: oval (a circle when its box is square) or box"
     },
@@ -1194,14 +1208,14 @@
     {
       "path": "Editor → right panel → Icon: Color",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:756",
+      "file": "apps/web/src/addons/design/editor/props.tsx:785",
       "covered": "yes",
       "by": "design_change_design change with color (a color, or \"brand\"), and with icon to swap it for another"
     },
     {
       "path": "Editor → right panel → QR code: Where it goes (“A QR code needs a link to open.”), Color, Behind the code (a color, or Nothing behind it: “…a code only scans on a pale page.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:1228",
+      "file": "apps/web/src/addons/design/editor/props.tsx:1257",
       "covered": "yes",
       "by": "design_change_design change with link, color, and fill for what’s behind it (\"none\" for nothing); design_get_design says the link each code opens"
     },
@@ -1222,28 +1236,28 @@
     {
       "path": "Editor → right panel → See-through (“Solid”, “40% see-through”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:819",
+      "file": "apps/web/src/addons/design/editor/props.tsx:848",
       "covered": "yes",
       "by": "design_change_design change with opacity, 1 for solid"
     },
     {
       "path": "Editor → right panel → Line up on the page: left edge, center, right edge, top edge, middle, bottom edge",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:216",
+      "file": "apps/web/src/addons/design/editor/props.tsx:225",
       "covered": "yes",
       "by": "design_change_design change with lineUp: left, center, right, top, middle or bottom"
     },
     {
       "path": "Editor → right panel → In front or behind: to the front, forward, back, to the back",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:836",
+      "file": "apps/web/src/addons/design/editor/props.tsx:865",
       "covered": "yes",
       "by": "design_change_design change with order: front, forward, back or toBack"
     },
     {
       "path": "Editor → right panel → Lock / Unlock, Copy, Remove",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/props.tsx:862",
+      "file": "apps/web/src/addons/design/editor/props.tsx:891",
       "covered": "yes",
       "by": "design_change_design change with locked, copy, and remove"
     },
@@ -1276,128 +1290,156 @@
       "by": "the picture loading in the person’s own browser"
     },
     {
-      "path": "Make it another size → “You get a copy in the new size. This one stays as it is.”, and “Everything keeps its place and is made bigger or smaller to fit…”",
+      "path": "Change size → “Pick the new size, then what gets it.”, and “Everything keeps its place and is made bigger or smaller to fit. Backgrounds stretch to the new edges.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/resize-dialog.tsx:105",
+      "file": "apps/web/src/addons/design/editor/resize-dialog.tsx:170",
       "covered": "yes",
-      "by": "design_resize_design’s card says the size it is, the size the copy will be, and that the design stays as it is; its tool says nothing is rearranged"
+      "by": "design_resize_design’s tool says the same, and its card says the size it is and the size it will be"
     },
     {
-      "path": "Make it another size → the ready sizes and Your own size, picked as in New design",
+      "path": "Change size → the ready sizes and Your own size, picked as in New design (it starts on a size the page isn’t)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/resize-dialog.tsx:116",
+      "file": "apps/web/src/addons/design/editor/resize-dialog.tsx:181",
       "covered": "yes",
       "by": "design_resize_design sizeKey, or unit, width and height; out of range is refused, saying the limits"
     },
     {
-      "path": "Make it another size → “This design is that size already. Pick another size for the copy.”",
-      "kind": "see",
-      "file": "apps/web/src/addons/design/editor/resize-dialog.tsx:122",
+      "path": "Change size → What changes: This design (“Every page (all 3)” with more than one page): the design itself changes, and Undo takes it back",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/resize-dialog.tsx:159",
       "covered": "yes",
-      "by": "design_resize_design is refused with design_size_same"
+      "by": "design_resize_design with copy: false (Confirm card) without page: every page changes, and what the design was is kept in Earlier versions first"
     },
     {
-      "path": "Make it another size → “That’s a very different shape, so the copy will have room left over…”",
+      "path": "Change size → What changes: Only page n, on a design with more than one page: the other pages stay the size they are",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/resize-dialog.tsx:161",
+      "covered": "yes",
+      "by": "design_resize_design with copy: false (Confirm card) with page, counted from 1; a page that isn’t there is refused with design_size_page_gone, saying how many pages there are"
+    },
+    {
+      "path": "Change size → What changes: A copy: “You get a copy in the new size. This one stays as it is.”",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/resize-dialog.tsx:163",
+      "covered": "yes",
+      "by": "design_resize_design left as it is (Confirm card): its card says the design stays as it is; a copy of one page is refused with design_copy_whole_only"
+    },
+    {
+      "path": "Change size → the size it is already: “This design is that size already. Pick another size.”, “Page 2 is that size already…”, or “…Pick another size for the copy.” (the button is greyed)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/resize-dialog.tsx:129",
+      "file": "apps/web/src/addons/design/editor/resize-dialog.tsx:187",
+      "covered": "yes",
+      "by": "design_resize_design is refused with design_size_same, in words for the design, the page or the copy"
+    },
+    {
+      "path": "Change size → “That’s a very different shape, so there will be room left over. Move things into it, or make them bigger.” (“…so the copy will have room left over…” for a copy)",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/resize-dialog.tsx:228",
       "covered": "yes",
       "by": "design_resize_design’s card warns the same, and its answer says room: true"
     },
     {
-      "path": "Make it another size → Make the copy (what isn’t saved is saved first; the copy opens in the editor; “<name> is in Designs. Open it to move anything that needs it.”), Cancel",
+      "path": "Change size → Change size, for the design itself or one page (“This design is now Story · 1080 × 1920. Undo takes it back.”, or “Page 2 is now…”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/resize-dialog.tsx:138",
+      "file": "apps/web/src/addons/design/editor/resize-dialog.tsx:125",
+      "covered": "yes",
+      "by": "design_resize_design with copy: false (Confirm card): answers the size it was and is, and room: true when the new page is a very different shape. The design as it was is in Earlier versions (design_bring_back_version), since the editor’s Undo doesn’t reach it"
+    },
+    {
+      "path": "Change size → A copy → Make the copy (what isn’t saved is saved first; the copy opens in the editor; “<name> is in Designs. Open it to move anything that needs it.”), Cancel",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/resize-dialog.tsx:237",
       "covered": "yes",
       "by": "design_resize_design (Confirm card): answers the copy’s name and link; a template’s copy is a template, on Templates"
     },
     {
       "path": "Download → “<name> · Flyer · 8.5 × 11 in”, File type: PNG (sharpest), JPG (smaller) or PDF (every page in one file)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:181",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:198",
       "covered": "person",
       "by": "a file drawn in the person’s browser; the editor place says what each type is best for. design_put_on_record puts a PDF or a PNG on a customer’s page"
     },
     {
       "path": "Download → Pages, on a design with more than one: All n pages (“n pictures, one for each page, in one zip file.”) or Page n only",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:209",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:226",
       "covered": "person",
       "by": "a choice about a file drawn in the person’s browser; the editor place says pictures of several pages come as one zip and a PDF holds them all"
     },
     {
       "path": "Download → See-through background (PNG): leaves the page’s own color out",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:224",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:241",
       "covered": "person",
       "by": "a choice about a file drawn in the person’s browser; the editor place says what it’s for"
     },
     {
       "path": "Download → Print edges (a PDF of a design in inches): an eighth of an inch past the cut, with marks where to cut",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:236",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:253",
       "covered": "person",
       "by": "a choice about a file drawn in the person’s browser; the editor place says what a print shop means by them"
     },
     {
-      "path": "Download → how big it comes out: “2,550 × 3,300 pixels, 300 dots an inch” or “2 pages, 300 dots an inch”, and why a very big design is less sharp",
+      "path": "Download → how big it comes out: “2,550 × 3,300 pixels, 300 dots an inch”, “2 pages, 300 dots an inch”, or “Each page comes out at its own size” for pictures of pages that differ; and why a very big design is less sharp",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:241",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:258",
       "covered": "yes",
-      "by": "design_get_design size and pages; the editor place says a post downloads at its pixels and print at up to 300 dots an inch"
+      "by": "design_get_design size and pages, with each page’s own size when it says one; the editor place says a post downloads at its pixels, print at up to 300 dots an inch, and each page at its own size"
     },
     {
       "path": "Download → Download PNG / JPG / PDF (“<file> is in your downloads.”, or why it couldn’t be drawn)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:266",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:285",
       "covered": "person",
       "by": "the file is drawn by the person’s browser and saved on their computer"
     },
     {
       "path": "Download → Save to Your pictures (people who can change the business’s pages; “<name> is in Your pictures.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:257",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:276",
       "covered": "yes",
       "by": "design_keep_as_picture (Confirm card): HandsFreeOS draws the page asked for and keeps it in Your pictures in about a minute; refused with design_keep_forbidden (who can), design_page_gone or picture_library_full. read_picture_list sees it once it is ready"
     },
     {
       "path": "Download → under the buttons: put it in a campaign email above some words and a button, or who can save it for you",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:272",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:291",
       "covered": "yes",
       "by": "the editor place says both, and why an email of only a picture often lands in spam"
     },
     {
       "path": "Earlier versions → “<name> as it was…”, and “A design keeps its newest 30 versions.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:140",
+      "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:158",
       "covered": "yes",
       "by": "the editor place says when a version is kept, how many, and that bringing one back loses nothing"
     },
     {
       "path": "Earlier versions → the list, newest first: when it was last changed, by whom, “As it was left” or “Before an earlier version came back”, and its pages",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:161",
+      "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:179",
       "covered": "yes",
       "by": "design_list_versions versions[]: id, revision, savedAt, savedBy, why, pages"
     },
     {
       "path": "Earlier versions → pressing one shows it as a picture (“Drawing it…”, or that it didn’t draw)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:176",
+      "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:194",
       "covered": "never",
       "by": "design.version.get is on the add-on’s notForTheAssistant: a whole drawing, shown as a picture in the person’s browser. design_list_versions says when each was kept and by whom"
     },
     {
       "path": "Earlier versions → Bring this version back (“<name> is back to that version. The one it replaced is in Earlier versions.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:206",
+      "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:224",
       "covered": "yes",
       "by": "design_bring_back_version (Confirm card); one that’s no longer kept is refused with design_version_gone, saying to pick another"
     },
     {
       "path": "Earlier versions → none yet: “No earlier versions yet”, and when one is kept; or that they didn’t load",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:153",
+      "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:171",
       "covered": "yes",
       "by": "design_list_versions versions: []; the editor place says when one is kept"
     },
@@ -1439,140 +1481,140 @@
     {
       "path": "Make one for each customer → “Each customer gets their own copy of <name>, with their details in its blanks.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:380",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:393",
       "covered": "yes",
       "by": "the editor place says what the box does"
     },
     {
       "path": "Make one for each customer → “It fills in: First name, City.”, or that the design has no blanks yet and where to add them",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:383",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:396",
       "covered": "yes",
       "by": "design_put_on_each answers blanks, the design’s blanks by name: with none, every copy is the same; design_get_design says the words on it"
     },
     {
       "path": "Make one for each customer → Who gets one: Search customers",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:400",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:413",
       "covered": "yes",
       "by": "list_customers and search_customers (a name, clients or leads, a tag) find who; their ids go in design_put_on_each"
     },
     {
       "path": "Make one for each customer → Who gets one: Everyone, Clients or Leads",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:409",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:422",
       "covered": "yes",
       "by": "list_customers and search_customers (a name, clients or leads, a tag) find who; their ids go in design_put_on_each"
     },
     {
       "path": "Make one for each customer → Who gets one: Any tag, or one tag",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:423",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:436",
       "covered": "yes",
       "by": "list_customers and search_customers (a name, clients or leads, a tag) find who; their ids go in design_put_on_each"
     },
     {
       "path": "Make one for each customer → “3 customers picked” / “Nobody picked yet”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:435",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:448",
       "covered": "yes",
       "by": "design_put_on_each answers count, and each one’s name"
     },
     {
       "path": "Make one for each customer → Tick all shown, Untick all",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:444",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:457",
       "covered": "yes",
       "by": "design_put_on_each recordIds: whichever ids are sent, up to 100"
     },
     {
       "path": "Make one for each customer → each customer: a tick box, their name, company and email or phone",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:494",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:507",
       "covered": "yes",
       "by": "design_put_on_each recordIds; list_customers and search_customers (a name, clients or leads, a tag) find who; their ids go in design_put_on_each"
     },
     {
       "path": "Make one for each customer → Show more",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:515",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:528",
       "covered": "yes",
       "by": "list_customers cursor"
     },
     {
       "path": "Make one for each customer → “No customers match…”, “Getting your customers…”, or that they didn’t load",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:463",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:476",
       "covered": "yes",
       "by": "list_customers answers none; the box’s own loading is the person’s screen"
     },
     {
       "path": "Make one for each customer → up to 100 at a time: “A design is made for up to 100 customers at a time…”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:523",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:536",
       "covered": "yes",
       "by": "design_put_on_each refuses more than 100 ids, saying to pick fewer and do the rest after"
     },
     {
       "path": "Make one for each customer → How it comes out: a picture of the showing customer’s copy; The one before, “Maria Lopez · 1 of 3”, The next one",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:555",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:568",
       "covered": "never",
       "by": "a picture, which says nothing in words: the Assistant can’t see a design. It can say what each copy will read from the design’s words and the customer’s details (get_person)"
     },
     {
       "path": "Make one for each customer → who has nothing on file for a blank (“Zed has no last name on file. It’s left out of their copy.”), and how to write a default",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:577",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:590",
       "covered": "yes",
       "by": "design_put_on_each answers missing: each blank some of them had nothing on file for, and who. Before asking, get_person shows what a customer has; the editor place says a blank with nothing leaves nothing and how to write a default"
     },
     {
       "path": "Make one for each customer → What you get: One PDF (a page for each, to print)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:605",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:618",
       "covered": "person",
       "by": "a file drawn in the person’s browser and saved to their computer; the Assistant says where the box is, and can put a PDF on each one’s page instead (design_put_on_each)"
     },
     {
       "path": "Make one for each customer → What you get: Pictures (a JPG for each, in one zip file)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:371",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:384",
       "covered": "person",
       "by": "a file drawn in the person’s browser and saved to their computer; design_put_on_each kind png puts each one’s first page on their page as a picture instead"
     },
     {
       "path": "Make one for each customer → What you get: On each one’s page (a PDF under Files, and on their timeline)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:372",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:385",
       "covered": "yes",
       "by": "design_put_on_each kind pdf"
     },
     {
       "path": "Make one for each customer → Download the PDF / Download the pictures (“Drawing 2 of 3…”, “<file> downloaded.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:357",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:370",
       "covered": "person",
       "by": "drawn in the person’s browser, a copy for each customer, and saved to their computer"
     },
     {
       "path": "Make one for each customer → Put it on each page (“<file> will be on each of those 3 pages in a few minutes.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:628",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:641",
       "covered": "yes",
       "by": "design_put_on_each (Confirm card): answers the file’s name, how many, and each one’s name; all or none"
     },
     {
       "path": "Make one for each customer → why it can’t: nobody ticked, too many pages for one download, last changes not saved, some of them gone, they can’t add files there",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:614",
+      "file": "apps/web/src/addons/design/editor/many-dialog.tsx:627",
       "covered": "yes",
       "by": "design_put_on_each refuses with design_attach_forbidden (who can), design_attach_gone (how many of them, and that nothing was made) or design_attach_template; the page limit is the download’s own"
     },
     {
       "path": "Editor → Make it an email (opens the Make it an email box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1465",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1514",
       "covered": "no",
       "by": "no tool yet: a design becomes an email only in the person’s browser, which measures its words and draws the parts that become pictures (gap design-3). The Assistant can read a design’s words (design_get_design) and write an email in blocks itself (edit_campaign change_email)"
     },
@@ -1642,21 +1684,21 @@
     {
       "path": "A campaign’s email → Use a design (opens the list of designs)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/email/campaign-email-slot.tsx:93",
+      "file": "apps/web/src/addons/design/email/campaign-email-slot.tsx:98",
       "covered": "partly",
       "by": "list_designs; the design becomes blocks only in the person’s browser (gap design-3)"
     },
     {
       "path": "A campaign’s email → Use a design → each design, its name and size; “There are no designs yet”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/email/campaign-email-slot.tsx:115",
+      "file": "apps/web/src/addons/design/email/campaign-email-slot.tsx:120",
       "covered": "yes",
       "by": "design_list_designs"
     },
     {
       "path": "A campaign’s email → Use a design → why a design can’t be used (no words left, or they can’t add to Your pictures)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/email/campaign-email-slot.tsx:105",
+      "file": "apps/web/src/addons/design/email/campaign-email-slot.tsx:110",
       "covered": "yes",
       "by": "the editor place says both"
     },
@@ -1733,42 +1775,42 @@
     {
       "path": "Phone → a design → the page as a picture",
       "kind": "see",
-      "file": "apps/mobile/src/addons/design/design.tsx:238",
+      "file": "apps/mobile/src/addons/design/design.tsx:240",
       "covered": "never",
       "by": "a picture, which says nothing in words: design.page.draw is the phone’s own (the worker’s list of actions that aren’t tools says why). design_get_design says what’s on each page: every box of words, picture and shape"
     },
     {
       "path": "Phone → a design → “Drawing it…”, and why with Try again when a page couldn’t be drawn",
       "kind": "see",
-      "file": "apps/mobile/src/addons/design/design.tsx:255",
+      "file": "apps/mobile/src/addons/design/design.tsx:257",
       "covered": "never",
       "by": "the phone’s own wait for a picture, which says nothing in words: design.page.draw is the phone’s own (the worker’s list of actions that aren’t tools says why)"
     },
     {
       "path": "Phone → a design → Page before, “Page 2 of 3”, Next page",
       "kind": "do",
-      "file": "apps/mobile/src/addons/design/design.tsx:262",
+      "file": "apps/mobile/src/addons/design/design.tsx:264",
       "covered": "yes",
       "by": "design_get_design pages, and what’s on each"
     },
     {
       "path": "Phone → a design → its size, Template on one of the business’s own templates, “Changed … by …”",
       "kind": "see",
-      "file": "apps/mobile/src/addons/design/design.tsx:295",
+      "file": "apps/mobile/src/addons/design/design.tsx:297",
       "covered": "yes",
       "by": "design_get_design size, template, updatedAt and editedBy"
     },
     {
       "path": "Phone → a design → Share / Share this page: the page on screen as a picture, to the phone’s share sheet",
       "kind": "do",
-      "file": "apps/mobile/src/addons/design/design.tsx:307",
+      "file": "apps/mobile/src/addons/design/design.tsx:309",
       "covered": "person",
       "by": "a file handed to the person’s own phone to send on; the Assistant can put the PDF or PNG on a customer’s page (design_put_on_record) or keep the page in Your pictures (design_keep_as_picture) instead"
     },
     {
       "path": "Phone → a design → under Share: it goes as a picture; a PDF or print edges come from a computer",
       "kind": "see",
-      "file": "apps/mobile/src/addons/design/design.tsx:311",
+      "file": "apps/mobile/src/addons/design/design.tsx:313",
       "covered": "yes",
       "by": "the Designs place says both"
     },
@@ -1782,42 +1824,42 @@
     {
       "path": "Phone → a design → Words: each box of words on the page in the order it’s read, a heading, a subheading or words",
       "kind": "see",
-      "file": "apps/mobile/src/addons/design/design.tsx:312",
+      "file": "apps/mobile/src/addons/design/design.tsx:314",
       "covered": "yes",
       "by": "design_get_design on: every box of words with its id, its words and its size"
     },
     {
       "path": "Phone → a design → Words → “This page has no words on it.”",
       "kind": "see",
-      "file": "apps/mobile/src/addons/design/design.tsx:315",
+      "file": "apps/mobile/src/addons/design/design.tsx:317",
       "covered": "yes",
       "by": "design_get_design on: a page with no boxes of words"
     },
     {
       "path": "Phone → a design → Words → type over a box’s words",
       "kind": "do",
-      "file": "apps/mobile/src/addons/design/design.tsx:374",
+      "file": "apps/mobile/src/addons/design/design.tsx:376",
       "covered": "yes",
       "by": "design_change_design change with text (Confirm card; after design_get_design, which names each box by id)"
     },
     {
       "path": "Phone → a design → Words → a locked box: shown, with “Locked. Unlock it in Design Studio on a computer…”",
       "kind": "see",
-      "file": "apps/mobile/src/addons/design/design.tsx:376",
+      "file": "apps/mobile/src/addons/design/design.tsx:378",
       "covered": "yes",
       "by": "design_get_design says which things are locked; design_change_design change with locked: false unlocks one"
     },
     {
       "path": "Phone → a design → Words → an empty box, or too many letters: not saved, with why",
       "kind": "see",
-      "file": "apps/mobile/src/addons/design/design.tsx:328",
+      "file": "apps/mobile/src/addons/design/design.tsx:330",
       "covered": "yes",
       "by": "design_change_design keeps a box of words under 2,000 letters and refuses the step otherwise; remove takes a box off the page"
     },
     {
       "path": "Phone → a design → Words → Save words (“The words were changed.”; words typed on other pages are saved too)",
       "kind": "do",
-      "file": "apps/mobile/src/addons/design/design.tsx:334",
+      "file": "apps/mobile/src/addons/design/design.tsx:336",
       "covered": "yes",
       "by": "design_change_design, a change step for each box (Confirm card). The design as it was is kept in Earlier versions"
     },
