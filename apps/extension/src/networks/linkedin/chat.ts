@@ -174,14 +174,31 @@ export function readChat(
   base: string,
   options: ChatOptions = {},
 ): ChatPage {
+  return readChatTold(doc, address, base, options).chat;
+}
+
+/**
+ * A conversation as `readChat` reads it, and for each message whether LinkedIn itself says it's from the person the
+ * conversation is with: their name or their link over its run, or over the run it carries on. Not so for a message
+ * placed by the side it sits on, or under someone else's name: what "wrote back" goes by (./replies.ts). LinkedIn's
+ * newer look draws everyone's messages on the left, and while a conversation is being changed for another the page
+ * may show the last one's messages, or none, under the new one's address (the owner's check of 2 Dec 2026).
+ */
+export function readChatTold(
+  doc: Document,
+  address: PageAddress,
+  base: string,
+  options: ChatOptions = {},
+): { readonly chat: ChatPage; readonly theirsNamed: readonly boolean[] } {
   const scope = mainOf(doc);
   const conversation = conversationIn(scope, base);
   const { name, profile } = whoWith(scope, conversation, base);
   const you = yourName(doc);
   const sideOf = options.sideOf ?? measuredSide;
   const messages: ChatMessage[] = [];
-  if (!conversation || inChatList(conversation))
-    return { name, thread: address.thread, profile, messages };
+  const theirsNamed: boolean[] = [];
+  const told = () => ({ chat: { name, thread: address.thread, profile, messages }, theirsNamed });
+  if (!conversation || inChatList(conversation)) return told();
 
   // A chat with one person: its header links to them, or names one person.
   const oneToOne = profile !== null || (name !== null && !/,|\band\b/.test(name));
@@ -193,10 +210,18 @@ export function readChat(
       (sender.name && name && samePerson(sender.name, name));
     return !theirs && oneToOne;
   };
+  /** Whether a run's sender is, by their link or their name, the person the conversation is with. */
+  const isThem = (sender: { name: string | null; profile: ProfileRef | null }) =>
+    !!(
+      (sender.profile && profile && profileKey(sender.profile) === profileKey(profile)) ||
+      (sender.name && name && samePerson(sender.name, name))
+    );
 
   let day: string | null = null;
   let clock: string | null = null;
   let previous: Pick<ChatMessage, 'from' | 'sender'> = { from: 'unknown', sender: null };
+  // The run being read is named, and as the person the conversation is with.
+  let runTheirs = false;
   for (const row of rowsOf(conversation)) {
     const lines = shownLines(row, { max: 30, exclude: CONTROLS });
     // A row of the list of conversations, wherever it is: never a message.
@@ -213,6 +238,7 @@ export function readChat(
     if (newDay) {
       [day, clock] = [newDay, null];
       previous = { from: 'unknown', sender: null };
+      runTheirs = false;
     }
     const text = shownLines(row, { max: 30, exclude: NOT_SAID });
     const sender = senderIn(row, text, base);
@@ -233,6 +259,7 @@ export function readChat(
     if (sender.name || sender.profile) {
       from = mine(sender) ? 'me' : 'them';
       who = from === 'them' ? sender.name : null;
+      runTheirs = from === 'them' && isThem(sender);
     } else if (previous.from !== 'unknown') {
       [from, who] = [previous.from, previous.sender];
     } else {
@@ -243,11 +270,13 @@ export function readChat(
         .find((element) => clean(element.textContent).startsWith(start));
       const side = sideOf(bubble ?? row, conversation);
       if (side) from = side === 'right' ? 'me' : 'them';
+      runTheirs = false;
     }
     const when = day && clock ? `${day} at ${clock}` : (clock ?? day);
     const writer = from === 'them' ? (who ?? (oneToOne ? name : null)) : null;
     messages.push({ from, sender: writer, text: said.join('\n'), when });
+    theirsNamed.push(from === 'them' && runTheirs);
     previous = { from, sender: who };
   }
-  return { name, thread: address.thread, profile, messages };
+  return told();
 }

@@ -1307,6 +1307,20 @@ was reported. From 0.126.2:
 - When that chat ends with the person's own message, the step ends there: no draft, nothing reported, and the read
   takes them off Today's replies (`yoursLast` in `src/hfos/saves.ts`).
 
+### LinkedIn people "wrote back" as their conversation opened (0.160.6)
+
+The check of 2 Dec 2026 on 0.160.4 found LinkedIn's conversations read right, but the same five people the owner had
+messaged, and who hadn't answered, counted as "wrote back" again, each a few seconds after Read my chats opened their
+conversation. Who wrote back in the conversation open comes from `lastFromThem` (`src/networks/linkedin/replies.ts`),
+read whenever the page changes. While LinkedIn changes the conversation for another, the page can show the last one's
+messages, or messages with nothing over them, under the new one's address; LinkedIn's newer look draws everyone's on
+the left, so a message placed by its side counted as theirs. From 0.160.6:
+
+- The conversation open counts as theirs only when its last message's run is named by LinkedIn as the person it's
+  with: their name or their link over it (`readChatTold` in `src/networks/linkedin/chat.ts`). Never by the side a
+  message sits on, nor under someone else's name.
+- The list of conversations still says who wrote back as before ("Dana: …", never "You: …").
+
 ### Instagram posts went up with no caption (0.160.5)
 
 Every Content Creator post on Instagram from 16 Nov to 2 Dec 2026 went up with its picture but no caption and no
