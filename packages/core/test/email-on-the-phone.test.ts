@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  ADDRESS_MENU_WORDS,
   boldRuns,
   conversationOf,
   folderCountsOf,
@@ -119,6 +120,14 @@ describe('the address filter on the phone', () => {
     expect(inInbox(office, { ...open, address: 'office@burroughsremodel.com' }, ME)).toBe(true);
     expect(inInbox(office, { ...open, address: 'blake@burroughsremodel.com' }, ME)).toBe(false);
     expect(inInbox(text, { ...open, address: 'office@burroughsremodel.com' }, ME)).toBe(false);
+  });
+
+  it('says when nothing has come to the picked address, rather than "No conversations yet"', () => {
+    // The owner, 2 Dec 2026: office@ picked, nothing to it yet, and the list said no conversations at all.
+    const words = ADDRESS_MENU_WORDS.empty('office@burroughs.digital');
+    expect(words.title).toBe('No email to office@burroughs.digital yet');
+    expect(words.body).toContain('Settings → Email');
+    expect(ADDRESS_MENU_WORDS.showAll).toBe('Show all addresses');
   });
 });
 

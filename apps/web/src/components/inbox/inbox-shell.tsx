@@ -1,5 +1,6 @@
 'use client';
 import {
+  ADDRESS_MENU_WORDS,
   BIN_WORDS,
   BULK_WORDS,
   boxLabel,
@@ -454,16 +455,20 @@ export function InboxShell({
       }
     />
   );
+  // Nothing to the address picked says so, with a way to put every address back, rather than "No conversations yet".
+  const addressEmpty = !folderId && !!address && !q && !unread;
   const empty =
     folderId && !q && !unread
       ? { title: MAIL_FOLDER_WORDS.emptyTitle, body: MAIL_FOLDER_WORDS.emptyBody }
-      : inboxEmptyWords(
-          archivedView ? 'archived' : box,
-          status,
-          q,
-          teammate?.name ?? 'The AI teammate',
-          unread,
-        );
+      : addressEmpty && address
+        ? ADDRESS_MENU_WORDS.empty(address)
+        : inboxEmptyWords(
+            archivedView ? 'archived' : box,
+            status,
+            q,
+            teammate?.name ?? 'The AI teammate',
+            unread,
+          );
 
   return (
     <InboxContext.Provider value={value}>
@@ -752,7 +757,24 @@ export function InboxShell({
                   {OTHER_STATUSES_WORDS.none(status, q)}
                 </p>
               ) : (
-                <EmptyState title={empty.title}>{empty.body}</EmptyState>
+                <EmptyState
+                  title={empty.title}
+                  className="[overflow-wrap:anywhere]"
+                  actions={
+                    addressEmpty ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setFilter({ address: null })}
+                        data-testid="inbox-address-show-all"
+                      >
+                        {ADDRESS_MENU_WORDS.showAll}
+                      </Button>
+                    ) : null
+                  }
+                >
+                  {empty.body}
+                </EmptyState>
               )
             ) : (
               list.items.map(row)
