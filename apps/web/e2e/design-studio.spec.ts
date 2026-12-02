@@ -33,6 +33,10 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   left over, and opens the copy while the first design stays.
  * - The bigger brand kit: a new heading starts in the kit's heading font and follows it, while other words stay in
  *   the kit's font. The Brand kit panel offers the kit's other colors, and one used on words is kept as picked.
+ * - One for each customer: Make one for each customer says a design has no blanks until Words → A customer's details
+ *   puts one on, and a box's own panel adds another to its words. With customers ticked it shows each one's copy, says
+ *   who has nothing for a blank, hands them all over as one PDF or one's as a picture, and puts a file on each
+ *   customer's page.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -688,4 +692,119 @@ test('an owner’s headings start in the brand kit’s heading font, and its oth
   await editor.getByTestId('design-add-body').click();
   await expect(editor.getByTestId('design-font')).not.toHaveValue('Oswald');
   await saved(page);
+});
+
+test('an owner puts each customer’s name on a card, sees their copies, downloads them, and puts one on each page', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const { email } = await signUpAndConfirm(page, 'design-many');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+  await addPerson(page, workspaceId, 'Linh', 'Nguyen');
+  const omar = await addPerson(page, workspaceId, 'Omar', 'Haddad');
+  // Somebody with no last name on file.
+  await addPerson(page, workspaceId, 'Zed', '');
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-card').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Thank-you card');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+
+  // With no blank on the design, every copy would be the same, and the box says where blanks are added.
+  const many = page.getByRole('dialog', { name: 'Make one for each customer' });
+  const openMany = async () => {
+    await editor.getByTestId('design-editor-more').click();
+    await page.getByTestId('design-many').click();
+    await expect(many).toBeVisible();
+  };
+  await openMany();
+  await expect(many.getByTestId('design-many-blanks')).toContainText('no blanks yet');
+  await expect(many.getByTestId('design-many-picked')).toHaveText('Nobody picked yet');
+  await many.getByRole('button', { name: 'Close' }).click();
+  await expect(many).toBeHidden();
+
+  // Words → A customer's details puts a first name on the page, and the box's panel adds a last name after it.
+  await editor.getByTestId('design-add-blank-person-first_name').click();
+  await expect(editor.getByTestId('design-props-title')).toBeVisible();
+  await editor.getByTestId('design-add-blank').selectOption('person.last_name');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(1);
+  await expect(layers.first()).toContainText('{{person.first_name}} {{person.last');
+  await saved(page);
+
+  // Everyone shown is ticked at once. Each one's copy can be looked at, and the box says who has nothing for a blank.
+  await openMany();
+  await expect(many.getByTestId('design-many-blanks')).toHaveText(
+    'It fills in: First name, Last name.',
+  );
+  await expect(many.getByTestId('design-many-tick')).toHaveCount(3);
+  await many.getByTestId('design-many-tick-shown').click();
+  await expect(many.getByTestId('design-many-picked')).toHaveText('3 customers picked');
+  await expect(many.getByTestId('design-many-showing')).toContainText('1 of 3');
+  await expect(many.locator('img')).toBeVisible();
+  await many.getByTestId('design-many-next').click();
+  await expect(many.getByTestId('design-many-showing')).toContainText('2 of 3');
+  await expect(many.getByTestId('design-many-missing')).toContainText(
+    'Zed has no last name on file',
+  );
+  // One PDF, a page for each of them.
+  await expect(many.getByTestId('design-many-go')).toHaveText('Download the PDF');
+  const [pdf] = await Promise.all([
+    page.waitForEvent('download'),
+    many.getByTestId('design-many-go').click(),
+  ]);
+  expect(pdf.suggestedFilename()).toBe('Thank-you card (3 customers).pdf');
+  await expect(many).toBeHidden();
+
+  // One customer, found by name, as a picture named for her.
+  await openMany();
+  await many.getByTestId('design-many-go').click();
+  await expect(many.getByTestId('design-many-error')).toHaveText(
+    'Tick at least one customer first.',
+  );
+  await many.getByTestId('design-many-search').fill('Linh');
+  await expect(many.getByTestId('design-many-tick')).toHaveCount(1);
+  await many.getByTestId('design-many-tick').check();
+  await expect(many.getByTestId('design-many-showing')).toHaveText('Linh Nguyen · 1 of 1');
+  await many.getByTestId('design-many-zip').check({ force: true });
+  const [jpg] = await Promise.all([
+    page.waitForEvent('download'),
+    many.getByTestId('design-many-go').click(),
+  ]);
+  expect(jpg.suggestedFilename()).toBe('Thank-you card - Linh Nguyen.jpg');
+
+  // Put on a customer says the blanks get filled for whoever it goes on.
+  await editor.getByTestId('design-editor-more').click();
+  await page.getByTestId('design-attach').click();
+  const attach = page.getByRole('dialog', { name: 'Put on a customer' });
+  await expect(attach.getByTestId('design-attach-blanks')).toContainText(
+    'filled in with their details',
+  );
+  await attach.getByRole('button', { name: 'Close' }).click();
+  await expect(attach).toBeHidden();
+
+  // On each one's page: the worker draws each customer their own PDF, and it's under their Files.
+  await openMany();
+  await expect(many.getByTestId('design-many-tick')).toHaveCount(3);
+  await many.getByTestId('design-many-tick-shown').click();
+  await expect(many.getByTestId('design-many-picked')).toHaveText('3 customers picked');
+  await many.getByTestId('design-many-files').check({ force: true });
+  await expect(many.getByTestId('design-many-go')).toHaveText('Put it on each page');
+  await many.getByTestId('design-many-go').click();
+  await expect(
+    page.getByText('Thank-you card.pdf will be on each of those 3 pages in a few minutes'),
+  ).toBeVisible();
+  await page.goto(`/app/w/${workspaceId}/customers/people/${omar}`);
+  await expect(async () => {
+    await page.reload();
+    await page.getByTestId('tab-files').click();
+    await expect(page.getByTestId('file-grid')).toContainText('Thank-you card.pdf', {
+      timeout: 3_000,
+    });
+  }).toPass({ timeout: 120_000 });
 });

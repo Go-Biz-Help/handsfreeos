@@ -27,6 +27,8 @@ export const designAddonServer: AddonServerModule = {
       'The Designs page’s small pictures: image data, which says nothing in words. design_list_designs and design_get_design say what a design is.',
     'design.kit.get':
       'The editor’s copy of the brand kit and the business’s details. The Assistant reads those with core’s own look-ups.',
+    'design.fill.list':
+      'What the editor fills a design’s blanks with to draw a copy for each customer in the browser. The Assistant reads a customer with core’s own look-ups, and makes one for each with design_put_on_each.',
     'design.version.get':
       'An earlier version’s whole drawing, for the editor to show. design_list_versions says which versions there are, and design_bring_back_version brings one back.',
   },

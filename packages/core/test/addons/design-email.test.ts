@@ -267,6 +267,40 @@ describe('Make it an email', () => {
     expect(only.blocks[0]).toMatchObject({ kind: 'picture', background: '#fef3c7' });
   });
 
+  it('keeps the blanks a campaign fills, leaves the others out, and reads a picture’s blank as its default', () => {
+    const layers: DesignLayer[] = [
+      text(
+        'aaaaaaaa01',
+        48,
+        40,
+        700,
+        'Hi {{person.first_name | default:"there"}}, from {{company.name}}',
+      ),
+      // Nothing a campaign can fill: it has nothing left to say in an email.
+      text('aaaaaaaa02', 48, 100, 700, '{{person.address}}'),
+      // Turned words become a picture, which can't say a name.
+      text('aaaaaaaa03', 48, 200, 700, 'Thanks, {{person.first_name | default:"neighbor"}}!', {
+        rotation: 8,
+      }),
+    ];
+    const made = emailFromDesign({
+      doc: { v: 1, pages: [{ id: 'pppppppp01', background: '#ffffff', layers }] },
+      page: PAGE,
+      boxes: {
+        aaaaaaaa01: { x: 48, y: 40, width: 700, height: 20 },
+        aaaaaaaa02: { x: 48, y: 100, width: 700, height: 20 },
+        aaaaaaaa03: { x: 40, y: 190, width: 716, height: 120 },
+      },
+      workspaceId: WS,
+    });
+    expect(made.blanks).toBe(true);
+    const words = made.blocks.filter((b) => b.kind === 'words');
+    expect(words.map((b) => b.text)).toEqual(['Hi {{person.first_name | default:"there"}}, from']);
+    expect(made.slices.map((s) => s.words)).toEqual(['Thanks, neighbor!']);
+    // A design with no blanks says so, so the box has nothing to explain.
+    expect(out.blanks).toBe(false);
+  });
+
   it('draws a turned thing, the logo, and another business’s picture as pictures of the page', () => {
     const turned = text('aaaaaaaa01', 100, 100, 300, 'Sale!', { rotation: -12 });
     const logo: DesignLayer = {

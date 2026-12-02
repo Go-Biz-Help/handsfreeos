@@ -90,7 +90,7 @@ the newest file and go to the live database before the merge.
 7. **Phone (built).** See and share designs, and change their words.
 8. **Bigger brand kit (built).** More colors, a heading font and more logos. Built in core, so forms, emails and
    posts can use them too.
-9. **Many at once.** One design filled from a list of customers or records.
+9. **Many at once (built).** One design filled for each of many customers, companies, leads or records.
 
 Parts 1 to 3 make the first version a business can use. The owner decides when it goes on the Add-ons page.
 
@@ -247,6 +247,26 @@ Parts 1 to 3 make the first version a business can use. The owner decides when i
 - **Where it differs from the first plan.** Only the main color and main logo are followed by designs; the others
   are offered and kept as picked. A white logo can be kept, though never as the main one. Posts and the email
   builder don't use the bigger kit yet. No migration, and nothing new on the phone.
+
+## Part 9 as built
+
+- **Blanks.** A box of words can hold a customer's own details: first name, last name, full name, email, phone,
+  street address, city, state, ZIP code and company. They're added from Words → A customer's details, or from a
+  box's own panel, and written the way a campaign email writes one, like `{{person.first_name}}`.
+- **Make one for each customer.** From the editor's ⋯ menu: tick up to 100 customers, found by search, by
+  Everyone, Clients or Leads, and by a tag. Each one's copy shows before anything is made, with a note saying who
+  has nothing on file for a blank.
+- **What comes out.** One PDF with a page for each, a JPG for each in one zip file, or a PDF under Files on each
+  customer's page.
+- **Nothing on file.** The blank leaves nothing behind, and an empty line is taken out, so an address with no
+  street still reads right. `{{person.first_name | default:"neighbor"}}` writes something in its place.
+- **Put on a customer** fills a design's blanks for that customer too.
+- **As an email,** a design keeps the blanks a campaign fills, and leaves the others out.
+- **The Assistant** puts a blank in a box's words and puts one design on each of many customers, companies, leads
+  or records, on a Confirm card.
+- **Where it differs from the first plan.** The list is customers ticked on screen, not a spreadsheet. The box
+  ticks customers; companies, leads and records are the Assistant's. The browser draws the downloads and the
+  worker draws the files on each page, through the job it already had. No migration, and nothing new on the phone.
 
 ## Staying clear of Canva
 

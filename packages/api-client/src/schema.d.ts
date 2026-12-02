@@ -4487,10 +4487,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Put a design on a customer, a company, a lead or a record as a file: every page as one PDF, or its first page as a PNG. HandsFreeOS draws the file, and within a minute or so it’s under Files there and on the timeline. The design itself stays as it is, and a later change to it doesn’t change the file.
+         * Put a design on a customer, a company, a lead or a record as a file: every page as one PDF, or its first page as a PNG. HandsFreeOS draws the file, with that customer’s details in the design’s blanks, and within a minute or so it’s under Files there and on the timeline. The design itself stays as it is, and a later change to it doesn’t change the file.
          * @description Risk level 1. Requires design.use. Emits design.file.asked.
          */
         post: operations["command_design_design_attach"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/design.design.attach_many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a design on each of up to 100 customers, companies, leads or records, as a file of their own: every page as one PDF, or its first page as a PNG. HandsFreeOS draws each one with that customer’s details in the design’s blanks (their name, their address), and within a few minutes each is under Files on their page and on their timeline. All or none: when any of them isn’t there, nothing is made.
+         * @description Risk level 1. Requires design.use. Emits design.file.asked.
+         */
+        post: operations["command_design_design_attach_many"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22477,6 +22497,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/queries/design.fill.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a design’s blanks are filled with for each of up to 100 customers, companies, leads or records: their name, and each detail they have (first name, address, company and the rest). The editor reads it to draw a copy for each. Only the ones the person may see come back.
+         * @description Requires design.use.
+         */
+        post: operations["query_design_fill_list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/queries/design.kit.get": {
         parameters: {
             query?: never;
@@ -39678,6 +39718,68 @@ export interface operations {
                         onName: string;
                         /** Format: uuid */
                         recordId: string;
+                        /** @enum {string} */
+                        recordType: "person" | "company" | "lead" | "custom_record";
+                    };
+                };
+            };
+        };
+    };
+    command_design_design_attach_many: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    designId: string;
+                    /**
+                     * @description pdf: every page, as one file. png: its first page, as a picture.
+                     * @default pdf
+                     * @enum {string}
+                     */
+                    kind?: "pdf" | "png";
+                    /** @description Who gets one: their ids, up to 100, all of the kind in recordType. */
+                    recordIds: string[];
+                    /**
+                     * @description What each of them is: person (a customer), company, lead, or custom_record (a record of one of the business’s own kinds, a job say). All of one kind.
+                     * @default person
+                     * @enum {string}
+                     */
+                    recordType?: "person" | "company" | "lead" | "custom_record";
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        blanks: string[];
+                        count: number;
+                        /** Format: uuid */
+                        designId: string;
+                        fileName: string;
+                        files: {
+                            /** Format: uuid */
+                            fileId: string;
+                            onName: string;
+                            /** Format: uuid */
+                            recordId: string;
+                        }[];
+                        missing: {
+                            blank: string;
+                            who: string[];
+                        }[];
                         /** @enum {string} */
                         recordType: "person" | "company" | "lead" | "custom_record";
                     };
@@ -88640,6 +88742,48 @@ export interface operations {
                             designId: string;
                             picture: string;
                             revision: number;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    query_design_fill_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    recordIds: string[];
+                    /**
+                     * @default person
+                     * @enum {string}
+                     */
+                    recordType?: "person" | "company" | "lead" | "custom_record";
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        fills: {
+                            name: string;
+                            /** Format: uuid */
+                            recordId: string;
+                            values: {
+                                [key: string]: string;
+                            };
                         }[];
                     };
                 };

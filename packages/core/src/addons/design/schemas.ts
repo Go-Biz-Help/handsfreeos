@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { LOOK_MORE_LOGOS_MAX } from '../../look/look';
 import { attachableRecordType } from '../../schemas/crm';
+import { DESIGN_MANY } from './blanks';
 import {
   DESIGN_FILE_KINDS,
   DESIGN_LIMITS,
@@ -325,6 +326,68 @@ export const DesignAttachOutput = z.object({
   recordId: uuid,
 });
 export type DesignAttachOutput = z.infer<typeof DesignAttachOutput>;
+
+// ------------------------------------------------------------------------------------------------ one for each
+
+const manyIds = z
+  .array(uuid)
+  .min(1, { error: 'Pick who it’s for first.' })
+  .max(DESIGN_MANY.most, {
+    error: `A design is made for up to ${DESIGN_MANY.most} at a time. Pick fewer, then do the rest.`,
+  });
+
+/** What a design's blanks are filled with, for each of the ones asked about (./blanks.ts). */
+export const DesignFillListInput = z.object({
+  workspaceId: uuid,
+  recordType: attachableRecordType.default('person'),
+  recordIds: manyIds,
+});
+export const DesignFillListOutput = z.object({
+  /** In the order asked for. One that's gone, or isn't the person's to see, is left out. */
+  fills: z.array(
+    z.object({
+      recordId: uuid,
+      /** Who or what it's for: "Maria Lopez". */
+      name: z.string(),
+      /** By what's between a blank's braces: `person.first_name`. One they haven't got is left out. */
+      values: z.record(z.string(), z.string()),
+    }),
+  ),
+});
+export type DesignFillListOutput = z.infer<typeof DesignFillListOutput>;
+
+/** Putting a design on each of many, as a file of their own. Flat, so the Assistant can fill it in. */
+export const DesignAttachManyInput = z.object({
+  workspaceId: uuid,
+  designId: uuid,
+  recordType: attachableRecordType
+    .default('person')
+    .describe(
+      'What each of them is: person (a customer), company, lead, or custom_record (a record of one of the business’s own kinds, a job say). All of one kind.',
+    ),
+  recordIds: manyIds.describe(
+    `Who gets one: their ids, up to ${DESIGN_MANY.most}, all of the kind in recordType.`,
+  ),
+  kind: z
+    .enum(DESIGN_FILE_KINDS)
+    .default('pdf')
+    .describe('pdf: every page, as one file. png: its first page, as a picture.'),
+});
+export const DesignAttachManyOutput = z.object({
+  designId: uuid,
+  /** "Thank-you card.pdf": every one of them gets a file by this name. */
+  fileName: z.string(),
+  recordType: attachableRecordType,
+  /** How many get one. */
+  count: z.int(),
+  /** Each one's file, as it will be on their page once it's drawn. */
+  files: z.array(z.object({ recordId: uuid, fileId: uuid, onName: z.string() })),
+  /** The blanks on the design, by their names: "First name". None means every copy is the same. */
+  blanks: z.array(z.string()),
+  /** Each blank some of them had nothing on file for, and who: it's left out of their copy. */
+  missing: z.array(z.object({ blank: z.string(), who: z.array(z.string()) })),
+});
+export type DesignAttachManyOutput = z.infer<typeof DesignAttachManyOutput>;
 
 // ------------------------------------------------------------------------------------------------ kept in Your pictures
 

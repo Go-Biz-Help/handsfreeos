@@ -30,6 +30,7 @@ import {
 } from '../../campaigns/email-blocks';
 import type { ItemAlign } from '../../forms/questions';
 import type { PictureRef } from '../../look/pictures';
+import { blanksIn, fillWords, wordsForEmail } from './blanks';
 import { wordsIn, type DesignDoc, type DesignLayer } from './doc';
 import type { Box, PageSize } from './layout';
 
@@ -68,6 +69,8 @@ export interface EmailFromDesign {
   readonly buttons: EmailButtonFound[];
   /** Whether any words or buttons came out as themselves: an email of only pictures often lands in spam. */
   readonly live: boolean;
+  /** Whether the design holds a customer's details as blanks (./blanks.ts), for the box to say what becomes of them. */
+  readonly blanks: boolean;
 }
 
 /** Where a button goes before someone says: a page that starts it off, for the editor to ask about. */
@@ -181,7 +184,8 @@ export function emailFromDesign(input: {
     if (!box || layer.opacity < FAINT) return;
     if (rightOf(box) <= 0 || bottomOf(box) <= 0 || box.x >= page.width || box.y >= page.height)
       return;
-    if (layer.kind === 'text' && !layer.text.trim()) return;
+    // Words that are only blanks a campaign can't fill have nothing left to say in an email.
+    if (layer.kind === 'text' && !wordsForEmail(layer.text).trim()) return;
     if (layer.kind === 'shape' && !layer.fill && !(layer.stroke && layer.strokeWidth > 0)) return;
     items.push({ layer, box, z });
   });
@@ -237,9 +241,11 @@ export function emailFromDesign(input: {
   /** One part of a row, things that overlap each other: what it becomes. */
   const unit = (group: Item[], area: { x: number; width: number }): PlannedCellBlock => {
     const box = unionOf(group.map((g) => g.box));
-    const words = wordsIn({ v: 1, pages: [{ ...first, layers: group.map((g) => g.layer) }] }).join(
-      ' ',
-    );
+    // What a picture of them is read out as: a picture can't say a customer's name, so a blank says its default.
+    const words = fillWords(
+      wordsIn({ v: 1, pages: [{ ...first, layers: group.map((g) => g.layer) }] }).join(' '),
+      {},
+    ).text;
     const place = placeOf(box, area);
     if (group.length === 1) {
       const l = group[0]!.layer;
@@ -250,7 +256,8 @@ export function emailFromDesign(input: {
         return {
           id: nextId(),
           kind: 'words',
-          text: l.text.trim(),
+          // A campaign fills core's own blanks for each person; any other is left out.
+          text: wordsForEmail(l.text).trim(),
           align,
           size: Math.min(EMAIL_TEXT_SIZE_MAX, Math.max(EMAIL_FROM_DESIGN_TEXT_MIN, px(l.size))),
           ...(l.weight >= 600 ? { bold: true } : {}),
@@ -294,15 +301,16 @@ export function emailFromDesign(input: {
         text.kind === 'text' &&
         !turned(text) &&
         !text.effect &&
-        buttonWords(text.text) &&
+        buttonWords(wordsForEmail(text.text)) &&
         inside(b!.box, a!.box)
       ) {
         const id = nextId();
-        buttons.push({ id, label: text.text.trim() });
+        const label = wordsForEmail(text.text).trim();
+        buttons.push({ id, label });
         return {
           id,
           kind: 'button',
-          label: text.text.trim(),
+          label,
           url: EMAIL_BUTTON_UNSET,
           align: place,
           color: box0.fill,
@@ -462,6 +470,7 @@ export function emailFromDesign(input: {
     slices,
     buttons: buttons.filter((b) => flat.some((x) => x.id === b.id)),
     live: flat.some((b) => b.kind === 'words' || b.kind === 'button'),
+    blanks: blanksIn({ v: 1, pages: [first] }).length > 0,
   };
 }
 

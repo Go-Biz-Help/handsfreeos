@@ -17,10 +17,15 @@
  *   one, in one place.
  * - **Drawn from the design as it is when the job runs**, in the brand kit as it is now: a moment after it was asked
  *   for, as a rule.
+ * - **A file on a customer says their own details** ("One for each customer"): a blank in the design's words is
+ *   filled from whoever the file goes on, as they are when the job runs. That is how one design becomes a file for
+ *   each of many: `design.design.attach_many` asks once for each.
  */
+import { blanksIn, filledDoc } from '@hfos/core/addons/design/blanks';
 import { withBrand } from '@hfos/core/addons/design/brand';
 import { DESIGN_FILE_KINDS, DesignDoc } from '@hfos/core/addons/design/doc';
 import { brandKitOf, readKit } from '@hfos/core/addons/design/ops/common';
+import { readFills, type FillRecordType } from '@hfos/core/addons/design/ops/fill';
 import { pageSizeOf, workerSizeOf, type DesignUnit } from '@hfos/core/addons/design/sizes';
 import {
   executeCommand,
@@ -146,6 +151,23 @@ export async function readToDraw(
   };
 }
 
+/**
+ * A drawing as it reads for whoever its file goes on: their details in its blanks. One with nothing on file for a
+ * blank gets nothing there, never the braces.
+ */
+export async function filledFor(
+  ctx: Pick<AddonScopeContext, 'db' | 'scope'>,
+  doc: DesignDoc,
+  recordType: FillRecordType,
+  recordId: string,
+): Promise<DesignDoc> {
+  if (!blanksIn(doc).length) return doc;
+  const [fill] = await asWorker(ctx.db, ctx.scope, (tx) =>
+    readFills(tx, ctx.scope.workspaceId, recordType, [recordId]),
+  );
+  return filledDoc(doc, fill?.values ?? {}).doc;
+}
+
 /** `design.draw`: draws the file or the picture and keeps it where it was asked for. */
 export async function drawFileJob(ctx: AddonJobContext): Promise<JobResult> {
   const picture = PictureJob.safeParse(ctx.job.payload ?? {});
@@ -156,7 +178,8 @@ export async function drawFileJob(ctx: AddonJobContext): Promise<JobResult> {
   const ws = ctx.scope.workspaceId;
   const to = await readToDraw(ctx, designId);
   if (!to) return;
-  const { doc, size, page, scale, deps } = to;
+  const { size, page, scale, deps } = to;
+  const doc = await filledFor(ctx, to.doc, recordType, recordId);
   const bytes =
     kind === 'pdf'
       ? await drawPdf({ name: to.name, doc, size, page, scale }, deps)

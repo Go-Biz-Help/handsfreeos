@@ -5,6 +5,7 @@
  */
 import type { AppPlace } from '../../assistant/places-map';
 import { AI_PICTURE_PRICE, AI_PICTURE_SHAPE_NAMES, CUTOUT_PRICE } from './aipictures';
+import { DESIGN_BLANKS, DESIGN_MANY } from './blanks';
 import { DESIGN_LIMITS, QR_LINK_MOST } from './doc';
 import { STOCK_LIBRARY } from './photos';
 import { DESIGN_SIZES } from './sizes';
@@ -31,6 +32,10 @@ const X = E.aiPictures;
 const Z = W.resize;
 const pictureShapes = Object.values(AI_PICTURE_SHAPE_NAMES).join(', ');
 const PH = W.phone;
+const Y = W.many;
+const blanks = DESIGN_BLANKS.filter((b) => b.offered)
+  .map((b) => b.label.toLowerCase())
+  .join(', ');
 
 const sizes = DESIGN_SIZES.map((s) => s.name).join(', ');
 const kinds = Object.values(T.kinds).join(', ');
@@ -98,8 +103,8 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
     where: [NAME, P.designs],
     then: 'press the design',
     onScreen: [
-      `Along the top: ${E.back}, the design’s name (press it to rename), whether it’s ${E.saved.toLowerCase()}, ${E.undo}, ${E.redo}, the zoom, ${M.open}, ${E.download}, and a ⋯ menu (${E.more}) with ${V.open}, ${Z.action} and ${A.open}`,
-      `On the left: ${rail}. ${E.rail.words} adds a heading, a subheading or body words, and the business’s own details (name, phone, website, address, license number); ${E.rail.pictures} adds one from Your pictures or uploads more, makes one with AI (${X.title}), and under ${E.pictures.free} finds a free photo from ${STOCK_LIBRARY}; ${E.rail.shapes} adds a box, a rounded box, a circle or a line; ${E.rail.icons} adds a simple line icon (a phone, a star, a house, a wrench…); ${E.rail.qr} adds a QR code for a link; ${E.rail.kit} has the logo and any more logos, the brand color and any more colors, the brand font, the heading font and the page’s color; ${E.rail.layers} lists what’s on the page, the front first`,
+      `Along the top: ${E.back}, the design’s name (press it to rename), whether it’s ${E.saved.toLowerCase()}, ${E.undo}, ${E.redo}, the zoom, ${M.open}, ${E.download}, and a ⋯ menu (${E.more}) with ${V.open}, ${Z.action}, ${A.open} and ${Y.open}`,
+      `On the left: ${rail}. ${E.rail.words} adds a heading, a subheading or body words, the business’s own details (name, phone, website, address, license number), and under ${E.words.blanks} a blank for a customer’s own (${blanks}, or ${E.words.mailing}); ${E.rail.pictures} adds one from Your pictures or uploads more, makes one with AI (${X.title}), and under ${E.pictures.free} finds a free photo from ${STOCK_LIBRARY}; ${E.rail.shapes} adds a box, a rounded box, a circle or a line; ${E.rail.icons} adds a simple line icon (a phone, a star, a house, a wrench…); ${E.rail.qr} adds a QR code for a link; ${E.rail.kit} has the logo and any more logos, the brand color and any more colors, the brand font, the heading font and the page’s color; ${E.rail.layers} lists what’s on the page, the front first`,
       `In the middle: the page. Click a thing to pick it, drag to move it (it snaps to the page’s middle and edges and to other things), drag a corner to resize, the round handle to turn it, and double-click words, or press Enter, to type over them. Shift and a click picks several things, which then move, resize and turn as one; a group is picked whole with one click; double-clicking a picture opens ${C.title}`,
       `On the right, for a box of words, first ${I.title}: a box to say what the words should be with ${I.write}, and ${hows} for the words already there. Up to three ways come back, and pressing one puts it in the box`,
       `On the right, for what’s picked: font, size, weight, bold, italic, underline, lining up, line spacing and color for words; ${R.effect} (${effects}) for words too; fill, outline and rounded corners for shapes; ${R.crop}, ${X.cutOutTitle} (for one from Your pictures), ${R.frame} (${R.frameBox} or ${R.frameOval}) and rounded corners for pictures, with who took a free photo; color for an icon; ${R.link.toLowerCase()}, color and ${R.behind.toLowerCase()} for a QR code; ${R.group} and ${R.ungroup} with several things picked; and for everything ${E.panel.opacity.toLowerCase()}, ${E.panel.lineUp.toLowerCase()}, ${E.panel.order.toLowerCase()}, ${E.panel.lock}, ${E.panel.copy} and ${E.panel.remove}`,
@@ -108,6 +113,7 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
       `${V.title}: the design as each sitting left it, the newest first, each with when and who, shown as a picture, with ${V.restore}`,
       `${A.title}: search for a customer or a company and pick one, then ${A.pdf} or ${A.png}, then ${A.go}`,
       `${Z.title}: the ready sizes, or a size of your own, then ${Z.confirm}`,
+      `${Y.title}: which blanks the design fills in; ${Y.search}, ${Y.everyone}, ${Y.clients} or ${Y.leads}, and a tag, to find customers to tick (up to ${DESIGN_MANY.most}); ${Y.preview}, a picture of each ticked customer’s copy, one at a time; who has nothing on file for a blank; and ${Y.get}: ${Y.pdf}, ${Y.zip} or ${Y.files}`,
     ],
     howTo: [
       `Add the logo: ${E.rail.kit} → ${E.kit.addLogo}. The logo itself is set in Settings → Workspace → Brand kit`,
@@ -121,6 +127,10 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
       `Get a logo or a sticker with nothing behind it: ${E.download} → ${L.png} → ${L.clear}. The page’s own color is left out`,
       `Go back to how a design was: ⋯ → ${V.open}, pick one, then ${V.restore}. What’s there now is kept as a version first, so nothing is lost. One is kept each time someone comes back to a design after half an hour away or picks it up from someone else, and the newest ${DESIGN_LIMITS.versions} are kept`,
       `Put a design on a customer’s page, as a proof say: ⋯ → ${A.open}, pick who, then ${A.pdf} (every page) or ${A.png} (the first page), then ${A.go}. HandsFreeOS draws the file, and in about a minute it’s under Files on their page and on their timeline. Changing the design later doesn’t change that file. It needs someone who can add and edit customers. The box picks a customer or a company; the Assistant can also put one on a lead or a record, a job say`,
+      `Put a customer’s name or address on a design: ${E.rail.words} → ${E.words.blanks}, then press one (${blanks}), or ${E.words.mailing} for a postcard’s back. Or pick a box of words and use ${R.addBlank} on the right to add one to its words. It shows as typed, like {{person.first_name}}, until the design is made for somebody`,
+      `Make one design for each of many customers (thank-you cards, certificates, postcards with each address): ⋯ → ${Y.open}, tick who gets one, look at each one’s copy under ${Y.preview}, then ${Y.pdf} (a page for each, to print), ${Y.zip} (a JPG for each, named for them) or ${Y.files} (a PDF under Files on each customer’s page). Up to ${DESIGN_MANY.most} customers at a time, and ${DESIGN_MANY.pages} pages in one download`,
+      `What a blank says for someone with nothing on file: nothing, and the space closes up, so an address with no street has no empty line. To write something instead, type it like {{person.first_name | default:"neighbor"}}. ${Y.title} says who has nothing for which blank before anything is made`,
+      `A blank on a design that’s put on one customer (⋯ → ${A.open}) is filled for that customer too. ${E.download} and ${L.keep} leave blanks as typed; a design made into an email keeps the ones a campaign fills (first name, last name, full name, email, phone, city) and leaves the others out`,
       `Send it as an email whose words stay words: ${M.open} along the top → pick an email campaign that’s still being written → say where each button goes → ${M.go}. Or from the campaign’s own email: ${M.use}, then save the email. It takes the place of what the email says, and the subject stays`,
       `How a design comes out as an email: in rows, one under the other. Words stay words and a filled box with a few words on it becomes a button; words laid over a photo, the logo and turned things become pictures, kept in Your pictures. iPhones and Apple Mail show its fonts; Gmail and Outlook show common ones like them`,
       `Why ${M.open} says it can’t: nothing on the design can stay as words (an email of only pictures often lands in spam, so add words below the photo); or parts become pictures and the person can’t add to Your pictures (an owner or admin can); or they don’t manage campaigns; or no email campaign is being written yet (start one in Campaigns)`,
@@ -145,6 +155,7 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
       `the Assistant can look for free photos (design_search_photos: a few words, a shape, and a page of results), say who took each, and put the one the person picks on a design with design_change_design add_photo`,
       `the Assistant can ask for a picture made with AI (design_make_picture) or for the background of one of Your pictures to be removed (design_remove_background), each on a Confirm card that says the cost (${AI_PICTURE_PRICE} for a picture made, ${CUTOUT_PRICE} for a background removed). design_can_make_pictures says whether each is set up here; design_read_ai_pictures says when one is ready or why it wasn’t made; then design_change_design puts it on a design`,
       'the Assistant can make a copy of a design or a template in another size (design_resize_design)',
+      `the Assistant can put a blank in a box’s words with design_change_design (typed like {{person.first_name}}), and put one design on each of up to ${DESIGN_MANY.most} customers, companies, leads or records as a file of their own, filled for each (design_put_on_each). It’s told which blanks the design has: with none, every copy is the same`,
     ],
     notHere: [
       'changing part of a picture with AI (taking one thing out of a photo, or making a photo wider): not yet. A whole picture can be made, and a background taken away',
@@ -154,6 +165,9 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
       'the Assistant can’t see a free photo or crop by eye: it picks a photo by what the library says is in it, and crops to a shape around the picture’s middle. The Crop box picks any part',
       `pages of different sizes in one design: every page is the design’s size. ${Z.action} makes a copy in another size`,
       'a template can’t be put on a customer: start a design from it first',
+      `${Y.title} ticks customers only. For companies, leads or records, ask the Assistant, which puts a file on each one’s page. It can’t hand over the one PDF or the pictures: those are drawn in the person’s browser`,
+      'a blank is for words only: a picture or a QR code of each customer’s own isn’t offered yet. And a blank is filled from what’s on file when the copy is made, never from a spreadsheet',
+      'on the phone a blank shows as typed: making one for each customer is on the web',
       'two people changing one design at once: the second to save is asked to reload first',
       'the Assistant places things by numbers, never by eye: it can’t see the page. After it changes a design, look at the page and move what needs it',
       `a change made in the editor in the second or two before the Assistant’s own change lands may not be saved yet: the editor then says the design changed somewhere else and asks to reload, and that last change is made again. The top says ${E.saved} when it’s safe`,
