@@ -2472,8 +2472,11 @@ describe('the AI teammate', () => {
         };
       }
     ).onScreen;
+    // The business's name as it is now: a test above renames it.
+    const { workspace } = await q<{ workspace: { name: string } }>('workspace.get');
+    expect(workspace.name).toContain(businessName);
     expect(onScreen.firstText.preview).toBe(
-      `Hi Mike, this is Ava, the AI assistant at ${businessName}. How can I help?`,
+      `Hi Mike, this is Ava, the AI assistant at ${workspace.name}. How can I help?`,
     );
     expect(onScreen.handOff.tellsCustomer.ifNow).toContain('someone from our team will reply');
     // No speech in this worker: it can't talk on calls, and the note says who sets that up.
