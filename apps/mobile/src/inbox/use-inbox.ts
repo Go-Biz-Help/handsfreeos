@@ -1,5 +1,6 @@
 import {
   conversationOf,
+  folderCountsOf,
   groupByCustomer,
   inboxCounts,
   inboxOrder,
@@ -10,6 +11,7 @@ import {
   type InboxCounts,
   type InboxFilter,
   type InboxLane,
+  type MailFolderCount,
   type TeammateStatus,
 } from '@hfos/core';
 import { useQuery } from '@powersync/react-native';
@@ -26,8 +28,10 @@ import { useLens } from '@/view-as/use-lens';
 import { movedHereVersion, subscribeMovedHere, withMovedHere, withOwnChanges } from './outbox';
 import {
   CONVERSATIONS_SQL,
+  INBOX_ADDRESSES_SQL,
   INBOX_OUTBOX_SQL,
   LANES_SQL,
+  MAIL_FOLDERS_SQL,
   MEMBERS_SQL,
   OWN_ADDRESS_SQL,
   TEAMMATE_SQL,
@@ -172,6 +176,47 @@ export function useConversations(): {
   ]);
 }
 
+/** The business's Inbox folders, A to Z, before they're counted. */
+export function useMailFolders(): readonly { readonly id: string; readonly name: string }[] {
+  const { business } = useBusiness();
+  const { data } = useQuery<{ id: string; name: string | null }>(MAIL_FOLDERS_SQL, [business.id]);
+  return React.useMemo(
+    () => data.filter((f) => f.name).map((f) => ({ id: f.id, name: f.name! })),
+    [data],
+  );
+}
+
+/**
+ * The business's Inbox folders with how many customers are in each and how many have something unread (2 Dec 2026,
+ * "Like Gmail"), as the web's Show menu lists them.
+ */
+export function useFolderCounts(items: readonly InboxItem[]): readonly MailFolderCount[] {
+  const { me } = useBusiness();
+  const folders = useMailFolders();
+  return React.useMemo(
+    () =>
+      folderCountsOf(
+        folders,
+        items.map((i) => i.conversation),
+        me.user.id,
+      ),
+    [folders, items, me.user.id],
+  );
+}
+
+/** The addresses the Inbox can be narrowed to: the team's and the person's own, the default first. */
+export function useInboxAddresses(): readonly string[] {
+  const { business, me } = useBusiness();
+  const { data } = useQuery<{ address: string | null }>(INBOX_ADDRESSES_SQL, [
+    business.id,
+    me.user.id,
+  ]);
+  return React.useMemo(
+    () => [...new Set(data.map((a) => a.address).filter((a): a is string => !!a))],
+    [data],
+  );
+}
+
 /** Whether the person has an address of their own here (M19), before any mail has come to it. */
 export function useOwnAddress(): boolean {
   const { business, me } = useBusiness();
@@ -186,6 +231,7 @@ export function useOwnAddress(): boolean {
 export function useInboxList(filter: InboxFilter): {
   readonly items: readonly InboxItem[];
   readonly counts: InboxCounts;
+  readonly folders: readonly MailFolderCount[];
   readonly loading: boolean;
 } {
   const { me } = useBusiness();
@@ -212,7 +258,11 @@ export function useInboxList(filter: InboxFilter): {
       ),
     [items, me.user.id, telephony.unansweredReminderMinutes, now, ownAddress],
   );
-  return React.useMemo(() => ({ items: rows, counts, loading }), [rows, counts, loading]);
+  const folders = useFolderCounts(items);
+  return React.useMemo(
+    () => ({ items: rows, counts, folders, loading }),
+    [rows, counts, folders, loading],
+  );
 }
 
 /**

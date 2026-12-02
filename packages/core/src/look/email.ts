@@ -108,6 +108,22 @@ const boldStars = (escaped: string) => escaped.replace(BOLD_STARS, '<strong>$1</
 /** An email's plain text with `**bold**` stars taken off: what a mail app that shows only text reads. */
 export const withoutBoldStars = (text: string): string => text.replace(BOLD_STARS, '$1');
 
+/**
+ * An email's words cut where `**bold**` stars start and stop, the stars taken off: for a screen that draws text runs
+ * rather than HTML (the phone's thread), so it shows bold where the HTML that went out did.
+ */
+export function boldRuns(text: string): { text: string; bold: boolean }[] {
+  const runs: { text: string; bold: boolean }[] = [];
+  let at = 0;
+  for (const m of text.matchAll(BOLD_STARS)) {
+    if (m.index > at) runs.push({ text: text.slice(at, m.index), bold: false });
+    runs.push({ text: m[1]!, bold: true });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) runs.push({ text: text.slice(at), bold: false });
+  return runs;
+}
+
 const linkify = (escaped: string, color: string) =>
   escaped.replace(
     /\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)]/g,

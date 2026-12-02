@@ -50,6 +50,9 @@ export const MAIL_FOLDER_WORDS = {
   emptyTitle: 'Nothing in this folder yet',
   emptyBody:
     'Open a conversation and press Move to folder, or pick some with Select and move them here.',
+  /** The phone's, where a row's long press has Move to folder. */
+  emptyBodyPhone:
+    'Open a conversation and press Move to folder, or press and hold one in the Inbox and move it here.',
   // ---- making and renaming ----
   newTitle: 'New folder',
   renameTitle: 'Rename folder',

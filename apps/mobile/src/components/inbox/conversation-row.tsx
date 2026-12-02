@@ -18,6 +18,7 @@ import { Pressable, View } from 'react-native';
 import { useAiColors } from '@/components/drafts';
 import {
   Clock,
+  Folder,
   Globe,
   Lock,
   Mail,
@@ -107,6 +108,16 @@ export function RowChipView({ chip }: { chip: RowChip }) {
           <Text className="text-xs font-medium text-success-text">{chip.label}</Text>
         </View>
       );
+    case 'folder':
+      // The business's folder it's in (2 Dec 2026), when the list isn't that folder's.
+      return (
+        <View className={cn(base, 'max-w-[160px] bg-card-2')} testID="row-folder">
+          <Icon as={Folder} className="size-3 text-text-2" strokeWidth={1.75} />
+          <Text numberOfLines={1} className="shrink text-xs font-medium text-text-2">
+            {chip.label}
+          </Text>
+        </View>
+      );
     case 'closed':
       return (
         <View className={cn(base, 'rounded-full bg-success-soft px-2')}>
@@ -137,6 +148,7 @@ export const ConversationRow = React.memo(function ConversationRow({
   timeZone,
   draftWaiting,
   hasDraft = false,
+  folderShown = null,
   now,
   onPress,
   onLongPress,
@@ -148,6 +160,8 @@ export const ConversationRow = React.memo(function ConversationRow({
   draftWaiting: boolean;
   /** A reply was started here and not sent (kept while the app is open, `inbox/drafts.ts`). */
   hasDraft?: boolean;
+  /** The folder the list is showing, whose own chip would only repeat it. */
+  folderShown?: string | null;
   now: number;
   onPress: (id: string) => void;
   /** Its actions in a sheet (1 Dec 2026, app 1.0.3). */
@@ -163,6 +177,7 @@ export const ConversationRow = React.memo(function ConversationRow({
     timeZone,
     now,
     teammateChip: 'handling',
+    folderShown,
   });
   const channelIcon = isSocialChannel(c.channel)
     ? SOCIAL_ICONS[c.channel]

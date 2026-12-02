@@ -81,6 +81,44 @@ export function pickedSendTime(
   return { ok: true, at };
 }
 
+/**
+ * A picked day and time moved on (the phone's steppers): `days` whole days, or `minutes` on the clock, the day turning
+ * over past midnight. Plain calendar sums, with no time zone: the moment comes from `pickedSendTime`.
+ */
+export function stepSendTime(
+  pick: { date: string; time: string },
+  by: { days?: number; minutes?: number },
+): { date: string; time: string } {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(pick.date);
+  const t = /^(\d{1,2}):(\d{2})$/.exec(pick.time);
+  if (!d || !t) return pick;
+  const at = new Date(
+    Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]), Number(t[1]), Number(t[2])) +
+      (by.days ?? 0) * 86_400_000 +
+      (by.minutes ?? 0) * 60_000,
+  );
+  const two = (n: number) => String(n).padStart(2, '0');
+  return {
+    date: `${at.getUTCFullYear()}-${two(at.getUTCMonth() + 1)}-${two(at.getUTCDate())}`,
+    time: `${two(at.getUTCHours())}:${two(at.getUTCMinutes())}`,
+  };
+}
+
+/** A picked day and time as the phone's steppers say them: "Thu, Dec 3" and "8:30 AM". */
+export function sendTimeLabels(pick: { date: string; time: string }): { day: string; time: string } {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(pick.date);
+  const t = /^(\d{1,2}):(\d{2})$/.exec(pick.time);
+  if (!d || !t) return { day: pick.date, time: pick.time };
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const day = new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3])));
+  const h = Number(t[1]);
+  return {
+    day: `${days[day.getUTCDay()]}, ${months[day.getUTCMonth()]} ${day.getUTCDate()}`,
+    time: `${h % 12 || 12}:${t[2]} ${h < 12 ? 'AM' : 'PM'}`,
+  };
+}
+
 /** The dialog's first answer: tomorrow, at 8:00 AM, where the business is. */
 export function sendLaterStart(timeZone: string, now = new Date()): { date: string; time: string } {
   const at = sendLaterChoices(timeZone, now)[0]!.at;
@@ -116,6 +154,11 @@ export const SEND_LATER_WORDS = {
   ): string =>
     `${sentBy ? firstName(sentBy.fullName) : 'HandsFreeOS'} · Sends ${sendsWhen(at, timeZone, now)}`,
   cancel: 'Cancel send',
+  /** The phone's steppers for a picked day and time, read aloud. */
+  dayBefore: 'Day before',
+  dayAfter: 'Next day',
+  earlier: '30 minutes earlier',
+  later: '30 minutes later',
   /** Cancelled: it didn't go, and its words are back in the message box. */
   cancelled: (files: number) =>
     files > 0

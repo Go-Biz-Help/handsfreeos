@@ -95,6 +95,8 @@ export function inboxShowPick(
  */
 export const ADDRESS_MENU_WORDS = {
   all: 'All addresses',
+  /** The phone's sheet of them. */
+  title: 'Show email to',
   /** The menu's name for a screen reader, with what it's on. */
   label: (on: string | null) => `Show email to: ${on ?? 'All addresses'}`,
   /** Under the list's filters while one is picked. */

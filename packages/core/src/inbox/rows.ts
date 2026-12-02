@@ -22,6 +22,7 @@ import {
   type DraftFacts,
   type MoneyDraftActionKind,
 } from './teammate';
+import type { MailFolderCount } from './folders';
 import type { ThreadItemFacts } from './thread';
 
 type Text = string | null;
@@ -106,6 +107,13 @@ export interface ConversationListRow {
   readonly line_account?: Text;
   readonly social_name?: Text;
   readonly social_username?: Text;
+  /**
+   * The business's folder it is in, its name, and when it was moved there and out of the Inbox (2 Dec 2026, "Like
+   * Gmail"). A row copied before they reached the phone has none: in no folder, in the Inbox.
+   */
+  readonly mail_folder_id?: Text;
+  readonly mail_folder_name?: Text;
+  readonly filed_at?: Text;
 }
 
 /** One of a customer's conversations, as the list's row and the thread's line switcher take it (0089). */
@@ -178,6 +186,12 @@ export interface ConversationShape extends RowFacts {
   readonly private: boolean;
   /** A client portal thread's record ("Smith purchase"), when the phone keeps it (the API's `record`). */
   readonly record?: { readonly id: string; readonly name: string } | null;
+  /** The business's folder it is in (the API's `mailFolder`), or null. */
+  readonly mailFolder?: { readonly id: string; readonly name: string } | null;
+  /** Moved into its folder and out of the Inbox, until the customer writes again (the API's `filed`). */
+  readonly filed?: boolean;
+  /** An email thread's business address, lowercased, for the address filter: the line it's on. */
+  readonly lineAddress?: string | null;
 }
 
 const FOLDERS = new Set<string>(['inbox', 'other', 'spam']);
@@ -258,6 +272,11 @@ export function conversationOf(r: ConversationListRow): ConversationShape {
     privateTo: r.private_to ?? null,
     private: !!r.private_to,
     record,
+    mailFolder: r.mail_folder_id
+      ? { id: r.mail_folder_id, name: r.mail_folder_name || 'A folder' }
+      : null,
+    filed: !!r.mail_folder_id && !!r.filed_at,
+    lineAddress: channel === 'email' && r.line_address ? r.line_address.toLowerCase() : null,
   };
 }
 
@@ -359,6 +378,13 @@ export interface InboxFilter {
   readonly q?: string;
   /** Only threads with something unread (the "Unread" filter). */
   readonly unread?: boolean;
+  /** Only email on this one of the business's addresses (the address filter, lowercased). */
+  readonly address?: string;
+  /**
+   * One of the business's folders: everything in it, whatever the box and status, as a Gmail label shows. Without it,
+   * a conversation moved into a folder is out of every box until the customer writes again.
+   */
+  readonly folderId?: string;
 }
 
 /**
@@ -369,9 +395,21 @@ export interface InboxFilter {
  * latest message; three digits or more match inside the number).
  */
 export function inInbox(c: ConversationShape, filter: InboxFilter, myUserId: string): boolean {
-  if (!c.lastMessageAt || c.status !== filter.status) return false;
+  if (!c.lastMessageAt) return false;
   if (filter.channel && c.channel !== filter.channel) return false;
   if (filter.unread && c.unreadCount <= 0) return false;
+  if (filter.address && (c.channel !== 'email' || c.lineAddress !== filter.address)) return false;
+  // A folder lists everything in it, whoever has it and whatever its status (2 Dec 2026, "Like Gmail").
+  if (filter.folderId) {
+    if (c.mailFolder?.id !== filter.folderId) return false;
+    const own = c.privateTo !== null && c.privateTo === myUserId;
+    if (c.privateTo !== null && !own) return false;
+    if ((filter.mailbox ?? 'team') === 'mine' && !own) return false;
+    return matchesSearch(c, filter.q);
+  }
+  if (c.status !== filter.status) return false;
+  // Moved into a folder is out of every box, until the customer writes again.
+  if (c.filed && filter.box !== 'archived') return false;
   if (filter.box === 'other' || filter.box === 'spam') {
     if (c.folder !== filter.box) return false;
   } else if (filter.box !== 'archived' && c.folder !== 'inbox') return false;
@@ -396,7 +434,12 @@ export function inInbox(c: ConversationShape, filter: InboxFilter, myUserId: str
     default:
       break;
   }
-  const q = filter.q?.trim().toLowerCase() ?? '';
+  return matchesSearch(c, filter.q);
+}
+
+/** The search: a name, the number or address, the latest message; three digits or more match inside the number. */
+function matchesSearch(c: ConversationShape, search: string | undefined): boolean {
+  const q = search?.trim().toLowerCase() ?? '';
   if (!q) return true;
   const digits = q.replace(/[^0-9]/g, '');
   const name = c.person ? c.person.fullName.toLowerCase() : '';
@@ -477,6 +520,8 @@ export function inboxCounts(
     if (c.status !== 'open' || !c.lastMessageAt) continue;
     // Someone else's own mail is never counted, and a phone shouldn't hold it in any case.
     if (c.privateTo !== null && !own) continue;
+    // Moved into a folder is out of the Inbox (2 Dec 2026), until the customer writes again.
+    if (c.filed) continue;
     // The viewer's own Inbox mail, for the My mail filter; it counts in the badges below too.
     if (own && c.channel === 'email' && c.folder === 'inbox' && c.unreadCount > 0) mail.mine += 1;
     // Other mail and Spam are counted apart, thread by thread, the viewer's own beside the team's.
@@ -521,6 +566,29 @@ export function inboxCounts(
 }
 
 /** The business's texting settings from its synced `settings`, as the server reads them. */
+/**
+ * The business's folders with how many customers are in each and how many of those have something unread, counted
+ * one per customer as `inbox.summary` counts them, from the phone's copy (which holds no archived conversations).
+ */
+export function folderCountsOf(
+  folders: readonly { readonly id: string; readonly name: string }[],
+  conversations: readonly ConversationShape[],
+  myUserId: string,
+): MailFolderCount[] {
+  return folders.map((f) => {
+    const all = new Set<string>();
+    const unread = new Set<string>();
+    for (const c of conversations) {
+      if (c.mailFolder?.id !== f.id || !c.lastMessageAt) continue;
+      if (c.privateTo !== null && c.privateTo !== myUserId) continue;
+      const key = customerKeyOf(c);
+      all.add(key);
+      if (c.unreadCount > 0) unread.add(key);
+    }
+    return { id: f.id, name: f.name, count: all.size, unread: unread.size };
+  });
+}
+
 export function telephonySettingsOf(settings: unknown): TelephonySettingsType {
   const raw = json<Record<string, unknown> | null>(settings, null) ?? {};
   return storedTelephonySettings(raw['telephony']);
@@ -557,6 +625,8 @@ export interface MessageThreadRow {
   readonly read_at?: Text;
   readonly rich?: Text;
   readonly button_reply?: Text;
+  /** Email a person wrote (20261027038000): the signature it went with, as JSON (`{ text, html }`). */
+  readonly signature?: Text;
 }
 
 /** A synced call, with who placed it and who answered it. */
@@ -626,6 +696,8 @@ export interface ThreadItemShape extends ThreadItemFacts {
   readonly endedAt: string | null;
   readonly fromE164: string | null;
   readonly toE164: string | null;
+  /** The signature an email a person wrote went with: the phone shows its words under the email's. */
+  readonly signature: { readonly text: string; readonly html: string | null } | null;
 }
 
 /**
@@ -721,7 +793,15 @@ export function messageItemOf(r: MessageThreadRow): ThreadItemShape {
     endedAt: null,
     fromE164: null,
     toE164: null,
+    signature: signatureOf(r.signature),
   };
+}
+
+/** The signature an email went with, from the JSON the copy holds, or null when it had none. */
+function signatureOf(value: Text | undefined): ThreadItemShape['signature'] {
+  const s = json<{ text?: unknown; html?: unknown } | null>(value, null);
+  if (!s || typeof s.text !== 'string' || !s.text.trim()) return null;
+  return { text: s.text, html: typeof s.html === 'string' ? s.html : null };
 }
 
 export function callItemOf(r: CallThreadRow): ThreadItemShape {
@@ -770,6 +850,7 @@ export function callItemOf(r: CallThreadRow): ThreadItemShape {
     endedAt: iso(r.ended_at),
     fromE164: r.from_e164,
     toE164: r.to_e164,
+    signature: null,
   };
 }
 

@@ -9,6 +9,7 @@ import {
   handlingHow,
   handlingTitle,
   handoffWhy,
+  MAIL_FOLDER_WORDS,
   memberLabel,
   NEEDS_A_PERSON,
   notCustomerBanner,
@@ -32,11 +33,13 @@ import { RECORD_SHEET_WORDS } from '@/components/customers/sheets';
 import { useAiColors } from '@/components/drafts';
 import {
   AlarmClock,
+  Archive,
   ArrowRight,
   Check,
   ChevronRight,
   CircleCheck,
   Clock,
+  Folder,
   Inbox,
   Link2,
   Lock,
@@ -447,6 +450,9 @@ export function ActionsSheet({
   moves = [],
   onMove,
   onShare = null,
+  onFolder = null,
+  onToInbox = null,
+  onArchive = null,
   onDelete = null,
 }: {
   open: boolean;
@@ -483,6 +489,12 @@ export function ActionsSheet({
   onMove?: (move: MailMove) => void;
   /** Sharing someone's own mail with the team; null for the team's threads. */
   onShare?: (() => void) | null;
+  /** Move to folder (2 Dec 2026, "Like Gmail"): the name of the folder it's in beside it, when it is. */
+  onFolder?: (() => void) | null;
+  /** Move to Inbox, out of its folder; null when it's in none. */
+  onToInbox?: (() => void) | null;
+  /** Put away, out of the Inbox (a customer, 1 Dec 2026: "can I archive emails?"). */
+  onArchive?: (() => void) | null;
   /** Deleting it for good; null for whoever may not (`records.delete`). */
   onDelete?: (() => void) | null;
 }) {
@@ -646,6 +658,31 @@ export function ActionsSheet({
               />
             ))
           : null}
+        {onFolder ? (
+          <SheetRow
+            icon={Folder}
+            label={MAIL_FOLDER_WORDS.moveTo}
+            detail={c.mailFolder?.name}
+            onPress={run(onFolder)}
+            testID="sheet-folder"
+          />
+        ) : null}
+        {onToInbox ? (
+          <SheetRow
+            icon={Inbox}
+            label={MAIL_FOLDER_WORDS.moveToInbox}
+            onPress={run(onToInbox)}
+            testID="sheet-folder-inbox"
+          />
+        ) : null}
+        {onArchive ? (
+          <SheetRow
+            icon={Archive}
+            label={CONVERSATION_ACTIONS.archiveButton}
+            onPress={run(onArchive)}
+            testID="sheet-archive"
+          />
+        ) : null}
         {onDelete ? (
           <SheetRow
             icon={<Trash size={20} color={colors.dangerText} strokeWidth={1.5} />}

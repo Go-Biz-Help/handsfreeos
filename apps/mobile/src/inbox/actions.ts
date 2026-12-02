@@ -1,6 +1,7 @@
 import {
   CONVERSATION_DONE,
   handBackToast,
+  MAIL_FOLDER_WORDS,
   SENT_WORDS,
   takeOverToast,
   type ConversationFolderValue,
@@ -150,6 +151,18 @@ export function conversationActions(ref: ConversationRef) {
         return false;
       }
     },
+    /**
+     * Put away, out of the Inbox (a customer, 1 Dec 2026: "can I archive emails?"). Any time, like the web's Archive:
+     * it leaves the list at once, and a new message from the customer brings it back.
+     */
+    archive: () =>
+      run(
+        () =>
+          change('conversation.archive', input, {
+            optimistic: update('archived_at = ?', [nowIso()]),
+          }),
+        CONVERSATION_DONE.archived,
+      ),
     /** Out of the person's own mail and into the team's Inbox (M19). */
     share: () =>
       run(async () => {
@@ -202,10 +215,13 @@ export function conversationActions(ref: ConversationRef) {
         retrying.delete(messageId);
       }
     },
-    /** A new text leaves the thread; a failed text tried again goes back as it was, not delivered. */
-    cancelHeld: async (messageId: string) => {
+    /**
+     * A new text leaves the thread; a failed text tried again goes back as it was, not delivered. `done` says it for
+     * an email sent later, whose words go back in the box.
+     */
+    cancelHeld: async (messageId: string, done?: string) => {
       let stays = false;
-      const done = await run(
+      const went = await run(
         () =>
           change(
             'message.cancel_scheduled',
@@ -218,11 +234,66 @@ export function conversationActions(ref: ConversationRef) {
           ),
         null,
       );
-      if (done)
-        toast.show(stays ? CONVERSATION_DONE.retryCancelled : CONVERSATION_DONE.heldCancelled);
-      return done;
+      if (went)
+        toast.show(
+          stays ? CONVERSATION_DONE.retryCancelled : (done ?? CONVERSATION_DONE.heldCancelled),
+        );
+      return went;
     },
   };
 }
 
 export type ConversationActions = ReturnType<typeof conversationActions>;
+
+/**
+ * Conversations into one of the business's folders, or back to the Inbox and out of their folder (`folder` null), as
+ * the web's Move to folder (2 Dec 2026, "Like Gmail"). Each is its own online command, so one refused leaves the rest
+ * moved; each moved one shows so at once. Resolves to how many moved. `rows` is how many rows the person picked, for
+ * the words: a customer's lanes move with their row.
+ */
+export async function moveToFolder(
+  workspaceId: string,
+  conversationIds: readonly string[],
+  folder: { readonly id: string; readonly name: string } | null,
+  rows = conversationIds.length,
+): Promise<number> {
+  const out = await Promise.allSettled(
+    conversationIds.map(async (conversationId) => {
+      const { output } = await change('conversation.move_to_folder', {
+        workspaceId,
+        conversationId,
+        folderId: folder?.id ?? null,
+      });
+      markMovedHere(conversationId, { mailFolder: folder ? { id: folder.id, name: folder.name } : null });
+      return output;
+    }),
+  );
+  const refused = out.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+  const moved = out.length - refused.length;
+  if (refused.length) {
+    const why = refused[0]!.reason;
+    toast.error(
+      MAIL_FOLDER_WORDS.someFailed(
+        refused.length,
+        out.length,
+        why instanceof Error ? why.message : String(why),
+      ),
+    );
+  } else if (folder) {
+    const changed = out.some((r) => r.status === 'fulfilled' && r.value.changed);
+    toast.show(
+      changed ? MAIL_FOLDER_WORDS.moved(rows, folder.name) : MAIL_FOLDER_WORDS.alreadyThere(folder.name),
+    );
+  } else toast.show(MAIL_FOLDER_WORDS.movedToInbox(rows));
+  return moved;
+}
+
+/** A new folder, made from the phone's Move to folder. Resolves with it, or null when it couldn't be made. */
+export async function makeFolder(
+  workspaceId: string,
+  name: string,
+): Promise<{ id: string; name: string } | null> {
+  const { output } = await change('mail_folder.create', { workspaceId, name: name.trim() });
+  toast.show(MAIL_FOLDER_WORDS.made(output.name));
+  return { id: output.folderId, name: output.name };
+}
