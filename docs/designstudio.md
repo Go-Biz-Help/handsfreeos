@@ -8,8 +8,9 @@ file. Any design can be saved as a template of their own, and the next one start
 
 The owner's decisions and the build order are in `HANDSFREEOS_DESIGN_STUDIO_IMPLEMENTATION_PLAN.md`. Built: part 1,
 the editor; part 2, the ready-made templates and following the brand kit; part 3, pages, PDF, earlier versions
-and files the worker draws; part 4, the Assistant making and changing designs, and AI words; and part 5, icons,
-QR codes, cropping, groups, word effects, free photos and finding a design by its words. The add-on is in
+and files the worker draws; part 4, the Assistant making and changing designs, and AI words; part 5, icons,
+QR codes, cropping, groups, word effects, free photos and finding a design by its words; and part 6, AI pictures,
+Remove background and Make it another size. The add-on is in
 `development`, offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
 business.
 
@@ -19,6 +20,7 @@ business.
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | The manifest: permission, kind of record, events, menu          | `packages/core/src/addons/design/manifest.ts`                                        |
 | The tables (and their Drizzle mirror)                           | `supabase/migrations/…_addon_design.sql`, `…_design_pages_versions.sql`, `tables.ts` |
+| The table of AI picture asks                                    | `supabase/migrations/…_design_ai_pictures.sql`                                       |
 | The ready sizes, a size typed in, and how big a file comes out  | `sizes.ts` (pure; the web, the server and the worker all use it)                     |
 | The drawing: its shape, its limits, fonts and a thing's name    | `doc.ts` (pure)                                                                      |
 | Lining up, snapping, where a new picture goes, and zoom         | `layout.ts` (pure)                                                                   |
@@ -40,13 +42,17 @@ business.
 | A design made from words: the three looks, and what fits        | `compose.ts` (pure; read only by the server)                                         |
 | Changing a drawing a step at a time, and reading it as a list   | `steps.ts` (pure; read only by the server)                                           |
 | AI words: what's asked of the model, and what's offered back    | `write.ts` (pure)                                                                    |
+| AI pictures: names, shapes, limits, refusals, what's sent       | `aipictures.ts` (pure), `ops/aipictures.ts`                                          |
+| Make it another size: laying a drawing out for another page     | `resize.ts` (pure)                                                                   |
 | Where the Assistant finds each page                             | `ai-places.ts`                                                                       |
 | The worker's half: the kit's catch-up, drawing, and AI words    | `apps/worker/src/addons/design/` (`draw.ts`, `files.ts`, `words.ts`)                 |
 | The worker's free photo search, and telling the library         | `apps/worker/src/addons/design/photos.ts`                                            |
+| The worker's AI picture job, and the cut-out service            | `apps/worker/src/addons/design/aipictures.ts`, `cutouts.ts`                          |
 | The Designs and Templates pages, and New design                 | `apps/web/src/addons/design/`, routes under `a/design/`                              |
 | Drawing a small picture outside the editor                      | `apps/web/src/addons/design/draw.ts`                                                 |
 | The editor, its pages strip, AI words, Download and its dialogs | `apps/web/src/addons/design/editor/`                                                 |
 | The Crop box, and where a picture is shown from                 | `editor/crop-dialog.tsx`, `editor/src.ts`                                            |
+| Make a picture, Remove background, and Make it another size     | `editor/ai-pictures.tsx`, `editor/resize-dialog.tsx`, `size-picker.tsx`              |
 | The Assistant's checklist for its screens                       | `packages/core/src/assistant/ledger/design.json`                                     |
 | The screen boards the owner reviewed                            | `design/designstudio/`                                                               |
 
@@ -555,18 +561,87 @@ A box of words written, or written again, for the person, a few ways to pick fro
 - **Nothing is saved by asking.** The editor saves the one picked, as the person's own change. The Assistant puts
   one on a design with `design_change_design`.
 
+## AI pictures
+
+A picture made from a few words, and a picture with its background taken away. Both land in Your pictures.
+
+- **In the editor:** Pictures → Make a picture asks what it should show and in which shape (Square, Wide or Tall),
+  and its button says the price. A picture from Your pictures that's picked has Remove background in the right-hand
+  panel, with its price too. Both show only to people who can add to Your pictures, and only where the worker says
+  it's set up (`design.pictures.can`, an action, asked once).
+- **Asking writes an ask down** (`design.picture.make`, `design.picture.cut_out`) in `addon_design.picture_asks`
+  and says so (`design.aipicture.asked`). Nothing is made inside the request. The ask's id is the id the picture
+  will have in Your pictures.
+- **The worker makes it in a job of its own** (`design.aipicture`), keeps it with core's `picture.store`, and says
+  how it ended (`design.picture.finish`, the system's alone): `ready`, or `failed` with why, in words for the
+  person.
+- **The editor looks every three seconds** while one waits (`design.picture.asks`), and the person keeps working.
+  A made picture goes on the page that's showing. A cut-out takes the place of the picture it was cut from, as one
+  change that Undo takes back. When the page is full, words are being typed on it, or the picture is gone from the
+  page, the new one is in Your pictures and the editor says so.
+- **Make a picture is OpenAI's image model,** the one Content Creator uses (the worker's `pictures.ts`): 1024 ×
+  1024, 1536 × 1024 or 1024 × 1536. It's asked for a picture with no words, letters, logos or watermarks, since a
+  design's words are typed on top and image models still garble them.
+- **Remove background is a cut-out model, never an image model** (the owner's pick, 2 Dec 2026): fal.ai's hosted
+  Bria RMBG 2.0 (`cutouts.ts`). An image model would draw the whole picture again and change faces, logos and
+  small details. Only the answer's see-through layer is used, laid over the picture as it was, so every pixel that
+  stays is the real photo's.
+- **Nothing is kept at fal.** One request carries the picture (`sync_mode`, with `X-Fal-Store-IO: 0`). An answer
+  that comes back as a file is fetched from fal's own file host and nowhere else.
+- **Only a picture from Your pictures** can have its background removed. A free photo stays at Unsplash, and the
+  logo is the brand kit's.
+- **Each one made costs the business 9¢,** the price of `ai.image`, charged once the picture is kept and by the
+  ask's id, so a job tried again lands on the same line. One that fails is never charged. A made picture costs
+  HandsFreeOS about 6¢, and a cut-out about 2¢.
+- **Off until HandsFreeOS has the keys.** Make a picture needs `OPENAI_API_KEY`. Remove background needs `FAL_KEY`,
+  read as `ADDON_PLATFORM_KEYS`' `design.fal` (`key`). Both live in the worker alone, and the API refuses to start
+  with either. Without a key, the editor doesn't offer that button.
+- **Three may wait at once** in a business, and a full library takes no more. An ask nobody took up is let go
+  after 15 minutes, so it holds nothing back.
+- **A busy service is tried three times,** then the ask fails and says so. A reason trying again won't change (the
+  AI turned it down, nothing to cut away, the balance has run out) fails it at once.
+- **Safe to run again.** A job tried again after its picture was uploaded keeps that one: nothing is made twice.
+- **Refusals a person reads:** `design_picture_forbidden`, `design_pictures_waiting`, `design_picture_gone` and
+  `picture_library_full` when asking; and on an ask that failed, why, in words (`AI_PICTURE_REFUSALS`).
+- **Development and the browser tests use stand-ins:** a plain two-color picture, and an oval kept from the
+  picture's middle.
+
+## Make it another size
+
+A copy of a design laid out for a page of another size: ⋯ → Make it another size, then a size picked the way a new
+design's is (`design.design.resize`; the Assistant's `design_resize_design`).
+
+- **Nothing is rearranged, so nothing comes out broken** (`resize.ts`, pure). Every page is made bigger or smaller,
+  all together, until it fits the new page, and set in its middle. Words keep their lines, and everything keeps
+  its place beside everything else.
+- **Whatever reached an edge still does.** A background, a band of color or a photo to the edge is stretched to
+  the same edge of the new page, as far past it as it ran. A picture stretched that way shows a little less of
+  itself rather than being squashed.
+- **Words, icons, QR codes, turned things and pictures cut to a circle are never stretched.** A line never gets
+  thicker.
+- **A very different shape leaves room** (a story made into a wide post). The box says so before the copy is
+  made, and so does the Assistant's card (`resizeLeavesRoom`: the design fills under two thirds of the page).
+- **It's a copy.** The design it was made from stays as it is, and a template's copy is a template. It's named for
+  its size: "Spring flyer (Square post)".
+- **No AI, and nothing charged.** The size it already is is refused (`design_size_same`).
+
 ## The Assistant
 
 - **Runs on its own:** listing designs and templates, listing the ready-made templates (their keys, names, kinds
   and sizes, not the drawings), reading one design (its size, its pages, and everything on each page by id),
-  listing its earlier versions, writing a box's words a few ways (`design_write_words`), and looking for free
-  photos (`design_search_photos`), which changes nothing.
+  listing its earlier versions, writing a box's words a few ways (`design_write_words`), looking for free
+  photos (`design_search_photos`), which changes nothing, asking what AI pictures are set up
+  (`design_can_make_pictures`), and reading how the ones asked for came out (`design_read_ai_pictures`).
 - **Waits on a Confirm card:** starting a blank design, starting from a ready-made template or one of the
   business's own, making a whole design from words, changing one in steps, renaming, copying, saving as a
   template, bringing an earlier version back, putting a design on a customer as a PDF or a PNG, keeping one in
-  Your pictures, and removing one.
+  Your pictures, making a copy in another size, removing one, and the two that spend money: making a picture with
+  AI and removing a picture's background, each on a card that says the cost.
+- **A picture takes a minute, so the Assistant asks and then reads.** It's told to read the ask until it's ready,
+  then put the picture on a design with a step. It never sees the picture.
 - **Never:** saving a drawing, the small picture, one earlier version's drawing, and the editor's copy of the
-  brand kit (`notForTheAssistant` in `server.ts`, with why).
+  brand kit (`notForTheAssistant` in `server.ts`, with why). The worker's word on a finished picture
+  (`design.picture.finish`) is the system's alone.
 - **Still only in the browser:** Make it an email and Use a design (the checklist's gap `design-3`). The worker
   could measure and draw one now, but drawing is a queued job, and a job has no way yet to tell the person how it
   ended ("nothing on this design can stay as words", say). See "Not yet".
@@ -601,6 +676,15 @@ A box of words written, or written again, for the person, a few ways to pick fro
   one is chosen. Say who took it, with the links. Search only when asked, and keep answers. Keep "Unsplash" out of
   any name of ours. Its key lives in the worker alone. `photos.ts` in core has them all.
 - **Pexels and Pixabay belong to Canva.** Don't build on them.
+- **A background is removed by a cut-out model, never by an image model** (the owner, 2 Dec 2026). The real photo's
+  pixels stay as they were. Don't swap it for one that draws the picture again.
+- **Provider keys stay in the worker.** `OPENAI_API_KEY`, `UNSPLASH_ACCESS_KEY` and `FAL_KEY` are refused by the
+  API at start.
+- **Whoever asks for an AI picture must be able to add a picture to Your pictures themselves,** since that's where
+  the worker keeps it. The commands check `canAddPictures` before they ask.
+- **An AI picture is charged once, when it's kept,** never when it's asked for and never for one that failed.
+- **Make it another size never rearranges.** It scales everything together and stretches only what reached an
+  edge. Moving things by guesswork made broken designs in every tool that tried it.
 - **A QR code's link is never rewritten.** No redirect through HandsFreeOS, so a printed code works for as long as
   its link does.
 - **The icons file is written by its script.** Add an icon in `scripts/design-icons.mjs` and run it.
@@ -634,7 +718,8 @@ A box of words written, or written again, for the person, a few ways to pick fro
   `design_already_template`, `design_remove_forbidden`, `design_starter_gone`, `design_version_gone`,
   `design_attach_forbidden`, `design_attach_gone`, `design_attach_template`, `design_picture_gone`,
   `design_step_refused`, `design_change_wont_keep`, `design_keep_forbidden`, `design_page_gone`,
-  `design_words_ask_needed`, `design_words_needed`, `photos_busy`, `photos_failed`.
+  `design_words_ask_needed`, `design_words_needed`, `photos_busy`, `photos_failed`, `design_size_same`,
+  `design_picture_forbidden`, `design_pictures_waiting`.
 - **Removing is for people who may archive records,** and the Assistant asks first. Nothing deletes a design for
   good.
 - **Saves stay quiet.** Don't emit an event on every save, and don't make the editor save more often than every 5
@@ -697,6 +782,16 @@ A box of words written, or written again, for the person, a few ways to pick fro
 - **Grouping came with picking several things,** which the plan didn't name and grouping needs.
 - **No migration.** Everything new is inside the drawing, and old drawings read as they are.
 
+## Where part 6 differs from the plan
+
+- **Remove background is its own service,** fal.ai's cut-out model, picked by the owner on 2 Dec 2026. The image
+  model the plan assumed draws the whole picture again.
+- **Make it another size uses no AI.** It's a rule: scale everything together, and stretch what reached an edge.
+  It's free, it's instant, and it can't come out broken. A very different shape leaves room, and says so.
+- **A picture is made in a job, with an ask the editor reads.** It takes up to a couple of minutes, too long for a
+  request. This is also the first job here that tells the person how it ended.
+- **Both cost the same 9¢,** though a cut-out costs HandsFreeOS less. One price is simpler to say.
+
 ## Not yet
 
 - The Assistant making a design into an email. It reads a design's words and writes a campaign's email in blocks
@@ -719,7 +814,13 @@ A box of words written, or written again, for the person, a few ways to pick fro
 - Free photos in the ready-made templates, and searching them by color.
 - Cropping by eye for the Assistant: it crops to a shape around the picture's middle.
 - More than one effect on a box of words, and a curve to them.
-- AI pictures, removing a background, and Make it another size: part 6.
+- Changing part of a picture with AI: taking one thing out of a photo, or making a photo wider.
+- Removing the background of a free photo or the logo. Only a picture in Your pictures.
+- Make it another size moving things about for a very different shape. It leaves room, and the person moves them.
+- Telling someone who left the editor that their picture is ready. It's in Your pictures when they come back.
+- The price list naming a design's picture. A picture made or cut out here is charged as `ai.image`, which the
+  Balance page's price list calls "A photo-style picture the AI makes for a post" (`packages/core/src/queries/wallet.ts`).
+  Change those words when Design Studio is offered, not before: they'd name a thing nobody can see yet.
 - The phone app: part 7. Designs are on the web only, and the Assistant says so.
 - A bigger brand kit, and many designs from a list: parts 8 and 9.
 - Everyone uploading pictures. Adding to Your pictures is for people who may change how the business's pages look

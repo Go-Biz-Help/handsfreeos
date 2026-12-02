@@ -38,6 +38,7 @@ import {
   type DesignVersionWhy,
 } from '../doc';
 import { designAddon } from '../manifest';
+import { resizedDoc, resizeLeavesRoom, samePage } from '../resize';
 import {
   BrandFollowOutput,
   DesignAttachInput,
@@ -55,6 +56,8 @@ import {
   DesignMakeOutput,
   DesignRef,
   DesignRenameInput,
+  DesignResizeInput,
+  DesignResizeOutput,
   DesignSaveInput,
   DesignSaveOutput,
   DesignVersionRef,
@@ -64,6 +67,7 @@ import {
 } from '../schemas';
 import {
   designSizeOf,
+  measureWords,
   ownSizeProblem,
   pageSizeOf,
   sizeWords,
@@ -402,6 +406,105 @@ export const designDuplicate = defineAddonCommand(designAddon, {
       after: { name },
     });
     return { designId, name, template: d.template };
+  },
+});
+
+export const designResize = defineAddonCommand(designAddon, {
+  name: 'design.design.resize',
+  description:
+    'Make it another size: a copy of a design, or of a template, laid out again for a page of another size. Everything keeps its place and is made bigger or smaller to fit, and backgrounds stretch to the new edges. The design it’s made from stays as it is.',
+  risk: 1,
+  input: DesignResizeInput,
+  output: DesignResizeOutput,
+  permission: 'design.use',
+  scope: inWorkspace,
+  ai: {
+    tool: 'design_resize_design',
+    description:
+      'Make a copy of a design (or of a template) in another size: a ready size by sizeKey (post, square, story, wide, email for an email header, flyer, newsletter, card, postcard, poster, sign), or a size of your own (unit in or px, with width and height). Everything keeps its place and is made bigger or smaller to fit, and backgrounds stretch to the new edges; nothing is rearranged, so when the answer says room is true the new page is a very different shape and the person may want to move things. The design it’s made from stays as it is. Asks the person first.',
+    autonomy: 'confirm',
+    keywords: [
+      'resize',
+      'another size',
+      'different size',
+      'make it a story',
+      'square version',
+      'make it a flyer',
+      'turn it into a post',
+    ],
+    what: 'Make a copy in another size',
+    card: (rehearsed) => ({
+      title: W.resize.cardTitle(str(rehearsed, 'fromName')),
+      lines: [
+        { label: W.resize.from, value: str(rehearsed, 'fromSize') },
+        { label: W.resize.to, value: str(rehearsed, 'size') },
+        { label: W.resize.keeps, value: W.resize.keepsValue },
+      ],
+      ...((rehearsed as { room?: boolean }).room ? { warning: W.resize.room } : {}),
+    }),
+    outcome: (output) => ({
+      words: W.resize.done(str(output, 'name'), !!(output as { template?: boolean }).template),
+      path: designPath(str(output, 'designId')),
+    }),
+    answer: (output) => ({
+      ...(output as Record<string, unknown>),
+      link: designPath(str(output, 'designId')),
+    }),
+  },
+  emits: ['design.design.resized'],
+  async handler(ctx, input) {
+    const d = await loadDesign(ctx, input.designId);
+    const size = sizeOf(input);
+    const was = { sizeKey: d.size_key, unit: d.unit, width: d.width, height: d.height };
+    const from = pageSizeOf(was);
+    const to = pageSizeOf(size);
+    // The same page, measured the same way: a copy would be the design again.
+    if (samePage(from, to) && size.unit === d.unit)
+      throw HfosError.rule('design_size_same', 409, DESIGN_REFUSALS.sameSize);
+    const read = DesignDoc.safeParse(resizedDoc(DesignDoc.parse(d.doc), from, to));
+    if (!read.success)
+      throw HfosError.rule('design_change_wont_keep', 422, DESIGN_REFUSALS.changeWontKeep);
+    checkDoc(ctx, read.data);
+    const name =
+      input.name ?? W.resize.name(d.name, designSizeOf(size.sizeKey)?.name ?? measureWords(size));
+    const designId = await newRecord(ctx, name);
+    const me = userIdOf(ctx.actor);
+    await ctx.tx.insert(designs).values({
+      recordId: designId,
+      workspaceId: ctx.scope.workspaceId!,
+      template: d.template,
+      sizeKey: size.sizeKey,
+      unit: size.unit,
+      width: size.width,
+      height: size.height,
+      doc: read.data,
+      createdBy: me,
+      editedBy: me,
+    });
+    await ctx.emit({
+      type: 'design.design.resized',
+      entityType: 'custom_record',
+      entityId: designId,
+      payload: {
+        designId,
+        fromDesignId: d.id,
+        template: d.template,
+        sizeKey: size.sizeKey,
+        unit: size.unit,
+      },
+      after: { name, size: sizeWords(size), from: d.name },
+    });
+    return {
+      designId,
+      name,
+      template: d.template,
+      fromDesignId: d.id,
+      fromName: d.name,
+      fromSize: sizeWords(was),
+      size: sizeWords(size),
+      pages: read.data.pages.length,
+      room: resizeLeavesRoom(from, to),
+    };
   },
 });
 
@@ -1161,6 +1264,7 @@ export const designCommands = [
   designSave,
   designKeepPreview,
   designDuplicate,
+  designResize,
   templateSave,
   templateUse,
   starterUse,

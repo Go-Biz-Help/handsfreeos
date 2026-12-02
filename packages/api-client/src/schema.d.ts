@@ -4657,6 +4657,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/design.design.resize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make it another size: a copy of a design, or of a template, laid out again for a page of another size. Everything keeps its place and is made bigger or smaller to fit, and backgrounds stretch to the new edges. The design it’s made from stays as it is.
+         * @description Risk level 1. Requires design.use. Emits design.design.resized.
+         */
+        post: operations["command_design_design_resize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/design.design.save": {
         parameters: {
             query?: never;
@@ -4671,6 +4691,46 @@ export interface paths {
          * @description Risk level 1. Requires design.use. Emits design.design.saved, design.photo.used.
          */
         post: operations["command_design_design_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/design.picture.cut_out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove a picture’s background: a picture from Your pictures is cut out of what’s behind it, and kept beside the first one as a new picture, see-through where the background was. It takes about half a minute and is charged to the business’s balance once it’s done. For people who may add to Your pictures.
+         * @description Risk level 2. Requires design.use. Emits design.aipicture.asked.
+         */
+        post: operations["command_design_picture_cut_out"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/design.picture.make": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a picture with AI, from a few words on what it should show, in a square, wide or tall shape. It takes about a minute, is kept in Your pictures, and is charged to the business’s balance once it’s made. For people who may add to Your pictures.
+         * @description Risk level 2. Requires design.use. Emits design.aipicture.asked.
+         */
+        post: operations["command_design_picture_make"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22437,6 +22497,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/queries/design.picture.asks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The AI pictures asked for in this business, the newest first, or the ones named: each one waiting, ready (with its picture in Your pictures) or not made, with why.
+         * @description Requires design.use.
+         */
+        post: operations["query_design_picture_asks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/queries/design.starter.list": {
         parameters: {
             query?: never;
@@ -40074,6 +40154,60 @@ export interface operations {
             };
         };
     };
+    command_design_design_resize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    designId: string;
+                    height?: number;
+                    name?: string;
+                    /**
+                     * @description A ready size for the copy: post (1080 × 1350), square, story, wide, email (an email header, 1200 × 600), flyer (8.5 × 11 in), newsletter, card (business card), postcard, poster, sign (yard sign).
+                     * @enum {string}
+                     */
+                    sizeKey?: "post" | "square" | "story" | "wide" | "email" | "flyer" | "newsletter" | "card" | "postcard" | "poster" | "sign";
+                    /**
+                     * @description For a size of your own, with width and height: in (inches) or px (pixels).
+                     * @enum {string}
+                     */
+                    unit?: "px" | "in";
+                    width?: number;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        designId: string;
+                        /** Format: uuid */
+                        fromDesignId: string;
+                        fromName: string;
+                        fromSize: string;
+                        name: string;
+                        pages: number;
+                        room: boolean;
+                        size: string;
+                        template: boolean;
+                    };
+                };
+            };
+        };
+    };
     command_design_design_save: {
         parameters: {
             query?: never;
@@ -40286,6 +40420,91 @@ export interface operations {
                         designId: string;
                         revision: number;
                         savedAt: string;
+                    };
+                };
+            };
+        };
+    };
+    command_design_picture_cut_out: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The picture in Your pictures, by its id from read_picture_list.
+                     */
+                    pictureId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        askId: string;
+                        cents: number;
+                        /** @enum {string} */
+                        kind: "make" | "cutout";
+                        name: string;
+                        /** Format: uuid */
+                        pictureId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_design_picture_make: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description What the picture should show, as you’d tell a photographer or an artist: “a golden retriever being washed in a bright grooming salon, photo”. */
+                    ask: string;
+                    /**
+                     * @description square, wide (3 by 2) or tall (2 by 3). Left out: square.
+                     * @default square
+                     * @enum {string}
+                     */
+                    shape?: "square" | "wide" | "tall";
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        askId: string;
+                        cents: number;
+                        /** @enum {string} */
+                        kind: "make" | "cutout";
+                        name: string;
+                        /** Format: uuid */
+                        pictureId: string;
                     };
                 };
             };
@@ -88350,6 +88569,57 @@ export interface operations {
                             width: number;
                         } | null;
                         timeZone: string;
+                    };
+                };
+            };
+        };
+    };
+    query_design_picture_asks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The asks to read, by askId. Left out: the newest ones in this business, waiting or done. */
+                    ids?: string[];
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        asks: {
+                            ask: string;
+                            askedAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "make" | "cutout";
+                            name: string;
+                            picture: {
+                                /** @enum {string} */
+                                from: "pictures";
+                                height: number;
+                                path: string;
+                                width: number;
+                            } | null;
+                            problem: string | null;
+                            shape: ("square" | "wide" | "tall") | null;
+                            sourcePath: string | null;
+                            /** @enum {string} */
+                            status: "waiting" | "ready" | "failed";
+                        }[];
                     };
                 };
             };

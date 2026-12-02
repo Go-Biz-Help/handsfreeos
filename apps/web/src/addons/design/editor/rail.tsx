@@ -2,8 +2,8 @@
 /**
  * The editor's left side (docs/designstudio.md, "The editor"): a rail of what can go on the page, and the panel each
  * opens. Words (a heading, a subheading, body words, and the business's own details), Pictures (Your pictures, with
- * uploading for people who may, and Free photos where they're on), Shapes, Icons, QR code, Brand kit (the logo, color
- * and font), and Layers (what's on the page, the front first).
+ * uploading and Make a picture for people who may, and Free photos where they're on), Shapes, Icons, QR code, Brand
+ * kit (the logo, color and font), and Layers (what's on the page, the front first).
  */
 import {
   layerName,
@@ -68,6 +68,7 @@ import { logoSrc, pictureSrc } from '@/lib/look';
 import { PICTURE_ACCEPT, pictureActions } from '@/lib/picture-actions';
 import { cn } from '@/lib/utils';
 import type { DesignKit } from '../types';
+import { MakePicture, type AiPictures } from './ai-pictures';
 
 const W = DESIGN_WORDS.editor;
 
@@ -120,6 +121,7 @@ export function Rail({
   picked,
   pickedIds,
   actions,
+  ai,
 }: {
   workspaceId: string;
   open: RailKey | null;
@@ -132,6 +134,8 @@ export function Rail({
   /** Everything picked. */
   pickedIds: readonly string[];
   actions: RailActions;
+  /** AI pictures: what's set up, and what's being made. */
+  ai: AiPictures;
 }) {
   return (
     <div className="flex flex-none border-r border-border bg-card">
@@ -181,7 +185,7 @@ export function Rail({
           </div>
           {open === 'words' ? <WordsPanel kit={kit} actions={actions} /> : null}
           {open === 'pictures' ? (
-            <PicturesPanel workspaceId={workspaceId} kit={kit} actions={actions} />
+            <PicturesPanel workspaceId={workspaceId} kit={kit} actions={actions} ai={ai} />
           ) : null}
           {open === 'shapes' ? <ShapesPanel actions={actions} /> : null}
           {open === 'icons' ? <IconsPanel kit={kit} actions={actions} /> : null}
@@ -281,10 +285,12 @@ function PicturesPanel({
   workspaceId,
   kit,
   actions,
+  ai,
 }: {
   workspaceId: string;
   kit: DesignKit;
   actions: RailActions;
+  ai: AiPictures;
 }) {
   const [list, setList] = useState<PictureRow[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -298,9 +304,10 @@ function PicturesPanel({
       setFailed(true);
     }
   }, [workspaceId]);
+  // Again whenever an AI picture lands there.
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, ai.landed]);
   // One being made is ready in a few seconds: looked for again until none is.
   const making = !!list?.some((p) => p.status === 'uploading' || p.status === 'making');
   useEffect(() => {
@@ -395,6 +402,7 @@ function PicturesPanel({
             <Upload className="h-3.5 w-3.5" aria-hidden />
             {W.pictures.upload}
           </Button>
+          <MakePicture ai={ai} />
         </>
       ) : (
         <Hint>{DESIGN_REFUSALS.picturesNotYours}</Hint>
@@ -403,12 +411,21 @@ function PicturesPanel({
         <Hint>{W.pictures.loadFailed}</Hint>
       ) : list === null ? (
         <Hint>{W.pictures.loading}</Hint>
-      ) : shown.length === 0 ? (
+      ) : shown.length + ai.making === 0 ? (
         <Hint>{W.pictures.empty}</Hint>
       ) : (
         <>
           <Hint>{W.pictures.hint}</Hint>
           <div className="grid grid-cols-2 gap-2" data-testid="design-pictures">
+            {/* One for each AI picture on its way: it takes its place here when it lands. */}
+            {Array.from({ length: ai.making }, (_, i) => (
+              <div
+                key={`making-${i}`}
+                className="flex aspect-square items-center justify-center rounded-control border border-dashed border-border-strong px-2 text-center text-[11.5px] text-text-3"
+              >
+                {W.aiPictures.waitingTile}
+              </div>
+            ))}
             {shown.map((p) =>
               p.status === 'ready' && p.path && p.width && p.height ? (
                 <button

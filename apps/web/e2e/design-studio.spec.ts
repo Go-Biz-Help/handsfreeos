@@ -26,6 +26,11 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   (the worker's stand-in library), each saying who took it. The photo is cropped to a square and shown whole again,
  *   and cut to a circle. Words get an effect. Ctrl+A picks everything, Group keeps it together and Ungroup takes it
  *   apart. It all saves, and Search everything finds the design by the words on it.
+ * - AI pictures (the worker's stand-ins for the image model and the cut-out service): Make a picture asks for a few
+ *   words first, then the picture lands on the page and in Your pictures while the editor stays free. Remove
+ *   background puts the new picture in its place, with both kept in Your pictures.
+ * - Make it another size starts on a size the design isn't, refuses its own size, says when the copy will have room
+ *   left over, and opens the copy while the first design stays.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -542,4 +547,97 @@ test('an owner adds an icon, a QR code and a free photo, crops it, groups things
   const panel = page.getByTestId('search-panel');
   await expect(panel).toContainText('Spring flyer');
   await expect(panel).toContainText('Words on it');
+});
+
+test('an owner has the AI make a picture, removes its background, and makes the flyer a wide post', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const { email } = await signUpAndConfirm(page, 'design-pictures');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-new-name').fill('Spring flyer');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const title = editor.getByTestId('design-props-title');
+
+  // Make a picture, in Pictures: it opens with the cursor in its box, and wants a few words first.
+  await editor.getByTestId('design-rail-pictures').click();
+  const make = editor.getByTestId('design-ai-picture');
+  await make.getByTestId('design-ai-picture-open').click();
+  const ask = make.getByTestId('design-ai-picture-ask');
+  await expect(ask).toBeFocused();
+  await expect(make.getByTestId('design-ai-picture-make')).toHaveText('Make it (9¢)');
+  await make.getByTestId('design-ai-picture-make').click();
+  await expect(make.getByRole('alert')).toContainText('Say what the picture should show');
+
+  // Asked for, it's made while the editor stays free, then it's on the page and in Your pictures.
+  await ask.fill('A plumber fixing a kitchen sink');
+  await make.getByTestId('design-ai-picture-wide').click();
+  await expect(make.getByTestId('design-ai-picture-wide')).toHaveAttribute('aria-pressed', 'true');
+  await make.getByTestId('design-ai-picture-make').click();
+  await expect(make.getByTestId('design-ai-picture-waiting')).toContainText('Making your picture');
+  await expect(page.getByText('Your picture is on the page, and in Your pictures.')).toBeVisible({
+    timeout: 120_000,
+  });
+  await expect(make.getByTestId('design-ai-picture-waiting')).toHaveCount(0);
+  await expect(title).toHaveText('Picture');
+  const yours = editor.getByTestId('design-add-picture');
+  await expect(yours).toHaveCount(1);
+  await saved(page);
+
+  // Remove background, on the picture that's picked: the new picture takes its place, and both are kept.
+  const cut = editor.getByTestId('design-cut-out');
+  await expect(cut).toHaveText('Remove background (9¢)');
+  await cut.click();
+  await expect(editor.getByTestId('design-cut-out-says')).toContainText('Removing the background');
+  await expect(
+    page.getByText('The background is gone. Undo puts the first picture back.'),
+  ).toBeVisible({ timeout: 120_000 });
+  await expect(editor.getByTestId('design-cut-out-says')).toContainText(
+    'Takes the background away',
+  );
+  await expect(yours).toHaveCount(2);
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(1);
+  await saved(page);
+
+  // Make it another size starts on a size this flyer isn't, and won't make a copy the same size.
+  await editor.getByTestId('design-editor-more').click();
+  await page.getByTestId('design-resize').click();
+  const resize = page.getByRole('dialog', { name: 'Make it another size' });
+  await expect(resize.getByTestId('design-size-square')).toBeChecked();
+  await resize.getByTestId('design-size-flyer').check({ force: true });
+  await expect(resize.getByRole('alert')).toHaveText(
+    'This design is that size already. Pick another size for the copy.',
+  );
+  await expect(resize.getByTestId('design-resize-go')).toBeDisabled();
+
+  // A wide post is a very different shape from a flyer, and it says so before the copy is made.
+  await resize.getByTestId('design-size-wide').check({ force: true });
+  await expect(resize.getByRole('alert')).toHaveCount(0);
+  await expect(resize.getByTestId('design-resize-room')).toContainText('room left over');
+  await resize.getByTestId('design-resize-go').click();
+  await expect(
+    page.getByText(
+      'Spring flyer (Wide post) is in Designs. Open it to move anything that needs it.',
+    ),
+  ).toBeVisible();
+
+  // The copy opens, with the picture on it. The flyer stays as it was.
+  await expect(editor.getByTestId('design-name')).toHaveValue('Spring flyer (Wide post)');
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(layers).toHaveCount(1);
+  await editor.getByTestId('design-back').click();
+  const cards = page.getByTestId('design-designs').getByTestId('design-card');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.filter({ hasText: 'Spring flyer (Wide post)' })).toContainText(
+    'Wide post · 1200 × 630',
+  );
+  await expect(cards.filter({ hasText: 'Flyer · 8.5 × 11 in' })).toHaveCount(1);
 });

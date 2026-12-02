@@ -82,6 +82,7 @@ import {
   History as HistoryIcon,
   Mail,
   Maximize,
+  Maximize2,
   Minus,
   MoreHorizontal,
   Plus,
@@ -115,6 +116,7 @@ import { cn } from '@/lib/utils';
 import { designHref, templatesHref } from '../bits';
 import type { DesignDetail, DesignKit } from '../types';
 import { MakeEmailDialog } from '../email/make-email-dialog';
+import { useAiPictures } from './ai-pictures';
 import { AttachDialog } from './attach-dialog';
 import { CropDialog } from './crop-dialog';
 import { DownloadDialog } from './download-dialog';
@@ -122,6 +124,7 @@ import { fontsReady } from './fonts';
 import { PagesStrip, type PagesActions } from './pages-strip';
 import { PropsPanel, type PropsActions } from './props';
 import { Rail, type RailActions, type RailKey } from './rail';
+import { ResizeDialog } from './resize-dialog';
 import { srcOf } from './src';
 import { DesignStage, drawFile } from './stage';
 import { VersionsDialog } from './versions-dialog';
@@ -267,6 +270,7 @@ export default function DesignEditor({
   const [emailing, setEmailing] = useState(false);
   const [versions, setVersions] = useState(false);
   const [attaching, setAttaching] = useState(false);
+  const [resizing, setResizing] = useState(false);
   /** One more whenever fonts arrive, so the pages' small pictures are drawn again in them. */
   const [fontsTick, setFontsTick] = useState(0);
   const [name, setName] = useState(design.name);
@@ -498,6 +502,40 @@ export default function DesignEditor({
     [change],
   );
   const add = useCallback((layer: DesignLayer) => addAll([layer]), [addAll]);
+
+  // AI pictures: asked about the first time something that offers one shows.
+  const panelNow = useRef(panel);
+  panelNow.current = panel;
+  const editingNow = useRef(editingId);
+  editingNow.current = editingId;
+  const cutOutFrom =
+    picked?.kind === 'image' && picked.picture.from === 'pictures' ? picked.picture : null;
+  const aiPictures = useAiPictures(
+    workspaceId,
+    kit.canChangeKit,
+    panel === 'pictures' || !!cutOutFrom,
+    {
+      // Onto the page that's showing, unless it's full or words are being typed on it: picking the picture would
+      // drop them. It's in Your pictures either way.
+      place: (picture) => {
+        const on = docNow.current.pages[pageAt(docNow.current, pageIdNow.current)];
+        if (editingNow.current || (on?.layers.length ?? 0) >= DESIGN_LIMITS.layers) return false;
+        add(newImage(page, picture));
+        return true;
+      },
+      // In place of the picture it was cut from, when that's still what the thing shows.
+      swap: (layerId, sourcePath, picture) => {
+        const shows = (d: DesignDoc) => {
+          const l = thingIn(d, layerId);
+          return l?.kind === 'image' && l.picture.from === 'pictures' && l.picture.path === sourcePath;
+        };
+        if (!shows(docNow.current)) return false;
+        change((d) => (shows(d) ? withLayerChanged(d, layerId, { picture }) : d));
+        return true;
+      },
+      panelOpen: () => panelNow.current === 'pictures',
+    },
+  );
   const count = first.layers.length;
   const brandFont = kit.font ? startingFont(kit.font) : null;
   // AI words, for a box of words: what kind of box it is by its size, and what else this page says.
@@ -632,6 +670,9 @@ export default function DesignEditor({
     canUngroup: canUngroup(doc, liveIds),
     crop: () => pickedId && setCroppingId(pickedId),
     showAll: () => pickedId && cropTo(pickedId, null),
+    cutOut: () => {
+      if (pickedId && cutOutFrom) void aiPictures.cutOut(pickedId, cutOutFrom);
+    },
   };
 
   // ---------------------------------------------------------------- its pages
@@ -677,7 +718,15 @@ export default function DesignEditor({
   const clipboard = useRef<readonly DesignLayer[]>([]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (typingIn(e.target) || downloading || emailing || versions || attaching || croppingId)
+      if (
+        typingIn(e.target) ||
+        downloading ||
+        emailing ||
+        versions ||
+        attaching ||
+        resizing ||
+        croppingId
+      )
         return;
       // Keys pressed in the Assistant's panel or an open menu are theirs, not the page's.
       const from = e.target as Node | null;
@@ -783,6 +832,7 @@ export default function DesignEditor({
     groupPicked,
     liveIds,
     page,
+    resizing,
     ungroupPicked,
     versions,
   ]);
@@ -1150,6 +1200,16 @@ export default function DesignEditor({
                 <HistoryIcon className="h-4 w-4" aria-hidden />
                 {DESIGN_WORDS.versions.open}
               </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
+                  setEditingId(null);
+                  setResizing(true);
+                }}
+                data-testid="design-resize"
+              >
+                <Maximize2 className="h-4 w-4" aria-hidden />
+                {DESIGN_WORDS.resize.action}
+              </DropdownMenuItem>
               {design.template ? null : (
                 <DropdownMenuItem
                   onSelect={() => {
@@ -1196,6 +1256,7 @@ export default function DesignEditor({
           picked={picked}
           pickedIds={pickedIds}
           actions={rail}
+          ai={aiPictures}
         />
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-card-2">
@@ -1248,6 +1309,11 @@ export default function DesignEditor({
           brandColor={kit.color}
           brandFont={brandFont}
           ai={ai}
+          cutOut={
+            cutOutFrom && pickedId && aiPictures.can?.cutout
+              ? { busy: aiPictures.cutting(pickedId), stopped: aiPictures.can.stopped }
+              : null
+          }
           actions={props}
         />
       </div>
@@ -1303,6 +1369,14 @@ export default function DesignEditor({
         designId={designId}
         name={name.trim() || savedName.current}
         pages={doc.pages.length}
+        flush={flush}
+      />
+      <ResizeDialog
+        open={resizing}
+        onOpenChange={setResizing}
+        workspaceId={workspaceId}
+        designId={designId}
+        size={{ unit: design.unit, width: design.width, height: design.height }}
         flush={flush}
       />
     </div>

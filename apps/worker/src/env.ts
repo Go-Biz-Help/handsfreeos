@@ -765,9 +765,9 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
     throw new Error('ADDON_CONNECTORS must be real or fake');
   if (production && addonConnectors === 'fake')
     throw new Error('ADDON_CONNECTORS=fake is for development and tests only');
-  const addonPlatformKeys = withUnsplashKey(
-    readAddonPlatformKeys(env.ADDON_PLATFORM_KEYS),
-    env.UNSPLASH_ACCESS_KEY,
+  const addonPlatformKeys = withFalKey(
+    withUnsplashKey(readAddonPlatformKeys(env.ADDON_PLATFORM_KEYS), env.UNSPLASH_ACCESS_KEY),
+    env.FAL_KEY,
   );
 
   const reminder = env.UNANSWERED_ALERT_MS ? Number(env.UNANSWERED_ALERT_MS) : null;
@@ -935,6 +935,19 @@ function withUnsplashKey(
   const key = (accessKey ?? '').trim();
   if (!key || keys['design.unsplash']) return keys;
   return { ...keys, 'design.unsplash': { accessKey: key } };
+}
+
+/**
+ * FAL_KEY: HandsFreeOS's key at fal.ai, for Design Studio's Remove background (addons/design/cutouts.ts). One secret
+ * of its own, like Unsplash's; read as ADDON_PLATFORM_KEYS' `design.fal`, which wins when both are set.
+ */
+function withFalKey(
+  keys: Readonly<Record<string, Readonly<Record<string, string>>>>,
+  falKey: string | undefined,
+): Readonly<Record<string, Readonly<Record<string, string>>>> {
+  const key = (falKey ?? '').trim();
+  if (!key || keys['design.fal']) return keys;
+  return { ...keys, 'design.fal': { key } };
 }
 
 /**
