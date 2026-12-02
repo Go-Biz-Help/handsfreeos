@@ -4980,14 +4980,15 @@ The carriers check the legal name and EIN against tax databases that take 30 to 
 - **Send now pays the $10 up front** (owner's ask, 2026-11-30): it's a `brand_appeal` line on the registration's fees, so when the brand fails over the EIN the appeal opens already paid and staff can file it at once. If the carriers approve the brand without it (or before staff sent it to Twilio), the worker puts the $10 on the business's balance as a credit, "Twilio’s hand check of your EIN wasn’t needed", once per fee (`credit:unused-appeal:<fee id>`). Sending again doesn't charge it twice while one is paid and unused.
 - **When the brand is turned down over its EIN**, **Texting & calls** compares what was sent with the letter. A typo gets **Fix and send again**: the worker updates the turned-down Trust Hub profile's business details at Twilio, sends it and the trust product back for review, then the brand (a free brand resubmit). A match gets **Ask Twilio ($10)** (an identity status appeal) or **Wait for free**. A business that sent its letter with a new EIN gets the appeal opened on its own.
 
-**Filing an appeal (staff).** An appeal is a ticket on **Admin** → **Support desk**, "Ask Twilio to check an IRS letter by hand". Twilio has no API for it, so:
+**Filing an appeal (staff).** An appeal is a ticket on **Admin** → **Support desk**, "Ask Twilio to check an IRS letter by hand", on the web and on the phone (**More** → **Support desk**, the ticket shows the same card under the conversation). Twilio has no API for it, and an email to Twilio support doesn't open a ticket either: Twilio's "Contacting Twilio Support" says new tickets come only from its Help Center, signed in to the account, and an email only answers a ticket already open (checked 2026-12-02, when the owner asked for both). So a person files it:
 
 1. Wait until **The $10** says Paid (or Waived). A new EIN paid it with the registration; otherwise it's charged when the appeal opens, as a `registration` texting fee.
-2. Open the ticket and press **Open** on the letter. Check its name and EIN match what was sent.
-3. In the Twilio console, switch into the business's subaccount (shown on the ticket) and open a support ticket at help.twilio.com: an identity status appeal for the brand.
-4. Press **Copy** on **For the Twilio ticket**, paste it in, and attach the letter.
-5. Press **Sent to Twilio**, with Twilio's case number in the note. Twilio takes 5 to 7 business days.
-6. If Twilio approves, nothing more to do: the worker checks the brand every three hours and goes on by itself. If Twilio says no, write its answer in the note and press **Twilio said no**; the business sees it.
+2. Open the ticket and press **Open** on the letter. Check its name and EIN match what was sent. On the phone, save the letter to Files so it can be attached.
+3. Press **Open Twilio Help**. It opens Twilio's ticket form (`help.twilio.com/submit`) with the subject and the words already in it (`twilioTicketLink` in core; the owner found the address 2026-12-02). Sign in, and pick the business's subaccount (shown on the ticket) in Twilio's account switcher.
+4. On Twilio's free support plan the form opens only through the Help Center Assistant: ask it "I need an identity status appeal for my A2P 10DLC brand." and press **Submit a ticket** when it offers one. Then press **Copy** on **For the Twilio ticket** and paste it in.
+5. Attach the letter and submit.
+6. Press **Sent to Twilio**, with Twilio's case number in the note. Twilio takes 5 to 7 business days.
+7. If Twilio approves, nothing more to do: the worker checks the brand every three hours and goes on by itself. If Twilio says no, write its answer in the note and press **Twilio said no**; the business sees it.
 
 To look at a client's registration yourself, switch into the client's subaccount in the Twilio console. New console: **Products & Services** → **Trust Hub** → **Registrations** → **Toll-free** or **A2P 10DLC**. Legacy console: **Phone Numbers** → **Manage** → **Active Numbers** for toll-free, or **Messaging** → **Regulatory Compliance** → **A2P 10DLC**.
 

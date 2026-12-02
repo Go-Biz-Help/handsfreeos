@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { desk, useLive, type Ok } from '@/admin/live';
 import { dayWords, DESK_PHONE_WORDS, whenWords } from '@/admin/words';
+import { AppealCard } from '@/components/admin/appeal-card';
 import { DeskWaiting, Line, PickSheet, Section } from '@/components/admin/bits';
 import { deskHref, useDesk, useDeskCan } from '@/components/admin/staff-context';
 import { Eye, Sparkles } from '@/components/icons';
@@ -40,7 +41,8 @@ type SavedReply = Ok<'/v1/queries/support.canned_reply.list'>['replies'][number]
  * One ticket (the web's /admin/tickets/<id>): the conversation, the AI's suggested answer when there is one, and what
  * the web shows beside it, stacked underneath. Writing back opens a sheet, with the saved replies a press away and the
  * internal-note switch; the reply goes out from support@handsfreeos.com. Looking at the customer's business happens
- * on the web, where it is read-only, with a reason and a time limit.
+ * on the web, where it is read-only, with a reason and a time limit. A ticket that's a business's ask for Twilio to
+ * check its IRS letter by hand shows what to file and Sent to Twilio under the conversation (`AppealCard`).
  */
 export default function Ticket() {
   const { ticketId } = useLocalSearchParams<{ ticketId: string }>();
@@ -54,6 +56,14 @@ export default function Ticket() {
   const { staff: me } = useDesk();
 
   const live = useLive(() => desk('/v1/queries/support.ticket.get', { ticketId: id }), id);
+  // A business's ask for Twilio to check its IRS letter by hand: none for any other ticket, and never in the way of one.
+  const appeal = useLive(
+    () =>
+      desk('/v1/queries/registration.appeal.for_staff', { ticketId: id })
+        .then((r) => r.appeal)
+        .catch(() => null),
+    `appeal-${id}`,
+  );
   const replies = useLive(() => desk('/v1/queries/support.canned_reply.list', {}), 'saved-replies');
   const staff = useLive<StaffList | null>(
     () => (canAssign ? desk('/v1/queries/support.staff.list', {}) : Promise.resolve(null)),
@@ -110,7 +120,10 @@ export default function Ticket() {
         refreshControl={
           <RefreshControl
             refreshing={live.refreshing}
-            onRefresh={live.reload}
+            onRefresh={() => {
+              live.reload();
+              appeal.reload();
+            }}
             tintColor={colors.accent}
           />
         }
@@ -129,6 +142,16 @@ export default function Ticket() {
         {data.messages.map((m) => (
           <MessageView key={m.id} message={m} />
         ))}
+
+        {appeal.data ? (
+          <AppealCard
+            appeal={appeal.data}
+            onChanged={() => {
+              appeal.reload();
+              live.reload();
+            }}
+          />
+        ) : null}
 
         {data.draft ? (
           <Card className="gap-2 border-dashed border-accent px-4 py-3" testID="ticket-draft">
