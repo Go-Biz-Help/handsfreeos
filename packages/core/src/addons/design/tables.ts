@@ -1,5 +1,5 @@
 /**
- * Design Studio's own tables, in its schema `addon_design` (supabase/migrations/20261027039200 and 20261027039300):
+ * Design Studio's own tables, in its schema `addon_design` (supabase/migrations/20261027039200 and 20261027039400):
  * the Drizzle mirror its server code reads and writes through. Server-only. test/addons/design-ops.test.ts holds the mirror to the live
  * columns.
  */
