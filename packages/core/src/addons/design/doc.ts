@@ -48,6 +48,18 @@ export function designColorOf(typed: string): string | null {
   return null;
 }
 
+/**
+ * What a color can follow in the brand kit (./brand.ts): the brand color itself, a pale tint or a deep shade of it,
+ * the brand color deepened until it reads as words on white, and what reads on top of the brand color or its deep
+ * shade. A color that follows one is kept as it last came out, and comes out again whenever the brand color changes.
+ */
+export const BRAND_COLOR_ROLES = ['brand', 'soft', 'deep', 'text', 'onBrand', 'onDeep'] as const;
+export type BrandColorRole = (typeof BRAND_COLOR_ROLES)[number];
+/** Set on a color that follows the brand kit; left out on one a person picked. */
+const ColorFrom = z.enum(BRAND_COLOR_ROLES).optional();
+/** Set on a font, or a logo, that follows the brand kit's. */
+const FromBrand = z.literal('brand').optional();
+
 const coord = z.number().min(-20_000).max(20_000);
 const length = z.number().min(1).max(20_000);
 const LayerId = z.string().regex(/^[a-z0-9]{8,20}$/);
@@ -91,12 +103,15 @@ export const TextLayer = z.object({
   text: z.string().max(DESIGN_LIMITS.text),
   /** A Google font's name: one of the brand kit's fonts. */
   font: z.string().refine(isFontName, { error: 'Pick a font from the list.' }),
+  /** Set while the words are in the brand kit's font, whichever it is now. */
+  fontFrom: FromBrand,
   size: z.number().min(4).max(2000),
   weight: z.literal([400, 500, 600, 700]),
   italic: z.boolean().default(false),
   underline: z.boolean().default(false),
   align: z.enum(TEXT_ALIGNS).default('left'),
   color: DesignColor,
+  colorFrom: ColorFrom,
   /** Line height, as a multiple of the size. */
   lineHeight: z.number().min(0.7).max(3).default(1.2),
   /** Space between letters, as a share of the size (0.05 is a little airy). */
@@ -128,6 +143,8 @@ export const ImageLayer = z.object({
   width: length,
   height: length,
   picture: DesignPicture,
+  /** Set on the brand kit's logo while it follows the kit: a new logo there takes its place here. */
+  pictureFrom: FromBrand,
   /** Rounded corners, in the page's units. */
   radius: z.number().min(0).max(10_000).default(0),
 });
@@ -148,8 +165,10 @@ export const ShapeLayer = z.object({
   height: length,
   /** What it's filled with; null for an outline only. */
   fill: DesignColor.nullable(),
+  fillFrom: ColorFrom,
   /** Its outline (a line's own color); null for none. */
   stroke: DesignColor.nullable().default(null),
+  strokeFrom: ColorFrom,
   strokeWidth: z.number().min(0).max(400).default(0),
   /** A box's rounded corners, in the page's units. */
   radius: z.number().min(0).max(10_000).default(0),
@@ -164,6 +183,7 @@ export const DesignPage = z.object({
   id: LayerId,
   /** The paper's own color. */
   background: DesignColor.default('#ffffff'),
+  backgroundFrom: ColorFrom,
   /** Bottom to top: the last is in front. */
   layers: z.array(DesignLayer).max(DESIGN_LIMITS.layers, {
     error: `A page holds up to ${DESIGN_LIMITS.layers} things. Remove some to add more.`,

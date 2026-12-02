@@ -5,10 +5,14 @@
  * A template is a design saved to start from again: Use this template makes a design from it and opens that.
  *
  * What's shown is in the address (`?q=…&group=print&n=96`), so a saved link opens the same view. The small pictures
- * are asked for after the page arrives, so a long list isn't held up by them.
+ * are asked for after the page arrives, so a long list isn't held up by them; one that's missing or behind its
+ * drawing (the brand kit changed, or the Assistant made the design) is drawn here and kept.
+ *
+ * As Templates, this is the business's own ones (`?show=yours`); the ready-made ones are ./templates-home.tsx.
  */
+import type { DesignDoc } from '@hfos/core/addons/design/doc';
 import { DESIGN_LIST } from '@hfos/core/addons/design/schemas';
-import { DESIGN_GROUPS, type DesignGroup } from '@hfos/core/addons/design/sizes';
+import { DESIGN_GROUPS, pageSizeOf, type DesignGroup } from '@hfos/core/addons/design/sizes';
 import { agoWords, DESIGN_GROUP_WORDS, DESIGN_WORDS } from '@hfos/core/addons/design/words';
 import { LayoutTemplate, MoreHorizontal, Plus, Search } from 'lucide-react';
 import Link from 'next/link';
@@ -30,7 +34,9 @@ import { apiBrowser, unwrap } from '@/lib/api/client';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
 import { DesignPicture, designHref, editorHref, templatesHref } from './bits';
 import { RemoveDialog, RenameDialog } from './design-dialogs';
+import { drawSmall } from './draw';
 import { NewDesignDialog } from './new-design-dialog';
+import { TemplateChips } from './template-chips';
 import type { DesignList, DesignRow } from './types';
 import { useAct } from './use-act';
 
@@ -78,7 +84,52 @@ function usePictures(
       gone = true;
     };
   }, [key, workspaceId]);
-  return pictures;
+
+  // The ones whose picture is missing or behind: drawn here, one after another, shown at once and kept for next time.
+  const [drawn, setDrawn] = useState<Record<string, string>>({});
+  const tried = useRef(new Set<string>());
+  const behind = designs
+    .filter((d) => d.previewRevision !== d.revision && !tried.current.has(`${d.id}:${d.revision}`))
+    .map((d) => `${d.id}:${d.revision}`)
+    .join(',');
+  useEffect(() => {
+    if (!behind) return;
+    const keys = behind.split(',');
+    for (const k of keys) tried.current.add(k);
+    let gone = false;
+    void (async () => {
+      for (const k of keys) {
+        if (gone) return;
+        const designId = k.split(':')[0]!;
+        try {
+          const got = unwrap(
+            await apiBrowser().POST('/v1/queries/design.design.get', {
+              body: { workspaceId, designId },
+            }),
+          );
+          const picture = await drawSmall(got.doc as unknown as DesignDoc, pageSizeOf(got));
+          if (!gone) setDrawn((p) => ({ ...p, [`${designId}:${got.revision}`]: picture }));
+          void apiBrowser()
+            .POST('/v1/commands/design.design.keep_preview', {
+              body: { workspaceId, designId, revision: got.revision, picture },
+            })
+            .catch(() => undefined);
+        } catch {
+          // Its card shows a plain page, and it still opens: the editor draws its picture then.
+        }
+      }
+    })();
+    return () => {
+      gone = true;
+    };
+  }, [behind, workspaceId]);
+
+  return Object.fromEntries(
+    designs.flatMap((d) => {
+      const picture = drawn[`${d.id}:${d.revision}`] ?? pictures[d.id];
+      return picture ? [[d.id, picture]] : [];
+    }),
+  );
 }
 
 export function DesignsHome({
@@ -116,6 +167,7 @@ export function DesignsHome({
   const go = (next: { q?: string; group?: DesignGroup | null; n?: number }) => {
     const to = { q, group, n: limit, ...next };
     const s = new URLSearchParams();
+    if (templates) s.set('show', 'yours');
     if (to.q) s.set('q', to.q);
     if (to.group) s.set('group', to.group);
     if (to.n > DESIGN_LIST.page) s.set('n', String(to.n));
@@ -172,7 +224,7 @@ export function DesignsHome({
     <div data-testid={templates ? 'design-templates' : 'design-designs'}>
       <PageHeader
         title={P.title}
-        description={templates ? W.templates.sub : W.designs.sub(business)}
+        description={templates ? W.templates.yoursSub : W.designs.sub(business)}
         actions={
           <>
             {templates ? (
@@ -193,6 +245,11 @@ export function DesignsHome({
         }
       />
 
+      {templates ? (
+        <div className="mb-4">
+          <TemplateChips workspaceId={workspaceId} picked="yours" />
+        </div>
+      ) : null}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative w-full max-w-[340px]">
           <Search

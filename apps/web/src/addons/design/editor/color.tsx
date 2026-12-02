@@ -6,7 +6,7 @@
 import { designColorOf } from '@hfos/core/addons/design/doc';
 import { DESIGN_SWATCHES } from '@hfos/core/addons/design/things';
 import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
-import { Ban } from 'lucide-react';
+import { Ban, Link2 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -17,6 +17,7 @@ export function ColorPick({
   value,
   onChange,
   brand,
+  follows,
   none,
   testId,
 }: {
@@ -26,6 +27,8 @@ export function ColorPick({
   onChange: (color: string | null, key?: string) => void;
   /** The brand kit's color, offered first. */
   brand: string | null;
+  /** Whether this color follows the brand kit: said under it. */
+  follows?: boolean;
   /** What "no color" is called here ("No fill"); left out where there must be one. */
   none?: string;
   testId: string;
@@ -100,6 +103,17 @@ export function ColorPick({
           data-testid={`${testId}-hex`}
         />
       </div>
+      {follows ? <Follows testId={`${testId}-follows`} /> : null}
     </fieldset>
+  );
+}
+
+/** Said under a color or a font that follows the brand kit. */
+export function Follows({ testId }: { testId: string }) {
+  return (
+    <p className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-snug text-text-3" data-testid={testId}>
+      <Link2 className="mt-px h-3.5 w-3.5 flex-none" aria-hidden />
+      {W.follows}
+    </p>
   );
 }
