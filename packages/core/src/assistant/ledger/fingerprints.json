@@ -1790,7 +1790,7 @@
   "packages/core/src/assistant/settings-map.ts": "6c14917ea1b7",
   "packages/core/src/assistant/tools-content.ts": "ef91cfc662aa",
   "packages/core/src/assistant/tools-extra.ts": "b392dbbef007",
-  "packages/core/src/assistant/tools.ts": "8122d4511e30",
+  "packages/core/src/assistant/tools.ts": "87860e99d8ae",
   "packages/core/src/automations/catalog.ts": "e61bb9bc9c68",
   "packages/core/src/bin-words.ts": "bb375c9fcc32"
 }
