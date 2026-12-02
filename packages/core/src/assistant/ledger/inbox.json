@@ -1,9 +1,9 @@
 {
   "area": "inbox",
   "title": "Inbox, a conversation, phone calls and video calls",
-  "checkedOn": "2026-11-30",
+  "checkedOn": "2026-12-02",
   "files": {
-    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/inbox.tsx": "e4ca8fb9eab6",
+    "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/inbox.tsx": "d7f3d01138b1",
     "apps/mobile/src/app/app/w/[workspaceId]/call/[callId].tsx": "1113c4963af3",
     "apps/mobile/src/app/app/w/[workspaceId]/inbox/[conversationId].tsx": "65fe47ba437a",
     "apps/mobile/src/components/inbox/call-sheet.tsx": "80613ce5fecf",
@@ -13,7 +13,7 @@
     "apps/mobile/src/components/inbox/new-message-sheet.tsx": "ade3961be7d2",
     "apps/mobile/src/components/inbox/own-mail-draft.tsx": "35d7eda8bc1d",
     "apps/mobile/src/components/inbox/pending-reply.tsx": "aaf7f03fba24",
-    "apps/mobile/src/components/inbox/show-picker.tsx": "7884770e88af",
+    "apps/mobile/src/components/inbox/show-picker.tsx": "5a1513b3cc18",
     "apps/mobile/src/components/ui/filter-chip.tsx": "d67381860b2a",
     "apps/mobile/src/inbox/actions.ts": "50d7b1cb5a4b",
     "apps/mobile/src/inbox/calls.ts": "4ecefb579b2c",
@@ -27,7 +27,7 @@
     "apps/mobile/src/inbox/thread-entries.ts": "e3dc464a9723",
     "apps/mobile/src/inbox/use-conversation.ts": "c67133e71c09",
     "apps/mobile/src/inbox/use-email.ts": "e6a732688797",
-    "apps/mobile/src/inbox/use-inbox.ts": "016097c53aa1",
+    "apps/mobile/src/inbox/use-inbox.ts": "917bbafe0a05",
     "apps/mobile/src/inbox/use-own-mail-draft.ts": "bc06fa6c1ab1",
     "apps/mobile/src/inbox/use-sender.ts": "201fd753bcd9",
     "apps/mobile/src/video-call/phone-call.tsx": "50f4c5dc00ff",
@@ -65,8 +65,8 @@
     "apps/web/src/components/inbox/conversation-view.tsx": "9cd218738263",
     "apps/web/src/components/inbox/conversations-card.tsx": "f83a51270af2",
     "apps/web/src/components/inbox/draft-card.tsx": "7ec45d4ba7f9",
-    "apps/web/src/components/inbox/hooks.ts": "533b62ac2be6",
-    "apps/web/src/components/inbox/inbox-shell.tsx": "7ee9ba9a0e80",
+    "apps/web/src/components/inbox/hooks.ts": "2be51be22770",
+    "apps/web/src/components/inbox/inbox-shell.tsx": "f7ba2cb1b69c",
     "apps/web/src/components/inbox/lane-switcher.tsx": "413638277229",
     "apps/web/src/components/inbox/link-person-dialog.tsx": "e4b3f3895ca0",
     "apps/web/src/components/inbox/mail-body.tsx": "20c0903ff378",
@@ -77,7 +77,7 @@
     "apps/web/src/components/inbox/new-message-dialog.tsx": "5b6682f5b69b",
     "apps/web/src/components/inbox/rich-editor.tsx": "c594a4e0ed14",
     "apps/web/src/components/inbox/rich-message.tsx": "2197f796284c",
-    "apps/web/src/components/inbox/show-menu.tsx": "17cfe3903344",
+    "apps/web/src/components/inbox/show-menu.tsx": "d2c021184824",
     "apps/web/src/components/inbox/social-bits.tsx": "6aa8eafe26c4",
     "apps/web/src/components/inbox/template-picker.tsx": "2624a76622ae",
     "apps/web/src/components/tasks/task-dialog.tsx": "b0fdf8022b4b",
@@ -197,11 +197,11 @@
       "by": "read_inbox_summary mail"
     },
     {
-      "path": "Inbox → Other mail / Spam → what's in it, Back to Open",
+      "path": "Inbox → Other mail / Spam → what's in it, Back to Inbox",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/inbox-shell.tsx:377",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:431",
       "covered": "yes",
-      "by": "find_conversations box other, spam; status open"
+      "by": "find_conversations box other, spam; status all"
     },
     {
       "path": "Inbox → Unread only",
@@ -218,11 +218,18 @@
       "by": "find_conversations query"
     },
     {
-      "path": "Inbox → Show menu (phone: Show chip): Open / Snoozed / Closed / Archived",
+      "path": "Inbox → Show menu (phone: Show chip): All (where it starts: open, snoozed and closed together) / Open / Snoozed / Closed / Archived",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/inbox-shell.tsx:327",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:370",
       "covered": "yes",
-      "by": "find_conversations status, box archived"
+      "by": "find_conversations status (all, open, snoozed, closed), box archived"
+    },
+    {
+      "path": "Inbox → Search on Open, Snoozed or Closed → that status’s matches, then the other statuses’ under a line (“In Snoozed and Closed”), with “Nothing open matches …” when none came first",
+      "kind": "see",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:495",
+      "covered": "yes",
+      "by": "find_conversations query with status all, each answer saying its status"
     },
     {
       "path": "Inbox → Select → Delete (several)",

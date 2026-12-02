@@ -23227,7 +23227,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Conversations newest first: mine, unassigned or everyone’s, those waiting for a person (oldest first) or the AI teammate’s, or email in Other mail or Spam; open, snoozed or closed; texts or email; with search. The person’s own mail shows beside the team’s (in Mine, All, Other mail, Spam and Archived), or alone with mailbox mine.
+         * Conversations newest first: mine, unassigned or everyone’s, those waiting for a person (oldest first) or the AI teammate’s, or email in Other mail or Spam; open, snoozed, closed or all three; texts or email; with search, and a search’s matches in the other statuses (otherStatuses). The person’s own mail shows beside the team’s (in Mine, All, Other mail, Spam and Archived), or alone with mailbox mine.
          * @description Requires inbox.use.
          */
         post: operations["query_inbox_list"];
@@ -90761,6 +90761,7 @@ export interface operations {
                      * @enum {string}
                      */
                     mailbox?: "team" | "mine";
+                    otherStatuses?: boolean;
                     /** Format: uuid */
                     personId?: string;
                     q?: string;
@@ -90768,7 +90769,7 @@ export interface operations {
                      * @default open
                      * @enum {string}
                      */
-                    status?: "open" | "snoozed" | "closed";
+                    status?: "all" | "open" | "snoozed" | "closed";
                     unread?: boolean;
                     /** Format: uuid */
                     workspaceId: string;

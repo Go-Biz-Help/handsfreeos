@@ -16,6 +16,7 @@ import {
   CONTACT_CARD_WORDS,
   conversationOf,
   groupByCustomer,
+  otherStatusRows,
   hiddenCall,
   hiddenMessage,
   inboxCounts,
@@ -318,6 +319,56 @@ describe('conversations from the copy', () => {
     expect(rows('unassigned').map((c) => c.id)).toEqual(['m-sms', 'kim']);
     expect(rows('mine').map((c) => c.id)).toEqual(['m-mail']);
     expect(rows('all', 'closed').map((c) => c.id)).toEqual(['m-closed']);
+  });
+
+  it('lists every status in All, and a search’s other statuses without the customers its first part shows (2026-12-02)', () => {
+    const items = [
+      // Mike: open by text, and a closed email that matches the search too.
+      conv({ id: 'm-open', last_message_at: '2026-09-17T12:00:00Z' }),
+      conv({
+        id: 'm-closed',
+        status: 'closed',
+        channel: 'email',
+        counterpart: 'mike@example.com',
+        last_message_at: '2026-09-17T13:00:00Z',
+      }),
+      // Kim: only closed. Lee: only snoozed.
+      conv({
+        id: 'kim',
+        person_id: 'p-kim',
+        first_name: 'Kim',
+        last_name: 'Johnson',
+        status: 'closed',
+        last_message_at: '2026-09-16T11:00:00Z',
+      }),
+      conv({
+        id: 'lee',
+        person_id: 'p-lee',
+        first_name: 'Lee',
+        last_name: 'Johnson',
+        status: 'snoozed',
+        snoozed_until: '2026-09-20T13:00:00Z',
+        last_message_at: '2026-09-15T11:00:00Z',
+      }),
+    ].map((r) => ({ conversation: conversationOf(r) }));
+    const ids = (rows: readonly { conversation: { id: string } }[]) =>
+      rows.map((r) => r.conversation.id);
+    // All: one row each, Mike's newest lane standing for him whatever its status.
+    expect(ids(groupByCustomer(items, { box: 'all', status: 'all' }, ME))).toEqual([
+      'm-closed',
+      'kim',
+      'lee',
+    ]);
+    // Open, searching: Mike first; then Kim and Lee, and not Mike again for his closed email.
+    const filter = { box: 'all' as const, status: 'open' as const, q: 'johnson' };
+    const first = groupByCustomer(items, filter, ME);
+    expect(ids(first)).toEqual(['m-open']);
+    expect(ids(otherStatusRows(items, filter, ME, first))).toEqual(['kim', 'lee']);
+    // From Closed: Mike's closed email and Kim first, then Lee.
+    const closed = { ...filter, status: 'closed' as const };
+    const firstClosed = groupByCustomer(items, closed, ME);
+    expect(ids(firstClosed)).toEqual(['m-closed', 'kim']);
+    expect(ids(otherStatusRows(items, closed, ME, firstClosed))).toEqual(['lee']);
   });
 
   it('keeps Other mail and Spam to their own boxes, and shows the viewer’s own mail beside the team’s, as `inbox.list` does (M19)', () => {
