@@ -7,7 +7,7 @@
 import { DESIGN_LIMITS, type DesignDoc } from '@hfos/core/addons/design/doc';
 import type { PageSize } from '@hfos/core/addons/design/layout';
 import { agoWords, DESIGN_WORDS } from '@hfos/core/addons/design/words';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -49,6 +49,10 @@ export function VersionsDialog({
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
+  // Read when the list loads, never a reason to load it again.
+  const flushNow = useRef(flush);
+  flushNow.current = flush;
+
   useEffect(() => {
     if (!open) return;
     let on = true;
@@ -59,6 +63,10 @@ export function VersionsDialog({
     setNow(new Date());
     void (async () => {
       try {
+        // What isn't saved yet is saved first: that save is what keeps the drawing as it was left, so a change made
+        // a moment ago would otherwise open a list without it. A save that can't be made still lists what's kept.
+        await flushNow.current().catch(() => false);
+        if (!on) return;
         const got = unwrap(
           await apiBrowser().POST('/v1/queries/design.version.list', {
             body: { workspaceId, designId },

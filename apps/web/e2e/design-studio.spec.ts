@@ -321,6 +321,8 @@ test('an owner has the AI write a heading’s words, and the Assistant beside th
   // A flyer with one heading on it.
   await page.goto(`/app/w/${workspaceId}/a/design`);
   await page.getByTestId('design-new').click();
+  // Click, then type: the cursor starts in Name, with a flyer still picked (in Width it would pick Your own size).
+  await expect(page.getByTestId('design-new-name')).toBeFocused();
   await page.getByTestId('design-new-name').fill('Spring flyer');
   await page.getByTestId('design-start').click();
   const editor = page.getByTestId('design-editor');
