@@ -37,6 +37,10 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   puts one on, and a box's own panel adds another to its words. With customers ticked it shows each one's copy, says
  *   who has nothing for a blank, hands them all over as one PDF or one's as a picture, and puts a file on each
  *   customer's page.
+ * - Size and place: a box's width and height are typed, free at first, and Keep shape works one out from the other.
+ *   A typed angle turns it about its middle, so back at 0 it is where it was. Lock X holds it against the arrow keys
+ *   while it still moves up and down, and Lock angle holds the angle. Fit box to words takes a heading's box down to
+ *   its words, and Undo brings it back. The holds are saved with the design.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -807,4 +811,88 @@ test('an owner puts each customer’s name on a card, sees their copies, downloa
       timeout: 3_000,
     });
   }).toPass({ timeout: 120_000 });
+});
+
+test('an owner types a box’s size and angle, holds it in place, and fits a box to its words', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-measure');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Size check');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+
+  // A box goes on. Its size is typed: each side on its own at first, then Keep shape works the height out.
+  await editor.getByTestId('design-rail-shapes').click();
+  await editor.getByTestId('design-add-rect').click();
+  await expect(editor.getByTestId('design-props-title')).toBeVisible();
+  const width = editor.getByTestId('design-width');
+  const height = editor.getByTestId('design-height');
+  const x = editor.getByTestId('design-x');
+  const y = editor.getByTestId('design-y');
+  const angle = editor.getByTestId('design-angle');
+  await width.fill('400');
+  await height.fill('100');
+  await expect(width).toHaveValue('400');
+  const keep = editor.getByTestId('design-keep-shape');
+  await expect(keep).toHaveAttribute('aria-pressed', 'false');
+  await keep.click();
+  await expect(keep).toHaveAttribute('aria-pressed', 'true');
+  await width.fill('200');
+  await expect(height).toHaveValue('50');
+
+  // A typed angle turns it about its middle: turned and turned back, it's where it was.
+  await x.fill('120');
+  await y.fill('300');
+  await angle.fill('90');
+  await expect(x).not.toHaveValue('120');
+  await angle.fill('0');
+  await expect(x).toHaveValue('120');
+  await expect(y).toHaveValue('300');
+
+  // Lock X holds it against the arrow keys, while it still moves down. Lock angle holds the angle.
+  const lockX = editor.getByTestId('design-lock-x');
+  await lockX.click();
+  await expect(lockX).toHaveAttribute('aria-pressed', 'true');
+  await expect(x).toBeDisabled();
+  await editor.getByTestId('design-page').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await expect(y).toHaveValue('301');
+  await expect(x).toHaveValue('120');
+  await editor.getByTestId('design-lock-turn').click();
+  await expect(angle).toBeDisabled();
+
+  // A heading's box is far wider than two words. Fit box to words takes it down to them, and Undo brings it back.
+  await editor.getByTestId('design-rail-words').click();
+  await editor.getByTestId('design-add-heading').click();
+  await expect(height).toHaveCount(0);
+  await editor.getByTestId('design-page').focus();
+  await page.keyboard.press('Enter');
+  await editor.getByTestId('design-typing').fill('Hi there');
+  await page.keyboard.press('Escape');
+  const wide = Number(await width.inputValue());
+  expect(wide).toBeGreaterThan(800);
+  await editor.getByTestId('design-fit-words').click();
+  await expect.poll(async () => Number(await width.inputValue())).toBeLessThan(wide / 2);
+  await editor.getByTestId('design-undo').click();
+  await expect(width).toHaveValue(String(wide));
+
+  // The holds are saved with the design.
+  await saved(page);
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  await editor.getByTestId('design-layer').last().click();
+  await expect(editor.getByTestId('design-lock-x')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-keep-shape')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-angle')).toBeDisabled();
+  await expect(editor.getByTestId('design-width')).toHaveValue('200');
 });

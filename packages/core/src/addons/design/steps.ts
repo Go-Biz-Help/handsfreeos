@@ -24,7 +24,7 @@ import {
 } from './doc';
 import { isFontName } from '../../look/fonts';
 import { designIcon, designIconName, findDesignIcons } from './icons';
-import { alignOnPage, turnedBox, type PageSize } from './layout';
+import { alignOnPage, turnedAboutMiddle, turnedBox, type PageSize } from './layout';
 import type { DesignStep } from './schemas';
 import { wordsLines } from './starters/sketch';
 import {
@@ -364,7 +364,17 @@ function patchFor(
     parts.push(W.parts.size);
   }
   if (s.rotation !== undefined) {
-    patch.rotation = s.rotation;
+    // Turned about its middle, as the editor's handle and its Angle box turn it, so it stays where it is on the
+    // page. A place given in the same step wins, further down.
+    const now = { ...l, ...patch } as DesignLayer;
+    const height = now.kind === 'shape' && now.shape === 'line' ? 0 : tallOf(now);
+    Object.assign(
+      patch,
+      turnedAboutMiddle(
+        { x: l.x, y: l.y, width: now.width, height, rotation: l.rotation },
+        s.rotation,
+      ),
+    );
     parts.push(W.parts.turn);
   }
   if (s.opacity !== undefined) {
@@ -374,6 +384,19 @@ function patchFor(
   if (s.locked !== undefined) {
     patch.locked = s.locked;
     parts.push(W.parts.lock);
+  }
+  if (s.lockX !== undefined || s.lockY !== undefined || s.lockTurn !== undefined) {
+    // Kept only while it's held: a thing let go has no mark of it.
+    if (s.lockX !== undefined) patch.lockX = s.lockX || undefined;
+    if (s.lockY !== undefined) patch.lockY = s.lockY || undefined;
+    if (s.lockTurn !== undefined) patch.lockTurn = s.lockTurn || undefined;
+    parts.push(W.parts.held);
+  }
+  if (s.lockRatio !== undefined) {
+    if (l.kind !== 'shape' || l.shape === 'line')
+      not('shape to keep or let go: a box or a circle has, and a picture always keeps its own');
+    patch.lockRatio = s.lockRatio || undefined;
+    parts.push(W.parts.ratio);
   }
   if (s.x !== undefined) patch.x = tidy(s.x);
   if (s.y !== undefined) patch.y = tidy(s.y);
@@ -672,6 +695,8 @@ export interface OutlineThing {
   readonly turned?: number;
   readonly opacity?: number;
   readonly locked?: true;
+  /** The ways it's held in the editor: "x" (not left or right), "y" (not up or down), "turn", and "ratio" (it keeps its shape). */
+  readonly held?: readonly ('x' | 'y' | 'turn' | 'ratio')[];
   /** The effect on words: shadow, glow, outline, hollow or highlight. */
   readonly effect?: string;
   /** Which icon, by what it shows. */
@@ -706,10 +731,17 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
     page: i + 1,
     color: p.background,
     things: p.layers.map((l): OutlineThing => {
+      const held = [
+        ...(l.lockX ? (['x'] as const) : []),
+        ...(l.lockY ? (['y'] as const) : []),
+        ...(l.lockTurn ? (['turn'] as const) : []),
+        ...(l.kind === 'shape' && l.lockRatio ? (['ratio'] as const) : []),
+      ];
       const rest = {
         ...(l.rotation ? { turned: whole(l.rotation) } : {}),
         ...(l.opacity < 1 ? { opacity: l.opacity } : {}),
         ...(l.locked ? { locked: true as const } : {}),
+        ...(held.length ? { held } : {}),
         ...(l.group ? { group: l.group } : {}),
       };
       const at = { id: l.id, x: whole(l.x), y: whole(l.y), width: whole(l.width) };

@@ -1,7 +1,8 @@
 /**
  * The page in Design Studio's editor (docs/designstudio.md, "The editor"): the drawing engine's side of it. It draws a
  * page of a design's drawing, lets one thing or several be picked, moved, resized and turned (things in a group go
- * together), snaps a dragged thing to the page and to the others, and draws the same drawing off-screen for a download
+ * together), says how big a thing is as it's resized and how far it's turned as it turns, holds a thing the way it's
+ * locked, snaps a dragged thing to the page and to the others, and draws the same drawing off-screen for a download
  * or a small picture, so a file always matches the screen. How each thing is drawn is core's (`@hfos/core/addons/design/nodes`), which this file hands the engine to:
  * the worker draws from the same code. Everything it's told and everything it says is in the page's own units; React
  * owns the drawing itself (./editor.tsx) and hands it here to draw.
@@ -14,6 +15,7 @@ import {
 } from '@hfos/core/addons/design/doc';
 import {
   snapTo,
+  tidyTurn,
   ZOOM_MAX,
   ZOOM_MIN,
   zoomToFit,
@@ -32,6 +34,8 @@ import {
   type QrSquares,
   type StageKit,
 } from '@hfos/core/addons/design/nodes';
+import { sizeShown, type DesignUnit } from '@hfos/core/addons/design/sizes';
+import { MIN_SIDE, MIN_TEXT_WIDTH } from '@hfos/core/addons/design/things';
 import Konva from 'konva';
 import QRCode from 'qrcode';
 
@@ -44,8 +48,6 @@ const KIT = Konva as unknown as StageKit;
 const SNAP_PX = 6;
 /** The room kept around the page, in screen pixels. */
 export const PAGE_PAD = 48;
-const MIN_SIDE = 4;
-const MIN_TEXT_WIDTH = 20;
 
 // ------------------------------------------------------------------------------------------------ pictures
 
@@ -107,13 +109,6 @@ const picturesFrom = (srcOf: SrcOf): PictureSource => ({
   load: loadPicture,
   qr: qrSquaresOf,
 });
-
-const turn = (deg: number): number => {
-  let d = deg % 360;
-  if (d > 180) d -= 360;
-  if (d <= -180) d += 360;
-  return tidy(d);
-};
 
 // ------------------------------------------------------------------------------------------------ a file of it
 
@@ -270,6 +265,15 @@ export class DesignStage {
   private readonly things = new Konva.Group();
   private readonly frame: Konva.Transformer;
   private readonly lines = new Konva.Group({ listening: false });
+  /** The size of what's being resized, or how far it's turned, said beside it while a handle is dragged. */
+  private readonly badge = new Konva.Label({ listening: false, visible: false, name: 'measure' });
+  private readonly badgeWords = new Konva.Text({
+    fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+    fontSize: 12,
+    fontStyle: '600',
+    fill: '#ffffff',
+    padding: 6,
+  });
   private readonly nodes = new Map<string, Shape>();
   private layers: readonly DesignLayer[] = [];
   private pickedIds: readonly string[] = [];
@@ -293,6 +297,8 @@ export class DesignStage {
     srcOf: SrcOf,
     private readonly says: StageSays,
     accent: string,
+    /** What the design is measured in, for the size said as a thing is resized. */
+    private readonly unit: DesignUnit = 'px',
   ) {
     this.pictures = picturesFrom(srcOf);
     this.stage = new Konva.Stage({
@@ -318,7 +324,13 @@ export class DesignStage {
       boundBoxFunc: (was, next) =>
         Math.abs(next.width) < MIN_SIDE || Math.abs(next.height) < MIN_SIDE ? was : next,
     });
-    this.ui.add(this.lines, this.frame);
+    this.badge.add(
+      new Konva.Tag({ fill: '#0f172a', cornerRadius: 6, opacity: 0.94 }),
+      this.badgeWords,
+    );
+    this.ui.add(this.lines, this.frame, this.badge);
+    this.frame.on('transformstart', () => this.measure());
+    this.frame.on('transformend', () => this.measured(null));
     this.stage.add(this.main, this.ui);
     this.lines.setAttr('accent', accent);
 
@@ -459,7 +471,17 @@ export class DesignStage {
         this.things.add(node);
       }
       dressNode(node, l, this.pictures, () => this.stage.batchDraw());
-      node.draggable(!l.locked);
+      node.draggable(!l.locked && !(l.lockX && l.lockY));
+      // Held one way: a drag leaves it where it is that way, whatever is dragged along with it.
+      node.setAttr(
+        'dragBoundFunc',
+        l.lockX || l.lockY
+          ? (at: { x: number; y: number }) => ({
+              x: l.lockX ? this.panX + l.x * this.zoom : at.x,
+              y: l.lockY ? this.panY + l.y * this.zoom : at.y,
+            })
+          : undefined,
+      );
       node.listening(!l.locked);
       node.visible(l.id !== editingId);
       node.zIndex(i);
@@ -529,18 +551,19 @@ export class DesignStage {
     if (layers.length === 1) {
       const layer = layers[0]!;
       const line = layer.kind === 'shape' && layer.shape === 'line';
+      const free = layer.kind === 'shape' && !layer.lockRatio;
       this.frame.setAttrs({
         resizeEnabled: !layer.locked,
-        rotateEnabled: !layer.locked,
-        keepRatio: layer.kind !== 'shape',
+        rotateEnabled: !layer.locked && !layer.lockTurn,
+        keepRatio: !free,
         ignoreStroke: !line,
         enabledAnchors: line
           ? sides
           : layer.kind === 'text'
             ? [...corners, ...sides]
-            : layer.kind === 'shape'
+            : free
               ? [...corners, ...sides, 'top-center', 'bottom-center']
-              : // A picture, an icon and a QR code keep their shape.
+              : // A picture, an icon, a QR code and a shape told to keep theirs.
                 corners,
       });
       framed = [this.nodes.get(layer.id)!];
@@ -549,7 +572,8 @@ export class DesignStage {
       const free = layers.filter((l) => !l.locked);
       this.frame.setAttrs({
         resizeEnabled: free.length > 0,
-        rotateEnabled: free.length > 0,
+        // One that can't be turned keeps the lot from turning: they turn as one or not at all.
+        rotateEnabled: free.length > 0 && !free.some((l) => l.lockTurn),
         keepRatio: true,
         ignoreStroke: true,
         enabledAnchors: corners,
@@ -593,7 +617,10 @@ export class DesignStage {
       this.showGuides([]);
       this.note(id, { x: tidy(node.x()), y: tidy(node.y()) });
     });
-    node.on('transform', () => this.reshape(node));
+    node.on('transform', () => {
+      this.reshape(node);
+      this.measure();
+    });
     node.on('transformend', () => {
       this.reshape(node);
       this.note(id, this.shapeOf(node));
@@ -651,7 +678,7 @@ export class DesignStage {
 
   /** What a resized or turned thing is now, as its drawing keeps it. */
   private shapeOf(node: Shape): Record<string, number> {
-    const at = { x: tidy(node.x()), y: tidy(node.y()), rotation: turn(node.rotation()) };
+    const at = { x: tidy(node.x()), y: tidy(node.y()), rotation: tidyTurn(node.rotation()) };
     const kind = node.getClassName();
     if (kind === 'Text') {
       const text = node as Konva.Text;
@@ -665,16 +692,66 @@ export class DesignStage {
     return { ...at, width: tidy(node.width()), height: tidy(node.height()) };
   }
 
+  // ---------------------------------------------------------------- its size and its turn, said as it changes
+
+  /**
+   * Says how big what's being resized is now ("320 × 180"), or how far it's turned ("45°") while the round handle
+   * is dragged: under the frame, or over it where there's no room under.
+   */
+  private measure(): void {
+    const nodes = this.frame.nodes() as Shape[];
+    const first = nodes[0];
+    if (!first) return this.measured(null);
+    if (this.frame.getActiveAnchor() === 'rotater') {
+      const turned = nodes.length === 1 ? first.rotation() : this.frame.rotation();
+      return this.measured(`${Math.round(tidyTurn(turned))}°`);
+    }
+    if (nodes.length > 1) {
+      const box = this.boxOfAll(nodes.map((n) => n.id()));
+      return this.measured(box ? sizeShown(box.width, box.height, this.unit) : null);
+    }
+    const kind = first.getClassName();
+    const now = this.shapeOf(first);
+    // A line has only a length; a box of words is as tall as its words came out.
+    const tall = kind === 'Line' ? null : kind === 'Text' ? first.height() : (now.height ?? 0);
+    this.measured(sizeShown((now.width ?? 0) * first.scaleX(), scaled(tall, first), this.unit));
+  }
+
+  private measured(words: string | null): void {
+    if (!words) {
+      if (this.badge.visible()) {
+        this.badge.visible(false);
+        this.ui.batchDraw();
+      }
+      return;
+    }
+    this.badgeWords.text(words);
+    const around = this.frame.getClientRect();
+    const wide = this.badge.width();
+    const tall = this.badge.height();
+    const under = around.y + around.height + 8;
+    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+    this.badge.position({
+      x: clamp(around.x + around.width / 2 - wide / 2, 4, this.stage.width() - wide - 4),
+      y: under + tall + 4 <= this.stage.height() ? under : Math.max(4, around.y - tall - 8),
+    });
+    this.badge.visible(true);
+    this.badge.moveToTop();
+    this.ui.batchDraw();
+  }
+
   // ---------------------------------------------------------------- lining up
 
   private snap(node: Shape): void {
+    const held = this.layers.find((l) => l.id === node.id());
     const others = [...this.nodes.entries()]
       .filter(([id, n]) => id !== node.id() && n.visible())
       .map(([, n]) => nodeBox(n));
     const got = snapTo(nodeBox(node), others, this.page, SNAP_PX / this.zoom);
-    if (got.dx) node.x(node.x() + got.dx);
-    if (got.dy) node.y(node.y() + got.dy);
-    this.showGuides(got.guides);
+    // Held one way, it doesn't snap that way either.
+    if (got.dx && !held?.lockX) node.x(node.x() + got.dx);
+    if (got.dy && !held?.lockY) node.y(node.y() + got.dy);
+    this.showGuides(got.guides.filter((g) => (g.axis === 'x' ? !held?.lockX : !held?.lockY)));
   }
 
   private showGuides(guides: readonly SnapGuide[]): void {
@@ -736,4 +813,20 @@ export class DesignStage {
   heightOf(id: string): number {
     return this.nodes.get(id)?.height() ?? 0;
   }
+
+  /**
+   * How wide a box's words really are: its widest line as it's drawn, in the page's units. Null for anything but
+   * words, and for a box with none.
+   */
+  wordsWidthOf(id: string): number | null {
+    const node = this.nodes.get(id);
+    if (!node || node.getClassName() !== 'Text') return null;
+    const lines = (node as Konva.Text).textArr ?? [];
+    const widest = Math.max(0, ...lines.map((l) => l.width));
+    return widest > 0 ? widest : null;
+  }
 }
+
+/** A height as it is mid-drag, before the engine's stretching is made a real size. */
+const scaled = (tall: number | null, node: Shape): number | null =>
+  tall === null ? null : tall * node.scaleY();

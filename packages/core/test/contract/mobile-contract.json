@@ -3843,7 +3843,7 @@
                   "maximum": 20000
                 },
                 "rotation": {
-                  "description": "Turned, in degrees clockwise.",
+                  "description": "Turned to this many degrees clockwise, about its middle, so it stays where it is unless x or y is given too.",
                   "type": "number",
                   "minimum": -360,
                   "maximum": 360
@@ -3855,6 +3855,22 @@
                   "maximum": 1
                 },
                 "locked": {
+                  "type": "boolean"
+                },
+                "lockX": {
+                  "description": "Held so a person can’t drag or nudge it left or right in the editor; false lets it go.",
+                  "type": "boolean"
+                },
+                "lockY": {
+                  "description": "Held so it can’t be dragged or nudged up or down.",
+                  "type": "boolean"
+                },
+                "lockTurn": {
+                  "description": "Held so it can’t be turned in the editor.",
+                  "type": "boolean"
+                },
+                "lockRatio": {
+                  "description": "For a box or a circle: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do.",
                   "type": "boolean"
                 },
                 "order": {

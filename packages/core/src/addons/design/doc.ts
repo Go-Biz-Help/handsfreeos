@@ -9,8 +9,9 @@
  * as where its copy is and its size, so it still shows if it's later taken out of the library; or a free stock photo,
  * kept as its address at the photo library (./photos.ts), which asks that it's shown from there.
  *
- * Part 5 added icons, QR codes, a picture's crop and frame, word effects and groups. Each is something a thing may
- * carry and an older drawing simply lacks, so the drawing's shape (`v`) is the same.
+ * Part 5 added icons, QR codes, a picture's crop and frame, word effects and groups; part 10 a thing held one way
+ * (`lockX`, `lockY`, `lockTurn`) and a shape that keeps its shape (`lockRatio`). Each is something a thing may carry
+ * and an older drawing simply lacks, so the drawing's shape (`v`) is the same.
  */
 import { z } from 'zod';
 import { FORM_DEFAULT_FONT, FORM_FONTS, isFontName } from '../../look/fonts';
@@ -131,6 +132,13 @@ const base = {
   locked: z.boolean().default(false),
   /** Set on things grouped together: they share one, and are picked, moved and resized as one. */
   group: LayerId.optional(),
+  /**
+   * Held one way while the rest stays free: it can't be dragged or nudged left or right (`lockX`), or up or down
+   * (`lockY`), or turned (`lockTurn`). Left out: free. Its size can still change, and so can what's typed for it.
+   */
+  lockX: z.boolean().optional(),
+  lockY: z.boolean().optional(),
+  lockTurn: z.boolean().optional(),
 };
 
 export const TEXT_WEIGHTS = [400, 500, 600, 700] as const;
@@ -275,6 +283,8 @@ export const ShapeLayer = z.object({
   strokeWidth: z.number().min(0).max(400).default(0),
   /** A box's rounded corners, in the page's units. */
   radius: z.number().min(0).max(10_000).default(0),
+  /** Set to keep its width and height in step: it grows and shrinks without changing shape. Left out: either alone. */
+  lockRatio: z.boolean().optional(),
 });
 export type ShapeLayer = z.infer<typeof ShapeLayer>;
 

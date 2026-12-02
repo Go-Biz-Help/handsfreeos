@@ -94,6 +94,23 @@ export function pageSizeOf(size: DesignMeasure): { width: number; height: number
 
 const plain = (n: number) => String(Math.round(n * 100) / 100);
 
+/**
+ * A length on the page as a person reads it: whole pixels on a design to post, inches to two decimals on one to
+ * print. What the editor shows as a thing is resized, and in its size and place boxes.
+ */
+export const shownLength = (units: number, unit: DesignUnit): number =>
+  unit === 'in' ? Math.round((units / UNITS_PER_INCH) * 100) / 100 : Math.round(units);
+
+/** A length someone typed, back in the page's own units. */
+export const lengthTyped = (shown: number, unit: DesignUnit): number =>
+  Math.round((unit === 'in' ? shown * UNITS_PER_INCH : shown) * 100) / 100;
+
+/** A thing's size as it's shown while it's resized: "320 × 180", or "2.5 × 1.25 in". A line has only a length. */
+export const sizeShown = (width: number, height: number | null, unit: DesignUnit): string =>
+  `${shownLength(width, unit)}${height === null ? '' : ` × ${shownLength(height, unit)}`}${
+    unit === 'in' ? ' in' : ''
+  }`;
+
 /** "8.5 × 11 in", "1080 × 1350". */
 export const measureWords = (size: DesignMeasure): string =>
   `${plain(size.width)} × ${plain(size.height)}${size.unit === 'in' ? ' in' : ''}`;
