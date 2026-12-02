@@ -4,6 +4,9 @@ import {
   CHAT_BLOCKED_NOTE,
   checkRich,
   COMPOSER_WORDS,
+  REPLY_WORDS,
+  replyAllCopies,
+  SEND_LATER_WORDS,
   composerKeySends,
   EMAIL_SIGNATURE_WORDS,
   emailSignatureFilled,
@@ -55,6 +58,7 @@ import {
   Send,
   Video,
   X,
+  CornerUpLeft,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -77,6 +81,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { apiBrowser, ApiError, errorMessage, unwrap } from '@/lib/api/client';
 import type { ConversationGet, EmailComposeOptions, PhoneSetupStatus } from '@/lib/api/types';
+import type { ComposerReplyTo } from '@/lib/assistant/drafts';
 import { useFocusOnOpen } from '@/lib/focus-on-open';
 import { formatDate } from '@/lib/format';
 import { useIsMac } from '@/lib/keys';
@@ -86,6 +91,7 @@ import { cn } from '@/lib/utils';
 import { useWorkspaceShell } from '@/components/shell/workspace-shell';
 import { AttachmentChip } from './attachment-chip';
 import { ChannelIcon, QuietStrip, SegmentCounter, Words } from './bits';
+import { SendLaterMenu } from './send-later-menu';
 import type { PendingText } from './hooks';
 import { newRichDraft, RichEditor } from './rich-editor';
 import { SocialMark } from './social-bits';
@@ -301,6 +307,7 @@ export function Composer({
   initialText,
   initialSubject,
   initialMode,
+  initialReplyTo,
   draftScope = null,
 }: {
   target: ComposerTarget;
@@ -326,6 +333,11 @@ export function Composer({
   /** Text or email to start on, when the draft was written as the other one; only where the switch is offered. */
   initialMode?: 'sms' | 'email';
   /**
+   * Reply or Reply all on one email in the thread (the owner, 2 Dec 2026): the answer goes in that email's thread, and
+   * Reply all copies in the others who were on it (`people`), less the business's own addresses.
+   */
+  initialReplyTo?: ComposerReplyTo;
+  /**
    * Where what's typed is kept on this device until it's sent (`composerDraftKey`): coming back to the conversation
    * finds the reply as it was left. Left out, nothing is kept.
    */
@@ -344,8 +356,11 @@ export function Composer({
   const [opts, setOpts] = useState<EmailComposeOptions | null>(null);
   const [optsNonce, setOptsNonce] = useState(0);
   const [subject, setSubject] = useState<string | null>(initialSubject ?? null);
-  const [cc, setCc] = useState('');
-  const [ccOpen, setCcOpen] = useState(false);
+  const [replyTo, setReplyTo] = useState<ComposerReplyTo | null>(initialReplyTo ?? null);
+  const [cc, setCc] = useState(() => (initialReplyTo?.all ? initialReplyTo.people.join(', ') : ''));
+  const [ccOpen, setCcOpen] = useState(
+    () => !!initialReplyTo?.all && initialReplyTo.people.length > 0,
+  );
   const [fromKey, setFromKey] = useState<string | null>(null);
   // The Signature button, pressed for this email: null follows "Add it to every email I write".
   const [signaturePick, setSignaturePick] = useState<boolean | null>(null);
@@ -460,6 +475,30 @@ export function Composer({
       cancelled = true;
     };
   }, [email, optsConversation, optsPerson, target.workspaceId, emailLive, optsNonce]);
+
+  // Reply or Reply all pressed on an email: the cursor goes in the box, ready for the answer (not on a phone's).
+  useEffect(() => {
+    if (initialReplyTo && variant !== 'phone') requestAnimationFrame(() => area.current?.focus());
+  }, [initialReplyTo, variant]);
+  // Reply all: the business's own addresses come out of Cc once the box knows them (once, so it never undoes an edit).
+  const ccCleaned = useRef(false);
+  useEffect(() => {
+    if (!opts || !replyTo?.all || ccCleaned.current) return;
+    ccCleaned.current = true;
+    const ours = [
+      ...opts.addresses.map((a) => a.address),
+      ...opts.mailboxes.map((m) => m.accountEmail),
+    ];
+    setCc((typed) => {
+      const kept = replyAllCopies(
+        { fromAddress: null, toAddresses: typed.split(/[\s,;]+/), ccAddresses: [], subject: null },
+        opts.to ?? null,
+        ours,
+      );
+      if (!kept.length) setCcOpen(false);
+      return kept.join(', ');
+    });
+  }, [opts, replyTo]);
 
   // Photo previews are local object URLs: let them go with the component.
   useEffect(() => {
@@ -727,7 +766,8 @@ export function Composer({
     }
   }
 
-  async function sendEmail(body: string) {
+  /** An email, now or (Send later) at `sendAt`, when it waits in the thread instead of showing as sending. */
+  async function sendEmail(body: string, sendAt?: Date) {
     if (!opts || !from) return;
     // A new email with no subject goes out under the business name.
     const subj = emailSubjectOf(subjectValue, {
@@ -736,7 +776,7 @@ export function Composer({
     });
     const copies = cc.split(/[\s,;]+/).filter(Boolean);
     const clientId = crypto.randomUUID();
-    if (!cross)
+    if (!cross && !sendAt)
       onPending?.({
         clientId,
         body,
@@ -766,15 +806,22 @@ export function Composer({
               : { emailAddressId: from.emailAddressId }),
             ...(hasSignature ? { signature: signatureOn } : {}),
             attachmentFileIds: files.map((f) => f.fileId),
+            ...(replyTo && !cross ? { inReplyToMessageId: replyTo.messageId } : {}),
+            ...(sendAt ? { sendAt: sendAt.toISOString() } : {}),
             clientId,
           },
         }),
       );
-      if (!cross) onSettled?.(clientId, { messageId: out.messageId });
+      if (!cross && !sendAt) onSettled?.(clientId, { messageId: out.messageId });
       setFiles([]);
       setCc('');
       setCcOpen(false);
       setSubject(null);
+      setReplyTo(null);
+      if (out.scheduledFor)
+        toast.success(
+          SEND_LATER_WORDS.scheduled(who ?? opts.to ?? '', out.scheduledFor, target.timeZone),
+        );
       setSignaturePick(null);
       setOptsNonce((n) => n + 1);
       if (cross) toast.success(SENT_WORDS.emailElsewhere(opts.to ?? ''));
@@ -784,12 +831,19 @@ export function Composer({
         crossChannel: cross,
       });
     } catch (e) {
-      if (!cross) onDropPending?.(clientId);
+      if (!cross && !sendAt) onDropPending?.(clientId);
       setText(body);
       toast.error(errorMessage(e));
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Send later on an email: it waits in the thread until `at`, and can be cancelled until then. */
+  function sendLater(at: Date) {
+    const body = text.trim();
+    if (!body || busy || off || !email) return;
+    void sendEmail(body, at);
   }
 
   /**
@@ -1224,6 +1278,34 @@ export function Composer({
         (!email && !chat && !social && target.quiet.quiet ? (
           <QuietStrip>{quietLine}</QuietStrip>
         ) : null)}
+      {email && replyTo && !cross && !off ? (
+        <div
+          className="flex items-center gap-1.5 text-xs text-text-2"
+          data-testid="composer-replying"
+        >
+          <CornerUpLeft className="h-3.5 w-3.5 flex-none text-text-3" strokeWidth={1.75} />
+          <span className="min-w-0 flex-1 truncate">
+            {REPLY_WORDS.replyingTo(replyTo.all, replyTo.subject)}
+          </span>
+          <button
+            type="button"
+            aria-label={REPLY_WORDS.stopReplying}
+            title={REPLY_WORDS.stopReplying}
+            onClick={() => {
+              if (replyTo.all) {
+                setCc('');
+                setCcOpen(false);
+              }
+              setSubject(null);
+              setReplyTo(null);
+            }}
+            className="rounded-control p-0.5 text-text-3 hover:bg-card-2 hover:text-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+            data-testid="composer-replying-stop"
+          >
+            <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </button>
+        </div>
+      ) : null}
       {email && !off && variant === 'desktop' ? (
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2 text-[13px]">
@@ -1250,7 +1332,7 @@ export function Composer({
               <Input
                 id={ccId}
                 inputSize="sm"
-                autoFocus
+                autoFocus={!replyTo?.all}
                 value={cc}
                 onChange={(e) => setCc(e.target.value)}
                 placeholder="name@example.com"
@@ -1422,17 +1504,28 @@ export function Composer({
               photos={files.length}
             />
           )}
-          <Button
-            size="sm"
-            disabled={sendDisabled}
-            loading={busy}
-            onClick={() => send()}
-            title={email ? COMPOSER_WORDS.emailSendTitle(onMac) : undefined}
-            data-testid="composer-send"
-          >
-            {busy ? null : <Send className="h-3.5 w-3.5" strokeWidth={1.5} />}
-            {sendLabel(mode, target.quiet.quiet, off)}
-          </Button>
+          <div className="flex items-center">
+            <Button
+              size="sm"
+              disabled={sendDisabled}
+              loading={busy}
+              onClick={() => send()}
+              title={email ? COMPOSER_WORDS.emailSendTitle(onMac) : undefined}
+              className={cn(email && !off && 'rounded-r-none')}
+              data-testid="composer-send"
+            >
+              {busy ? null : <Send className="h-3.5 w-3.5" strokeWidth={1.5} />}
+              {sendLabel(mode, target.quiet.quiet, off)}
+            </Button>
+            {/* Send later, on an email (a customer, 1 Dec 2026: "My ass sending emails at 1am"). */}
+            {email && !off ? (
+              <SendLaterMenu
+                timeZone={target.timeZone}
+                disabled={sendDisabled}
+                onPick={sendLater}
+              />
+            ) : null}
+          </div>
         </div>
       </div>
       {email && (chips || (variant === 'desktop' && !cross && !off)) ? (
