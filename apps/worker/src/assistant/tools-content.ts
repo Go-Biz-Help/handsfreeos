@@ -3833,6 +3833,8 @@ async function listTeammateDrafts(db: Db, ctx: ToolContext, args: Args): Promise
         for: d.person?.fullName ?? 'Someone not in Contacts yet',
         personId: d.person?.id ?? null,
         conversationId: d.conversationId,
+        // As the card's byline says: a reply waits on their conversation in the inbox too, and is decided in either.
+        ...(d.kind === 'reply' ? { alsoInInbox: true } : {}),
         ...(d.preview.message
           ? {
               drafted: {

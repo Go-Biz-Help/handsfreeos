@@ -2461,6 +2461,26 @@ describe('the AI teammate', () => {
     expect(auto.card.warnings[0]!.text).toContain('without waiting for you');
   });
 
+  it('reads what its screen says too: its first text with the business’s name, a hand-off, and its voice', async () => {
+    const { result } = await readTool('get_settings', 'ai_teammate', owner);
+    const onScreen = (
+      result['aiTeammate'] as {
+        onScreen: {
+          firstText: { preview: string };
+          handOff: { tellsCustomer: { ifNow: string } };
+          phoneVoice: { ready: boolean; note: string };
+        };
+      }
+    ).onScreen;
+    expect(onScreen.firstText.preview).toBe(
+      `Hi Mike, this is Ava, the AI assistant at ${businessName}. How can I help?`,
+    );
+    expect(onScreen.handOff.tellsCustomer.ifNow).toContain('someone from our team will reply');
+    // No speech in this worker: it can't talk on calls, and the note says who sets that up.
+    expect(onScreen.phoneVoice).toMatchObject({ ready: false });
+    expect(onScreen.phoneVoice.note).toContain('support team');
+  });
+
   it('changes one thing about it and leaves its name and the rest alone', async () => {
     const before = await q<{
       teammate: { name: string; config: { answer: { enabled: boolean } } };

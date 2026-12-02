@@ -555,6 +555,17 @@ const Money = z.object({
 /** The slot in the hand-off message the worker fills with when they'll hear back. */
 export const EXPECTATION_SLOT = '{expectation}';
 
+/**
+ * Topics it always hands to a person, whatever the settings (core's guardrails find them): Hand-off's locked chips,
+ * and what the Assistant says of them.
+ */
+export const BUILT_IN_HANDOFF_TOPICS = [
+  'Refunds',
+  'Legal threats',
+  'Complaints',
+  'Cancelling service',
+] as const;
+
 const onlyExpectationSlot = (s: string) =>
   (s.match(/\{[^{}]*\}/g) ?? []).every((m) => m === EXPECTATION_SLOT);
 

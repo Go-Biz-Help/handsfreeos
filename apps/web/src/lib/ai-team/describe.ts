@@ -5,6 +5,7 @@
  */
 import {
   ADDON_CATALOG,
+  BUILT_IN_HANDOFF_TOPICS,
   followUpScheduleMinutes,
   followUpScheduleWords,
   newLeadWaitWords,
@@ -127,8 +128,8 @@ export function channelsOn(config: TeammateConfig): TeammateChannelKey[] {
   return (['sms', 'email', 'chat'] as const).filter((k) => config.channels[k]);
 }
 
-/** Topics it always hands to a person, whatever the settings (core's guardrails find them). */
-export const BUILT_IN_TOPICS = ['Refunds', 'Legal threats', 'Complaints', 'Cancelling service'];
+/** Topics it always hands to a person, whatever the settings: core's, which the Assistant says too. */
+export const BUILT_IN_TOPICS: readonly string[] = BUILT_IN_HANDOFF_TOPICS;
 
 /** "owners and admins", "Dale and Priya", "the lead’s assignee", or "no one". */
 export function notifyWords(who: NotifyWho | null, members: TeammateCatalogs['members']): string {
