@@ -25,6 +25,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { paths } from '@hfos/api-client';
 import { toast } from 'sonner';
 import { RecordIcon, RECORD_ICON_COMPONENTS } from '@/components/relationships/record-icon';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -96,12 +97,12 @@ export function RelationshipsSettings({
     }
   }
 
-  const archiveKind = (k: CustomRecordType, restore: boolean) => {
+  const archiveKind = async (k: CustomRecordType, restore: boolean) => {
     if (
       !restore &&
-      !confirm(
+      !(await askFirstText(
         `Archive ${k.plural}? Its tab, its records and its relationships are hidden. Nothing is deleted, and restoring brings them back.`,
-      )
+      ))
     )
       return;
     void call(
@@ -119,12 +120,12 @@ export function RelationshipsSettings({
     );
   };
 
-  const archiveType = (t: RelationshipType, restore: boolean) => {
+  const archiveType = async (t: RelationshipType, restore: boolean) => {
     if (
       !restore &&
-      !confirm(
+      !(await askFirstText(
         `Archive “${relationshipTypeName(t)}”? Its relationships are hidden from every record. Nothing is deleted, and restoring brings them back.`,
-      )
+      ))
     )
       return;
     void call(

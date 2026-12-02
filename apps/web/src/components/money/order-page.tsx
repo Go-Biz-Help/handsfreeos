@@ -26,6 +26,7 @@ import { ResponseAnswers } from '@/components/forms/responses';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { FormResponseGetOut, OrderSummary, ProductRow } from '@/lib/api/types';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
@@ -550,6 +551,7 @@ function Notes({
   const dirty = text.trim() !== (order.notes ?? '').trim();
   return (
     <Card className="px-5 pb-5 pt-4" data-testid="order-notes-card">
+      <LeaveGuard dirty={dirty} />
       <h2 className="mb-2 text-base font-semibold tracking-tight">Notes</h2>
       {editable ? (
         <>

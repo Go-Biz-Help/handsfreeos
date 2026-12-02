@@ -6,9 +6,11 @@ import {
   searchProbes,
   SEARCH_MIN_CHARS,
   SEARCH_WORDS as W,
+  VIEWED_WORDS,
   type DropdownChip,
+  type ViewedKind,
 } from '@hfos/core';
-import { Clock, Search } from 'lucide-react';
+import { Building2, Clock, FileText, Search, User, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
   useEffect,
@@ -20,6 +22,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { ShortcutKey } from '@/components/assistant/ask-button';
+import { useRecentlyViewed } from '@/lib/recently-viewed';
 import { cn } from '@/lib/utils';
 import { NotAnswered, panelRows, SearchPanel, type PanelRow } from './panel';
 import { useSearchContext } from './search-provider';
@@ -29,7 +32,7 @@ import { useSearch, useSettingsGroup } from './use-search';
  * Search everything's box in the side menu (design/search/Main.dc.html, board 1), and its dropdown: an ARIA combobox
  * after the industry picker's (`role="combobox"`, the rows as options, `aria-activedescendant`, rows pressed on mouse
  * down so focus stays in the box), with the results in a Radix Popover anchored to it, opening to the right of the
- * side menu. Focused and empty, it lists the person's recent searches.
+ * side menu. Focused and empty, it lists what the person opened lately (Recently viewed), then their recent searches.
  *
  * Keys: ↑ ↓ move over the rows; ← → over the chips once a row is picked; ↵ opens the row picked, or the Search page
  * with none; ⌘↵ or Ctrl↵ always opens the page; Esc closes and keeps the text, a second Esc clears it; Tab leaves.
@@ -74,7 +77,8 @@ export function SearchBox({ className }: { className?: string }) {
     if (chip === 'all' && dropdown) setAllChips(dropdown.chips);
   }, [chip, dropdown]);
   const recent = !searching ? (search?.recent ?? []) : [];
-  const showRecent = open && !typed && recent.length > 0;
+  const viewed = useRecentlyViewed();
+  const showRecent = open && !typed && (recent.length > 0 || viewed.length > 0);
   const showPanel = open && searching && (!!dropdown || !!s.refusal);
   const activeRow = rows[active] ?? null;
   const probes = useMemo(() => searchProbes(s.q), [s.q]);
@@ -96,6 +100,13 @@ export function SearchBox({ className }: { className?: string }) {
     const here = to.pathname === window.location.pathname && to.search === window.location.search;
     if (here && to.hash) window.location.hash = to.hash;
     else router.push(href);
+  }
+
+  /** One they opened lately: straight there. */
+  function openViewed(href: string) {
+    close();
+    search!.boxRef.current?.blur();
+    router.push(href);
   }
 
   function openRow(row: PanelRow) {
@@ -213,34 +224,68 @@ export function SearchBox({ className }: { className?: string }) {
           <div id={listId} role="listbox" aria-label={W.box}>
             {showRecent ? (
               <div data-testid="search-recent">
-                <div
-                  role="presentation"
-                  className="flex items-center px-3.5 pb-1 pt-2.5 text-[11.5px] font-semibold uppercase tracking-[0.04em] text-text-3"
-                >
-                  {W.recent}
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={search.clearRecent}
-                    className="ml-auto text-[12.5px] font-medium normal-case tracking-normal text-accent-text hover:underline"
-                    data-testid="search-recent-clear"
-                  >
-                    {W.clear}
-                  </button>
-                </div>
-                {recent.map((r) => (
-                  <div
-                    key={r}
-                    role="option"
-                    aria-selected={false}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => change(r)}
-                    className="flex h-9 cursor-pointer items-center gap-2.5 px-3.5 text-[13.5px] text-text hover:bg-card-2"
-                  >
-                    <Clock className="h-4 w-4 flex-none text-text-3" strokeWidth={1.5} />
-                    <span className="min-w-0 truncate">{r}</span>
+                {viewed.length > 0 ? (
+                  <div data-testid="search-viewed">
+                    <div
+                      role="presentation"
+                      className="px-3.5 pb-1 pt-2.5 text-[11.5px] font-semibold uppercase tracking-[0.04em] text-text-3"
+                    >
+                      {VIEWED_WORDS.title}
+                    </div>
+                    {viewed.map((v) => {
+                      const Icon = VIEWED_ICONS[v.kind];
+                      return (
+                        <div
+                          key={`${v.kind}-${v.id}`}
+                          role="option"
+                          aria-selected={false}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => openViewed(v.href)}
+                          className="flex h-9 cursor-pointer items-center gap-2.5 px-3.5 text-[13.5px] text-text hover:bg-card-2"
+                          data-testid="search-viewed-row"
+                        >
+                          <Icon className="h-4 w-4 flex-none text-text-3" strokeWidth={1.5} />
+                          <span className="min-w-0 flex-1 truncate">{v.name}</span>
+                          <span className="flex-none text-[12px] text-text-3">
+                            {VIEWED_WORDS.kinds[v.kind]}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
-                ))}
+                ) : null}
+                {recent.length > 0 ? (
+                  <>
+                    <div
+                      role="presentation"
+                      className="flex items-center px-3.5 pb-1 pt-2.5 text-[11.5px] font-semibold uppercase tracking-[0.04em] text-text-3"
+                    >
+                      {W.recent}
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={search.clearRecent}
+                        className="ml-auto text-[12.5px] font-medium normal-case tracking-normal text-accent-text hover:underline"
+                        data-testid="search-recent-clear"
+                      >
+                        {W.clear}
+                      </button>
+                    </div>
+                    {recent.map((r) => (
+                      <div
+                        key={r}
+                        role="option"
+                        aria-selected={false}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => change(r)}
+                        className="flex h-9 cursor-pointer items-center gap-2.5 px-3.5 text-[13.5px] text-text hover:bg-card-2"
+                      >
+                        <Clock className="h-4 w-4 flex-none text-text-3" strokeWidth={1.5} />
+                        <span className="min-w-0 truncate">{r}</span>
+                      </div>
+                    ))}
+                  </>
+                ) : null}
               </div>
             ) : dropdown ? (
               <SearchPanel
@@ -271,3 +316,10 @@ export function SearchBox({ className }: { className?: string }) {
     </Popover.Root>
   );
 }
+
+const VIEWED_ICONS: Record<ViewedKind, LucideIcon> = {
+  person: User,
+  company: Building2,
+  invoice: FileText,
+  estimate: FileText,
+};

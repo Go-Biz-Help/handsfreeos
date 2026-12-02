@@ -5,6 +5,7 @@ import {
   owesWords,
   possibleDuplicateWords,
   recordTabLabel,
+  COPY_WORDS,
   RECORD_WORDS,
   type TagRef,
 } from '@hfos/core';
@@ -30,6 +31,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/utils';
 
 /**
@@ -37,6 +39,14 @@ import { cn } from '@/lib/utils';
  * the head with what they owe, the row of buttons (Call, Text and Email always in the same place and always 44 px),
  * the tabs with their counts, and the quiet marks for a change this phone hasn't sent yet.
  */
+
+/** What the note says once a contact line is copied: a number, an email or an address, by the line's key. */
+const copiedWords = (key: string): string =>
+  key.startsWith('email')
+    ? COPY_WORDS.copiedEmail
+    : key === 'address'
+      ? COPY_WORDS.copiedAddress
+      : COPY_WORDS.copiedPhone;
 
 export type RecordTab = 'timeline' | 'money' | 'leads' | 'tasks' | 'files' | 'details';
 
@@ -63,6 +73,8 @@ export function RecordHead({
     readonly key: string;
     readonly text: string;
     readonly onPress?: () => void;
+    /** What a long press copies, when it isn't the whole line (a number without its label). */
+    readonly copy?: string;
   }[];
   tags: readonly TagRef[];
   onTags: () => void;
@@ -103,7 +115,9 @@ export function RecordHead({
               key={c.key}
               role={c.onPress ? 'button' : undefined}
               onPress={c.onPress}
-              disabled={!c.onPress}
+              // A long press copies it (1 Dec 2026, app 1.0.3), with a buzz and a note.
+              onLongPress={() => void copyText(c.copy ?? c.text, copiedWords(c.key))}
+              accessibilityHint={COPY_WORDS.copy}
               className="min-h-11 justify-center"
               testID={`record-${c.key}`}
             >

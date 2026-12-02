@@ -5,8 +5,8 @@ import { preconnect } from 'react-dom';
 import { publicEnv } from '@/lib/env';
 
 /**
- * The two things the root layout runs for the people who use HandsFreeOS and never for their customers: the clock
- * check (./clock-check.tsx) and the app's own analytics (./matomo.tsx).
+ * The things the root layout runs for the people who use HandsFreeOS and never for their customers: the clock check
+ * (./clock-check.tsx), the app's own analytics (./matomo.tsx) and its "are you sure?" box (./ui/ask-first.tsx).
  *
  * Both read the sign-in kept in the browser, so both bring the whole sign-in client with them: 61 KB zipped, 237 KB
  * for a phone to read, a third again on top of a booking page's own code. They sat in the root layout, so every
@@ -18,6 +18,10 @@ import { publicEnv } from '@/lib/env';
  */
 const ClockCheck = dynamic(() => import('./clock-check').then((m) => m.ClockCheck), { ssr: false });
 const Matomo = dynamic(() => import('./matomo').then((m) => m.Matomo), { ssr: false });
+// The app's own "are you sure?" box (./ui/ask-first.tsx), in place of the browser's grey one.
+const AskFirstHost = dynamic(() => import('./ui/ask-first').then((m) => m.AskFirstHost), {
+  ssr: false,
+});
 
 /**
  * The pages a business's customers open, by their first part: booking, the chat window, a document to sign, an
@@ -61,6 +65,7 @@ export function SignedInExtras() {
     <>
       <ClockCheck />
       <Matomo />
+      <AskFirstHost />
     </>
   );
 }

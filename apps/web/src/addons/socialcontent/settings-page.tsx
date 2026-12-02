@@ -44,6 +44,7 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import { ExtensionDownloadButton } from '@/components/extension-download-button';
 import { PageHeader } from '@/components/shell/page-header';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -102,9 +103,9 @@ export function SettingsPage({
           .then(unwrap),
       done,
     );
-  const watchOn = (on: boolean) => {
+  const watchOn = async (on: boolean) => {
     // The notice again before it's turned on: it uses a lot more AI.
-    if (on && !window.confirm(`${W.watch.on}?\n\n${W.watch.cost}`)) return;
+    if (on && !(await askFirstText(`${W.watch.on}?\n\n${W.watch.cost}`))) return;
     void save('watch', { watchVideos: on }, W.settings.watchSaved(on));
   };
   const tryWatching = () =>

@@ -56,8 +56,9 @@ test('AI teammate feedback: Review, the rule it suggests, Instructions and the t
   await list.getByRole('textbox', { name: 'Instruction 2' }).fill('Mention the 90-day warranty.');
   await list.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(list).toContainText('Mention the 90-day warranty.');
-  page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Delete instruction 2' }).click();
+  // The app's own Are you sure? box (components/ui/ask-first.tsx).
+  await page.getByTestId('ask-first-yes').click();
   await expect(list).not.toContainText('90-day warranty');
 
   // The test console: only a better reply is unclear, so it asks first.

@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Callout } from '@/components/crm/chips';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -263,11 +264,11 @@ export function BrandedDomainCard({
                 variant="ghost"
                 size="sm"
                 loading={busy}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    !confirm(
+                    !(await askFirstText(
                       `Stop using ${domain.domain}? Your forms, payment links, estimates, invoices and booking page go back to handsfreeos.com. Every link, QR code and flyer already carrying ${domain.domain} stops working straight away, and we can’t undo the printed ones.`,
-                    )
+                    ))
                   )
                     return;
                   void call(

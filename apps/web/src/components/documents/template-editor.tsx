@@ -29,6 +29,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 import { toast } from 'sonner';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -236,9 +237,9 @@ export function TemplateEditor({
     if (!picked || uploading) return;
     if (
       source &&
-      !window.confirm(
+      !(await askFirstText(
         'Swap the PDF for this one? Fields and word changes on pages it doesn’t have come off.',
-      )
+      ))
     )
       return;
     setUploading(true);

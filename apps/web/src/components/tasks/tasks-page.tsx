@@ -1,5 +1,5 @@
 'use client';
-import { Plus } from 'lucide-react';
+import { Check, Plus, Trash2 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -7,8 +7,11 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Segmented } from '@/components/ui/segmented';
-import { TASK_GROUPS, TASK_WORDS, tasksSummary } from '@hfos/core';
+import { BULK_WORDS, TASK_GROUPS, TASK_WORDS, tasksSummary } from '@hfos/core';
+import { askFirst } from '@/components/ui/ask-first';
+import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { Task } from '@/lib/api/types';
+import { useTicks } from '@/lib/ticks';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
 import { TaskDialog } from './task-dialog';
 import { TaskList } from './task-list';
@@ -64,10 +67,80 @@ export function TasksPage({
     if (gone) toast.error('That task isn’t there anymore. It may have been deleted.');
   }, [openedId, gone]);
   useLiveRefresh(['task', 'lead', 'person', 'company']);
+  // "+ New" → Task from any page arrives as `#new` (shell/new-menu.tsx).
+  useEffect(() => {
+    const read = () => {
+      if (window.location.hash !== '#new') return;
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+      setCreating(true);
+    };
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
   const groups = GROUPS.map((g) => ({
     ...g,
     items: tasks.filter((t) => t.dueBucket === g.key),
   })).filter((g) => g.items.length > 0);
+
+  // Select: tick open tasks across the groups (Shift-click ticks a run), then mark them done or delete them.
+  const [picking, setPicking] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const shown = groups.flatMap((g) => g.items);
+  const ticks = useTicks(shown.map((t) => t.id));
+  const picked = shown.filter((t) => ticks.ticked.has(t.id));
+  const pick = picking
+    ? {
+        ticked: ticks.ticked,
+        onTick: (id: string, on: boolean, shift: boolean) => ticks.tick(id, on, shift),
+      }
+    : undefined;
+  const stopPicking = () => {
+    setPicking(false);
+    ticks.clear();
+  };
+  /** Each its own command, so one refused leaves the rest done; then how it went, in one toast. */
+  async function bulk(what: 'complete' | 'delete') {
+    // A task someone else wrote is theirs to delete, unless this person moderates (the row menu's rule).
+    const rows =
+      what === 'delete'
+        ? picked.filter((t) => canModerate || t.createdBy?.id === myUserId)
+        : picked;
+    if (rows.length === 0) return;
+    if (
+      what === 'delete' &&
+      !(await askFirst({
+        title: BULK_WORDS.deleteTasksAsk(rows.length),
+        body: TASK_WORDS.deleteAskBody,
+        yes: BULK_WORDS.deleteTasksYes(rows.length),
+        danger: true,
+      }))
+    )
+      return;
+    setBulkBusy(true);
+    const out = await Promise.allSettled(
+      rows.map(async (t) => {
+        const body = { workspaceId, taskId: t.id };
+        return what === 'complete'
+          ? unwrap(await apiBrowser().POST('/v1/commands/task.complete', { body }))
+          : unwrap(await apiBrowser().POST('/v1/commands/task.delete', { body }));
+      }),
+    );
+    setBulkBusy(false);
+    const failed = out.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed.length === 0)
+      toast.success(
+        what === 'complete'
+          ? BULK_WORDS.completed(rows.length)
+          : BULK_WORDS.deletedTasks(rows.length),
+      );
+    else
+      toast.error(
+        BULK_WORDS.someFailed(failed.length, rows.length, errorMessage(failed[0]!.reason)),
+      );
+    stopPicking();
+    router.refresh();
+  }
 
   return (
     <div data-testid="tasks-page">
@@ -87,12 +160,60 @@ export function TasksPage({
               { value: 'all', label: TASK_WORDS.everyone },
             ]}
           />
+          {shown.length > 0 ? (
+            <Button
+              variant="ghost"
+              aria-pressed={picking}
+              onClick={() => (picking ? stopPicking() : setPicking(true))}
+              data-testid="tasks-pick"
+            >
+              {picking ? BULK_WORDS.done : BULK_WORDS.select}
+            </Button>
+          ) : null}
           <Button onClick={() => setCreating(true)} data-testid="tasks-new">
             <Plus className="h-[18px] w-[18px]" strokeWidth={1.5} />
             {TASK_WORDS.newTask}
           </Button>
         </div>
       </div>
+      {picking ? (
+        <div
+          className="sticky top-0 z-10 mb-3 flex items-center gap-2 rounded-card border border-border bg-card px-3.5 py-2 text-[13px] shadow-1"
+          data-testid="tasks-picked"
+        >
+          <input
+            type="checkbox"
+            checked={ticks.all}
+            onChange={(e) => ticks.setAll(e.target.checked)}
+            aria-label={BULK_WORDS.selectAll}
+            className="h-[18px] w-[18px] cursor-pointer accent-accent"
+            data-testid="tasks-pick-all"
+          />
+          <span className="font-medium">{BULK_WORDS.selected(picked.length)}</span>
+          <span className="flex-1" />
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={picked.length === 0 || bulkBusy}
+            onClick={() => void bulk('complete')}
+            data-testid="tasks-complete-picked"
+          >
+            <Check className="h-3.5 w-3.5" strokeWidth={2} />
+            {BULK_WORDS.complete}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="text-danger-text hover:text-danger-text"
+            disabled={picked.length === 0 || bulkBusy}
+            onClick={() => void bulk('delete')}
+            data-testid="tasks-delete-picked"
+          >
+            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+            Delete
+          </Button>
+        </div>
+      ) : null}
       {groups.length === 0 ? (
         <Card>
           <EmptyState
@@ -124,6 +245,7 @@ export function TasksPage({
                   myUserId={myUserId}
                   canModerate={canModerate}
                   showRelated
+                  pick={pick}
                 />
               </Card>
             </section>

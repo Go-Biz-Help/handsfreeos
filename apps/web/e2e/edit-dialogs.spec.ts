@@ -49,7 +49,8 @@ test('dialogs send only what was edited, a dialog left open keeps a teammate’s
   await teammate.goto(personUrl);
   await teammate.getByTestId('record-menu').click();
   await teammate.getByTestId('record-edit').click();
-  await teammate.getByLabel('Email').fill('maria@new.example');
+  // In the dialog: the page behind it has Copy buttons named for her email and phone too.
+  await teammate.getByTestId('person-form').getByLabel('Email').fill('maria@new.example');
   const emailOnly = await sentBody(teammate, 'person.update', () =>
     teammate.getByTestId('person-save').click(),
   );
@@ -85,7 +86,7 @@ test('dialogs send only what was edited, a dialog left open keeps a teammate’s
   // A new number is sent with the one she had, as stored.
   await page.getByTestId('record-menu').click();
   await page.getByTestId('record-edit').click();
-  await page.getByLabel('Phone').fill('(713) 555-0199');
+  await page.getByTestId('person-form').getByLabel('Phone').fill('(713) 555-0199');
   const phoneOnly = await sentBody(page, 'person.update', () =>
     page.getByTestId('person-save').click(),
   );

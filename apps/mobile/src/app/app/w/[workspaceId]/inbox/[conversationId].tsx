@@ -104,6 +104,7 @@ import { TAGS_OF_SQL, TAGS_SQL } from '@/customers/queries';
 import { moveLead, setNextAction } from '@/pipeline/actions';
 import { useStagesOf } from '@/pipeline/use-pipeline';
 import { conversationActions } from '@/inbox/actions';
+import { readPhoneDraft, writePhoneDraft } from '@/inbox/drafts';
 import { startCall } from '@/inbox/calls';
 import { inputOf, type PendingReply } from '@/inbox/outbox';
 import { dropReplyPhoto, sendReply, takeReplyPhoto, type TrayPhoto } from '@/inbox/send';
@@ -301,6 +302,26 @@ function Thread() {
     draftOnce.current = true;
     setBody(params.draft);
   }, [params.draft]);
+
+  // A half-written reply (1 Dec 2026): what's typed stays while they look at another conversation, and is back in the
+  // box when they return (kept while the app is open, `inbox/drafts.ts`). A waiting reply being changed isn't one.
+  const keptRead = React.useRef(false);
+  React.useEffect(() => {
+    if (keptRead.current) return;
+    keptRead.current = true;
+    if (params.draft) return;
+    const kept = readPhoneDraft(myUserId, business.id, conversationId);
+    if (!kept) return;
+    setBody(kept.text);
+    if (kept.subject) setSubject(kept.subject);
+  }, []);
+  React.useEffect(() => {
+    if (!keptRead.current || editing) return;
+    writePhoneDraft(myUserId, business.id, conversationId, {
+      text: body,
+      ...(subject.trim() ? { subject } : {}),
+    });
+  }, [body, subject, editing, myUserId, business.id, conversationId]);
 
   // Their own mail, when their address lets the AI teammate read it ("Let Ava read this mail", 2026-11-22): its draft
   // for the newest mail, while they haven't answered it. Asked of HandsFreeOS, so it shows with signal only.

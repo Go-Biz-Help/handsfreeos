@@ -78,6 +78,7 @@ import { Field } from '@/components/ui/field';
 import { Input, Select, type InputProps } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { ApiError, apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import type { ProductRow } from '@/lib/api/types';
 import { cn } from '@/lib/utils';
@@ -449,6 +450,7 @@ export function EstimateBuilder({
 
   return (
     <div data-testid="estimate-builder">
+      <LeaveGuard dirty={dirty} />
       <BackLink workspaceId={workspaceId} job={data.job} />
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">

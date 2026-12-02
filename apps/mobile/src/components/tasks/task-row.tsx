@@ -18,6 +18,7 @@ export function TaskRow({
   waiting,
   onToggle,
   onPress,
+  onLongPress,
   timeZone,
 }: {
   task: TaskOut;
@@ -26,6 +27,8 @@ export function TaskRow({
   waiting?: boolean;
   onToggle: (task: TaskOut) => void;
   onPress?: (task: TaskOut) => void;
+  /** Its actions in a sheet (1 Dec 2026, app 1.0.3). */
+  onLongPress?: (task: TaskOut) => void;
   /** The business's zone, so the due day and time read on its clock, as the task was set and as the web shows it. */
   timeZone?: string;
 }) {
@@ -60,7 +63,8 @@ export function TaskRow({
       <Pressable
         role={onPress ? 'button' : undefined}
         onPress={onPress ? () => onPress(task) : undefined}
-        disabled={!onPress}
+        onLongPress={onLongPress ? () => onLongPress(task) : undefined}
+        disabled={!onPress && !onLongPress}
         className="min-w-0 flex-1 gap-0.5 py-0.5"
       >
         <Text

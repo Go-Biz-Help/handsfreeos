@@ -50,6 +50,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/field';
@@ -117,10 +118,10 @@ export function RolesPanel({
   function moveRole(key: string, by: -1 | 1) {
     editor.change((def) => withRoleMoved(def, key, by));
   }
-  function remove(key: string) {
+  async function remove(key: string) {
     const n = count(key);
     const label = d.roles.find((r) => r.key === key)?.label ?? 'them';
-    if (n && !window.confirm(E.takeRoleOffAsk(label, n))) return;
+    if (n && !(await askFirstText(E.takeRoleOffAsk(label, n)))) return;
     editor.change((def) => withoutRole(def, key));
     if (role === key) onRole(d.roles.find((r) => r.key !== key)?.key ?? SENDER_ROLE);
   }
@@ -203,7 +204,7 @@ export function RolesPanel({
                     size="icon"
                     aria-label={`Take ${r.label} off`}
                     disabled={d.roles.length < 2}
-                    onClick={() => remove(r.key)}
+                    onClick={() => void remove(r.key)}
                   >
                     <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                   </Button>

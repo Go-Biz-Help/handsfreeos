@@ -3,6 +3,7 @@ import { Download, FileText, Image as ImageIcon, Lock, MoreHorizontal, Trash2 } 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
+import { askFirstText } from '@/components/ui/ask-first';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -105,7 +106,7 @@ export function FileGrid({
     }
   }
   async function remove(file: FileItem) {
-    if (!confirm(removeFileConfirm(file.name))) return;
+    if (!(await askFirstText(removeFileConfirm(file.name)))) return;
     try {
       unwrap(
         await apiBrowser().POST('/v1/commands/file.delete', {

@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -949,11 +950,11 @@ function Finished({
       ];
   const rollback = async () => {
     if (
-      !confirm(
+      !(await askFirstText(
         leftBehind > 0
           ? `Take back the ${leftBehind.toLocaleString()} ${leftBehind === 1 ? 'record' : 'records'} this migration left behind?`
           : 'Take back everything this migration put here? Customers you already had are never deleted.',
-      )
+      ))
     )
       return;
     setBusy(true);
@@ -1110,7 +1111,9 @@ function Discard({
       if (typed === null) return;
       confirmName = typed;
     } else if (
-      !confirm(`Delete “${name}”? It has put nothing here, so nothing of yours goes with it.`)
+      !(await askFirstText(
+        `Delete “${name}”? It has put nothing here, so nothing of yours goes with it.`,
+      ))
     )
       return;
     setBusy(true);
@@ -1147,9 +1150,9 @@ function Discard({
 
   const takeItBack = async () => {
     if (
-      !confirm(
+      !(await askFirstText(
         'Take back everything this migration put here? Customers you already had are never deleted.',
-      )
+      ))
     )
       return;
     setBusy(true);

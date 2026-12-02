@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { AboutYouInterview } from './about-you-interview';
 
@@ -46,6 +47,7 @@ export function AboutYouSection({
 
   return (
     <form onSubmit={submit} noValidate data-testid="about-you-form">
+      <LeaveGuard dirty={dirty} />
       <h2 className="text-lg font-semibold tracking-tight">{W.title}</h2>
       <p className="mt-1 max-w-[70ch] text-[13px] text-text-2">{W.lead}</p>
       {asking ? (

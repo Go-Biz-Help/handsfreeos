@@ -103065,7 +103065,7 @@ export interface operations {
                      * @default name
                      * @enum {string}
                      */
-                    sort?: "name" | "recent";
+                    sort?: "name" | "recent" | "newest" | "activity";
                     /** @enum {string} */
                     standing?: "lead" | "client";
                     /** Format: uuid */

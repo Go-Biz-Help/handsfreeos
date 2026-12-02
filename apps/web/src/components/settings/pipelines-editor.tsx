@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { StageBadge } from '@/components/crm/chips';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -76,9 +77,9 @@ export function PipelinesEditor({
   }
   async function archive(p: Pipeline) {
     if (
-      !confirm(
+      !(await askFirstText(
         `Archive the ${p.name} pipeline? It disappears from the board; its won and lost leads keep their history.`,
-      )
+      ))
     )
       return;
     await call(

@@ -8,6 +8,7 @@ import { instructionSourceWords } from '@hfos/core';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -198,7 +199,10 @@ function InstructionRow({
     }
   }
   async function del() {
-    if (!confirm(`Delete this instruction? It stops following it from its next reply.`)) return;
+    if (
+      !(await askFirstText(`Delete this instruction? It stops following it from its next reply.`))
+    )
+      return;
     setBusy(true);
     try {
       await remove();
