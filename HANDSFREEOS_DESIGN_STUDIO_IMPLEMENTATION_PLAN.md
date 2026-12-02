@@ -86,7 +86,7 @@ the newest file and go to the live database before the merge.
    made for it. Write or rewrite the words in a box.
 5. **More to add (built).** Cropping, grouping, icons, QR codes for the business's own links, free stock photos,
    pictures inside shapes, and word effects. Finding a design by the words on it (`manifest.search`).
-6. **AI pictures.** Make a picture, remove a background, and Make it another size.
+6. **AI pictures (built).** Make a picture, remove a background, and Make it another size.
 7. **Phone.** See and share designs, and change their words.
 8. **Bigger brand kit.** More colors, a heading font and more logos. Built in core, so forms, emails and posts can
    use them too.
@@ -193,6 +193,24 @@ Parts 1 to 3 make the first version a business can use. The owner decides when i
 - **Where it differs from the first plan.** Other shapes to put a picture in wait until asked for. A QR code's
   link is pasted, not picked from a list of booking pages and forms: an add-on can't read those yet. No migration:
   everything new lives inside the drawing.
+
+## Part 6 as built
+
+- **Make a picture.** Pictures → Make a picture: what it should show, a shape (Square, Wide or Tall), and a button
+  that says the price. OpenAI's image model draws it in about a minute while the person keeps working. It goes on
+  the page and into Your pictures.
+- **Remove background** (the owner's pick on a card, 2 Dec 2026: a cut-out service, fal.ai). On a picked picture
+  from Your pictures. The real photo is kept and only its background is taken away; the new picture takes the
+  first one's place on the page and is kept beside it in Your pictures. Off until HandsFreeOS's key is set in the
+  worker (`FAL_KEY`).
+- **Make it another size.** ⋯ → Make it another size makes a copy for another page: everything is made bigger or
+  smaller together, and whatever reached an edge still does. No AI, and free.
+- **What they cost.** Each picture made or cut out is 9¢ from the business's balance, the price of `ai.image`,
+  charged once it's kept. One that fails is never charged.
+- **The Assistant does each of these,** on a Confirm card that says the cost for the two that have one.
+- **Where it differs from the first plan.** Remove background is its own service, not the image model. Make it
+  another size is a rule, not AI. A picture is made in a job the editor reads the ask of. One migration: the table
+  of asks.
 
 ## Staying clear of Canva
 

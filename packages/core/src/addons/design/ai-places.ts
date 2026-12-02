@@ -4,6 +4,7 @@
  * out of its one row in the side menu. Said only in businesses it runs in. Browser-safe and pure.
  */
 import type { AppPlace } from '../../assistant/places-map';
+import { AI_PICTURE_PRICE, AI_PICTURE_SHAPE_NAMES } from './aipictures';
 import { DESIGN_LIMITS, QR_LINK_MOST } from './doc';
 import { STOCK_LIBRARY } from './photos';
 import { DESIGN_SIZES } from './sizes';
@@ -26,6 +27,9 @@ const R = E.panel;
 const C = E.crop;
 const effects = Object.values(TEXT_EFFECT_NAMES).join(', ');
 const cropShapes = Object.values(CROP_SHAPE_NAMES).join(', ');
+const X = E.aiPictures;
+const Z = W.resize;
+const pictureShapes = Object.values(AI_PICTURE_SHAPE_NAMES).join(', ');
 
 const sizes = DESIGN_SIZES.map((s) => s.name).join(', ');
 const kinds = Object.values(T.kinds).join(', ');
@@ -88,15 +92,16 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
     where: [NAME, P.designs],
     then: 'press the design',
     onScreen: [
-      `Along the top: ${E.back}, the design’s name (press it to rename), whether it’s ${E.saved.toLowerCase()}, ${E.undo}, ${E.redo}, the zoom, ${M.open}, ${E.download}, and a ⋯ menu (${E.more}) with ${V.open} and ${A.open}`,
-      `On the left: ${rail}. ${E.rail.words} adds a heading, a subheading or body words, and the business’s own details (name, phone, website, address, license number); ${E.rail.pictures} adds one from Your pictures or uploads more, and under ${E.pictures.free} finds a free photo from ${STOCK_LIBRARY}; ${E.rail.shapes} adds a box, a rounded box, a circle or a line; ${E.rail.icons} adds a simple line icon (a phone, a star, a house, a wrench…); ${E.rail.qr} adds a QR code for a link; ${E.rail.kit} has the logo, the brand color, the brand font and the page’s color; ${E.rail.layers} lists what’s on the page, the front first`,
+      `Along the top: ${E.back}, the design’s name (press it to rename), whether it’s ${E.saved.toLowerCase()}, ${E.undo}, ${E.redo}, the zoom, ${M.open}, ${E.download}, and a ⋯ menu (${E.more}) with ${V.open}, ${Z.action} and ${A.open}`,
+      `On the left: ${rail}. ${E.rail.words} adds a heading, a subheading or body words, and the business’s own details (name, phone, website, address, license number); ${E.rail.pictures} adds one from Your pictures or uploads more, makes one with AI (${X.title}), and under ${E.pictures.free} finds a free photo from ${STOCK_LIBRARY}; ${E.rail.shapes} adds a box, a rounded box, a circle or a line; ${E.rail.icons} adds a simple line icon (a phone, a star, a house, a wrench…); ${E.rail.qr} adds a QR code for a link; ${E.rail.kit} has the logo, the brand color, the brand font and the page’s color; ${E.rail.layers} lists what’s on the page, the front first`,
       `In the middle: the page. Click a thing to pick it, drag to move it (it snaps to the page’s middle and edges and to other things), drag a corner to resize, the round handle to turn it, and double-click words, or press Enter, to type over them. Shift and a click picks several things, which then move, resize and turn as one; a group is picked whole with one click; double-clicking a picture opens ${C.title}`,
       `On the right, for a box of words, first ${I.title}: a box to say what the words should be with ${I.write}, and ${hows} for the words already there. Up to three ways come back, and pressing one puts it in the box`,
-      `On the right, for what’s picked: font, size, weight, bold, italic, underline, lining up, line spacing and color for words; ${R.effect} (${effects}) for words too; fill, outline and rounded corners for shapes; ${R.crop}, ${R.frame} (${R.frameBox} or ${R.frameOval}) and rounded corners for pictures, with who took a free photo; color for an icon; ${R.link.toLowerCase()}, color and ${R.behind.toLowerCase()} for a QR code; ${R.group} and ${R.ungroup} with several things picked; and for everything ${E.panel.opacity.toLowerCase()}, ${E.panel.lineUp.toLowerCase()}, ${E.panel.order.toLowerCase()}, ${E.panel.lock}, ${E.panel.copy} and ${E.panel.remove}`,
+      `On the right, for what’s picked: font, size, weight, bold, italic, underline, lining up, line spacing and color for words; ${R.effect} (${effects}) for words too; fill, outline and rounded corners for shapes; ${R.crop}, ${X.cutOutTitle} (for one from Your pictures), ${R.frame} (${R.frameBox} or ${R.frameOval}) and rounded corners for pictures, with who took a free photo; color for an icon; ${R.link.toLowerCase()}, color and ${R.behind.toLowerCase()} for a QR code; ${R.group} and ${R.ungroup} with several things picked; and for everything ${E.panel.opacity.toLowerCase()}, ${E.panel.lineUp.toLowerCase()}, ${E.panel.order.toLowerCase()}, ${E.panel.lock}, ${E.panel.copy} and ${E.panel.remove}`,
       `Under the page: ${G.label}, a strip with a small picture of each page. Press one to work on it; beside them, ${G.earlier}, ${G.later}, ${G.copy}, ${G.remove} and ${G.add}. A design holds up to ${DESIGN_LIMITS.pages} pages, all the same size`,
       `${L.title}: ${L.png}, ${L.jpg} or ${L.pdf}; on a design with more than one page, every page or the one showing; ${L.clear} for a PNG; ${L.edges} for a PDF of a design to print; and ${L.keep}`,
       `${V.title}: the design as each sitting left it, the newest first, each with when and who, shown as a picture, with ${V.restore}`,
       `${A.title}: search for a customer or a company and pick one, then ${A.pdf} or ${A.png}, then ${A.go}`,
+      `${Z.title}: the ready sizes, or a size of your own, then ${Z.confirm}`,
     ],
     howTo: [
       `Add the logo: ${E.rail.kit} → ${E.kit.addLogo}. The logo itself is set in Settings → Workspace → Brand kit`,
@@ -113,6 +118,9 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
       `Why ${M.open} says it can’t: nothing on the design can stay as words (an email of only pictures often lands in spam, so add words below the photo); or parts become pictures and the person can’t add to Your pictures (an owner or admin can); or they don’t manage campaigns; or no email campaign is being written yet (start one in Campaigns)`,
       `Send it as one picture instead: ${E.download} → ${L.keep}, then add it to a campaign email above some words and a button`,
       `Use a free photo: ${E.rail.pictures} → ${E.pictures.free}, type what it should show, press ${E.photos.go}, then click one. They come from ${STOCK_LIBRARY}: free to use on anything the business makes, with no credit needed on the design. Who took it shows on the right when the photo is picked. If ${E.pictures.free} isn’t there, free photos aren’t set up on this HandsFreeOS yet: use one of Your pictures`,
+      `Make a picture with AI: ${E.rail.pictures} → ${X.title}, say what it should show, pick a shape (${pictureShapes}), then press the button, which says its price (${AI_PICTURE_PRICE}, from the business’s balance, charged once it’s made). It takes about a minute while the person keeps working, then it’s on the page and in Your pictures. It comes without words: type those on the page. It’s for people who can change the business’s pages; if ${X.title} isn’t there for them, AI pictures aren’t set up on this HandsFreeOS yet`,
+      `Take a picture’s background away: pick a picture from Your pictures on the page, then ${X.cutOutTitle} on the right (${AI_PICTURE_PRICE}). In about half a minute the picture on the page is swapped for one with nothing behind what it shows, kept in Your pictures beside the first; ${E.undo} puts the first one back. It works best on a picture of one clear thing: a person, a product, a truck. Not for a free photo or the logo`,
+      `Make the same design in another size, a flyer as a square post or a story say: ⋯ → ${Z.action}, pick the size, then ${Z.confirm}. A copy opens in the new size: everything keeps its place and is made bigger or smaller to fit, and backgrounds stretch to the new edges. A very different shape leaves room to move things into. The first design stays as it is`,
       `Crop a picture: pick it, then ${R.crop} on the right (or double-click it on the page). Drag the box to the part to show, drag a corner to change its size, or pick a shape (${cropShapes}), then ${C.done}. The picture stays as big on the page; ${R.showAll} brings the rest back`,
       `Put a picture in a circle: pick it, then ${R.frame} → ${R.frameOval}. A square picture comes out a circle, any other an oval`,
       `Add an icon: ${E.rail.icons}, find one by a plain word (phone, star, house) or its kind, and click it. It comes in the brand color when there is one, and its color is on the right`,
@@ -127,13 +135,16 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
       'the Assistant can change a design a step at a time (design_change_design, after reading it with design_get_design): add words, a shape, a picture from Your pictures, the logo, an icon (by what it shows), a QR code for a link, or a free photo; change a thing’s words, font, size, color, place, size on the page, turn, see-through, lock and what it’s in front of; put an effect on words; crop a picture to a square, tall, wide or story shape around its middle, or cut it to a circle; group things or let a group go; copy or remove a thing; change a page’s color; and add, copy, move or remove a page. Up to 40 steps go on one card, and all of them happen or none',
       'the Assistant can write up to three ways to say a box’s words (design_write_words), then put the one the person picks on the design with design_change_design',
       `the Assistant can look for free photos (design_search_photos: a few words, a shape, and a page of results), say who took each, and put the one the person picks on a design with design_change_design add_photo`,
+      `the Assistant can ask for a picture made with AI (design_make_picture) or for the background of one of Your pictures to be removed (design_remove_background), each on a Confirm card that says the cost (${AI_PICTURE_PRICE}). design_can_make_pictures says whether each is set up here; design_read_ai_pictures says when one is ready or why it wasn’t made; then design_change_design puts it on a design`,
+      'the Assistant can make a copy of a design or a template in another size (design_resize_design)',
     ],
     notHere: [
-      'AI pictures (made from words, or a background taken out): not yet',
+      'changing part of a picture with AI (taking one thing out of a photo, or making a photo wider): not yet. A whole picture can be made, and a background taken away',
+      'the Assistant can’t see an AI picture: it knows what was asked for, never how it came out. Look at it before it goes on something to print',
       'a QR code’s link isn’t picked from a list of booking pages or forms yet: copy the link where it’s shared and paste it in',
       'pictures inside other shapes (a star, a letter): only its own box or a circle',
       'the Assistant can’t see a free photo or crop by eye: it picks a photo by what the library says is in it, and crops to a shape around the picture’s middle. The Crop box picks any part',
-      'pages of different sizes in one design: every page is the design’s size. Start another design for another size',
+      `pages of different sizes in one design: every page is the design’s size. ${Z.action} makes a copy in another size`,
       'a template can’t be put on a customer: start a design from it first',
       'two people changing one design at once: the second to save is asked to reload first',
       'the Assistant places things by numbers, never by eye: it can’t see the page. After it changes a design, look at the page and move what needs it',

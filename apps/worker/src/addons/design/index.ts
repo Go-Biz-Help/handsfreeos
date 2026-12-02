@@ -10,6 +10,13 @@
 import { brandFollow } from '@hfos/core/addons/design/ops/commands';
 import { catalogAddon, executeCommand } from '@hfos/core/server';
 import type { AddonScopeContext, AddonWorkerModule } from '../types';
+import {
+  AI_PICTURE_JOB,
+  aiPictureAsked,
+  aiPictureJob,
+  PICTURES_CAN_ACTION,
+  picturesCanNow,
+} from './aipictures';
 import { DRAW_JOB, drawFileJob, fileAsked, pictureAsked } from './files';
 import { PHOTOS_ACTION, photoUsed, searchPhotosNow } from './photos';
 import { WORDS_ACTION, writeWordsNow } from './words';
@@ -39,12 +46,19 @@ export const designAddonWorker: AddonWorkerModule = {
     'design.picture.asked': pictureAsked,
     // A design gained a free stock photo: the photo library is told, as its rules ask.
     'design.photo.used': photoUsed,
+    // Someone asked the AI for a picture, or for a background taken away: made in a job of its own.
+    'design.aipicture.asked': aiPictureAsked,
   },
-  jobs: { [DRAW_JOB]: drawFileJob },
+  jobs: { [DRAW_JOB]: drawFileJob, [AI_PICTURE_JOB]: aiPictureJob },
   // Drawing is done in the worker's own process: one at a time, beside the other heavy kinds.
   heavyJobs: [DRAW_JOB],
   // Nothing is heard while it's off, so the kit may have changed since: catch up as it comes back on.
   onEnable: followBrand,
-  // What a person asks for from the editor, answered while they wait: AI words, and free photos.
-  actions: { [WORDS_ACTION]: writeWordsNow, [PHOTOS_ACTION]: searchPhotosNow },
+  // What a person asks for from the editor, answered while they wait: AI words, free photos, and what AI pictures
+  // are set up here.
+  actions: {
+    [WORDS_ACTION]: writeWordsNow,
+    [PHOTOS_ACTION]: searchPhotosNow,
+    [PICTURES_CAN_ACTION]: picturesCanNow,
+  },
 };

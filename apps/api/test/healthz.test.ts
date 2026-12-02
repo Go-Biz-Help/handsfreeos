@@ -173,6 +173,8 @@ describe('readEnv', () => {
       'ADDON_PLATFORM_KEYS',
       // HandsFreeOS's key at Unsplash, for Design Studio's free photos: the worker asks Unsplash itself.
       'UNSPLASH_ACCESS_KEY',
+      // HandsFreeOS's key at fal.ai, for Design Studio's Remove background: the worker asks fal itself.
+      'FAL_KEY',
       // LiveKit, which carries HandsFreeOS video calls: the worker signs every ticket.
       'LIVEKIT_API_KEY',
       'LIVEKIT_API_SECRET',

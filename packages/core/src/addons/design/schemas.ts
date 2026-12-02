@@ -123,6 +123,43 @@ export const DesignMadeOutput = z.object({
   template: z.boolean(),
 });
 
+/**
+ * Make it another size (./resize.ts): a copy of a design, laid out again. The new size is said the way a new
+ * design's is: a ready one, or the person's own.
+ */
+export const DesignResizeInput = z.object({
+  workspaceId: uuid,
+  designId: uuid,
+  /** Left out: the design's name and the new size, "Spring flyer (Square post)". */
+  name: Name.optional(),
+  sizeKey: z
+    .enum(DESIGN_SIZE_KEYS)
+    .optional()
+    .describe(
+      'A ready size for the copy: post (1080 × 1350), square, story, wide, email (an email header, 1200 × 600), flyer (8.5 × 11 in), newsletter, card (business card), postcard, poster, sign (yard sign).',
+    ),
+  unit: z
+    .enum(DESIGN_UNITS)
+    .optional()
+    .describe('For a size of your own, with width and height: in (inches) or px (pixels).'),
+  width: z.number().positive().optional(),
+  height: z.number().positive().optional(),
+});
+export const DesignResizeOutput = z.object({
+  designId: uuid,
+  name: z.string(),
+  template: z.boolean(),
+  /** What it was made from, and its size: "Flyer · 8.5 × 11 in". */
+  fromDesignId: uuid,
+  fromName: z.string(),
+  fromSize: z.string(),
+  /** The copy's size, in the same words. */
+  size: z.string(),
+  pages: z.int(),
+  /** Set when the new page is so different a shape that the copy has room left over. */
+  room: z.boolean(),
+});
+
 export const DesignRenameInput = z.object({ workspaceId: uuid, designId: uuid, name: Name });
 
 /** Starting a design from one of the business's templates. Left out, it's named after the template. */

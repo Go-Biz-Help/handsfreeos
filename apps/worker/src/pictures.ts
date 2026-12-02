@@ -50,10 +50,18 @@ export interface PictureMaker {
   readonly model: string;
   /** The model tried once when the first is busy, down or gone; null for none. */
   readonly backupModel: string | null;
-  /** One picture: portrait (1024x1536) unless square (1024x1024) is asked for. Throws PictureError. */
+  /**
+   * One picture: portrait (1024x1536) unless square (1024x1024) or wide (1536x1024) is asked for. Throws
+   * PictureError.
+   */
   make(
     prompt: string,
-    opts?: { readonly signal?: AbortSignal; readonly square?: boolean },
+    opts?: {
+      readonly signal?: AbortSignal;
+      readonly square?: boolean;
+      /** Landscape, for a design (addons/design/aipictures.ts). `square` wins when both are set. */
+      readonly wide?: boolean;
+    },
   ): Promise<MadePicture>;
 }
 
@@ -138,6 +146,10 @@ export function pictureUsageOf(u: OpenAiUsage | null | undefined): PictureUsage 
   return { inputTextTokens, inputImageTokens, outputImageTokens, outputTextTokens, costMicros };
 }
 
+type PictureSize = '1024x1024' | '1024x1536' | '1536x1024';
+const sizeOf = (o: { readonly square?: boolean; readonly wide?: boolean }): PictureSize =>
+  o.square ? '1024x1024' : o.wide ? '1536x1024' : '1024x1536';
+
 export function createPictures(
   apiKey: string | null,
   opts: {
@@ -159,7 +171,7 @@ export function createPictures(
     prompt: string,
     signal: AbortSignal | undefined,
     ms: number,
-    square: boolean,
+    size: PictureSize,
   ): Promise<MadePicture> {
     const timeout = signal
       ? AbortSignal.any([signal, AbortSignal.timeout(ms)])
@@ -172,7 +184,7 @@ export function createPictures(
         body: JSON.stringify({
           model: use,
           prompt: prompt.slice(0, 4000),
-          size: square ? '1024x1024' : '1024x1536',
+          size,
           quality: 'medium',
           ...(takesComplexity(use) ? { complexity } : {}),
           n: 1,
@@ -215,12 +227,12 @@ export function createPictures(
     backupModel,
     async make(prompt, o = {}) {
       try {
-        return await ask(model, prompt, o.signal, TIMEOUT_MS, o.square === true);
+        return await ask(model, prompt, o.signal, TIMEOUT_MS, sizeOf(o));
       } catch (e) {
         // A refusal, or a request OpenAI turned down as asked, would be turned down by the backup too.
         const worthBackup = e instanceof PictureError && (e.retryable || e.modelGone);
         if (!backupModel || !worthBackup) throw e;
-        return await ask(backupModel, prompt, o.signal, BACKUP_TIMEOUT_MS, o.square === true);
+        return await ask(backupModel, prompt, o.signal, BACKUP_TIMEOUT_MS, sizeOf(o));
       }
     },
   };

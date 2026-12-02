@@ -56,6 +56,7 @@ import {
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { RemoveBackground } from './ai-pictures';
 import { AiWords, type AiWordsFor } from './ai-words';
 import { ColorPick, Follows } from './color';
 import { PhotoCredit } from './rail';
@@ -106,6 +107,16 @@ export interface PropsActions {
   /** Opens Crop for the picture that's picked; `showAll` shows the whole picture again. */
   crop(): void;
   showAll(): void;
+  /** Asks for the picked picture's background to be removed. */
+  cutOut(): void;
+}
+
+/** Remove background, for the picture that's picked. */
+export interface CutOutFor {
+  /** Being removed now. */
+  readonly busy: boolean;
+  /** Why it can't be asked for just now, in words; null otherwise. */
+  readonly stopped: string | null;
 }
 
 export function PropsPanel({
@@ -116,6 +127,7 @@ export function PropsPanel({
   brandColor,
   brandFont,
   ai,
+  cutOut,
   actions,
 }: {
   /** The one thing picked; null with nothing picked, or several. */
@@ -129,6 +141,8 @@ export function PropsPanel({
   brandFont: string | null;
   /** What AI words goes by for the box of words that's picked; null with anything else picked. */
   ai: AiWordsFor | null;
+  /** Remove background, where it's offered for the picture that's picked; null otherwise. */
+  cutOut: CutOutFor | null;
   actions: PropsActions;
 }) {
   const lineUp = (locked: boolean) => (
@@ -563,6 +577,14 @@ export function PropsPanel({
             </Button>
           </div>
           <p className="text-[12px] leading-snug text-text-3">{P.cropHint}</p>
+          {cutOut ? (
+            <RemoveBackground
+              busy={cutOut.busy}
+              locked={!!layer.locked}
+              stopped={cutOut.stopped}
+              onRun={actions.cutOut}
+            />
+          ) : null}
           <fieldset>
             <legend className="mb-1.5 text-[12.5px] font-medium text-text">{P.frame}</legend>
             <div className="flex flex-wrap gap-1.5">

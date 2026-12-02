@@ -5,6 +5,7 @@
  * Sentence case, buttons are verbs, curly apostrophes, and nothing says what isn't built.
  */
 import { fmtMonthDay, localDayOf } from '../../calendar/when';
+import { AI_PICTURE_PRICE } from './aipictures';
 import { DESIGN_LIMITS } from './doc';
 import type { PageAlign } from './layout';
 import { DESIGN_PAGES } from './pages';
@@ -186,6 +187,30 @@ export const DESIGN_WORDS = {
     done: (name: string, template: boolean) =>
       `${name} is in ${template ? 'Templates' : 'Designs'}.`,
   },
+  /** Make it another size (./resize.ts): a copy of a design, laid out again for a page of another size. */
+  resize: {
+    action: 'Make it another size',
+    title: 'Make it another size',
+    sub: 'You get a copy in the new size. This one stays as it is.',
+    how: 'Everything keeps its place and is made bigger or smaller to fit. Backgrounds stretch to the new edges.',
+    room: 'That’s a very different shape, so the copy will have room left over. Move things into it, or make them bigger.',
+    unsaved: 'Your last changes couldn’t be saved, so no copy was made. Try again in a moment.',
+    confirm: 'Make the copy',
+    working: 'Making the copy…',
+    cancel: 'Cancel',
+    /** "Spring flyer (Square post)", "Spring flyer (5 × 7 in)". */
+    name: (name: string, size: string) => {
+      const tail = ` (${size})`;
+      return `${name.slice(0, Math.max(1, DESIGN_LIMITS.name - tail.length))}${tail}`;
+    },
+    cardTitle: (name: string) => `Make ${name} another size?`,
+    from: 'It is',
+    to: 'The copy will be',
+    keeps: 'The design you have',
+    keepsValue: 'Stays as it is',
+    done: (name: string, template: boolean) =>
+      `${name} is in ${template ? 'Templates' : 'Designs'}. Open it to move anything that needs it.`,
+  },
   remove: {
     title: (name: string) => `Remove ${name}?`,
     body: 'It leaves Designs. It isn’t deleted: an owner or admin can bring it back by finding it in Search everything, under Archived, and pressing Restore.',
@@ -314,6 +339,47 @@ export const DESIGN_WORDS = {
       on: 'on',
       from: (library: string) => `Free photos come from ${library}.`,
       failed: 'The free photos couldn’t be reached. Check your connection and search again.',
+    },
+    /** AI pictures, inside Pictures (docs/designstudio.md, "AI pictures"). */
+    aiPictures: {
+      title: 'Make a picture',
+      ask: 'What should it show?',
+      askHint: 'Like “a clean white van parked outside a brick house, photo”',
+      shape: 'Shape of picture',
+      make: (price: string) => `Make it (${price})`,
+      about: (price: string) =>
+        `Takes about a minute and costs ${price}, from your balance. It’s kept in Your pictures. It comes without words: type those on the page.`,
+      waiting: 'Making your picture… about a minute. You can keep working.',
+      slow: 'Still making it. This one is taking longer than usual.',
+      waitingTile: 'Making it…',
+      made: 'Your picture is on the page, and in Your pictures.',
+      madeElsewhere: 'Your picture is ready, in Your pictures.',
+      failed: (why: string) => `It wasn’t made. ${why}`,
+      again: 'Try again',
+      dismiss: 'OK',
+      /** A picture's own, in the panel on the right. */
+      cutOutTitle: 'Remove background',
+      cutOut: (price: string) => `Remove background (${price})`,
+      cutOutHint:
+        'Takes the background away and leaves what the picture is of. The new picture is kept in Your pictures beside this one.',
+      cuttingOut: 'Removing the background… about half a minute. You can keep working.',
+      cutOutDone: 'The background is gone. Undo puts the first picture back.',
+      cutOutElsewhere: 'The picture with no background is ready, in Your pictures.',
+      cutOutFailed: (why: string) => `The background wasn’t removed. ${why}`,
+      /** The Assistant's cards, and what they end with. */
+      cardMake: 'Make this picture with AI?',
+      cardShows: 'It shows',
+      cardShape: 'Shape',
+      cardCost: 'Cost',
+      cardCostValue: `${AI_PICTURE_PRICE}, from your balance, once it’s made`,
+      asked:
+        'Your picture is being made. It’ll be in Your pictures in about a minute.',
+      cardCutOut: 'Remove this picture’s background?',
+      cardNew: 'The new picture',
+      cardFirst: 'The first picture',
+      cardFirstValue: 'Stays as it is',
+      cutOutAsked:
+        'The background is being removed. The new picture will be in Your pictures in about half a minute.',
     },
     icons: {
       hint: 'Click an icon to add it to the page.',
@@ -690,6 +756,7 @@ export const DESIGN_REFUSALS = {
     `That ${what} isn’t there anymore. It may have been deleted or archived. Pick another, and try again.`,
   changeWontKeep:
     'That change would put something too far off the page, or make it too big or too small to keep. Give places and sizes in the page’s own units, inside the page, and try again.',
+  sameSize: 'This design is that size already. Pick another size for the copy.',
   makePictureGone: (page: number, of: number) =>
     `The picture${of > 1 ? ` for page ${page}` : ''} isn’t in Your pictures, or isn’t ready yet. Pick one that’s there (Settings → Workspace → Your pictures), or leave the picture out.`,
 } as const;

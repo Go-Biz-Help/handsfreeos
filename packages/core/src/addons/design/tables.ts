@@ -1,7 +1,7 @@
 /**
- * Design Studio's own tables, in its schema `addon_design` (supabase/migrations/20261027039200 and 20261027039400):
- * the Drizzle mirror its server code reads and writes through. Server-only. test/addons/design-ops.test.ts holds the mirror to the live
- * columns.
+ * Design Studio's own tables, in its schema `addon_design` (supabase/migrations/20261027039200, 20261027039400 and
+ * 20261027039500): the Drizzle mirror its server code reads and writes through. Server-only.
+ * test/addons/design-ops.test.ts holds the mirror to the live columns.
  */
 import {
   boolean,
@@ -14,6 +14,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { customRecords, users, workspaces } from '@hfos/db/schema';
+import type { AiPictureKind, AiPictureShape, AiPictureState } from './aipictures';
 import type { DesignDoc, DesignVersionWhy } from './doc';
 import type { DesignUnit } from './sizes';
 
@@ -77,5 +78,36 @@ export const designVersions = addonDesign.table('design_versions', {
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 
+/**
+ * What a person asked the AI for (./aipictures.ts): a picture made from a few words, or one with its background taken
+ * away. Its id is the id the picture has in Your pictures. The worker says how it ended.
+ */
+export const pictureAsks = addonDesign.table('picture_asks', {
+  id: uuid('id').primaryKey(),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull().$type<AiPictureKind>(),
+  /** make: what the picture should show. cutout: the name of the picture it's cut from. */
+  ask: text('ask').notNull(),
+  shape: text('shape').$type<AiPictureShape>(),
+  /** cutout: where the picture it's cut from is kept. */
+  sourcePath: text('source_path'),
+  /** What the picture is called in Your pictures. */
+  name: text('name').notNull(),
+  status: text('status').notNull().default('waiting').$type<AiPictureState>(),
+  /** Why it couldn't be made, in words for the person. */
+  problem: text('problem'),
+  width: integer('width'),
+  height: integer('height'),
+  askedBy: userRef('asked_by'),
+  askedAt: ts('asked_at').notNull().defaultNow(),
+  doneAt: ts('done_at'),
+});
+
 /** Every table the add-on owns, as its manifest names them: the parity test holds each to the database. */
-export const DESIGN_TABLES = { designs, design_versions: designVersions } as const;
+export const DESIGN_TABLES = {
+  designs,
+  design_versions: designVersions,
+  picture_asks: pictureAsks,
+} as const;
