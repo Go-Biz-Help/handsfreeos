@@ -9,7 +9,16 @@ import {
   rowName,
   type RowChip,
 } from '@hfos/core';
-import { AlarmClock, DoorOpen, Layers, Lock, Mail, MessageCircle, PencilLine } from 'lucide-react';
+import {
+  AlarmClock,
+  DoorOpen,
+  Folder,
+  Layers,
+  Lock,
+  Mail,
+  MessageCircle,
+  PencilLine,
+} from 'lucide-react';
 import Link from 'next/link';
 import { onRowContextMenu, RowMenuButton, type RowMenuItem } from '@/components/ui/row-menu';
 import { StageBadge } from '@/components/crm/chips';
@@ -65,6 +74,12 @@ function Chip({ chip }: { chip: RowChip }) {
       return <Pill icon={AlarmClock}>{chip.label}</Pill>;
     case 'closed':
       return <Badge variant="ok">{chip.label}</Badge>;
+    case 'folder':
+      return (
+        <Pill icon={Folder} testId="row-folder">
+          {chip.label}
+        </Pill>
+      );
   }
 }
 
@@ -85,6 +100,7 @@ export function ConversationRow({
   hasDraft = false,
   pick,
   menu,
+  folderShown = null,
 }: {
   c: ConversationSummary;
   href: string;
@@ -101,9 +117,16 @@ export function ConversationRow({
   pick?: { readonly on: boolean; readonly toggle: (shift: boolean) => void };
   /** Its right-click and ⋯ menu (components/ui/row-menu.tsx). */
   menu?: () => readonly RowMenuItem[];
+  /** The folder whose list this is, so its rows don't each name it. */
+  folderShown?: string | null;
 }) {
   const unread = c.unreadTotal > 0;
-  const chips = conversationChips(c, { waitThreshold, draftWaiting, timeZone: timezone });
+  const chips = conversationChips(c, {
+    waitThreshold,
+    draftWaiting,
+    timeZone: timezone,
+    folderShown,
+  });
   const row =
     'flex w-full gap-3 border-b border-border px-3.5 py-3 text-left transition-colors max-md:min-h-[76px] md:px-4';
   const body = (

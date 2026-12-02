@@ -130,10 +130,7 @@ export const mailFolderRename = defineCommand({
     if (f.name === input.name) return { folderId: f.id, name: f.name, changed: false };
     const taken = await sameName(ctx, input.name, f.id);
     if (taken) throw nameTaken(taken.name);
-    await ctx.tx
-      .update(mailFolders)
-      .set({ name: input.name })
-      .where(eq(mailFolders.id, f.id));
+    await ctx.tx.update(mailFolders).set({ name: input.name }).where(eq(mailFolders.id, f.id));
     await ctx.emit({
       type: 'mail_folder.renamed',
       entityType: 'mail_folder',

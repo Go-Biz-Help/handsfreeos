@@ -146,6 +146,8 @@ interface Conv extends Handling {
   sameAs: { id: string; fullName: string } | null;
   folder: 'inbox' | 'other' | 'spam';
   private: boolean;
+  mailFolder: { id: string; name: string } | null;
+  filed: boolean;
   lanes: { id: string; channel: string; lineDisplay: string; unreadCount: number }[];
   lastMessageAt: string | null;
   lastSentBy: Ref;
@@ -217,6 +219,7 @@ async function findConversations(db: Db, ctx: ToolContext, args: Args): Promise<
       personId: idOf(args['personId']),
       channel: str(args['channel']),
       address: str(args['address'])?.toLowerCase(),
+      folderId: idOf(args['folderId']),
       unread: args['unread'] === true ? true : undefined,
       cursor: str(args['cursor']),
       limit: Number(args['limit'] ?? 10) || 10,
@@ -245,6 +248,12 @@ async function findConversations(db: Db, ctx: ToolContext, args: Args): Promise<
           archived: c.archived,
           ...(c.folder !== 'inbox' ? { folder: FOLDER_WORDS[c.folder] ?? c.folder } : {}),
           ...(c.private ? { private: 'Only you see it, until you share it with the team.' } : {}),
+          ...(c.mailFolder
+            ? {
+                inFolder: c.mailFolder.name,
+                inInbox: !c.filed,
+              }
+            : {}),
           assignee: c.assignee?.fullName ?? null,
           answeredBy: answeredBy(c),
           handoff: handoffOf(c, ctx.timezone),

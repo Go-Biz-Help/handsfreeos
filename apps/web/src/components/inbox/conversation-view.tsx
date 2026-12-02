@@ -19,6 +19,7 @@ import {
   handoverNote,
   isSocialChannel,
   mailMoves,
+  MAIL_FOLDER_WORDS,
   memberLabel,
   NO_NUMBER_WORDS,
   notCustomerBanner,
@@ -47,6 +48,7 @@ import {
   CircleCheck,
   Copy,
   ExternalLink,
+  FolderInput,
   Inbox,
   Info,
   Link as LinkIcon,
@@ -114,6 +116,7 @@ import {
 } from '@/lib/conversation-focus';
 import { formatMoney } from '@/lib/format';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
+import { useUnread } from '@/lib/realtime/unread-provider';
 import { useMediaQuery } from '@/lib/use-media';
 import { SiteTag, WebsiteIcon } from './ai-bits';
 import {
@@ -127,6 +130,7 @@ import { ChannelIcon, ContactAvatar, QuietStrip, Words } from './bits';
 import { Composer, type ComposerTarget } from './composer';
 import { LaneSwitcher } from './lane-switcher';
 import { ContextPanel } from './context-panel';
+import { moveToFolder, MoveToFolderDialog } from './folder-bits';
 import {
   DraftCard,
   OwnMailDraft,
@@ -232,6 +236,10 @@ export function ConversationView({
   const canDelete = can(permissions, 'records.delete');
   const [deleting, setDeleting] = useState(false);
   const laneIds = c.lanes.length > 0 ? c.lanes.map((l) => l.id) : [c.id];
+  // The Inbox's own folders (2 Dec 2026, "Like Gmail"): every lane of the customer moves, as their row does.
+  const { summary: inboxSummary, refresh: refreshFolders } = useUnread();
+  const folders = inboxSummary?.folders ?? [];
+  const [movingToFolder, setMovingToFolder] = useState(false);
   const canSetUp = can(permissions, 'channels.manage');
   const phone = useMediaQuery('(max-width: 767px)') === true;
   // With the Assistant docked beside the inbox, the customer pane folds away (Customer details opens it).
@@ -950,6 +958,23 @@ export function ConversationView({
               {CONVERSATION_ACTIONS.reopen}
             </Button>
           )}
+          <Button
+            variant="ghost"
+            size="sm"
+            title={
+              c.mailFolder
+                ? MAIL_FOLDER_WORDS.inFolder(c.mailFolder.name)
+                : MAIL_FOLDER_WORDS.moveTo
+            }
+            onClick={() => setMovingToFolder(true)}
+            className={c.mailFolder ? 'text-accent-text' : undefined}
+            data-testid="move-to-folder"
+          >
+            <FolderInput className="h-3.5 w-3.5" strokeWidth={1.5} />
+            <span className="max-w-[140px] truncate max-lg:sr-only">
+              {c.mailFolder ? c.mailFolder.name : MAIL_FOLDER_WORDS.moveTo}
+            </span>
+          </Button>
           {canArchive && !c.archived ? (
             <Button
               variant="ghost"
@@ -1092,6 +1117,22 @@ export function ConversationView({
                   {email ? CONVERSATION_ACTIONS.copyEmail : CONVERSATION_ACTIONS.copyPhone}
                 </DropdownMenuItem>
               )}
+              {c.mailFolder ? (
+                <DropdownMenuItem
+                  onSelect={() =>
+                    void moveToFolder(workspaceId, laneIds, null).then((n) => {
+                      if (n > 0) {
+                        refreshFolders();
+                        after();
+                      }
+                    })
+                  }
+                  data-testid="thread-folder-inbox"
+                >
+                  <Inbox className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  {MAIL_FOLDER_WORDS.moveToInbox}
+                </DropdownMenuItem>
+              ) : null}
               {moves.length ? (
                 <>
                   <DropdownMenuSeparator />
@@ -1626,6 +1667,19 @@ export function ConversationView({
           }}
         />
       ) : null}
+      <MoveToFolderDialog
+        workspaceId={workspaceId}
+        open={movingToFolder}
+        onOpenChange={setMovingToFolder}
+        folders={folders}
+        conversationIds={laneIds}
+        rows={1}
+        current={c.mailFolder?.id ?? null}
+        onMoved={() => {
+          refreshFolders();
+          after();
+        }}
+      />
     </div>
   );
 }

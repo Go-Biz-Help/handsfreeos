@@ -62,12 +62,12 @@
     "apps/web/src/components/inbox/composer.tsx": "34911ea24ef8",
     "apps/web/src/components/inbox/contact-fields.tsx": "7d30c27cd9bb",
     "apps/web/src/components/inbox/context-panel.tsx": "eb2bcff29f71",
-    "apps/web/src/components/inbox/conversation-row.tsx": "ea13b533eb6c",
-    "apps/web/src/components/inbox/conversation-view.tsx": "948ba7854b1d",
+    "apps/web/src/components/inbox/conversation-row.tsx": "30fb8efdc301",
+    "apps/web/src/components/inbox/conversation-view.tsx": "b9795e81fa95",
     "apps/web/src/components/inbox/conversations-card.tsx": "f83a51270af2",
     "apps/web/src/components/inbox/draft-card.tsx": "7ec45d4ba7f9",
-    "apps/web/src/components/inbox/hooks.ts": "591c1a3e397d",
-    "apps/web/src/components/inbox/inbox-shell.tsx": "74f17dda576b",
+    "apps/web/src/components/inbox/hooks.ts": "735071d6cf92",
+    "apps/web/src/components/inbox/inbox-shell.tsx": "6d8974653ec8",
     "apps/web/src/components/inbox/lane-switcher.tsx": "413638277229",
     "apps/web/src/components/inbox/link-person-dialog.tsx": "e4b3f3895ca0",
     "apps/web/src/components/inbox/mail-body.tsx": "affc47036e13",
@@ -78,7 +78,7 @@
     "apps/web/src/components/inbox/new-message-dialog.tsx": "5b6682f5b69b",
     "apps/web/src/components/inbox/rich-editor.tsx": "c594a4e0ed14",
     "apps/web/src/components/inbox/rich-message.tsx": "2197f796284c",
-    "apps/web/src/components/inbox/show-menu.tsx": "17cfe3903344",
+    "apps/web/src/components/inbox/show-menu.tsx": "3233483de1b0",
     "apps/web/src/components/inbox/social-bits.tsx": "6aa8eafe26c4",
     "apps/web/src/components/inbox/template-picker.tsx": "2624a76622ae",
     "apps/web/src/components/tasks/task-dialog.tsx": "b0fdf8022b4b",
@@ -2226,6 +2226,76 @@
       "file": "apps/web/src/components/inbox/composer.tsx:1310",
       "covered": "person",
       "by": "Only changes what the box holds; send_email without inReplyToMessageId answers the latest email."
+    },
+    {
+      "path": "Inbox → Show menu → Folders → a folder (its conversations, unread count)",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/show-menu.tsx:137",
+      "covered": "yes",
+      "by": "read_inbox_summary folders; find_conversations folderId"
+    },
+    {
+      "path": "Inbox → Show menu → New folder… (name, Make folder)",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/show-menu.tsx:159",
+      "covered": "yes",
+      "by": "mail_folder.create"
+    },
+    {
+      "path": "Inbox → a folder → Rename",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:567",
+      "covered": "yes",
+      "by": "mail_folder.rename"
+    },
+    {
+      "path": "Inbox → a folder → Remove (its conversations back to the Inbox)",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:581",
+      "covered": "yes",
+      "by": "mail_folder.delete"
+    },
+    {
+      "path": "Inbox → a folder → what's in it, Back to Inbox",
+      "kind": "see",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:592",
+      "covered": "yes",
+      "by": "find_conversations folderId; read_inbox_summary folders"
+    },
+    {
+      "path": "Inbox → row ⋯ → Move to folder… / Move to Inbox",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:260",
+      "covered": "yes",
+      "by": "conversation.move_to_folder"
+    },
+    {
+      "path": "Inbox → Select → Move to folder",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/inbox-shell.tsx:662",
+      "covered": "yes",
+      "by": "conversation.move_to_folder, once for each conversation"
+    },
+    {
+      "path": "Inbox → row → the folder it's in (chip)",
+      "kind": "see",
+      "file": "apps/web/src/components/inbox/conversation-row.tsx:79",
+      "covered": "yes",
+      "by": "find_conversations inFolder, inInbox"
+    },
+    {
+      "path": "Thread → Move to folder (shows the folder it's in) → a folder, New folder…, Move to Inbox",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:967",
+      "covered": "yes",
+      "by": "conversation.move_to_folder; mail_folder.create"
+    },
+    {
+      "path": "Thread → ⋯ → Move to Inbox (out of its folder)",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/conversation-view.tsx:1126",
+      "covered": "yes",
+      "by": "conversation.move_to_folder folderId null"
     }
   ],
   "gaps": [

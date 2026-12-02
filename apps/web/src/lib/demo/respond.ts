@@ -195,6 +195,8 @@ function summary(w: DemoWorld, c: DemoConversation): Summary {
     folder: 'inbox',
     private: false,
     record: null,
+    mailFolder: null,
+    filed: false,
   };
 }
 

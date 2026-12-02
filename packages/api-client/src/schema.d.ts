@@ -4037,6 +4037,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/conversation.move_to_folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a conversation into one of the Inbox’s folders, which takes it out of the Inbox until the customer writes again; or, with no folder, back to the Inbox and out of its folder.
+         * @description Risk level 1. Requires inbox.use. Emits conversation.filed.
+         */
+        post: operations["command_conversation_move_to_folder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/conversation.open": {
         parameters: {
             query?: never;
@@ -7657,6 +7677,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/mail_folder.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a folder in the Inbox ("Clients", "Invoices"), shared by the team, to move conversations into.
+         * @description Risk level 1. Requires inbox.use. Emits mail_folder.created.
+         */
+        post: operations["command_mail_folder_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/mail_folder.delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a folder away. Its conversations go back to the Inbox; none of their messages are deleted.
+         * @description Risk level 2. Requires inbox.use. Emits mail_folder.deleted.
+         */
+        post: operations["command_mail_folder_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/mail_folder.rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rename one of the Inbox’s folders. The conversations in it stay there.
+         * @description Risk level 1. Requires inbox.use. Emits mail_folder.renamed.
+         */
+        post: operations["command_mail_folder_rename"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/mailbox.connect": {
         parameters: {
             query?: never;
@@ -8007,7 +8087,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Cancel a text waiting for quiet hours to end. It never goes: a new text leaves the conversation, and a failed text that was tried again goes back as it was, not delivered.
+         * Cancel a text waiting for quiet hours to end, or an email sent later that hasn’t gone yet. It never goes: a new one leaves the conversation, and a failed text that was tried again goes back as it was, not delivered.
          * @description Risk level 1. Requires inbox.use. Emits message.schedule_cancelled. Can wait on a phone with no signal.
          */
         post: operations["command_message_cancel_scheduled"];
@@ -23227,7 +23307,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Conversations newest first: mine, unassigned or everyone’s, those waiting for a person (oldest first) or the AI teammate’s, or email in Other mail or Spam; open, snoozed or closed; texts or email; only email on one of the business’s addresses; with search. The person’s own mail shows beside the team’s (in Mine, All, Other mail, Spam and Archived), or alone with mailbox mine.
+         * Conversations newest first: mine, unassigned or everyone’s, those waiting for a person (oldest first) or the AI teammate’s, or email in Other mail or Spam; open, snoozed or closed; texts or email; only email on one of the business’s addresses; the conversations in one of the Inbox’s folders; with search. The person’s own mail shows beside the team’s (in Mine, All, Other mail, Spam and Archived), or alone with mailbox mine.
          * @description Requires inbox.use.
          */
         post: operations["query_inbox_list"];
@@ -23247,7 +23327,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Unread and open counts for the badges (the person’s own mail among them, as the list shows it), and how many customers are waiting too long.
+         * Unread and open counts for the badges (the person’s own mail among them, as the list shows it), how many customers are waiting too long, the addresses the Inbox can be narrowed to, and the Inbox’s folders with how many customers are in each.
          * @description Requires inbox.use.
          */
         post: operations["query_inbox_summary"];
@@ -38485,6 +38565,41 @@ export interface operations {
             };
         };
     };
+    command_conversation_move_to_folder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    conversationId: string;
+                    folderId: string | null;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: boolean;
+                        /** Format: uuid */
+                        conversationId: string;
+                        folderId: string | null;
+                    };
+                };
+            };
+        };
+    };
     command_conversation_open: {
         parameters: {
             query?: never;
@@ -46578,6 +46693,107 @@ export interface operations {
             };
         };
     };
+    command_mail_folder_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        folderId: string;
+                        name: string;
+                    };
+                };
+            };
+        };
+    };
+    command_mail_folder_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    folderId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        backInInbox: number;
+                        deleted: boolean;
+                        /** Format: uuid */
+                        folderId: string;
+                    };
+                };
+            };
+        };
+    };
+    command_mail_folder_rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    folderId: string;
+                    name: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: boolean;
+                        /** Format: uuid */
+                        folderId: string;
+                        name: string;
+                    };
+                };
+            };
+        };
+    };
     command_mailbox_connect: {
         parameters: {
             query?: never;
@@ -47380,6 +47596,8 @@ export interface operations {
                     }[];
                     /** @default false */
                     sendAfterQuietHours?: boolean;
+                    /** Format: date-time */
+                    sendAt?: string;
                     signature?: boolean;
                     subject?: string;
                     toEmail?: string;
@@ -86256,6 +86474,8 @@ export interface operations {
                             counterpartDisplay: string;
                             /** Format: date-time */
                             createdAt: string;
+                            /** @default false */
+                            filed: boolean;
                             /** @enum {string} */
                             folder: "inbox" | "other" | "spam";
                             /** @enum {string} */
@@ -86289,6 +86509,12 @@ export interface operations {
                                 fullName: string;
                                 /** Format: uuid */
                                 id: string;
+                            } | null;
+                            /** @default null */
+                            mailFolder: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
                             } | null;
                             needsPersonSince: string | null;
                             onSiteNow: boolean;
@@ -90756,6 +90982,8 @@ export interface operations {
                     /** @enum {string} */
                     channel?: "sms" | "email" | "chat" | "portal" | "messenger" | "instagram";
                     cursor?: string;
+                    /** Format: uuid */
+                    folderId?: string;
                     /** @default 50 */
                     limit?: number;
                     /**
@@ -90799,6 +91027,8 @@ export interface operations {
                             counterpartDisplay: string;
                             /** Format: date-time */
                             createdAt: string;
+                            /** @default false */
+                            filed: boolean;
                             /** @enum {string} */
                             folder: "inbox" | "other" | "spam";
                             /** @enum {string} */
@@ -90832,6 +91062,12 @@ export interface operations {
                                 fullName: string;
                                 /** Format: uuid */
                                 id: string;
+                            } | null;
+                            /** @default null */
+                            mailFolder: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
                             } | null;
                             needsPersonSince: string | null;
                             onSiteNow: boolean;
@@ -90912,6 +91148,14 @@ export interface operations {
                     "application/json": {
                         addresses: string[];
                         ai: number;
+                        /** @default [] */
+                        folders: {
+                            count: number;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            unread: number;
+                        }[];
                         mail: {
                             mine: number;
                             other: number;
