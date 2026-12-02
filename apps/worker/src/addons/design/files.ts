@@ -37,7 +37,7 @@ import { assertInWorkspace } from '../../handlers/file-removed';
 import type { JobResult } from '../../jobs';
 import { makePicture } from '../../look/pictures';
 import { scheduleAddonJob } from '../queue';
-import type { AddonEventContext, AddonJobContext } from '../types';
+import type { AddonEventContext, AddonJobContext, AddonScopeContext } from '../types';
 import { drawPages, drawPdf, type FontSource } from './draw';
 
 export const DRAW_JOB = 'design.draw';
@@ -99,8 +99,14 @@ export const setDesignFontSource = (source: FontSource | undefined): void => {
   fontSource = source;
 };
 
-/** The design as it is now, in the brand kit as it is now, ready to draw; null when it can't be. */
-async function readToDraw(ctx: AddonJobContext, designId: string) {
+/**
+ * The design as it is now, in the brand kit as it is now, ready to draw; null when it can't be. `removed` says it's
+ * been taken off Designs since: a file asked for before that is still drawn, a phone looking at it is told it's gone.
+ */
+export async function readToDraw(
+  ctx: Pick<AddonScopeContext, 'db' | 'scope' | 'store'>,
+  designId: string,
+) {
   const ws = ctx.scope.workspaceId;
   const got = await asWorker(ctx.db, ctx.scope, async (tx) => {
     const [d] = await rows<{
@@ -109,9 +115,13 @@ async function readToDraw(ctx: AddonJobContext, designId: string) {
       unit: DesignUnit;
       width: number;
       height: number;
+      revision: number;
+      preview_revision: number | null;
+      removed: boolean;
     }>(
       tx,
-      sql`select r.name, d.doc, d.unit, d.width::float8 as width, d.height::float8 as height
+      sql`select r.name, d.doc, d.unit, d.width::float8 as width, d.height::float8 as height,
+                 d.revision, d.preview_revision, r.archived_at is not null as removed
           from addon_design.designs d join app.custom_records r on r.id = d.record_id
           where d.record_id = ${designId} and d.workspace_id = ${ws}`,
     );
@@ -127,6 +137,9 @@ async function readToDraw(ctx: AddonJobContext, designId: string) {
     name: got.d.name,
     size,
     page,
+    revision: got.d.revision,
+    previewRevision: got.d.preview_revision,
+    removed: got.d.removed,
     doc: withBrand(read.data, got.kit, page),
     scale: workerSizeOf(size).scale,
     deps: { store: ctx.store, workspaceId: ws, ...(fontSource ? { fonts: fontSource } : {}) },

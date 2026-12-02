@@ -372,8 +372,7 @@ export const DESIGN_WORDS = {
       cardShape: 'Shape',
       cardCost: 'Cost',
       cardCostValue: `${AI_PICTURE_PRICE}, from your balance, once it’s made`,
-      asked:
-        'Your picture is being made. It’ll be in Your pictures in about a minute.',
+      asked: 'Your picture is being made. It’ll be in Your pictures in about a minute.',
       cardCutOut: 'Remove this picture’s background?',
       cardNew: 'The new picture',
       cardFirst: 'The first picture',
@@ -697,6 +696,60 @@ export const DESIGN_WORDS = {
     used: (name: string) =>
       `${name} is in the email. Check each button’s web address, then save the email.`,
   },
+
+  /**
+   * The phone's screens (docs/designstudio.md, "On the phone"): Designs, and one design with its pages, Share and its
+   * words. Starting a design and moving things about stay on a computer, and the screens say so.
+   */
+  phone: {
+    more: 'Flyers, posts and cards: see them, share them, change their words',
+    needsSignal: (screen: string) => `${screen} needs signal. Try again when you’re back online.`,
+    tryAgain: 'Try again',
+    loading: 'Loading…',
+    intro:
+      'Open a design to see it, share it or change its words. To start one or move things about, use Design Studio on a computer.',
+    search: 'Search designs',
+    emptyTitle: 'No designs yet',
+    empty:
+      'Designs are started on a computer: open Design Studio there and press New design. They show here to share and to reword.',
+    noMatch: (typed: string) => `No design has “${typed}” in its name. Try another word.`,
+    showMore: 'Show more',
+    noPicture: 'Open it to see it',
+    openLabel: (name: string) => `Open ${name}`,
+    /** One design. */
+    drawing: 'Drawing it…',
+    pictureOf: (name: string, page: number, pages: number) =>
+      pages > 1 ? `${name}, page ${page} of ${pages}` : name,
+    page: (n: number, of: number) => `Page ${n} of ${of}`,
+    pageBefore: 'Page before',
+    pageNext: 'Next page',
+    changedBy: (when: string, who: string | null) =>
+      who ? `Changed ${when} by ${who}` : `Changed ${when}`,
+    share: 'Share',
+    sharePage: 'Share this page',
+    sharing: 'Getting it ready…',
+    shareHint:
+      'It goes as a picture. For a PDF, or a print shop’s edges, download it from Design Studio on a computer.',
+    noSharing: 'This phone can’t share files. Open the design on a computer and download it there.',
+    template: 'Template',
+    words: {
+      title: 'Words',
+      about:
+        'Change what a box says. Everything else stays where it is. Longer words take more room, so look at the picture after you save.',
+      none: 'This page has no words on it.',
+      kinds: { heading: 'Heading', subheading: 'Subheading', body: 'Words' },
+      locked: 'Locked. Unlock it in Design Studio on a computer to change its words.',
+      save: 'Save words',
+      saved: (boxes: number) =>
+        boxes === 1 ? 'The words were changed.' : `${boxes} boxes of words were changed.`,
+      undo: 'Undo',
+      undone: 'The words are back as they were.',
+      empty:
+        'A box of words can’t be left empty here. Type a few words in it, or take the box off the page in Design Studio on a computer.',
+      tooLong: (most: number) =>
+        `That’s too many words for one box. Keep it under ${most.toLocaleString('en-US')} letters.`,
+    },
+  },
 } as const;
 
 /** A downloaded design's file name: its own name, without what a file name can't hold. "Fall flyer.png". */
@@ -740,6 +793,10 @@ export const DESIGN_REFUSALS = {
       : 'That picture isn’t one of this business’s. Add it from Pictures, on the left of the editor.',
   previewTooBig:
     'The small picture of this design is too big to keep. The design itself is saved: nothing to do.',
+  /** A page drawn for the phone (./phone.ts). */
+  drawBusy: 'A few designs are being drawn right now. Try again in a few seconds.',
+  drawFailed:
+    'This page couldn’t be drawn just now. Try again in a minute. If it keeps happening, open the design in Design Studio on a computer: one of its pictures may have been removed.',
   removeNotYours:
     'Only an owner or admin can remove a design. Ask one of them to remove it for you.',
   versionGone:

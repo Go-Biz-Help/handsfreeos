@@ -335,7 +335,9 @@ Each is registered by one line in an explicit list (`ADDON_CATALOG`, `ADDON_SERV
   which checks the add-on, the permission and the input. An action a person presses on the add-on's screens declares
   `ai` (`tool`, `description`, `autonomy`, `keywords`) and is a tool like an operation; it has no risk to go by, so it
   says `confirm` when it reaches people, changes something kept or can't be taken back. What only the add-on's browser
-  extension asks for declares none (apps/worker/test/assistant-addon-actions.test.ts holds the list).
+  extension asks for declares none, and neither does one that answers with a picture for a screen to show (Design
+  Studio's page drawn for a phone): the Assistant can't see a picture or pass one on
+  (apps/worker/test/assistant-addon-actions.test.ts holds both lists, each with what the Assistant does instead).
 - **A file the worker brings back** (a document signed at DocuSign, say) is uploaded to its place on the record
   (`storedFilePath`) and kept with core's `file.store`, as storage measured it, on the timeline. The add-on then
   files it its own way (Real Estate makes it a locked document).

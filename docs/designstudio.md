@@ -9,8 +9,9 @@ file. Any design can be saved as a template of their own, and the next one start
 The owner's decisions and the build order are in `HANDSFREEOS_DESIGN_STUDIO_IMPLEMENTATION_PLAN.md`. Built: part 1,
 the editor; part 2, the ready-made templates and following the brand kit; part 3, pages, PDF, earlier versions
 and files the worker draws; part 4, the Assistant making and changing designs, and AI words; part 5, icons,
-QR codes, cropping, groups, word effects, free photos and finding a design by its words; and part 6, AI pictures,
-Remove background and Make it another size. The add-on is in
+QR codes, cropping, groups, word effects, free photos and finding a design by its words; part 6, AI pictures,
+Remove background and Make it another size; and part 7, the phone app: see a design, share it and change its
+words. The add-on is in
 `development`, offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
 business.
 
@@ -45,9 +46,12 @@ business.
 | AI pictures: names, shapes, limits, refusals, what's sent       | `aipictures.ts` (pure), `ops/aipictures.ts`                                          |
 | Make it another size: laying a drawing out for another page     | `resize.ts` (pure)                                                                   |
 | Where the Assistant finds each page                             | `ai-places.ts`                                                                       |
+| The phone: how a page is drawn for it, and its words as a list  | `phone.ts` (pure; the phone's screens and the worker share it)                       |
 | The worker's half: the kit's catch-up, drawing, and AI words    | `apps/worker/src/addons/design/` (`draw.ts`, `files.ts`, `words.ts`)                 |
 | The worker's free photo search, and telling the library         | `apps/worker/src/addons/design/photos.ts`                                            |
 | The worker's AI picture job, and the cut-out service            | `apps/worker/src/addons/design/aipictures.ts`, `cutouts.ts`                          |
+| The worker drawing a page for a phone                           | `apps/worker/src/addons/design/phone.ts`                                             |
+| The phone's screens: Designs, and one design                    | `apps/mobile/src/addons/design/`, routes under `(more)/a/design/`                    |
 | The Designs and Templates pages, and New design                 | `apps/web/src/addons/design/`, routes under `a/design/`                              |
 | Drawing a small picture outside the editor                      | `apps/web/src/addons/design/draw.ts`                                                 |
 | The editor, its pages strip, AI words, Download and its dialogs | `apps/web/src/addons/design/editor/`                                                 |
@@ -379,6 +383,9 @@ Search everything finds a design or one of the business's templates by its name,
   the Designs page itself: it reads the design, draws it, shows it, and keeps it with `keep_preview`.
 - **Outside the editor, pictures are drawn by `draw.ts`,** one after another, with the editor's own drawing code
   fetched on first use. A ready-made template's picture is drawn the same way and kept only while the page is open.
+- **The phone can't draw one, so the worker keeps it.** When a phone looks at a design's first page and the small
+  picture is missing or behind, the worker makes one from the page it just drew and keeps it with `keep_preview`
+  (see "On the phone"). The command takes the system for that reason.
 
 ## Getting a file
 
@@ -625,6 +632,50 @@ design's is (`design.design.resize`; the Assistant's `design_resize_design`).
   its size: "Spring flyer (Square post)".
 - **No AI, and nothing charged.** The size it already is is refused (`design_size_same`).
 
+## On the phone
+
+The phone app shows a design, shares it and changes its words. Starting one, moving things about, pictures, pages,
+templates and downloads stay in the editor on a computer, and the phone's screens say so. It's the add-on's one row
+in More (`ui.phone`: Designs, and one design at `a/design/<id>`). A link to a design opens the phone's screen; a
+link to Templates opens the web.
+
+- **It needs signal.** The phone keeps none of it: nothing is added to what syncs (`sync-config.yaml` is
+  untouched), and each screen asks HandsFreeOS. With no signal a screen says it needs signal, with Try again.
+- **Designs** lists the business's designs, the last changed first, 24 at a time (`design.design.list`), each with
+  its small picture (`design.design.previews`), its size and when it changed. Search narrows them by name. A
+  design with no small picture yet says "Open it to see it". The business's own templates aren't listed.
+- **A phone can't draw a design.** The drawing engine runs in a browser and in the worker. So the worker draws a
+  page as a picture when a phone asks: `design.page.draw`, a worker action for anyone with `design.use`
+  (`POST /v1/addons/design/actions/design.page.draw`). It answers with the picture itself.
+  - **To look at:** a JPG, its longer side 1,440 pixels at most.
+  - **To share:** a PNG of up to 4 million pixels (a letter page at about 200 dots an inch). One over 2.5 MB, a
+    page full of photos say, goes as a JPG instead.
+  - **Drawn, sent and forgotten.** Nothing is put in Storage, so there's nothing to clean up when a design is
+    removed or the add-on's data is deleted.
+  - **One at a time.** Asks wait their turn in the worker. With four already there, the one being drawn among
+    them, the next is told to try again in a moment (`design_draw_busy`). A page that can't be drawn says so
+    (`design_draw_failed`).
+  - **As the design is now,** in the brand kit as it is now. A page removed since the phone last looked answers
+    with the last page there is.
+- **Share** asks for the page on screen as the sharper picture, puts it in the phone's cache under the design's
+  name ("Spring flyer.png", "Proof card 2.png") and hands it to the phone's share sheet: a text, an email,
+  Photos, Files or a printer. The app asks for no access to the person's photos.
+- **Words** lists the page's boxes of words in the order they're read: top to bottom, and left to right among
+  boxes that start on the same line (`wordsBoxes`). Each says whether it's a heading, a subheading or body words.
+  Empty boxes are left out.
+  - **Changing them is a change in steps** (`design.design.change`), a step for each box whose words changed.
+    Only the words change: nothing moves, and what the design was is kept as an earlier version first.
+  - **Undo, on the note that follows,** sends the old words back the same way.
+  - **Words typed on one page stay typed** while another is looked at. Save words saves them all.
+  - **A locked box is shown and can't be changed.** It's unlocked in the editor.
+  - **An empty box isn't saved.** A box is taken off the page in the editor, not by clearing its words.
+  - **Longer words take more room.** The box grows down the page as it does in the editor, so the screen asks the
+    person to look at the picture after saving.
+- **It keeps the small picture up to date.** A first page drawn to look at, for a design whose small picture is
+  missing or behind, is kept as that small picture too. So a design reworded on the phone shows its new words on
+  Designs, on the phone and the web alike.
+- **It comes as an update to the app,** with no new build from the stores: nothing native is new.
+
 ## The Assistant
 
 - **Runs on its own:** listing designs and templates, listing the ready-made templates (their keys, names, kinds
@@ -649,6 +700,10 @@ design's is (`design.design.resize`; the Assistant's `design_resize_design`).
   a file over.
 - **`design.brand.follow` is the add-on's own work,** run by the worker as the system. No person and no Assistant
   runs it.
+- **The phone's page picture isn't one of its tools.** `design.page.draw` answers with a picture, which the
+  Assistant can neither see nor pass on (`apps/worker/test/assistant-addon-actions.test.ts` lists it, with why).
+  It hands a design over as a picture with `design_keep_as_picture`, or as a file on a customer. Changing words
+  from the phone is `design.design.change`, which it already does as `design_change_design`.
 
 ## Rules worth knowing before changing anything
 
@@ -707,8 +762,15 @@ design's is (`design.design.resize`; the Assistant's `design_resize_design`).
   or reuse one.
 - **What a person types for AI words is quoted to the model,** and the model is told never to invent a price, a
   date, a number or a promise. Asking saves nothing: the person picks.
-- **Drawing is a queued job, one at a time.** Nothing draws a design inside a request, an action or the Assistant's
-  turn: a command says what was asked for, and the `design.draw` job draws it.
+- **Drawing is a queued job, one at a time.** Nothing draws a design inside a request or the Assistant's turn: a
+  command says what was asked for, and the `design.draw` job draws it.
+- **One thing draws while someone waits: a page for a phone** (`design.page.draw`). It's held small (1,440 pixels
+  to look at, 4 million to share), drawn one at a time with no more than four in line, and it keeps nothing.
+  Don't add a second, and don't make this one bigger: the worker has one shared CPU and 512 MB, and answers calls
+  and texts from the same process.
+- **The phone never draws a design a second way.** It shows the worker's picture. No layout code of its own.
+- **The phone changes words and nothing else.** Anything that moves a thing belongs to the editor, where the
+  person sees the page while they do it.
 - **Whoever keeps a design in Your pictures must be able to add a picture there themselves.** The worker keeps it,
   so the command checks `canAddPictures` before it asks.
 - **Whoever puts a design on a record must be able to add a file there themselves.** The worker keeps the file,
@@ -719,7 +781,7 @@ design's is (`design.design.resize`; the Assistant's `design_resize_design`).
   `design_attach_forbidden`, `design_attach_gone`, `design_attach_template`, `design_picture_gone`,
   `design_step_refused`, `design_change_wont_keep`, `design_keep_forbidden`, `design_page_gone`,
   `design_words_ask_needed`, `design_words_needed`, `photos_busy`, `photos_failed`, `design_size_same`,
-  `design_picture_forbidden`, `design_pictures_waiting`.
+  `design_picture_forbidden`, `design_pictures_waiting`, `design_draw_busy`, `design_draw_failed`.
 - **Removing is for people who may archive records,** and the Assistant asks first. Nothing deletes a design for
   good.
 - **Saves stay quiet.** Don't emit an event on every save, and don't make the editor save more often than every 5
@@ -792,6 +854,16 @@ design's is (`design.design.resize`; the Assistant's `design_resize_design`).
   request. This is also the first job here that tells the person how it ended.
 - **Both cost the same 9¢,** though a cut-out costs HandsFreeOS less. One price is simpler to say.
 
+## Where part 7 differs from the plan
+
+- **The worker draws for the phone while it waits,** not in a queued job (the owner, 2 Dec 2026). A job would
+  have needed somewhere to keep each picture and a sweep to clear them, and the person would wait several seconds
+  longer to see a design. The pictures are small and drawn one at a time.
+- **Share sends a picture, not a PDF.** A picture is what a text or a post takes. A PDF comes from the editor.
+- **Words are changed in a list under the picture,** not by pressing them on the page. The phone doesn't know
+  where each box sits in the picture, and a list works with a thumb.
+- **No migration, and nothing new to sync.**
+
 ## Not yet
 
 - The Assistant making a design into an email. It reads a design's words and writes a campaign's email in blocks
@@ -821,7 +893,9 @@ design's is (`design.design.resize`; the Assistant's `design_resize_design`).
 - The price list naming a design's picture. A picture made or cut out here is charged as `ai.image`, which the
   Balance page's price list calls "A photo-style picture the AI makes for a post" (`packages/core/src/queries/wallet.ts`).
   Change those words when Design Studio is offered, not before: they'd name a thing nobody can see yet.
-- The phone app: part 7. Designs are on the web only, and the Assistant says so.
+- On the phone: starting a design, the editor, pictures, pages, templates and earlier versions. Sharing a PDF, or
+  every page at once. Pinching the picture bigger. Asking before leaving with words typed and not saved. Designs
+  with no signal.
 - A bigger brand kit, and many designs from a list: parts 8 and 9.
 - Everyone uploading pictures. Adding to Your pictures is for people who may change how the business's pages look
   (core's `canAddPictures`), and so is Save to Your pictures. Anyone else designs with the pictures already there

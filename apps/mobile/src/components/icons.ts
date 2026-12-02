@@ -129,6 +129,7 @@ export { default as Moon } from 'lucide-react-native/icons/moon';
 export { default as MousePointerClick } from 'lucide-react-native/icons/mouse-pointer-click';
 export { default as Move } from 'lucide-react-native/icons/move';
 export { default as PackageCheck } from 'lucide-react-native/icons/package-check';
+export { default as Palette } from 'lucide-react-native/icons/palette';
 export { default as Paperclip } from 'lucide-react-native/icons/paperclip';
 export { default as PartyPopper } from 'lucide-react-native/icons/party-popper';
 export { default as Pause } from 'lucide-react-native/icons/pause';

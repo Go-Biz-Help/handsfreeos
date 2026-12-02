@@ -3592,6 +3592,294 @@
         "required": ["workspaceId", "conversationId"]
       }
     },
+    "design.design.change": {
+      "offline": "online",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "designId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "steps": {
+            "minItems": 1,
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "do": {
+                  "type": "string",
+                  "enum": [
+                    "add_words",
+                    "add_shape",
+                    "add_picture",
+                    "add_logo",
+                    "add_icon",
+                    "add_qr",
+                    "add_photo",
+                    "change",
+                    "copy",
+                    "remove",
+                    "group",
+                    "ungroup",
+                    "add_page",
+                    "copy_page",
+                    "change_page",
+                    "move_page",
+                    "remove_page"
+                  ],
+                  "description": "add_words, add_shape, add_picture, add_logo, add_icon, add_qr (a QR code for a link), add_photo (a free photo from design_search_photos): put a new thing on a page. change, copy, remove: one thing, by its thingId. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page."
+                },
+                "thingId": {
+                  "description": "The thing to change, copy or remove: its id from design_get_design.",
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "page": {
+                  "description": "Which page, counted from 1. Left out, a new thing goes on page 1.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12
+                },
+                "text": {
+                  "description": "The words: for add_words, or new words for a box of words.",
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "style": {
+                  "description": "For add_words: how big they start. Left out: body.",
+                  "type": "string",
+                  "enum": ["heading", "subheading", "body"]
+                },
+                "font": {
+                  "description": "\"brand\" for the brand kit’s font, or a font’s name.",
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "size": {
+                  "description": "The words’ size, in the page’s units.",
+                  "type": "number",
+                  "minimum": 4,
+                  "maximum": 2000
+                },
+                "bold": {
+                  "type": "boolean"
+                },
+                "italic": {
+                  "type": "boolean"
+                },
+                "underline": {
+                  "type": "boolean"
+                },
+                "align": {
+                  "description": "How the words line up inside their box.",
+                  "type": "string",
+                  "enum": ["left", "center", "right"]
+                },
+                "lineHeight": {
+                  "type": "number",
+                  "minimum": 0.7,
+                  "maximum": 3
+                },
+                "spacing": {
+                  "description": "Space between letters: 0 to 0.2.",
+                  "type": "number",
+                  "minimum": -0.2,
+                  "maximum": 1
+                },
+                "color": {
+                  "description": "The color of words, of a shape, of a line, of an icon, or of a QR code’s squares: \"brand\", \"white\", \"black\", or hex like #1c7ed6.",
+                  "type": "string",
+                  "maxLength": 30
+                },
+                "shape": {
+                  "description": "For add_shape. Left out: rect.",
+                  "type": "string",
+                  "enum": ["rect", "rounded", "ellipse", "line"]
+                },
+                "fill": {
+                  "description": "A shape’s fill: a color, or \"none\" for an outline only. For a QR code, the color behind its squares, or \"none\".",
+                  "type": "string",
+                  "maxLength": 30
+                },
+                "outline": {
+                  "description": "A shape’s outline: a color, or \"none\".",
+                  "type": "string",
+                  "maxLength": 30
+                },
+                "outlineWidth": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 400
+                },
+                "radius": {
+                  "description": "Rounded corners, for a box or a picture.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "pictureId": {
+                  "description": "One of Your pictures, by its id from read_picture_list: for add_picture, or to swap a picture.",
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "icon": {
+                  "description": "For add_icon, or to swap an icon: what it shows, in a word or two, like phone, check, star, house, wrench, calendar or heart.",
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "link": {
+                  "description": "For add_qr, or a QR code’s new link: the web address a phone opens when its camera reads the code.",
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "photo": {
+                  "description": "For add_photo: one photo from design_search_photos, exactly as it answered it.",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{4,40}$"
+                    },
+                    "url": {
+                      "type": "string",
+                      "maxLength": 600,
+                      "pattern": "^https:\\/\\/images\\.unsplash\\.com\\/[A-Za-z0-9._~/-]{1,200}(\\?[A-Za-z0-9._~%=&-]{0,380})?$"
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20000
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20000
+                    },
+                    "by": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "byLink": {
+                      "type": "string",
+                      "maxLength": 300,
+                      "pattern": "^https:\\/\\/unsplash\\.com\\/@[A-Za-z0-9_-]{1,80}$"
+                    },
+                    "alt": {
+                      "type": "string",
+                      "maxLength": 300
+                    }
+                  },
+                  "required": ["id", "url", "width", "height", "by", "byLink"]
+                },
+                "effect": {
+                  "description": "An effect on words: shadow, glow, outline, hollow (the letters’ outline alone) or highlight (a band of color behind them); none takes it off.",
+                  "type": "string",
+                  "enum": ["none", "shadow", "glow", "outline", "hollow", "highlight"]
+                },
+                "effectColor": {
+                  "description": "The effect’s color. Left out, one that suits the words’ own color.",
+                  "type": "string",
+                  "maxLength": 30
+                },
+                "effectAmount": {
+                  "description": "How much of the effect: 0 is barely there, 1 is a lot. Left out: about half.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "frame": {
+                  "description": "A picture cut to an oval as big as its box (a circle when it’s square), or box.",
+                  "type": "string",
+                  "enum": ["box", "oval"]
+                },
+                "crop": {
+                  "description": "The part of a picture that shows, around its middle: square, tall (4:5), wide (16:9), story (9:16), or whole for all of it.",
+                  "type": "string",
+                  "enum": ["whole", "square", "tall", "wide", "story"]
+                },
+                "thingIds": {
+                  "description": "For group and ungroup: the things, by their ids.",
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 40
+                  }
+                },
+                "x": {
+                  "description": "Its left edge.",
+                  "type": "number",
+                  "minimum": -20000,
+                  "maximum": 20000
+                },
+                "y": {
+                  "description": "Its top edge.",
+                  "type": "number",
+                  "minimum": -20000,
+                  "maximum": 20000
+                },
+                "width": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 20000
+                },
+                "height": {
+                  "description": "Not for words: they’re as tall as they need.",
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 20000
+                },
+                "rotation": {
+                  "description": "Turned, in degrees clockwise.",
+                  "type": "number",
+                  "minimum": -360,
+                  "maximum": 360
+                },
+                "opacity": {
+                  "description": "1 is solid, 0 can’t be seen.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "locked": {
+                  "type": "boolean"
+                },
+                "order": {
+                  "description": "In front of or behind the other things: front, forward, back, toBack.",
+                  "type": "string",
+                  "enum": ["front", "forward", "back", "toBack"]
+                },
+                "lineUp": {
+                  "description": "Lined up on the page: left, center, right, top, middle or bottom.",
+                  "type": "string",
+                  "enum": ["left", "center", "right", "top", "middle", "bottom"]
+                },
+                "background": {
+                  "description": "A page’s color: for change_page and add_page.",
+                  "type": "string",
+                  "maxLength": 30
+                },
+                "to": {
+                  "description": "For move_page: one place earlier or later.",
+                  "type": "string",
+                  "enum": ["earlier", "later"]
+                }
+              },
+              "required": ["do"]
+            },
+            "description": "What to do, in order. All of it is done, or none of it."
+          }
+        },
+        "required": ["workspaceId", "designId", "steps"]
+      }
+    },
     "estimate.create": {
       "offline": "online",
       "input": {
@@ -18450,6 +18738,74 @@
           }
         },
         "required": ["workspaceId", "kind"]
+      }
+    },
+    "design.design.get": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "designId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["workspaceId", "designId"]
+      }
+    },
+    "design.design.list": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "show": {
+            "default": "designs",
+            "type": "string",
+            "enum": ["designs", "templates"]
+          },
+          "search": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "group": {
+            "type": "string",
+            "enum": ["post", "print"]
+          },
+          "limit": {
+            "default": 48,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": ["workspaceId"]
+      }
+    },
+    "design.design.previews": {
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "designIds": {
+            "minItems": 1,
+            "maxItems": 48,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": ["workspaceId", "designIds"]
       }
     },
     "email.compose_options": {

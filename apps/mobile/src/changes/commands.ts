@@ -480,6 +480,7 @@ import {
   WorkOrderItemOutput as ContractorWorkOrderItemOutput,
   WorkOrderItemSetInput as ContractorWorkOrderItemSetInput,
 } from '@hfos/core/addons/contractor/schemas';
+import { DesignChangeInput, DesignChangeOutput } from '@hfos/core/addons/design/schemas';
 import {
   Creator as SocialcontentCreator,
   CreatorAddInput as SocialcontentCreatorAddInput,
@@ -665,6 +666,9 @@ export const PHONE_COMMANDS = {
     ContractorWorkOrderItemSetInput,
     ContractorWorkOrderItemOutput,
   ),
+  // Design Studio on the phone (docs/designstudio.md, "On the phone"), with signal: a design's words changed, and
+  // changed back by Undo.
+  'design.design.change': command(ONLINE, DesignChangeInput, DesignChangeOutput),
   // Putting a thread away and bringing it back. Both are idempotent — the command returns early when it is
   // already where it is going — which is why they can wait out a tunnel.
   'conversation.archive': command(ANYTIME, ConversationRefInput, ConversationRefOutput),

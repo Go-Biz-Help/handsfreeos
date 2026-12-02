@@ -6,7 +6,7 @@
  * Real Estate Agent's screens (round six) live in `app/app/w/[workspaceId]/(tabs)/(more)/a/realestate/`, inside More
  * so the tab bar stays; each route is added here, in its group, once its screen is built. Social Outreach's
  * (decision 44) live beside them in `a/outreach/`, AI Social Media Content Creator's in `a/socialcontent/`, and
- * Contractor Operations' in `a/contractor/`.
+ * Contractor Operations' in `a/contractor/`, and Design Studio's in `a/design/`.
  */
 export const ADDON_SCREENS: ReadonlySet<string> = new Set<string>([
   // Real Estate: Deals, My duties, Coordinate, Vendors (board 76–77).
@@ -62,4 +62,7 @@ export const ADDON_SCREENS: ReadonlySet<string> = new Set<string>([
   'a/contractor',
   'a/contractor/jobs/:jobId',
   'a/contractor/visits/:appointmentId',
+  // Design Studio (part 7): Designs, and one design to see, share and reword (the editor stays on the web).
+  'a/design',
+  'a/design/:designId',
 ]);
