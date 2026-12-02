@@ -51,7 +51,24 @@ function theBox(): Promise<((q: Asked) => void) | null> {
   });
 }
 
+/** Above 0 while the demo player presses something for the presenter (components/demo): every question says yes. */
+let yesToAll = 0;
+
+/**
+ * Runs `press` with every question it asks answered yes at once: the demo player's step, which the presenter already
+ * chose, and a box would stop the scene halfway. Only what's asked during the press itself (before its first wait).
+ */
+export function sayingYes(press: () => void): void {
+  yesToAll += 1;
+  try {
+    press();
+  } finally {
+    yesToAll -= 1;
+  }
+}
+
 export async function askFirst(q: AskFirst): Promise<boolean> {
+  if (yesToAll > 0) return true;
   const open = await theBox();
   if (!open) {
     const words = typeof q.body === 'string' ? `${q.title}\n\n${q.body}` : q.title;
