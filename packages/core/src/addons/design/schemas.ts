@@ -644,9 +644,30 @@ export const DesignStep = z.object({
     .max(20_000)
     .optional()
     .describe('Not for words: they’re as tall as they need.'),
-  rotation: z.number().min(-360).max(360).optional().describe('Turned, in degrees clockwise.'),
+  rotation: z
+    .number()
+    .min(-360)
+    .max(360)
+    .optional()
+    .describe(
+      'Turned to this many degrees clockwise, about its middle, so it stays where it is unless x or y is given too.',
+    ),
   opacity: z.number().min(0).max(1).optional().describe('1 is solid, 0 can’t be seen.'),
   locked: z.boolean().optional(),
+  lockX: z
+    .boolean()
+    .optional()
+    .describe(
+      'Held so a person can’t drag or nudge it left or right in the editor; false lets it go.',
+    ),
+  lockY: z.boolean().optional().describe('Held so it can’t be dragged or nudged up or down.'),
+  lockTurn: z.boolean().optional().describe('Held so it can’t be turned in the editor.'),
+  lockRatio: z
+    .boolean()
+    .optional()
+    .describe(
+      'For a box or a circle: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do.',
+    ),
   order: z
     .enum(ORDERS)
     .optional()

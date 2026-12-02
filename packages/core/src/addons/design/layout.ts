@@ -41,6 +41,58 @@ export function turnedBox(
   };
 }
 
+/** An angle as a drawing keeps it: from just over -180 up to 180 degrees, to two decimals. */
+export function tidyTurn(degrees: number): number {
+  let d = degrees % 360;
+  if (d > 180) d -= 360;
+  if (d <= -180) d += 360;
+  return Math.round(d * 100) / 100 || 0;
+}
+
+/**
+ * Where a thing's corner goes when it's turned to another angle about its own middle, as the page's round handle
+ * turns it. A thing is kept by its top left corner and turns about it, so a typed angle moves the corner to keep
+ * the middle where it was.
+ */
+export function turnedAboutMiddle(
+  at: { x: number; y: number; width: number; height: number; rotation: number },
+  to: number,
+): { x: number; y: number; rotation: number } {
+  const rad = (deg: number) => (deg * Math.PI) / 180;
+  const hw = at.width / 2;
+  const hh = at.height / 2;
+  const was = rad(at.rotation);
+  const cx = at.x + hw * Math.cos(was) - hh * Math.sin(was);
+  const cy = at.y + hw * Math.sin(was) + hh * Math.cos(was);
+  const now = rad(to);
+  const round = (n: number) => Math.round(n * 100) / 100;
+  return {
+    x: round(cx - (hw * Math.cos(now) - hh * Math.sin(now))),
+    y: round(cy - (hw * Math.sin(now) + hh * Math.cos(now))),
+    rotation: tidyTurn(to),
+  };
+}
+
+/**
+ * A box of words made narrower or wider with its words left where they are on the page: centered words keep their
+ * middle, words lined up on the right keep their right edge. The box may be turned.
+ */
+export function widthInPlace(
+  at: { x: number; y: number; width: number; rotation: number },
+  align: 'left' | 'center' | 'right',
+  width: number,
+): { x: number; y: number; width: number } {
+  const slack = at.width - width;
+  const along = align === 'center' ? slack / 2 : align === 'right' ? slack : 0;
+  const r = (at.rotation * Math.PI) / 180;
+  const round = (n: number) => Math.round(n * 100) / 100;
+  return {
+    x: round(at.x + along * Math.cos(r)),
+    y: round(at.y + along * Math.sin(r)),
+    width: round(width),
+  };
+}
+
 /** The six ways to line a thing up on the page, as the editor's buttons name them. */
 export const PAGE_ALIGNS = ['left', 'center', 'right', 'top', 'middle', 'bottom'] as const;
 export type PageAlign = (typeof PAGE_ALIGNS)[number];

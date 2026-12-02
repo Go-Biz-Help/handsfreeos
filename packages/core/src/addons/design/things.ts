@@ -1,8 +1,8 @@
 /**
  * Putting things on a design's page and changing the drawing (docs/designstudio.md, "The editor"): what a new box of
- * words, picture, shape, icon or QR code starts as, a copy of a thing, changing one, cropping a picture, grouping
- * things, removing one, moving one in front of or behind the others, and adding, copying, moving and removing its
- * pages. Browser-safe and pure: every change answers a new
+ * words, picture, shape, icon or QR code starts as, a copy of a thing, changing one, a size typed for one, cropping a
+ * picture, grouping things, removing one, moving one in front of or behind the others, and adding, copying, moving
+ * and removing its pages. Browser-safe and pure: every change answers a new
  * drawing and leaves the old one as it was, so undo is the drawing before.
  */
 import {
@@ -307,6 +307,62 @@ export function copiesOfLayers(layers: readonly DesignLayer[], page: PageSize): 
     return { ...copy, group: groups.get(l.group)! };
   });
 }
+
+// ------------------------------------------------------------------------------------------------ size and place, by numbers
+
+/** The narrowest a box of words gets, and the shortest side of anything dragged smaller, in the page's units. */
+export const MIN_TEXT_WIDTH = 20;
+export const MIN_SIDE = 4;
+
+/**
+ * Whether a thing's width and height stay in step as it's resized. A picture, an icon and a QR code always do
+ * (a picture changes shape by cropping); a shape does once it's told to (`lockRatio`); words and a line never.
+ */
+export const keepsShape = (l: DesignLayer): boolean =>
+  l.kind === 'image' ||
+  l.kind === 'icon' ||
+  l.kind === 'qr' ||
+  (l.kind === 'shape' && l.shape !== 'line' && !!l.lockRatio);
+
+/**
+ * A thing made as wide or as tall as someone typed, as a change to it. Words take a width alone, since they're as
+ * tall as they need, and a line a length. Whatever keeps its shape has its other side worked out; the width decides
+ * when both are given.
+ */
+export function sizedTo(
+  l: DesignLayer,
+  ask: { readonly width?: number | undefined; readonly height?: number | undefined },
+): Record<string, number> {
+  const side = (n: number, least: number) => tidy(clamp(n, least, 20_000));
+  if (l.kind === 'text')
+    return ask.width === undefined ? {} : { width: side(ask.width, MIN_TEXT_WIDTH) };
+  if (l.kind === 'shape' && l.shape === 'line')
+    return ask.width === undefined ? {} : { width: side(ask.width, MIN_SIDE) };
+  if (keepsShape(l)) {
+    const shape = l.width / l.height;
+    const width = ask.width ?? (ask.height === undefined ? undefined : ask.height * shape);
+    if (width === undefined) return {};
+    return { width: side(width, 1), height: side(width / shape, 1) };
+  }
+  return {
+    ...(ask.width === undefined ? {} : { width: side(ask.width, 1) }),
+    ...(ask.height === undefined ? {} : { height: side(ask.height, 1) }),
+  };
+}
+
+/** How far a thing really goes when it's dragged, nudged or lined up: nowhere the way it's held (`lockX`, `lockY`). */
+export const heldMove = (
+  l: Pick<DesignLayer, 'lockX' | 'lockY'>,
+  dx: number,
+  dy: number,
+): { dx: number; dy: number } => ({ dx: l.lockX ? 0 : dx, dy: l.lockY ? 0 : dy });
+
+/**
+ * How wide a box of words is made to fit its words: the widest line as the page drew it, and a little more so a
+ * rounding never drops a word to the next line.
+ */
+export const fitWidthOf = (widestLine: number): number =>
+  tidy(clamp(Math.ceil(widestLine) + 1, MIN_TEXT_WIDTH, 20_000));
 
 // ------------------------------------------------------------------------------------------------ a picture's crop
 

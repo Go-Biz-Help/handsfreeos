@@ -8,6 +8,7 @@
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
 import { readChat } from '../src/networks/linkedin/chat';
+import { readReplies } from '../src/networks/linkedin/replies';
 import { classifyUrl } from '../src/networks/linkedin/urls';
 
 const URL = 'https://www.linkedin.com/messaging/thread/2-MadeUpThreadDana0001==/';
@@ -76,6 +77,12 @@ function page(rows: string): Document {
 
 const chris = { name: 'Chris Gee', first: 'Chris', profile: ME, pronouns: '(They/Them)' };
 const dana = { name: 'Dana Reyes', first: 'Dana', profile: DANA, pronouns: '(She/Her)' };
+const sam = {
+  name: 'Sam Lee',
+  first: 'Sam',
+  profile: 'https://www.linkedin.com/in/ACoAAFakeSamLee456',
+  pronouns: '(He/Him)',
+};
 
 describe('a run of messages in LinkedIn’s newer conversations', () => {
   const read = (rows: string) =>
@@ -122,5 +129,44 @@ describe('a run of messages in LinkedIn’s newer conversations', () => {
       ['them', 'Dana Reyes', 'Busy!', 'Today at 9:50 AM'],
       ['me', null, 'Glad to hear it.', 'Today at 9:51 AM'],
     ]);
+  });
+});
+
+/**
+ * Who wrote back, by the conversation open (src/networks/linkedin/replies.ts): the owner's check of 2 Dec 2026 found
+ * the same five people "wrote back" a moment after Read my chats opened each of them, though the conversations, read
+ * then, held only the owner's own messages. While LinkedIn changes the conversation for another, the page can show the
+ * last one's messages, or messages with nothing over them, under the new one's address.
+ */
+describe('a reply in the conversation open', () => {
+  const fromOpen = (rows: string, side: 'left' | 'right' | null = null) =>
+    readReplies(page(rows), URL, { sideOf: () => side })
+      .filter((s) => s.threadKey)
+      .map((s) => s.name);
+
+  it('is theirs when LinkedIn names them over their last message', () => {
+    expect(
+      fromOpen(
+        run({ ...chris, day: 'Oct 3', at: '4:05 PM', said: 'Hey Dana, how is it going?' }) +
+          run({ ...dana, day: 'Today', at: '9:50 AM', said: 'Busy! Thanks for asking.' }) +
+          more('Are you free Tuesday?'),
+      ),
+    ).toEqual(['Dana Reyes']);
+  });
+
+  it('is nobody’s when the last message is yours', () => {
+    expect(
+      fromOpen(run({ ...chris, day: 'Oct 3', at: '4:05 PM', said: 'Hey Dana, how is it going?' })),
+    ).toEqual([]);
+  });
+
+  it('is nobody’s when only the side it sits on says whose it is', () => {
+    expect(fromOpen(more('Hey Dana, how is it going?'), 'left')).toEqual([]);
+  });
+
+  it('is nobody’s when someone else’s messages show under their conversation', () => {
+    expect(
+      fromOpen(run({ ...sam, day: 'Today', at: '9:50 AM', said: 'See you Thursday!' })),
+    ).toEqual([]);
   });
 });
