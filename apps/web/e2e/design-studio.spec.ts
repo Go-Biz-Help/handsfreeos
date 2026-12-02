@@ -379,6 +379,10 @@ test('an owner has the AI write a heading’s words, and the Assistant beside th
   await expect(answer).toHaveAttribute('data-state', 'done');
   const change = answer.getByTestId('assistant-card-confirm');
   await expect(change).toHaveAttribute('data-status', 'awaiting_confirmation');
+  // On a screen this size the editor's left panel folded away to leave the page room: Layers comes back with a
+  // press, and still holds the one heading.
+  await expect(layers).toHaveCount(0);
+  await editor.getByTestId('design-rail-layers').click();
   await expect(layers).toHaveCount(1);
   await change.getByTestId('assistant-confirm').click();
 
@@ -386,7 +390,6 @@ test('an owner has the AI write a heading’s words, and the Assistant beside th
   await expect(
     page.getByText('The Assistant changed this design. Undo takes it back.'),
   ).toBeVisible();
-  await editor.getByTestId('design-rail-layers').click();
   await expect(layers).toHaveCount(2);
   await expect(layers.filter({ hasText: 'Free estimates' })).toHaveCount(1);
   await editor.getByTestId('design-undo').click();
