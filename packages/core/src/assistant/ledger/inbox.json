@@ -1,7 +1,7 @@
 {
   "area": "inbox",
   "title": "Inbox, a conversation, phone calls and video calls",
-  "checkedOn": "2026-12-01",
+  "checkedOn": "2026-12-02",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/inbox.tsx": "e4ca8fb9eab6",
     "apps/mobile/src/app/app/w/[workspaceId]/call/[callId].tsx": "1113c4963af3",
@@ -75,7 +75,7 @@
     "apps/web/src/components/inbox/media-viewer.tsx": "eea9b3e6a2d4",
     "apps/web/src/components/inbox/message-log.tsx": "dc5c93220d39",
     "apps/web/src/components/inbox/message-sheet.tsx": "f9e856bbbf1c",
-    "apps/web/src/components/inbox/new-message-dialog.tsx": "5b6682f5b69b",
+    "apps/web/src/components/inbox/new-message-dialog.tsx": "0dd014aae0fd",
     "apps/web/src/components/inbox/rich-editor.tsx": "c594a4e0ed14",
     "apps/web/src/components/inbox/rich-message.tsx": "2197f796284c",
     "apps/web/src/components/inbox/show-menu.tsx": "17cfe3903344",
@@ -116,37 +116,44 @@
     {
       "path": "Inbox → New message → To (pick a person)",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:73",
+      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:120",
       "covered": "yes",
       "by": "search_customers, personId"
     },
     {
       "path": "Inbox → New message → a company was picked (pick a person)",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:86",
+      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:134",
       "covered": "yes",
       "by": "do_conversation_open refusal"
     },
     {
       "path": "Inbox → New message → Open conversation",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:127",
+      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:200",
       "covered": "yes",
       "by": "do_conversation_open (personId, channel)"
     },
     {
       "path": "Inbox → New message → How: Text or Email, with the number or address it goes to",
       "kind": "do",
-      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:90",
+      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:138",
       "covered": "yes",
       "by": "do_conversation_open channel (sms or email); search_customers gives the number and email"
     },
     {
       "path": "Inbox → New message → no mobile number or no email address yet (what to add)",
       "kind": "see",
-      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:113",
+      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:161",
       "covered": "yes",
       "by": "do_conversation_open refusal (no_phone, no_email)"
+    },
+    {
+      "path": "Inbox → New message → From, for an email: the team’s addresses and your own (yours starts your own mail with them)",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/new-message-dialog.tsx:169",
+      "covered": "yes",
+      "by": "email_compose_options (personId) lists the addresses; do_conversation_open emailAddressId"
     },
     {
       "path": "Inbox → Whose: Mine / Unassigned / All",

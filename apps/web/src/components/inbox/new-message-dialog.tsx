@@ -3,14 +3,16 @@ import {
   COMPOSE_CHANNELS,
   COMPOSE_WORDS as W,
   composeDefault,
+  composeFromChoices,
   type ComposeChannel,
 } from '@hfos/core';
 import { Mail, MessageCircle } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RecordPicker, type PickedRecord } from '@/components/crm/record-picker';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { FieldError, Label } from '@/components/ui/field';
+import { Select } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 
@@ -18,6 +20,10 @@ import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
  * New message: pick anyone (or add them on the spot), then a text or an email. It opens their conversation on that
  * channel, starting it when they have none, so someone who has never written can be written to (the owner,
  * 2026-11-22). The phone app's sheet says the same words (core's `inbox/compose.ts`).
+ *
+ * An email asks which address it's from when there's more than one, the person's own among them (M19): the
+ * conversation's box offers only the team's in a team thread, so their own address opens their own mail with this
+ * customer instead (the owner, 2026-12-02).
  */
 export function NewMessageDialog({
   workspaceId,
@@ -37,6 +43,38 @@ export function NewMessageDialog({
   const person = picked?.kind === 'person' ? picked : null;
   /** Where each would go, as the search showed it: HandsFreeOS has the last word when it opens. */
   const to = { sms: person?.phone || null, email: person?.email || null };
+  /** An email's From: the addresses this person may send from, and the one it would go from anyway. */
+  const [fromList, setFromList] = useState<{
+    personId: string;
+    choices: ReturnType<typeof composeFromChoices>;
+    usual: string | null;
+  } | null>(null);
+  const [fromId, setFromId] = useState<string | null>(null);
+  const wantsFrom = channel === 'email' && !!person && !!to.email;
+  const personId = person?.id ?? null;
+  useEffect(() => {
+    if (!wantsFrom || !personId) return;
+    let cancelled = false;
+    apiBrowser()
+      .POST('/v1/queries/email.compose_options', { body: { workspaceId, personId } })
+      .then((r) => {
+        if (cancelled) return;
+        const opts = unwrap(r);
+        setFromList({
+          personId,
+          choices: composeFromChoices(opts.addresses),
+          usual: opts.fromAddressId,
+        });
+      })
+      // Without the list it opens as it always has, on the thread they're on.
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsFrom, personId, workspaceId]);
+  const choices = wantsFrom && fromList?.personId === personId ? fromList.choices : [];
+  const usual = fromList?.usual ?? null;
+  const from = choices.find((c) => c.id === fromId) ?? choices.find((c) => c.id === usual) ?? null;
 
   function close(next: boolean) {
     onOpenChange(next);
@@ -44,6 +82,7 @@ export function NewMessageDialog({
       setPicked(null);
       setChannel('sms');
       setError(null);
+      setFromId(null);
     }
   }
 
@@ -54,7 +93,15 @@ export function NewMessageDialog({
     try {
       const out = unwrap(
         await apiBrowser().POST('/v1/commands/conversation.open', {
-          body: { workspaceId, personId: person.id, channel },
+          body: {
+            workspaceId,
+            personId: person.id,
+            channel,
+            // Only a From they changed, or their own: left out, it's the thread the customer is already on.
+            ...(channel === 'email' && from && (from.mine || from.id !== usual)
+              ? { emailAddressId: from.id }
+              : {}),
+          },
         }),
       );
       close(false);
@@ -77,6 +124,7 @@ export function NewMessageDialog({
           onChange={(r) => {
             setPicked(r);
             setError(null);
+            setFromId(null);
             // A text when they have a number, else an email.
             if (r?.kind === 'person')
               setChannel(composeDefault({ phoneE164: r.phone ?? null, email: r.email ?? null }));
@@ -113,6 +161,31 @@ export function NewMessageDialog({
                 {W.missing(channel, person.name)}
               </p>
             )}
+          </div>
+        ) : null}
+        {choices.length > 1 && from ? (
+          <div className="mt-4">
+            <Label htmlFor="new-message-from">{W.from}</Label>
+            <Select
+              id="new-message-from"
+              value={from.id}
+              onChange={(e) => {
+                setFromId(e.target.value);
+                setError(null);
+              }}
+              data-testid="new-message-from"
+            >
+              {choices.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </Select>
+            {from.mine ? (
+              <p className="mt-1.5 text-[13px] text-text-3" data-testid="new-message-from-own">
+                {W.fromOwn}
+              </p>
+            ) : null}
           </div>
         ) : null}
         {error ? <FieldError>{error}</FieldError> : null}

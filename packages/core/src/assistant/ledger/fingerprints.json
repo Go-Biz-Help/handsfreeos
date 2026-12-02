@@ -1408,7 +1408,7 @@
   "apps/web/src/components/inbox/media-viewer.tsx": "eea9b3e6a2d4",
   "apps/web/src/components/inbox/message-log.tsx": "6f0633f91cc6",
   "apps/web/src/components/inbox/message-sheet.tsx": "f9e856bbbf1c",
-  "apps/web/src/components/inbox/new-message-dialog.tsx": "5b6682f5b69b",
+  "apps/web/src/components/inbox/new-message-dialog.tsx": "0dd014aae0fd",
   "apps/web/src/components/inbox/rich-editor.tsx": "c594a4e0ed14",
   "apps/web/src/components/inbox/rich-message.tsx": "2197f796284c",
   "apps/web/src/components/inbox/show-menu.tsx": "17cfe3903344",

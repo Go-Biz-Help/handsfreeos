@@ -17,6 +17,7 @@ import { stampSql } from '../kernel/field-merge';
 import { changedSince, logLaterChange, whoChangedIt } from '../kernel/later-change';
 import { changeMoment } from '../kernel/moment';
 import type { CommandContext } from '../kernel/types';
+import { type SendingAddress, workspaceAddresses } from '../messaging/email';
 import {
   findOrCreateConversation,
   isWorkspaceUser,
@@ -108,6 +109,46 @@ function onFile(
   );
 }
 
+/**
+ * The address an email New message starts from, when the person picked one: theirs or the team's (M19), and able to
+ * send. The same refusals `message.send` gives, so nothing opens that couldn't then be sent from.
+ */
+async function startsFrom(
+  ctx: CommandContext,
+  channel: 'sms' | 'email',
+  emailAddressId: string,
+): Promise<SendingAddress> {
+  if (channel !== 'email')
+    throw HfosError.rule(
+      'channel_mismatch',
+      400,
+      'A sending address goes with an email. Pick Email, or leave the address out to text them.',
+    );
+  const me = ctx.actor.type === 'human' ? ctx.actor.userId : null;
+  const a = (await workspaceAddresses(ctx.tx, ctx.scope.workspaceId!)).find(
+    (x) => x.id === emailAddressId,
+  );
+  if (!a)
+    throw HfosError.notFound(
+      'That sending address isn’t there anymore. It may have been removed. Pick another address.',
+    );
+  if (a.ownerUserId && a.ownerUserId !== me)
+    throw HfosError.rule(
+      'email_address_private',
+      403,
+      me
+        ? `${a.address} is someone else’s own address, so only they can send from it. Pick a team address instead.`
+        : `${a.address} is someone’s own address, and HandsFreeOS sends only from the team’s. Pick a team address.`,
+    );
+  if (!a.usable)
+    throw HfosError.rule(
+      'email_domain_unverified',
+      409,
+      `${a.domain} isn’t verified yet, so ${a.address} can’t send. Finish verifying it in Settings → Email, or send from another address.`,
+    );
+  return a;
+}
+
 export const conversationOpen = defineCommand({
   name: 'conversation.open',
   description: 'Open the text or email conversation with a customer, starting it if needed.',
@@ -121,6 +162,9 @@ export const conversationOpen = defineCommand({
   async handler(ctx, input) {
     const workspaceId = ctx.scope.workspaceId!;
     const person = await requirePerson(ctx.tx, workspaceId, input.personId);
+    const from = input.emailAddressId
+      ? await startsFrom(ctx, input.channel, input.emailAddressId)
+      : null;
     const counterpart = input.to
       ? onFile(person, input.channel, input.to)
       : input.channel === 'sms'
@@ -132,10 +176,35 @@ export const conversationOpen = defineCommand({
         400,
         composeMissing(input.channel, customerName(person)),
       );
+    // Their own address (M19): their own mail with this customer, which only they see. It is never linked to the
+    // customer and never a team thread, as when they send from it without a thread (resolveEmailConversation).
+    if (from?.ownerUserId) {
+      const { conversation, created } = await findOrCreateConversation(ctx, {
+        channel: 'email',
+        counterpart,
+        personId: null,
+        phoneNumberId: null,
+        emailAddressId: from.id,
+        privateTo: from.ownerUserId,
+      });
+      // Private mail keeps who it's with out of the history owners read.
+      if (created)
+        await ctx.emit({
+          type: 'conversation.created',
+          entityType: 'conversation',
+          entityId: conversation.id,
+          payload: { channel: 'email', personId: null, private: true },
+          after: { channel: 'email' },
+        });
+      return { conversationId: conversation.id, created };
+    }
     // Opening a customer's thread means the one they are actually on (0089), not a fresh one on the
     // business's default line. Only a customer with no thread at all starts one, and a text starts on the
-    // default number exactly as it did before lines existed.
-    const lane = await preferredLane(ctx.tx, workspaceId, input.channel, counterpart);
+    // default number exactly as it did before lines existed. A team address picked to start from is that
+    // address's thread with them, started (or a thread with no address yet taken over) when they have none there.
+    const lane = from
+      ? { phoneNumberId: null, emailAddressId: from.id }
+      : await preferredLane(ctx.tx, workspaceId, input.channel, counterpart);
     const number =
       input.channel === 'sms' && !lane?.phoneNumberId
         ? await defaultNumber(ctx.tx, workspaceId)
