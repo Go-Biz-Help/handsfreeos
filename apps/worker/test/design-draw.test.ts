@@ -3,8 +3,9 @@
  * worker's own canvas. Each page comes out as a picture of the right size, in its own colors, with its words drawn; a
  * see-through PNG leaves the page's color out; a PDF has a page for each page, at its real size, and says where a
  * print shop cuts; and a picture that isn't the business's own is never read. So are an icon, a QR code a phone can
- * read, a cropped picture, one cut to a circle, words with an effect, curved and wavy words, and a free photo from the
- * photo library's own address and nowhere else. No database, and no network: fonts come from the files the worker ships.
+ * read, a cropped picture, one cut to a circle, words with an effect, curved and wavy words, a graphic in its colors,
+ * a frame (empty, and with a picture that's never stretched), a photo grid, and a free photo from the photo library's own address and nowhere else. No database, and no network: fonts come from
+ * the files the worker ships.
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -16,11 +17,20 @@ import {
   TEXT_EFFECTS,
   type DesignDoc,
   type DesignPicture,
+  type GraphicLayer,
   type ImageLayer,
   type TextEffect,
   type TextLayer,
 } from '@hfos/core/addons/design/doc';
 import { bendOf, bentTall, curvedTo, wavyTo } from '@hfos/core/addons/design/curve';
+import {
+  FRAME_STARTERS,
+  frameCropped,
+  frameFilled,
+  newFrame,
+  newPhotoGrid,
+} from '@hfos/core/addons/design/frames';
+import { DESIGN_GRAPHICS } from '@hfos/core/addons/design/graphics';
 import { designPdf, type PdfWriter } from '@hfos/core/addons/design/pdf';
 import { STOCK_PHOTO_WIDEST, stockPhotoSrc } from '@hfos/core/addons/design/photos';
 import { DRAWN_SHAPE_KEYS } from '@hfos/core/addons/design/shapes';
@@ -29,6 +39,7 @@ import { STARTERS, starterDoc, starterSize } from '@hfos/core/addons/design/star
 import {
   cropped,
   newEffect,
+  newGraphic,
   newIcon,
   newImage,
   newPage,
@@ -873,6 +884,267 @@ describe('curved and wavy words', () => {
     const faint = await draw({ ...l, opacity: 0.5 });
     expect((await ink(faint, all, [151, 207, 162])).n).toBeGreaterThan(solid.n * 0.9);
     expect((await ink(faint, all, [203, 231, 209])).n).toBe(0);
+  });
+});
+
+describe('graphics', () => {
+  const page = pageSizeOf(POST);
+  const ORANGE = [226, 87, 43] as const;
+  const WHITE = [255, 255, 255] as const;
+  const whole = { left: 0, top: 0, width: 1080, height: 1080 };
+  const box = { left: 340, top: 340, width: 400, height: 400 };
+
+  /** One graphic on a white page: in the middle, 400 square, unless said. */
+  const one = (key: string, over: Partial<GraphicLayer> = {}): DesignDoc =>
+    withLayer(blankDoc(), {
+      ...newGraphic(page, key, '#e2572b'),
+      x: box.left,
+      y: box.top,
+      width: box.width,
+      height: box.height,
+      ...over,
+    });
+  const png = async (doc: DesignDoc, scale = 1): Promise<Buffer> =>
+    (await drawPages({ doc, page, scale, type: 'image/png' }, deps()))[0]!.bytes;
+
+  it('draws a filled graphic in its color, in its box and nowhere else', async () => {
+    const drawn = await png(one('blob'));
+    const inside = await count(drawn, box, ORANGE);
+    // A blob fills most of its box, and never its corners.
+    expect(inside).toBeGreaterThan(400 * 400 * 0.55);
+    expect(inside).toBeLessThan(400 * 400 * 0.9);
+    expect(await count(drawn, whole, ORANGE)).toBe(inside);
+    expect((await pixel(drawn, 343, 343)).slice(0, 3)).toEqual([...WHITE]);
+    expect((await pixel(drawn, 540, 540)).slice(0, 3)).toEqual([...ORANGE]);
+  });
+
+  it('draws a second color where the graphic has one: its own unless another is said', async () => {
+    // A burst seal: a star of the first color, and a ring inside it of the second, 35 of its 100 from the middle.
+    const ring = [540 + 140, 540] as const;
+    const plain = await png(one('seal-burst'));
+    expect((await pixel(plain, 540, 540)).slice(0, 3)).toEqual([...ORANGE]);
+    expect((await pixel(plain, ...ring)).slice(0, 3)).toEqual([...WHITE]);
+
+    const blue = await png(one('seal-burst', { color2: '#1c7ed6' }));
+    expect((await pixel(blue, 540, 540)).slice(0, 3)).toEqual([...ORANGE]);
+    expect((await pixel(blue, ...ring)).slice(0, 3)).toEqual([28, 126, 214]);
+    // A ring, not a disc: a line's worth of blue, and the star still orange inside it.
+    const ringed = await count(blue, box, [28, 126, 214]);
+    expect(ringed).toBeGreaterThan(3000);
+    expect(ringed).toBeLessThan(12000);
+  });
+
+  it('draws a line as thick as its box makes it: half the size, a quarter of the ink', async () => {
+    const big = await png(one('wavy-line', { x: 240, y: 490, width: 600, height: 100 }));
+    const inked = await count(big, whole, ORANGE);
+    // A line, not a filled band.
+    expect(inked).toBeGreaterThan(6000);
+    expect(inked).toBeLessThan(600 * 100 * 0.5);
+    const small = await png(one('wavy-line', { x: 390, y: 515, width: 300, height: 50 }));
+    const less = await count(small, whole, ORANGE);
+    expect(less).toBeGreaterThan(inked * 0.2);
+    expect(less).toBeLessThan(inked * 0.3);
+  });
+
+  it('deepens the parts a graphic shades, from the one color it was given', async () => {
+    // A ribbon twice its drawn size: the band across the middle, and a tail at each end, a little deeper.
+    const drawn = await png(one('ribbon', { x: 180, y: 440, width: 720, height: 200 }));
+    expect((await pixel(drawn, 540, 500)).slice(0, 3)).toEqual([...ORANGE]);
+    for (const x of [250, 830]) {
+      const [r, g, b] = await pixel(drawn, x, 620);
+      expect([r, g, b], String(x)).not.toEqual([...ORANGE]);
+      expect([r, g, b], String(x)).not.toEqual([...WHITE]);
+      expect(r, String(x)).toBeLessThan(ORANGE[0]);
+      expect(r, String(x)).toBeGreaterThan(ORANGE[0] * 0.6);
+      expect(g, String(x)).toBeLessThanOrEqual(ORANGE[1]);
+      expect(b, String(x)).toBeLessThanOrEqual(ORANGE[2]);
+    }
+  });
+
+  it('fades a see-through graphic as one thing: a part never shows through the one over it', async () => {
+    const drawn = await png(
+      one('ribbon', { x: 180, y: 440, width: 720, height: 200, opacity: 0.5 }),
+    );
+    // The band's middle, and the band where a tail runs under it: the same faded orange.
+    const middle = await pixel(drawn, 540, 500);
+    const over = await pixel(drawn, 300, 540);
+    expect(middle[0]).toBeGreaterThan(236);
+    expect(middle[0]).toBeLessThan(245);
+    for (const i of [0, 1, 2])
+      expect(Math.abs(over[i]! - middle[i]!), String(i)).toBeLessThanOrEqual(2);
+  });
+
+  it('turns with its box', async () => {
+    // A half circle, flat side down; turned half way round about its top left corner, it is above and left of it.
+    const drawn = await png(
+      one('half-circle', { x: 540, y: 540, width: 400, height: 200, rotation: 180 }),
+    );
+    expect(
+      await count(drawn, { left: 140, top: 340, width: 400, height: 200 }, ORANGE),
+    ).toBeGreaterThan(400 * 200 * 0.6);
+    expect(await count(drawn, { left: 540, top: 540, width: 400, height: 200 }, ORANGE)).toBe(0);
+  });
+
+  it('draws every graphic, each with something to show', async () => {
+    for (const g of DESIGN_GRAPHICS) {
+      const drawn = await png(withLayer(blankDoc(), newGraphic(page, g.key, '#e2572b')), 0.25);
+      const blank = await count(drawn, { left: 0, top: 0, width: 270, height: 270 }, WHITE, 0);
+      expect(270 * 270 - blank, g.key).toBeGreaterThan(40);
+    }
+  });
+});
+
+describe('frames and photo grids', () => {
+  const page = pageSizeOf(POST);
+  const ORANGE = [226, 87, 43] as const;
+  const PALE = [221, 225, 231] as const;
+  const GREEN = [47, 158, 68] as const;
+  const BLUE = [28, 126, 214] as const;
+  const path = `${WS}/22222222-2222-4222-8222-222222222222.webp`;
+  const picture: DesignPicture = { from: 'pictures', path, width: 400, height: 400 };
+  /** A green picture, 400 square, with a blue square half as big in its middle. */
+  const target = () =>
+    sharp({ create: { width: 400, height: 400, channels: 3, background: '#2f9e44' } })
+      .composite([
+        {
+          input: { create: { width: 200, height: 200, channels: 3, background: '#1c7ed6' } },
+          left: 100,
+          top: 100,
+        },
+      ])
+      .png()
+      .toBuffer();
+  /** Drawn at a quarter of its size, on an orange page, so a pixel here is four on the page. */
+  const png = async (layers: DesignDoc['pages'][number]['layers']): Promise<Buffer> => {
+    const bytes = await target();
+    const doc = layers.reduce((d, l) => withLayer(d, l), withBackground(blankDoc(), '#e2572b'));
+    return (
+      await drawPages(
+        { doc, page, scale: 0.25, type: 'image/png' },
+        deps(async () => bytes),
+      )
+    )[0]!.bytes;
+  };
+  const rgb = async (bytes: Buffer, x: number, y: number) => (await pixel(bytes, x, y)).slice(0, 3);
+
+  it('draws an empty frame as its shape in its pale fill, with no mark on it', async () => {
+    const frame = { ...newFrame(page, 'ellipse'), x: 140, y: 140, width: 800, height: 800 };
+    const drawn = await png([frame]);
+    expect(await rgb(drawn, 135, 135)).toEqual([...PALE]);
+    expect(await rgb(drawn, 135, 40)).toEqual([...PALE]);
+    // A circle: the page shows at its box's corners.
+    expect(await rgb(drawn, 40, 40)).toEqual([...ORANGE]);
+    expect(await rgb(drawn, 230, 230)).toEqual([...ORANGE]);
+    // Nothing but the pale fill inside: the small picture is the editor's alone.
+    const middle = { left: 100, top: 100, width: 70, height: 70 };
+    expect(await count(drawn, middle, PALE, 2)).toBe(70 * 70);
+  });
+
+  it('draws every shape of empty frame', async () => {
+    for (const kind of FRAME_STARTERS) {
+      const drawn = await png([newFrame(page, kind)]);
+      const pale = await count(drawn, { left: 0, top: 0, width: 270, height: 270 }, PALE);
+      expect(pale, kind).toBeGreaterThan(800);
+      expect(await rgb(drawn, 4, 4), kind).toEqual([...ORANGE]);
+    }
+  });
+
+  it('fills a frame with as much of its picture as fits, and never stretches it', async () => {
+    const square = { ...newFrame(page, 'rect'), x: 0, y: 0, width: 1080, height: 1080 };
+    // The frame's own shape as the picture's: all of it.
+    const whole = await png([frameFilled(square, picture)]);
+    expect(await rgb(whole, 20, 20)).toEqual([...GREEN]);
+    expect(await rgb(whole, 135, 135)).toEqual([...BLUE]);
+    expect(await rgb(whole, 135, 50)).toEqual([...GREEN]);
+    // Twice as wide as tall: the picture's middle band, so the blue square reaches the frame's top and bottom
+    // and is still a square. Stretched, it would stop a quarter of the way in from each.
+    const wide = await png([frameFilled({ ...square, y: 270, height: 540 }, picture)]);
+    expect(await rgb(wide, 135, 72)).toEqual([...BLUE]);
+    expect(await rgb(wide, 135, 198)).toEqual([...BLUE]);
+    expect(await rgb(wide, 40, 135)).toEqual([...GREEN]);
+    expect(await rgb(wide, 230, 135)).toEqual([...GREEN]);
+    expect(await count(wide, { left: 0, top: 68, width: 270, height: 134 }, BLUE)).toBeGreaterThan(
+      134 * 130,
+    );
+    expect(await count(wide, { left: 0, top: 68, width: 270, height: 134 }, BLUE)).toBeLessThan(
+      134 * 140,
+    );
+    // Outside the frame, the page.
+    expect(await rgb(wide, 135, 30)).toEqual([...ORANGE]);
+    // Twice as tall as wide: the picture's middle upright band.
+    const tall = await png([frameFilled({ ...square, x: 270, width: 540 }, picture)]);
+    expect(await rgb(tall, 72, 135)).toEqual([...BLUE]);
+    expect(await rgb(tall, 198, 135)).toEqual([...BLUE]);
+    expect(await rgb(tall, 135, 40)).toEqual([...GREEN]);
+  });
+
+  it('shows the part chosen, in the frame’s own shape', async () => {
+    const frame = { ...newFrame(page, 'rect'), x: 0, y: 0, width: 1080, height: 1080 };
+    // The picture's top left quarter: green, with the blue square's corner in its far corner.
+    const part = frameCropped({ x: 0, y: 0, width: 0.5, height: 0.5 });
+    const drawn = await png([{ ...frameFilled(frame, picture), ...part }]);
+    expect(await rgb(drawn, 60, 60)).toEqual([...GREEN]);
+    expect(await rgb(drawn, 200, 200)).toEqual([...BLUE]);
+    expect(await rgb(drawn, 200, 60)).toEqual([...GREEN]);
+  });
+
+  it('cuts a frame’s picture to its shape, and a plain picture to a drawn shape too', async () => {
+    const star = { ...newFrame(page, 'star'), x: 140, y: 140, width: 800, height: 800 };
+    const framed = await png([frameFilled(star, picture)]);
+    expect(await rgb(framed, 135, 135)).toEqual([...BLUE]);
+    // Between two of the star's points, inside its box: the page.
+    expect(await rgb(framed, 40, 40)).toEqual([...ORANGE]);
+    expect(await rgb(framed, 230, 40)).toEqual([...ORANGE]);
+    const plain: ImageLayer = {
+      ...newImage(page, picture),
+      x: 140,
+      y: 140,
+      width: 800,
+      height: 800,
+      frame: 'diamond',
+    };
+    const cut = await png([plain]);
+    expect(await rgb(cut, 135, 135)).toEqual([...BLUE]);
+    expect(await rgb(cut, 135, 60)).toEqual([...GREEN]);
+    expect(await rgb(cut, 45, 45)).toEqual([...ORANGE]);
+    expect(await rgb(cut, 225, 225)).toEqual([...ORANGE]);
+  });
+
+  it('draws a photo grid: a picture in one frame, the next still empty, the page between them', async () => {
+    const [left, right] = newPhotoGrid(page, 'two-across', {
+      x: 0,
+      y: 0,
+      width: 1080,
+      height: 1080,
+    });
+    const drawn = await png([frameFilled(left!, picture), right!]);
+    // The left frame is half as wide as tall: the picture's middle upright band, blue through its middle.
+    expect(await rgb(drawn, 66, 135)).toEqual([...BLUE]);
+    expect(await rgb(drawn, 66, 20)).toEqual([...GREEN]);
+    expect(await rgb(drawn, 200, 135)).toEqual([...PALE]);
+    // The gap between the two.
+    expect(await rgb(drawn, 135, 135)).toEqual([...ORANGE]);
+  });
+
+  it('a see-through frame is still its picture, cut to its shape', async () => {
+    const frame = {
+      ...newFrame(page, 'ellipse'),
+      x: 140,
+      y: 140,
+      width: 800,
+      height: 800,
+      opacity: 0.5,
+    };
+    const drawn = await png([frameFilled(frame, picture)]);
+    // Half blue, half the orange page behind it.
+    const [r, g, b] = await rgb(drawn, 135, 135);
+    expect(r).toBeGreaterThan(110);
+    expect(r).toBeLessThan(145);
+    expect(g).toBeGreaterThan(95);
+    expect(g).toBeLessThan(120);
+    expect(b).toBeGreaterThan(115);
+    expect(b).toBeLessThan(140);
+    expect(await rgb(drawn, 40, 40)).toEqual([...ORANGE]);
   });
 });
 

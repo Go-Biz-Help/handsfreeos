@@ -14,12 +14,16 @@
  * and an older drawing simply lacks, so the drawing's shape (`v`) is the same. Part 11 added the drawn shapes
  * (./shapes.ts): more values a shape's `shape` may hold, which no older drawing has. Part 13 added eight word
  * effects the same way: more values an effect's `kind` may hold. Part 13b added curved and wavy words (`curve`, or
- * `wave` and `waves`, on a box of words: ./curve.ts), which an older drawing lacks too.
+ * `wave` and `waves`, on a box of words: ./curve.ts), which an older drawing lacks too. Part 14 added graphics
+ * (./graphics.ts): one more kind of thing a page may hold, which no older drawing has. Part 14b added frames
+ * (./frames.ts): a shape may be `forPicture`, a picture may be `inFrame`, and a picture may be cut to any drawn
+ * shape. An older drawing has none of them.
  */
 import { z } from 'zod';
 import { FORM_DEFAULT_FONT, FORM_FONTS, isFontName } from '../../look/fonts';
 import { LOOK_LOGO_PATH } from '../../look/look';
 import { PICTURE_PATH } from '../../look/pictures';
+import { designGraphicName, isDesignGraphic } from './graphics';
 import { designIconName, isDesignIcon } from './icons';
 import { STOCK_PHOTO_BY_LINK, STOCK_PHOTO_ID, STOCK_PHOTO_URL } from './photos';
 import { DRAWN_SHAPE_KEYS, DRAWN_SHAPES, type DrawnShapeKey } from './shapes';
@@ -279,8 +283,11 @@ export const PictureCrop = z
   });
 export type PictureCrop = z.infer<typeof PictureCrop>;
 
-/** The shape a picture is cut to: its own box (with rounded corners, if set), or a circle or oval as big as the box. */
-export const PICTURE_FRAMES = ['box', 'oval'] as const;
+/**
+ * The shape a picture is cut to: its own box (with rounded corners, if set), a circle or oval as big as the box, or a
+ * drawn shape (./shapes.ts) stretched to it: a star, a heart, a hexagon.
+ */
+export const PICTURE_FRAMES = ['box', 'oval', ...DRAWN_SHAPE_KEYS] as const;
 export type PictureFrame = (typeof PICTURE_FRAMES)[number];
 
 /**
@@ -301,6 +308,13 @@ export const ImageLayer = z.object({
   crop: PictureCrop.optional(),
   /** Left out: its own box. */
   frame: z.enum(PICTURE_FRAMES).optional(),
+  /**
+   * Set on a picture in a frame (./frames.ts): its box is the frame's, any shape the frame is made, and as much of
+   * the part that shows as fits fills it. Left out: its box is the shape of the part that shows.
+   */
+  inFrame: z.boolean().optional(),
+  /** For a picture in a frame: its width and height change together. Any other picture always keeps its shape. */
+  lockRatio: z.boolean().optional(),
 });
 export type ImageLayer = z.infer<typeof ImageLayer>;
 
@@ -340,6 +354,8 @@ export const ShapeLayer = z.object({
   radius: z.number().min(0).max(10_000).default(0),
   /** Set to keep its width and height in step: it grows and shrinks without changing shape. Left out: either alone. */
   lockRatio: z.boolean().optional(),
+  /** Set on an empty frame (./frames.ts): a shape that waits for a picture, and becomes one cut to it. */
+  forPicture: z.boolean().optional(),
 });
 export type ShapeLayer = z.infer<typeof ShapeLayer>;
 
@@ -354,6 +370,27 @@ export const IconLayer = z.object({
   colorFrom: ColorFrom,
 });
 export type IconLayer = z.infer<typeof IconLayer>;
+
+/**
+ * A graphic: one of our own small drawings (./graphics.ts), in up to three colors, stretched to its box. A seal, a
+ * ribbon, a wavy line, a blob, a hand-drawn arrow.
+ */
+export const GraphicLayer = z.object({
+  ...base,
+  kind: z.literal('graphic'),
+  graphic: z.string().refine(isDesignGraphic, { error: 'Pick a graphic from the list.' }),
+  width: length,
+  height: length,
+  /** Its main color. */
+  color: DesignColor,
+  colorFrom: ColorFrom,
+  /** Its second and third colors, for a graphic that has them. Left out: the ones the graphic starts in. */
+  color2: DesignColor.optional(),
+  color3: DesignColor.optional(),
+  /** Set to keep its width and height in step. Left out: either alone, so a ribbon can be made longer. */
+  lockRatio: z.boolean().optional(),
+});
+export type GraphicLayer = z.infer<typeof GraphicLayer>;
 
 /** The longest link a QR code holds here: a longer one makes a code too fine to print small. */
 export const QR_LINK_MOST = 300;
@@ -384,6 +421,7 @@ export const DesignLayer = z.discriminatedUnion('kind', [
   ShapeLayer,
   IconLayer,
   QrLayer,
+  GraphicLayer,
 ]);
 export type DesignLayer = z.infer<typeof DesignLayer>;
 export type DesignLayerKind = DesignLayer['kind'];
@@ -533,7 +571,9 @@ export function layerName(layer: DesignLayer): string {
   if (layer.kind === 'image')
     return layer.picture.from === 'logo' ? 'Logo' : layer.picture.from === 'stock' ? 'Photo' : 'Picture';
   if (layer.kind === 'icon') return `${designIconName(layer.icon)} icon`;
+  if (layer.kind === 'graphic') return designGraphicName(layer.graphic);
   if (layer.kind === 'qr') return 'QR code';
+  if (layer.forPicture && layer.shape !== 'line') return 'Empty frame';
   return SHAPE_NAMES[layer.shape];
 }
 

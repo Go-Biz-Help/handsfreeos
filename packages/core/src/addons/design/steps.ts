@@ -1,8 +1,9 @@
 /**
  * Changing a drawing a step at a time (docs/designstudio.md, "The Assistant changes a design"): what the Assistant
  * does in place of dragging things about the page. A change is a short list of steps, done in order, all or none:
- * add words, a shape, a picture, the logo, an icon, a QR code or a free photo; change, copy or remove a thing; group
- * things or take a group apart; add, copy, recolor, move or remove a page. And a design read as a list of what's on each page, each thing with its id, so a step can name one.
+ * add words, a shape, a picture, the logo, an icon, a QR code, a free photo, a frame or a photo grid; put a picture
+ * in a frame or take it out; change, copy or remove a thing; group things or take a group apart; add, copy, recolor,
+ * move or remove a page. And a design read as a list of what's on each page, each thing with its id, so a step can name one.
  *
  * Pure: it answers a new drawing and what each step did, in words for the card that waits for the person's OK. A
  * step that can't be done refuses the whole change, saying which step and why. Read only by the server: a guess at
@@ -21,9 +22,33 @@ import {
   type DesignDoc,
   type DesignLayer,
   type DesignPicture,
+  type PictureFrame,
   type TextEffect,
 } from './doc';
 import { isFontName } from '../../look/fonts';
+import {
+  frameCutOf,
+  frameEmptied,
+  frameFilled,
+  frameShapeOf,
+  frameStarterName,
+  gridBoxOn,
+  isEmptyFrame,
+  isFilledFrame,
+  isFrame,
+  isFrameStarter,
+  newFrame,
+  newPhotoGrid,
+  photoGrid,
+  PHOTO_GRID_KEYS,
+} from './frames';
+import {
+  designGraphic,
+  designGraphicName,
+  findDesignGraphics,
+  graphicColors,
+  graphicInks,
+} from './graphics';
 import { designIcon, designIconName, findDesignIcons } from './icons';
 import { alignOnPage, turnedAboutMiddle, turnedBox, type PageSize } from './layout';
 import { newLookText, wordLook } from './looks';
@@ -38,8 +63,10 @@ import {
   cropInShape,
   cropped,
   cropShapeRatio,
+  graphicSwapped,
   MIN_TEXT_WIDTH,
   newEffect,
+  newGraphic,
   newIcon,
   newImage,
   newPage,
@@ -53,6 +80,7 @@ import {
   withLayer,
   withLayerChanged,
   withLayerMoved,
+  withLayerReplaced,
   withoutGroup,
   withoutLayer,
   withoutPage,
@@ -89,7 +117,9 @@ export interface StepsDone {
 
 /** The picture ids a list of steps names, once each: what to look up before running them. */
 export const pictureIdsIn = (steps: readonly DesignStep[]): string[] => [
-  ...new Set(steps.flatMap((s) => (s.pictureId ? [s.pictureId] : []))),
+  ...new Set(
+    steps.flatMap((s) => [...(s.pictureId ? [s.pictureId] : []), ...(s.pictureIds ?? [])]),
+  ),
 ];
 
 type Patch = Record<string, unknown>;
@@ -155,6 +185,21 @@ function iconOf(said: string, refuse: (why: string) => never): string {
   );
 }
 
+/** A graphic by its key, or by a word for what it shows: the best one that word finds. */
+function graphicOf(said: string, refuse: (why: string) => never): string {
+  const t = said.trim().toLowerCase();
+  const found = designGraphic(t)?.key ?? findDesignGraphics(t)[0]?.key;
+  return (
+    found ??
+    refuse(
+      W.noGraphic(
+        said.trim(),
+        ['seal-burst', 'ribbon', 'wavy-line', 'blob', 'sparkles', 'laurel'].map(designGraphicName),
+      ),
+    )
+  );
+}
+
 /** About how tall a box of words comes out, in the page's units: a bent one as tall as its arc's frame. */
 export function wordsTall(l: Extract<DesignLayer, { kind: 'text' }>): number {
   const bend = bendOf(l.width, l);
@@ -197,13 +242,17 @@ function patchFor(
     refuse(
       l.kind === 'text'
         ? W.notForWords(what)
-        : l.kind === 'shape'
-          ? W.notForShape(what)
-          : l.kind === 'icon'
-            ? W.notForIcon(what)
-            : l.kind === 'qr'
-              ? W.notForQr(what)
-              : W.notForPicture(what),
+        : isEmptyFrame(l)
+          ? W.notForFrame(what)
+          : l.kind === 'shape'
+            ? W.notForShape(what)
+            : l.kind === 'icon'
+              ? W.notForIcon(what)
+              : l.kind === 'qr'
+                ? W.notForQr(what)
+                : l.kind === 'graphic'
+                  ? W.notForGraphic(what)
+                  : W.notForPicture(what),
     );
 
   if (s.text !== undefined) {
@@ -233,10 +282,16 @@ function patchFor(
     const font = (patch.font as string | undefined) ?? l.font;
     patch.weight = nearestWeight(font, s.bold === undefined ? l.weight : s.bold ? 700 : 400);
   }
+  // An empty frame is a place for a picture, in the one pale color that says so.
+  if (
+    isEmptyFrame(l) &&
+    [s.color, s.fill, s.outline, s.outlineWidth].some((said) => said !== undefined)
+  )
+    not('color or outline of its own');
   if (s.color !== undefined) {
     if (l.kind === 'image') not('color');
     const c = colorOf(s.color, ctx.kit, refuse);
-    if (l.kind === 'text' || l.kind === 'icon' || l.kind === 'qr') {
+    if (l.kind === 'text' || l.kind === 'icon' || l.kind === 'qr' || l.kind === 'graphic') {
       patch.color = c.color;
       patch.colorFrom = c.from;
     } else if (l.kind === 'shape' && l.shape === 'line') {
@@ -283,10 +338,10 @@ function patchFor(
   if (s.pictureId !== undefined) {
     if (l.kind !== 'image') not('picture to swap');
     const picture = ctx.pictures.get(s.pictureId) ?? refuse(W.noPicture);
-    // The new picture in the old one's place: as wide, in its own shape.
+    // The new picture in the old one's place: as wide, in its own shape. A frame keeps its own box.
     patch.picture = picture;
     patch.pictureFrom = undefined;
-    if (s.width === undefined && s.height === undefined && l.kind === 'image')
+    if (s.width === undefined && s.height === undefined && l.kind === 'image' && !l.inFrame)
       patch.height = tidy(Math.max(1, (l.width * picture.height) / picture.width));
     parts.push(W.parts.picture);
   }
@@ -294,6 +349,26 @@ function patchFor(
     if (l.kind !== 'icon') not('icon to swap');
     patch.icon = iconOf(s.icon, refuse);
     parts.push(W.parts.icon);
+  }
+  if (s.graphic !== undefined) {
+    if (l.kind !== 'graphic') not('graphic to swap');
+    // The new one in the old one's place: as wide, in its own shape, its other colors its own again.
+    Object.assign(
+      patch,
+      graphicSwapped(l as Extract<DesignLayer, { kind: 'graphic' }>, graphicOf(s.graphic, refuse)),
+    );
+    parts.push(W.parts.graphic);
+  }
+  if (s.color2 !== undefined || s.color3 !== undefined) {
+    if (l.kind !== 'graphic') not('second or third color');
+    const now = (patch.graphic as string | undefined) ?? (l as { graphic: string }).graphic;
+    const has = graphicColors(now);
+    const asked = s.color3 !== undefined ? 3 : 2;
+    if (asked > has) refuse(W.graphicColors(designGraphicName(now), has));
+    // Kept as picked: only a graphic's main color follows the brand kit.
+    if (s.color2 !== undefined) patch.color2 = colorOf(s.color2, ctx.kit, refuse).color;
+    if (s.color3 !== undefined) patch.color3 = colorOf(s.color3, ctx.kit, refuse).color;
+    parts.push(W.parts.colors);
   }
   if (s.link !== undefined) {
     if (l.kind !== 'qr') not('link');
@@ -321,20 +396,32 @@ function patchFor(
     parts.push(W.parts.effect);
   }
   if (s.frame !== undefined) {
-    if (l.kind !== 'image') not('frame');
-    patch.frame = s.frame === 'oval' ? 'oval' : undefined;
+    if (isEmptyFrame(l)) {
+      // An empty frame is the shape itself; only a box has corners to round.
+      patch.shape = frameShapeOf(s.frame);
+      if (s.frame !== 'box' && s.radius === undefined) patch.radius = 0;
+    } else {
+      if (l.kind !== 'image') not('frame');
+      patch.frame = s.frame === 'box' ? undefined : s.frame;
+    }
     parts.push(W.parts.frame);
   }
   if (s.crop !== undefined) {
     if (l.kind !== 'image') not('part to show');
     const image = l as Extract<DesignLayer, { kind: 'image' }>;
-    const picture = (patch.picture as DesignPicture | undefined) ?? image.picture;
-    const ratio = s.crop === 'whole' ? null : cropShapeRatio(s.crop, picture);
-    // From the picture as it is after a swap: whole, in its own shape.
-    const from = patch.picture
-      ? { ...image, crop: undefined, height: (patch.height as number) ?? image.height }
-      : image;
-    Object.assign(patch, cropped(from, ratio === null ? null : cropInShape(picture, ratio)));
+    if (image.inFrame) {
+      // A frame shows as much of its picture as fits: only "all of it, from its middle" is left to say.
+      if (s.crop !== 'whole') refuse(W.frameCrop);
+      patch.crop = undefined;
+    } else {
+      const picture = (patch.picture as DesignPicture | undefined) ?? image.picture;
+      const ratio = s.crop === 'whole' ? null : cropShapeRatio(s.crop, picture);
+      // From the picture as it is after a swap: whole, in its own shape.
+      const from = patch.picture
+        ? { ...image, crop: undefined, height: (patch.height as number) ?? image.height }
+        : image;
+      Object.assign(patch, cropped(from, ratio === null ? null : cropInShape(picture, ratio)));
+    }
     parts.push(W.parts.crop);
   } else if (patch.picture && l.kind === 'image' && l.crop) {
     // A new picture shows whole: the old one's crop was of the old one.
@@ -345,6 +432,16 @@ function patchFor(
       if (s.height !== undefined && s.width === undefined)
         not('height to set: it’s as tall as its words need');
       patch.width = tidy(s.width!);
+    } else if (l.kind === 'image' && l.inFrame) {
+      // A frame is any shape it's made, unless it's told to keep the one it has; then the width decides.
+      if (s.lockRatio ?? !!l.lockRatio) {
+        const width = s.width ?? (s.height! * l.width) / l.height;
+        patch.width = tidy(Math.max(1, width));
+        patch.height = tidy(Math.max(1, (width * l.height) / l.width));
+      } else {
+        if (s.width !== undefined) patch.width = tidy(s.width);
+        if (s.height !== undefined) patch.height = tidy(s.height);
+      }
     } else if (l.kind === 'image') {
       // A picture keeps the shape of the part that shows: the side given decides, the width when both are.
       const picture = (patch.picture as DesignPicture | undefined) ?? l.picture;
@@ -362,6 +459,19 @@ function patchFor(
       const side = tidy(s.width ?? s.height!);
       patch.width = side;
       patch.height = side;
+    } else if (l.kind === 'graphic') {
+      // One that keeps its shape has its other side worked out, from the graphic it is by now; the width decides.
+      const keeps = s.lockRatio ?? (patch.graphic ? !!patch.lockRatio : !!l.lockRatio);
+      const wide = (patch.width as number | undefined) ?? l.width;
+      const tall = (patch.height as number | undefined) ?? l.height;
+      if (keeps) {
+        const width = s.width ?? (s.height! * wide) / tall;
+        patch.width = tidy(Math.max(1, width));
+        patch.height = tidy(Math.max(1, (width * tall) / wide));
+      } else {
+        if (s.width !== undefined) patch.width = tidy(s.width);
+        if (s.height !== undefined) patch.height = tidy(s.height);
+      }
     } else {
       if (s.width !== undefined) patch.width = tidy(s.width);
       if (s.height !== undefined) {
@@ -428,8 +538,10 @@ function patchFor(
     parts.push(W.parts.held);
   }
   if (s.lockRatio !== undefined) {
-    if (l.kind !== 'shape' || l.shape === 'line')
-      not('shape to keep or let go: a box or a circle has, and a picture always keeps its own');
+    if (l.kind !== 'graphic' && !isFilledFrame(l) && (l.kind !== 'shape' || l.shape === 'line'))
+      not(
+        'shape to keep or let go: a box, a circle, a graphic or a frame has, and a picture always keeps its own',
+      );
     patch.lockRatio = s.lockRatio || undefined;
     parts.push(W.parts.ratio);
   }
@@ -521,6 +633,13 @@ export function applySteps(
     };
     const put = (layer: DesignLayer, index: number, no: number, line: string): void =>
       putAs(layer, index, no, line, {});
+    /** The picture a step names for a frame: one of Your pictures by its id, or a free photo as the search answered it. */
+    const pictureSaid = (): DesignPicture | null => {
+      if (s.pictureId) return ctx.pictures.get(s.pictureId) ?? refuse(W.noPicture);
+      if (!s.photo) return null;
+      const { alt: _alt, ...kept } = s.photo;
+      return { from: 'stock', ...kept };
+    };
 
     switch (s.do) {
       case 'add_words': {
@@ -579,6 +698,24 @@ export function applySteps(
         });
         break;
       }
+      case 'add_graphic': {
+        if (!s.graphic) refuse(W.graphicNeeded);
+        const key = graphicOf(s.graphic!, refuse);
+        const { index, no } = pageAtStep();
+        const c = colorOf(s.color ?? 'brand', ctx.kit, refuse);
+        const layer = newGraphic(
+          on(index).page,
+          key,
+          c.color,
+          doc.pages[index]!.layers.length,
+          !!c.from,
+        );
+        putAs(layer, index, no, W.addGraphic(designGraphicName(key)), {
+          graphic: undefined,
+          color: undefined,
+        });
+        break;
+      }
       case 'add_qr': {
         const link = qrLinkOf(s.link ?? '') || refuse(W.linkNeeded);
         const { index, no } = pageAtStep();
@@ -591,6 +728,70 @@ export function applySteps(
         const { index, no } = pageAtStep();
         const { alt: _alt, ...kept } = photo;
         put(newImage(on(index).page, { from: 'stock', ...kept }), index, no, W.addPhoto(photo.by));
+        break;
+      }
+      case 'add_frame': {
+        const shape = s.shape ?? 'rect';
+        if (!isFrameStarter(shape)) return refuse(W.frameNotLine);
+        const { index, no } = pageAtStep();
+        const picture = pictureSaid();
+        const empty = newFrame(on(index).page, shape, doc.pages[index]!.layers.length);
+        putAs(
+          picture ? frameFilled(empty, picture) : empty,
+          index,
+          no,
+          W.addFrame(frameStarterName(shape), !!picture),
+          { shape: undefined },
+        );
+        break;
+      }
+      case 'add_grid': {
+        const grid = (s.grid ? photoGrid(s.grid) : null) ?? refuse(W.gridNeeded(PHOTO_GRID_KEYS));
+        const { index, no } = pageAtStep();
+        const page = on(index).page;
+        // Where it goes: the page, a little in from its edges, unless the step says. A corner said alone leaves the
+        // grid running to the far edges.
+        const fit = gridBoxOn(page);
+        const x = s.x ?? fit.x;
+        const y = s.y ?? fit.y;
+        const cells = newPhotoGrid(page, grid.key, {
+          x,
+          y,
+          width: s.width ?? Math.max(8, page.width - fit.x - x),
+          height: s.height ?? Math.max(8, page.height - fit.y - y),
+        });
+        if (doc.pages[index]!.layers.length + cells.length > DESIGN_LIMITS.layers)
+          refuse(W.pageFull(DESIGN_LIMITS.layers));
+        // Its pictures, in reading order: Your pictures first, then free photos. Frames left over wait for theirs.
+        const pictures: DesignPicture[] = [
+          ...(s.pictureIds ?? []).map((id) => ctx.pictures.get(id) ?? refuse(W.noPicture)),
+          ...(s.photos ?? []).map(({ alt: _alt, ...kept }) => ({
+            from: 'stock' as const,
+            ...kept,
+          })),
+        ];
+        if (pictures.length > cells.length)
+          refuse(W.gridTooMany(grid.name, cells.length, pictures.length));
+        // What a step says about a grid is said of every frame in it: the rest of a step is for one thing.
+        const each: DesignStep = {
+          do: 'change',
+          radius: s.radius,
+          opacity: s.opacity,
+          locked: s.locked,
+        };
+        const made = cells.map((cell, at) => {
+          const layer = pictures[at] ? frameFilled(cell, pictures[at]) : cell;
+          doc = withLayer(doc, layer, doc.pages[index]!.id);
+          const { patch } = patchFor(layer, each, on(index), refuse);
+          if (Object.keys(patch).length) doc = withLayerChanged(doc, layer.id, patch);
+          added.push({ step: n, thingId: layer.id, page: no });
+          return layer.id;
+        });
+        // Behind the rest, as one: its frames stay in the order they were made.
+        if (s.order === 'back') for (const id of made) doc = withLayerMoved(doc, id, 'back');
+        if (s.order === 'toBack')
+          for (const id of [...made].reverse()) doc = withLayerMoved(doc, id, 'toBack');
+        said.push(`${W.addGrid(grid.name, pictures.length)}${W.onPage(no, many())}`);
         break;
       }
       case 'group': {
@@ -639,9 +840,26 @@ export function applySteps(
         break;
       }
       case 'change': {
-        const l = thing();
-        const no = pageIndexOf(doc, l.id) + 1;
-        const { patch, parts } = patchFor(l, s, on(no - 1), refuse);
+        const was = thing();
+        const no = pageIndexOf(doc, was.id) + 1;
+        // A frame filled or emptied is another kind of thing in the same place: done first, and the rest of the
+        // step is said of what it is by then.
+        let l = was;
+        let ask = s;
+        const first: string[] = [];
+        const picture = isFrame(was) ? pictureSaid() : null;
+        if (picture && isFrame(was)) {
+          l = frameFilled(was, picture);
+          ask = { ...s, pictureId: undefined };
+          first.push(W.parts.picture);
+        } else if (s.takeOut) {
+          if (!isFilledFrame(was)) return refuse(isEmptyFrame(was) ? W.frameEmpty : W.notAFrame);
+          l = frameEmptied(was);
+          first.push(W.parts.takeOut);
+        }
+        if (l !== was) doc = withLayerReplaced(doc, was.id, l);
+        const { patch, parts: rest } = patchFor(l, ask, on(no - 1), refuse);
+        const parts = [...first, ...rest];
         if (!parts.length && !s.order) refuse(W.nothingToChange);
         if (Object.keys(patch).length) doc = withLayerChanged(doc, l.id, patch);
         if (s.lineUp)
@@ -654,16 +872,24 @@ export function applySteps(
           doc = withLayerMoved(doc, l.id, s.order);
           parts.push(W.parts.order);
         }
-        said.push(`${W.change(layerName(l), parts)}${W.onPage(no, many())}`);
+        said.push(`${W.change(layerName(was), parts)}${W.onPage(no, many())}`);
         break;
       }
       case 'copy': {
         const l = thing();
         const index = pageIndexOf(doc, l.id);
         roomOn(index);
-        const copy = copyOfLayer(l, on(index).page);
+        let copy = copyOfLayer(l, on(index).page);
+        // A copy of a frame with a picture said: the copy holds that one.
+        const picture = isFrame(copy) ? pictureSaid() : null;
+        if (picture && isFrame(copy)) copy = frameFilled(copy, picture);
         doc = withLayer(doc, copy, doc.pages[index]!.id);
-        const { patch } = patchFor(copy, { ...s, thingId: undefined }, on(index), refuse);
+        const { patch } = patchFor(
+          copy,
+          { ...s, thingId: undefined, ...(picture ? { pictureId: undefined } : {}) },
+          on(index),
+          refuse,
+        );
         if (Object.keys(patch).length) doc = withLayerChanged(doc, copy.id, patch);
         said.push(`${W.copy(layerName(l))}${W.onPage(index + 1, many())}`);
         added.push({ step: n, thingId: copy.id, page: index + 1 });
@@ -745,7 +971,9 @@ export interface OutlineThing {
     | 'logo'
     | 'photo'
     | 'icon'
+    | 'graphic'
     | 'qr'
+    | 'frame'
     | 'box'
     | 'circle'
     | 'line'
@@ -773,12 +1001,24 @@ export interface OutlineThing {
   readonly effect?: string;
   /** Which icon, by what it shows. */
   readonly icon?: string;
+  /** Which graphic, by its key: seal-burst, ribbon, wavy-line and the rest. */
+  readonly graphic?: string;
+  /** A graphic's second and third colors, when it has them. */
+  readonly color2?: string;
+  readonly color3?: string;
   /** The link a QR code opens. */
   readonly link?: string;
   /** Who took a free photo. */
   readonly by?: string;
-  /** Set on a picture cut to an oval. */
-  readonly frame?: 'oval';
+  /**
+   * The shape a picture is cut to, when it isn't its plain box: oval, or a drawn shape's key. A frame, empty or
+   * filled, always says its own: box, oval or a key.
+   */
+  readonly frame?: PictureFrame;
+  /** Set on a picture that sits in a frame: the frame keeps its box, and as much of the picture as fits shows. */
+  readonly inFrame?: true;
+  /** Set on a frame with no picture in it yet (`is: 'frame'`). */
+  readonly empty?: true;
   /** Set on a picture that shows only part of itself. */
   readonly cropped?: true;
   /** Things with the same one are grouped: the editor picks and moves them as one. */
@@ -812,7 +1052,9 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
         ...(l.lockX ? (['x'] as const) : []),
         ...(l.lockY ? (['y'] as const) : []),
         ...(l.lockTurn ? (['turn'] as const) : []),
-        ...(l.kind === 'shape' && l.lockRatio ? (['ratio'] as const) : []),
+        ...((l.kind === 'shape' || l.kind === 'graphic' || isFilledFrame(l)) && l.lockRatio
+          ? (['ratio'] as const)
+          : []),
       ];
       const rest = {
         ...(l.rotation ? { turned: whole(l.rotation) } : {}),
@@ -848,7 +1090,11 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
           is: l.picture.from === 'logo' ? 'logo' : l.picture.from === 'stock' ? 'photo' : 'picture',
           height: whole(l.height),
           ...(l.picture.from === 'stock' ? { by: l.picture.by } : {}),
-          ...(l.frame === 'oval' ? { frame: 'oval' as const } : {}),
+          ...(l.inFrame
+            ? { inFrame: true as const, frame: frameCutOf(l) }
+            : l.frame && l.frame !== 'box'
+              ? { frame: l.frame }
+              : {}),
           ...(l.crop ? { cropped: true as const } : {}),
           ...(l.pictureFrom ? { followsBrand: true as const } : {}),
           ...rest,
@@ -863,6 +1109,21 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
           ...(l.colorFrom ? { followsBrand: true as const } : {}),
           ...rest,
         };
+      if (l.kind === 'graphic') {
+        const inks = graphicInks(l.graphic, l.color, l.color2, l.color3);
+        const has = graphicColors(l.graphic);
+        return {
+          ...at,
+          is: 'graphic',
+          graphic: l.graphic,
+          height: whole(l.height),
+          color: l.color,
+          ...(has > 1 ? { color2: inks[1] } : {}),
+          ...(has > 2 ? { color3: inks[2] } : {}),
+          ...(l.colorFrom ? { followsBrand: true as const } : {}),
+          ...rest,
+        };
+      }
       if (l.kind === 'qr')
         return {
           ...at,
@@ -871,6 +1132,15 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
           height: whole(l.height),
           color: l.color,
           ...(l.colorFrom ? { followsBrand: true as const } : {}),
+          ...rest,
+        };
+      if (isEmptyFrame(l))
+        return {
+          ...at,
+          is: 'frame',
+          frame: frameCutOf(l),
+          empty: true,
+          height: whole(l.height),
           ...rest,
         };
       return {

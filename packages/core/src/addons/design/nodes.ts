@@ -8,8 +8,8 @@
  * (apps/web/src/addons/design/editor/stage.ts) and in the worker (apps/worker/src/addons/design/draw.ts), each on
  * its own kind of canvas. So core stays free of it, and the API never loads it. Browser-safe and pure.
  *
- * An icon, a QR code, a picture in an oval, highlighted words and the drawn shapes (a triangle, a star, an arrow:
- * ./shapes.ts) are drawn by hand here, with the engine's pen (`Pen`): each is one of the engine's five shapes given
+ * An icon, a QR code, a graphic, a picture cut to a shape or in a frame (./frames.ts), highlighted words and the
+ * drawn shapes (a triangle, a star, an arrow: ./shapes.ts) are drawn by hand here, with the engine's pen (`Pen`): each is one of the engine's five shapes given
  * its own drawing, so the worker still loads only those five. Words drawn more than once (a solid shadow, depth,
  * a trail, a color split, a shifted fill) are the engine's own drawing of them, asked for once for each copy
  * (`drawWords`). Curved and wavy words (./curve.ts) are the engine's own drawing too: it draws them a letter at a
@@ -29,6 +29,8 @@ import {
   type Bend,
   type BentWords,
 } from './curve';
+import { FRAME_FILL, FRAME_MARK, frameShows } from './frames';
+import { designGraphic, graphicInks, graphicPartColor } from './graphics';
 import { ICON_GRID, ICON_LINE, iconStrokes } from './icons';
 import { turnedBox, type Box, type PageSize } from './layout';
 import { drawnShape } from './shapes';
@@ -92,6 +94,11 @@ export interface PictureSource {
    * codes: one is then drawn as an empty box.
    */
   qr?(link: string): QrSquares | null;
+  /**
+   * Whether an empty frame (./frames.ts) carries its mark, a small picture in its middle that says a picture goes
+   * there. The page being worked on does; a file, a small picture and anything the worker draws never do.
+   */
+  readonly marks?: boolean;
 }
 
 /** A QR code as its squares: `size` to a side, row by row, each dark or not. */
@@ -171,6 +178,40 @@ const drawIcon: Draw = (pen, shape) => {
 };
 
 /**
+ * A graphic (./graphics.ts): each of its parts stretched to the box, bottom to top, filled or drawn as a round-ended
+ * line in the color it's given. A line is as thick as its share of the box's shorter side, so a ribbon made longer
+ * keeps its lines even.
+ */
+const drawGraphic: Draw = (pen, shape) => {
+  const graphic = designGraphic(String(shape.getAttr('graphic') ?? ''));
+  if (!graphic) return;
+  const kx = shape.width();
+  const ky = shape.height();
+  const inks = (shape.getAttr('inks') as readonly string[] | undefined) ?? [];
+  for (const part of graphic.parts) {
+    pen.beginPath();
+    for (const s of part.outline) {
+      if (s[0] === 'M') pen.moveTo(s[1] * kx, s[2] * ky);
+      else if (s[0] === 'L') pen.lineTo(s[1] * kx, s[2] * ky);
+      else if (s[0] === 'C')
+        pen.bezierCurveTo(s[1] * kx, s[2] * ky, s[3] * kx, s[4] * ky, s[5] * kx, s[6] * ky);
+      else pen.closePath();
+    }
+    const color = graphicPartColor(part, inks);
+    if (part.line) {
+      pen.setAttr('lineWidth', part.line * Math.min(kx, ky));
+      pen.setAttr('lineCap', 'round');
+      pen.setAttr('lineJoin', 'round');
+      pen.setAttr('strokeStyle', color);
+      pen.stroke();
+    } else {
+      pen.setAttr('fillStyle', color);
+      pen.fill();
+    }
+  }
+};
+
+/**
  * A drawn shape: its outline stretched to the box, then filled and outlined like a box. Finished the engine's way,
  * so it's picked by its own shape: a click between a star's points goes through to what's behind.
  */
@@ -233,21 +274,144 @@ const drawQr: Draw = (pen, shape) => {
   pen.fill();
 };
 
-/** A picture in an oval: the part of it that shows, cut to a circle or oval as big as its box. */
-const drawOval: Draw = (pen, shape) => {
+/** How big a picture is, in its own pixels as it came. */
+function sizeOfImage(image: unknown): PageSize {
+  const size = image as {
+    naturalWidth?: number;
+    naturalHeight?: number;
+    width?: number;
+    height?: number;
+  };
+  return {
+    width: Number(size.naturalWidth || size.width || 0),
+    height: Number(size.naturalHeight || size.height || 0),
+  };
+}
+
+/**
+ * The outline a picture is cut to, or an empty frame is, as a path on a box: a circle or oval as big as the box, a
+ * drawn shape stretched to it, or the box itself with its corners rounded.
+ */
+function cutPath(pen: Pen, cut: unknown, width: number, height: number, corners: number): void {
+  const outline = typeof cut === 'string' && cut !== 'oval' ? drawnShape(cut)?.outline : undefined;
+  pen.beginPath();
+  if (cut === 'oval') {
+    pen.ellipse(width / 2, height / 2, width / 2, height / 2, 0, 0, Math.PI * 2, false);
+  } else if (outline) {
+    for (const s of outline) {
+      if (s[0] === 'M') pen.moveTo(s[1] * width, s[2] * height);
+      else if (s[0] === 'L') pen.lineTo(s[1] * width, s[2] * height);
+      else if (s[0] === 'C')
+        pen.bezierCurveTo(
+          s[1] * width,
+          s[2] * height,
+          s[3] * width,
+          s[4] * height,
+          s[5] * width,
+          s[6] * height,
+        );
+      else pen.closePath();
+    }
+  } else {
+    const r = Math.max(0, Math.min(corners, width / 2, height / 2));
+    if (r > 0) {
+      const quarter = Math.PI / 2;
+      pen.moveTo(r, 0);
+      pen.lineTo(width - r, 0);
+      pen.arc(width - r, r, r, -quarter, 0);
+      pen.lineTo(width, height - r);
+      pen.arc(width - r, height - r, r, 0, quarter);
+      pen.lineTo(r, height);
+      pen.arc(r, height - r, r, quarter, 2 * quarter);
+      pen.lineTo(0, r);
+      pen.arc(r, r, r, 2 * quarter, 3 * quarter);
+    } else pen.rect(0, 0, width, height);
+  }
+  pen.closePath();
+}
+
+/**
+ * A picture cut to a shape, or in a frame: the part of it that shows, drawn inside the outline. In a frame that part
+ * is as much of the picture as fits the frame's own shape (`frameShows`), so it's never stretched; out of one, it's
+ * the part the picture is cropped to, stretched to the box that part gave it. A frame whose picture isn't here yet is
+ * the pale place it will fill.
+ */
+const drawCut: Draw = (pen, shape) => {
   const image = shape.getAttr('image');
-  if (!image) return;
+  const inFrame = !!shape.getAttr('inFrame');
+  if (!image && !inFrame) return;
   const width = shape.width();
   const height = shape.height();
-  pen.beginPath();
-  pen.ellipse(width / 2, height / 2, width / 2, height / 2, 0, 0, Math.PI * 2, false);
-  pen.closePath();
+  cutPath(pen, shape.getAttr('cut'), width, height, num(shape, 'corners'));
+  if (!image) {
+    pen.setAttr('fillStyle', FRAME_FILL);
+    pen.fill();
+    return;
+  }
   pen.clip();
+  if (inFrame) {
+    const size = sizeOfImage(image);
+    if (!(size.width > 0 && size.height > 0 && width > 0 && height > 0)) return;
+    const shows = frameShows(
+      size,
+      width / height,
+      shape.getAttr('shows') as PictureCrop | undefined,
+    );
+    pen.drawImage(
+      image,
+      shows.x * size.width,
+      shows.y * size.height,
+      shows.width * size.width,
+      shows.height * size.height,
+      0,
+      0,
+      width,
+      height,
+    );
+    return;
+  }
   const cw = num(shape, 'cropWidth');
   const ch = num(shape, 'cropHeight');
   if (cw > 0 && ch > 0)
     pen.drawImage(image, num(shape, 'cropX'), num(shape, 'cropY'), cw, ch, 0, 0, width, height);
   else pen.drawImage(image, 0, 0, width, height);
+};
+
+/**
+ * An empty frame: its shape in its pale fill. On the page being worked on it carries a small picture in its middle
+ * (`marks`), so it reads as a place for a picture; a file shows the shape alone.
+ */
+const drawEmptyFrame: Draw = (pen, shape) => {
+  const width = shape.width();
+  const height = shape.height();
+  cutPath(pen, shape.getAttr('cut'), width, height, num(shape, 'corners'));
+  pen.setAttr('fillStyle', String(shape.getAttr('frameFill') ?? FRAME_FILL));
+  pen.fill();
+  if (!shape.getAttr('marks')) return;
+  // A small picture: a box, a sun in its corner, and hills along its foot.
+  const side = Math.min(width, height) * 0.3;
+  const tall = side * 0.78;
+  const left = (width - side) / 2;
+  const top = (height - tall) / 2;
+  pen.setAttr('strokeStyle', FRAME_MARK);
+  pen.setAttr('lineWidth', side * 0.07);
+  pen.setAttr('lineCap', 'round');
+  pen.setAttr('lineJoin', 'round');
+  pen.beginPath();
+  pen.rect(left, top, side, tall);
+  pen.closePath();
+  pen.stroke();
+  pen.beginPath();
+  pen.arc(left + side * 0.3, top + tall * 0.32, side * 0.09, 0, Math.PI * 2);
+  pen.closePath();
+  pen.stroke();
+  pen.beginPath();
+  pen.moveTo(left, top + tall * 0.8);
+  pen.lineTo(left + side * 0.34, top + tall * 0.52);
+  pen.lineTo(left + side * 0.56, top + tall * 0.74);
+  pen.lineTo(left + side * 0.72, top + tall * 0.6);
+  pen.lineTo(left + side, top + tall * 0.84);
+  pen.stroke();
 };
 
 /** A line of words as the engine laid it out. */
@@ -599,9 +763,7 @@ const drawPlain: Draw = (pen, shape) => {
 function cropAttrs(crop: PictureCrop | null | undefined, image: unknown): Record<string, unknown> {
   const none = { cropX: undefined, cropY: undefined, cropWidth: undefined, cropHeight: undefined };
   if (!crop || !image) return none;
-  const size = image as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number };
-  const width = Number(size.naturalWidth || size.width || 0);
-  const height = Number(size.naturalHeight || size.height || 0);
+  const { width, height } = sizeOfImage(image);
   if (!(width > 0 && height > 0)) return none;
   return {
     cropX: crop.x * width,
@@ -785,14 +947,17 @@ export const classOf = (l: DesignLayer): NodeClass =>
     ? 'Text'
     : l.kind === 'image'
       ? 'Image'
-      : l.kind === 'icon' || l.kind === 'qr'
+      : l.kind === 'icon' || l.kind === 'qr' || l.kind === 'graphic'
         ? 'Rect'
-        : l.shape === 'ellipse'
-          ? 'Ellipse'
-          : l.shape === 'line'
-            ? 'Line'
-            : // A box, and every drawn shape: a box given its own outline.
-              'Rect';
+        : l.shape === 'line'
+          ? 'Line'
+          : // An empty frame of any shape: a box given that shape's drawing.
+            l.forPicture
+            ? 'Rect'
+            : l.shape === 'ellipse'
+              ? 'Ellipse'
+              : // A box, and every drawn shape: a box given its own outline.
+                'Rect';
 
 /** A thing's shape, bare: `dressNode` puts its settings on. */
 export function makeNode(kit: NodeKit, l: DesignLayer): DrawnNode {
@@ -801,6 +966,9 @@ export function makeNode(kit: NodeKit, l: DesignLayer): DrawnNode {
   if (l.kind === 'image') return new kit.Image({ ...base, image: undefined });
   if (l.kind === 'icon') return new kit.Rect({ ...base, sceneFunc: drawIcon, hitFunc: hitBox });
   if (l.kind === 'qr') return new kit.Rect({ ...base, sceneFunc: drawQr, hitFunc: hitBox });
+  if (l.kind === 'graphic')
+    return new kit.Rect({ ...base, sceneFunc: drawGraphic, hitFunc: hitBox });
+  if (l.forPicture && l.shape !== 'line') return new kit.Rect(base);
   if (l.shape === 'ellipse') return new kit.Ellipse({ ...base, radiusX: 1, radiusY: 1 });
   if (l.shape === 'line') return new kit.Line({ ...base, lineCap: 'round' });
   return new kit.Rect(base);
@@ -853,12 +1021,18 @@ export function dressNode(
     return;
   }
   if (l.kind === 'image') {
-    const oval = l.frame === 'oval';
+    // Cut to a circle or a drawn shape, or in a frame: this file draws it. Its own box, out of a frame, is the
+    // engine's own picture, corners and all.
+    const cut = l.frame && l.frame !== 'box' ? l.frame : undefined;
+    const corners = cut ? 0 : Math.min(l.radius, l.width / 2, l.height / 2);
     node.setAttrs({
       width: l.width,
       height: l.height,
-      cornerRadius: oval ? 0 : Math.min(l.radius, l.width / 2, l.height / 2),
-      sceneFunc: oval ? drawOval : undefined,
+      cornerRadius: corners,
+      cut,
+      corners,
+      inFrame: l.inFrame ? true : undefined,
+      sceneFunc: cut || l.inFrame ? drawCut : undefined,
     });
     const src = pictures.srcOf(l.picture);
     if (node.getAttr('src') !== src) {
@@ -891,6 +1065,41 @@ export function dressNode(
     node.setAttrs({ width: l.width, height: l.height, ink: l.color, paper: l.background });
     return;
   }
+  if (l.kind === 'graphic') {
+    node.setAttrs({
+      width: l.width,
+      height: l.height,
+      graphic: l.graphic,
+      inks: graphicInks(l.graphic, l.color, l.color2, l.color3),
+      // A fill and an edge too thin to see, neither of them drawn: with both, the engine draws a see-through
+      // graphic off to one side and fades the result, so one part never shows through another.
+      fill: l.color,
+      stroke: l.color,
+      strokeWidth: HAIR,
+    });
+    return;
+  }
+  if (l.forPicture && l.shape !== 'line') {
+    // An empty frame: a box given its shape's drawing, in its pale fill. Every setting a plain box could have left
+    // is named, so nothing of one shows through.
+    node.setAttrs({
+      width: l.width,
+      height: l.height,
+      fill: undefined,
+      stroke: undefined,
+      strokeWidth: 0,
+      cornerRadius: 0,
+      drawn: undefined,
+      lineJoin: undefined,
+      frameFill: l.fill ?? FRAME_FILL,
+      cut: l.shape === 'rect' ? undefined : l.shape === 'ellipse' ? 'oval' : l.shape,
+      corners: l.shape === 'rect' ? Math.min(l.radius, l.width / 2, l.height / 2) : 0,
+      marks: pictures.marks === true,
+      sceneFunc: drawEmptyFrame,
+      hitFunc: hitBox,
+    });
+    return;
+  }
   const stroke = l.stroke && l.strokeWidth > 0 ? l.stroke : undefined;
   if (l.shape === 'line') {
     node.setAttrs({
@@ -918,6 +1127,7 @@ export function dressNode(
       cornerRadius: drawn ? 0 : Math.min(l.radius, l.width / 2, l.height / 2),
       drawn,
       sceneFunc: drawn ? drawShape : undefined,
+      hitFunc: undefined,
       lineJoin: drawn ? 'round' : undefined,
     });
     return;

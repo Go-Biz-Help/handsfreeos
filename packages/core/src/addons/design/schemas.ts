@@ -19,6 +19,8 @@ import {
   TEXT_ALIGNS,
   TEXT_EFFECTS,
 } from './doc';
+import { PHOTO_GRID_KEYS, PHOTO_GRIDS } from './frames';
+import { DESIGN_GRAPHIC_GROUP_NAMES, DESIGN_GRAPHIC_GROUPS, DESIGN_GRAPHICS } from './graphics';
 import { PAGE_ALIGNS } from './layout';
 import { StockPhotoFound } from './photos';
 import { DESIGN_GROUPS, DESIGN_SIZE_KEYS, DESIGN_UNITS } from './sizes';
@@ -97,6 +99,10 @@ export const DesignGetOutput = DesignRow.extend({
    * `curve`, `wave` and `waves`.
    */
   curvedWords: z.literal(true),
+  /** The same for graphics (docs/designstudio.md, "Graphics"): this API keeps a graphic on a page. */
+  graphics: z.literal(true),
+  /** Frames and photo grids: a shape that holds a picture (./frames.ts). A page from before them doesn't offer them. */
+  frames: z.literal(true),
 });
 export type DesignGetOutput = z.infer<typeof DesignGetOutput>;
 
@@ -532,8 +538,11 @@ export const DESIGN_STEP_KINDS = [
   'add_picture',
   'add_logo',
   'add_icon',
+  'add_graphic',
   'add_qr',
   'add_photo',
+  'add_frame',
+  'add_grid',
   'change',
   'copy',
   'remove',
@@ -549,6 +558,23 @@ export type DesignStepKind = (typeof DESIGN_STEP_KINDS)[number];
 
 const ColorSaid = z.string().trim().max(30);
 
+/** Every graphic by its key, kind by kind, as the Assistant is told them. */
+const GRAPHIC_SAID = `For add_graphic, or to swap a graphic: its key, or a word for what it shows. ${DESIGN_GRAPHIC_GROUPS.map(
+  (g) =>
+    `${DESIGN_GRAPHIC_GROUP_NAMES[g]}: ${DESIGN_GRAPHICS.filter((x) => x.group === g)
+      .map((x) => x.key)
+      .join(', ')}.`,
+).join(
+  ' ',
+)} A graphic sits behind or beside words: put a seal or a ribbon down first, then the words on top of it.`;
+
+/** Every photo grid by its key, as the Assistant is told them. */
+const GRID_SAID = `For add_grid: which layout. ${PHOTO_GRIDS.map(
+  (g) => `${g.key} (${g.name.toLowerCase()}, ${g.cells.length} frames)`,
+).join(
+  ', ',
+)}. It fills the page a little in from its edges; x, y, width and height say another place for the whole grid. radius rounds every frame’s corners. Its frames are one group.`;
+
 /**
  * One step of a change to a drawing (./steps.ts). Flat, so the Assistant can fill it in: `do` says which, and each
  * kind of step reads only the parts that belong to it. Places and sizes are in the page's own units, from its top
@@ -558,7 +584,7 @@ export const DesignStep = z.object({
   do: z
     .enum(DESIGN_STEP_KINDS)
     .describe(
-      'add_words, add_shape, add_picture, add_logo, add_icon, add_qr (a QR code for a link), add_photo (a free photo from design_search_photos): put a new thing on a page. change, copy, remove: one thing, by its thingId. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.',
+      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.',
     ),
   thingId: z
     .string()
@@ -628,13 +654,19 @@ export const DesignStep = z.object({
       'How many waves cross a wavy box of words: 1 to 8, two when it’s left out. More waves are lower ones. Said with `wave`, or for words that are wavy already.',
     ),
   color: ColorSaid.optional().describe(
-    'The color of words, of a shape, of a line, of an icon, or of a QR code’s squares: "brand", "white", "black", or hex like #1c7ed6.',
+    'The color of words, of a shape, of a line, of an icon, of a QR code’s squares, or a graphic’s main color: "brand", "white", "black", or hex like #1c7ed6.',
+  ),
+  color2: ColorSaid.optional().describe(
+    'A graphic’s second color, for one drawn in two or three: the ring on a seal, the small sparkles, every second flag. Left out, the one the graphic starts in.',
+  ),
+  color3: ColorSaid.optional().describe(
+    'A graphic’s third color, for one drawn in three (bunting, confetti).',
   ),
   shape: z
     .enum(SHAPE_STARTERS)
     .optional()
     .describe(
-      'For add_shape. Left out: rect. A drawn shape (star, arrow, heart…) is filled and outlined like a box.',
+      'For add_shape and add_frame. Left out: rect. A drawn shape (star, arrow, heart…) is filled and outlined like a box. A frame is any of them but line.',
     ),
   fill: ColorSaid.optional().describe(
     'A shape’s fill: a color, or "none" for an outline only. For a QR code, the color behind its squares, or "none".',
@@ -650,7 +682,14 @@ export const DesignStep = z.object({
   pictureId: uuid
     .optional()
     .describe(
-      'One of Your pictures, by its id from read_picture_list: for add_picture, or to swap a picture.',
+      'One of Your pictures, by its id from read_picture_list: for add_picture, to swap a picture, or to put in a frame (add_frame, or change on a frame, empty or filled).',
+    ),
+  pictureIds: z
+    .array(uuid)
+    .max(9)
+    .optional()
+    .describe(
+      'For add_grid: Your pictures to fill its frames with, in reading order. Frames left over stay empty.',
     ),
   logo: z
     .int()
@@ -668,6 +707,7 @@ export const DesignStep = z.object({
     .describe(
       'For add_icon, or to swap an icon: what it shows, in a word or two, like phone, check, star, house, wrench, calendar or heart.',
     ),
+  graphic: z.string().trim().max(40).optional().describe(GRAPHIC_SAID),
   link: z
     .string()
     .trim()
@@ -678,7 +718,23 @@ export const DesignStep = z.object({
     ),
   photo: StockPhotoFound.partial({ alt: true })
     .optional()
-    .describe('For add_photo: one photo from design_search_photos, exactly as it answered it.'),
+    .describe(
+      'For add_photo, or to put a free photo in a frame (add_frame, or change on a frame): one photo from design_search_photos, exactly as it answered it.',
+    ),
+  photos: z
+    .array(StockPhotoFound.partial({ alt: true }))
+    .max(9)
+    .optional()
+    .describe(
+      'For add_grid: free photos from design_search_photos to fill its frames with, after any pictureIds.',
+    ),
+  grid: z.enum(PHOTO_GRID_KEYS).optional().describe(GRID_SAID),
+  takeOut: z
+    .boolean()
+    .optional()
+    .describe(
+      'For change on a frame with a picture in it: true takes the picture out and leaves the empty frame where it is.',
+    ),
   effect: z
     .enum(['none', ...TEXT_EFFECTS])
     .optional()
@@ -697,12 +753,14 @@ export const DesignStep = z.object({
   frame: z
     .enum(PICTURE_FRAMES)
     .optional()
-    .describe('A picture cut to an oval as big as its box (a circle when it’s square), or box.'),
+    .describe(
+      'The shape a picture is cut to: oval (a circle when it’s square), a drawn shape’s key (star, heart, hexagon…), or box for none. On an empty frame, the shape the frame is.',
+    ),
   crop: z
     .enum(['whole', 'square', 'tall', 'wide', 'story'])
     .optional()
     .describe(
-      'The part of a picture that shows, around its middle: square, tall (4:5), wide (16:9), story (9:16), or whole for all of it.',
+      'The part of a picture that shows, around its middle: square, tall (4:5), wide (16:9), story (9:16), or whole for all of it. A picture in a frame takes only whole: its frame’s own width and height decide its shape.',
     ),
   thingIds: z
     .array(z.string().trim().max(40))
@@ -740,7 +798,7 @@ export const DesignStep = z.object({
     .boolean()
     .optional()
     .describe(
-      'For a box or a circle: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do.',
+      'For a box, a circle, a graphic or a frame: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do.',
     ),
   order: z
     .enum(ORDERS)

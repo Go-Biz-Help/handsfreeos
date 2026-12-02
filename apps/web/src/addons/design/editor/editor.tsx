@@ -49,6 +49,17 @@ import {
   type PageAlign,
   type SnapGuide,
 } from '@hfos/core/addons/design/layout';
+import {
+  frameCropped,
+  frameEmptied,
+  frameFilled,
+  frameToFill,
+  isFilledFrame,
+  isFrame,
+  newFrame,
+  newPhotoGrid,
+  type FrameStarter,
+} from '@hfos/core/addons/design/frames';
 import { newLookText, wordLook } from '@hfos/core/addons/design/looks';
 import { withPagesSized, withSizesSaid } from '@hfos/core/addons/design/resize';
 import {
@@ -70,6 +81,7 @@ import {
   DESIGN_BLUE,
   fitToWords,
   heldMove,
+  newGraphic,
   newIcon,
   newImage,
   newPage,
@@ -86,6 +98,7 @@ import {
   withItsGroup,
   withLayerChanged,
   withLayerMoved,
+  withLayerReplaced,
   withLayers,
   withLayersChanged,
   withoutGroup,
@@ -374,6 +387,12 @@ export default function DesignEditor({
       setPickedIds([id]);
       setCroppingId(id);
     },
+    // The frame alone, even one of a grid, and the pictures to choose from: the one clicked goes in it.
+    fillFrame: (id: string) => {
+      setEditingId(null);
+      setPickedIds([id]);
+      setPanel('pictures');
+    },
     guides: (guides: readonly SnapGuide[]) => setLined(guideWords(guides)),
     zoomed: (z: number, f: boolean) => {
       setZoom(z);
@@ -404,6 +423,7 @@ export default function DesignEditor({
         changed: (patches) => says.current.changed(patches),
         editWords: (id) => says.current.editWords(id),
         cropPicture: (id) => says.current.cropPicture(id),
+        fillFrame: (id) => says.current.fillFrame(id),
         guides: (g) => says.current.guides(g),
         zoomed: (z, f) => says.current.zoomed(z, f),
         placed: () => says.current.placed(),
@@ -624,6 +644,23 @@ export default function DesignEditor({
     [change],
   );
   const add = useCallback((layer: DesignLayer) => addAll([layer]), [addAll]);
+  const pickedNow = useRef(pickedAll);
+  pickedNow.current = pickedAll;
+  /**
+   * A picture chosen for the page. With a frame picked it goes in that frame, in place of the one there; with a
+   * photo grid picked, in its next empty frame; otherwise it's a new picture on the page.
+   */
+  const putPicture = useCallback(
+    (picture: DesignPicture) => {
+      const into = frameToFill(pickedNow.current);
+      if (!into) return add(newImage(page, picture));
+      change((d) => {
+        const l = thingIn(d, into);
+        return isFrame(l) ? withLayerReplaced(d, into, frameFilled(l, picture)) : d;
+      });
+    },
+    [add, change, page],
+  );
 
   // AI pictures: asked about the first time something that offers one shows.
   const panelNow = useRef(panel);
@@ -641,8 +678,11 @@ export default function DesignEditor({
       // drop them. It's in Your pictures either way.
       place: (picture) => {
         const on = docNow.current.pages[pageAt(docNow.current, pageIdNow.current)];
-        if (editingNow.current || (on?.layers.length ?? 0) >= DESIGN_LIMITS.layers) return false;
-        add(newImage(page, picture));
+        if (editingNow.current) return false;
+        // A frame that's picked takes it, which needs no room on the page.
+        if (!frameToFill(pickedNow.current) && (on?.layers.length ?? 0) >= DESIGN_LIMITS.layers)
+          return false;
+        putPicture(picture);
         return true;
       },
       // In place of the picture it was cut from, when that's still what the thing shows.
@@ -698,12 +738,19 @@ export default function DesignEditor({
       const color = brandColorOf(kit);
       add(newShape(page, kind, color, count, followsBrandColor(color, kit)));
     },
-    addPicture: (picture: DesignPicture) => add(newImage(page, picture)),
+    addPicture: putPicture,
+    addFrame: (kind: FrameStarter) => add(newFrame(page, kind, count)),
+    // A grid's frames go on together, grouped and picked as one.
+    addGrid: (key: string) => addAll(newPhotoGrid(page, key)),
     // One of the kit's more logos is put down as it is: only the main logo is followed.
     addMoreLogo: (logo) => add(newImage(page, { from: 'logo', ...logo }, false)),
     addIcon: (icon: string) => {
       const color = brandColorOf(kit);
       add(newIcon(page, icon, color, count, followsBrandColor(color, kit)));
+    },
+    addGraphic: (key: string) => {
+      const color = brandColorOf(kit);
+      add(newGraphic(page, key, color, count, followsBrandColor(color, kit)));
     },
     addQr: (link: string) => add(newQr(page, link, count)),
     useKitColor: (color: string) => {
@@ -777,7 +824,9 @@ export default function DesignEditor({
     (id: string, to: PictureCrop | null) =>
       change((d) => {
         const l = thingIn(d, id);
-        return l?.kind === 'image' ? withLayerChanged(d, id, cropped(l, to)) : d;
+        if (l?.kind !== 'image') return d;
+        // A frame keeps its box: only the part of its picture that shows changes.
+        return withLayerChanged(d, id, l.inFrame ? frameCropped(to) : cropped(l, to));
       }),
     [change],
   );
@@ -982,6 +1031,13 @@ export default function DesignEditor({
     canUngroup: canUngroup(doc, liveIds),
     crop: () => pickedId && setCroppingId(pickedId),
     showAll: () => pickedId && cropTo(pickedId, null),
+    choosePicture: () => setPanel('pictures'),
+    takeOut: () =>
+      pickedId &&
+      change((d) => {
+        const l = thingIn(d, pickedId);
+        return isFilledFrame(l) ? withLayerReplaced(d, l.id, frameEmptied(l)) : d;
+      }),
     cutOut: () => {
       if (pickedId && cutOutFrom) void aiPictures.cutOut(pickedId, cutOutFrom);
     },
@@ -1612,6 +1668,9 @@ export default function DesignEditor({
           workspaceId={workspaceId}
           open={panel}
           onOpen={setPanel}
+          canGraphics={design.graphics === true}
+          canFrames={design.frames === true}
+          intoFrame={frameToFill(pickedAll) !== null}
           kit={kit}
           layers={first.layers}
           picked={picked}
@@ -1690,6 +1749,7 @@ export default function DesignEditor({
               : null
           }
           canCurve={design.curvedWords === true}
+          canFrames={design.frames === true}
           actions={props}
         />
       </div>

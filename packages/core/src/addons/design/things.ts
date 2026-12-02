@@ -1,6 +1,6 @@
 /**
  * Putting things on a design's page and changing the drawing (docs/designstudio.md, "The editor"): what a new box of
- * words, picture, shape, icon or QR code starts as, a copy of a thing, changing one, a size typed for one, cropping a
+ * words, picture, shape, icon, graphic or QR code starts as, a copy of a thing, changing one, a size typed for one, cropping a
  * picture, grouping things, removing one, moving one in front of or behind the others, and adding, copying, moving
  * and removing its pages. Browser-safe and pure: every change answers a new
  * drawing and leaves the old one as it was, so undo is the drawing before.
@@ -15,6 +15,7 @@ import {
   type DesignLayer,
   type DesignPage,
   type DesignPicture,
+  type GraphicLayer,
   type IconLayer,
   type ImageLayer,
   type PictureCrop,
@@ -26,6 +27,7 @@ import {
   type TextWeight,
 } from './doc';
 import { fitWideOf, isBent } from './curve';
+import { designGraphic } from './graphics';
 import { newPictureBox, widthInPlace, type PageSize } from './layout';
 import { DRAWN_SHAPE_KEYS, drawnShape } from './shapes';
 
@@ -227,6 +229,74 @@ export function newIcon(
   };
 }
 
+/**
+ * A new graphic in the middle of the page, as wide for its height as it's drawn, in the color given: about three
+ * tenths of the page's shorter side, and a long one (a ribbon, a divider) six tenths of the page across. Its second
+ * and third colors are the ones the graphic starts in. `brand` says the color is the brand kit's, so the graphic's
+ * main color follows it from now on (./brand.ts).
+ */
+export function newGraphic(
+  page: PageSize,
+  key: string,
+  color: string,
+  count = 0,
+  brand = false,
+): GraphicLayer {
+  const graphic = designGraphic(key);
+  const aspect = graphic?.aspect ?? 1;
+  const short = Math.min(page.width, page.height);
+  const long = aspect >= 2.4;
+  const width = Math.max(
+    8,
+    Math.round(long ? page.width * 0.6 : short * 0.3 * Math.max(1, aspect)),
+  );
+  const height = Math.max(4, Math.round(width / aspect));
+  return {
+    id: newLayerId(),
+    kind: 'graphic',
+    x: Math.round((page.width - width) / 2),
+    y: tidy((page.height - height) / 2 + stagger(page, count) / 2),
+    rotation: 0,
+    opacity: 1,
+    locked: false,
+    graphic: key,
+    width,
+    height,
+    color,
+    ...(brand ? { colorFrom: 'brand' as const } : {}),
+    ...(graphic?.keeps ? { lockRatio: true } : {}),
+  };
+}
+
+/**
+ * A graphic swapped for another, as a change to it: as wide as it was, in the new one's own shape, about its middle.
+ * Its main color stays; its other colors start again as the new graphic's.
+ */
+export function graphicSwapped(
+  l: GraphicLayer,
+  key: string,
+): Pick<GraphicLayer, 'graphic' | 'x' | 'y' | 'width' | 'height'> & {
+  color2: undefined;
+  color3: undefined;
+  lockRatio: true | undefined;
+} {
+  const graphic = designGraphic(key);
+  const height = tidy(Math.max(1, l.width / (graphic?.aspect ?? 1)));
+  // Its corner moves by half of what its height changed, along its own turned side, so its middle stays put.
+  const down = (l.height - height) / 2;
+  const turn = (l.rotation * Math.PI) / 180;
+  return {
+    graphic: key,
+    x: tidy(l.x - down * Math.sin(turn)),
+    y: tidy(l.y + down * Math.cos(turn)),
+    width: l.width,
+    height,
+    color2: undefined,
+    color3: undefined,
+    lockRatio: graphic?.keeps ? true : undefined,
+  };
+}
+
 /** A new QR code for a link, in the bottom right of the page where one usually sits: dark squares on white. */
 export function newQr(page: PageSize, link: string, count = 0): QrLayer {
   const short = Math.min(page.width, page.height);
@@ -353,12 +423,14 @@ export const MIN_SIDE = 4;
 
 /**
  * Whether a thing's width and height stay in step as it's resized. A picture, an icon and a QR code always do
- * (a picture changes shape by cropping); a shape does once it's told to (`lockRatio`); words and a line never.
+ * (a picture changes shape by cropping); a shape, a graphic and a picture in a frame do once they're told to
+ * (`lockRatio`: a frame is any shape it's made, and shows as much of its picture as fits); words and a line never.
  */
 export const keepsShape = (l: DesignLayer): boolean =>
-  l.kind === 'image' ||
+  (l.kind === 'image' && (!l.inFrame || !!l.lockRatio)) ||
   l.kind === 'icon' ||
   l.kind === 'qr' ||
+  (l.kind === 'graphic' && !!l.lockRatio) ||
   (l.kind === 'shape' && l.shape !== 'line' && !!l.lockRatio);
 
 /**
@@ -608,6 +680,15 @@ export const withLayerChanged = (
       for (const key of Object.keys(patch)) if (patch[key] === undefined) delete next[key];
       return next as DesignLayer;
     }),
+  );
+
+/**
+ * The drawing with one thing swapped for another in its place, under the same id: a frame filled or emptied, which
+ * changes what kind of thing it is.
+ */
+export const withLayerReplaced = (doc: DesignDoc, id: string, layer: DesignLayer): DesignDoc =>
+  onPage(doc, pageIndexOf(doc, id), (layers) =>
+    layers.map((l) => (l.id === id ? { ...layer, id } : l)),
   );
 
 /** The drawing with several things changed at once, each by its own patch: one step back for undo. */

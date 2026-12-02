@@ -40,8 +40,9 @@ import {
   type QrSquares,
   type StageKit,
 } from '@hfos/core/addons/design/nodes';
+import { isEmptyFrame } from '@hfos/core/addons/design/frames';
 import { sizeShown, type DesignUnit } from '@hfos/core/addons/design/sizes';
-import { MIN_SIDE, MIN_TEXT_WIDTH } from '@hfos/core/addons/design/things';
+import { keepsShape, MIN_SIDE, MIN_TEXT_WIDTH } from '@hfos/core/addons/design/things';
 import Konva from 'konva';
 import QRCode from 'qrcode';
 
@@ -305,6 +306,8 @@ export interface StageSays {
   editWords(id: string): void;
   /** A picture was double-clicked, to choose the part of it that shows. */
   cropPicture(id: string): void;
+  /** An empty frame was double-clicked, to choose the picture that goes in it. */
+  fillFrame(id: string): void;
   /** What a dragged thing is lined up with, for the words under the page ("Centered on the page"). */
   guides(guides: readonly SnapGuide[]): void;
   /** The zoom changed from the page itself (pinch, or Ctrl and the wheel). */
@@ -380,7 +383,8 @@ export class DesignStage {
     /** What the design is measured in, for the size said as a thing is resized. */
     private readonly unit: DesignUnit = 'px',
   ) {
-    this.pictures = picturesFrom(srcOf);
+    // Only the page being worked on marks an empty frame as a place for a picture: a file never does.
+    this.pictures = { ...picturesFrom(srcOf), marks: true };
     this.stage = new Konva.Stage({
       container: holder,
       width: Math.max(1, holder.clientWidth),
@@ -704,7 +708,8 @@ export class DesignStage {
     if (layers.length === 1) {
       const layer = layers[0]!;
       const line = layer.kind === 'shape' && layer.shape === 'line';
-      const free = layer.kind === 'shape' && !layer.lockRatio;
+      // A shape, a graphic and a picture in a frame, unless told to keep the shape they have.
+      const free = !line && layer.kind !== 'text' && !keepsShape(layer);
       this.frame.setAttrs({
         resizeEnabled: !layer.locked,
         rotateEnabled: !layer.locked && !layer.lockTurn,
@@ -788,6 +793,7 @@ export class DesignStage {
       const layer = this.layers.find((l) => l.id === id);
       if (!layer || layer.locked) return;
       if (layer.kind === 'text') this.says.editWords(id);
+      else if (isEmptyFrame(layer)) this.says.fillFrame(id);
       else if (layer.kind === 'image') this.says.cropPicture(id);
     });
     node.on('dragstart', () => {
