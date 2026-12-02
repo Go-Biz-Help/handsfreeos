@@ -38,6 +38,9 @@
   --toast-text: #f2f4f8;
   /* Text on solid success, danger and warning fills. */
   --on-solid: #ffffff;
+  /* Charts' first two series (Admin → Money's money in and costs): checked apart for colour blindness, both modes. */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
   color-scheme: light;
 }
 
@@ -73,6 +76,8 @@
   --toast-bg: #f2f4f8;
   --toast-text: #191d25;
   --on-solid: #191d25;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
   color-scheme: dark;
 }
 
@@ -109,6 +114,8 @@
     --toast-bg: #f2f4f8;
     --toast-text: #191d25;
     --on-solid: #191d25;
+    --chart-1: #338ced;
+    --chart-2: #e76624;
     color-scheme: dark;
   }
 }

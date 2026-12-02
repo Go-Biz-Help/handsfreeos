@@ -8469,6 +8469,21 @@ export const planChanges = platform.table('plan_changes', {
 });
 
 /**
+ * What HandsFreeOS has left with each provider it pays ahead (20261027039800, Admin → Money): read hourly by the
+ * worker where the provider says (Twilio, Deepgram, fal.ai), typed by staff where it doesn't (Anthropic, OpenAI).
+ */
+export const providerBalances = platform.table('provider_balances', {
+  id: id(),
+  provider: text('provider').notNull(),
+  balanceCents: bigint('balance_cents', { mode: 'number' }).notNull(),
+  source: text('source').notNull(),
+  note: text('note').notNull().default(''),
+  readAt: ts('read_at').notNull().defaultNow(),
+  recordedBy: userRef('recorded_by'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+/**
  * Affiliates (20261027014000, HANDSFREEOS_AFFILIATES_IMPLEMENTATION_PLAN.md): people who sell HandsFreeOS itself for
  * a share of what the businesses they send pay. HandsFreeOS's own program, so it sits in `platform` beside the
  * founding spots. The share everyone gets is one row.

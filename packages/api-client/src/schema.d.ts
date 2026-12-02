@@ -12537,6 +12537,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/platform.provider_balance.set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Money → Set the balance: type in what HandsFreeOS has left with a provider it pays ahead (Anthropic, OpenAI, Twilio, Deepgram or fal.ai), as their billing page says now. The page counts down from it by what we measure, until a newer one is typed or read. It changes nothing at the provider.
+         * @description Risk level 1. Requires platform.money.manage. Emits platform.provider_balance_set.
+         */
+        post: operations["command_platform_provider_balance_set"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/platform.view_as.end": {
         parameters: {
             query?: never;
@@ -26317,6 +26337,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/queries/platform.money": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Money: HandsFreeOS’s own books between two moments. Money in (plans, paid add-ons, balance top-ups and texting fees that reached Stripe), refunds, costs (what each provider cost for what was used, texting fees passed on, Stripe’s card fees estimated at 2.9% + 30¢ a charge, affiliates’ shares) and profit; what businesses were charged from their balances against what it cost, and what our own businesses used; each provider’s cost with what it was for; a bar a day (a month past 92 days). Also, as things stand now: paying, trial and behind plans and add-ons with what they bring in a month, and what’s unused on businesses’ balances. Monthly bills that aren’t per use aren’t counted.
+         * @description Requires platform.money.manage.
+         */
+        post: operations["query_platform_money"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/platform.money_log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Money → Money log: every money event between two moments, newest first, a page at a time (pass nextCursor back as cursor). view payments (plan payments and refunds, add-on months, top-ups and declined ones, texting fees, affiliates’ shares), usage (each use a business was charged for: the AI, texts, calls, numbers, speech, pictures, with its cost to us), credit (free credit put on balances) or everything. Each row says the business, what it was, and the money in, charged and cost.
+         * @description Requires platform.money.manage.
+         */
+        post: operations["query_platform_money_log"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/queries/platform.onboarding.counts": {
         parameters: {
             query?: never;
@@ -26411,6 +26471,26 @@ export interface paths {
          * @description Requires platform.health.read.
          */
         post: operations["query_platform_problem_report_list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/platform.provider_balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Money → What’s left with each provider: Anthropic, OpenAI, Twilio, Deepgram and fal.ai. Twilio, Deepgram and fal.ai are read every hour; Anthropic and OpenAI are typed in by staff, and counted down from there by what we measured since. Each says what’s left, about how much a day goes (last 7 days), the date it runs out at that pace, and the date to top up by (3 days before).
+         * @description Requires platform.money.manage.
+         */
+        post: operations["query_platform_provider_balances"];
         delete?: never;
         options?: never;
         head?: never;
@@ -61899,6 +61979,44 @@ export interface operations {
                         planId: string;
                         /** @default [] */
                         updated: string[];
+                    };
+                };
+            };
+        };
+    };
+    command_platform_provider_balance_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    balanceCents: number;
+                    /** @default  */
+                    note?: string;
+                    /** @enum {string} */
+                    provider: "anthropic" | "openai" | "twilio" | "deepgram" | "fal";
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        at: string;
+                        balanceCents: number;
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        provider: "anthropic" | "openai" | "twilio" | "deepgram" | "fal";
                     };
                 };
             };
@@ -106954,6 +107072,208 @@ export interface operations {
             };
         };
     };
+    query_platform_money: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    from: string;
+                    /** Format: date-time */
+                    to: string;
+                    /** @default America/Chicago */
+                    zone?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        addons: {
+                            addonId: string;
+                            cents: number;
+                            count: number;
+                            name: string;
+                        }[];
+                        /** @enum {string} */
+                        bucket: "day" | "month";
+                        buckets: {
+                            costCents: number;
+                            inCents: number;
+                            key: string;
+                        }[];
+                        costCents: number;
+                        costs: {
+                            cardFeesCents: number;
+                            commissionsCents: number;
+                            providersCents: number;
+                        };
+                        credit: {
+                            cents: number;
+                            count: number;
+                        };
+                        /** Format: date-time */
+                        from: string;
+                        inCents: number;
+                        incoming: {
+                            addons: {
+                                cents: number;
+                                count: number;
+                            };
+                            fees: {
+                                cents: number;
+                                count: number;
+                            };
+                            plans: {
+                                cents: number;
+                                count: number;
+                            };
+                            topups: {
+                                cents: number;
+                                count: number;
+                            };
+                        };
+                        now: {
+                            addons: {
+                                paying: {
+                                    count: number;
+                                    monthlyCents: number;
+                                };
+                                trial: {
+                                    count: number;
+                                    monthlyCents: number;
+                                };
+                            };
+                            balances: {
+                                held: {
+                                    cents: number;
+                                    count: number;
+                                };
+                                owed: {
+                                    cents: number;
+                                    count: number;
+                                };
+                            };
+                            monthlyCents: number;
+                            plans: {
+                                free: {
+                                    count: number;
+                                };
+                                pastDue: {
+                                    count: number;
+                                    monthlyCents: number;
+                                };
+                                paying: {
+                                    count: number;
+                                    monthlyCents: number;
+                                };
+                                stopping: {
+                                    count: number;
+                                    monthlyCents: number;
+                                };
+                                trial: {
+                                    count: number;
+                                    monthlyCents: number;
+                                };
+                            };
+                        };
+                        profitCents: number;
+                        providers: {
+                            chargedCents: number;
+                            costCents: number;
+                            events: number;
+                            name: string;
+                            ownCostCents: number;
+                            /** @enum {string} */
+                            provider: "anthropic" | "openai" | "twilio" | "deepgram" | "rime" | "zoom" | "livekit" | "fal" | "other";
+                            uses: {
+                                chargedCents: number;
+                                costCents: number;
+                                events: number;
+                                label: string;
+                            }[];
+                        }[];
+                        refundsCents: number;
+                        /** Format: date-time */
+                        to: string;
+                        usage: {
+                            chargedCents: number;
+                            costCents: number;
+                            events: number;
+                            ownCostCents: number;
+                        };
+                        zone: string;
+                    };
+                };
+            };
+        };
+    };
+    query_platform_money_log: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cursor?: string;
+                    /** Format: date-time */
+                    from: string;
+                    /** @default 50 */
+                    limit?: number;
+                    /** Format: date-time */
+                    to: string;
+                    /**
+                     * @default payments
+                     * @enum {string}
+                     */
+                    view?: "payments" | "usage" | "credit" | "everything";
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        nextCursor: string | null;
+                        rows: {
+                            /** Format: date-time */
+                            at: string;
+                            business: string;
+                            chargedCents: number;
+                            costCents: number;
+                            /** Format: uuid */
+                            id: string;
+                            inCents: number;
+                            /** @enum {string} */
+                            kind: "plan" | "plan_refund" | "addon" | "topup" | "fee" | "commission" | "credit" | "usage";
+                            own: boolean;
+                            status: string;
+                            tag: string;
+                            what: string;
+                            workspaceId: string | null;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
     query_platform_onboarding_counts: {
         parameters: {
             query?: never;
@@ -107259,6 +107579,61 @@ export interface operations {
                             open: number;
                             refused: number;
                             reports: number;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    query_platform_provider_balances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default America/Chicago */
+                    zone?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        providers: {
+                            billingUrl: string;
+                            latest: {
+                                /** Format: date-time */
+                                at: string;
+                                byName: string | null;
+                                cents: number;
+                                note: string;
+                                /** @enum {string} */
+                                source: "read" | "typed";
+                            } | null;
+                            leftCents: number | null;
+                            name: string;
+                            perDayCents: number | null;
+                            perDayFromReadings: boolean;
+                            /** @enum {string} */
+                            provider: "anthropic" | "openai" | "twilio" | "deepgram" | "fal";
+                            readsHourly: boolean;
+                            runOut: {
+                                daysLeft: number | null;
+                                fillUpBy: string | null;
+                                runsOutOn: string | null;
+                                /** @enum {string} */
+                                state: "out" | "soon" | "ok" | "no_use" | "unknown";
+                            };
+                            usedSinceCents: number | null;
                         }[];
                     };
                 };

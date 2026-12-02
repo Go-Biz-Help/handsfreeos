@@ -1,11 +1,18 @@
 'use client';
-import { deskSectionsFor, PRACTICE_WORDS, STAFF_ROLE_WORDS, type DeskSectionKey } from '@hfos/core';
+import {
+  deskSectionsFor,
+  MONEY_WORDS,
+  PRACTICE_WORDS,
+  STAFF_ROLE_WORDS,
+  type DeskSectionKey,
+} from '@hfos/core';
 import {
   Blocks,
   Bot,
   Bug,
   Building2,
   Clapperboard,
+  CircleDollarSign,
   Handshake,
   HeartPulse,
   Inbox,
@@ -131,6 +138,17 @@ function AdminNav({
       {permissions.includes('platform.practice.use') ? (
         <WebOnlyLink href="/admin/try" icon={Rocket} testId="admin-nav-try" onNavigate={onNavigate}>
           {PRACTICE_WORDS.title}
+        </WebOnlyLink>
+      ) : null}
+      {/* Admin → Money (20261027039800): HandsFreeOS's own books, on the web only. Staff admins only. */}
+      {permissions.includes('platform.money.manage') ? (
+        <WebOnlyLink
+          href="/admin/money"
+          icon={CircleDollarSign}
+          testId="admin-nav-money"
+          onNavigate={onNavigate}
+        >
+          {MONEY_WORDS.title}
         </WebOnlyLink>
       ) : null}
     </nav>

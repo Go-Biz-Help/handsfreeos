@@ -25,6 +25,7 @@ import type { ObjectStore } from './storage';
 import type { SiteHost } from './hosting';
 import type { Opinly } from './opinly';
 import type { PracticeKit } from './practice/kit';
+import type { ProviderBalanceReader } from './money/provider-balances';
 import type { PictureMaker } from './pictures';
 import type { MigrationAdapters } from './migrations/adapters/registry';
 import type { TelephonyProvider } from './telephony/provider';
@@ -193,6 +194,11 @@ export interface WorkerServices {
    * tests: a practice business's email still reaches only the staff member then.
    */
   readonly practice?: PracticeKit;
+  /**
+   * The providers whose balance can be asked every hour (Admin → Money, money/provider-balances.ts): Twilio,
+   * Deepgram and fal.ai, where the worker holds their keys. Missing reads as none.
+   */
+  readonly providerBalances?: readonly ProviderBalanceReader[];
 }
 
 export interface AddonConnect {
