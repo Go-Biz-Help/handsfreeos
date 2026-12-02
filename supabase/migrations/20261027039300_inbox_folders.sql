@@ -67,3 +67,8 @@ comment on column app.conversations.filed_at is
 -- A folder lists its conversations newest first, as the Inbox does.
 create index conversations_mail_folder_idx on app.conversations (workspace_id, mail_folder_id, last_message_at desc)
   where mail_folder_id is not null;
+
+-- ---------- on the phone ----------
+-- The phone lists the folders and keeps a filed conversation out of its Inbox (apps/sync/sync-config.yaml,
+-- business_v1); the conversations' two new columns ride on the table already published.
+alter publication powersync add table app.mail_folders;
