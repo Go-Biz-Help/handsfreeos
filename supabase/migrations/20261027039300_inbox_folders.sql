@@ -71,4 +71,5 @@ create index conversations_mail_folder_idx on app.conversations (workspace_id, m
 -- ---------- on the phone ----------
 -- The phone lists the folders and keeps a filed conversation out of its Inbox (apps/sync/sync-config.yaml,
 -- business_v1); the conversations' two new columns ride on the table already published.
+grant select on app.mail_folders to hfos_sync;
 alter publication powersync add table app.mail_folders;
