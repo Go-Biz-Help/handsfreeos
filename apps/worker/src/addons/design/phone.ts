@@ -106,7 +106,7 @@ export const drawPageNow: AddonWorkerAction<z.output<typeof DesignPageDrawInput>
           {
             doc: to.doc,
             page: to.page,
-            scale: phoneDrawScale(to.page, to.scale, input.for),
+            scale: phoneDrawScale(to.pageOn(page - 1), to.scaleOn(page - 1), input.for),
             type: show ? 'image/jpeg' : 'image/png',
             quality: 0.85,
             pages: [page - 1],

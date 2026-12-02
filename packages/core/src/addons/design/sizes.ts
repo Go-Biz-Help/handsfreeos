@@ -92,6 +92,58 @@ export function pageSizeOf(size: DesignMeasure): { width: number; height: number
   return { width: Math.round(size.width * k), height: Math.round(size.height * k) };
 }
 
+/**
+ * A size as it's kept: the ready one it is by its key (null for one typed in), and its measure. A design's row says
+ * one, and so does each page that has a size of its own (docs/designstudio.md, "Pages of different sizes").
+ */
+export type DesignSizeKept = DesignMeasure & { readonly sizeKey: string | null };
+
+/** A page, as far as its size goes. */
+interface SizedPage {
+  readonly size?: DesignSizeKept | undefined;
+}
+
+/** A size with nothing else of whatever said it: a row has more columns, a page more keys. */
+export const sizeKeptOf = (s: DesignSizeKept): DesignSizeKept => ({
+  sizeKey: s.sizeKey ?? null,
+  unit: s.unit,
+  width: s.width,
+  height: s.height,
+});
+
+/** One page's size: its own, else the design's (a drawing kept before pages had sizes says none). */
+export const sizeOnPage = (
+  page: SizedPage | null | undefined,
+  design: DesignSizeKept,
+): DesignSizeKept => sizeKeptOf(page?.size ?? design);
+
+/** One page in the editor's own units: its own size, else the page the design's size makes. */
+export const pageSizeOn = (
+  page: SizedPage | null | undefined,
+  design: { readonly width: number; readonly height: number },
+): { width: number; height: number } => (page?.size ? pageSizeOf(page.size) : design);
+
+/** Whether two sizes make the same page, measured the same way. */
+export function sameMeasure(a: DesignMeasure, b: DesignMeasure): boolean {
+  const pa = pageSizeOf(a);
+  const pb = pageSizeOf(b);
+  return a.unit === b.unit && pa.width === pb.width && pa.height === pb.height;
+}
+
+/** Whether two kept sizes say the same thing: the same page, and the same ready size (or neither one). */
+export const sameSizeKept = (a: DesignSizeKept, b: DesignSizeKept): boolean =>
+  sameMeasure(a, b) && (a.sizeKey ?? null) === (b.sizeKey ?? null);
+
+/** The sizes a design's pages are, each once, in the order the pages first have them. */
+export function sizesOf(pages: readonly SizedPage[], design: DesignSizeKept): DesignSizeKept[] {
+  const seen: DesignSizeKept[] = [];
+  for (const p of pages) {
+    const size = sizeOnPage(p, design);
+    if (!seen.some((s) => sameSizeKept(s, size))) seen.push(size);
+  }
+  return seen;
+}
+
 const plain = (n: number) => String(Math.round(n * 100) / 100);
 
 /**

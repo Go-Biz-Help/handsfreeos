@@ -620,14 +620,31 @@ describe('a design as a PDF', () => {
       newText(page, 'heading', { text: 'Bayou Plumbing', font: 'Poppins', color: '#ffffff' }),
     );
     doc = withPage(doc, newPage(doc.pages[0]));
-    const { scale } = workerSizeOf(CARD);
-    const pdf = await drawPdf({ name: 'Business card', doc, size: CARD, page, scale }, deps());
+    const pdf = await drawPdf({ name: 'Business card', doc, size: CARD, page }, deps());
     expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
     const read = await PDFDocument.load(pdf);
     expect(read.getTitle()).toBe('Business card');
     expect(read.getPageCount()).toBe(2);
     // 3.5 × 2 inches, in points.
     expect(read.getPage(0).getSize()).toEqual({ width: 252, height: 144 });
+  });
+
+  it('gives a page of another size its own size in the file', async () => {
+    const page = pageSizeOf(CARD);
+    let doc = withBackground(blankDoc(), '#1a1d23');
+    // A postcard after the card: 6 × 4 inches.
+    const postcard = { sizeKey: 'postcard', unit: 'in' as const, width: 6, height: 4 };
+    doc = withPage(doc, { ...newPage(doc.pages[0]), size: postcard });
+    const pdf = await drawPdf({ name: 'Card and postcard', doc, size: CARD, page }, deps());
+    const read = await PDFDocument.load(pdf);
+    expect(read.getPage(0).getSize()).toEqual({ width: 252, height: 144 });
+    expect(read.getPage(1).getSize()).toEqual({ width: 432, height: 288 });
+    // And as a picture, each page is its own shape: the postcard at 96 units an inch.
+    const drawn = await drawPages({ doc, page, scale: 1, type: 'image/png' }, deps());
+    expect(drawn.map((d) => [d.width, d.height])).toEqual([
+      [336, 192],
+      [576, 384],
+    ]);
   });
 
   it('with a print shop’s edges, says where the cut is', async () => {

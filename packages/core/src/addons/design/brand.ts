@@ -19,6 +19,7 @@ import {
   type ImageLayer,
 } from './doc';
 import type { PageSize } from './layout';
+import { pageSizeOn } from './sizes';
 import { DESIGN_BLUE, DESIGN_INK } from './things';
 
 /** A logo of the brand kit's: where it's kept, and its own shape. */
@@ -160,14 +161,16 @@ function layerWithBrand(l: DesignLayer, kit: BrandKit, page: PageSize): DesignLa
 /**
  * The drawing with everything that follows the brand kit brought up to it. The very same drawing when nothing on it
  * follows the kit, or all of it already matches: so "did the kit change this design" is `withBrand(doc) !== doc`.
+ * `page` is the design's page: a page that says a size of its own is laid out on that one.
  */
 export function withBrand(doc: DesignDoc, kit: BrandKit, page: PageSize): DesignDoc {
   let changed = false;
   const pages = doc.pages.map((p) => {
     const background = p.backgroundFrom ? brandColor(p.backgroundFrom, kit) : p.background;
     let moved = background !== p.background;
+    const on = pageSizeOn(p, page);
     const layers = p.layers.map((l) => {
-      const next = layerWithBrand(l, kit, page);
+      const next = layerWithBrand(l, kit, on);
       if (next !== l) moved = true;
       return next;
     });

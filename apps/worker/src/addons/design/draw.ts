@@ -26,7 +26,7 @@ import {
   STOCK_PHOTO_WIDEST,
   stockPhotoSrc,
 } from '@hfos/core/addons/design/photos';
-import type { DesignMeasure } from '@hfos/core/addons/design/sizes';
+import { workerSizeOf, type DesignMeasure } from '@hfos/core/addons/design/sizes';
 import { LOOK_BUCKET, PICTURE_BUCKET } from '@hfos/core';
 import { assertInWorkspace } from '../../handlers/file-removed';
 import type { ObjectStore } from '../../storage';
@@ -216,13 +216,15 @@ export interface DrawnPage {
 
 /**
  * Draws pages of a design at `scale` times their size, each as a PNG or a JPG. Fonts and pictures are had first; one
- * that can't be had fails the lot, so a file is never missing something without saying.
+ * that can't be had fails the lot, so a file is never missing something without saying. `page` is the design's page:
+ * a page that says a size of its own is drawn at that size. `scale` is one number for every page drawn, or what to
+ * draw each at, by where it is among the design's pages (counted from 0).
  */
 export async function drawPages(
   input: {
     readonly doc: DesignDoc;
     readonly page: PageSize;
-    readonly scale: number;
+    readonly scale: number | ((index: number) => number);
     readonly type: 'image/png' | 'image/jpeg';
     /** JPG only, 0 to 1. */
     readonly quality?: number;
@@ -245,7 +247,9 @@ export async function drawPages(
       paper: !(input.clear && input.type === 'image/png'),
     });
     try {
-      const drawn = stage.toCanvas({ pixelRatio: input.scale });
+      const drawn = stage.toCanvas({
+        pixelRatio: typeof input.scale === 'function' ? input.scale(i) : input.scale,
+      });
       const bytes =
         input.type === 'image/png'
           ? await drawn.encode('png')
@@ -258,26 +262,39 @@ export async function drawPages(
   return out;
 }
 
-/** A design as one PDF, a page of the file for each of its pages, at its real size. */
+/**
+ * A design as one PDF, a page of the file for each of its pages, at its real size: each page its own, where the
+ * design's pages aren't all one size. `size` is the design's, and `page` the page it makes.
+ */
 export async function drawPdf(
   input: {
     readonly name: string;
     readonly doc: DesignDoc;
     readonly size: DesignMeasure;
     readonly page: PageSize;
-    readonly scale: number;
   },
   deps: DrawDeps,
 ): Promise<Buffer> {
+  const sizeOn = (index: number): DesignMeasure => input.doc.pages[index]?.size ?? input.size;
   const pages = await drawPages(
-    { doc: input.doc, page: input.page, scale: input.scale, type: 'image/jpeg', quality: 0.92 },
+    {
+      doc: input.doc,
+      page: input.page,
+      scale: (index) => workerSizeOf(sizeOn(index)).scale,
+      type: 'image/jpeg',
+      quality: 0.92,
+    },
     deps,
   );
   const writer = (await import('pdf-lib')) as unknown as PdfWriter;
   const pdf = await designPdf(writer, {
     name: input.name,
     size: input.size,
-    pages: pages.map((p) => ({ bytes: p.bytes, type: 'image/jpeg' as const })),
+    pages: pages.map((p, index) => ({
+      bytes: p.bytes,
+      type: 'image/jpeg' as const,
+      size: sizeOn(index),
+    })),
   });
   return Buffer.from(pdf);
 }

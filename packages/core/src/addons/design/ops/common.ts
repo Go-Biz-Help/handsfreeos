@@ -10,8 +10,16 @@ import { lookKitOf, lookOf } from '../../../look/look';
 import { businessAddressOf } from '../../../onboarding-setup/address';
 import type { BrandKit } from '../brand';
 import { DESIGN_LIMITS, designColorOf, picturesIn, type DesignDoc } from '../doc';
+import { withSizesSaid } from '../resize';
 import type { DesignRow } from '../schemas';
-import { groupOf, sizeWords, type DesignUnit } from '../sizes';
+import {
+  groupOf,
+  sameSizeKept,
+  sizeKeptOf,
+  sizeWords,
+  type DesignSizeKept,
+  type DesignUnit,
+} from '../sizes';
 import type { StarterFill } from '../starters/sketch';
 import { DESIGN_REFUSALS } from '../words';
 
@@ -65,8 +73,16 @@ export const DESIGN_JOINS = sql`addon_design.designs d
   join app.custom_records r on r.id = d.record_id
   left join app.users u on u.id = d.edited_by`;
 
+/** A design's size as its row says it: its first page's, and what a page that says none of its own is. */
+export const sizeOfRow = (d: {
+  size_key: string | null;
+  unit: DesignUnit;
+  width: number;
+  height: number;
+}): DesignSizeKept => ({ sizeKey: d.size_key, unit: d.unit, width: d.width, height: d.height });
+
 export const rowOut = (d: DesignSqlRow): DesignRow => {
-  const size = { sizeKey: d.size_key, unit: d.unit, width: d.width, height: d.height };
+  const size = sizeOfRow(d);
   return {
     id: d.id,
     name: d.name,
@@ -104,6 +120,41 @@ export async function loadDesign(
   );
   if (!d) throw HfosError.notFound(DESIGN_REFUSALS.gone);
   return d;
+}
+
+/**
+ * A design's row says its first page's size (docs/designstudio.md, "Pages of different sizes"): what the Designs page
+ * lists, and what a page that says no size of its own is. So when a drawing about to be kept starts with a page of
+ * another size, the row is about to say something new, and every page that leans on it has its size said first: in
+ * this drawing, and in the design's earlier versions. Answers the drawing to keep, and the row's new size (nothing
+ * when it stays).
+ */
+export async function sizedToKeep(
+  ctx: CommandContext,
+  d: Design,
+  doc: DesignDoc,
+): Promise<{
+  doc: DesignDoc;
+  size: { sizeKey?: string | null; unit?: DesignUnit; width?: number; height?: number };
+}> {
+  const row = sizeOfRow(d);
+  const first = doc.pages[0]?.size;
+  if (!first || sameSizeKept(first, row)) return { doc, size: {} };
+  await rows(
+    ctx.tx,
+    sql`update addon_design.design_versions v
+        set doc = jsonb_set(v.doc, '{pages}', (
+          select jsonb_agg(
+            case when e.page ? 'size' then e.page
+                 else e.page || jsonb_build_object('size', ${JSON.stringify(row)}::jsonb) end
+            order by e.at)
+          from jsonb_array_elements(v.doc -> 'pages') with ordinality as e(page, at)))
+        where v.record_id = ${d.id} and v.workspace_id = ${ctx.scope.workspaceId!}
+          and jsonb_typeof(v.doc -> 'pages') = 'array'
+          and exists (
+            select 1 from jsonb_array_elements(v.doc -> 'pages') as p(page) where not (p.page ? 'size'))`,
+  );
+  return { doc: withSizesSaid(doc, row), size: sizeKeptOf(first) };
 }
 
 /** How big a drawing is as it's kept, in bytes. */

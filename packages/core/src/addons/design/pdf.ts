@@ -49,6 +49,8 @@ export interface PdfWriter {
 export interface PdfPagePicture {
   readonly bytes: Uint8Array;
   readonly type: 'image/png' | 'image/jpeg';
+  /** This page's own size, when it isn't the design's. */
+  readonly size?: DesignMeasure;
 }
 
 /** How far a cut mark stops short of the picture, in points, so it never touches it. */
@@ -64,7 +66,6 @@ export async function designPdf(
     readonly edges?: boolean;
   },
 ): Promise<Uint8Array> {
-  const trim = pdfPageOf(input.size);
   const bleed = input.edges ? PRINT_BLEED_IN * POINTS_PER_INCH : 0;
   const mark = input.edges ? PRINT_MARK_IN * POINTS_PER_INCH : 0;
   const edge = bleed + mark;
@@ -74,6 +75,7 @@ export async function designPdf(
   pdf.setProducer('HandsFreeOS');
   const ink = writer.rgb(0, 0, 0);
   for (const picture of input.pages) {
+    const trim = pdfPageOf(picture.size ?? input.size);
     const image =
       picture.type === 'image/png'
         ? await pdf.embedPng(picture.bytes)

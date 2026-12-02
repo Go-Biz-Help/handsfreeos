@@ -6,9 +6,10 @@
  */
 import { DESIGN_LIMITS, type DesignDoc, type DesignPage } from '@hfos/core/addons/design/doc';
 import type { PageSize } from '@hfos/core/addons/design/layout';
+import { pageSizeOn } from '@hfos/core/addons/design/sizes';
 import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
 import { ChevronLeft, ChevronRight, Copy, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { srcOf } from './src';
 import { drawFile } from './stage';
@@ -37,6 +38,7 @@ export function PagesStrip({
   actions,
 }: {
   doc: DesignDoc;
+  /** The design's page: what a page that says no size of its own is. Each is shown in its own shape. */
   page: PageSize;
   /** Which page is showing, counted from 0. */
   showing: number;
@@ -137,7 +139,7 @@ export function PagesStrip({
 /** One page's small picture: its paper's own color at once, and the page drawn on it a moment after it changes. */
 function PageThumb({
   page,
-  size,
+  size: design,
   fontsTick,
   picked,
 }: {
@@ -147,6 +149,9 @@ function PageThumb({
   picked: boolean;
 }) {
   const [picture, setPicture] = useState<string | null>(null);
+  // Its own size, when it says one.
+  const own = pageSizeOn(page, design);
+  const size = useMemo(() => ({ width: own.width, height: own.height }), [own.width, own.height]);
   useEffect(() => {
     let on = true;
     const t = window.setTimeout(
@@ -186,9 +191,10 @@ function PageThumb({
     },
     [],
   );
-  const wide = size.width >= size.height;
-  const w = wide ? TILE * 1.35 : (TILE * size.width) / size.height;
-  const h = wide ? (TILE * 1.35 * size.height) / size.width : TILE;
+  // In its own shape: as tall as the strip's tiles, or as wide as a wide one may be.
+  const fit = Math.min((TILE * 1.35) / size.width, TILE / size.height);
+  const w = size.width * fit;
+  const h = size.height * fit;
   return (
     <span
       className={cn(

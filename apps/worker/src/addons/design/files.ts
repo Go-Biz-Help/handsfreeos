@@ -26,7 +26,12 @@ import { withBrand } from '@hfos/core/addons/design/brand';
 import { DESIGN_FILE_KINDS, DesignDoc } from '@hfos/core/addons/design/doc';
 import { brandKitOf, readKit } from '@hfos/core/addons/design/ops/common';
 import { readFills, type FillRecordType } from '@hfos/core/addons/design/ops/fill';
-import { pageSizeOf, workerSizeOf, type DesignUnit } from '@hfos/core/addons/design/sizes';
+import {
+  pageSizeOf,
+  sizeOnPage,
+  workerSizeOf,
+  type DesignUnit,
+} from '@hfos/core/addons/design/sizes';
 import {
   executeCommand,
   fileStore,
@@ -117,6 +122,7 @@ export async function readToDraw(
     const [d] = await rows<{
       name: string;
       doc: unknown;
+      size_key: string | null;
       unit: DesignUnit;
       width: number;
       height: number;
@@ -125,7 +131,7 @@ export async function readToDraw(
       removed: boolean;
     }>(
       tx,
-      sql`select r.name, d.doc, d.unit, d.width::float8 as width, d.height::float8 as height,
+      sql`select r.name, d.doc, d.size_key, d.unit, d.width::float8 as width, d.height::float8 as height,
                  d.revision, d.preview_revision, r.archived_at is not null as removed
           from addon_design.designs d join app.custom_records r on r.id = d.record_id
           where d.record_id = ${designId} and d.workspace_id = ${ws}`,
@@ -136,17 +142,28 @@ export async function readToDraw(
   if (!got) return null;
   const read = DesignDoc.safeParse(got.d.doc);
   if (!read.success) return null;
-  const size = { unit: got.d.unit, width: got.d.width, height: got.d.height };
+  // The design's size: its first page's, and what a page that says none of its own is.
+  const size = {
+    sizeKey: got.d.size_key,
+    unit: got.d.unit,
+    width: got.d.width,
+    height: got.d.height,
+  };
   const page = pageSizeOf(size);
+  const doc = withBrand(read.data, got.kit, page);
+  /** One page's own size, counted from 0, and how many times its own units the worker draws it. */
+  const sizeOn = (index: number) => sizeOnPage(doc.pages[index], size);
   return {
     name: got.d.name,
     size,
     page,
+    sizeOn,
+    pageOn: (index: number) => pageSizeOf(sizeOn(index)),
+    scaleOn: (index: number) => workerSizeOf(sizeOn(index)).scale,
     revision: got.d.revision,
     previewRevision: got.d.preview_revision,
     removed: got.d.removed,
-    doc: withBrand(read.data, got.kit, page),
-    scale: workerSizeOf(size).scale,
+    doc,
     deps: { store: ctx.store, workspaceId: ws, ...(fontSource ? { fonts: fontSource } : {}) },
   };
 }
@@ -178,12 +195,14 @@ export async function drawFileJob(ctx: AddonJobContext): Promise<JobResult> {
   const ws = ctx.scope.workspaceId;
   const to = await readToDraw(ctx, designId);
   if (!to) return;
-  const { size, page, scale, deps } = to;
+  const { size, page, deps } = to;
   const doc = await filledFor(ctx, to.doc, recordType, recordId);
   const bytes =
     kind === 'pdf'
-      ? await drawPdf({ name: to.name, doc, size, page, scale }, deps)
-      : (await drawPages({ doc, page, scale, type: 'image/png', pages: [0] }, deps))[0]!.bytes;
+      ? await drawPdf({ name: to.name, doc, size, page }, deps)
+      : (
+          await drawPages({ doc, page, scale: to.scaleOn(0), type: 'image/png', pages: [0] }, deps)
+        )[0]!.bytes;
   const mimeType = kind === 'pdf' ? 'application/pdf' : 'image/png';
   const path = storedFilePath(ws, recordType, recordId, fileId, fileName);
   assertInWorkspace(path, ws);
@@ -217,7 +236,8 @@ async function drawPicture(
   // A page removed since it was asked for: the last one there is.
   const pageNo = Math.min(asked.page, to.doc.pages.length) - 1;
   // The library keeps a copy at most this many pixels on its longer side, so nothing bigger is drawn.
-  const scale = Math.min(to.scale, PICTURE_MAX_SIDE / Math.max(to.page.width, to.page.height));
+  const on = to.pageOn(pageNo);
+  const scale = Math.min(to.scaleOn(pageNo), PICTURE_MAX_SIDE / Math.max(on.width, on.height));
   const [drawn] = await drawPages(
     { doc: to.doc, page: to.page, scale, type: 'image/png', pages: [pageNo] },
     to.deps,

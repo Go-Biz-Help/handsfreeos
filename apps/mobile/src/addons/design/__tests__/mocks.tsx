@@ -95,6 +95,7 @@ export function design(over: Partial<DesignGetOutput> = {}): DesignGetOutput {
     doc: flyerDoc(),
     canRemove: true,
     ...over,
+    pageSizes: true,
   };
 }
 

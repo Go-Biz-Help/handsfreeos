@@ -14,8 +14,23 @@
  * When the new page is a very different shape (a story made into a wide post), that leaves room at the sides for the
  * person to use. It never moves things about by guesswork.
  */
-import { tidy, type DesignDoc, type DesignLayer, type ImageLayer, type PictureCrop } from './doc';
+import {
+  tidy,
+  type DesignDoc,
+  type DesignLayer,
+  type DesignPage,
+  type ImageLayer,
+  type PictureCrop,
+} from './doc';
 import type { PageSize } from './layout';
+import {
+  pageSizeOf,
+  pageSizeOn,
+  sameSizeKept,
+  sizeKeptOf,
+  sizeOnPage,
+  type DesignSizeKept,
+} from './sizes';
 import { cropOf } from './things';
 
 /** How much bigger or smaller everything is drawn on the new page: 0.5 is half the size. */
@@ -116,16 +131,78 @@ function resizedLayer(l: DesignLayer, from: PageSize, to: PageSize): DesignLayer
   return { ...rest, ...round, ...box, ...(crop ? { crop } : {}) };
 }
 
-/** A design's drawing laid out again, page by page, for a page of another size. */
+/** One page's things laid out again for a page of another size. The page itself when that's the size it is. */
+export const resizedPage = (page: DesignPage, from: PageSize, to: PageSize): DesignPage =>
+  samePage(from, to)
+    ? page
+    : { ...page, layers: page.layers.map((l) => resizedLayer(l, from, to)) };
+
+/**
+ * A design's drawing laid out again, page by page, for a copy whose pages are all one size. `from` is the design's
+ * page; a page with a size of its own is laid out from that. No page of the copy says a size: each is the copy's.
+ */
 export function resizedDoc(doc: DesignDoc, from: PageSize, to: PageSize): DesignDoc {
-  if (samePage(from, to)) return doc;
+  if (samePage(from, to) && !doc.pages.some((p) => p.size)) return doc;
   return {
     ...doc,
-    pages: doc.pages.map((p) => ({
-      ...p,
-      layers: p.layers.map((l) => resizedLayer(l, from, to)),
-    })),
+    pages: doc.pages.map((p) => {
+      const { size: _own, ...page } = resizedPage(p, pageSizeOn(p, from), to);
+      return page;
+    }),
   };
+}
+
+/**
+ * The drawing with every page's size said on it (docs/designstudio.md, "Pages of different sizes"): a page that says
+ * none is the design's size. What the editor works on, so no page changes size because another one did.
+ */
+export function withSizesSaid(doc: DesignDoc, design: DesignSizeKept): DesignDoc {
+  if (doc.pages.every((p) => p.size)) return doc;
+  const size = sizeKeptOf(design);
+  return { ...doc, pages: doc.pages.map((p) => (p.size ? p : { ...p, size })) };
+}
+
+/**
+ * Change size (docs/designstudio.md, "Change size"): the drawing with every page, or only the one at `only`
+ * (counted from 0), made the size `to` and laid out again for it from the size it was. Every page comes back saying
+ * its size. The drawing itself when nothing would change.
+ */
+export function withPagesSized(
+  doc: DesignDoc,
+  design: DesignSizeKept,
+  to: DesignSizeKept,
+  only?: number | null,
+): DesignDoc {
+  const said = withSizesSaid(doc, design);
+  const size = sizeKeptOf(to);
+  let changed = false;
+  const pages = said.pages.map((p, i) => {
+    if (only != null && i !== only) return p;
+    const was = sizeOnPage(p, design);
+    if (sameSizeKept(was, size)) return p;
+    changed = true;
+    return { ...resizedPage(p, pageSizeOf(was), pageSizeOf(size)), size };
+  });
+  return changed ? { ...said, pages } : said;
+}
+
+/**
+ * Whether any page laid out again for `to` would be left with room to use (`resizeLeavesRoom`). A page with nothing
+ * on it has nothing to move into the room, so it never says so.
+ */
+export function sizingLeavesRoom(
+  doc: DesignDoc,
+  design: DesignSizeKept,
+  to: DesignSizeKept,
+  only?: number | null,
+): boolean {
+  const page = pageSizeOf(to);
+  return doc.pages.some(
+    (p, i) =>
+      (only == null || i === only) &&
+      p.layers.length > 0 &&
+      resizeLeavesRoom(pageSizeOf(sizeOnPage(p, design)), page),
+  );
 }
 
 /**

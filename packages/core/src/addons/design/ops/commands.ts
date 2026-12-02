@@ -39,7 +39,7 @@ import {
   type DesignVersionWhy,
 } from '../doc';
 import { designAddon } from '../manifest';
-import { resizedDoc, resizeLeavesRoom, samePage } from '../resize';
+import { resizedDoc, sizingLeavesRoom, withPagesSized } from '../resize';
 import {
   BrandFollowOutput,
   DesignAttachInput,
@@ -73,9 +73,13 @@ import {
   measureWords,
   ownSizeProblem,
   pageSizeOf,
+  sameMeasure,
+  sameSizeKept,
+  sizeOnPage,
+  sizesOf,
   sizeWords,
   tidyMeasure,
-  type DesignMeasure,
+  type DesignSizeKept,
   type DesignUnit,
 } from '../sizes';
 import { starterDoc, starterOf, starterSize } from '../starters';
@@ -99,6 +103,8 @@ import {
   kindId,
   loadDesign,
   loadKit,
+  sizedToKeep,
+  sizeOfRow,
   type Design,
 } from './common';
 import { readFills } from './fill';
@@ -106,7 +112,7 @@ import { readFills } from './fill';
 const PATHS = { designs: 'a/design', templates: 'a/design/templates' } as const;
 const str = (v: unknown, key: string) => String((v as Record<string, unknown>)?.[key] ?? '');
 
-type Size = DesignMeasure & { readonly sizeKey: string | null };
+type Size = DesignSizeKept;
 
 /** The size a new design is asked for in: a ready one, or the person's own, tidied and inside its limits. */
 function sizeOf(input: {
@@ -337,9 +343,11 @@ export const designSave = defineAddonCommand(designAddon, {
       d.edited_by_id === me && at.getTime() - new Date(d.updated_at).getTime() < SITTING_MS;
     // And the drawing as the last sitting left it (or as it started) is kept, to come back to.
     if (!sameSitting || d.revision === 1) await keepVersion(ctx, d, 'sitting');
+    // The design's size is its first page's: said again when that page's size changed, or another page came first.
+    const kept = await sizedToKeep(ctx, d, input.doc);
     await ctx.tx
       .update(designs)
-      .set({ doc: input.doc, revision, editedBy: me, changedAt: at })
+      .set({ doc: kept.doc, ...kept.size, revision, editedBy: me, changedAt: at })
       .where(eq(designs.recordId, d.id));
     if (!sameSitting || d.revision === 1)
       await ctx.emit({
@@ -419,7 +427,7 @@ export const designDuplicate = defineAddonCommand(designAddon, {
 export const designResize = defineAddonCommand(designAddon, {
   name: 'design.design.resize',
   description:
-    'Make it another size: a copy of a design, or of a template, laid out again for a page of another size. Everything keeps its place and is made bigger or smaller to fit, and backgrounds stretch to the new edges. The design it’s made from stays as it is.',
+    'Change size: a design, or a template, laid out again for a page of another size. Everything keeps its place and is made bigger or smaller to fit, and backgrounds stretch to the new edges. By default a copy is made and the design it’s made from stays as it is; with copy false the design itself changes, every page or only one, and what it was is kept as an earlier version first.',
   risk: 1,
   input: DesignResizeInput,
   output: DesignResizeOutput,
@@ -428,29 +436,54 @@ export const designResize = defineAddonCommand(designAddon, {
   ai: {
     tool: 'design_resize_design',
     description:
-      'Make a copy of a design (or of a template) in another size: a ready size by sizeKey (post, square, story, wide, email for an email header, flyer, newsletter, card, postcard, poster, sign), or a size of your own (unit in or px, with width and height). Everything keeps its place and is made bigger or smaller to fit, and backgrounds stretch to the new edges; nothing is rearranged, so when the answer says room is true the new page is a very different shape and the person may want to move things. The design it’s made from stays as it is. Asks the person first.',
+      'Change a design’s size (or a template’s): a ready size by sizeKey (post, square, story, wide, email for an email header, flyer, newsletter, card, postcard, poster, sign), or a size of your own (unit in or px, with width and height). Left as it is, this makes a copy in the new size and the design stays as it is. With copy false the design itself changes size: every page, or only the page named (counted from 1), which is how one design holds pages of different sizes; what it was is kept in Earlier versions. Everything keeps its place and is made bigger or smaller to fit, and backgrounds stretch to the new edges; nothing is rearranged, so when the answer says room is true the new page is a very different shape and the person may want to move things. Asks the person first.',
     autonomy: 'confirm',
     keywords: [
       'resize',
+      'change size',
       'another size',
       'different size',
       'make it a story',
       'square version',
       'make it a flyer',
       'turn it into a post',
+      'page size',
     ],
-    what: 'Make a copy in another size',
-    card: (rehearsed) => ({
-      title: W.resize.cardTitle(str(rehearsed, 'fromName')),
-      lines: [
-        { label: W.resize.from, value: str(rehearsed, 'fromSize') },
-        { label: W.resize.to, value: str(rehearsed, 'size') },
-        { label: W.resize.keeps, value: W.resize.keepsValue },
-      ],
-      ...((rehearsed as { room?: boolean }).room ? { warning: W.resize.room } : {}),
-    }),
+    what: (input) =>
+      (input as { copy?: boolean }).copy === false
+        ? 'Change the design’s size'
+        : 'Make a copy in another size',
+    card: (rehearsed) => {
+      const r = rehearsed as { copy?: boolean; room?: boolean; page?: number | null };
+      if (r.copy === false)
+        return {
+          title: W.resize.cardTitleHere(str(rehearsed, 'fromName')),
+          lines: [
+            { label: W.resize.from, value: str(rehearsed, 'fromSize') },
+            { label: W.resize.toHere, value: str(rehearsed, 'size') },
+            {
+              label: W.resize.what,
+              value: r.page ? W.resize.whatOne(r.page) : W.resize.whatAll,
+            },
+            { label: W.resize.before, value: W.resize.beforeValue },
+          ],
+          ...(r.room ? { warning: W.resize.roomHere } : {}),
+        };
+      return {
+        title: W.resize.cardTitle(str(rehearsed, 'fromName')),
+        lines: [
+          { label: W.resize.from, value: str(rehearsed, 'fromSize') },
+          { label: W.resize.to, value: str(rehearsed, 'size') },
+          { label: W.resize.keeps, value: W.resize.keepsValue },
+        ],
+        ...(r.room ? { warning: W.resize.room } : {}),
+      };
+    },
     outcome: (output) => ({
-      words: W.resize.done(str(output, 'name'), !!(output as { template?: boolean }).template),
+      words:
+        (output as { copy?: boolean }).copy === false
+          ? W.resize.doneHere(str(output, 'name'), str(output, 'size'))
+          : W.resize.done(str(output, 'name'), !!(output as { template?: boolean }).template),
       path: designPath(str(output, 'designId')),
     }),
     answer: (output) => ({
@@ -458,17 +491,87 @@ export const designResize = defineAddonCommand(designAddon, {
       link: designPath(str(output, 'designId')),
     }),
   },
-  emits: ['design.design.resized'],
+  emits: ['design.design.resized', 'design.design.changed'],
   async handler(ctx, input) {
-    const d = await loadDesign(ctx, input.designId);
+    const here = input.copy === false;
+    const d = await loadDesign(ctx, input.designId, { lock: here });
     const size = sizeOf(input);
-    const was = { sizeKey: d.size_key, unit: d.unit, width: d.width, height: d.height };
-    const from = pageSizeOf(was);
-    const to = pageSizeOf(size);
-    // The same page, measured the same way: a copy would be the design again.
-    if (samePage(from, to) && size.unit === d.unit)
+    const was = sizeOfRow(d);
+    const before = DesignDoc.parse(d.doc);
+    const many = before.pages.length;
+    // What the design is now, in words: its one size, or that its pages differ.
+    const sizes = sizesOf(before.pages, was);
+    const fromSize = (page: number | null): string =>
+      page !== null
+        ? sizeWords(sizeOnPage(before.pages[page], was))
+        : sizes.length > 1
+          ? W.resize.mixed
+          : sizeWords(sizes[0]!);
+
+    if (here) {
+      const only = input.page === undefined ? null : input.page - 1;
+      if (only !== null && !before.pages[only])
+        throw HfosError.rule(
+          'design_size_page_gone',
+          404,
+          DESIGN_REFUSALS.sizePageGone(input.page!, many),
+        );
+      const asked = before.pages.filter((_, i) => only === null || i === only);
+      if (asked.every((p) => sameSizeKept(sizeOnPage(p, was), size)))
+        throw HfosError.rule(
+          'design_size_same',
+          409,
+          only === null ? DESIGN_REFUSALS.sameSizeHere : DESIGN_REFUSALS.samePageSize(only + 1),
+        );
+      const read = DesignDoc.safeParse(withPagesSized(before, was, size, only));
+      if (!read.success)
+        throw HfosError.rule('design_change_wont_keep', 422, DESIGN_REFUSALS.changeWontKeep);
+      checkDoc(ctx, read.data);
+      // What it was is always kept first: the editor's Undo doesn't reach a change made from outside it.
+      await keepVersion(ctx, d, 'sitting');
+      const kept = await sizedToKeep(ctx, d, read.data);
+      const revision = d.revision + 1;
+      await ctx.tx
+        .update(designs)
+        .set({
+          doc: kept.doc,
+          ...kept.size,
+          revision,
+          editedBy: userIdOf(ctx.actor),
+          changedAt: changeMoment(ctx.meta),
+          preview: null,
+          previewRevision: null,
+        })
+        .where(eq(designs.recordId, d.id));
+      const words = sizeWords(size);
+      await ctx.emit({
+        type: 'design.design.changed',
+        entityType: 'custom_record',
+        entityId: d.id,
+        payload: { designId: d.id, revision, steps: 1, template: d.template },
+        after: { changes: [W.resize.said(words, only === null ? null : only + 1, many)] },
+      });
+      return {
+        designId: d.id,
+        name: d.name,
+        template: d.template,
+        fromDesignId: d.id,
+        fromName: d.name,
+        fromSize: fromSize(only),
+        size: words,
+        pages: many,
+        room: sizingLeavesRoom(before, was, size, only),
+        copy: false,
+        page: only === null ? null : only + 1,
+      };
+    }
+
+    if (input.page !== undefined)
+      throw HfosError.rule('design_copy_whole_only', 400, DESIGN_REFUSALS.copyWholeOnly);
+    // Every page that size already, measured the same way: a copy would be the design again.
+    if (before.pages.every((p) => sameMeasure(sizeOnPage(p, was), size)))
       throw HfosError.rule('design_size_same', 409, DESIGN_REFUSALS.sameSize);
-    const read = DesignDoc.safeParse(resizedDoc(DesignDoc.parse(d.doc), from, to));
+    const read = DesignDoc.safeParse(resizedDoc(before, pageSizeOf(was), pageSizeOf(size)));
     if (!read.success)
       throw HfosError.rule('design_change_wont_keep', 422, DESIGN_REFUSALS.changeWontKeep);
     checkDoc(ctx, read.data);
@@ -507,10 +610,12 @@ export const designResize = defineAddonCommand(designAddon, {
       template: d.template,
       fromDesignId: d.id,
       fromName: d.name,
-      fromSize: sizeWords(was),
+      fromSize: fromSize(null),
       size: sizeWords(size),
-      pages: read.data.pages.length,
-      room: resizeLeavesRoom(from, to),
+      pages: many,
+      room: sizingLeavesRoom(before, was, size),
+      copy: true,
+      page: null,
     };
   },
 });
@@ -637,14 +742,17 @@ export const versionRestore = defineAddonCommand(designAddon, {
       throw HfosError.rule('design_version_gone', 404, DESIGN_REFUSALS.versionGone);
     await keepVersion(ctx, d, 'restore');
     // What followed the brand kit then follows it as it is now.
-    const doc = withBrand(read.data, brandKitOf(await loadKit(ctx)), pageSizeOf(d));
-    checkDoc(ctx, doc);
+    const branded = withBrand(read.data, brandKitOf(await loadKit(ctx)), pageSizeOf(d));
+    checkDoc(ctx, branded);
+    // A version whose first page was another size brings the design's size back with it.
+    const { doc, size } = await sizedToKeep(ctx, d, branded);
     const revision = d.revision + 1;
     const at = changeMoment(ctx.meta);
     await ctx.tx
       .update(designs)
       .set({
         doc,
+        ...size,
         revision,
         editedBy: userIdOf(ctx.actor),
         changedAt: at,
@@ -665,6 +773,8 @@ export const versionRestore = defineAddonCommand(designAddon, {
       revision,
       savedAt: at.toISOString(),
       doc,
+      ...sizeOfRow(d),
+      ...size,
     };
   },
 });
@@ -1296,12 +1406,15 @@ export const designChange = defineAddonCommand(designAddon, {
     checkDoc(ctx, read.data);
     // What it was is always kept first: the editor's Undo doesn't reach a change made from outside it.
     await keepVersion(ctx, d, 'sitting');
+    // Moving or removing pages can leave a page of another size first: the design's size follows it.
+    const kept = await sizedToKeep(ctx, d, read.data);
     const revision = d.revision + 1;
     const at = changeMoment(ctx.meta);
     await ctx.tx
       .update(designs)
       .set({
-        doc: read.data,
+        doc: kept.doc,
+        ...kept.size,
         revision,
         editedBy: userIdOf(ctx.actor),
         changedAt: at,

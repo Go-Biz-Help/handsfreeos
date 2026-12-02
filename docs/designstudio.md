@@ -11,13 +11,14 @@ The owner's decisions and the build order are in `HANDSFREEOS_DESIGN_STUDIO_IMPL
 the editor; part 2, the ready-made templates and following the brand kit; part 3, pages, PDF, earlier versions
 and files the worker draws; part 4, the Assistant making and changing designs, and AI words; part 5, icons,
 QR codes, cropping, groups, word effects, free photos and finding a design by its words; part 6, AI pictures,
-Remove background and Make it another size; part 7, the phone app: see a design, share it and change its
+Remove background and a copy in another size; part 7, the phone app: see a design, share it and change its
 words; part 8, the bigger brand kit: more colors, a font for headings and more logos, kept in core; part 9,
 one for each customer: blanks in a design's words, filled for each of many; part 10, size and place: the size
 and the angle said on the page and typed in the panel, Keep shape, a lock for X, Y and the angle, and Fit box to
-words; and part 11, picking, locking, shapes and fonts: a box dragged on the page to pick several things, a
+words; part 11, picking, locking, shapes and fonts: a box dragged on the page to pick several things, a
 right-click menu, a locked thing that's picked and unlocked on the page, 16 more shapes, and a font list that tries
-a font on the page before it's kept. The add-on is in
+a font on the page before it's kept; and part 12, sizes: Change size changes the design itself, every page or
+only one, so one design holds pages of different sizes. The add-on is in
 `development`, offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
 business.
 
@@ -52,7 +53,7 @@ business.
 | Changing a drawing a step at a time, and reading it as a list   | `steps.ts` (pure; read only by the server)                                           |
 | AI words: what's asked of the model, and what's offered back    | `write.ts` (pure)                                                                    |
 | AI pictures: names, shapes, limits, refusals, what's sent       | `aipictures.ts` (pure), `ops/aipictures.ts`                                          |
-| Make it another size: laying a drawing out for another page     | `resize.ts` (pure)                                                                   |
+| Change size: laying a drawing out for another page              | `resize.ts` (pure)                                                                   |
 | A customer's details on a design: the blanks, and filling them  | `blanks.ts` (pure; the editor, the server and the worker all fill with it)           |
 | What each customer, company, lead or record fills a blank with  | `ops/fill.ts`                                                                        |
 | Where the Assistant finds each page                             | `ai-places.ts`                                                                       |
@@ -67,7 +68,7 @@ business.
 | The editor, its pages strip, AI words, Download and its dialogs | `apps/web/src/addons/design/editor/`                                                 |
 | The Crop box, and where a picture is shown from                 | `editor/crop-dialog.tsx`, `editor/src.ts`                                            |
 | The right-click menu, and the font list                         | `editor/page-menu.tsx`, `editor/font-pick.tsx`                                       |
-| Make a picture, Remove background, and Make it another size     | `editor/ai-pictures.tsx`, `editor/resize-dialog.tsx`, `size-picker.tsx`              |
+| Make a picture, Remove background, and Change size              | `editor/ai-pictures.tsx`, `editor/resize-dialog.tsx`, `size-picker.tsx`              |
 | Make one for each customer, and handing a file to the browser   | `editor/many-dialog.tsx`, `editor/save-file.ts`                                      |
 | The Assistant's checklist for its screens                       | `packages/core/src/assistant/ledger/design.json`                                     |
 | The screen boards the owner reviewed                            | `design/designstudio/`                                                               |
@@ -121,6 +122,8 @@ New design offers the ready sizes in `DESIGN_SIZES`, in two groups.
   600 pixels an email is wide.
 - **Your own size** is typed in inches (1 to 48) or pixels (100 to 5,000). Inches keep two decimals.
 - **A new design is named after its size** ("Newsletter") when no name is typed, and "Design" in a size of its own.
+- **A design's size is its first page's.** Every page starts that size, and any page can be given another ("Pages
+  of different sizes"). Designs, Search everything and the phone's list show the first page's size.
 
 ## Following the brand kit
 
@@ -255,13 +258,14 @@ the worker draws all come from one place. That is why a file matches the screen.
 
 ## Pages
 
-A design holds up to 12 pages, all the design's own size: both sides of a card, a carousel's slides, a
-newsletter's pages.
+A design holds up to 12 pages: both sides of a card, a carousel's slides, a newsletter's pages. They start all
+one size, and any page can be given a size of its own ("Pages of different sizes").
 
-- **The strip under the page** shows each page as a small picture with its number. Pressing one shows it. Beside
+- **The strip under the page** shows each page as a small picture in its own shape, with its number. Pressing one
+  shows it. Beside
   them: move earlier, move later, copy, remove (never the last one) and Add a page.
-- **A new page starts on the paper of the one it comes after,** still following the brand kit where that one does.
-  A copy has ids of its own.
+- **A new page starts on the paper of the one it comes after,** at its size, still following the brand kit where
+  that one does. A copy has ids of its own.
 - **A thing is added to the page that's showing.** Changing, moving and removing a thing find its page on their own
   (`things.ts`), so the rest of the editor never asks which page.
 - **Undo covers pages too.** Removing a page says so, and Undo brings it back.
@@ -572,6 +576,8 @@ Search everything finds a design or one of the business's templates by its name,
   it in place of what's there (`design.version.restore`), after keeping what was there as a version too, so
   bringing one back never loses anything. The revision moves on, so another open editor is asked to reload.
 - **It comes back in the brand kit as it is now.** What followed the kit then follows it today.
+- **It comes back in the size it was.** A version from before a change of size brings that size back with it, page
+  by page ("Pages of different sizes" says how a version remembers).
 - **They go with their design.** Archiving a design keeps them; deleting the add-on's data for good removes them.
 - **A change the Assistant makes always keeps what was there first,** whenever the last sitting was, so its work
   can always be taken back ("The Assistant changes a design").
@@ -599,6 +605,10 @@ Download draws the file in the browser, from the same drawing the editor shows.
   size before the download.
 - **More than one page:** every page or the one showing. Several pictures come down as one zip file (`zip.ts`,
   stored, not squeezed: the pictures already are).
+- **Pages of different sizes each come out at their own.** A PDF's pages are each their own size, and each picture
+  in a zip is its page's. The dialog then says "Each page comes out at its own size", and a PDF says the sharpness
+  of its biggest page, which is the least sharp. Print edges are offered when a page that's coming down is in
+  inches, and every page in the file gets them at its own size.
 - **See-through background** (PNG) leaves the page's own color out.
 - **Print edges** (PDF, a design in inches) carries the picture an eighth of an inch past the cut on every side
   and marks each corner, as a print shop asks. The edges are the page's own edges mirrored outward, so nothing the
@@ -868,11 +878,18 @@ A picture made from a few words, and a picture with its background taken away. B
 - **Development and the browser tests use stand-ins:** a plain two-color picture, and an oval kept from the
   picture's middle.
 
-## Make it another size
+## Change size
 
-A copy of a design laid out for a page of another size: ⋯ → Make it another size, then a size picked the way a new
-design's is (`design.design.resize`; the Assistant's `design_resize_design`).
+A design laid out for a page of another size: ⋯ → Change size, or Change size under Size in the panel with
+nothing picked. The size is picked the way a new design's is, then what gets it (`design.design.resize`; the
+Assistant's `design_resize_design`).
 
+- **The design itself, every page.** This is what it starts on from the ⋯ menu. It's one change in the editor, so
+  Undo takes it back and Redo makes it again, and it saves like any other change.
+- **Only the page that's showing,** offered when there's more than one page, and what it starts on from the
+  panel. The other pages stay as they are ("Pages of different sizes").
+- **A copy.** The design it was made from stays as it is, and a template's copy is a template. It's named for its
+  size: "Spring flyer (Square post)". What isn't saved yet is saved first, and the copy opens in the editor.
 - **Nothing is rearranged, so nothing comes out broken** (`resize.ts`, pure). Every page is made bigger or smaller,
   all together, until it fits the new page, and set in its middle. Words keep their lines, and everything keeps
   its place beside everything else.
@@ -881,11 +898,53 @@ design's is (`design.design.resize`; the Assistant's `design_resize_design`).
   itself rather than being squashed.
 - **Words, icons, QR codes, turned things and pictures cut to a circle are never stretched.** A line never gets
   thicker.
-- **A very different shape leaves room** (a story made into a wide post). The box says so before the copy is
-  made, and so does the Assistant's card (`resizeLeavesRoom`: the design fills under two thirds of the page).
-- **It's a copy.** The design it was made from stays as it is, and a template's copy is a template. It's named for
-  its size: "Spring flyer (Square post)".
-- **No AI, and nothing charged.** The size it already is is refused (`design_size_same`).
+- **A very different shape leaves room** (a story made into a wide post). The box says so before anything
+  changes, and so does the Assistant's card (`resizeLeavesRoom`: the design fills under two thirds of the page).
+- **No AI, and nothing charged.**
+- **The size it already is is refused** (`design_size_same`), in words for what was asked: the design, the page,
+  or the copy. The design itself can take another name for the same measurements (a Flyer made a Newsletter); a
+  copy can't, since it would be the design again.
+- **The Assistant does all three with one tool.** Left as it is, `design_resize_design` makes a copy. With
+  `copy: false` the design itself changes, every page or only `page` (counted from 1), on a card that says what
+  it is, what it will be and which pages. What it was is kept as an earlier version first, since the editor's
+  Undo doesn't reach a change made outside it. An open editor is told, and shows the new size without a reload.
+  A copy of one page is refused (`design_copy_whole_only`), and so is a page that isn't there
+  (`design_size_page_gone`).
+
+## Pages of different sizes
+
+One design can hold a square post, a story and a flyer: each page may say a size of its own.
+
+- **A page's size is in the drawing:** `size` on the page, as `{ sizeKey, unit, width, height }` (`PageOwnSize` in
+  `doc.ts`). A ready size's key must be that size, and a size of the person's own keeps the same limits as a new
+  design's. A page that says none is the design's size, which is how every drawing kept before part 12 reads.
+- **The design's own size is its first page's.** The design's row (`size_key`, `unit`, `width`, `height`) always
+  says the first page's size, however that page came to be first: its size changed, a page was moved in front of
+  it, the first page was removed, or an earlier version came back. `sizedToKeep` (`ops/common.ts`) does it for
+  every command that writes a drawing.
+- **Earlier versions remember without being asked.** A version kept before part 12 says no sizes, so it means
+  "the design's size". When the design's size is about to change, `sizedToKeep` first writes the old size onto
+  every page of the kept versions that says none. A version read afterwards still says what it was drawn for.
+- **The editor says every page's size.** It writes the design's size onto each page as it opens, on the
+  Assistant's catch-up and on a version brought back (`withSizesSaid`), so a change of size is a plain change to
+  the drawing and Undo covers it. The page that's showing decides the paper, the rulers' units and the fit to the
+  screen.
+- **An editor newer than its API offers only a copy.** A push to `main` reaches the browser minutes before it
+  reaches the API, and an API from before part 12 would drop a page's size from a save without a word.
+  `design.design.get` says `pageSizes: true` when it keeps them, and Change size offers the design itself and one
+  page only then.
+- **The panel says the size** with nothing picked: "Story · 1080 × 1920", and "This design has pages of 2 sizes."
+  when they differ.
+- **Everything that draws a page asks for that page's size** (`pageSizeOn`, `sizeOnPage` in `sizes.ts`): the
+  editor, the strip, a small picture, Download, Make one for each customer, Earlier versions, a file the worker
+  draws, the phone's picture, the brand kit's catch-up (a new logo is placed on its own page), and the Assistant's
+  steps, which place by numbers on the page they're on.
+- **The Assistant is told.** `design_get_design` says a page's `size`, `width` and `height` when the page says a
+  size of its own.
+- **A copy in another size is one size all through.** Each page is laid out from its own size, and none of the
+  copy's pages says a size of its own.
+- **Make it an email reads the page that's showing, at its size.** Use a design, from a campaign's own email,
+  reads the first page. The phone frames each page in its own shape.
 
 ## On the phone
 
@@ -942,7 +1001,7 @@ link to Templates opens the web.
   business's own, making a whole design from words, changing one in steps, renaming, copying, saving as a
   template, bringing an earlier version back, putting a design on a customer as a PDF or a PNG, putting one on
   each of up to 100 customers, companies, leads or records with their own details filled in
-  (`design_put_on_each`), keeping one in Your pictures, making a copy in another size, removing one, and the two
+  (`design_put_on_each`), keeping one in Your pictures, changing a design's size or making a copy in another size, removing one, and the two
   that spend money: making a picture with AI and removing a picture's background, each on a card that says the
   cost.
 - **It writes a blank as words.** A step's text may hold `{{person.first_name}}`; the change and put-on-each
@@ -1002,8 +1061,13 @@ link to Templates opens the web.
 - **Whoever asks for an AI picture must be able to add a picture to Your pictures themselves,** since that's where
   the worker keeps it. The commands check `canAddPictures` before they ask.
 - **An AI picture is charged once, when it's kept,** never when it's asked for and never for one that failed.
-- **Make it another size never rearranges.** It scales everything together and stretches only what reached an
+- **Change size never rearranges.** It scales everything together and stretches only what reached an
   edge. Moving things by guesswork made broken designs in every tool that tried it.
+- **The design's row says its first page's size.** Anything that writes a drawing goes through `sizedToKeep`,
+  which also tells the kept versions the old size before it changes. Write `doc` without it and a design's card,
+  its small picture and its earlier versions can come out the wrong size.
+- **Never draw a page at the design's size.** Ask for the page's own (`pageSizeOn`, `sizeOnPage`). A page that
+  says no size is the design's, and that's the only time the design's size is a page's.
 - **A QR code's link is never rewritten.** No redirect through HandsFreeOS, so a printed code works for as long as
   its link does.
 - **The icons file is written by its script.** Add an icon in `scripts/design-icons.mjs` and run it.
@@ -1152,7 +1216,7 @@ link to Templates opens the web.
 
 - **Remove background is its own service,** fal.ai's cut-out model, picked by the owner on 2 Dec 2026. The image
   model the plan assumed draws the whole picture again.
-- **Make it another size uses no AI.** It's a rule: scale everything together, and stretch what reached an edge.
+- **Make it another size (now Change size) uses no AI.** It's a rule: scale everything together, and stretch what reached an edge.
   It's free, it's instant, and it can't come out broken. A very different shape leaves room, and says so.
 - **A picture is made in a job, with an ask the editor reads.** It takes up to a couple of minutes, too long for a
   request. This is also the first job here that tells the person how it ended.
@@ -1224,8 +1288,28 @@ link to Templates opens the web.
   lines, no size or place to type and no lock that kept it one thing. Several things dragged together now snap
   as one, the panel has Size and place for them, and a group locked whole is picked and unlocked whole.
 
+## Where part 12 differs from the plan
+
+- **Part 12 wasn't in the first plan.** It's from the owner's notes of 2 Dec 2026: "resize the whole design with
+  the standard options or with a custom size" and "different sized pages in the same project/design". Until now a
+  design's size was fixed when it started, and another size meant a copy.
+- **Make it another size became Change size.** One box does both, with a choice of what gets the new size. The
+  copy is still there, and still what the Assistant's tool does unless it's told otherwise, so nothing that asked
+  for a copy before changes a design now.
+- **A page's size is kept in the drawing, not in a table of its own.** The drawing's `v` stays 1: a page that says
+  no size reads as it always did. No migration, and no `dataMigrations` step.
+- **The design's row follows its first page** rather than being a size of its own. One size on the row keeps
+  Designs, search and the phone's list as they were.
+- **A tab left open from before part 12 drops a page's own size when it saves.** It doesn't know the word. It's
+  asked to reload as soon as anyone else saves, and the earlier version has the sizes.
+
 ## Not yet
 
+- Picking which pages change size, other than all of them or the one showing. Change one at a time.
+- A page's size changed by dragging the paper's edge, and turning a page on its side with one button. Type the
+  size the other way round.
+- Change size moving things about for a very different shape. It leaves room, and the person moves them.
+- Print edges for some pages of a PDF and not others. With a page in inches among them, every page gets them.
 - A group's own angle and size, remembered: a group is a mark on each thing, so its angle is its bottom thing's
   and its box is always straight on the page.
 - Snapping while several things are resized or turned, and snapping to an even gap between things.
@@ -1271,7 +1355,6 @@ link to Templates opens the web.
 - More than one effect on a box of words, and a curve to them.
 - Changing part of a picture with AI: taking one thing out of a photo, or making a photo wider.
 - Removing the background of a free photo or the logo. Only a picture in Your pictures.
-- Make it another size moving things about for a very different shape. It leaves room, and the person moves them.
 - Telling someone who left the editor that their picture is ready. It's in Your pictures when they come back.
 - The price list naming a design's picture. A picture made here is charged as `ai.image`, which the Balance page's
   price list calls "A photo-style picture the AI makes for a post" (`packages/core/src/queries/wallet.ts`), and a

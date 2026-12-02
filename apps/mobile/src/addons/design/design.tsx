@@ -10,7 +10,7 @@ import {
 } from '@hfos/core/addons/design/phone';
 import { DESIGN_LIMITS } from '@hfos/core/addons/design/doc';
 import type { DesignGetOutput, DesignStep } from '@hfos/core/addons/design/schemas';
-import { pageSizeOf } from '@hfos/core/addons/design/sizes';
+import { pageSizeOf, pageSizeOn } from '@hfos/core/addons/design/sizes';
 import { agoWords, DESIGN_WORDS as W } from '@hfos/core/addons/design/words';
 import * as React from 'react';
 import { Image, useWindowDimensions, View } from 'react-native';
@@ -216,8 +216,10 @@ export function DesignView({
   const changed = wordsSteps(all, typed).length;
   const problem = changed ? wordsProblem(all, typed) : null;
   const off = busy !== null || !online;
-  // As wide as the screen has room for, and no taller than a story stays in view at.
-  const ratio = size.width / size.height;
+  // As wide as the screen has room for, and no taller than a story stays in view at: in the shape of the page
+  // that's showing, which may be a size of its own.
+  const showing = pageSizeOn(design.doc.pages[pageNo - 1], size);
+  const ratio = showing.width / showing.height;
   const tall = Math.min((screenWide - SIDES) / ratio, PAGE_TALLEST);
   const frame = { width: Math.round(tall * ratio), height: Math.round(tall) };
   return (

@@ -4,7 +4,7 @@
  * written. A design picked here is read into the email's blocks, its words still words and its buttons still buttons,
  * and put in the editor below in place of the blocks there. Nothing is saved until the person saves the email.
  */
-import { pageSizeOf } from '@hfos/core/addons/design/sizes';
+import { pageSizeOf, pageSizeOn } from '@hfos/core/addons/design/sizes';
 import { emailButtonLinkGuess, fillEmailSlices } from '@hfos/core/addons/design/email';
 import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
 import type { DesignDoc } from '@hfos/core/addons/design/doc';
@@ -60,8 +60,13 @@ export default function CampaignEmailSlot({ workspaceId, onUse }: SlotProps<'cam
           .then(unwrap),
         apiBrowser().POST('/v1/queries/design.kit.get', { body: { workspaceId } }).then(unwrap),
       ]);
-      const page = pageSizeOf({ unit: design.unit, width: design.width, height: design.height });
-      read = await readDesign(workspaceId, design.doc as unknown as DesignDoc, page);
+      // Its first page, which may be a size of its own.
+      const doc = design.doc as unknown as DesignDoc;
+      const page = pageSizeOn(
+        doc.pages[0],
+        pageSizeOf({ unit: design.unit, width: design.width, height: design.height }),
+      );
+      read = await readDesign(workspaceId, doc, page);
       const { plan } = read;
       if (!plan.live) return setProblem(L.noWords);
       if (plan.slices.length && !canKeep) return setProblem(L.cantKeep);

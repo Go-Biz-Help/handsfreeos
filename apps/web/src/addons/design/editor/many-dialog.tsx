@@ -14,7 +14,12 @@ import {
 import { fontsIn, type DesignDoc } from '@hfos/core/addons/design/doc';
 import type { PageSize } from '@hfos/core/addons/design/layout';
 import { designPdf, type PdfWriter } from '@hfos/core/addons/design/pdf';
-import { downloadSizeOf, type DesignMeasure } from '@hfos/core/addons/design/sizes';
+import {
+  downloadSizeOf,
+  pageSizeOn,
+  sizeOnPage,
+  type DesignSizeKept,
+} from '@hfos/core/addons/design/sizes';
 import { DESIGN_WORDS, designFileName } from '@hfos/core/addons/design/words';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -72,7 +77,8 @@ export function ManyDialog({
   workspaceId: string;
   designId: string;
   name: string;
-  size: DesignMeasure;
+  /** The design's size, and the page it makes: what a page that says no size of its own is. */
+  size: DesignSizeKept;
   page: PageSize;
   doc: DesignDoc;
   /** Saves what the editor hasn't saved yet. False when it couldn't. */
@@ -98,7 +104,9 @@ export function ManyDialog({
 
   const blanks = useMemo(() => blanksIn(doc), [doc]);
   const pages = doc.pages.length;
-  const out = downloadSizeOf(size);
+  // Each page comes out at its own size, as sharp as a page that size is drawn.
+  const sizeOn = (pageNo: number) => sizeOnPage(doc.pages[pageNo], size);
+  const first = pageSizeOn(doc.pages[0], page);
 
   useEffect(() => {
     if (!open) return;
@@ -312,7 +320,7 @@ export function ManyDialog({
         return;
       }
       await fontsReady(fontsIn(doc));
-      const files: { name: string; bytes: Uint8Array }[] = [];
+      const files: { name: string; bytes: Uint8Array; size: DesignSizeKept }[] = [];
       const names = new Map<string, number>();
       for (const [i, fill] of got.entries()) {
         setBusy(L.drawing(i + 1, got.length));
@@ -323,7 +331,7 @@ export function ManyDialog({
         const who = count > 1 ? `${fill.name} ${count}` : fill.name;
         for (let pageNo = 0; pageNo < pages; pageNo++) {
           const file = await drawFile(filled, page, srcOf, {
-            scale: out.scale,
+            scale: downloadSizeOf(sizeOn(pageNo)).scale,
             type: 'image/jpeg',
             quality: 0.92,
             page: pageNo,
@@ -334,6 +342,7 @@ export function ManyDialog({
               'jpg',
             ),
             bytes: await bytesOf(file.blob),
+            size: sizeOn(pageNo),
           });
         }
       }
@@ -344,7 +353,11 @@ export function ManyDialog({
         const pdf = await designPdf(lib as unknown as PdfWriter, {
           name: all,
           size,
-          pages: files.map((f) => ({ bytes: f.bytes, type: 'image/jpeg' as const })),
+          pages: files.map((f) => ({
+            bytes: f.bytes,
+            type: 'image/jpeg' as const,
+            size: f.size,
+          })),
           edges: false,
         });
         fileName = designFileName(all, 'pdf');
@@ -525,8 +538,8 @@ export function ManyDialog({
           <div>
             <p className="mb-2 text-[13px] font-medium text-text">{L.preview}</p>
             <DesignPicture
-              width={page.width}
-              height={page.height}
+              width={first.width}
+              height={first.height}
               picture={picture && picture !== 'failed' ? picture : null}
               empty={
                 !showing

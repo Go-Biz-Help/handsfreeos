@@ -86,6 +86,11 @@ export const DesignListOutput = z.object({
 export const DesignGetOutput = DesignRow.extend({
   doc: DesignDoc,
   canRemove: z.boolean(),
+  /**
+   * This API keeps a page's own size (docs/designstudio.md, "Pages of different sizes"). Said so an editor newer
+   * than the API it reached, in the minutes of a deploy, doesn't change a size that the save would then drop.
+   */
+  pageSizes: z.literal(true),
 });
 export type DesignGetOutput = z.infer<typeof DesignGetOutput>;
 
@@ -126,14 +131,29 @@ export const DesignMadeOutput = z.object({
 });
 
 /**
- * Make it another size (./resize.ts): a copy of a design, laid out again. The new size is said the way a new
+ * Change size (./resize.ts): a design laid out again for another size. A copy of it by default, which the design
+ * itself stays beside; with `copy` false the design itself, every page or one. The new size is said the way a new
  * design's is: a ready one, or the person's own.
  */
 export const DesignResizeInput = z.object({
   workspaceId: uuid,
   designId: uuid,
-  /** Left out: the design's name and the new size, "Spring flyer (Square post)". */
+  /** Left out: the design's name and the new size, "Spring flyer (Square post)". Only a copy is named. */
   name: Name.optional(),
+  copy: z
+    .boolean()
+    .optional()
+    .describe(
+      'Left out or true: a copy is made in the new size, and the design stays as it is. False: the design itself changes size (what it was is kept in Earlier versions).',
+    ),
+  page: z
+    .int()
+    .min(1)
+    .max(DESIGN_LIMITS.pages)
+    .optional()
+    .describe(
+      'With copy false: only this page changes size (counted from 1), so one design can hold pages of different sizes. Left out, every page changes.',
+    ),
   sizeKey: z
     .enum(DESIGN_SIZE_KEYS)
     .optional()
@@ -160,6 +180,10 @@ export const DesignResizeOutput = z.object({
   pages: z.int(),
   /** Set when the new page is so different a shape that the copy has room left over. */
   room: z.boolean(),
+  /** True when a copy was made; false when the design itself changed size. */
+  copy: z.boolean(),
+  /** The one page that changed, counted from 1; null for every page, and for a copy. */
+  page: z.int().nullable(),
 });
 
 export const DesignRenameInput = z.object({ workspaceId: uuid, designId: uuid, name: Name });
@@ -289,7 +313,14 @@ export const DesignVersionListOutput = z.object({ versions: z.array(DesignVersio
 export type DesignVersionListOutput = z.infer<typeof DesignVersionListOutput>;
 
 export const DesignVersionRef = z.object({ workspaceId: uuid, designId: uuid, versionId: uuid });
-export const DesignVersionGetOutput = DesignVersionRow.extend({ doc: DesignDoc });
+/** A design's size as its row says it now: what a page of a drawing that says no size of its own is. */
+const SizeNow = {
+  sizeKey: z.string().nullable(),
+  unit: z.enum(DESIGN_UNITS),
+  width: z.number(),
+  height: z.number(),
+};
+export const DesignVersionGetOutput = DesignVersionRow.extend({ doc: DesignDoc, ...SizeNow });
 export type DesignVersionGetOutput = z.infer<typeof DesignVersionGetOutput>;
 
 /** A design after an earlier version was brought back: its new revision and its drawing, for an open editor. */
@@ -297,6 +328,7 @@ export const DesignVersionRestoreOutput = DesignMadeOutput.extend({
   revision: z.int(),
   savedAt: z.string(),
   doc: DesignDoc,
+  ...SizeNow,
 });
 
 // ------------------------------------------------------------------------------------------------ on a customer
