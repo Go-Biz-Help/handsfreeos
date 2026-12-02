@@ -124,7 +124,12 @@ from the first batch, the order is:
     13b. **Curved and wavy words (built).** Words bent into an arch, a dip or a full ring, and anywhere in between,
     or set along waves. The owner asked for the full circle and the waves while it was being built.
 
-14. **Graphics, frames and photo grids.** Drawn here, like the shapes.
+14. **Graphics (built).** 59 small drawings of our own in six kinds, each in up to three colors: seals and
+    labels, ribbons and banners, lines and dividers, backdrops, doodles, and borders and wreaths. Drawn here by
+    code, like the shapes; nothing brought in.
+
+    14b. **Frames and photo grids.** A shape that waits for a picture, and a layout of them.
+
 15. **Charts and tables.**
 16. **Animations, and a video to download with sound.** For words, for things and between pages.
 
@@ -393,6 +398,28 @@ what the Assistant makes and changes today).
 - **Where it differs from the notes.** The notes' picture showed one Curve setting. The owner then asked for a
   full circle, anywhere in between, and wavy too, so there are two sliders. Letters are turned to follow the
   bend; they aren't stretched into a shape. No migration.
+
+## Part 14 as built
+
+- **Graphics, in the rail.** A list of 59, each tile the graphic itself. A word finds one ("ribbon", "seal",
+  "arrow"), and a row of six kinds narrows it. Press one and it's on the page.
+- **Six kinds.** Seals and labels (10), Ribbons and banners (6), Lines and dividers (11), Backdrops (11), Doodles
+  (17), and Borders and wreaths (4).
+- **Ours, every one.** Each is worked out by code in `graphics.ts`: outlines filled or drawn as lines. Nothing is
+  traced or brought in, so there's no license to keep and nothing to load.
+- **Up to three colors.** A new one comes in the brand color and follows the brand kit after. One with a second
+  or third color (a seal's ring, bunting's flags, confetti) has a picker for each. A ribbon's folded tails are
+  its one color made deeper, so one pick recolors all of it.
+- **A thing like any other.** It moves, resizes, turns, snaps, locks, groups, fades, copies and takes a typed
+  size. A seal or a wreath keeps its shape as it's resized, a ribbon or a line stretches, and Keep shape changes
+  either.
+- **The same on screen, in a download, a PDF, a file on a customer and the phone's picture.** In an email it
+  becomes a picture.
+- **The Assistant** adds one by its key or a word for what it shows (`add_graphic`), swaps one for another, and
+  sets its colors, on the card it already uses for changing a design.
+- **Where it differs from the notes.** The notes asked for several of each kind of thing, with a picture of
+  another tool's list. Graphics is the first kind; the drawings, their names and their six kinds are ours. Frames
+  and photo grids follow as part 14b. No migration.
 
 ## Staying clear of Canva
 

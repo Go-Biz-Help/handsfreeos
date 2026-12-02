@@ -1,8 +1,8 @@
 # Design Studio
 
 An add-on (`design`) where a business makes its own flyers, social posts, newsletters, business cards, postcards,
-posters and signs, in its own brand. A person picks a size, puts words, pictures, shapes, icons, QR codes and free
-photos on the page, and downloads a picture or a PDF to post or print. Or they start from a ready-made template that already wears their logo, color,
+posters and signs, in its own brand. A person picks a size, puts words, pictures, shapes, icons, graphics, QR codes
+and free photos on the page, and downloads a picture or a PDF to post or print. Or they start from a ready-made template that already wears their logo, color,
 font and details. A design holds up to 12 pages, keeps its earlier versions, and goes on a customer's page as a
 file. Any design can be saved as a template of their own, and the next one started from it. One design can be made
 for each of many customers, with their own name and address in its blanks.
@@ -18,8 +18,9 @@ and the angle said on the page and typed in the panel, Keep shape, a lock for X,
 words; part 11, picking, locking, shapes and fonts: a box dragged on the page to pick several things, a
 right-click menu, a locked thing that's picked and unlocked on the page, 16 more shapes, and a font list that tries
 a font on the page before it's kept; part 12, sizes: Change size changes the design itself, every page or
-only one, so one design holds pages of different sizes; and part 13, more for words: eight more word effects,
-each on a tile that shows it, and twelve ready-made looks. The add-on is in
+only one, so one design holds pages of different sizes; part 13, more for words: eight more word effects,
+each on a tile that shows it, and twelve ready-made looks; part 13b, curved and wavy words; and part 14, graphics:
+59 small drawings of our own (seals, ribbons, lines, backdrops, doodles and borders) in up to three colors. The add-on is in
 `development`, offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
 business.
 
@@ -37,6 +38,7 @@ business.
 | Drawing a thing, and laying a page out off-screen               | `nodes.ts` (pure; whoever draws hands the engine in)                                 |
 | The drawn shapes: a star, an arrow, a heart and the rest        | `shapes.ts` (pure)                                                                   |
 | The ready-made looks for words                                  | `looks.ts` (pure)                                                                    |
+| The graphics: every one's drawing, colors, and finding one      | `graphics.ts` (pure; drawn by its own sums, nothing brought in)                      |
 | The icons, and finding one by a word                            | `icons.ts` (pure; written by `scripts/design-icons.mjs`, never by hand)              |
 | Free photos: the library's addresses, credits and search shapes | `photos.ts` (pure)                                                                   |
 | A design as a PDF, with a print shop's edges                    | `pdf.ts` (pure; whoever makes the file hands the writer in)                          |
@@ -460,6 +462,43 @@ and weather, People and health), found by a plain word: "phone", "star", "house"
 - **It's picked anywhere in its box,** not only on its thin lines, and resizes by its corners so it keeps its shape.
 - **An icon's key is kept in saved drawings.** Never rename, reuse or remove one: a drawing that holds a key the
   list has lost can't be saved again.
+
+## Graphics
+
+59 small drawings to dress a page with, in six kinds: Seals and labels, Ribbons and banners, Lines and dividers,
+Backdrops, Doodles, and Borders and wreaths. **Graphics** in the rail lists them, each tile the graphic itself;
+a word finds one ("ribbon", "seal", "arrow"), and the row of kinds narrows the list.
+
+- **Every one is ours, drawn by the sums in `graphics.ts`.** Nothing is traced, adapted or brought in: no
+  library's drawings, no other product's. A graphic is a list of parts on a square one unit to a side, each an
+  outline that's filled or drawn as a round-ended line.
+- **A graphic layer (`kind: 'graphic'`) holds the graphic's key, its box and its colors.** It's stretched to its
+  box and drawn by the engine's pen (`drawGraphic` in `nodes.ts`), by the editor and the worker alike. No SVG
+  reader, and nothing new to load.
+- **Up to three colors.** `color` is its main one. A graphic with a second or a third says what each starts as
+  (a seal's ring is white, bunting's flags gold and red), and `color2` and `color3` are kept only once a person
+  picks another. The panel shows a picker for each color the graphic has, and no more.
+- **Shading comes from the one color.** A ribbon's folded tails are its main color made deeper (`shade`), so one
+  pick recolors the whole ribbon. Nothing keeps a shade.
+- **A new graphic comes in the brand color when there is one,** and then follows the brand kit like an icon
+  does. Its second and third colors are kept as picked and follow nothing.
+- **A line's thickness is a share of the box's shorter side,** so a graphic looks the same at any size.
+- **Some start keeping their shape** (`keeps`: a seal, a wreath, a crown) and resize by their corners. A ribbon,
+  a line or a blob stretches freely. **Keep shape** in the panel changes either.
+- **A long graphic comes in wide.** A ribbon or a line starts six tenths of the page wide; the others three
+  tenths of its shorter side.
+- **It's picked anywhere in its box,** like an icon, so a thin line is easy to catch.
+- **See-through, it fades as one thing.** A ribbon's band never shows the tail under it.
+- **Another graphic can take its place** (the Assistant's `change` with `graphic`): same place, same width, the
+  new one's shape, its middle where it was. Second and third colors start again as the new one's own.
+- **The tiles are small SVGs made from the same list** (`graphicTile`), in the brand color.
+- **A graphic becomes a picture in an email,** as a shape that isn't a plain box does.
+- **An editor newer than its API doesn't offer them.** An API from before part 14 would refuse a drawing with a
+  graphic in it. `design.design.get` says `graphics: true` when it knows them, and the rail shows Graphics only
+  then.
+- **The Assistant adds one by a step** (`add_graphic`, by key or by a word for what it shows) and changes its
+  colors, size and place like any other thing's. It refuses a second or third color for a graphic that hasn't
+  one, and says how many it has.
 
 ## QR codes
 
@@ -1106,8 +1145,8 @@ link to Templates opens the web.
   photos (`design_search_photos`), which changes nothing, asking what AI pictures are set up
   (`design_can_make_pictures`), and reading how the ones asked for came out (`design_read_ai_pictures`).
 - **Waits on a Confirm card:** starting a blank design, starting from a ready-made template or one of the
-  business's own, making a whole design from words, changing one in steps (words in a ready-made look and
-  every word effect among them), renaming, copying, saving as a
+  business's own, making a whole design from words, changing one in steps (words in a ready-made look, every
+  word effect, curved and wavy words and every graphic among them), renaming, copying, saving as a
   template, bringing an earlier version back, putting a design on a customer as a PDF or a PNG, putting one on
   each of up to 100 customers, companies, leads or records with their own details filled in
   (`design_put_on_each`), keeping one in Your pictures, changing a design's size or making a copy in another size, removing one, and the two
@@ -1257,6 +1296,15 @@ link to Templates opens the web.
   with an engine shape of its own (a text-on-a-path node): the worker would need it too, and the two would drift.
 - **`curve`, `wave` and `waves` are kept in saved drawings and said to the Assistant.** Never rename or reuse one,
   and never change what a number means: every saved design with bent words would bend another way.
+- **A graphic's key is kept in saved drawings and said to the Assistant.** Never rename, reuse or remove one; a
+  test holds the list. A new one goes at the end of its kind in `DESIGN_GRAPHICS`. Changing a graphic's parts
+  changes every saved design that has it, so fix one only when it's wrong.
+- **A graphic is drawn from `graphics.ts` and nowhere else,** by sums of our own. Don't bring one in from a
+  library, a file or another product, and don't draw one with an engine shape of its own (a path node, an SVG
+  picture): the worker would need it too, and the two would drift.
+- **What a graphic's second and third colors start as is in the list (`more`), never in the drawing.** A drawing
+  keeps `color2` or `color3` only when a person picked one, so a graphic's own colors can be put right for every
+  design at once.
 - **A locked thing is picked alone.** Nothing can be done to it with other things, so it never joins them: not by
   Shift and a click, a dragged box, or Ctrl or ⌘ with A. Only its own group brings it along, and leaves it where
   it is.
@@ -1451,8 +1499,29 @@ link to Templates opens the web.
 - **No new kind of thing in a drawing.** A box of words may carry `curve`, or `wave` and `waves`, which an older
   drawing lacks. The drawing's `v` stays 1: no migration, and no `dataMigrations` step.
 
+## Where part 14 differs from the plan
+
+- **Not in the plan.** It's from the owner's second batch of notes of 2 Dec 2026: "element categories we can
+  add. create multiple of each", with a screenshot of the kinds to cover. Graphics is the first of them; what it
+  shows is covered our own way: our drawings, our names, our kinds.
+- **Drawn by code, not brought in as pictures.** A set of drawings from somewhere else would need a license, a
+  reader for its files in the editor and the worker both, and a check that none of it was another product's.
+  Ours are a list of outlines the page's own pen draws.
+- **A new kind of thing in a drawing, `graphic`.** An older drawing has none, and the drawing's `v` stays 1: no
+  migration, and no `dataMigrations` step. An API from before part 14 doesn't know the kind, which is why the
+  editor asks before offering it.
+- **Frames and photo grids are their own part (14b).** A frame changes what a picture is cut to, which Crop and
+  a download both read.
+
 ## Not yet
 
+- A person's own graphics, brought in as an SVG, and graphics drawn by AI.
+- Drawn pictures of things (a house, a van, a cake) and people. The graphics are decoration; an icon or a free
+  photo shows a thing.
+- A graphic's line made thicker or thinner, its parts moved, or one part's color alone. It has up to three
+  colors, and that's all that's set.
+- A gradient or a pattern in a graphic, and a graphic that repeats to fill a page.
+- Graphics on the phone's list of things to change. The phone shows them; it changes words.
 - Words along a path drawn by hand, and words warped into a shape (letters stretched to fill a flag or a bulge).
   Curved and wavy words turn each letter; they don't change its shape.
 - Curved and wavy words both at once: waves that go round a ring.
