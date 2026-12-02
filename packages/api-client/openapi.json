@@ -147735,6 +147735,552 @@
         }
       }
     },
+    "/v1/commands/design.design.make": {
+      "post": {
+        "operationId": "command_design_design_make",
+        "summary": "Make a design from words: say what each page says (a headline, and a small heading, a line under it, points, an offer and what to do next as wanted), and it’s laid out in the business’s logo, color and font, in a ready size or a size of your own, in one of three looks. Every part can then be changed in the editor.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires design.use. Emits design.design.made.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "sizeKey": {
+                    "description": "A ready size: post (1080 × 1350), square, story, wide, email (an email header, 1200 × 600), flyer (8.5 × 11 in), newsletter (8.5 × 11 in), card (business card), postcard, poster or sign (yard sign).",
+                    "type": "string",
+                    "enum": [
+                      "post",
+                      "square",
+                      "story",
+                      "wide",
+                      "email",
+                      "flyer",
+                      "newsletter",
+                      "card",
+                      "postcard",
+                      "poster",
+                      "sign"
+                    ]
+                  },
+                  "unit": {
+                    "description": "For a size of your own, with width and height: in (inches) or px (pixels).",
+                    "type": "string",
+                    "enum": [
+                      "px",
+                      "in"
+                    ]
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "look": {
+                    "description": "band: a band of the brand color with the headline on it. clean: a white page with the brand color as an accent. bold: the whole page in the brand color. Left out: bold for a post, band for paper.",
+                    "type": "string",
+                    "enum": [
+                      "band",
+                      "clean",
+                      "bold"
+                    ]
+                  },
+                  "pages": {
+                    "minItems": 1,
+                    "maxItems": 12,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kicker": {
+                          "description": "A few words above the headline: \"Spring special\", \"Now booking\".",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "headline": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 140,
+                          "description": "The big line. Short: about three to eight words."
+                        },
+                        "sub": {
+                          "description": "A sentence or two under the headline.",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
+                        },
+                        "points": {
+                          "description": "Up to six short points, listed down the page.",
+                          "maxItems": 6,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          }
+                        },
+                        "offer": {
+                          "description": "The offer, set big: \"$50 off\", \"Free estimate\".",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "action": {
+                          "description": "What to do next, on a button shape: \"Call today\", \"Book online\".",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 50
+                        },
+                        "pictureId": {
+                          "description": "One of Your pictures to show on the page: its id from read_picture_list.",
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "required": [
+                        "headline"
+                      ]
+                    },
+                    "description": "What each page says, in order. One page unless more were asked for."
+                  },
+                  "logo": {
+                    "default": true,
+                    "description": "The business’s logo on every page, when it has one.",
+                    "type": "boolean"
+                  },
+                  "details": {
+                    "default": true,
+                    "description": "The business’s phone and website along the foot of the last page.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "pages"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "designId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "template": {
+                      "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pages": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "size": {
+                      "type": "string"
+                    },
+                    "look": {
+                      "type": "string",
+                      "enum": [
+                        "band",
+                        "clean",
+                        "bold"
+                      ]
+                    },
+                    "small": {
+                      "type": "boolean"
+                    },
+                    "leftOut": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "designId",
+                    "name",
+                    "template",
+                    "revision",
+                    "pages",
+                    "size",
+                    "look",
+                    "small",
+                    "leftOut"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/design.design.change": {
+      "post": {
+        "operationId": "command_design_design_change",
+        "summary": "Change a design’s drawing a step at a time, in place of dragging things about its page: add words, a shape, a picture or the logo; change, copy or remove a thing; add, copy, recolor, move or remove a page. Every step is done, or none is. What the design was is kept as an earlier version first.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires design.use. Emits design.design.changed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "designId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "steps": {
+                    "minItems": 1,
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "enum": [
+                            "add_words",
+                            "add_shape",
+                            "add_picture",
+                            "add_logo",
+                            "change",
+                            "copy",
+                            "remove",
+                            "add_page",
+                            "copy_page",
+                            "change_page",
+                            "move_page",
+                            "remove_page"
+                          ],
+                          "description": "add_words, add_shape, add_picture, add_logo: put a new thing on a page. change, copy, remove: one thing, by its thingId. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page."
+                        },
+                        "thingId": {
+                          "description": "The thing to change, copy or remove: its id from design_get_design.",
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "page": {
+                          "description": "Which page, counted from 1. Left out, a new thing goes on page 1.",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12
+                        },
+                        "text": {
+                          "description": "The words: for add_words, or new words for a box of words.",
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        "style": {
+                          "description": "For add_words: how big they start. Left out: body.",
+                          "type": "string",
+                          "enum": [
+                            "heading",
+                            "subheading",
+                            "body"
+                          ]
+                        },
+                        "font": {
+                          "description": "\"brand\" for the brand kit’s font, or a font’s name.",
+                          "type": "string",
+                          "maxLength": 60
+                        },
+                        "size": {
+                          "description": "The words’ size, in the page’s units.",
+                          "type": "number",
+                          "minimum": 4,
+                          "maximum": 2000
+                        },
+                        "bold": {
+                          "type": "boolean"
+                        },
+                        "italic": {
+                          "type": "boolean"
+                        },
+                        "underline": {
+                          "type": "boolean"
+                        },
+                        "align": {
+                          "description": "How the words line up inside their box.",
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "center",
+                            "right"
+                          ]
+                        },
+                        "lineHeight": {
+                          "type": "number",
+                          "minimum": 0.7,
+                          "maximum": 3
+                        },
+                        "spacing": {
+                          "description": "Space between letters: 0 to 0.2.",
+                          "type": "number",
+                          "minimum": -0.2,
+                          "maximum": 1
+                        },
+                        "color": {
+                          "description": "The color of words, of a shape, or of a line: \"brand\", \"white\", \"black\", or hex like #1c7ed6.",
+                          "type": "string",
+                          "maxLength": 30
+                        },
+                        "shape": {
+                          "description": "For add_shape. Left out: rect.",
+                          "type": "string",
+                          "enum": [
+                            "rect",
+                            "rounded",
+                            "ellipse",
+                            "line"
+                          ]
+                        },
+                        "fill": {
+                          "description": "A shape’s fill: a color, or \"none\" for an outline only.",
+                          "type": "string",
+                          "maxLength": 30
+                        },
+                        "outline": {
+                          "description": "A shape’s outline: a color, or \"none\".",
+                          "type": "string",
+                          "maxLength": 30
+                        },
+                        "outlineWidth": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 400
+                        },
+                        "radius": {
+                          "description": "Rounded corners, for a box or a picture.",
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000
+                        },
+                        "pictureId": {
+                          "description": "One of Your pictures, by its id from read_picture_list: for add_picture, or to swap a picture.",
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "x": {
+                          "description": "Its left edge.",
+                          "type": "number",
+                          "minimum": -20000,
+                          "maximum": 20000
+                        },
+                        "y": {
+                          "description": "Its top edge.",
+                          "type": "number",
+                          "minimum": -20000,
+                          "maximum": 20000
+                        },
+                        "width": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 20000
+                        },
+                        "height": {
+                          "description": "Not for words: they’re as tall as they need.",
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 20000
+                        },
+                        "rotation": {
+                          "description": "Turned, in degrees clockwise.",
+                          "type": "number",
+                          "minimum": -360,
+                          "maximum": 360
+                        },
+                        "opacity": {
+                          "description": "1 is solid, 0 can’t be seen.",
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "locked": {
+                          "type": "boolean"
+                        },
+                        "order": {
+                          "description": "In front of or behind the other things: front, forward, back, toBack.",
+                          "type": "string",
+                          "enum": [
+                            "front",
+                            "forward",
+                            "back",
+                            "toBack"
+                          ]
+                        },
+                        "lineUp": {
+                          "description": "Lined up on the page: left, center, right, top, middle or bottom.",
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "center",
+                            "right",
+                            "top",
+                            "middle",
+                            "bottom"
+                          ]
+                        },
+                        "background": {
+                          "description": "A page’s color: for change_page and add_page.",
+                          "type": "string",
+                          "maxLength": 30
+                        },
+                        "to": {
+                          "description": "For move_page: one place earlier or later.",
+                          "type": "string",
+                          "enum": [
+                            "earlier",
+                            "later"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "do"
+                      ]
+                    },
+                    "description": "What to do, in order. All of it is done, or none of it."
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "designId",
+                  "steps"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "designId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "template": {
+                      "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "savedAt": {
+                      "type": "string"
+                    },
+                    "pages": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "said": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "added": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "step": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "thingId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "page": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "step",
+                          "thingId",
+                          "page"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "designId",
+                    "name",
+                    "template",
+                    "revision",
+                    "savedAt",
+                    "pages",
+                    "said",
+                    "added"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/commands/design.version.restore": {
       "post": {
         "operationId": "command_design_version_restore",
@@ -148405,6 +148951,88 @@
                     "onName",
                     "recordType",
                     "recordId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/design.design.keep_picture": {
+      "post": {
+        "operationId": "command_design_design_keep_picture",
+        "summary": "Keep one page of a design in Your pictures, as a picture. HandsFreeOS draws it, and within a minute or so it’s in the business’s library, to use in a campaign email, a form or a booking page. For people who may add to Your pictures.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 1. Requires design.use. Emits design.picture.asked.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "designId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "page": {
+                    "default": 1,
+                    "description": "Which page to keep as the picture, counting from 1.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  }
+                },
+                "required": [
+                  "workspaceId",
+                  "designId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "designId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "pictureId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "pictureName": {
+                      "type": "string"
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "designId",
+                    "pictureId",
+                    "pictureName",
+                    "page"
                   ],
                   "additionalProperties": false
                 }

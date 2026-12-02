@@ -3,7 +3,8 @@
  * The editor's right-hand panel (docs/designstudio.md, "The editor"): what's picked, and everything that can be
  * changed about it. Words get their font, size, weight, lining up, spacing and color; shapes their fill, outline and
  * corners; pictures their corners; and everything how see-through it is, where it lines up on the page, what it's in
- * front of, and Lock, Copy and Remove. With nothing picked it's the page's own color.
+ * front of, and Lock, Copy and Remove. With nothing picked it's the page's own color. A box of words starts with AI
+ * words (./ai-words.tsx): new words, or the ones there written again, to pick from.
  */
 import {
   DESIGN_FONTS,
@@ -42,6 +43,7 @@ import {
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { AiWords, type AiWordsFor } from './ai-words';
 import { ColorPick, Follows } from './color';
 
 const W = DESIGN_WORDS.editor;
@@ -90,6 +92,7 @@ export function PropsPanel({
   backgroundFollows,
   brandColor,
   brandFont,
+  ai,
   actions,
 }: {
   layer: DesignLayer | null;
@@ -98,6 +101,8 @@ export function PropsPanel({
   backgroundFollows: boolean;
   brandColor: string | null;
   brandFont: string | null;
+  /** What AI words goes by for the box of words that's picked; null with anything else picked. */
+  ai: AiWordsFor | null;
   actions: PropsActions;
 }) {
   if (!layer)
@@ -147,6 +152,15 @@ export function PropsPanel({
 
       {layer.kind === 'text' ? (
         <>
+          {ai ? (
+            // A new one for each box: an answer for the last box never lands in this one.
+            <AiWords
+              key={layer.id}
+              text={layer.text}
+              from={ai}
+              onUse={(text) => actions.patch({ text })}
+            />
+          ) : null}
           <Section>
             <Labeled label={P.font}>
               {(id) => (

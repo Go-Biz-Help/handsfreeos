@@ -9,6 +9,9 @@
  * page (./stage.ts) draws whatever it's handed and says what the person did to it. Saving is on its own: a little
  * after the last change and never more than every five seconds, carrying the revision the change was made from, so two
  * windows can't overwrite each other.
+ *
+ * The Assistant sits beside it (⌘J, or Ask HandsFreeOS along the top): the editor moves over for its panel, and when
+ * the Assistant changes this design the page shows it at once, as one change that Undo takes back.
  */
 import {
   brandColorOf,
@@ -60,6 +63,7 @@ import {
   type TextStarter,
 } from '@hfos/core/addons/design/things';
 import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
+import { wordsAround, wordsKindOf } from '@hfos/core/addons/design/write';
 import {
   ChevronLeft,
   Download,
@@ -85,6 +89,8 @@ import {
   type ReactNode,
 } from 'react';
 import { toast } from 'sonner';
+import { useAssistant } from '@/components/assistant/assistant-provider';
+import { AssistantMark } from '@/components/assistant/mark';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -130,10 +136,20 @@ type Step =
   | { type: 'undo' }
   | { type: 'redo' }
   /** The drawing was replaced whole from outside (an earlier version came back): nothing before it to undo to. */
-  | { type: 'replace'; doc: DesignDoc };
+  | { type: 'replace'; doc: DesignDoc }
+  /** The Assistant changed the drawing: shown as one change, which Undo takes back. */
+  | { type: 'take'; doc: DesignDoc };
 
 function history(s: History, a: Step): History {
   if (a.type === 'replace') return { doc: a.doc, past: [], future: [], key: null, at: 0 };
+  if (a.type === 'take')
+    return {
+      doc: a.doc,
+      past: [...s.past, s.doc].slice(-UNDO_STEPS),
+      future: [],
+      key: null,
+      at: 0,
+    };
   if (a.type === 'undo') {
     const last = s.past[s.past.length - 1];
     if (!last) return s;
@@ -443,6 +459,18 @@ export default function DesignEditor({
   );
   const count = first.layers.length;
   const brandFont = kit.font ? startingFont(kit.font) : null;
+  // AI words, for a box of words: what kind of box it is by its size, and what else this page says.
+  const ai = useMemo(
+    () =>
+      picked?.kind === 'text'
+        ? {
+            workspaceId,
+            kind: wordsKindOf(picked.size, page),
+            around: wordsAround(first.layers, picked.id),
+          }
+        : null,
+    [first.layers, page, picked, workspaceId],
+  );
 
   const rail: RailActions = {
     addText: (kind: TextStarter, text: string) => {
@@ -574,10 +602,14 @@ export default function DesignEditor({
 
   // ---------------------------------------------------------------- keys
 
+  const root = useRef<HTMLDivElement>(null);
   const clipboard = useRef<DesignLayer | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (typingIn(e.target) || downloading || emailing || versions || attaching) return;
+      // Keys pressed in the Assistant's panel or an open menu are theirs, not the page's.
+      const from = e.target as Node | null;
+      if (from && from !== document.body && !root.current?.contains(from)) return;
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
       if (mod && key === 'z') {
@@ -738,6 +770,98 @@ export default function DesignEditor({
     router.refresh();
   };
 
+  // ---------------------------------------------------------------- the Assistant, beside the editor
+
+  const a = useAssistant();
+  const beside = a.open && a.docked;
+  // Its panel takes 400 px: on a smaller screen the left panel folds away, to leave the page room.
+  useEffect(() => {
+    if (beside && window.innerWidth < 1500) setPanel(null);
+  }, [beside]);
+
+  // What isn't saved yet is saved as the Assistant starts on a question, so its change is made to the page as it is.
+  useEffect(() => {
+    if (a.running) void saveNow();
+  }, [a.running, saveNow]);
+
+  /** A drawing saved from outside this window, shown in place of the one here. */
+  const take = useCallback(
+    (back: { doc: DesignDoc; revision: number }, how: 'replace' | 'take') => {
+      saved.current = { doc: back.doc, revision: back.revision };
+      refused.current = null;
+      setRefusal(null);
+      setSave('saved');
+      setEditingId(null);
+      step({ type: how, doc: back.doc });
+      void keepPicture(back.doc, back.revision);
+    },
+    [keepPicture],
+  );
+
+  /**
+   * Reads the design again after the Assistant did something, and shows what changed: its drawing, its name, or that
+   * it's gone. With changes here not saved yet the drawing is left alone: the save says it changed elsewhere, and
+   * offers a reload.
+   */
+  const catching = useRef<'no' | 'yes' | 'again'>('no');
+  const catchUp = useCallback(async () => {
+    if (catching.current !== 'no') {
+      catching.current = 'again';
+      return;
+    }
+    do {
+      catching.current = 'yes';
+      try {
+        const now = unwrap(
+          await apiBrowser().POST('/v1/queries/design.design.get', {
+            body: { workspaceId, designId },
+          }),
+        );
+        if (now.name !== savedName.current) {
+          savedName.current = now.name;
+          setName(now.name);
+          toast.success(W.assistant.renamed(now.name));
+        }
+        if (
+          now.revision !== saved.current.revision &&
+          docNow.current === saved.current.doc &&
+          !saving.current
+        ) {
+          take({ doc: now.doc as unknown as DesignDoc, revision: now.revision }, 'take');
+          toast.success(W.assistant.changed);
+        }
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) {
+          toast.message(W.assistant.gone);
+          router.push(backHref);
+          router.refresh();
+        }
+        // Anything else: the next save says so if the design moved on.
+      }
+    } while ((catching.current as string) === 'again');
+    catching.current = 'no';
+  }, [backHref, designId, router, take, workspaceId]);
+
+  // Each thing the Assistant finishes while the editor is open: the ones done before it opened are left alone.
+  const seen = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const done = Object.entries(a.calls)
+      .filter(
+        ([, c]) =>
+          (c.status === 'done' || c.status === 'confirmed') &&
+          (!c.tool || c.tool.startsWith('design_')),
+      )
+      .map(([id]) => id);
+    if (!seen.current) {
+      seen.current = new Set(done);
+      return;
+    }
+    const fresh = done.filter((id) => !seen.current!.has(id));
+    if (!fresh.length) return;
+    for (const id of fresh) seen.current.add(id);
+    void catchUp();
+  }, [a.calls, catchUp]);
+
   const status =
     save === 'saving'
       ? W.saving
@@ -748,11 +872,20 @@ export default function DesignEditor({
           : W.saveFailed;
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-bg text-text" data-testid="design-editor">
+    <div
+      ref={root}
+      className={cn(
+        'fixed inset-y-0 left-0 z-40 flex flex-col bg-bg text-text',
+        // The Assistant's panel, docked, keeps its 400 px beside the editor.
+        beside ? 'right-[400px]' : 'right-0',
+      )}
+      data-testid="design-editor"
+      data-beside-assistant={beside || undefined}
+    >
       <p className="m-auto max-w-[340px] px-6 text-center text-[15px] text-text-2 md:hidden">
         {W.tooNarrow}
       </p>
-      <header className="hidden h-14 flex-none items-center gap-2 border-b border-border bg-card px-3 md:flex">
+      <header className="@container hidden h-14 flex-none items-center gap-2 border-b border-border bg-card px-3 md:flex">
         <button
           type="button"
           onClick={() => void leave()}
@@ -852,10 +985,32 @@ export default function DesignEditor({
             <Maximize className="h-4 w-4" aria-hidden />
           </IconButton>
           <span className="mx-1.5 h-5 w-px bg-border" aria-hidden />
+          {a.enabled ? (
+            <button
+              type="button"
+              onClick={a.toggle}
+              aria-pressed={a.open}
+              aria-keyshortcuts={a.shortcut?.aria}
+              aria-label={W.assistant.open}
+              title={a.shortcut ? `${W.assistant.open} (${a.shortcut.title})` : W.assistant.open}
+              className={cn(
+                'mr-1.5 flex h-8 flex-none items-center gap-1.5 rounded-control border px-2 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+                a.open
+                  ? 'border-transparent bg-accent-soft text-accent-text'
+                  : 'border-border bg-card text-text-2 hover:bg-card-2 hover:text-text',
+              )}
+              data-testid="design-ask"
+            >
+              <AssistantMark size={18} />
+              <span className="hidden @[1180px]:inline">{W.assistant.open}</span>
+            </button>
+          ) : null}
           <Button
             size="sm"
             variant="secondary"
             className="mr-1.5"
+            aria-label={DESIGN_WORDS.email.open}
+            title={DESIGN_WORDS.email.open}
             onClick={() => {
               setEditingId(null);
               setEmailing(true);
@@ -863,10 +1018,12 @@ export default function DesignEditor({
             data-testid="design-make-email"
           >
             <Mail className="h-3.5 w-3.5" aria-hidden />
-            {DESIGN_WORDS.email.open}
+            <span className="hidden @[900px]:inline">{DESIGN_WORDS.email.open}</span>
           </Button>
           <Button
             size="sm"
+            aria-label={W.download}
+            title={W.download}
             onClick={() => {
               setEditingId(null);
               setDownloading(true);
@@ -874,7 +1031,7 @@ export default function DesignEditor({
             data-testid="design-download"
           >
             <Download className="h-3.5 w-3.5" aria-hidden />
-            {W.download}
+            <span className="hidden @[900px]:inline">{W.download}</span>
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -991,6 +1148,7 @@ export default function DesignEditor({
           backgroundFollows={!!first.backgroundFrom}
           brandColor={kit.color}
           brandFont={brandFont}
+          ai={ai}
           actions={props}
         />
       </div>
@@ -1026,15 +1184,9 @@ export default function DesignEditor({
         timeZone={kit.timeZone}
         flush={flush}
         onRestored={(back) => {
-          saved.current = { doc: back.doc, revision: back.revision };
-          refused.current = null;
-          setRefusal(null);
-          setSave('saved');
-          setEditingId(null);
           setPickedId(null);
           setPageId(back.doc.pages[0]!.id);
-          step({ type: 'replace', doc: back.doc });
-          void keepPicture(back.doc, back.revision);
+          take(back, 'replace');
         }}
       />
       <AttachDialog

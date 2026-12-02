@@ -39,6 +39,29 @@ export type DesignVersionWhy = (typeof DESIGN_VERSION_WHYS)[number];
 export const DESIGN_FILE_KINDS = ['pdf', 'png'] as const;
 export type DesignFileKind = (typeof DESIGN_FILE_KINDS)[number];
 
+/**
+ * How a design made from words is laid out (./compose.ts): a band of the brand color with the headline on it, a white
+ * page with the brand color as an accent, or the whole page in a deep shade of the brand color. Said to the
+ * Assistant: never renamed.
+ */
+export const DESIGN_LOOKS = ['band', 'clean', 'bold'] as const;
+export type DesignLook = (typeof DESIGN_LOOKS)[number];
+
+/** The most a design made from words takes, so a page is never asked to hold more than it can. */
+export const MAKE_LIMITS = {
+  pages: 12,
+  kicker: 60,
+  headline: 140,
+  sub: 400,
+  points: 6,
+  point: 160,
+  offer: 40,
+  action: 50,
+} as const;
+
+/** The most steps one change to a drawing holds (./steps.ts). */
+export const DESIGN_STEPS_MOST = 40;
+
 /** The longest side of a design's small picture, in pixels. */
 export const PREVIEW_SIDE = 480;
 

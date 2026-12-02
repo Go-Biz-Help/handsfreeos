@@ -10,7 +10,7 @@ import { HfosError } from '../../../errors';
 import { scopeCan } from '../../../kernel/execute';
 import { defineAddonQuery } from '../../server';
 import { followsBrand, withBrand } from '../brand';
-import { DesignDoc, wordsIn } from '../doc';
+import { DesignDoc } from '../doc';
 import { designAddon } from '../manifest';
 import {
   DesignGetOutput,
@@ -30,6 +30,7 @@ import {
 } from '../schemas';
 import { DESIGN_SIZES, pageSizeOf, sizeWords } from '../sizes';
 import { starterDoc, startersFor, starterSize } from '../starters';
+import { outlineToRead } from '../steps';
 import { DESIGN_REFUSALS } from '../words';
 import {
   brandKitOf,
@@ -102,20 +103,24 @@ export const designGet = defineAddonQuery(designAddon, {
   ai: {
     tool: 'design_get_design',
     description:
-      'Read one design or template: its name, size, how many pages it has, when it was last changed, the words written on it, and the link to open it in the editor.',
-    // The model reads what's written on it, not the drawing's coordinates.
+      'Read one design or template: its name, size, when it was last changed, the link to open it in the editor, and what’s on each page, back to front: every box of words, picture and shape with its id, its place and its size, in the page’s own units from its top left corner. Read it before design_change_design, which names things by these ids.',
+    // The model reads what's on each page as a list it can name things from, not the drawing as it's kept.
     answer: (output, input) => {
       const d = output as DesignGetOutput;
+      const page = pageSizeOf(d);
+      const read = outlineToRead(d.doc);
       return {
         id: d.id,
         name: d.name,
         template: d.template,
         size: d.size,
+        page: { width: page.width, height: page.height },
         pages: d.doc.pages.length,
         updatedAt: d.updatedAt,
         editedBy: d.editedBy,
-        words: wordsIn(d.doc),
         things: d.doc.pages.reduce((n, p) => n + p.layers.length, 0),
+        on: read.on,
+        ...(read.note ? { note: read.note } : {}),
         link: designPath(String((input as { designId?: unknown }).designId ?? d.id)),
       };
     },
@@ -179,7 +184,16 @@ export const starterList = defineAddonQuery(designAddon, {
     tool: 'design_list_ready_made',
     description:
       'List Design Studio’s ready-made templates (flyers, newsletters and email headers, social posts, business cards, postcards, a poster and yard signs), optionally one kind. Each with its key, name, kind and size. They arrive in the business’s own logo, color and font. Start a design from one with design_use_ready_made.',
-    keywords: ['templates', 'ready-made', 'flyer', 'newsletter', 'social post', 'business card', 'postcard', 'yard sign'],
+    keywords: [
+      'templates',
+      'ready-made',
+      'flyer',
+      'newsletter',
+      'social post',
+      'business card',
+      'postcard',
+      'yard sign',
+    ],
     // The model reads what there is to pick from, not forty drawings.
     answer: (output) => ({
       templates: (output as StarterListOutput).starters.map((s) => ({
@@ -205,7 +219,12 @@ export const starterList = defineAddonQuery(designAddon, {
           kind: def.kind,
           sizeKey: def.sizeKey,
           sizeName: size.name,
-          size: sizeWords({ sizeKey: size.key, unit: size.unit, width: size.width, height: size.height }),
+          size: sizeWords({
+            sizeKey: size.key,
+            unit: size.unit,
+            width: size.width,
+            height: size.height,
+          }),
           width: page.width,
           height: page.height,
           forYou: def.forYou,

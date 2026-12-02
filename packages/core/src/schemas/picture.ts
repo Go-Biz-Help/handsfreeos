@@ -73,3 +73,25 @@ export const PictureNoteMadeInput = z.object({
   problem: z.string().max(500).nullable(),
 });
 export const PictureNoteMadeOutput = z.object({ kept: z.boolean() });
+
+/** A picture the worker made for the business, already in its place in the `pictures` bucket. */
+export const PictureStoreInput = z.object({
+  workspaceId: uuid,
+  /** Chosen when it was asked for, so a job tried again keeps one picture. Its file is named for it. */
+  pictureId: uuid,
+  name: z.string().trim().min(1).max(200),
+  /** What it shows, for screen readers and when it doesn't load. */
+  words: z.string().trim().max(300).default(''),
+  made: z.object({
+    path: z.string().regex(PICTURE_PATH),
+    width: z.int().min(1).max(10_000),
+    height: z.int().min(1).max(10_000),
+    bytes: z.int().min(0),
+  }),
+  /** Who asked for it, when a person did. */
+  by: uuid.nullable().default(null),
+});
+export const PictureStoreOutput = z.object({
+  /** False when it was kept already: the job ran again. */
+  kept: z.boolean(),
+});

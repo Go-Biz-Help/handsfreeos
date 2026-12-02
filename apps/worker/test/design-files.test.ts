@@ -1,8 +1,11 @@
 /**
- * A design put on a customer, in the worker (apps/worker/src/addons/design/files.ts): `design.design.attach` asks,
- * the worker draws the file and keeps it on the customer with core's `file.store`. A PDF holds every page at its real
- * size; a PNG is the first page; the brand kit is the one the business has when the file is drawn; and a job run
- * again keeps one file.
+ * What the worker draws of a design (apps/worker/src/addons/design/files.ts):
+ *
+ * - **A design put on a customer**: `design.design.attach` asks, the worker draws the file and keeps it on the
+ *   customer with core's `file.store`. A PDF holds every page at its real size; a PNG is the first page; the brand kit
+ *   is the one the business has when the file is drawn; and a job run again keeps one file.
+ * - **A design kept in Your pictures**: `design.design.keep_picture` asks, the worker draws the page and keeps it
+ *   ready in the library with core's `picture.store`, once.
  */
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -272,5 +275,83 @@ describe('a design put on a customer', () => {
           where workspace_id = ${ws} and kind = 'design.draw' and payload ->> 'fileId' = ${asked.fileId}`,
     );
     expect(job?.status).toBe('done');
+  }, 60_000);
+});
+
+describe('a design kept in Your pictures', () => {
+  const picture = (pictureId: string) =>
+    rows<{
+      name: string;
+      words: string;
+      status: string;
+      path: string;
+      width: number;
+      height: number;
+      created_by: string | null;
+    }>(
+      admin(),
+      sql`select name, words, status, path, width, height, created_by
+          from app.design_pictures where id = ${pictureId}`,
+    ).then((r) => r[0] ?? null);
+
+  it('becomes a picture of its page, ready in the library, once', async () => {
+    const { designId } = await run('design.design.create', { sizeKey: 'card', name: 'Our card' });
+    await run('design.design.save', { designId, revision: 1, doc: card() });
+    const asked = await run('design.design.keep_picture', { designId });
+    expect(asked.pictureName).toBe('Our card.png');
+    // Nothing is there until the worker has drawn it.
+    expect(await picture(asked.pictureId)).toBeNull();
+    await drain();
+    const kept = await picture(asked.pictureId);
+    // It says what it shows, for people who can't see it: the page's biggest words.
+    expect(kept).toMatchObject({
+      name: 'Our card.png',
+      words: 'Bayou Plumbing',
+      status: 'ready',
+      path: `${ws}/${asked.pictureId}.webp`,
+      created_by: owner.id,
+    });
+    // The copy everyone sees, made the way an upload is: a WebP, the card at a print shop's 300 dots an inch.
+    const made = await sharp(await s.store.download('pictures', kept!.path)).metadata();
+    expect(made.format).toBe('webp');
+    expect([made.width, made.height]).toEqual([1050, 600]);
+    expect([kept!.width, kept!.height]).toEqual([1050, 600]);
+
+    // The job asked for again keeps the one picture, and says so once.
+    await rows(
+      admin(),
+      sql`update app.scheduled_jobs set status = 'pending', run_at = now(), locked_at = null, locked_by = null,
+            attempts = 0
+          where workspace_id = ${ws} and kind = 'design.draw' and payload ->> 'pictureId' = ${asked.pictureId}`,
+    );
+    await drain();
+    const said = await rows<{ n: number }>(
+      admin(),
+      sql`select count(*)::int as n from app.events
+          where workspace_id = ${ws} and event_type = 'picture.ready' and entity_id = ${asked.pictureId}`,
+    );
+    expect(said[0]!.n).toBe(1);
+  }, 60_000);
+
+  it('keeps the page asked for, never bigger than the library keeps', async () => {
+    // A poster, 18 × 24 inches: far more pixels than the library's 2000 on the longer side.
+    const { designId } = await run('design.design.create', { sizeKey: 'poster', name: 'Sale' });
+    let doc = withBackground(blankDoc(), '#ffffff');
+    doc = withPage(doc, { ...newPage(), background: '#e2572b' });
+    await run('design.design.save', { designId, revision: 1, doc });
+    const asked = await run('design.design.keep_picture', { designId, page: 2 });
+    expect(asked.pictureName).toBe('Sale page 2.png');
+    await drain();
+    const kept = await picture(asked.pictureId);
+    expect(kept).toMatchObject({ status: 'ready', words: '' });
+    const longer = Math.max(kept!.width, kept!.height);
+    expect(longer).toBeGreaterThanOrEqual(1999);
+    expect(longer).toBeLessThanOrEqual(2000);
+    const { data } = await sharp(await s.store.download('pictures', kept!.path))
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    // Page 2's own color, give or take what WebP does to it.
+    expect(Math.abs(data[0]! - 0xe2)).toBeLessThan(6);
+    expect(Math.abs(data[1]! - 0x57)).toBeLessThan(6);
   }, 60_000);
 });

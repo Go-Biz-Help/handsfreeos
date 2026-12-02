@@ -1026,6 +1026,287 @@ describe('putting a design on a customer', () => {
   });
 });
 
+describe('keeping a design in Your pictures', () => {
+  it('asks for the page to be drawn, for whoever could add a picture themselves', async () => {
+    const { designId } = await as(owner, 'design.design.create', { sizeKey: 'flyer' });
+    await as(owner, 'design.design.rename', { designId, name: 'Fall flyer' });
+    await as(owner, 'design.design.save', { designId, revision: 1, doc: withHeading('Fall') });
+
+    const asked = await as(owner, 'design.design.keep_picture', { designId });
+    expect(asked).toMatchObject({ designId, pictureName: 'Fall flyer.png', page: 1 });
+    // The worker hears which drawing, which page, and the picture's own id and name; it draws and keeps it.
+    const events = await rows<{ payload: Any }>(
+      admin(),
+      sql`select payload from app.events
+          where workspace_id = ${ws} and event_type = 'design.picture.asked' and entity_id = ${designId}`,
+    );
+    expect(events.map((e) => e.payload)).toEqual([
+      expect.objectContaining({
+        designId,
+        revision: 2,
+        page: 1,
+        pictureId: asked.pictureId,
+        pictureName: 'Fall flyer.png',
+        by: owner.id,
+      }),
+    ]);
+    // Nothing is in the library until the worker has drawn it.
+    const kept = await rows<{ n: number }>(
+      admin(),
+      sql`select count(*)::int as n from app.design_pictures where id = ${asked.pictureId}`,
+    );
+    expect(kept[0]!.n).toBe(0);
+
+    // A page the design doesn't have is refused with how many it does.
+    await expect(
+      as(owner, 'design.design.keep_picture', { designId, page: 2 }),
+    ).rejects.toMatchObject({
+      rule: 'design_page_gone',
+      message: expect.stringContaining('one page'),
+    });
+    // Someone who can't add to Your pictures is told who can.
+    await expect(as(member, 'design.design.keep_picture', { designId })).rejects.toMatchObject({
+      rule: 'design_keep_forbidden',
+      message: expect.stringContaining('owner or admin'),
+    });
+    // Another business's design is never this one's to keep.
+    expect(await refused(as(stranger, 'design.design.keep_picture', { designId }))).not.toBe(
+      'went through',
+    );
+  });
+});
+
+describe('made and changed in words', () => {
+  /** A picture in a business's Your pictures: ready, unless said. */
+  const picture = async (
+    workspaceId: string,
+    size: { width: number; height: number } = { width: 1600, height: 1200 },
+    ready = true,
+  ): Promise<string> => {
+    const id = randomUUID();
+    await rows(
+      admin(),
+      sql`insert into app.design_pictures (id, workspace_id, name, status, path, width, height)
+          values (${id}, ${workspaceId}, 'van.jpg', ${ready ? 'ready' : 'making'},
+            ${ready ? `${workspaceId}/${id}.webp` : null}, ${ready ? size.width : null},
+            ${ready ? size.height : null})`,
+    );
+    return id;
+  };
+  const events = (designId: string, type: string) =>
+    rows<{ payload: Any }>(
+      admin(),
+      sql`select payload from app.events
+          where workspace_id = ${ws} and event_type = ${type} and entity_id = ${designId}`,
+    ).then((list) => list.map((e) => e.payload));
+
+  it('makes a design from what it should say, a page for each', async () => {
+    const photo = await picture(ws);
+    const made = await as(member, 'design.design.make', {
+      sizeKey: 'flyer',
+      pages: [
+        {
+          kicker: 'This month only',
+          headline: 'Spring tune-up special',
+          sub: 'Get your water heater flushed and checked before the busy season starts.',
+          points: ['Same-day visits', 'Up-front prices'],
+          offer: '$50 off',
+          action: 'Call today',
+          pictureId: photo,
+        },
+        { headline: 'Book online' },
+      ],
+    });
+    // Named after its headline until someone names it; on paper it takes the band look.
+    expect(made).toMatchObject({
+      name: 'Spring tune-up special',
+      template: false,
+      revision: 1,
+      pages: 2,
+      look: 'band',
+      leftOut: false,
+    });
+    expect(made.size).toContain('8.5 × 11');
+    const kept = await stored(made.designId);
+    expect(DesignDocSchema.safeParse(kept.doc).success).toBe(true);
+    expect(kept).toMatchObject({ revision: 1, editedBy: member.id });
+    expect(wordsIn(kept.doc)).toEqual(
+      expect.arrayContaining(['Spring tune-up special', '$50 off', 'Call today', 'Book online']),
+    );
+    expect(kept.doc.pages).toHaveLength(2);
+    expect(
+      kept.doc.pages[0]!.layers.some(
+        (l) => l.kind === 'image' && l.picture.path === `${ws}/${photo}.webp`,
+      ),
+    ).toBe(true);
+    // It's a design like any other: on Designs, opened in the editor, and in the business's history.
+    const got = await as(owner, 'design.design.get', { designId: made.designId });
+    expect(got).toMatchObject({ name: 'Spring tune-up special', pages: 2, sizeKey: 'flyer' });
+    expect(await events(made.designId, 'design.design.made')).toEqual([
+      expect.objectContaining({
+        designId: made.designId,
+        sizeKey: 'flyer',
+        look: 'band',
+        pages: 2,
+      }),
+    ]);
+
+    // A design for a screen takes the look for screens, the name given, and only what's asked for on it.
+    const post = await as(owner, 'design.design.make', {
+      sizeKey: 'square',
+      name: 'Hiring post',
+      look: 'clean',
+      pages: [{ headline: 'We’re hiring plumbers' }],
+      logo: false,
+      details: false,
+    });
+    expect(post).toMatchObject({ name: 'Hiring post', look: 'clean', pages: 1 });
+    expect(wordsIn((await stored(post.designId)).doc)).toEqual(['We’re hiring plumbers']);
+    const own = await as(owner, 'design.design.make', {
+      unit: 'px',
+      width: 1200,
+      height: 628,
+      pages: [{ headline: 'Open Saturdays' }],
+    });
+    expect(own).toMatchObject({ look: 'bold', name: 'Open Saturdays' });
+  });
+
+  it('makes nothing from a picture that isn’t the business’s own and ready, or with no size', async () => {
+    const theirs = await picture(otherWs);
+    const notYet = await picture(ws, undefined, false);
+    for (const pictureId of [theirs, notYet, randomUUID()])
+      await expect(
+        as(owner, 'design.design.make', {
+          sizeKey: 'post',
+          pages: [{ headline: 'One' }, { headline: 'Two', pictureId }],
+        }),
+      ).rejects.toMatchObject({
+        rule: 'design_picture_gone',
+        message: expect.stringContaining('page 2'),
+      });
+    expect(
+      await refused(as(owner, 'design.design.make', { pages: [{ headline: 'No size' }] })),
+    ).toBe('design_size_needed');
+    expect(
+      await refused(
+        as(stranger, 'design.design.make', { sizeKey: 'post', pages: [{ headline: 'Hi' }] }),
+      ),
+    ).not.toBe('went through');
+    expect((await as(owner, 'design.design.list', { search: 'No size' })).designs).toEqual([]);
+  });
+
+  it('changes a design in steps, keeping what it was first', async () => {
+    const { designId } = await as(owner, 'design.design.create', { sizeKey: 'square' });
+    await as(owner, 'design.design.save', {
+      designId,
+      revision: 1,
+      doc: withHeading('Spring special'),
+    });
+    await as(owner, 'design.design.keep_preview', { designId, revision: 2, picture: PICTURE });
+    const heading = (await stored(designId)).doc.pages[0]!.layers[0]!.id;
+    const photo = await picture(ws);
+
+    const done = await as(member, 'design.design.change', {
+      designId,
+      steps: [
+        { do: 'change', thingId: heading, text: 'Fall special', color: '#1c7ed6' },
+        { do: 'add_picture', pictureId: photo, width: 400, x: 0, y: 0, order: 'toBack' },
+        { do: 'add_page', background: '#1a1d23' },
+        { do: 'add_words', page: 2, text: 'Book online', style: 'heading', color: 'white' },
+      ],
+    });
+    expect(done).toMatchObject({ designId, revision: 3, pages: 2, template: false });
+    expect(done.said).toEqual([
+      'Change “Spring special”: its words, to “Fall special” and its color',
+      'Add a picture',
+      'Add a page',
+      'Add a heading: “Book online” on page 2',
+    ]);
+    expect(done.added.map((a: Any) => [a.step, a.page])).toEqual([
+      [2, 1],
+      [3, 2],
+      [4, 2],
+    ]);
+    const now = await stored(designId);
+    expect(DesignDocSchema.safeParse(now.doc).success).toBe(true);
+    // A new revision, by whoever asked, with its small picture to be drawn again.
+    expect(now).toMatchObject({ revision: 3, preview: null, editedBy: member.id });
+    expect(now.doc.pages[0]!.layers.map((l) => l.kind)).toEqual(['image', 'text']);
+    expect(now.doc.pages[0]!.layers[1]).toMatchObject({ text: 'Fall special', color: '#1c7ed6' });
+    expect(now.doc.pages[1]).toMatchObject({ background: '#1a1d23' });
+    expect(wordsIn(now.doc)).toContain('Book online');
+    // What it was is in Earlier versions, and an editor still on the old revision can't save over the change.
+    const { versions } = await as(owner, 'design.version.list', { designId });
+    expect(versions[0]).toMatchObject({ revision: 2, why: 'sitting', savedBy: 'Olive Owner' });
+    const was = await as(owner, 'design.version.get', { designId, versionId: versions[0].id });
+    expect(wordsIn(was.doc)).toEqual(['Spring special']);
+    expect(
+      await refused(
+        as(owner, 'design.design.save', { designId, revision: 2, doc: withHeading('Late') }),
+      ),
+    ).toBe('design_changed_elsewhere');
+    expect(await events(designId, 'design.design.changed')).toEqual([
+      expect.objectContaining({ designId, revision: 3, steps: 4, template: false }),
+    ]);
+    // Read back, each thing has its id, for the next change to name.
+    const got = await as(member, 'design.design.get', { designId });
+    expect(got.revision).toBe(3);
+    expect(got.doc.pages[0].layers.map((l: Any) => l.id)).toContain(heading);
+  });
+
+  it('does none of a change when one step can’t be done', async () => {
+    const { designId } = await as(owner, 'design.design.create', { sizeKey: 'square' });
+    await as(owner, 'design.design.save', { designId, revision: 1, doc: withHeading('Mine') });
+    const heading = (await stored(designId)).doc.pages[0]!.layers[0]!.id;
+    await expect(
+      as(owner, 'design.design.change', {
+        designId,
+        steps: [
+          { do: 'change', thingId: heading, text: 'Changed' },
+          { do: 'remove', thingId: 'nothere12345' },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      rule: 'design_step_refused',
+      message: expect.stringMatching(/^Step 2: .*nothere12345/),
+    });
+    // Another business's picture is no picture here; and one far too tall for a page can't be kept.
+    const theirs = await picture(otherWs);
+    await expect(
+      as(owner, 'design.design.change', {
+        designId,
+        steps: [{ do: 'add_picture', pictureId: theirs }],
+      }),
+    ).rejects.toMatchObject({
+      rule: 'design_step_refused',
+      message: expect.stringContaining('Your pictures'),
+    });
+    const sliver = await picture(ws, { width: 100, height: 10_000 });
+    expect(
+      await refused(
+        as(owner, 'design.design.change', {
+          designId,
+          steps: [{ do: 'add_picture', pictureId: sliver, width: 1000 }],
+        }),
+      ),
+    ).toBe('design_change_wont_keep');
+    const now = await stored(designId);
+    expect(now.revision).toBe(2);
+    expect(wordsIn(now.doc)).toEqual(['Mine']);
+    expect((await as(owner, 'design.version.list', { designId })).versions).toEqual([]);
+    // And it's this business's design only.
+    expect(
+      await refused(
+        as(stranger, 'design.design.change', {
+          workspaceId: otherWs,
+          designId,
+          steps: [{ do: 'remove', thingId: heading }],
+        }),
+      ),
+    ).toBe('not_found');
+  });
+});
+
 describe('another business', () => {
   it('can’t see or change this one’s designs', async () => {
     const { designId } = await as(owner, 'design.design.create', { sizeKey: 'poster' });

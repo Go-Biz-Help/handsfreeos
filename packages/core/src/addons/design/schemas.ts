@@ -4,9 +4,20 @@
  */
 import { z } from 'zod';
 import { attachableRecordType } from '../../schemas/crm';
-import { DESIGN_FILE_KINDS, DESIGN_LIMITS, DESIGN_VERSION_WHYS, DesignDoc } from './doc';
+import {
+  DESIGN_FILE_KINDS,
+  DESIGN_LIMITS,
+  DESIGN_LOOKS,
+  DESIGN_STEPS_MOST,
+  DESIGN_VERSION_WHYS,
+  DesignDoc,
+  MAKE_LIMITS,
+  TEXT_ALIGNS,
+} from './doc';
+import { PAGE_ALIGNS } from './layout';
 import { DESIGN_GROUPS, DESIGN_SIZE_KEYS, DESIGN_UNITS } from './sizes';
 import { STARTER_KINDS } from './starters/def';
+import { ORDERS, SHAPE_STARTERS, TEXT_STARTERS } from './things';
 
 const uuid = z.uuid();
 
@@ -266,3 +277,235 @@ export const DesignAttachOutput = z.object({
   recordId: uuid,
 });
 export type DesignAttachOutput = z.infer<typeof DesignAttachOutput>;
+
+// ------------------------------------------------------------------------------------------------ kept in Your pictures
+
+export const DesignKeepPictureInput = z.object({
+  workspaceId: uuid,
+  designId: uuid,
+  page: z
+    .int()
+    .min(1)
+    .max(DESIGN_LIMITS.pages)
+    .default(1)
+    .describe('Which page to keep as the picture, counting from 1.'),
+});
+export const DesignKeepPictureOutput = z.object({
+  designId: uuid,
+  /** The picture's id in Your pictures, as it will be once it's drawn. */
+  pictureId: uuid,
+  /** "Fall flyer.png", or "Fall flyer page 2.png". */
+  pictureName: z.string(),
+  page: z.int(),
+});
+export type DesignKeepPictureOutput = z.infer<typeof DesignKeepPictureOutput>;
+
+// ------------------------------------------------------------------------------------------------ a design from words
+
+const Words = (most: number, what: string) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(most, { error: `Keep ${what} under ${most} letters.` });
+
+/** One page of a design made from words: a headline, and whatever else the page says. */
+export const DesignMakePage = z.object({
+  kicker: Words(MAKE_LIMITS.kicker, 'the small line above the headline')
+    .optional()
+    .describe('A few words above the headline: "Spring special", "Now booking".'),
+  headline: Words(MAKE_LIMITS.headline, 'the headline').describe(
+    'The big line. Short: about three to eight words.',
+  ),
+  sub: Words(MAKE_LIMITS.sub, 'the line under the headline')
+    .optional()
+    .describe('A sentence or two under the headline.'),
+  points: z
+    .array(Words(MAKE_LIMITS.point, 'each point'))
+    .max(MAKE_LIMITS.points, { error: `A page holds up to ${MAKE_LIMITS.points} points.` })
+    .optional()
+    .describe('Up to six short points, listed down the page.'),
+  offer: Words(MAKE_LIMITS.offer, 'the offer')
+    .optional()
+    .describe('The offer, set big: "$50 off", "Free estimate".'),
+  action: Words(MAKE_LIMITS.action, 'what to do next')
+    .optional()
+    .describe('What to do next, on a button shape: "Call today", "Book online".'),
+  pictureId: uuid
+    .optional()
+    .describe('One of Your pictures to show on the page: its id from read_picture_list.'),
+});
+export type DesignMakePage = z.infer<typeof DesignMakePage>;
+
+/**
+ * A design made from words (./compose.ts): a size as `design.design.create` takes it, a look, and what each page says.
+ * Flat, so the Assistant can fill it in.
+ */
+export const DesignMakeInput = DesignCreateInput.extend({
+  look: z
+    .enum(DESIGN_LOOKS)
+    .optional()
+    .describe(
+      'band: a band of the brand color with the headline on it. clean: a white page with the brand color as an accent. bold: the whole page in the brand color. Left out: bold for a post, band for paper.',
+    ),
+  pages: z
+    .array(DesignMakePage)
+    .min(1, { error: 'Say what the first page says.' })
+    .max(MAKE_LIMITS.pages, { error: `A design holds up to ${MAKE_LIMITS.pages} pages.` })
+    .describe('What each page says, in order. One page unless more were asked for.'),
+  logo: z.boolean().default(true).describe('The business’s logo on every page, when it has one.'),
+  details: z
+    .boolean()
+    .default(true)
+    .describe('The business’s phone and website along the foot of the last page.'),
+});
+export type DesignMakeInput = z.infer<typeof DesignMakeInput>;
+
+export const DesignMakeOutput = DesignMadeOutput.extend({
+  revision: z.int(),
+  pages: z.int(),
+  /** "Flyer · 8.5 × 11 in". */
+  size: z.string(),
+  /** The look it was laid out in: the one asked for, or the one its size takes. */
+  look: z.enum(DESIGN_LOOKS),
+  /** Whether some page's words came out small: there was a lot to fit, and saying less makes them bigger. */
+  small: z.boolean(),
+  /** Whether some page had to leave something off to fit: its points first, then the line under the headline. */
+  leftOut: z.boolean(),
+});
+export type DesignMakeOutput = z.infer<typeof DesignMakeOutput>;
+
+// ------------------------------------------------------------------------------------------------ changing one in steps
+
+export const DESIGN_STEP_KINDS = [
+  'add_words',
+  'add_shape',
+  'add_picture',
+  'add_logo',
+  'change',
+  'copy',
+  'remove',
+  'add_page',
+  'copy_page',
+  'change_page',
+  'move_page',
+  'remove_page',
+] as const;
+export type DesignStepKind = (typeof DESIGN_STEP_KINDS)[number];
+
+const ColorSaid = z.string().trim().max(30);
+
+/**
+ * One step of a change to a drawing (./steps.ts). Flat, so the Assistant can fill it in: `do` says which, and each
+ * kind of step reads only the parts that belong to it. Places and sizes are in the page's own units, from its top
+ * left corner.
+ */
+export const DesignStep = z.object({
+  do: z
+    .enum(DESIGN_STEP_KINDS)
+    .describe(
+      'add_words, add_shape, add_picture, add_logo: put a new thing on a page. change, copy, remove: one thing, by its thingId. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.',
+    ),
+  thingId: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .describe('The thing to change, copy or remove: its id from design_get_design.'),
+  page: z
+    .int()
+    .min(1)
+    .max(DESIGN_LIMITS.pages)
+    .optional()
+    .describe('Which page, counted from 1. Left out, a new thing goes on page 1.'),
+  text: z
+    .string()
+    .max(DESIGN_LIMITS.text, { error: `Keep a box of words under ${DESIGN_LIMITS.text} letters.` })
+    .optional()
+    .describe('The words: for add_words, or new words for a box of words.'),
+  style: z
+    .enum(TEXT_STARTERS)
+    .optional()
+    .describe('For add_words: how big they start. Left out: body.'),
+  font: z
+    .string()
+    .trim()
+    .max(60)
+    .optional()
+    .describe('"brand" for the brand kit’s font, or a font’s name.'),
+  size: z.number().min(4).max(2000).optional().describe('The words’ size, in the page’s units.'),
+  bold: z.boolean().optional(),
+  italic: z.boolean().optional(),
+  underline: z.boolean().optional(),
+  align: z.enum(TEXT_ALIGNS).optional().describe('How the words line up inside their box.'),
+  lineHeight: z.number().min(0.7).max(3).optional(),
+  spacing: z.number().min(-0.2).max(1).optional().describe('Space between letters: 0 to 0.2.'),
+  color: ColorSaid.optional().describe(
+    'The color of words, of a shape, or of a line: "brand", "white", "black", or hex like #1c7ed6.',
+  ),
+  shape: z.enum(SHAPE_STARTERS).optional().describe('For add_shape. Left out: rect.'),
+  fill: ColorSaid.optional().describe('A shape’s fill: a color, or "none" for an outline only.'),
+  outline: ColorSaid.optional().describe('A shape’s outline: a color, or "none".'),
+  outlineWidth: z.number().min(0).max(400).optional(),
+  radius: z
+    .number()
+    .min(0)
+    .max(10_000)
+    .optional()
+    .describe('Rounded corners, for a box or a picture.'),
+  pictureId: uuid
+    .optional()
+    .describe(
+      'One of Your pictures, by its id from read_picture_list: for add_picture, or to swap a picture.',
+    ),
+  x: z.number().min(-20_000).max(20_000).optional().describe('Its left edge.'),
+  y: z.number().min(-20_000).max(20_000).optional().describe('Its top edge.'),
+  width: z.number().min(1).max(20_000).optional(),
+  height: z
+    .number()
+    .min(1)
+    .max(20_000)
+    .optional()
+    .describe('Not for words: they’re as tall as they need.'),
+  rotation: z.number().min(-360).max(360).optional().describe('Turned, in degrees clockwise.'),
+  opacity: z.number().min(0).max(1).optional().describe('1 is solid, 0 can’t be seen.'),
+  locked: z.boolean().optional(),
+  order: z
+    .enum(ORDERS)
+    .optional()
+    .describe('In front of or behind the other things: front, forward, back, toBack.'),
+  lineUp: z
+    .enum(PAGE_ALIGNS)
+    .optional()
+    .describe('Lined up on the page: left, center, right, top, middle or bottom.'),
+  background: ColorSaid.optional().describe('A page’s color: for change_page and add_page.'),
+  to: z
+    .enum(['earlier', 'later'])
+    .optional()
+    .describe('For move_page: one place earlier or later.'),
+});
+export type DesignStep = z.infer<typeof DesignStep>;
+
+export const DesignChangeInput = z.object({
+  workspaceId: uuid,
+  designId: uuid,
+  steps: z
+    .array(DesignStep)
+    .min(1, { error: 'Say what to change.' })
+    .max(DESIGN_STEPS_MOST, {
+      error: `One change holds up to ${DESIGN_STEPS_MOST} steps. Make it in two.`,
+    })
+    .describe('What to do, in order. All of it is done, or none of it.'),
+});
+export type DesignChangeInput = z.infer<typeof DesignChangeInput>;
+
+export const DesignChangeOutput = DesignMadeOutput.extend({
+  revision: z.int(),
+  savedAt: z.string(),
+  pages: z.int(),
+  /** What each step did, in order, a line each. */
+  said: z.array(z.string()),
+  /** What the steps put on the design: the step, the new thing's id (null for a page), and its page. */
+  added: z.array(z.object({ step: z.int(), thingId: z.string().nullable(), page: z.int() })),
+});
+export type DesignChangeOutput = z.infer<typeof DesignChangeOutput>;

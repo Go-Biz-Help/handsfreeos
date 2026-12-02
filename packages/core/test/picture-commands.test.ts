@@ -6,6 +6,8 @@
  * - **Anyone in the business sees the library**; adding, renaming and removing are for whoever may change the
  *   business, its forms, calendars or channels.
  * - **Removing** takes it out of the library, and the worker then keeps nothing more of it.
+ * - **A picture the worker made itself** (a design drawn as one) is kept ready at once, once, in the business's own
+ *   folder only.
  */
 import { randomUUID } from 'node:crypto';
 import { rows, sql } from '@hfos/db/client';
@@ -23,6 +25,7 @@ import {
   pictureList,
   pictureNoteMade,
   pictureRemove,
+  pictureStore,
   pictureUpdate,
   pictureUseUpload,
 } from '../src/server';
@@ -283,6 +286,75 @@ describe('uploading a picture', () => {
         run(
           pictureNoteMade,
           { workspaceId: ws, pictureId, made: made(pictureId), problem: null },
+          dale,
+        ),
+      'forbidden',
+    );
+  });
+});
+
+describe('a picture the worker made', () => {
+  /** Stands in for the worker's upload of the copy everyone sees. */
+  const putMade = (path: string) =>
+    rows(
+      admin(),
+      sql`insert into storage.objects (bucket_id, name, metadata)
+          values ('pictures', ${path}, ${JSON.stringify({ size: 180_000, mimetype: 'image/webp' })}::jsonb)`,
+    );
+  const store = (pictureId: string, more: Record<string, unknown> = {}) =>
+    asWorker(pictureStore, {
+      workspaceId: ws,
+      pictureId,
+      name: 'Fall flyer.png',
+      words: 'Fall tune-up, $79',
+      made: made(pictureId),
+      by: dale.id,
+      ...more,
+    });
+
+  it('is kept ready at once, for everyone in the business, and only once', async () => {
+    const pictureId = randomUUID();
+    await putMade(made(pictureId).path);
+    expect(await store(pictureId)).toEqual({ kept: true });
+    const [mine] = (await list(marco)).filter((p) => p.id === pictureId);
+    expect(mine).toMatchObject({
+      name: 'Fall flyer.png',
+      words: 'Fall tune-up, $79',
+      status: 'ready',
+      path: `${ws}/${pictureId}.webp`,
+      width: 1600,
+      height: 1067,
+    });
+    expect(await eventCount('picture.ready', pictureId)).toBe(1);
+    // The job ran again: nothing more is kept or said.
+    expect(await store(pictureId)).toEqual({ kept: false });
+    expect(await eventCount('picture.ready', pictureId)).toBe(1);
+  });
+
+  it('waits for its file, and takes it only from the business’s own folder, at its own name', async () => {
+    const pictureId = randomUUID();
+    await expectHfos(() => store(pictureId), 'rule_violation', 'picture_not_uploaded');
+    const elsewhere = `${randomUUID()}/${pictureId}.webp`;
+    await expectHfos(
+      () => store(pictureId, { made: { ...made(pictureId), path: elsewhere } }),
+      'forbidden',
+    );
+    const another = `${ws}/${randomUUID()}.webp`;
+    await expectHfos(
+      () => store(pictureId, { made: { ...made(pictureId), path: another } }),
+      'forbidden',
+    );
+    expect((await list(dale)).some((p) => p.id === pictureId)).toBe(false);
+  });
+
+  it('is the worker’s to keep, never a person’s', async () => {
+    const pictureId = randomUUID();
+    await putMade(made(pictureId).path);
+    await expectHfos(
+      () =>
+        run(
+          pictureStore,
+          { workspaceId: ws, pictureId, name: 'Mine.png', made: made(pictureId) },
           dale,
         ),
       'forbidden',

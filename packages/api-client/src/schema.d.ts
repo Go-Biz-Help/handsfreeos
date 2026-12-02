@@ -4497,6 +4497,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/design.design.change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change a design’s drawing a step at a time, in place of dragging things about its page: add words, a shape, a picture or the logo; change, copy or remove a thing; add, copy, recolor, move or remove a page. Every step is done, or none is. What the design was is kept as an earlier version first.
+         * @description Risk level 1. Requires design.use. Emits design.design.changed.
+         */
+        post: operations["command_design_design_change"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/design.design.create": {
         parameters: {
             query?: never;
@@ -4537,6 +4557,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/design.design.keep_picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep one page of a design in Your pictures, as a picture. HandsFreeOS draws it, and within a minute or so it’s in the business’s library, to use in a campaign email, a form or a booking page. For people who may add to Your pictures.
+         * @description Risk level 1. Requires design.use. Emits design.picture.asked.
+         */
+        post: operations["command_design_design_keep_picture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/design.design.keep_preview": {
         parameters: {
             query?: never;
@@ -4551,6 +4591,26 @@ export interface paths {
          * @description Risk level 0. Requires design.use. Emits .
          */
         post: operations["command_design_design_keep_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/design.design.make": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a design from words: say what each page says (a headline, and a small heading, a line under it, points, an offer and what to do next as wanted), and it’s laid out in the business’s logo, color and font, in a ready size or a size of your own, in one of three looks. Every part can then be changed in the editor.
+         * @description Risk level 1. Requires design.use. Emits design.design.made.
+         */
+        post: operations["command_design_design_make"];
         delete?: never;
         options?: never;
         head?: never;
@@ -39545,6 +39605,131 @@ export interface operations {
             };
         };
     };
+    command_design_design_change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    designId: string;
+                    /** @description What to do, in order. All of it is done, or none of it. */
+                    steps: {
+                        /**
+                         * @description How the words line up inside their box.
+                         * @enum {string}
+                         */
+                        align?: "left" | "center" | "right";
+                        /** @description A page’s color: for change_page and add_page. */
+                        background?: string;
+                        bold?: boolean;
+                        /** @description The color of words, of a shape, or of a line: "brand", "white", "black", or hex like #1c7ed6. */
+                        color?: string;
+                        /**
+                         * @description add_words, add_shape, add_picture, add_logo: put a new thing on a page. change, copy, remove: one thing, by its thingId. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.
+                         * @enum {string}
+                         */
+                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "change" | "copy" | "remove" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page";
+                        /** @description A shape’s fill: a color, or "none" for an outline only. */
+                        fill?: string;
+                        /** @description "brand" for the brand kit’s font, or a font’s name. */
+                        font?: string;
+                        /** @description Not for words: they’re as tall as they need. */
+                        height?: number;
+                        italic?: boolean;
+                        lineHeight?: number;
+                        /**
+                         * @description Lined up on the page: left, center, right, top, middle or bottom.
+                         * @enum {string}
+                         */
+                        lineUp?: "left" | "center" | "right" | "top" | "middle" | "bottom";
+                        locked?: boolean;
+                        /** @description 1 is solid, 0 can’t be seen. */
+                        opacity?: number;
+                        /**
+                         * @description In front of or behind the other things: front, forward, back, toBack.
+                         * @enum {string}
+                         */
+                        order?: "front" | "forward" | "back" | "toBack";
+                        /** @description A shape’s outline: a color, or "none". */
+                        outline?: string;
+                        outlineWidth?: number;
+                        /** @description Which page, counted from 1. Left out, a new thing goes on page 1. */
+                        page?: number;
+                        /**
+                         * Format: uuid
+                         * @description One of Your pictures, by its id from read_picture_list: for add_picture, or to swap a picture.
+                         */
+                        pictureId?: string;
+                        /** @description Rounded corners, for a box or a picture. */
+                        radius?: number;
+                        /** @description Turned, in degrees clockwise. */
+                        rotation?: number;
+                        /**
+                         * @description For add_shape. Left out: rect.
+                         * @enum {string}
+                         */
+                        shape?: "rect" | "rounded" | "ellipse" | "line";
+                        /** @description The words’ size, in the page’s units. */
+                        size?: number;
+                        /** @description Space between letters: 0 to 0.2. */
+                        spacing?: number;
+                        /**
+                         * @description For add_words: how big they start. Left out: body.
+                         * @enum {string}
+                         */
+                        style?: "heading" | "subheading" | "body";
+                        /** @description The words: for add_words, or new words for a box of words. */
+                        text?: string;
+                        /** @description The thing to change, copy or remove: its id from design_get_design. */
+                        thingId?: string;
+                        /**
+                         * @description For move_page: one place earlier or later.
+                         * @enum {string}
+                         */
+                        to?: "earlier" | "later";
+                        underline?: boolean;
+                        width?: number;
+                        /** @description Its left edge. */
+                        x?: number;
+                        /** @description Its top edge. */
+                        y?: number;
+                    }[];
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        added: {
+                            page: number;
+                            step: number;
+                            thingId: string | null;
+                        }[];
+                        /** Format: uuid */
+                        designId: string;
+                        name: string;
+                        pages: number;
+                        revision: number;
+                        said: string[];
+                        savedAt: string;
+                        template: boolean;
+                    };
+                };
+            };
+        };
+    };
     command_design_design_create: {
         parameters: {
             query?: never;
@@ -39624,6 +39809,47 @@ export interface operations {
             };
         };
     };
+    command_design_design_keep_picture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    designId: string;
+                    /**
+                     * @description Which page to keep as the picture, counting from 1.
+                     * @default 1
+                     */
+                    page?: number;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        designId: string;
+                        page: number;
+                        /** Format: uuid */
+                        pictureId: string;
+                        pictureName: string;
+                    };
+                };
+            };
+        };
+    };
     command_design_design_keep_preview: {
         parameters: {
             query?: never;
@@ -39652,6 +39878,93 @@ export interface operations {
                 content: {
                     "application/json": {
                         kept: boolean;
+                    };
+                };
+            };
+        };
+    };
+    command_design_design_make: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The business’s phone and website along the foot of the last page.
+                     * @default true
+                     */
+                    details?: boolean;
+                    height?: number;
+                    /**
+                     * @description The business’s logo on every page, when it has one.
+                     * @default true
+                     */
+                    logo?: boolean;
+                    /**
+                     * @description band: a band of the brand color with the headline on it. clean: a white page with the brand color as an accent. bold: the whole page in the brand color. Left out: bold for a post, band for paper.
+                     * @enum {string}
+                     */
+                    look?: "band" | "clean" | "bold";
+                    name?: string;
+                    /** @description What each page says, in order. One page unless more were asked for. */
+                    pages: {
+                        /** @description What to do next, on a button shape: "Call today", "Book online". */
+                        action?: string;
+                        /** @description The big line. Short: about three to eight words. */
+                        headline: string;
+                        /** @description A few words above the headline: "Spring special", "Now booking". */
+                        kicker?: string;
+                        /** @description The offer, set big: "$50 off", "Free estimate". */
+                        offer?: string;
+                        /**
+                         * Format: uuid
+                         * @description One of Your pictures to show on the page: its id from read_picture_list.
+                         */
+                        pictureId?: string;
+                        /** @description Up to six short points, listed down the page. */
+                        points?: string[];
+                        /** @description A sentence or two under the headline. */
+                        sub?: string;
+                    }[];
+                    /**
+                     * @description A ready size: post (1080 × 1350), square, story, wide, email (an email header, 1200 × 600), flyer (8.5 × 11 in), newsletter (8.5 × 11 in), card (business card), postcard, poster or sign (yard sign).
+                     * @enum {string}
+                     */
+                    sizeKey?: "post" | "square" | "story" | "wide" | "email" | "flyer" | "newsletter" | "card" | "postcard" | "poster" | "sign";
+                    /**
+                     * @description For a size of your own, with width and height: in (inches) or px (pixels).
+                     * @enum {string}
+                     */
+                    unit?: "px" | "in";
+                    width?: number;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        designId: string;
+                        leftOut: boolean;
+                        /** @enum {string} */
+                        look: "band" | "clean" | "bold";
+                        name: string;
+                        pages: number;
+                        revision: number;
+                        size: string;
+                        small: boolean;
+                        template: boolean;
                     };
                 };
             };

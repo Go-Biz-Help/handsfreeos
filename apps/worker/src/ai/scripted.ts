@@ -3809,7 +3809,41 @@ export const KEYBOARD_RULES: readonly ScriptRule[] = [
   { when: /\n\nThe message:\n"/, json: (message) => scriptedKeyboardRewrite(message) },
 ];
 
+// ---- Design Studio's AI words (core's wordsPrompt: the box, the page's other words, what to do) ----
+
+/** The ways the stand-in says a box of words: the same words changed the way that was asked, the same every time. */
+export function scriptedDesignWords(prompt: string): { options: string[] } {
+  const quoted = (after: string): string => {
+    const at = prompt.indexOf(after);
+    if (at < 0) return '';
+    try {
+      return String(JSON.parse(prompt.slice(at + after.length).split('\n')[0]!));
+    } catch {
+      return '';
+    }
+  };
+  const said = quoted('The words in it now:\n');
+  const ask = quoted('What the person asked for:\n');
+  const how = /What to do: ([^\n]+)/.exec(prompt)?.[1] ?? '';
+  if (how.startsWith('Write new words'))
+    return { options: [`${ask} (one)`, `${ask} (two)`, `${ask} (three)`] };
+  if (how.startsWith('Fix the spelling'))
+    return { options: [said.replace(/\bteh\b/g, 'the').replace(/\bi\b/g, 'I')] };
+  if (how.includes('shorter'))
+    return { options: [firstSentence(said, 40), said.split(' ').slice(0, 2).join(' '), said] };
+  if (how.includes('longer'))
+    return { options: [`${said} Call us today.`, `${said} We’re here to help.`, said] };
+  if (how.includes('friendlier'))
+    return { options: [`Hi neighbor! ${said}`, `${said} We’d love to help.`, said] };
+  return { options: [`${said}!`, said.toUpperCase(), said] };
+}
+
+export const DESIGN_RULES: readonly ScriptRule[] = [
+  { when: /Write the words for this box\.$/, json: (message) => scriptedDesignWords(message) },
+];
+
 export const SCRIPTED_RULES: readonly ScriptRule[] = [
+  ...DESIGN_RULES,
   ...KEYBOARD_RULES,
   ...FUNNEL_RULES,
   ...INDEED_RULES,

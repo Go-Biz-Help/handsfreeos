@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { WORKER } from './booking-helpers';
+import { consentToAssistant, WORKER } from './booking-helpers';
 import { addPerson } from './calendar';
 import { createBusiness, signUpAndConfirm } from './helpers';
 
@@ -18,6 +18,10 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   one PDF, or as a zip of pictures, and Designs says it has 2 pages.
  * - A copy keeps how it started as an earlier version, and Bring this version back undoes what was done since.
  * - Put on a customer asks the worker for the file, which then shows under the customer's Files.
+ * - AI words, on a box of words (the worker's scripted stand-in model): Friendlier offers two ways, the one pressed
+ *   goes in the box and Undo brings the old words back; Write offers three from what was asked for.
+ * - Ask HandsFreeOS opens the Assistant beside the editor, which moves over for it. A line the Assistant adds, once
+ *   OK'd, shows on the page without a reload, and Undo takes it back off.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -303,4 +307,87 @@ test('an owner makes a two-sided card, gets it as a PDF, goes back to an earlier
       timeout: 3_000,
     });
   }).toPass({ timeout: 120_000 });
+});
+
+test('an owner has the AI write a heading’s words, and the Assistant beside the editor adds a line', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const { email } = await signUpAndConfirm(page, 'design-ai');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await consentToAssistant(email);
+  await turnOnDesign(page, email, workspaceId);
+
+  // A flyer with one heading on it.
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-new-name').fill('Spring flyer');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-add-heading').click();
+  await editor.getByTestId('design-page').focus();
+  await page.keyboard.press('Enter');
+  await editor.getByTestId('design-typing').fill('We fix leaks fast');
+  await page.keyboard.press('Escape');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(1);
+  await layers.first().click();
+
+  // AI words, on the heading: Friendlier offers two ways (never the words as they are), and nothing changes yet.
+  const ai = editor.getByTestId('design-ai-words');
+  await ai.getByTestId('design-ai-friendlier').click();
+  await expect(ai.getByTestId('design-ai-option-0')).toHaveText('Hi neighbor! We fix leaks fast');
+  await expect(ai.getByTestId('design-ai-option-1')).toBeVisible();
+  await expect(ai.getByTestId('design-ai-option-2')).toHaveCount(0);
+  await expect(layers.first()).not.toContainText('Hi neighbor');
+
+  // The one pressed goes in the box, and Undo brings the old words back.
+  await ai.getByTestId('design-ai-option-0').click();
+  await expect(ai.getByTestId('design-ai-option-0')).toHaveAttribute('aria-pressed', 'true');
+  await expect(layers.first()).toContainText('Hi neighbor! We fix leaks fast');
+  await editor.getByTestId('design-undo').click();
+  await expect(layers.first()).not.toContainText('Hi neighbor');
+  await expect(layers.first()).toContainText('We fix leaks fast');
+
+  // Write: three ways, from what was asked for.
+  await ai.getByTestId('design-ai-ask').fill('A headline for our spring special');
+  await ai.getByTestId('design-ai-write').click();
+  await expect(ai.getByTestId('design-ai-option-2')).toHaveText(
+    'A headline for our spring special (three)',
+  );
+  await ai.getByTestId('design-ai-close').click();
+  await expect(ai.getByTestId('design-ai-options')).toHaveCount(0);
+  await saved(page);
+
+  // Ask HandsFreeOS opens the Assistant beside the editor, which moves over for it.
+  await editor.getByTestId('design-ask').click();
+  const panel = page.getByTestId('assistant-panel');
+  await expect(panel).toBeVisible();
+  await expect(editor).toHaveAttribute('data-beside-assistant', 'true');
+
+  // It adds a line to the design that's open, once it's OK'd.
+  const question = 'Put a line on this design that says Free estimates';
+  const box = panel.getByRole('textbox', { name: 'Message the Assistant' });
+  await box.fill(question);
+  await box.press('Enter');
+  await expect(panel.getByTestId('assistant-question').last()).toHaveText(question);
+  const answer = panel.getByTestId('assistant-message').last();
+  await expect(answer).toHaveAttribute('data-state', 'done');
+  const change = answer.getByTestId('assistant-card-confirm');
+  await expect(change).toHaveAttribute('data-status', 'awaiting_confirmation');
+  await expect(layers).toHaveCount(1);
+  await change.getByTestId('assistant-confirm').click();
+
+  // The page shows it without a reload, and Undo takes it back off.
+  await expect(
+    page.getByText('The Assistant changed this design. Undo takes it back.'),
+  ).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(layers).toHaveCount(2);
+  await expect(layers.filter({ hasText: 'Free estimates' })).toHaveCount(1);
+  await editor.getByTestId('design-undo').click();
+  await expect(layers).toHaveCount(1);
+  await expect(layers.first()).toContainText('We fix leaks fast');
 });

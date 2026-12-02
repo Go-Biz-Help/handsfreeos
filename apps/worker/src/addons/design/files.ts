@@ -1,12 +1,20 @@
 /**
- * A design put on a customer (docs/designstudio.md, "A design on a customer"): `design.design.attach` says what was
- * asked for (`design.file.asked`), and the worker draws the file and keeps it on the customer, the company, the lead
- * or the record, with core's `file.store`, so it's under Files there and on the timeline.
+ * What the worker draws of a design when nobody is at a browser for it (docs/designstudio.md, "Files the worker
+ * draws"):
  *
- * - **One job a file**, queued by the event, of the heavy kind: drawing is done in the worker's own process, one at a
+ * - **A design put on a customer** ("A design on a customer"): `design.design.attach` says what was asked for
+ *   (`design.file.asked`), and the worker draws the file and keeps it on the customer, the company, the lead or the
+ *   record, with core's `file.store`, so it's under Files there and on the timeline.
+ * - **A design kept in Your pictures** ("In Your pictures"): `design.design.keep_picture` says which page
+ *   (`design.picture.asked`), and the worker draws it, makes the copy everyone sees the way an upload is made, and
+ *   keeps it with core's `picture.store`.
+ *
+ * Both ways:
+ *
+ * - **One job each**, queued by the event, of the heavy kind: drawing is done in the worker's own process, one at a
  *   time.
- * - **Safe to run again.** The file's id was made when it was asked for, so a job tried again keeps one file, in
- *   one place.
+ * - **Safe to run again.** The file's or the picture's id was made when it was asked for, so a job tried again keeps
+ *   one, in one place.
  * - **Drawn from the design as it is when the job runs**, in the brand kit as it is now: a moment after it was asked
  *   for, as a rule.
  */
@@ -14,11 +22,20 @@ import { withBrand } from '@hfos/core/addons/design/brand';
 import { DESIGN_FILE_KINDS, DesignDoc } from '@hfos/core/addons/design/doc';
 import { brandKitOf, readKit } from '@hfos/core/addons/design/ops/common';
 import { pageSizeOf, workerSizeOf, type DesignUnit } from '@hfos/core/addons/design/sizes';
-import { executeCommand, fileStore, storedFilePath } from '@hfos/core/server';
+import {
+  executeCommand,
+  fileStore,
+  HfosError,
+  PICTURE_BUCKET,
+  PICTURE_MAX_SIDE,
+  pictureStore,
+  storedFilePath,
+} from '@hfos/core/server';
 import { asWorker, rows, sql } from '@hfos/db/client';
 import { z } from 'zod';
 import { assertInWorkspace } from '../../handlers/file-removed';
 import type { JobResult } from '../../jobs';
+import { makePicture } from '../../look/pictures';
 import { scheduleAddonJob } from '../queue';
 import type { AddonEventContext, AddonJobContext } from '../types';
 import { drawPages, drawPdf, type FontSource } from './draw';
@@ -35,24 +52,45 @@ const Asked = z.object({
   fileName: z.string().min(1).max(200),
 });
 
-/** `design.file.asked`: its job, now. */
-export async function fileAsked(ctx: AddonEventContext): Promise<void> {
-  const asked = Asked.safeParse(ctx.event.payload ?? {});
-  if (!asked.success) return;
-  await asWorker(ctx.db, ctx.scope, (tx) =>
+/** What `design.picture.asked` carries. Its job is handed the same, marked as a picture. */
+const PictureAsked = z.object({
+  designId: z.uuid(),
+  page: z.int().min(1),
+  pictureId: z.uuid(),
+  pictureName: z.string().min(1).max(200),
+  by: z.uuid().nullable().default(null),
+});
+const PictureJob = PictureAsked.extend({ to: z.literal('pictures') });
+
+function queue(ctx: AddonEventContext, id: string, payload: Record<string, unknown>) {
+  return asWorker(ctx.db, ctx.scope, (tx) =>
     scheduleAddonJob(
       tx,
       { id: ctx.manifest.id, generation: ctx.generation },
       {
         kind: DRAW_JOB,
-        dedupeKey: `${DRAW_JOB}:${asked.data.fileId}`,
+        dedupeKey: `${DRAW_JOB}:${id}`,
         runAt: new Date(),
-        payload: asked.data,
+        payload,
         workspaceId: ctx.scope.workspaceId,
         organizationId: ctx.scope.organizationId,
       },
     ),
   );
+}
+
+/** `design.file.asked`: its job, now. */
+export async function fileAsked(ctx: AddonEventContext): Promise<void> {
+  const asked = Asked.safeParse(ctx.event.payload ?? {});
+  if (!asked.success) return;
+  await queue(ctx, asked.data.fileId, asked.data);
+}
+
+/** `design.picture.asked`: its job, now. */
+export async function pictureAsked(ctx: AddonEventContext): Promise<void> {
+  const asked = PictureAsked.safeParse(ctx.event.payload ?? {});
+  if (!asked.success) return;
+  await queue(ctx, asked.data.pictureId, { ...asked.data, to: 'pictures' });
 }
 
 /** Tests hand the drawer fonts from files; the worker gets them from Google. */
@@ -61,11 +99,8 @@ export const setDesignFontSource = (source: FontSource | undefined): void => {
   fontSource = source;
 };
 
-/** `design.draw`: draws the file and keeps it where it was asked for. */
-export async function drawFileJob(ctx: AddonJobContext): Promise<JobResult> {
-  const asked = Asked.safeParse(ctx.job.payload ?? {});
-  if (!asked.success) return;
-  const { designId, kind, recordType, recordId, fileId, fileName } = asked.data;
+/** The design as it is now, in the brand kit as it is now, ready to draw; null when it can't be. */
+async function readToDraw(ctx: AddonJobContext, designId: string) {
   const ws = ctx.scope.workspaceId;
   const got = await asWorker(ctx.db, ctx.scope, async (tx) => {
     const [d] = await rows<{
@@ -83,17 +118,35 @@ export async function drawFileJob(ctx: AddonJobContext): Promise<JobResult> {
     return d ? { d, kit: brandKitOf(await readKit(tx, ws)) } : null;
   });
   // Removed for good since it was asked for (the add-on's data deleted): nothing to draw.
-  if (!got) return;
+  if (!got) return null;
   const read = DesignDoc.safeParse(got.d.doc);
-  if (!read.success) return;
+  if (!read.success) return null;
   const size = { unit: got.d.unit, width: got.d.width, height: got.d.height };
   const page = pageSizeOf(size);
-  const doc = withBrand(read.data, got.kit, page);
-  const { scale } = workerSizeOf(size);
-  const deps = { store: ctx.store, workspaceId: ws, ...(fontSource ? { fonts: fontSource } : {}) };
+  return {
+    name: got.d.name,
+    size,
+    page,
+    doc: withBrand(read.data, got.kit, page),
+    scale: workerSizeOf(size).scale,
+    deps: { store: ctx.store, workspaceId: ws, ...(fontSource ? { fonts: fontSource } : {}) },
+  };
+}
+
+/** `design.draw`: draws the file or the picture and keeps it where it was asked for. */
+export async function drawFileJob(ctx: AddonJobContext): Promise<JobResult> {
+  const picture = PictureJob.safeParse(ctx.job.payload ?? {});
+  if (picture.success) return drawPicture(ctx, picture.data);
+  const asked = Asked.safeParse(ctx.job.payload ?? {});
+  if (!asked.success) return;
+  const { designId, kind, recordType, recordId, fileId, fileName } = asked.data;
+  const ws = ctx.scope.workspaceId;
+  const to = await readToDraw(ctx, designId);
+  if (!to) return;
+  const { doc, size, page, scale, deps } = to;
   const bytes =
     kind === 'pdf'
-      ? await drawPdf({ name: got.d.name, doc, size, page, scale }, deps)
+      ? await drawPdf({ name: to.name, doc, size, page, scale }, deps)
       : (await drawPages({ doc, page, scale, type: 'image/png', pages: [0] }, deps))[0]!.bytes;
   const mimeType = kind === 'pdf' ? 'application/pdf' : 'image/png';
   const path = storedFilePath(ws, recordType, recordId, fileId, fileName);
@@ -106,4 +159,58 @@ export async function drawFileJob(ctx: AddonJobContext): Promise<JobResult> {
     ctx.actor,
     ctx.meta,
   );
+}
+
+/** What a picture of a page says for people who can't see it: its biggest words. */
+function pageWords(doc: DesignDoc, pageNo: number): string {
+  let biggest: { size: number; text: string } | null = null;
+  for (const l of doc.pages[pageNo]?.layers ?? [])
+    if (l.kind === 'text' && l.text.trim() && (!biggest || l.size > biggest.size))
+      biggest = { size: l.size, text: l.text };
+  return (biggest?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+
+/** One page of a design, drawn and kept in Your pictures. */
+async function drawPicture(
+  ctx: AddonJobContext,
+  asked: z.infer<typeof PictureJob>,
+): Promise<JobResult> {
+  const ws = ctx.scope.workspaceId;
+  const to = await readToDraw(ctx, asked.designId);
+  if (!to) return;
+  // A page removed since it was asked for: the last one there is.
+  const pageNo = Math.min(asked.page, to.doc.pages.length) - 1;
+  // The library keeps a copy at most this many pixels on its longer side, so nothing bigger is drawn.
+  const scale = Math.min(to.scale, PICTURE_MAX_SIDE / Math.max(to.page.width, to.page.height));
+  const [drawn] = await drawPages(
+    { doc: to.doc, page: to.page, scale, type: 'image/png', pages: [pageNo] },
+    to.deps,
+  );
+  const made = await makePicture(drawn!.bytes);
+  const path = `${ws}/${asked.pictureId}.webp`;
+  assertInWorkspace(path, ws);
+  await ctx.store.upload(PICTURE_BUCKET, path, made.webp, 'image/webp', { upsert: true });
+  try {
+    await executeCommand(
+      ctx.db,
+      pictureStore,
+      {
+        workspaceId: ws,
+        pictureId: asked.pictureId,
+        name: asked.pictureName,
+        words: pageWords(to.doc, pageNo),
+        made: { path, width: made.width, height: made.height, bytes: made.webp.length },
+        by: asked.by,
+      },
+      ctx.actor,
+      ctx.meta,
+    );
+  } catch (e) {
+    // The library filled up since it was asked for: nothing is kept, and trying again wouldn't help.
+    if (e instanceof HfosError && e.rule === 'picture_library_full') {
+      await ctx.store.remove(PICTURE_BUCKET, path);
+      return;
+    }
+    throw e;
+  }
 }
