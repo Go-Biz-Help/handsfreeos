@@ -341,6 +341,25 @@ struct NeedsContent: View {
 
 // MARK: - Quick actions
 
+/// A button's label on two short lines, broken at the space nearest the middle ("Add contact" → "Add" over
+/// "contact"). Four labels side by side then keep a clear gap at any text size, rather than running into each other or
+/// shrinking to fit. A one-word label stays as it is. Android's `twoLines` in `src/widgets/android.tsx` does the same.
+func twoLines(_ label: String) -> String {
+  let words = label.split(separator: " ").map(String.init)
+  guard words.count > 1 else { return label }
+  var best = 1
+  var bestGap = Int.max
+  for split in 1..<words.count {
+    let first = words[..<split].joined(separator: " ").count
+    let rest = words[split...].joined(separator: " ").count
+    if abs(first - rest) < bestGap {
+      best = split
+      bestGap = abs(first - rest)
+    }
+  }
+  return words[..<best].joined(separator: " ") + "\n" + words[best...].joined(separator: " ")
+}
+
 struct ActionButton: View {
   let action: WAction
   let palette: WPalette
@@ -348,17 +367,20 @@ struct ActionButton: View {
 
   var body: some View {
     Tap(url: action.url) {
-      VStack(spacing: 6) {
+      VStack(spacing: compact ? 4 : 6) {
         Image(systemName: actionSymbol(action.key))
           .font(.system(size: compact ? 16 : 20, weight: .semibold))
           .foregroundColor(action.key == "ask" ? Color.white : palette.accentText)
           .frame(width: compact ? 38 : 46, height: compact ? 38 : 46)
           .background(Circle().fill(action.key == "ask" ? palette.accent : palette.accentSoft))
-        Text(action.label)
+        Text(twoLines(action.label))
           .font(.caption2.weight(.medium))
           .foregroundColor(palette.text)
-          .lineLimit(1)
-          .minimumScaleFactor(0.8)
+          .multilineTextAlignment(.center)
+          .lineLimit(2)
+          .minimumScaleFactor(0.85)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.horizontal, 2)
       }
       .frame(maxWidth: .infinity)
     }
