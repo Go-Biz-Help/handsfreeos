@@ -643,3 +643,15 @@ export const AddonOfferArrangeInput = z.object({
   order: z.array(addonId).min(1).max(100),
 });
 export const AddonOfferArrangeOutput = z.object({ order: z.array(addonId) });
+
+export const AddonOfferPromoteInput = z.object({
+  addonId,
+  /** True keeps it at the top of every business's Add-ons list, above the rest; false lets it take its place. */
+  promoted: z.boolean(),
+});
+export const AddonOfferPromoteOutput = z.object({
+  addonId,
+  promoted: z.boolean(),
+  /** False when it already stood that way. */
+  changed: z.boolean(),
+});

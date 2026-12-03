@@ -25,6 +25,8 @@ import type { CommandContext } from '../kernel/types';
 import {
   AddonOfferArrangeInput,
   AddonOfferArrangeOutput,
+  AddonOfferPromoteInput,
+  AddonOfferPromoteOutput,
   AddonOfferSaveInput,
   AddonOfferSaveOutput,
   AddonOfferSetSellingInput,
@@ -220,5 +222,35 @@ export function addonOfferCommands(catalog: Catalog) {
     },
   });
 
-  return { save, setSelling, arrange };
+  // Its own command, so promoting never resends (and never undoes) prices saved a moment before.
+  const promote = defineCommand({
+    name: 'addon_offer.promote',
+    description:
+      'Staff: keep one add-on at the top of every business’s Add-ons list (promoted true), above the rest, or let it take its place again (false). Its prices, trial, sale and badge stay as they are.',
+    risk: 2,
+    input: AddonOfferPromoteInput,
+    output: AddonOfferPromoteOutput,
+    permission: 'platform.addons.manage',
+    scope: onPlatform,
+    emits: ['platform.addon_offer_promoted'],
+    async handler(ctx, input) {
+      const m = built(input.addonId);
+      const offers = await loadAddonOffers(ctx.tx);
+      const o = offerOrDefault(m, offers);
+      if (o.promoted === input.promoted)
+        return { addonId: m.id, promoted: input.promoted, changed: false };
+      await writeOffer(ctx, m.id, { ...o, promoted: input.promoted });
+      await ctx.emit({
+        type: 'platform.addon_offer_promoted',
+        entityType: 'addon',
+        entityId: null,
+        payload: { addonId: m.id, name: m.name, promoted: input.promoted },
+        before: { promoted: o.promoted ? 'yes' : 'no' },
+        after: { promoted: input.promoted ? 'yes' : 'no' },
+      });
+      return { addonId: m.id, promoted: input.promoted, changed: true };
+    },
+  });
+
+  return { save, setSelling, arrange, promote };
 }

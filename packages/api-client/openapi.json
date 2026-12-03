@@ -75789,6 +75789,69 @@
         }
       }
     },
+    "/v1/commands/addon_offer.promote": {
+      "post": {
+        "operationId": "command_addon_offer_promote",
+        "summary": "Staff: keep one add-on at the top of every business’s Add-ons list (promoted true), above the rest, or let it take its place again (false). Its prices, trial, sale and badge stay as they are.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 2. Requires platform.addons.manage. Emits platform.addon_offer_promoted.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "addonId": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2,16}$"
+                  },
+                  "promoted": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "addonId",
+                  "promoted"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "addonId": {
+                      "type": "string",
+                      "pattern": "^[a-z]{2,16}$"
+                    },
+                    "promoted": {
+                      "type": "boolean"
+                    },
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "addonId",
+                    "promoted",
+                    "changed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/commands/addon_connection.disconnect": {
       "post": {
         "operationId": "command_addon_connection_disconnect",

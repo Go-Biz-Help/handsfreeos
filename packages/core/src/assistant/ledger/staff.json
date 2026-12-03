@@ -3737,7 +3737,7 @@
       "kind": "do",
       "file": "apps/web/src/components/admin/addon-prices-admin.tsx:379",
       "covered": "yes",
-      "by": "do_addon_offer_save with promoted (the other settings as read_addon_offer_list says them)"
+      "by": "do_addon_offer_promote with promoted true or false"
     },
     {
       "path": "Add-on prices → order: drag, or Move up / Move down; promoted ones stay first",

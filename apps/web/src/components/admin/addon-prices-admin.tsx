@@ -48,27 +48,6 @@ const DAY_MS = 86_400_000;
 const lastDay = (endsAt: string): string =>
   new Date(Date.parse(endsAt) - DAY_MS).toISOString().slice(0, 10);
 
-/** One add-on's settings as `addon_offer.save` takes them, from what's saved now (a sale that ended goes). */
-function saveBodyOf(r: Row) {
-  return {
-    addonId: r.addonId,
-    monthlyCents: r.monthlyCents,
-    yearlyCents: r.monthlyCents === null ? null : r.yearlyCents,
-    trialDays: r.monthlyCents === null ? 0 : r.trialDays,
-    sale:
-      r.sale && r.saleRunning && r.monthlyCents !== null
-        ? {
-            monthlyCents: r.sale.monthlyCents,
-            yearlyCents: r.sale.yearlyCents,
-            payments: r.sale.payments,
-            endsOn: r.sale.endsAt ? lastDay(r.sale.endsAt) : null,
-          }
-        : null,
-    promoted: r.promoted,
-    badge: r.badge,
-  };
-}
-
 /** A refused save's words by the box they're about ("sale.monthlyCents"), so each shows under its own. */
 function pathErrors(e: unknown): Record<string, string> {
   if (!(e instanceof ApiError) || e.code !== 'validation' || !Array.isArray(e.details)) return {};
@@ -152,8 +131,8 @@ export function AddonPricesAdmin({ list }: { list: AddonOfferList }) {
   const promote = (r: Row, promoted: boolean) =>
     run(r.addonId, async () => {
       unwrap(
-        await apiBrowser().POST('/v1/commands/addon_offer.save', {
-          body: { ...saveBodyOf(r), promoted },
+        await apiBrowser().POST('/v1/commands/addon_offer.promote', {
+          body: { addonId: r.addonId, promoted },
         }),
       );
       return promoted ? W.promotedSaid(r.name) : W.unpromotedSaid(r.name);
@@ -508,7 +487,6 @@ function EditPricesDialog({
                     endsOn: d.saleEnds || null,
                   }
                 : null,
-            promoted: row.promoted,
             badge: d.badge.trim() || null,
           },
         }),

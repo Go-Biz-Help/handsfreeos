@@ -463,7 +463,7 @@ staff who manage add-ons (`platform.addons.manage`) set the rest, and what they 
   nothing of theirs turns off; **making a paid one free** ends what anyone pays for it (`made_free`), with no refund
   (`private.addon_offer_price_moved`).
 - **The order:** promoted ones stay at the top of every business's Add-ons list, then the rest, each in the order
-  staff drag them to (`addon_offer.arrange`, `addonListOrder`).
+  staff drag them to (`addon_offer.promote`, `addon_offer.arrange`, `addonListOrder`).
 - **Counts:** using, in a trial, paying (and yearly), behind on a payment, given free, and what the payers bring in a
   month (`private.addon_offer_counts`, leaving out HandsFreeOS's own businesses).
 - **The website reads them live** (`GET /public/addons/prices` on the worker, `apps/site/src/lib/addon-prices.ts`);

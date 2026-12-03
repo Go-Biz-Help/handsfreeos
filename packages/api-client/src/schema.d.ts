@@ -277,6 +277,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/addon_offer.promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: keep one add-on at the top of every business’s Add-ons list (promoted true), above the rest, or let it take its place again (false). Its prices, trial, sale and badge stay as they are.
+         * @description Risk level 2. Requires platform.addons.manage. Emits platform.addon_offer_promoted.
+         */
+        post: operations["command_addon_offer_promote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/addon_offer.save": {
         parameters: {
             query?: never;
@@ -29808,6 +29828,37 @@ export interface operations {
                 content: {
                     "application/json": {
                         order: string[];
+                    };
+                };
+            };
+        };
+    };
+    command_addon_offer_promote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    addonId: string;
+                    promoted: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        addonId: string;
+                        changed: boolean;
+                        promoted: boolean;
                     };
                 };
             };

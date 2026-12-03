@@ -465,19 +465,39 @@ describe('free to paid, and paid to free', () => {
 });
 
 describe('the order on the Add-ons page', () => {
-  it('keeps promoted ones first, in the order staff set', async () => {
+  it('promotes one without touching its prices, and keeps promoted ones first, in the order staff set', async () => {
     await save({
       addonId: 'fxofree',
       monthlyCents: 1900,
-      yearlyCents: null,
+      yearlyCents: 19000,
       trialDays: 14,
-      promoted: true,
+      sale: { monthlyCents: 900, yearlyCents: null, payments: 3, endsOn: null },
+      badge: 'Most popular',
     });
+    const promote = (promoted: boolean, by: TestUser = staff) =>
+      run<{ changed: boolean }>(offers.promote, { addonId: 'fxofree', promoted }, human(by));
+    expect(await ruleOf(promote(true, agent))).toBeTruthy();
+    expect((await promote(true)).changed).toBe(true);
+    expect((await promote(true)).changed).toBe(false);
     await run(offers.arrange, { order: ['fxpaid', 'fxofr', 'fxofree'] }, human(staff));
     const list = await executeQuery(api(), offerList, {}, human(staff), meta());
     const ids = list.addons.map((a) => a.addonId);
     expect(ids.indexOf('fxofree')).toBeLessThan(ids.indexOf('fxpaid'));
     expect(ids.indexOf('fxpaid')).toBeLessThan(ids.indexOf('fxofr'));
+    // What staff saved just before stays: promoting never resends the prices.
+    const row = list.addons.find((a) => a.addonId === 'fxofree')!;
+    expect(row).toMatchObject({
+      promoted: true,
+      monthlyCents: 1900,
+      yearlyCents: 19000,
+      trialDays: 14,
+      badge: 'Most popular',
+    });
+    expect(row.sale).toMatchObject({ monthlyCents: 900, payments: 3 });
+    // And saving prices again leaves it promoted.
+    await save({ addonId: 'fxofree', monthlyCents: 1900, yearlyCents: 19000, trialDays: 14 });
+    const again = await executeQuery(api(), offerList, {}, human(staff), meta());
+    expect(again.addons.find((a) => a.addonId === 'fxofree')?.promoted).toBe(true);
   });
 
   it('stops selling: those who have it keep it, nobody new adds it', async () => {
