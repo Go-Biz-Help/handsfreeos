@@ -17,12 +17,16 @@
  *     tasks have somebody to belong to.
  *   - A lead's status ("Potential", "Qualified", "Customer") becomes a tag on each of its people.
  *   - Lead and contact custom fields both become fields on the customer, because that is where people look.
- *   - Opportunities become leads here, in the pipeline and stage they were in. Close has no title on an
- *     opportunity, so each is named for its lead.
+ *   - Opportunities become leads here, in the pipeline and stage they were in, with their own custom fields
+ *     as fields on leads. Close has no title on an opportunity, so each is named for its lead.
  *   - Close has no conversation object. Each person on a lead that ever had a call, email, text or WhatsApp
  *     message gets one thread, and the importer files each message in the thread for its own channel.
  *   - Calls, emails, texts and WhatsApp messages, notes and lead tasks come across. Call notes, opportunity
  *     notes, job titles and lead descriptions arrive as notes on the customer, so nothing typed is lost.
+ *   - Files kept on a lead (on the lead, a note or a deal) become files on the lead's first person. One that
+ *     was last sent on a text or an email comes with that message instead.
+ *   - Close's rate limit is waited out briefly here; a longer wait goes back to the engine, which puts the
+ *     batch back in the queue for as long as Close asked (SourceRateLimitError).
  *
  * **Paging.** Close caps how far `_skip` may go (35,000 for some organizations, less for others), so a long
  * list is never paged by offset. Every walk here is by creation time, newest first, and keeps where it got to
@@ -46,7 +50,13 @@ import type {
   SourcePage,
   SourceRecord,
 } from '@hfos/core/server';
-import { CANONICAL_SCHEMA_VERSION, migrationCategory, releaseCapability } from '@hfos/core/server';
+import {
+  CANONICAL_SCHEMA_VERSION,
+  isSourceRateLimit,
+  migrationCategory,
+  releaseCapability,
+  SourceRateLimitError,
+} from '@hfos/core/server';
 
 export const CLOSE_ADAPTER_VERSION = '1.0.0';
 
@@ -55,8 +65,14 @@ const API_BASE = 'https://api.close.com/api/v1';
 /** Close's own hosts. A file or a recording behind one of these needs the key; anywhere else, nothing. */
 const CLOSE_HOSTS = new Set(['api.close.com', 'app.close.com']);
 
-/** Tries on a 429 before giving up: Close says how long to wait, and we wait it. */
-const RATE_LIMIT_TRIES = 6;
+/**
+ * Tries on a 429 before handing the wait to the engine: a short wait is waited out here, a long one puts the batch
+ * back in the queue for as long as Close asked (SourceRateLimitError), because the loop that runs a batch also
+ * sends a business's texts and emails.
+ */
+const RATE_LIMIT_TRIES = 3;
+/** The longest one wait here; anything longer goes back to the engine. */
+const RATE_LIMIT_WAIT_MAX_MS = 10_000;
 /** Tries on a dropped connection or a busy answer (502, 503, 504). Every call here reads, so asking twice is safe. */
 const NETWORK_TRIES = 3;
 /** The most a list endpoint gives at once. */
@@ -165,6 +181,7 @@ const READS = [
   'templates',
   'messages',
   'calls',
+  'files',
 ] as const;
 
 /** Counted so nobody is surprised, and not brought across in this release. */
@@ -202,8 +219,18 @@ interface CloseField {
   readonly multiple: boolean;
   readonly choices: readonly string[];
   readonly description: string | null;
-  readonly on: 'lead' | 'contact';
+  readonly on: 'lead' | 'contact' | 'opportunity';
 }
+
+/** The type a Close field becomes here. */
+const fieldTypeHere = (type: string, multiple: boolean): string =>
+  type === 'choices' && multiple ? 'multi_choice' : (FIELD_TYPES[type] ?? 'text');
+
+/**
+ * A deal's fields are fields on leads here, and may share an id with a field on contacts (Close's shared fields),
+ * so each is staged under an id of its own.
+ */
+const dealFieldId = (id: string) => `opportunity:${id}`;
 
 // ---------- the adapter ----------
 
@@ -229,8 +256,8 @@ interface WalkCursor {
 export function createCloseAdapter(): CrmSourceAdapter {
   /**
    * One request, waiting out Close's rate limit rather than failing on it. Close answers a 429 with how long
-   * to wait (`rate_reset`, and `retry-after` as a whole number); the request waits that long, a few times,
-   * before it gives up and lets the batch go round again.
+   * to wait (`rate_reset`, and `retry-after` as a whole number); the request waits that long, a couple of
+   * times, and then hands the wait to the engine, which puts the batch back for as long as Close asked.
    */
   const call = async <T>(
     token: string,
@@ -247,8 +274,11 @@ export function createCloseAdapter(): CrmSourceAdapter {
           await new Promise((r) => setTimeout(r, 2_000 * attempt));
           continue;
         }
-        if (err.code !== 'rate_limited' || attempt >= RATE_LIMIT_TRIES) throw e;
-        await new Promise((r) => setTimeout(r, err.retryAfterMs ?? 2_000 * attempt));
+        if (err.code !== 'rate_limited') throw e;
+        const wait = err.retryAfterMs ?? 2_000 * attempt;
+        if (attempt >= RATE_LIMIT_TRIES || wait > RATE_LIMIT_WAIT_MAX_MS)
+          throw new SourceRateLimitError('Close asked us to slow down for a while.', wait);
+        await new Promise((r) => setTimeout(r, wait));
       }
     }
   };
@@ -299,8 +329,8 @@ export function createCloseAdapter(): CrmSourceAdapter {
                 : res.status === 404
                   ? 'not_found'
                   : 'http_error';
-        // `rate_reset` is the more exact of the two, Close says; capped so one answer cannot park a batch.
-        // Close sends it as a number of seconds ("rate_reset": 0.734); a string is read the same way.
+        // `rate_reset` is the more exact of the two, Close says. It is a number of seconds ("rate_reset":
+        // 0.734); a string is read the same way.
         const saidReset = (errorBody as Row | null)?.['rate_reset'];
         const reset =
           Number(typeof saidReset === 'number' ? saidReset : (asString(saidReset) ?? NaN)) ||
@@ -309,7 +339,7 @@ export function createCloseAdapter(): CrmSourceAdapter {
           `Close answered ${res.status}${said ? `: ${said.slice(0, 200)}` : ''}`,
           res.status,
           code,
-          Number.isFinite(reset) && reset > 0 ? Math.min(reset * 1000, 30_000) : undefined,
+          Number.isFinite(reset) && reset > 0 ? Math.ceil(reset * 1000) : undefined,
         );
       }
       return (await res.json()) as T;
@@ -347,7 +377,7 @@ export function createCloseAdapter(): CrmSourceAdapter {
   };
 
   /** The custom fields on one kind of record, regular and shared alike, in the order Close shows them. */
-  const fieldsOn = (token: string, on: 'lead' | 'contact'): Promise<CloseField[]> =>
+  const fieldsOn = (token: string, on: CloseField['on']): Promise<CloseField[]> =>
     remembered(`${keyId(token)}:fields:${on}`, async () => {
       const body = await call<{ fields?: unknown }>(token, `/custom_field_schema/${on}/`);
       return asRows(body.fields)
@@ -725,6 +755,20 @@ export function createCloseAdapter(): CrmSourceAdapter {
     payload: row,
   });
 
+  const FILE_FIELDS = [
+    'id',
+    'lead_id',
+    'name',
+    'content_type',
+    'size',
+    'download_url',
+    'last_object_type',
+    'last_object_id',
+    'is_pinned',
+    'date_created',
+    'date_updated',
+  ];
+
   /** Leads that ever had a call, an email, a text or a WhatsApp message: the ones whose people get a thread. */
   const TALKED = [
     {
@@ -808,15 +852,22 @@ export function createCloseAdapter(): CrmSourceAdapter {
     readonly quality: CountQuality;
   }
 
-  const importableFields = async (token: string): Promise<CloseField[]> => {
-    const [lead, contact] = await Promise.all([
+  /** The fields that come across, each once: a customer's (lead and contact fields), then a deal's. */
+  const importableFields = async (
+    token: string,
+  ): Promise<{ readonly id: string; readonly field: CloseField }[]> => {
+    const [lead, contact, deal] = await Promise.all([
       fieldsOn(token, 'lead'),
       fieldsOn(token, 'contact'),
+      fieldsOn(token, 'opportunity'),
     ]);
     const byId = new Map<string, CloseField>();
+    // A shared field on both leads and contacts is one field here, on the customer.
     for (const f of [...contact, ...lead])
       if (FIELD_TYPES[f.type] && !byId.has(f.id)) byId.set(f.id, f);
-    return [...byId.values()];
+    for (const f of deal)
+      if (FIELD_TYPES[f.type] && !byId.has(dealFieldId(f.id))) byId.set(dealFieldId(f.id), f);
+    return [...byId].map(([id, field]) => ({ id, field }));
   };
 
   const probe = async (token: string, category: string): Promise<Probe> => {
@@ -883,6 +934,10 @@ export function createCloseAdapter(): CrmSourceAdapter {
         };
       case 'calls':
         return { count: await countOf(token, 'activity.call'), quality: 'complete' };
+      case 'files':
+        // Close counts a text's or an email's attachments among a lead's files too; those come with their
+        // messages instead, so this is "about".
+        return { count: await countOf(token, 'lead_file'), quality: 'estimated' };
       default:
         return { count: 0, quality: 'unknown' };
     }
@@ -953,6 +1008,12 @@ export function createCloseAdapter(): CrmSourceAdapter {
       try {
         me = await call<Row>(secret, '/me/', { timeoutMs: 15_000 });
       } catch (e) {
+        if (isSourceRateLimit(e))
+          throw new CloseError(
+            'Close is busy and asked us to wait. Try again in a minute.',
+            429,
+            'rate_limited',
+          );
         const err = e as CloseError;
         if (err.code === 'unauthorized')
           throw new CloseError(
@@ -1159,23 +1220,23 @@ export function createCloseAdapter(): CrmSourceAdapter {
           };
         }
         case 'custom_fields': {
-          const [contact, lead] = await Promise.all([
-            fieldsOn(token, 'contact'),
-            fieldsOn(token, 'lead'),
-          ]);
-          const records: SourceRecord[] = [];
-          const seen = new Set<string>();
-          [...contact, ...lead].forEach((f) => {
-            // A shared field on both leads and contacts is one field here, on the customer.
-            if (seen.has(f.id) || !FIELD_TYPES[f.type]) return;
-            seen.add(f.id);
-            records.push({
+          const fields = await importableFields(token);
+          return {
+            records: fields.map(({ id, field }, i) => ({
               objectType: 'custom_field',
-              objectId: f.id,
-              payload: { ...f, position: records.length },
-            });
-          });
-          return { records, cursor: null, done: true };
+              objectId: id,
+              payload: {
+                ...field,
+                position: i,
+                // What the engine files each value under, and the shape it holds (the mapping context reads both).
+                fieldKey: field.name,
+                dataType: fieldTypeHere(field.type, field.multiple),
+                appliesTo: field.on === 'opportunity' ? 'lead' : 'contact',
+              },
+            })),
+            cursor: null,
+            done: true,
+          };
         }
         case 'tags': {
           const body = await call<{ data?: unknown }>(token, '/status/lead/');
@@ -1228,15 +1289,24 @@ export function createCloseAdapter(): CrmSourceAdapter {
             cursor,
             limit,
           );
-          const pipelines = rows.some((r) => !asString(r['pipeline_id']))
-            ? await pipelineOfStatus(token)
-            : new Map<string, string>();
+          const [pipelines, fields, users] = await Promise.all([
+            rows.some((r) => !asString(r['pipeline_id']))
+              ? pipelineOfStatus(token)
+              : new Map<string, string>(),
+            rows.length ? fieldsOn(token, 'opportunity') : [],
+            rows.length ? usersOf(token) : new Map<string, string>(),
+          ]);
           const records: SourceRecord[] = [];
           for (const row of rows) {
             if (!asString(row['id']) || !asString(row['lead_id'])) continue;
             const status = asString(row['status_id']);
+            const values = valuesOf(row, fields, users);
+            const rest: Row = {};
+            for (const [k, v] of Object.entries(row)) if (!k.startsWith('custom')) rest[k] = v;
             const payload: Row = {
-              ...row,
+              ...rest,
+              custom: values.kept,
+              custom_left: values.left,
               pipeline_id:
                 asString(row['pipeline_id']) ?? (status ? (pipelines.get(status) ?? null) : null),
               customer_id: await belongsTo(token, row),
@@ -1278,6 +1348,38 @@ export function createCloseAdapter(): CrmSourceAdapter {
           return phased(token, options, [
             { name: 'calls', path: '/activity/call/', objectType: 'call' },
           ]);
+        case 'files': {
+          const { rows, next } = await walkSearch(
+            token,
+            'lead_file',
+            [],
+            FILE_FIELDS,
+            (options.cursor ?? {}) as WalkCursor,
+            limit,
+          );
+          const records: SourceRecord[] = [];
+          for (const row of rows) {
+            const lead = asString(row['lead_id']);
+            if (!asString(row['id']) || !lead || !asString(row['download_url'])) continue;
+            // A file last sent on a text, an email or a WhatsApp message comes with that message, as a photo on
+            // a text does, so it is not brought twice.
+            if (CAME_WITH_MESSAGE.includes(asString(row['last_object_type']) ?? '')) continue;
+            records.push({
+              objectType: 'lead_file',
+              objectId: String(row['id']),
+              // On the lead's first person, like a note on the lead.
+              parentObjectId: await firstContactOf(token, lead),
+              sourceCreatedAt: closeDate(row['date_created']),
+              sourceUpdatedAt: closeDate(row['date_updated']),
+              payload: row,
+            });
+          }
+          return {
+            records,
+            cursor: next as Record<string, unknown> | null,
+            done: next === null,
+          };
+        }
         case 'templates': {
           const cursor = (options.cursor ?? {}) as { phase?: string; skip?: number };
           const phase = cursor.phase === 'sms' ? 'sms' : 'email';
@@ -1417,6 +1519,8 @@ export function createCloseAdapter(): CrmSourceAdapter {
         case 'email_template':
         case 'sms_template':
           return [templateEnvelope(record, context)];
+        case 'lead_file':
+          return fileEnvelopes(record, context);
         default:
           return [];
       }
@@ -1517,9 +1621,7 @@ function userEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
 function customFieldEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
   const p = record.payload;
   const closeType = asString(p['type']) ?? 'text';
-  const multiple = p['multiple'] === true;
-  const type =
-    closeType === 'choices' && multiple ? 'multi_choice' : (FIELD_TYPES[closeType] ?? 'text');
+  const type = fieldTypeHere(closeType, p['multiple'] === true);
   const name = asString(p['name']) ?? 'Unnamed field';
   const warnings: Warning[] =
     closeType === 'user'
@@ -1538,16 +1640,27 @@ function customFieldEnvelope(record: SourceRecord, context: MappingContext): Can
     'custom_fields',
     {
       name,
-      // Its name, because that is the key the values on each customer are filed under (the mapping context
-      // reads a staged field's `name`). Two fields of one name on a lead and a contact are one field here.
-      key: name,
+      // Its name, because that is the key the values on each record are filed under (the staged `fieldKey`).
+      // Two fields of one name on a lead and a contact are one field here.
+      key: asString(p['fieldKey']) ?? name,
       type,
       options: type === 'choice' || type === 'multi_choice' ? (p['choices'] as string[]) : [],
       required: false,
       position: Math.min(10_000, Math.max(0, Number(p['position'] ?? 0) || 0)),
-      appliesTo: 'contact',
+      // A customer's fields (Close's lead and contact fields), or a deal's, which are fields on leads here.
+      appliesTo: asString(p['appliesTo']) === 'lead' ? 'lead' : 'contact',
     },
-    leftovers(p, ['id', 'name', 'type', 'multiple', 'choices', 'position']),
+    leftovers(p, [
+      'id',
+      'name',
+      'type',
+      'multiple',
+      'choices',
+      'position',
+      'fieldKey',
+      'dataType',
+      'appliesTo',
+    ]),
     warnings,
   );
 }
@@ -1691,12 +1804,13 @@ function contactEnvelopes(record: SourceRecord, context: MappingContext): Canoni
     const known = context.customFields.get(id);
     if (!known) {
       // Said once for the move, the way the other sources say it: `field` is what findings are grouped by.
-      warnings.push({
-        code: 'mapping.unknown_custom_field',
-        field: 'customFields',
-        message:
-          'Customers’ custom info was left out, because Custom fields wasn’t ticked. Tick it on your next move to bring it.',
-      });
+      if (!warnings.some((w) => w.code === 'mapping.unknown_custom_field'))
+        warnings.push({
+          code: 'mapping.unknown_custom_field',
+          field: 'customFields',
+          message:
+            'Customers’ custom info was left out, because Custom fields wasn’t ticked. Tick it on your next move to bring it.',
+        });
       continue;
     }
     customFields[known.key] = value;
@@ -1855,6 +1969,8 @@ const OPPORTUNITY_USED = [
   'annualized_value',
   'annualized_expected_value',
   'expected_value',
+  'custom',
+  'custom_left',
 ];
 
 /** A deal, and its note beside it on the customer when it had one. */
@@ -1872,6 +1988,28 @@ function opportunityEnvelopes(record: SourceRecord, context: MappingContext): Ca
       code: 'mapping.repeat_value',
       field: 'value_period',
       message: `Some deals were worth an amount ${period === 'monthly' ? 'each month' : 'each year'} in Close. Each comes across worth that one amount.`,
+    });
+  // A deal's custom values, filed by the key of a field brought for leads; left out when Custom fields wasn't
+  // ticked, the way a customer's are.
+  const customFields: Record<string, unknown> = {};
+  for (const [id, v] of Object.entries((p['custom'] ?? {}) as Row)) {
+    const known = context.customFields.get(dealFieldId(id));
+    if (known) customFields[known.key] = v;
+    else if (!warnings.some((w) => w.code === 'mapping.unknown_custom_field'))
+      warnings.push({
+        code: 'mapping.unknown_custom_field',
+        field: 'customFields',
+        message:
+          'Deals’ custom info was left out, because Custom fields wasn’t ticked. Tick it on your next move to bring it.',
+      });
+  }
+  const left = (p['custom_left'] ?? {}) as Row;
+  if (Object.keys(left).length > 0)
+    warnings.push({
+      code: 'mapping.custom_field_no_home',
+      field: 'custom_left',
+      message:
+        'Some Close fields on deals point at things only Close has (a contact, a custom object) or are hidden in Close itself. Their values are kept with the move but not shown on leads.',
     });
   const customer = asString(p['customer_id']);
   const pipeline = asString(p['pipeline_id']);
@@ -1916,8 +2054,12 @@ function opportunityEnvelopes(record: SourceRecord, context: MappingContext): Ca
               ? (iso(p['date_lost']) ?? record.sourceUpdatedAt?.toISOString() ?? null)
               : null,
         lostReason: null,
+        customFields,
       },
-      leftovers(p, OPPORTUNITY_USED),
+      {
+        ...leftovers(p, OPPORTUNITY_USED),
+        ...(Object.keys(left).length ? { fieldsWithNoHome: left } : {}),
+      },
       warnings,
       relationships,
     ),
@@ -2309,6 +2451,52 @@ function callEnvelopes(record: SourceRecord, context: MappingContext): Canonical
       ),
     );
   return out;
+}
+
+/** Where a file was last attached when it arrives with a message rather than on its own. */
+const CAME_WITH_MESSAGE: readonly string[] = [
+  'activity.email',
+  'activity.sms',
+  'activity.whatsapp_message',
+];
+
+/** A file kept on a lead in Close (on the lead itself, a note or a deal), as a file on the lead's first person. */
+function fileEnvelopes(record: SourceRecord, context: MappingContext): CanonicalEnvelope[] {
+  const p = record.payload;
+  const url = asString(p['download_url']);
+  if (!url || !record.parentObjectId) return [];
+  const size = Number(p['size']);
+  return [
+    envelopeOf(
+      record,
+      context,
+      'file',
+      'files',
+      {
+        url: url.slice(0, 4000),
+        name: (asString(p['name']) ?? 'File').slice(0, 300),
+        mime: asString(p['content_type'])?.slice(0, 200) ?? null,
+        sizeBytes: Number.isFinite(size) && size >= 0 ? Math.round(size) : null,
+        addedAt: iso(p['date_created']),
+      },
+      leftovers(p, [
+        'id',
+        'lead_id',
+        'name',
+        'content_type',
+        'size',
+        'download_url',
+        'date_created',
+        'date_updated',
+        'organization_id',
+        'checksum',
+        'thumbnail_url',
+        'updated_by',
+      ]),
+      [],
+      customerRef(record.parentObjectId),
+    ),
+  ];
 }
 
 function templateEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {

@@ -9,6 +9,7 @@
  * No database: the adapter is the only thing under test, and `fetch` is the stand-in.
  */
 import {
+  isSourceRateLimit,
   parseCanonical,
   type InventoryResult,
   type MappingContext,
@@ -137,11 +138,11 @@ function searchLike(tables: Record<string, Record<string, unknown>[]>, body: Q, 
 
 const adapter = createCloseAdapter();
 
-async function readAll(category: string, limit = 100) {
+async function readAll(category: string, limit = 100, from = adapter) {
   const records: SourceRecord[] = [];
   let cursor: Record<string, unknown> | null = null;
   for (let page = 0; page < 200; page++) {
-    const out = await adapter.list(connection, scope, category, { cursor, limit });
+    const out = await from.list(connection, scope, category, { cursor, limit });
     records.push(...out.records);
     // The cursor is checkpointed as JSON between batches, so it has to come through that unchanged.
     cursor = out.cursor
@@ -323,6 +324,7 @@ describe('customers: leads and the people in them', () => {
     ({ url, body }: Asked) => {
       if (url.pathname === '/api/v1/custom_field_schema/lead/') return { fields: [field, hidden] };
       if (url.pathname === '/api/v1/custom_field_schema/contact/') return { fields: [field] };
+      if (url.pathname === '/api/v1/custom_field_schema/opportunity/') return { fields: [] };
       if (url.pathname === '/api/v1/user/') return { data: [], has_more: false };
       if (url.pathname === '/api/v1/data/search/')
         return searchLike({ lead: leads, contact: contacts }, body!, rounding);
@@ -785,5 +787,177 @@ describe('Close’s times', () => {
       micros('2024-01-01T00:00:00.000104+00:00')! - micros('2024-01-01T00:00:00.000100+00:00')!,
     ).toBe(4);
     expect(micros('2024-01-01T01:00:00+01:00')).toBe(micros('2024-01-01T00:00:00Z'));
+  });
+});
+
+describe('waiting on Close', () => {
+  it('hands a long wait to the engine rather than holding the batch', async () => {
+    serve(
+      () =>
+        new Response(JSON.stringify({ error: { message: 'Slow down', rate_reset: 120 } }), {
+          status: 429,
+        }),
+    );
+    const error = await adapter
+      .list(connection, scope, 'calls', { cursor: null, limit: 10 })
+      .catch((e: unknown) => e);
+    expect(isSourceRateLimit(error)).toBe(true);
+    expect((error as { retryAfterMs: number }).retryAfterMs).toBe(120_000);
+  });
+
+  it('says to try again in a minute when connecting while Close is busy', async () => {
+    serve(() => new Response('', { status: 429, headers: { 'retry-after': '90' } }));
+    await expect(adapter.connectWithToken!({ token: KEY, accountId: '' })).rejects.toThrow(
+      /Try again in a minute/,
+    );
+  });
+});
+
+describe('deals’ own custom fields', () => {
+  const dealField = {
+    id: 'cf_source',
+    name: 'Deal source',
+    type: 'choices',
+    choices: ['Web', 'Referral'],
+  };
+  const shared = { id: 'cf_shared', name: 'Region', type: 'text' };
+
+  it('stages a deal’s fields as fields on leads, under ids of their own', async () => {
+    serve(({ url }) => {
+      if (url.pathname === '/api/v1/custom_field_schema/lead/') return { fields: [shared] };
+      if (url.pathname === '/api/v1/custom_field_schema/contact/') return { fields: [] };
+      if (url.pathname === '/api/v1/custom_field_schema/opportunity/')
+        return { fields: [dealField, shared] };
+      throw new Error(`Not stubbed: ${url.pathname}`);
+    });
+    const fresh = createCloseAdapter();
+    const records = await readAll('custom_fields', 100, fresh);
+    expect(records.map((r) => r.objectId)).toEqual([
+      'cf_shared',
+      'opportunity:cf_source',
+      'opportunity:cf_shared',
+    ]);
+    expect(records[1]!.payload).toMatchObject({
+      fieldKey: 'Deal source',
+      dataType: 'choice',
+      appliesTo: 'lead',
+    });
+    const [field] = fresh.normalize(records[1]!, context());
+    expect(parseCanonical(field!).issues).toEqual([]);
+    expect(field!.data).toMatchObject({ key: 'Deal source', appliesTo: 'lead', type: 'choice' });
+    const [onCustomer] = adapter.normalize(records[0]!, context());
+    expect(onCustomer!.data['appliesTo']).toBe('contact');
+  });
+
+  it('puts a deal’s values on the lead here, by the field’s key', async () => {
+    serve(({ url }) => {
+      if (url.pathname === '/api/v1/custom_field_schema/opportunity/')
+        return { fields: [dealField] };
+      if (url.pathname === '/api/v1/user/') return { data: [], has_more: false };
+      return listLike(
+        [
+          {
+            id: 'oppo_9',
+            lead_id: 'lead_9',
+            contact_id: 'cont_9',
+            lead_name: 'Company 9',
+            pipeline_id: 'pipe_1',
+            status_id: 'stat_a',
+            status_type: 'active',
+            value: 5000,
+            'custom.cf_source': 'Referral',
+            date_created: at(1),
+          },
+        ],
+        url,
+      );
+    });
+    // A fresh reader: Close's field lists and each lead's first person are remembered for a while.
+    const fresh = createCloseAdapter();
+    const [record] = await readAll('opportunities', 100, fresh);
+    expect(record!.payload['custom']).toEqual({ cf_source: 'Referral' });
+    expect(Object.keys(record!.payload).some((k) => k.startsWith('custom.'))).toBe(false);
+    const fields = new Map([['opportunity:cf_source', { key: 'Deal source', type: 'choice' }]]);
+    const [deal] = adapter.normalize(record!, context(fields));
+    expect(parseCanonical(deal!).issues).toEqual([]);
+    expect(deal!.data['customFields']).toEqual({ 'Deal source': 'Referral' });
+    // Custom fields not ticked: the values stay behind, said once.
+    const [bare] = adapter.normalize(record!, context());
+    expect(bare!.data['customFields']).toEqual({});
+    expect(bare!.warnings.map((w) => w.code)).toEqual(['mapping.unknown_custom_field']);
+  });
+});
+
+describe('files kept on a lead', () => {
+  const files = [
+    {
+      id: 'file_contract',
+      lead_id: 'lead_1',
+      name: 'contract.pdf',
+      content_type: 'application/pdf',
+      size: 48_213,
+      download_url: 'https://app.close.com/go/file/file_contract/',
+      last_object_type: 'lead',
+      date_created: at(3),
+    },
+    {
+      id: 'file_photo',
+      lead_id: 'lead_2',
+      name: 'roof.jpg',
+      content_type: 'image/jpeg',
+      size: 1200,
+      download_url: 'https://app.close.com/go/file/file_photo/',
+      last_object_type: 'activity.note',
+      date_created: at(2),
+    },
+    {
+      // Sent on an email: it comes with that email instead.
+      id: 'file_attached',
+      lead_id: 'lead_1',
+      name: 'quote.pdf',
+      download_url: 'https://app.close.com/go/file/file_attached/',
+      last_object_type: 'activity.email',
+      date_created: at(1),
+    },
+  ];
+
+  it('brings each file once, on the lead’s first person, and leaves message attachments to their messages', async () => {
+    serve(({ url, body }) => {
+      if (url.pathname === '/api/v1/data/search/') return searchLike({ lead_file: files }, body!);
+      if (url.pathname === '/api/v1/contact/')
+        return url.searchParams.get('lead_id') === 'lead_1'
+          ? { data: [{ id: 'cont_1' }] }
+          : { data: [] };
+      throw new Error(`Not stubbed: ${url.pathname}`);
+    });
+    const fresh = createCloseAdapter();
+    const records = await readAll('files', 1, fresh);
+    expect(records.map((r) => [r.objectId, r.parentObjectId])).toEqual([
+      ['file_contract', 'cont_1'],
+      // A lead with nobody on it: the lead itself is the customer.
+      ['file_photo', 'lead_2'],
+    ]);
+    const [file] = adapter.normalize(records[0]!, context());
+    expect(parseCanonical(file!).issues).toEqual([]);
+    expect(file!.category).toBe('files');
+    expect(file!.data).toMatchObject({
+      url: 'https://app.close.com/go/file/file_contract/',
+      name: 'contract.pdf',
+      mime: 'application/pdf',
+      sizeBytes: 48_213,
+    });
+    expect(file!.relationships).toEqual([
+      {
+        category: 'contacts',
+        objectType: 'contact',
+        objectId: 'cont_1',
+        role: 'contact',
+        required: true,
+      },
+    ]);
+    // The key goes with the download, because the link is Close's own.
+    expect(adapter.mediaAuth!(connection, scope, String(file!.data['url']))).toEqual({
+      authorization: BASIC,
+    });
   });
 });
