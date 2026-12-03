@@ -5,6 +5,7 @@
 import type { CrmSourceAdapter } from '@hfos/core/server';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
+import { createJobberAdapter, type JobberConfig } from './jobber';
 
 export interface MigrationAdapters {
   get(system: string): CrmSourceAdapter | undefined;
@@ -17,6 +18,8 @@ export interface AdapterConfig {
   /** Off locally and in tests: every source is then the stand-in, so nothing reaches a real account. */
   readonly live: boolean;
   readonly goHighLevel: GoHighLevelConfig;
+  /** Left out (the tests do), Jobber is there but unconfigured: connecting says it isn't set up. */
+  readonly jobber?: JobberConfig;
 }
 
 export function createMigrationAdapters(config: AdapterConfig): MigrationAdapters {
@@ -31,6 +34,10 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
   }
   const byName = new Map<string, CrmSourceAdapter>([
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
+    [
+      'jobber',
+      createJobberAdapter(config.jobber ?? { clientId: '', clientSecret: '', configured: false }),
+    ],
   ]);
   return { get: (s) => byName.get(s), systems: [...byName.keys()], fake: null };
 }
