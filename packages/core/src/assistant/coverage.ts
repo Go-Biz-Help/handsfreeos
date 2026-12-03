@@ -89,7 +89,7 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   // The Inbox's own folders, like Gmail's (2026-12-02): folderIds from read_inbox_summary's folders.
   'conversation.move_to_folder': {
     about:
-      'folderId from read_inbox_summary’s folders, or null to move it back to the Inbox and out of its folder. A customer with more than one conversation (lanes) is one row on the screen: move each one the person means.',
+      'folderId from read_inbox_summary’s folders, or null to move it back to the Inbox and out of its folder. Moved into a folder, it leaves the Inbox until the customer writes again; then it’s back in the Inbox and still in its folder. A customer with more than one conversation (lanes) is one row on the screen: move each one the person means.',
   },
   'mail_folder.create': {},
   'mail_folder.rename': { about: 'folderId from read_inbox_summary’s folders.' },
