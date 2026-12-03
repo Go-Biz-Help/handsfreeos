@@ -6,7 +6,7 @@
  * How one thing moves is in ./motion.ts, which knows nothing of a drawing; this file reads both. Browser-safe and
  * pure.
  */
-import type { DesignDoc, DesignLayer, DesignPage } from './doc';
+import { hasClip, type DesignDoc, type DesignLayer, type DesignPage } from './doc';
 import { turnedBox, type PageSize } from './layout';
 import {
   PAGE_SECONDS,
@@ -147,9 +147,12 @@ export function filmAt(film: Film, t: number): FilmMoment {
 export const hasMotion = (doc: DesignDoc): boolean =>
   doc.pages.some((p) => !!p.turn || p.layers.some((l) => !!l.motion));
 
-/** Whether there's anything to play: something moves, there's more than one page to go through, or there's a sound. */
+/**
+ * Whether there's anything to play: something moves, there's more than one page to go through, there's a sound, or
+ * a page holds a video clip.
+ */
 export const canPlay = (doc: DesignDoc): boolean =>
-  doc.pages.length > 1 || hasMotion(doc) || !!doc.sound;
+  doc.pages.length > 1 || hasMotion(doc) || !!doc.sound || doc.pages.some(hasClip);
 
 // ------------------------------------------------------------------------------------------------ changing it
 

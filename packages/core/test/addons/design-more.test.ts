@@ -489,7 +489,8 @@ const FAKE: NodeKit = {
 
 describe('how the new things are drawn', () => {
   const pictures = {
-    srcOf: (p: DesignPicture) => (p.from === 'stock' ? p.url : p.path),
+    srcOf: (p: DesignPicture) =>
+      p.from === 'stock' ? p.url : p.from === 'clip' ? `clip:${p.poster}` : p.path,
     have: () => ({ naturalWidth: 1600, naturalHeight: 1200 }),
     load: () => Promise.resolve({}),
     qr: (link: string) => (link.includes('bad') ? null : { size: 2, data: [1, 0, 0, 1] }),

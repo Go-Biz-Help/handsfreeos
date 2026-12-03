@@ -219,15 +219,21 @@ export const PAGE_TURN_SAYS: Readonly<Record<PageTurn, string>> = {
 
 // ------------------------------------------------------------------------------------------------ what's kept
 
-/** The latest a thing can start coming in or going out, in seconds after its page starts. */
-export const MOTION_AT_MOST = 30;
+/**
+ * The latest a thing can start coming in or going out, in seconds after its page starts: as long as a page can show
+ * (30 until part 19, when a page could hold a video clip).
+ */
+export const MOTION_AT_MOST = 180;
 /** The least and the most a way in or out can be told to take, in seconds. */
 export const MOTION_FOR_LEAST = 0.1;
 export const MOTION_FOR_MOST = 10;
-/** How long a page shows when nobody has said, and the least and the most it can, in seconds. */
+/**
+ * How long a page shows when nobody has said, and the least and the most it can, in seconds. The most is as long as a
+ * video clip, and a video of a design, can be, so a clip is seen whole on its page (it was 30 until part 19).
+ */
 export const PAGE_SECONDS = 5;
 export const PAGE_SECONDS_LEAST = 1;
-export const PAGE_SECONDS_MOST = 30;
+export const PAGE_SECONDS_MOST = 180;
 /** How long one page takes to give way to the next, in seconds: never more than half of the page coming. */
 export const TURN_SECONDS = 0.7;
 

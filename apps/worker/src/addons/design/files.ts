@@ -23,7 +23,8 @@
  */
 import { blanksIn, filledDoc } from '@hfos/core/addons/design/blanks';
 import { withBrand } from '@hfos/core/addons/design/brand';
-import { DESIGN_FILE_KINDS, DesignDoc } from '@hfos/core/addons/design/doc';
+import { CLIP_STILL_TYPE } from '@hfos/core/addons/design/clips';
+import { DESIGN_FILE_KINDS, DesignDoc, picturesIn } from '@hfos/core/addons/design/doc';
 import { brandKitOf, readKit } from '@hfos/core/addons/design/ops/common';
 import { readFills, type FillRecordType } from '@hfos/core/addons/design/ops/fill';
 import {
@@ -136,7 +137,25 @@ export async function readToDraw(
           from addon_design.designs d join app.custom_records r on r.id = d.record_id
           where d.record_id = ${designId} and d.workspace_id = ${ws}`,
     );
-    return d ? { d, kit: brandKitOf(await readKit(tx, ws)) } : null;
+    if (!d) return null;
+    // Where the stills of its video clips are kept: what a file or a picture of the design shows of a clip.
+    const drawing = DesignDoc.safeParse(d.doc);
+    const stillIds = drawing.success
+      ? [...new Set(picturesIn(drawing.data).flatMap((p) => (p.from === 'clip' ? [p.poster] : [])))]
+      : [];
+    // Each a ready JPEG on one of this business's designs, never a file on a customer's record.
+    const stills = stillIds.length
+      ? await rows<{ id: string; bucket: string; object_path: string }>(
+          tx,
+          sql`select f.id, f.bucket, f.object_path
+              from app.files f
+              join addon_design.designs o on o.record_id = f.record_id and o.workspace_id = f.workspace_id
+              where f.id = any(${`{${stillIds.join(',')}}`}::uuid[]) and f.workspace_id = ${ws}
+                and f.record_type = 'custom_record' and f.status = 'ready' and f.deleted_at is null
+                and f.mime_type = ${CLIP_STILL_TYPE}`,
+        )
+      : [];
+    return { d, kit: brandKitOf(await readKit(tx, ws)), stills };
   });
   // Removed for good since it was asked for (the add-on's data deleted): nothing to draw.
   if (!got) return null;
@@ -164,7 +183,14 @@ export async function readToDraw(
     previewRevision: got.d.preview_revision,
     removed: got.d.removed,
     doc,
-    deps: { store: ctx.store, workspaceId: ws, ...(fontSource ? { fonts: fontSource } : {}) },
+    deps: {
+      store: ctx.store,
+      workspaceId: ws,
+      ...(fontSource ? { fonts: fontSource } : {}),
+      clipStills: new Map(
+        got.stills.map((f) => [f.id, { bucket: f.bucket, objectPath: f.object_path }]),
+      ),
+    },
   };
 }
 

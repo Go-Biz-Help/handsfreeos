@@ -101,6 +101,11 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   marks every beat; Half as many and Twice as many change the marks. A heading's block and the page's right edge
  *   dragged near a beat land on it, and the timeline says "on the beat". Take the beat off clears the marks, Find
  *   the beat puts them back, and it's all kept after a reload.
+ * - Video clips: under Videos on the left. A kind of video a design doesn't take is refused, saying which it does.
+ *   A clip from the computer goes on the page, and a page shorter than the clip is made as long as it. Under Motion
+ *   the clip says its name and how long it is; cut to a part, it says it runs out and holds its last picture, starts
+ *   again when told to, and a button shows the page for as long as the part. Play plays it. It's kept after a
+ *   reload, Download's video is as long as the page, and a picture of the page still comes out.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -2581,4 +2586,129 @@ test('an owner adds a song, sees its beat marked on the timeline, and puts a hea
   await editor.getByTestId('design-side-motion').click();
   await expect(bpm).toHaveValue('120');
   await expect(marks).not.toHaveCount(0);
+});
+
+test('an owner puts a video clip on a post, cuts it to a part, plays it, and gets a video of it', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-clip');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Kitchen tour');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const play = editor.getByTestId('design-play');
+  const player = editor.getByTestId('design-player');
+  // One still page: there's nothing to play yet.
+  await expect(play).toBeDisabled();
+
+  // Videos is on the left, with the clips this design holds under it: none yet.
+  await editor.getByTestId('design-rail-videos').click();
+  const add = editor.getByTestId('design-clip-add');
+  await expect(add).toBeVisible();
+  const tiles = editor.getByTestId('design-clip-tile');
+  await expect(tiles).toHaveCount(0);
+  const file = editor.getByTestId('design-clip-file');
+  // A kind of video a design doesn't take is refused, saying which it does.
+  await file.setInputFiles({
+    name: 'tour.avi',
+    mimeType: 'video/x-msvideo',
+    buffer: Buffer.from('RIFF'),
+  });
+  await expect(
+    page.getByText('tour.avi isn’t a kind of video a design takes. Pick an MP4, MOV or WebM file.'),
+  ).toBeVisible();
+  await expect(tiles).toHaveCount(0);
+
+  // Six seconds of a clip on a page that shows for five: the page is made as long as the clip.
+  await file.setInputFiles(fileURLToPath(new URL('./fixtures/tour.webm', import.meta.url)));
+  await expect(
+    page.getByText(
+      'tour.webm is on your page, and the page now shows for 6 s so all of it is seen. Press Play to watch it.',
+    ),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(tiles).toHaveCount(1);
+  await expect(tiles).toContainText('tour.webm · 6 s');
+
+  // It's picked, and Motion says what it is and which part of it plays: all of it.
+  await editor.getByTestId('design-side-motion').click();
+  await expect(editor.getByTestId('design-clip-name')).toHaveText('tour.webm · 6 s');
+  const from = editor.getByTestId('design-clip-from');
+  const to = editor.getByTestId('design-clip-to');
+  const note = editor.getByTestId('design-clip-note');
+  await expect(from).toHaveValue('0');
+  await expect(to).toHaveValue('6');
+  await expect(note).toContainText('It plays for as long as its page shows.');
+  await expect(editor.getByTestId('design-clip-again')).toHaveCount(0);
+
+  // Cut to its first three seconds, it runs out before its page does: it holds, or starts again.
+  await to.fill('3');
+  await to.blur();
+  await expect(note).toContainText(
+    'It runs out 3 s in, then holds its last picture until the page ends.',
+  );
+  const again = editor.getByTestId('design-clip-again');
+  await again.check();
+  await expect(note).toContainText('It starts twice before its page ends.');
+  await again.uncheck();
+  // Or the page shows for as long as the part that plays.
+  const fit = editor.getByTestId('design-clip-page');
+  await expect(fit).toHaveText('Show the page for 3 s');
+  await fit.click();
+  await expect(note).toContainText('It plays for as long as its page shows.');
+  await expect(fit).toHaveCount(0);
+  await saved(page);
+
+  // A page with a clip can be played.
+  await expect(play).toBeEnabled();
+  await play.click();
+  await expect(player).toHaveAttribute('data-state', 'playing', { timeout: 20_000 });
+  await page.keyboard.press('Escape');
+  await expect(player).toHaveCount(0);
+
+  // It's kept: after a reload the clip is on the page, cut to the same part, played from where it's kept.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(1);
+  await expect(layers.first()).toContainText('Video clip');
+  await layers.first().click();
+  await editor.getByTestId('design-side-motion').click();
+  await expect(editor.getByTestId('design-clip-name')).toHaveText('tour.webm · 6 s');
+  await expect(editor.getByTestId('design-clip-gone')).toHaveCount(0);
+  await expect(to).toHaveValue('3');
+  await play.click();
+  await expect(player).toHaveAttribute('data-state', 'playing', { timeout: 20_000 });
+  await page.keyboard.press('Escape');
+  await expect(player).toHaveCount(0);
+
+  // Download's video is as long as the page, with the clip playing in it.
+  await editor.getByTestId('design-download').click();
+  await page.getByTestId('design-download-video').check({ force: true });
+  await expect(page.getByTestId('design-download-size')).toHaveText(
+    '1,080 × 1,080 pixels, 3 s long',
+  );
+  await expect(page.getByTestId('design-video-still')).toHaveCount(0);
+  const go = page.getByTestId('design-download-go');
+  await expect(go).toHaveText('Download video');
+  const [video] = await Promise.all([page.waitForEvent('download'), go.click()]);
+  expect(video.suggestedFilename()).toMatch(/^Kitchen tour\.(mp4|webm)$/);
+  await expect(page.getByTestId('design-video-progress')).toHaveCount(0);
+  await expect(go).toHaveCount(0);
+
+  // A picture of the page still comes out: it shows the clip's first picture.
+  await editor.getByTestId('design-download').click();
+  await page.getByTestId('design-download-png').check({ force: true });
+  const [picture] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('design-download-go').click(),
+  ]);
+  expect(picture.suggestedFilename()).toBe('Kitchen tour.png');
 });

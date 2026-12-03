@@ -19,6 +19,7 @@ import {
   type ChartKind,
   type ChartPoint,
 } from './charts';
+import { CLIP_PLAYS_LEAST, clipChanged, clipPlays, type DesignClip } from './clips';
 import { bendOf, bentTall, curvedTo, curveOf, waveOf, wavesOf, wavyTo, wrapAt } from './curve';
 import {
   DESIGN_FONTS,
@@ -63,6 +64,7 @@ import {
 import { designIcon, designIconName, findDesignIcons } from './icons';
 import {
   motionChanged,
+  pagePlays,
   secondsShown,
   withPageAnimated,
   withPageTimed,
@@ -72,7 +74,7 @@ import {
 } from './film';
 import { alignOnPage, turnedAboutMiddle, turnedBox, type PageSize } from './layout';
 import { newLookText, wordLook } from './looks';
-import type { Motion, PageTurn } from './motion';
+import { PAGE_SECONDS_MOST, type Motion, type PageTurn } from './motion';
 import type { DesignStep } from './schemas';
 import type { DrawnShapeKey } from './shapes';
 import { pageSizeOf, pageSizeOn, sizeWords } from './sizes';
@@ -293,6 +295,9 @@ function tableChecked(
   if (aligns && aligns.length > first) refuse(W.tableAlignsMany(first, aligns.length));
 }
 
+/** The parts of a step that only a video clip has. */
+const CLIP_KEYS = ['clipFrom', 'clipTo', 'clipAgain'] as const;
+
 /** About how tall a box of words comes out, in the page's units: a bent one as tall as its arc's frame. */
 export function wordsTall(l: Extract<DesignLayer, { kind: 'text' }>): number {
   const bend = bendOf(l.width, l);
@@ -349,7 +354,9 @@ function patchFor(
                     ? W.notForChart(what)
                     : l.kind === 'table'
                       ? W.notForTable(what)
-                      : W.notForPicture(what),
+                      : l.kind === 'image' && l.picture.from === 'clip'
+                        ? W.notForClip(what)
+                        : W.notForPicture(what),
     );
 
   if (s.text !== undefined) {
@@ -792,6 +799,41 @@ function patchFor(
     patch.motion = motion;
     parts.push(W.parts.motion);
   }
+  if (CLIP_KEYS.some((k) => s[k] !== undefined)) {
+    if (l.kind !== 'image' || l.picture.from !== 'clip')
+      return not('part that plays: clipFrom, clipTo and clipAgain are for a video clip');
+    // A picture swapped in takes the clip's place, so there's no clip left to cut.
+    if (patch.picture) refuse(W.clipSwapped);
+    const clip = l.picture;
+    const latest = Math.round((clip.seconds - CLIP_PLAYS_LEAST) * 100) / 100;
+    if (s.clipFrom !== undefined && s.clipFrom > latest + 1e-9)
+      refuse(
+        W.clipFromPast(secondsShown(clip.seconds), secondsShown(s.clipFrom), secondsShown(latest)),
+      );
+    // Where it stops is after where it starts, as that is once this step is done, and inside the clip.
+    const from = s.clipFrom ?? clip.start ?? 0;
+    const stops = s.clipTo || (s.clipFrom !== undefined ? clip.end : undefined);
+    if (stops !== undefined) {
+      const soonest = Math.round((from + CLIP_PLAYS_LEAST) * 100) / 100;
+      if (stops > clip.seconds + 1e-9 || stops < soonest - 1e-9)
+        refuse(
+          W.clipToOut(
+            secondsShown(clip.seconds),
+            secondsShown(from),
+            secondsShown(soonest),
+            s.clipTo ? 'clipTo' : 'clipFrom',
+          ),
+        );
+    }
+    // Set last: a crop or a size said in the same step is worked out from the picture it still is.
+    patch.picture = clipChanged(clip, {
+      ...(s.clipFrom !== undefined ? { start: s.clipFrom } : {}),
+      // 0 isn't somewhere to stop: it puts the clip's own end back.
+      ...(s.clipTo !== undefined ? { end: s.clipTo || null } : {}),
+      ...(s.clipAgain !== undefined ? { again: s.clipAgain } : {}),
+    });
+    parts.push(W.parts.clip);
+  }
   return { patch, parts };
 }
 
@@ -883,9 +925,37 @@ export function applySteps(
     };
     const put = (layer: DesignLayer, index: number, no: number, line: string): void =>
       putAs(layer, index, no, line, {});
-    /** The picture a step names for a frame: one of Your pictures by its id, or a free photo as the search answered it. */
+    /**
+     * The video clip a step names, by a thing on this design that holds it (`clipOf`). Whole again: which part of
+     * it plays is each thing's own, and the step's to say.
+     */
+    const clipSaid = (): DesignClip => {
+      if (!s.clipOf) refuse(W.clipNeeded);
+      const held = thingOf(doc, s.clipOf!);
+      if (held?.kind !== 'image' || held.picture.from !== 'clip')
+        return refuse(W.noClip(s.clipOf!));
+      const { start: _start, end: _end, again: _again, ...whole } = held.picture;
+      return whole;
+    };
+    /** A page too short to show the part of a clip that plays is made as long as it, as the editor does. */
+    const roomForClip = (layerId: string, index: number, no: number): void => {
+      const put = thingOf(doc, layerId);
+      if (put?.kind !== 'image' || put.picture.from !== 'clip') return;
+      const part = clipPlays(put.picture).seconds;
+      const own = pagePlays(doc, index);
+      if (part <= own.seconds + 0.05) return;
+      doc = withPageTimed(doc, doc.pages[index]!.id, {
+        seconds: Math.min(PAGE_SECONDS_MOST, Math.round((part + own.lead) * 100) / 100),
+      });
+      said.push(W.pageChange(no, many(), [W.pageParts.seconds]));
+    };
+    /**
+     * The picture a step names for a frame: one of Your pictures by its id, a clip the design holds, or a free photo
+     * as the search answered it.
+     */
     const pictureSaid = (): DesignPicture | null => {
       if (s.pictureId) return ctx.pictures.get(s.pictureId) ?? refuse(W.noPicture);
+      if (s.clipOf) return clipSaid();
       if (!s.photo) return null;
       const { alt: _alt, ...kept } = s.photo;
       return { from: 'stock', ...kept };
@@ -928,6 +998,14 @@ export function applySteps(
         const picture = ctx.pictures.get(s.pictureId!) ?? refuse(W.noPicture);
         const { index, no } = pageAtStep();
         put(newImage(on(index).page, picture), index, no, W.addPicture);
+        break;
+      }
+      case 'add_clip': {
+        const clip = clipSaid();
+        const { index, no } = pageAtStep();
+        const layer = newImage(on(index).page, clip);
+        putAs(layer, index, no, W.addClip(clip.name), { clipOf: undefined });
+        roomForClip(layer.id, index, no);
         break;
       }
       case 'add_icon': {
@@ -1047,13 +1125,11 @@ export function applySteps(
         const { index, no } = pageAtStep();
         const picture = pictureSaid();
         const empty = newFrame(on(index).page, shape, doc.pages[index]!.layers.length);
-        putAs(
-          picture ? frameFilled(empty, picture) : empty,
-          index,
-          no,
-          W.addFrame(frameStarterName(shape), !!picture),
-          { shape: undefined },
-        );
+        const frame = picture ? frameFilled(empty, picture) : empty;
+        putAs(frame, index, no, W.addFrame(frameStarterName(shape), !!picture), {
+          shape: undefined,
+        });
+        roomForClip(frame.id, index, no);
         break;
       }
       case 'add_grid': {
@@ -1158,6 +1234,8 @@ export function applySteps(
         let l = was;
         let ask = s;
         const first: string[] = [];
+        // A clip the design holds goes in a frame. On anything else, add_clip puts it on the page.
+        if (s.clipOf && !isFrame(was)) refuse(W.clipOfFrame);
         const picture = isFrame(was) ? pictureSaid() : null;
         if (picture && isFrame(was)) {
           l = frameFilled(was, picture);
@@ -1184,6 +1262,7 @@ export function applySteps(
           parts.push(W.parts.order);
         }
         said.push(`${W.change(layerName(was), parts)}${W.onPage(no, many())}`);
+        if (picture?.from === 'clip') roomForClip(l.id, no - 1, no);
         break;
       }
       case 'copy': {
@@ -1204,6 +1283,7 @@ export function applySteps(
         if (Object.keys(patch).length) doc = withLayerChanged(doc, copy.id, patch);
         said.push(`${W.copy(layerName(l))}${W.onPage(index + 1, many())}`);
         added.push({ step: n, thingId: copy.id, page: index + 1 });
+        if (picture?.from === 'clip') roomForClip(copy.id, index, index + 1);
         break;
       }
       case 'remove': {
@@ -1382,6 +1462,7 @@ export interface OutlineThing {
     | 'picture'
     | 'logo'
     | 'photo'
+    | 'video'
     | 'icon'
     | 'graphic'
     | 'chart'
@@ -1452,6 +1533,18 @@ export interface OutlineThing {
   /** Who took a free photo. */
   readonly by?: string;
   /**
+   * A video clip (`is: 'video'`): its file's name, how long the file is in seconds, and the part of it that plays
+   * when the design plays, in seconds from the clip's own start (`clipFrom` to `clipTo`; `clipTo` left out is its
+   * own end). It starts with its page. `clipAgain`: it starts again when it runs out before its page does, where
+   * otherwise it holds its last picture. `fileGone`: its file was deleted, so its still shows and nothing plays.
+   */
+  readonly clip?: string;
+  readonly clipSeconds?: number;
+  readonly clipFrom?: number;
+  readonly clipTo?: number;
+  readonly clipAgain?: true;
+  readonly fileGone?: true;
+  /**
    * The shape a picture is cut to, when it isn't its plain box: oval, or a drawn shape's key. A frame, empty or
    * filled, always says its own: box, oval or a key.
    */
@@ -1490,11 +1583,30 @@ export interface OutlinePage {
 
 const whole = (n: number) => Math.round(n);
 
+/** A video clip as the Assistant reads it: what `change` takes for one, in its own words. */
+const clipToRead = (
+  clip: DesignClip,
+  gone?: ReadonlySet<string>,
+): Pick<
+  OutlineThing,
+  'clip' | 'clipSeconds' | 'clipFrom' | 'clipTo' | 'clipAgain' | 'fileGone'
+> => {
+  const plays = clipPlays(clip);
+  return {
+    clip: clip.name,
+    clipSeconds: clip.seconds,
+    clipFrom: plays.from,
+    ...(plays.to < clip.seconds ? { clipTo: plays.to } : {}),
+    ...(clip.again ? { clipAgain: true as const } : {}),
+    ...(gone?.has(clip.file) ? { fileGone: true as const } : {}),
+  };
+};
+
 /**
  * A design as the Assistant reads it: each page's color and the things on it, back to front, each with its id, so
  * a step can name one. Numbers are in the page's own units, rounded.
  */
-export function outlineOf(doc: DesignDoc): OutlinePage[] {
+export function outlineOf(doc: DesignDoc, clipsGone?: ReadonlySet<string>): OutlinePage[] {
   return doc.pages.map((p, i) => ({
     page: i + 1,
     ...(p.size ? { size: sizeWords(p.size), ...pageSizeOf(p.size) } : {}),
@@ -1547,9 +1659,17 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
       if (l.kind === 'image')
         return {
           ...at,
-          is: l.picture.from === 'logo' ? 'logo' : l.picture.from === 'stock' ? 'photo' : 'picture',
+          is:
+            l.picture.from === 'logo'
+              ? 'logo'
+              : l.picture.from === 'stock'
+                ? 'photo'
+                : l.picture.from === 'clip'
+                  ? 'video'
+                  : 'picture',
           height: whole(l.height),
           ...(l.picture.from === 'stock' ? { by: l.picture.by } : {}),
+          ...(l.picture.from === 'clip' ? clipToRead(l.picture, clipsGone) : {}),
           ...(l.inFrame
             ? { inFrame: true as const, frame: frameCutOf(l) }
             : l.frame && l.frame !== 'box'
@@ -1717,8 +1837,9 @@ export const soundToRead = (sound: DesignSound, fileGone = false): SoundRead => 
 export function outlineToRead(
   doc: DesignDoc,
   most = OUTLINE_MOST,
+  clipsGone?: ReadonlySet<string>,
 ): { on: OutlinePage[]; note?: string } {
-  const all = outlineOf(doc);
+  const all = outlineOf(doc, clipsGone);
   if (lettersOf(all) <= most) return { on: all };
   const short = all.map((p) => ({
     ...p,

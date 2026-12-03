@@ -163,7 +163,9 @@ export const docBytes = (doc: DesignDoc): number =>
 
 /**
  * Refuses a drawing that can't be kept: one too big to save in one go, or one holding a picture that isn't this
- * business's own (every picture's place starts with the business it belongs to).
+ * business's own (every picture's place starts with the business it belongs to). A video clip is kept as which of
+ * core's files it is, and a file is only ever looked up among this business's own (`clipFilesOf`), so another
+ * business's is simply not there.
  */
 export function checkDoc(ctx: Ctx, doc: DesignDoc): void {
   if (docBytes(doc) > DESIGN_LIMITS.docBytes)
@@ -171,7 +173,7 @@ export function checkDoc(ctx: Ctx, doc: DesignDoc): void {
   const mine = `${ctx.scope.workspaceId!}/`;
   for (const p of picturesIn(doc))
     // A free stock photo is no business's own: it's kept as its address at the photo library, and nowhere else.
-    if (p.from !== 'stock' && !p.path.startsWith(mine))
+    if (p.from !== 'stock' && p.from !== 'clip' && !p.path.startsWith(mine))
       throw HfosError.rule(
         'design_picture_not_yours',
         400,

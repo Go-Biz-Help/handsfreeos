@@ -76,6 +76,13 @@ import {
   type DesignSound,
   type SoundChange,
 } from '@hfos/core/addons/design/sound';
+import {
+  CLIP_PLAYS_LEAST,
+  clipFate,
+  clipPlays,
+  type ClipChange,
+  type DesignClip,
+} from '@hfos/core/addons/design/clips';
 import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
 import { Ban, Music, Play, RotateCcw } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -88,6 +95,7 @@ import { SOUND_ACCEPT } from './sound';
 const M = DESIGN_WORDS.editor.motion;
 const P = DESIGN_WORDS.editor.panel;
 const S = DESIGN_WORDS.editor.sound;
+const C = DESIGN_WORDS.editor.clip;
 
 export interface MotionActions {
   /** How what's picked moves: a part given replaces that part, null takes it off. */
@@ -119,6 +127,14 @@ export interface SoundPanel {
   /** Listens to the sound for its beat, and marks the one it finds in place of any it has. */
   findBeat(): void;
   remove(): void;
+}
+
+/** A video clip that's picked, as the panel shows it, and what can be done with it. */
+export interface ClipPanel {
+  /** Its file isn't there anymore: its still shows, and nothing plays. */
+  gone(clip: DesignClip): boolean;
+  /** Which part of it plays, and whether it starts again. */
+  change(change: ClipChange): void;
 }
 
 // ------------------------------------------------------------------------------------------------ a tile that plays
@@ -771,6 +787,112 @@ function shared<T>(all: readonly (T | undefined)[]): T | null | undefined {
 
 // ------------------------------------------------------------------------------------------------ the panel
 
+/**
+ * A video clip that's picked (docs/designstudio.md, "Video clips"): which part of it plays, whether it starts again,
+ * and what becomes of it on its page, which core works out (`clipFate`). `plays` is how long the page has to itself,
+ * and `lead` the turn that brings it: the page's own seconds are the two together.
+ */
+function Clip({
+  clip,
+  panel,
+  plays,
+  lead,
+  actions,
+}: {
+  clip: DesignClip;
+  panel: ClipPanel;
+  plays: number;
+  lead: number;
+  actions: MotionActions;
+}) {
+  const part = clipPlays(clip);
+  const fate = clipFate(clip, plays);
+  const hundredth = (n: number) => Math.round(n * 100) / 100;
+  // As long as the page can show to fit the part that plays: a page shows for a second at least.
+  const fitted = hundredth(
+    Math.min(PAGE_SECONDS_MOST, Math.max(PAGE_SECONDS_LEAST, part.seconds + lead)),
+  );
+  const fits = Math.abs(fitted - (plays + lead)) < 0.05;
+  const note =
+    fate.kind === 'fits'
+      ? C.fits
+      : fate.kind === 'cut'
+        ? C.cut(secondsShown(plays), secondsShown(fate.unseen))
+        : fate.kind === 'held'
+          ? C.held(secondsShown(fate.from))
+          : C.againSays(fate.times);
+  return (
+    <Section title={C.title}>
+      <p
+        className="truncate text-[12.5px] text-text-2"
+        title={clip.name}
+        data-testid="design-clip-name"
+      >
+        {C.file(clip.name, secondsShown(clip.seconds))}
+      </p>
+      {panel.gone(clip) ? (
+        <p className="text-[12.5px] leading-snug text-danger-text" data-testid="design-clip-gone">
+          {C.gone}
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-col gap-2">
+            <h4 className="text-[12.5px] font-medium text-text">{C.part}</h4>
+            <Seconds
+              label={C.from}
+              value={part.from}
+              min={0}
+              max={Math.max(0, hundredth(part.to - CLIP_PLAYS_LEAST))}
+              step={0.5}
+              onChange={(start) => panel.change({ start })}
+              testId="design-clip-from"
+            />
+            <Seconds
+              label={C.to}
+              value={part.to}
+              min={hundredth(part.from + CLIP_PLAYS_LEAST)}
+              max={clip.seconds}
+              step={0.5}
+              onChange={(to) => panel.change({ end: to >= clip.seconds - 0.05 ? null : to })}
+              testId="design-clip-to"
+              back={
+                clip.end !== undefined
+                  ? { label: C.ownEnd, onBack: () => panel.change({ end: null }) }
+                  : undefined
+              }
+            />
+            <Hint>{C.partHint}</Hint>
+          </div>
+          {fate.kind === 'held' || fate.kind === 'again' ? (
+            <Checkbox
+              label={C.again}
+              checked={clip.again === true}
+              onChange={(e) => panel.change({ again: e.target.checked })}
+              className="text-[12.5px] text-text-2"
+              data-testid="design-clip-again"
+            />
+          ) : null}
+          <p className="text-[12.5px] leading-snug text-text-3" data-testid="design-clip-note">
+            {C.starts} {note}
+          </p>
+          {(fate.kind === 'cut' || fate.kind === 'held') && !fits ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => actions.timePage({ seconds: fitted })}
+              className="self-start"
+              data-testid="design-clip-page"
+            >
+              {C.pageToClip(secondsShown(hundredth(fitted - lead)))}
+            </Button>
+          ) : null}
+          <Hint>{C.silent}</Hint>
+        </>
+      )}
+    </Section>
+  );
+}
+
 export function MotionPanel({
   page,
   plays,
@@ -779,6 +901,7 @@ export function MotionPanel({
   picked,
   actions,
   sound,
+  clip,
 }: {
   /** The page that's showing. */
   page: DesignPage;
@@ -793,6 +916,8 @@ export function MotionPanel({
   actions: MotionActions;
   /** The design's sound: left out where the API it reached keeps none. */
   sound?: SoundPanel | undefined;
+  /** What a video clip that's picked can be told: left out where the API it reached keeps no clips. */
+  clip?: ClipPanel | undefined;
 }) {
   const play = (
     <Button
@@ -901,6 +1026,8 @@ export function MotionPanel({
   }
 
   const someWords = picked.some((l) => l.kind === 'text');
+  /** The one thing picked, when it's the only one. */
+  const one = picked.length === 1 ? picked[0] : undefined;
   const comesIn = shared(picked.map((l) => l.motion?.in));
   const loop = shared(picked.map((l) => l.motion?.loop));
   const goesOut = shared(picked.map((l) => l.motion?.out));
@@ -959,6 +1086,17 @@ export function MotionPanel({
       >
         {picked.length === 1 ? layerName(picked[0]!) : M.several(picked.length)}
       </h2>
+      {clip && one?.kind === 'image' && one.picture.from === 'clip' ? (
+        <div className="border-b border-border pb-3">
+          <Clip
+            clip={one.picture}
+            panel={clip}
+            plays={plays}
+            lead={Math.max(0, pageSeconds(page) - plays)}
+            actions={actions}
+          />
+        </div>
+      ) : null}
       <Section title={M.comesIn}>
         {ways('in', comesIn)}
         {firstIn ? (

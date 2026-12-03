@@ -40002,6 +40002,14 @@ export interface operations {
                          * @enum {string}
                          */
                         chart?: "column" | "bar" | "line" | "area" | "pie" | "donut" | "funnel" | "progress" | "ring" | "dots";
+                        /** @description For change on a video clip: true, a clip that runs out before its page does starts again; false, it holds its last picture until the page ends. */
+                        clipAgain?: boolean;
+                        /** @description For change on a video clip (`is: video`), or add_clip: where in the clip it starts playing, in seconds from the clip’s own start. 0 is its beginning. */
+                        clipFrom?: number;
+                        /** @description The id of a video clip already on this design (a thing that says `is: video`). For add_clip, the same clip goes on the page named as well, whole, with no second file; for add_frame, or change on a frame, it goes in the frame. A page that shows for less time than the clip is made as long as it. */
+                        clipOf?: string;
+                        /** @description For change on a video clip: where in the clip it stops, in seconds from the clip’s own start. 0 puts it back to the clip’s own end. A clip starts with its page, so to see all of the part that plays, make the page show for as long (change_page, seconds). */
+                        clipTo?: number;
                         /** @description The color of words, of a shape, of a line, of an icon, of a QR code’s squares, a graphic’s main color, a chart’s, or a table’s (its heading’s band and its stripes): "brand", "white", "black", or hex like #1c7ed6. */
                         color?: string;
                         /** @description A graphic’s second color, for one drawn in two or three: the ring on a seal, the small sparkles, every second flag. Left out, the one the graphic starts in. */
@@ -40029,10 +40037,10 @@ export interface operations {
                             value: number;
                         }[];
                         /**
-                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut; startAt, comeInFor, goOutAt and goOutFor for exact times, and ramp). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, fadeOut, playAgain) and its beat, which is marked on the editor’s timeline (bpm, firstBeat), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one.
+                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut; startAt, comeInFor, goOutAt and goOutFor for exact times, and ramp). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, fadeOut, playAgain) and its beat, which is marked on the editor’s timeline (bpm, firstBeat), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one. A video clip (`is: video`) is added by a person too, under Videos in the editor: you can’t add a new one. add_clip puts a clip the design already holds on a page as well (clipOf: that clip’s id), and clipOf on add_frame or on change of a frame puts it in the frame. change says which part of a clip plays (clipFrom, clipTo) and whether it starts again (clipAgain), and moves, sizes, crops, copies and removes it like a picture.
                          * @enum {string}
                          */
-                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_graphic" | "add_chart" | "add_table" | "add_qr" | "add_photo" | "add_frame" | "add_grid" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page" | "change_sound" | "remove_sound";
+                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_graphic" | "add_chart" | "add_table" | "add_qr" | "add_photo" | "add_frame" | "add_grid" | "add_clip" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page" | "change_sound" | "remove_sound";
                         /**
                          * @description An effect on words: shadow, glow, outline, hollow (the letters’ outline alone), highlight (a band of color behind them), soft (a wide soft shadow below), solid (a shadow with a hard edge), block (letters with depth), trail (fainter copies behind), split (a copy in two opposite colors either side), neon (pale letters glowing in their own color), sticker (a thick edge all round and a little shadow) or shifted (the letters’ outline with their fill a step away); none takes it off.
                          * @enum {string}
@@ -40802,6 +40810,21 @@ export interface operations {
                                     id: string;
                                     url: string;
                                     width: number;
+                                } | {
+                                    /** @enum {boolean} */
+                                    again?: true;
+                                    end?: number;
+                                    /** Format: uuid */
+                                    file: string;
+                                    /** @enum {string} */
+                                    from: "clip";
+                                    height: number;
+                                    name: string;
+                                    /** Format: uuid */
+                                    poster: string;
+                                    seconds: number;
+                                    start?: number;
+                                    width: number;
                                 };
                                 /** @enum {string} */
                                 pictureFrom?: "brand";
@@ -41518,6 +41541,21 @@ export interface operations {
                                         height: number;
                                         id: string;
                                         url: string;
+                                        width: number;
+                                    } | {
+                                        /** @enum {boolean} */
+                                        again?: true;
+                                        end?: number;
+                                        /** Format: uuid */
+                                        file: string;
+                                        /** @enum {string} */
+                                        from: "clip";
+                                        height: number;
+                                        name: string;
+                                        /** Format: uuid */
+                                        poster: string;
+                                        seconds: number;
+                                        start?: number;
                                         width: number;
                                     };
                                     /** @enum {string} */
@@ -89463,6 +89501,14 @@ export interface operations {
                         canRemove: boolean;
                         /** @enum {boolean} */
                         charts: true;
+                        clipFiles: {
+                            bucket: string;
+                            /** Format: uuid */
+                            fileId: string;
+                            objectPath: string;
+                        }[];
+                        /** @enum {boolean} */
+                        clips: true;
                         /** @enum {boolean} */
                         curvedWords: true;
                         doc: {
@@ -89604,6 +89650,21 @@ export interface operations {
                                         height: number;
                                         id: string;
                                         url: string;
+                                        width: number;
+                                    } | {
+                                        /** @enum {boolean} */
+                                        again?: true;
+                                        end?: number;
+                                        /** Format: uuid */
+                                        file: string;
+                                        /** @enum {string} */
+                                        from: "clip";
+                                        height: number;
+                                        name: string;
+                                        /** Format: uuid */
+                                        poster: string;
+                                        seconds: number;
+                                        start?: number;
                                         width: number;
                                     };
                                     /** @enum {string} */
@@ -90387,6 +90448,21 @@ export interface operations {
                                             id: string;
                                             url: string;
                                             width: number;
+                                        } | {
+                                            /** @enum {boolean} */
+                                            again?: true;
+                                            end?: number;
+                                            /** Format: uuid */
+                                            file: string;
+                                            /** @enum {string} */
+                                            from: "clip";
+                                            height: number;
+                                            name: string;
+                                            /** Format: uuid */
+                                            poster: string;
+                                            seconds: number;
+                                            start?: number;
+                                            width: number;
                                         };
                                         /** @enum {string} */
                                         pictureFrom?: "brand";
@@ -90768,6 +90844,12 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        clipFiles: {
+                            bucket: string;
+                            /** Format: uuid */
+                            fileId: string;
+                            objectPath: string;
+                        }[];
                         doc: {
                             pages: {
                                 /**
@@ -90907,6 +90989,21 @@ export interface operations {
                                         height: number;
                                         id: string;
                                         url: string;
+                                        width: number;
+                                    } | {
+                                        /** @enum {boolean} */
+                                        again?: true;
+                                        end?: number;
+                                        /** Format: uuid */
+                                        file: string;
+                                        /** @enum {string} */
+                                        from: "clip";
+                                        height: number;
+                                        name: string;
+                                        /** Format: uuid */
+                                        poster: string;
+                                        seconds: number;
+                                        start?: number;
                                         width: number;
                                     };
                                     /** @enum {string} */

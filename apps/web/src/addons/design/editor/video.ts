@@ -7,11 +7,16 @@
  * A design's sound (docs/designstudio.md, "Sound") goes in with it: the stretches core says are heard, as loud as
  * core says, mixed by the browser before the first picture and put beside the pictures a second at a time.
  *
+ * A video clip on a page (docs/designstudio.md, "Video clips") is read out of its own file a picture at a time, by
+ * the same library, so every picture of the video holds exactly the moment of the clip core says it does.
+ *
  * The file is put together by mediabunny, loaded only when a video is asked for.
  */
+import { clipAt } from '@hfos/core/addons/design/clips';
 import type { DesignDoc } from '@hfos/core/addons/design/doc';
-import { filmOf } from '@hfos/core/addons/design/film';
+import { filmAt, filmOf, type Film } from '@hfos/core/addons/design/film';
 import type { PageSize } from '@hfos/core/addons/design/layout';
+import type { ClipFrameOf } from '@hfos/core/addons/design/nodes';
 import { soundParts, soundRamps, type DesignSound } from '@hfos/core/addons/design/sound';
 import {
   VIDEO_FPS,
@@ -23,6 +28,7 @@ import {
   type VideoSize,
 } from '@hfos/core/addons/design/video';
 import type * as Mediabunny from 'mediabunny';
+import { clipBlob } from './clip-files';
 import { drawFilm, type SrcOf } from './stage';
 
 /** The library, which comes only when a video is asked for. */
@@ -49,6 +55,14 @@ export class VideoSoundUnread extends Error {
   constructor() {
     super('This browser can’t read the design’s sound.');
     this.name = 'VideoSoundUnread';
+  }
+}
+
+/** This browser couldn't read one of the design's video clips, so a video of it can't be made here. */
+export class VideoClipUnread extends Error {
+  constructor(readonly clip: string) {
+    super(`This browser can’t read ${clip}.`);
+    this.name = 'VideoClipUnread';
   }
 }
 
@@ -175,6 +189,128 @@ async function mixed(under: VideoSound, length: number): Promise<AudioBuffer | n
   return mix.startRendering();
 }
 
+/** The widest a clip is read out at, in pixels: a video of a design is full HD at most. */
+const CLIP_WIDEST = 1920;
+
+/** A design's video clips for a video: each one's picture at each picture of the video. */
+interface ClipReels {
+  /** Gets every clip that shows in picture `i` of the video to its moment: called for each picture, in order. */
+  prepare(i: number): Promise<void>;
+  readonly frameOf: ClipFrameOf;
+  destroy(): void;
+}
+
+/**
+ * Reads a film's video clips out of their files (docs/designstudio.md, "Video clips"). Which moment of each clip
+ * every picture of the video shows is worked out first, by core's sums (`filmAt`, `clipAt`), and each clip is then
+ * read through once, in that order: a picture at a time, the exact one. Nothing when the film holds no clip. Throws
+ * `VideoClipUnread`, naming the clip, when one can't be read here; a clip whose file was deleted shows its still.
+ */
+async function clipReels(
+  lib: Lib,
+  doc: DesignDoc,
+  film: Film,
+  frames: number,
+): Promise<ClipReels | null> {
+  const things = film.pages.flatMap((p) =>
+    doc.pages[p.index]!.layers.flatMap((l) =>
+      l.kind === 'image' && l.picture.from === 'clip'
+        ? [{ id: l.id, clip: l.picture, page: p }]
+        : [],
+    ),
+  );
+  if (!things.length) return null;
+  // When each clip is asked for, and for which moment of itself.
+  const asks = new Map<string, { readonly i: number; readonly at: number }[]>(
+    things.map((t) => [t.id, []]),
+  );
+  for (let i = 0; i < frames; i++) {
+    const now = filmAt(film, videoFrameAt(i));
+    const showing = [
+      { page: now.page, t: now.t },
+      ...(now.turning ? [{ page: now.turning.from, t: now.turning.fromT }] : []),
+    ];
+    for (const thing of things) {
+      const on = showing.find((s) => s.page === thing.page);
+      if (on) asks.get(thing.id)!.push({ i, at: clipAt(thing.clip, on.t).at });
+    }
+  }
+  const inputs = new Map<string, Mediabunny.Input>();
+  const reels: {
+    readonly id: string;
+    readonly name: string;
+    readonly asks: readonly { readonly i: number; readonly at: number }[];
+    readonly frames: AsyncGenerator<Mediabunny.WrappedCanvas | null, void, unknown>;
+    next: number;
+  }[] = [];
+  const shown = new Map<string, unknown>();
+  const destroy = (): void => {
+    for (const r of reels) void r.frames.return().catch(() => undefined);
+    for (const input of inputs.values()) input.dispose();
+  };
+  try {
+    for (const thing of things) {
+      const mine = asks.get(thing.id)!;
+      if (!mine.length) continue;
+      let input = inputs.get(thing.clip.file);
+      if (!input) {
+        let blob: Blob | null;
+        try {
+          blob = await clipBlob(thing.clip.file);
+        } catch {
+          throw new VideoClipUnread(thing.clip.name);
+        }
+        // Its file was deleted: its still is what the page shows.
+        if (!blob) continue;
+        input = new lib.Input({ formats: lib.ALL_FORMATS, source: new lib.BlobSource(blob) });
+        inputs.set(thing.clip.file, input);
+      }
+      let track: Mediabunny.InputVideoTrack | undefined;
+      let first = 0;
+      try {
+        [track] = await input.getVideoTracks();
+        if (!track || !(await track.canDecode())) throw new Error('No pictures to read.');
+        first = await track.getFirstTimestamp();
+      } catch {
+        throw new VideoClipUnread(thing.clip.name);
+      }
+      const sink = new lib.CanvasSink(track, {
+        ...(track.displayWidth > CLIP_WIDEST ? { width: CLIP_WIDEST } : {}),
+        // Two canvases, used turn about: a clip's picture is drawn at once, so no more are ever held.
+        poolSize: 2,
+      });
+      reels.push({
+        id: thing.id,
+        name: thing.clip.name,
+        asks: mine,
+        // A clip's own time starts at its first picture.
+        frames: sink.canvasesAtTimestamps(mine.map((a) => Math.max(first, first + a.at))),
+        next: 0,
+      });
+    }
+  } catch (e) {
+    destroy();
+    throw e;
+  }
+  return {
+    async prepare(i) {
+      for (const r of reels) {
+        if (r.asks[r.next]?.i !== i) continue;
+        r.next += 1;
+        let got: IteratorResult<Mediabunny.WrappedCanvas | null, void>;
+        try {
+          got = await r.frames.next();
+        } catch {
+          throw new VideoClipUnread(r.name);
+        }
+        if (!got.done && got.value) shown.set(r.id, got.value.canvas);
+      }
+    },
+    frameOf: (thing) => shown.get(thing.id) ?? null,
+    destroy,
+  };
+}
+
 /** A stretch of a sound, as a sound of its own. */
 function stretch(of: AudioBuffer, from: number, to: number): AudioBuffer {
   const out = new AudioBuffer({
@@ -238,7 +374,20 @@ export async function makeVideo(
   const soundAs = opts.sound ? await soundWith(lib, plan.kind) : null;
   const heard = opts.sound && soundAs ? await mixed(opts.sound, frames / VIDEO_FPS) : null;
   if (opts.signal?.aborted) throw new VideoStopped();
-  const drawn = await drawFilm(doc, design, srcOf, { size, from: opts.from, only: opts.only });
+  // Its video clips next: each is opened, and read through as the pictures are drawn.
+  const reels = await clipReels(lib, doc, film, frames);
+  let drawn: Awaited<ReturnType<typeof drawFilm>>;
+  try {
+    drawn = await drawFilm(doc, design, srcOf, {
+      size,
+      from: opts.from,
+      only: opts.only,
+      ...(reels ? { clipFrame: reels.frameOf } : {}),
+    });
+  } catch (e) {
+    reels?.destroy();
+    throw e;
+  }
   const target = new lib.BufferTarget();
   const output = new lib.Output({
     // The parts a player reads first go at the front, so the video starts at once wherever it's posted.
@@ -279,6 +428,7 @@ export async function makeVideo(
     };
     for (let i = 0; i < frames; i++) {
       if (opts.signal?.aborted) throw new VideoStopped();
+      await reels?.prepare(i);
       drawn.drawAt(videoFrameAt(i), pen);
       // Waits whenever the maker has more than it can take.
       await source.add(videoFrameAt(i), 1 / VIDEO_FPS);
@@ -300,6 +450,7 @@ export async function makeVideo(
     };
   } finally {
     drawn.destroy();
+    reels?.destroy();
     // Lets go of what was made so far.
     if (!finished) await output.cancel().catch(() => undefined);
   }

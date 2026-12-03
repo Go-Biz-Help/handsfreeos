@@ -333,6 +333,87 @@ describe('a design’s pictures', () => {
     expect(asked).toBe(0);
   });
 
+  describe('a video clip', () => {
+    const STILL = '0b0f6f0e-6c1c-4c57-9d59-6f1d0a2f8a22';
+    const withClip = (): DesignDoc =>
+      withLayer(blankDoc(), {
+        ...newImage(pageSizeOf(POST), {
+          from: 'clip',
+          file: '0b0f6f0e-6c1c-4c57-9d59-6f1d0a2f8a21',
+          poster: STILL,
+          name: 'Kitchen before.mp4',
+          seconds: 12,
+          width: 8,
+          height: 8,
+        }),
+        x: 0,
+        y: 0,
+        width: 1080,
+        height: 1080,
+      });
+
+    it('is drawn as its still, read from where the design’s files are kept', async () => {
+      const green = await sharp({
+        create: { width: 8, height: 8, channels: 3, background: '#2f9e44' },
+      })
+        .jpeg({ quality: 100 })
+        .toBuffer();
+      const asked: string[] = [];
+      const path = `${WS}/custom_record/33333333-3333-4333-8333-333333333333/still.jpg`;
+      const [drawn] = await drawPages(
+        { doc: withClip(), page: pageSizeOf(POST), scale: 0.1, type: 'image/png' },
+        {
+          ...deps(async (bucket, at) => {
+            asked.push(`${bucket}/${at}`);
+            return green;
+          }),
+          clipStills: new Map([[STILL, { bucket: 'attachments', objectPath: path }]]),
+        },
+      );
+      expect(asked).toEqual([`attachments/${path}`]);
+      const [r, g, b] = await pixel(drawn!.bytes, 50, 50);
+      expect(Math.abs(r! - 47) + Math.abs(g! - 158) + Math.abs(b! - 68)).toBeLessThan(12);
+    });
+
+    it('never reads a still kept outside the business', async () => {
+      let asked = 0;
+      await expect(
+        drawPages(
+          { doc: withClip(), page: pageSizeOf(POST), scale: 0.1, type: 'image/png' },
+          {
+            ...deps(async () => {
+              asked += 1;
+              return Buffer.alloc(0);
+            }),
+            clipStills: new Map([
+              [
+                STILL,
+                {
+                  bucket: 'attachments',
+                  objectPath: '99999999-9999-4999-8999-999999999999/custom_record/x/still.jpg',
+                },
+              ],
+            ]),
+          },
+        ),
+      ).rejects.toThrow(/outside workspace/);
+      expect(asked).toBe(0);
+    });
+
+    it('is plain gray when its still isn’t there anymore, and the rest is still drawn', async () => {
+      let asked = 0;
+      const [drawn] = await drawPages(
+        { doc: withClip(), page: pageSizeOf(POST), scale: 0.1, type: 'image/png' },
+        deps(async () => {
+          asked += 1;
+          return Buffer.alloc(0);
+        }),
+      );
+      expect(asked).toBe(0);
+      expect(await pixel(drawn!.bytes, 50, 50)).toEqual([207, 211, 217, 255]);
+    });
+  });
+
   /** A picture with its left half green and its right half blue. */
   const halves = () =>
     sharp({ create: { width: 400, height: 400, channels: 3, background: '#2f9e44' } })

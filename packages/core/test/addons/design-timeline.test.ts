@@ -416,7 +416,7 @@ describe('dragging a page’s end', () => {
     expect(pageEndTo(line.pages[1]!, 9.5)).toBe(4.5);
     expect(pageEndTo(line.pages[1]!, 9.468)).toBe(4.47);
     expect(pageEndTo(line.pages[1]!, 0)).toBe(1);
-    expect(pageEndTo(line.pages[1]!, 99)).toBe(30);
+    expect(pageEndTo(line.pages[1]!, 999)).toBe(180);
   });
 });
 

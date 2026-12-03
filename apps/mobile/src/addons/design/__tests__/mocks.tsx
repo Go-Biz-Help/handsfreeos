@@ -104,6 +104,8 @@ export function design(over: Partial<DesignGetOutput> = {}): DesignGetOutput {
     motion: true,
     sound: true,
     soundFile: null,
+    clips: true,
+    clipFiles: [],
   };
 }
 
