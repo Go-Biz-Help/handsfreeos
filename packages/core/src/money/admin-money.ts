@@ -211,14 +211,18 @@ export const isPlatformServiceKey = (s: string): boolean =>
 
 /** A custom service's key from the name typed: "Google Workspace" is `custom.google-workspace`. Null with no letters. */
 export function customServiceKey(name: string): string | null {
-  const slug = (name ?? '')
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40)
-    .replace(/-+$/, '');
+  // Each run of other characters becomes one dash, so an end holds one dash at most: trimmed by hand, not by pattern.
+  const dashless = (s: string) =>
+    s.slice(s.startsWith('-') ? 1 : 0, s.endsWith('-') ? -1 : undefined);
+  const slug = dashless(
+    dashless(
+      (name ?? '')
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[̀-ͯ]/g, '')
+        .replace(/[^a-z0-9]+/g, '-'),
+    ).slice(0, 40),
+  );
   return slug ? `custom.${slug}` : null;
 }
 
