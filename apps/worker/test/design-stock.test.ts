@@ -202,6 +202,46 @@ describe('looking for a free video', () => {
     expect(out.more).toBe(false);
   });
 
+  it('offers a video whose length the library wrote as text', async () => {
+    library = async () =>
+      answer({
+        pages: 1,
+        hits: [video('text0001', { duration: '12.400000' }), video('text0002', { duration: '7' })],
+      });
+    const out = await videos({ query: 'coffee' });
+    expect(out.videos.map((v) => [v.id, v.seconds])).toEqual([
+      ['text0001', 12.4],
+      ['text0002', 7],
+    ]);
+  });
+
+  it('says in the log when a whole page couldn’t be read: what each value is, never the value', async () => {
+    library = async () =>
+      answer({
+        pages: 4,
+        hits: [video('odd00001', { duration: 'soon' }), video('odd00002', { duration: null })],
+      });
+    const c = ctx();
+    const out = (await searchVideosNow.run(
+      c.ctx,
+      searchVideosNow.input.parse({ query: 'coffee' }),
+    )) as DesignVideosSearchOutput;
+    expect(out).toEqual({ on: true, videos: [], more: true });
+    expect(c.warn).toHaveBeenCalledTimes(1);
+    const [said, words] = c.warn.mock.calls[0] as [{ hits: number; shape: unknown }, string];
+    expect(words).toContain('none of the videos');
+    expect(said.hits).toBe(2);
+    expect(said.shape).toMatchObject({ id: 'string', duration: 'string', urls: 'object' });
+    // Its addresses carry our key's token: none of them, and nothing else it answered, is written down.
+    expect(JSON.stringify(said)).not.toMatch(/example-library|sig=1|odd00001|plumber/i);
+    // A page with one that reads says nothing.
+    forgetStockSearches();
+    library = async () => answer({ pages: 1, hits: [video('good0001')] });
+    const quiet = ctx();
+    await searchVideosNow.run(quiet.ctx, searchVideosNow.input.parse({ query: 'coffee' }));
+    expect(quiet.warn).not.toHaveBeenCalled();
+  });
+
   it('keeps an answer for the hour: the same search asks once, however it’s typed', async () => {
     await videos({ query: 'Plumber' });
     await videos({ query: 'plumber' });

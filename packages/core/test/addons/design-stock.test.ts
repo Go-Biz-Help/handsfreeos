@@ -90,6 +90,49 @@ describe('a free video a search found', () => {
     });
   });
 
+  it('reads a length the library wrote as text, and its names spelled the other way', () => {
+    // As the library's own website writes it (3 Dec 2026): a video's length is text, where its docs show a number.
+    expect(stockVideoFrom(found({ duration: '15.240000' }))).toMatchObject({ seconds: 15.24 });
+    expect(stockVideoFrom(found({ duration: ' 8 ' }))).toMatchObject({ seconds: 8 });
+    // And spelled as its songs and its own website spell them.
+    const camel = {
+      id: 'kXy12AbC',
+      title: 'Pouring a cup of coffee',
+      duration: '7.966666',
+      isVertical: true,
+      aspectRatio: '9:16',
+      maxWidth: 1080,
+      maxHeight: 1920,
+      isPremium: false,
+      poster: 'https://cdn.coverr.co/videos/coverr-coffee/thumbnail?width=1920',
+      thumbnail: 'https://cdn.coverr.co/videos/coverr-coffee/thumbnail?width=640',
+      urls: {
+        mp4: 'https://cdn.coverr.co/videos/coverr-coffee/1080p.mp4',
+        mp4Preview: 'https://cdn.coverr.co/videos/coverr-coffee/360p.mp4',
+        mp4Download: 'https://cdn.coverr.co/videos/coverr-coffee/1080p.mp4?download=true',
+      },
+    };
+    expect(stockVideoFrom(camel)).toEqual({
+      id: 'kXy12AbC',
+      title: 'Pouring a cup of coffee',
+      seconds: 7.97,
+      width: 1080,
+      height: 1920,
+      still: 'https://cdn.coverr.co/videos/coverr-coffee/thumbnail?width=640',
+      preview: 'https://cdn.coverr.co/videos/coverr-coffee/360p.mp4',
+    });
+    expect(stockVideoFrom({ ...camel, maxWidth: undefined, maxHeight: undefined })).toMatchObject({
+      width: 1080,
+      height: 1920,
+    });
+    expect(stockVideoFrom({ ...camel, isPremium: true })).toBeNull();
+    // Text that isn't a plain number is no length at all, never a guess.
+    for (const odd of ['', 'long', '1e3', '-4', '12 s', '00:12', '1,5'])
+      expect(stockVideoFrom(found({ duration: odd }))?.seconds, odd).toBe(0);
+    // A song's length is read the same way.
+    expect(stockSongFrom(song({ duration: '85.260000' }))).toMatchObject({ seconds: 85.3 });
+  });
+
   it('shows the big still when there’s no small one, and has no copy to play when there’s none', () => {
     const v = stockVideoFrom(
       found({ thumbnail: null, urls: { mp4: 'https://cdn.coverr.co/a.mp4' } }),
