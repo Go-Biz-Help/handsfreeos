@@ -17,6 +17,7 @@ import {
   dismissSaid,
   localDateOf,
   localInstant,
+  offersMarkDone,
   SNOOZE_MAX_DAYS,
   snoozePickError,
   type AttentionItemOut,
@@ -34,6 +35,7 @@ import {
   CalendarClock,
   CalendarDays,
   Check,
+  CircleCheck,
   Info,
   Moon,
   Sun,
@@ -131,7 +133,9 @@ function AssignList({
   );
 }
 
-/** ⋯ on a card: Snooze first (it's used most), then Assign, Dismiss and the record, as the canvas draws it. */
+/**
+ * ⋯ on a card: Snooze first (it's used most), then Mark done, Assign, Dismiss and the record, as the canvas draws it.
+ */
 export function ItemSheet({ item, onClose }: { item: Item | null; onClose: () => void }) {
   const env = useHomeEnv();
   const [view, setView] = React.useState<'main' | 'assign'>('main');
@@ -147,6 +151,7 @@ export function ItemSheet({ item, onClose }: { item: Item | null; onClose: () =>
   const it = item ?? shown;
   if (!it) return null;
   const a = it.actions;
+  const done = offersMarkDone(it);
   const target = attentionTargetOf(it, env.workspaceId);
   const then = (fn: () => void) => () => {
     onClose();
@@ -187,9 +192,18 @@ export function ItemSheet({ item, onClose }: { item: Item | null; onClose: () =>
             </>
           ) : null}
           <SheetLabel>{ATTENTION_WORDS.more}</SheetLabel>
-          {a.assign ? (
+          {done ? (
             <SheetRow
               first
+              icon={CircleCheck}
+              label={ATTENTION_WORDS.markDone}
+              onPress={then(() => env.act.markDone(it))}
+              testID="attention-mark-done"
+            />
+          ) : null}
+          {a.assign ? (
+            <SheetRow
+              first={!done}
               icon={UserRound}
               label={ATTENTION_WORDS.assign}
               hint={assigneeShortOf(it, env.myUserId)}
@@ -199,7 +213,7 @@ export function ItemSheet({ item, onClose }: { item: Item | null; onClose: () =>
           ) : null}
           {a.dismiss ? (
             <SheetRow
-              first={!a.assign}
+              first={!done && !a.assign}
               icon={ArchiveX}
               label={ATTENTION_WORDS.dismiss}
               danger
@@ -208,7 +222,7 @@ export function ItemSheet({ item, onClose }: { item: Item | null; onClose: () =>
             />
           ) : null}
           <SheetRow
-            first={!a.assign && !a.dismiss}
+            first={!done && !a.assign && !a.dismiss}
             icon={ArrowUpRight}
             label={target.label}
             onPress={then(() => env.act.open(it))}

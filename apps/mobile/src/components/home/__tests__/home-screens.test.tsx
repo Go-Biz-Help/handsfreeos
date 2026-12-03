@@ -129,6 +129,7 @@ function fakeActions(): jest.Mocked<HomeActions> {
     pickTime: jest.fn(),
     dismiss: jest.fn(),
     dismissNow: jest.fn(),
+    markDone: jest.fn(),
     assign: jest.fn(),
     cancelAuto: jest.fn(),
     acknowledge: jest.fn(),

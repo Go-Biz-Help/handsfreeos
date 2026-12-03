@@ -73,6 +73,7 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   'addon.mark_news_seen': {},
   'addon_alert.acknowledge': {},
   'attention.cancel_auto': {},
+  'attention.mark_done': {},
   'attention.restore': {},
   'lead.catch_up': {},
   'referral.create_lead': {},

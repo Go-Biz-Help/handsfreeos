@@ -142,7 +142,11 @@ export function attentionCommands(workspaceId: string) {
           body: { workspaceId, itemId, reason },
         }),
       ),
-    /** Undo for a snooze or a dismissal. */
+    markDone: async (itemId: string) =>
+      unwrap(
+        await api().POST('/v1/commands/attention.mark_done', { body: { workspaceId, itemId } }),
+      ),
+    /** Undo for a snooze, a dismissal or Mark done. */
     restore: async (itemId: string) =>
       unwrap(await api().POST('/v1/commands/attention.restore', { body: { workspaceId, itemId } })),
     assign: async (itemId: string, assigneeUserId: string | null) =>

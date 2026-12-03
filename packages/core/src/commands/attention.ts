@@ -1,6 +1,9 @@
 /**
- * The Action Center's commands (M8). People snooze, dismiss and assign items and bring them back (Undo), and hand
- * them to HandsFreeOS; owners and admins save its settings; the worker records what it did on its own.
+ * The Action Center's commands (M8). People snooze, dismiss, mark done and assign items and bring them back (Undo),
+ * and hand them to HandsFreeOS; owners and admins save its settings; the worker records what it did on its own.
+ * - Mark done says the person took care of it themselves: the item is handled, in their name, and counts in
+ *   "Handled today". Like a dismissal it comes back only if its facts change, and like one it needs the same
+ *   permission (every card offers both, from its ⋯ menu).
  * - Assign changes the real owner (the lead, the conversation or the task) through that record's own command, as
  *   the person; an appointment's or an approval's item is assigned on the item alone.
  * - Let HandsFreeOS Handle runs an ask-first choice (hand to the AI teammate, reply, set a next action) as the
@@ -86,6 +89,7 @@ const ASK_ACTIONS: Readonly<Partial<Record<AttentionKind, readonly AttentionAskA
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 const CLEAR_SNOOZE = { snoozedUntil: null, snoozedAt: null, snoozedBy: null } as const;
 const CLEAR_DISMISS = { dismissedAt: null, dismissedBy: null, dismissReason: null } as const;
+const CLEAR_HANDLED = { handledAt: null, handledBy: null, handledVia: null } as const;
 
 async function loadItem(ctx: CommandContext, itemId: string): Promise<AttentionItemRow> {
   const [row] = await ctx.tx
@@ -146,7 +150,11 @@ const stateOut = (row: AttentionItemRow, changed: boolean) => ({
  * the item came back with something new, or someone snoozed or dismissed it. That stands, and the timeline says so.
  * True when it was overtaken.
  */
-async function overtaken(ctx: CommandContext, row: AttentionItemRow, verb: 'snooze' | 'dismiss') {
+async function overtaken(
+  ctx: CommandContext,
+  row: AttentionItemRow,
+  verb: 'snooze' | 'dismiss' | 'mark done',
+) {
   const later = [
     { at: row.openedAt, did: null, by: null },
     ...(row.state === 'snoozed' ? [{ at: row.snoozedAt, did: 'snoozed', by: row.snoozedBy }] : []),
@@ -162,7 +170,10 @@ async function overtaken(ctx: CommandContext, row: AttentionItemRow, verb: 'snoo
     ctx,
     {
       key: 'state',
-      tried: `${verb} the “${ATTENTION_KIND_LABELS[row.kind as AttentionKind]}” card`,
+      tried:
+        verb === 'mark done'
+          ? `mark the “${ATTENTION_KIND_LABELS[row.kind as AttentionKind]}” card done`
+          : `${verb} the “${ATTENTION_KIND_LABELS[row.kind as AttentionKind]}” card`,
       because: later.did
         ? `${who ? `${who} ${later.did} it` : `it was ${later.did}`} after that`
         : 'it came back with something new after that',
@@ -362,7 +373,8 @@ export const attentionDismiss = defineCommand({
 
 export const attentionRestore = defineCommand({
   name: 'attention.restore',
-  description: 'Undo a snooze or a dismissal: the item is open again.',
+  description:
+    'Undo a snooze, a dismissal or marking it done: the item is open again. One HandsFreeOS handled stays handled.',
   risk: 0,
   input: AttentionItemRefInput,
   output: AttentionItemStateOutput,
@@ -373,9 +385,10 @@ export const attentionRestore = defineCommand({
   async handler(ctx, input) {
     requireHuman(ctx);
     const row = await loadItem(ctx, input.itemId);
-    await assertMay(ctx, row, row.state === 'dismissed' ? 'dismiss' : 'snooze');
+    const markedDone = row.state === 'handled' && row.handledVia === 'person';
+    await assertMay(ctx, row, row.state === 'snoozed' ? 'snooze' : 'dismiss');
     if (row.state === 'open') return stateOut(row, false);
-    if (row.state !== 'snoozed' && row.state !== 'dismissed')
+    if (row.state !== 'snoozed' && row.state !== 'dismissed' && !markedDone)
       throw HfosError.rule(
         'attention_not_restorable',
         409,
@@ -383,13 +396,64 @@ export const attentionRestore = defineCommand({
           ? 'This was already taken care of.'
           : 'This was already handled, so there’s nothing to bring back.',
       );
-    const out = await update(ctx, row, { state: 'open', ...CLEAR_SNOOZE, ...CLEAR_DISMISS });
+    const out = await update(ctx, row, {
+      state: 'open',
+      ...CLEAR_SNOOZE,
+      ...CLEAR_DISMISS,
+      ...(markedDone ? CLEAR_HANDLED : {}),
+    });
     await emitItem(
       ctx,
       'attention.restored',
       out,
       { from: row.state },
       { before: { state: row.state }, after: { state: 'open' } },
+    );
+    return stateOut(out, true);
+  },
+});
+
+export const attentionMarkDone = defineCommand({
+  name: 'attention.mark_done',
+  description:
+    'Say you took care of an attention item yourself. It moves to Handled today, and comes back only if its facts change. The record behind it doesn’t change.',
+  risk: 0,
+  input: AttentionItemRefInput,
+  output: AttentionItemStateOutput,
+  permission: 'records.write',
+  scope: inWorkspace,
+  emits: ['attention.marked_done'],
+  offline: 'anytime',
+  async handler(ctx, input) {
+    const me = requireHuman(ctx).userId;
+    const row = await loadItem(ctx, input.itemId);
+    // Marking done takes the same permission as dismissing: both take the card off the list.
+    await assertMay(ctx, row, 'dismiss');
+    if (row.state === 'handled') return stateOut(row, false);
+    if (row.state !== 'open' && row.state !== 'snoozed' && row.state !== 'dismissed')
+      throw notOpen(row);
+    if (await overtaken(ctx, row, 'mark done'))
+      return { ...stateOut(row, false), notApplied: ['state'] };
+    const at = changeMoment(ctx.meta);
+    const out = await update(ctx, row, {
+      state: 'handled',
+      handledAt: at,
+      handledBy: me,
+      handledVia: 'person',
+      ...CLEAR_SNOOZE,
+      ...CLEAR_DISMISS,
+      ...cancelWaiting(row, me, at),
+    });
+    await emitItem(
+      ctx,
+      'attention.marked_done',
+      out,
+      {
+        previousState: row.state,
+        previousUntil: iso(row.snoozedUntil),
+        autoCancelled: row.autoState === 'scheduled',
+      },
+      { before: { state: row.state }, after: { state: 'handled' } },
     );
     return stateOut(out, true);
   },

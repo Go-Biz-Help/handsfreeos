@@ -42,6 +42,8 @@ export interface HomeActions {
   pickTime(item: Item): void;
   dismiss(item: Item): void;
   dismissNow(item: Item, reason: string | null): void;
+  /** Took care of it yourself: off the list and into Handled today, with Undo. */
+  markDone(item: Item): void;
   assign(item: Item, userId: string | null): void;
   cancelAuto(item: Item): void;
   /** Got it, on an add-on's alert that asks to be acknowledged (online: the add-on hears at once). */
@@ -80,7 +82,7 @@ async function undo(db: Db, workspaceId: string, itemId: string, changeId: strin
       {
         optimistic: updateItem(
           itemId,
-          "state = 'open', snoozed_until = NULL, dismissed_at = NULL",
+          "state = 'open', snoozed_until = NULL, dismissed_at = NULL, handled_at = NULL, handled_by = NULL, handled_via = NULL",
           [],
         ),
       },
@@ -267,6 +269,31 @@ export function useHomeActions(o: {
               },
             );
             toast.show(said(ATTENTION_WORDS.dismissedToast), {
+              action: {
+                label: ATTENTION_WORDS.undo,
+                onPress: () => void undo(db, workspaceId, item.id, made.id),
+              },
+            });
+          } catch (error) {
+            failed(error);
+          }
+        })();
+      },
+      markDone(item) {
+        void (async () => {
+          try {
+            const made = await change(
+              'attention.mark_done',
+              { workspaceId, itemId: item.id },
+              {
+                optimistic: updateItem(
+                  item.id,
+                  "state = 'handled', snoozed_until = NULL, dismissed_at = NULL, handled_at = ?, handled_by = ?, handled_via = 'person'",
+                  [new Date().toISOString(), myUserId],
+                ),
+              },
+            );
+            toast.show(said(ATTENTION_WORDS.markedDoneToast), {
               action: {
                 label: ATTENTION_WORDS.undo,
                 onPress: () => void undo(db, workspaceId, item.id, made.id),

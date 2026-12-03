@@ -1,7 +1,8 @@
 /**
  * Texting turned down, on the database (HANDSFREEOS_ONBOARDING_IMPLEMENTATION_PLAN.md §6): a registration the
  * carriers refused opens a card quoting their reason, for the owners and admins only; it closes once the details
- * are sent again; and a refused row that isn't the business's newest opens nothing.
+ * are sent again; a refused row that isn't the business's newest opens nothing; and the parts of one registration
+ * turned down together open one card, not three.
  */
 import { randomUUID } from 'node:crypto';
 import { asWorker, rows, sql } from '@hfos/db/client';
@@ -96,5 +97,79 @@ describe('texting turned down', () => {
     expect(await cardsFor(id)).toEqual([
       expect.objectContaining({ state: 'resolved', resolution: 'sent_again' }),
     ]);
+  });
+});
+
+describe('one registration turned down in parts', () => {
+  let b: Team;
+  let bAccount: string;
+  let bNumber: string;
+
+  beforeAll(async () => {
+    b = await setupTeam('texrej3');
+    [{ id: bAccount }] = (await rows<{ id: string }>(
+      admin(),
+      sql`insert into app.telephony_accounts (workspace_id, provider, account_sid, status)
+          values (${b.wsId}, 'fake', ${`ACtp${randomUUID().slice(0, 8)}`}, 'active') returning id`,
+    )) as [{ id: string }];
+    [{ id: bNumber }] = (await rows<{ id: string }>(
+      admin(),
+      sql`insert into app.phone_numbers (workspace_id, account_id, provider_sid, e164, number_type, status)
+          values (${b.wsId}, ${bAccount}, ${`PNtp${randomUUID().slice(0, 8)}`},
+            ${`+1719555${String(Math.floor(Math.random() * 1e4)).padStart(4, '0')}`}, 'local', 'active')
+          returning id`,
+    )) as [{ id: string }];
+  });
+
+  const part = async (kind: string, reason: string | null) => {
+    const [r] = await rows<{ id: string }>(
+      admin(),
+      sql`insert into app.telephony_registrations
+            (workspace_id, account_id, phone_number_id, kind, status, rejection_reason, submitted_at)
+          values (${b.wsId}, ${bAccount}, ${bNumber}, ${kind}::app.registration_kind, 'rejected', ${reason},
+            now() - interval '1 hour')
+          returning id`,
+    );
+    return r!.id;
+  };
+  const cards = () =>
+    rows<{ subject_id: string; state: string; resolution: string | null }>(
+      admin(),
+      sql`select subject_id, state::text as state, resolution from app.attention_items
+          where workspace_id = ${b.wsId} and kind = 'texting_rejected' order by created_at`,
+    );
+
+  it('opens one card, on the part that gives the carriers’ reason', async () => {
+    // The profile is turned down first, saying nothing: a card for now.
+    const profile = await part('a2p_customer_profile', null);
+    await asWorker(testDbs().worker.db, b.scope, (tx) => reconcile(tx, b.wsId, 'all'));
+    expect(await cards()).toEqual([
+      expect.objectContaining({ subject_id: profile, state: 'open' }),
+    ]);
+
+    // Then the trust product, saying nothing, and the brand, with the reason.
+    const trust = await part('a2p_trust_product', null);
+    const brand = await part(
+      'a2p_brand',
+      'Brand Registration Feedback: The submitted legal company name does not match with US EIN.',
+    );
+    // The worker hears about each row on its own.
+    for (const id of [trust, brand, profile])
+      await asWorker(testDbs().worker.db, b.scope, (tx) =>
+        reconcile(tx, b.wsId, [{ type: 'registration', id }]),
+      );
+    const after = await cards();
+    expect(after.filter((c) => c.state === 'open')).toEqual([
+      expect.objectContaining({ subject_id: brand }),
+    ]);
+    expect(after.find((c) => c.subject_id === profile)).toMatchObject({
+      state: 'resolved',
+      resolution: 'folded',
+    });
+    expect(after.find((c) => c.subject_id === trust)).toBeUndefined();
+
+    // A sweep agrees, and writes nothing more.
+    await asWorker(testDbs().worker.db, b.scope, (tx) => reconcile(tx, b.wsId, 'all'));
+    expect(await cards()).toEqual(after);
   });
 });

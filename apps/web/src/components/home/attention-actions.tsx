@@ -10,6 +10,7 @@ import {
   lessonKnowsOtherwise,
   letHandleAutoToast,
   letHandleOffReason,
+  offersMarkDone,
   type HandleIcon,
 } from '@hfos/core';
 import {
@@ -17,6 +18,7 @@ import {
   ArrowUpRight,
   CalendarPlus,
   Check,
+  CircleCheck,
   FileText,
   ListChecks,
   Mail,
@@ -476,6 +478,22 @@ export function useItemActions(o: {
           settle();
         });
       },
+      markDone(item) {
+        void withBusy(item.id, async () => {
+          hide([item.id]);
+          try {
+            await cmd.markDone(item.id);
+          } catch (e) {
+            unhide([item.id]);
+            throw e;
+          }
+          toast.success(ATTENTION_WORDS.markedDoneToast, {
+            action: { label: ATTENTION_WORDS.undo, onClick: () => undo(item) },
+            duration: UNDO_MS,
+          });
+          settle();
+        });
+      },
       assign(item, userId) {
         if ((item.assignee?.id ?? null) === userId) return;
         void withBusy(item.id, async () => {
@@ -660,13 +678,17 @@ function MoreButton({ onClick }: { onClick?: MouseEventHandler<HTMLButtonElement
   );
 }
 
-/** ⋯ on a card: Assign, Snooze and Dismiss, and the record itself. A phone gets a bottom sheet instead. */
+/**
+ * ⋯ on a card: Mark done first, then Assign, Snooze and Dismiss, and the record itself. A phone gets a bottom sheet
+ * instead.
+ */
 export function ItemMenu({ item }: { item: AttentionItem }) {
   const env = useAttentionEnv();
   const phone = useMatches('(max-width: 767px)');
   const a = item.actions;
   if (phone) return <MoreButton onClick={() => env.act.more(item)} />;
   const target = targetOf(item, env.workspaceId);
+  const done = offersMarkDone(item);
   return (
     <DropdownMenu modal={false}>
       {/* The trigger's own element: Radix hands it the open state and its handlers. */}
@@ -676,10 +698,20 @@ export function ItemMenu({ item }: { item: AttentionItem }) {
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-[240px]" data-testid="attention-menu">
+        {done ? (
+          <DropdownMenuItem
+            data-testid="attention-mark-done"
+            onSelect={() => env.act.markDone(item)}
+          >
+            <CircleCheck className="h-4 w-4 text-text-2" strokeWidth={1.5} />
+            {ATTENTION_WORDS.markDone}
+          </DropdownMenuItem>
+        ) : null}
+        {done && a.assign ? <DropdownMenuSeparator /> : null}
         {a.assign ? <AssignSubmenu item={item} /> : null}
         {a.snooze ? (
           <>
-            {a.assign ? <DropdownMenuSeparator /> : null}
+            {a.assign || done ? <DropdownMenuSeparator /> : null}
             <DropdownMenuLabel className={MENU_HEAD}>{ATTENTION_WORDS.snooze}</DropdownMenuLabel>
             <SnoozeMenuItems item={item} />
           </>
@@ -711,7 +743,9 @@ export function ItemMenu({ item }: { item: AttentionItem }) {
 
 const FL = 'px-1 pb-0.5 pt-2.5 text-[11.5px] font-semibold uppercase tracking-[0.04em] text-text-3';
 
-/** A phone's ⋯: snooze first (it's used most), then Assign, Dismiss and the record, as a bottom sheet. */
+/**
+ * A phone's ⋯: snooze first (it's used most), then Mark done, Assign, Dismiss and the record, as a bottom sheet.
+ */
 export function ItemSheet({
   item,
   open,
@@ -766,6 +800,17 @@ export function ItemSheet({
                 </>
               ) : null}
               <div className={cn(FL, 'pt-3')}>{ATTENTION_WORDS.more}</div>
+              {offersMarkDone(item) ? (
+                <SheetRow
+                  icon={CircleCheck}
+                  label={ATTENTION_WORDS.markDone}
+                  onClick={() => {
+                    close();
+                    env.act.markDone(item);
+                  }}
+                  testId="attention-mark-done"
+                />
+              ) : null}
               {a.assign ? (
                 <SheetRow
                   icon={UserRound}

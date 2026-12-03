@@ -621,6 +621,7 @@ export const PHONE_COMMANDS = {
   'attention.assign': command(ANYTIME, AttentionAssignInput, AttentionAssignOutput),
   'attention.cancel_auto': command(ANYTIME, AttentionItemRefInput, AttentionCancelAutoOutput),
   'attention.dismiss': command(ANYTIME, AttentionDismissInput, AttentionItemStateOutput),
+  'attention.mark_done': command(ANYTIME, AttentionItemRefInput, AttentionItemStateOutput),
   'attention.let_handle': command(FRESH, AttentionLetHandleInput, AttentionLetHandleOutput),
   'attention.restore': command(ANYTIME, AttentionItemRefInput, AttentionItemStateOutput),
   'attention.snooze': command(ANYTIME, AttentionSnoozeInput, AttentionItemStateOutput),

@@ -324,7 +324,7 @@ describe('an add-on’s alert', () => {
         needsAck: true,
         acknowledgedAt: null,
       },
-      actions: { handle: true, snooze: true, dismiss: false, assign: false },
+      actions: { handle: true, snooze: true, dismiss: true, assign: false },
     });
     expect(card!.reasons.map((r) => r.code)).toEqual(['severity', 'needs_ack']);
     expect(await homeOf(owner)).toHaveLength(1);
