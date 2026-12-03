@@ -156,6 +156,10 @@ test('migrations: connect, look, map two sub-accounts into one business, choose,
   // Both of the people he collides with are offered by name, which is the whole of the evidence.
   await expect(queue.getByRole('button', { name: /^Same as Maria Alvarez/ })).toBeVisible();
   await expect(queue.getByRole('button', { name: /^Same as Dave Smith/ })).toBeVisible();
+  // The note written about him waits with him, and the finished move says so in words (2026-12-03).
+  await expect(page.getByTestId('migration-not-brought')).toContainText(
+    'belong to a customer who didn’t come across',
+  );
   await queue.getByTestId('migration-review-separate').click();
 
   // Answered: he comes across from the copy staged when he was first seen, with the date Dallas had for him,

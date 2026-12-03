@@ -59248,7 +59248,7 @@
     "/v1/commands/migration.retry": {
       "post": {
         "operationId": "command_migration_retry",
-        "summary": "Try the failures again. Records that already came across are not brought twice — the source identity sees to that.",
+        "summary": "Try again what didn’t come across: failed batches, the records that were set aside (from the copy the move kept, so the old system is not asked again), and files that broke on every try. Nothing comes twice — the source identity sees to that.",
         "tags": [
           "commands"
         ],
@@ -157968,6 +157968,43 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991
+                    },
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "category": {
+                            "type": "string"
+                          },
+                          "categoryLabel": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "words": {
+                            "type": "string"
+                          },
+                          "tryable": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "category",
+                          "categoryLabel",
+                          "code",
+                          "count",
+                          "words",
+                          "tryable"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -157979,7 +158016,8 @@
                     "tasks",
                     "progress",
                     "needsReview",
-                    "retryable"
+                    "retryable",
+                    "problems"
                   ],
                   "additionalProperties": false
                 }

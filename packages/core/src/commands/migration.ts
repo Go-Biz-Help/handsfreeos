@@ -48,6 +48,7 @@ import {
   MIGRATION_NOT_YOURS,
   type MigrationAccess,
   migrationCategory,
+  MIGRATION_PASSES,
   resolveSelection,
   sharedWorkspaceFinding,
   dependencyReason,
@@ -1250,7 +1251,7 @@ export const migrationResume = defineCommand({
 export const migrationRetry = defineCommand({
   name: 'migration.retry',
   description:
-    'Try the failures again. Records that already came across are not brought twice — the source identity sees to that.',
+    'Try again what didn’t come across: failed batches, the records that were set aside (from the copy the move kept, so the old system is not asked again), and files that broke on every try. Nothing comes twice — the source identity sees to that.',
   risk: 2,
   input: MigrationRetryInput,
   output: MigrationRetryOutput,
@@ -1260,6 +1261,14 @@ export const migrationRetry = defineCommand({
   async handler(ctx, input) {
     const access = requireAccess(ctx);
     const m = await loadMigrationFor(ctx, input.migrationId, access);
+    if (!RETRYABLE_STATUSES.includes(m.status as MigrationLifecycle))
+      throw HfosError.rule(
+        'migration_not_retryable',
+        409,
+        m.status === 'rolled_back' || m.status === 'rolling_back'
+          ? 'This move was taken back, so there’s nothing to try again.'
+          : 'This move hasn’t brought anything across yet, so there’s nothing to try again. Press Bring it across first.',
+      );
     const requeued = await ctx.tx
       .update(migrationJobs)
       .set({
@@ -1282,21 +1291,90 @@ export const migrationRetry = defineCommand({
         ),
       )
       .returning({ id: migrationJobs.id });
-    if (requeued.length > 0 && m.status !== 'importing')
+    /**
+     * The records set aside, and the files that broke, one batch for each business the move lands in. The
+     * worker brings each record from the copy it staged, closes its failure when it comes, and puts the
+     * files back in the list (run.ts, `retryRecords`). A batch already waiting for a business is left to do it.
+     */
+    const scopes = await ctx.tx
+      .select({ id: migrationScopes.id, workspaceId: migrationScopes.workspaceId })
+      .from(migrationScopes)
+      .where(
+        and(
+          eq(migrationScopes.migrationId, m.id),
+          eq(migrationScopes.selected, true),
+          isNotNull(migrationScopes.workspaceId),
+          input.scopeId ? eq(migrationScopes.id, input.scopeId) : dsql`true`,
+          access.onlyWorkspaceId
+            ? eq(migrationScopes.workspaceId, access.onlyWorkspaceId)
+            : dsql`true`,
+        ),
+      );
+    let queued = 0;
+    for (const scope of scopes) {
+      const [waiting] = await rows<{ ok: boolean }>(
+        ctx.tx,
+        sql`select true as ok from app.migration_jobs
+             where scope_id = ${scope.id} and kind = 'import' and input ->> 'retryRecords' = 'true'
+               and state in ('pending', 'retry', 'leased')
+             limit 1`,
+      );
+      if (waiting) continue;
+      await ctx.tx.insert(migrationJobs).values({
+        migrationId: m.id,
+        organizationId: m.organizationId,
+        scopeId: scope.id,
+        workspaceId: scope.workspaceId,
+        kind: 'import',
+        category: 'retry',
+        pass: MIGRATION_PASSES.children,
+        input: input.category
+          ? { retryRecords: true, category: input.category }
+          : { retryRecords: true },
+      });
+      queued += 1;
+    }
+    // A batch is only claimed while the move is working, and a finished one is put back to work for it: the
+    // checks run again when it is done and say where the move stands, as they always do.
+    const back: MigrationLifecycle | null =
+      requeued.length + queued === 0
+        ? null
+        : m.status === 'completed'
+          ? 'finalizing'
+          : m.status === 'imported' ||
+              m.status === 'transition' ||
+              m.status === 'needs_attention' ||
+              m.status === 'failed'
+            ? 'importing'
+            : null;
+    if (back)
       await ctx.tx
         .update(migrations)
-        .set({ status: 'importing', lastError: null })
+        .set({ status: back, lastError: null })
         .where(eq(migrations.id, m.id));
     await ctx.emit({
       type: 'migration.retry_requested',
       entityType: 'migration',
       entityId: m.id,
-      payload: { category: input.category ?? null, requeued: requeued.length },
-      after: { migration: m.name, tryingAgain: requeued.length },
+      payload: { category: input.category ?? null, requeued: requeued.length + queued },
+      after: { migration: m.name, tryingAgain: requeued.length + queued },
     });
-    return { migrationId: m.id, requeued: requeued.length };
+    return { migrationId: m.id, requeued: requeued.length + queued };
   },
 });
+
+/** Where trying again means something: the move has brought things across, and wasn't taken back. */
+const RETRYABLE_STATUSES: readonly MigrationLifecycle[] = [
+  'importing',
+  'paused',
+  'verifying',
+  'imported',
+  'transition',
+  'finalizing',
+  'completed',
+  'needs_attention',
+  'failed',
+];
 
 export const migrationExtendTransition = defineCommand({
   name: 'migration.extend_transition',

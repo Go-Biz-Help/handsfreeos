@@ -2629,6 +2629,33 @@ export const importProduct: Importer = async (tx, scope, envelope) => {
   if (already) return { counts: { skipped: 1 } };
 
   const name = (str(d.name) ?? 'Product').slice(0, 160);
+  /**
+   * A product of the same name already on sale here is that product, the way a field or a tag of the same
+   * name is. The price list holds one live product per name, and until 2026-12-03 the second one was refused
+   * by the database: two GoHighLevel sub-accounts moved into ATM TaxPro Solutions both sold the same three
+   * services, and the second move's three never came — nor could its bills name them. Its own price is not
+   * written over the one here: products already here are not changed by a move.
+   */
+  if (d.active !== false) {
+    const [same] = await rows<{ id: string }>(
+      tx,
+      sql`select id::text as id from app.products
+          where workspace_id = ${scope.workspaceId} and lower(name) = lower(${name})
+            and archived_at is null
+          limit 1`,
+    );
+    if (same) {
+      await putMapping(tx, scope, {
+        sourceObjectType: envelope.source.objectType,
+        sourceObjectId: envelope.source.objectId,
+        targetType: 'product',
+        targetId: same.id,
+        createdHere: false,
+        checksum: envelope.source.payloadChecksum,
+      });
+      return { counts: { merged: 1 } };
+    }
+  }
   const price = Math.max(0, Math.round(Number(d.unitPriceCents ?? 0)));
   // Its several prices, as choices (the adapter's productEnvelope). Checked the way the price list checks
   // a person's, and left off rather than written when they would not pass there: a product that came across

@@ -1005,6 +1005,12 @@ const DALLAS_RECORDS: readonly FakeRecord[] = [
     phone: '+15125550101',
     added: '2022-11-05T15:20:00.000Z',
   }),
+  // Dallas sells the same Service call, a little dearer. Moved into one business with Austin it is Austin's
+  // product, not a second one the price list refuses (importers, importProduct).
+  sells('prd_service_d', 'Service call', 139),
+  // Something written about Chris, who waits on a person's answer: it is set aside until they decide, and
+  // comes across with him once they have (run.ts, retryRecords).
+  wrote('not_d1', 'con_d3', 'Wants the quote by email, not a call.', '2023-01-10T16:00:00.000Z'),
   contact({
     id: 'con_d4',
     first: 'Lena',

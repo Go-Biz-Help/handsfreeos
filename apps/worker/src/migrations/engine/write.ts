@@ -163,7 +163,9 @@ export async function quarantine(
     on conflict (migration_id, coalesce(scope_id, '00000000-0000-0000-0000-000000000000'::uuid), code,
                  coalesce(source_object_type, ''), coalesce(source_object_id, ''))
     do update set attempts = app.migration_errors.attempts + 1, last_seen_at = now(),
-      message = excluded.message, detail = excluded.detail`);
+      message = excluded.message, detail = excluded.detail,
+      -- Tried again and failed again: open again, with one more try on it (run.ts, retryRecords).
+      resolved_at = null`);
 }
 
 /** A finding raised while importing rather than while scanning. Counted up rather than repeated. */
