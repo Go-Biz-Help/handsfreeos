@@ -3666,7 +3666,7 @@
       "by": "do_platform_provider_balance_set provider, balanceCents, note"
     },
     {
-      "path": "Money → Platform bills: each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, and any added), what it’s for, its bill a month, a year or one time (since, starts, stopped after, paid), its note, a month in all",
+      "path": "Money → Platform bills: each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit, Google Cloud, Opinly, and any added), what it’s for, its bill a month, a year or one time (since, starts, stopped after, paid), its note, a month in all",
       "kind": "see",
       "file": "apps/web/src/components/admin/money/platform-bills.tsx:395",
       "covered": "yes",
