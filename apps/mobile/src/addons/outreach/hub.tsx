@@ -45,6 +45,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { api, unwrap } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { SettingFlashContext, useSettingFlash } from '@/settings/use-setting-flash';
 
 import { AskButton, useAskActions, useAsks } from './asks';
 import { OutreachCounters } from './counters';
@@ -105,6 +106,12 @@ export function TodayHub({
   const many = nets.length > 1;
   // The part shown (decision 193): the address's, else the Overview. Pressing one switches it in place.
   const [part, setPart] = React.useState<TodayPart>(readTodayPart(startPart, ctx.manages));
+  // A push tapped with Today open already moves it to its network and part, and to the row it's about (decision 202).
+  React.useEffect(() => {
+    if (start) setAsked(start);
+  }, [start]);
+  React.useEffect(() => setPart(readTodayPart(startPart, ctx.manages)), [startPart, ctx.manages]);
+  const flash = useSettingFlash('item');
   const waiting = useWaitingProps();
   const today = useTodayProps(net);
   // Until the person is ready on the network shown, its Get ready shows above the list; once they are, Today's list
@@ -188,6 +195,7 @@ export function TodayHub({
     <OutreachFrame
       page="today"
       testID="outreach-hub"
+      scrollRef={flash.scrollRef}
       header={
         <PartsRow<TodayPart>
           label={PAGE_PART_WORDS.todayLabel}
@@ -202,95 +210,101 @@ export function TodayHub({
         />
       }
     >
-      {picker}
-      {part === 'overview' ? (
-        <>
-          {/* Everything it did on its own, today, this week and this month, going up as it works (decision 140). */}
-          <OutreachCounters working={nets} />
-          {isSetUp(setup.data) ? null : (
-            <Card className="px-4 py-3.5" testID="outreach-set-up-on-computer">
-              <Note>{SETUP_WORDS.onPhone}</Note>
-            </Card>
-          )}
-          {count ? (
-            <Pressable
-              role="link"
-              accessibilityLabel={`${W.needsYouCount(count)} ${W.openNeedsYou}`}
-              onPress={() => openOutreach(ctx.workspaceId, 'waiting')}
-              className="min-h-12 flex-row items-center gap-3 rounded-card bg-accent-soft px-4 py-3 active:opacity-80"
-              testID="today-needs-you"
+      <SettingFlashContext.Provider value={flash.value}>
+        {picker}
+        {part === 'overview' ? (
+          <>
+            {/* Everything it did on its own, today, this week and this month, going up as it works (decision 140). */}
+            <OutreachCounters working={nets} />
+            {isSetUp(setup.data) ? null : (
+              <Card className="px-4 py-3.5" testID="outreach-set-up-on-computer">
+                <Note>{SETUP_WORDS.onPhone}</Note>
+              </Card>
+            )}
+            {count ? (
+              <Pressable
+                role="link"
+                accessibilityLabel={`${W.needsYouCount(count)} ${W.openNeedsYou}`}
+                onPress={() => openOutreach(ctx.workspaceId, 'waiting')}
+                className="min-h-12 flex-row items-center gap-3 rounded-card bg-accent-soft px-4 py-3 active:opacity-80"
+                testID="today-needs-you"
+              >
+                <Icon as={Inbox} className="size-5 text-accent-text" />
+                <View className="min-w-0 flex-1">
+                  <Text className="text-[14.5px] font-semibold text-accent-text">
+                    {W.needsYouCount(count)}
+                  </Text>
+                  <Text className="text-[13px] text-accent-text">{W.openNeedsYou}</Text>
+                </View>
+                <Icon as={ChevronRight} className="size-5 text-accent-text" />
+              </Pressable>
+            ) : null}
+            {/* What to know today: the warning, training wheels, half limits, requests held and the rest. */}
+            <TodayBody {...today} embedded hideSends={shownOnce} part="overview" />
+            {nets.map((p) => (
+              <NetworkDay
+                key={p}
+                platform={p}
+                many={many}
+                shown={p === net}
+                ready={!notReady}
+                held={held}
+                onShow={() => setAsked(p)}
+                onLive={p === net ? setCardLive : undefined}
+              />
+            ))}
+            {getReady}
+          </>
+        ) : null}
+        {part === 'plan' ? <PlanPart platform={net} many={many} /> : null}
+        {part === 'list' ? (
+          <>
+            {getReady}
+            <PersonMenuScope
+              workspaceId={ctx.workspaceId}
+              online={ctx.online}
+              writesContacts={ctx.writesContacts}
+              onChanged={reloadBoth}
             >
-              <Icon as={Inbox} className="size-5 text-accent-text" />
-              <View className="min-w-0 flex-1">
-                <Text className="text-[14.5px] font-semibold text-accent-text">
-                  {W.needsYouCount(count)}
-                </Text>
-                <Text className="text-[13px] text-accent-text">{W.openNeedsYou}</Text>
-              </View>
-              <Icon as={ChevronRight} className="size-5 text-accent-text" />
-            </Pressable>
-          ) : null}
-          {/* What to know today: the warning, training wheels, half limits, requests held and the rest. */}
-          <TodayBody {...today} embedded hideSends={shownOnce} part="overview" />
-          {nets.map((p) => (
-            <NetworkDay
-              key={p}
-              platform={p}
-              many={many}
-              shown={p === net}
-              ready={!notReady}
-              held={held}
-              onShow={() => setAsked(p)}
-              onLive={p === net ? setCardLive : undefined}
+              <Part title={many ? NW.listOn(PLATFORMS[net]) : W.listTitle} testID="today-list">
+                <TodayBody {...today} embedded hideSends={shownOnce} part="list" />
+              </Part>
+            </PersonMenuScope>
+          </>
+        ) : null}
+        {part === 'posts' ? (
+          <>
+            <TodayBody {...today} embedded hideSends={shownOnce} part="posts" />
+            {askableOn(net, 'posts') && !runsOnItsOwn(net) ? <FindPosts platform={net} /> : null}
+          </>
+        ) : null}
+        {part === 'done' ? (
+          shownLive ? (
+            <StepsPart
+              live={shownLive}
+              title={W.doneToday}
+              about={W.doneTodayAbout}
+              testID="today-done"
             />
-          ))}
-          {getReady}
-        </>
-      ) : null}
-      {part === 'plan' ? <PlanPart platform={net} many={many} /> : null}
-      {part === 'list' ? (
-        <>
-          {getReady}
-          <PersonMenuScope
-            workspaceId={ctx.workspaceId}
-            online={ctx.online}
-            writesContacts={ctx.writesContacts}
-            onChanged={reloadBoth}
-          >
-            <Part title={many ? NW.listOn(PLATFORMS[net]) : W.listTitle} testID="today-list">
-              <TodayBody {...today} embedded hideSends={shownOnce} part="list" />
-            </Part>
-          </PersonMenuScope>
-        </>
-      ) : null}
-      {part === 'posts' ? (
-        <>
-          <TodayBody {...today} embedded hideSends={shownOnce} part="posts" />
-          {askableOn(net, 'posts') && !runsOnItsOwn(net) ? <FindPosts platform={net} /> : null}
-        </>
-      ) : null}
-      {part === 'done' ? (
-        shownLive ? (
-          <StepsPart
-            live={shownLive}
-            title={W.doneToday}
-            about={W.doneTodayAbout}
-            testID="today-done"
-          />
-        ) : ownLive.error ? (
-          <NeedsSignal words={ownLive.error} onRetry={ownLive.reload} testID="today-done-signal" />
-        ) : null
-      ) : null}
-      {part === 'team' ? (
-        <>
-          {team.data ? (
-            <TeamPart team={team.data} now={Date.now()} />
-          ) : team.error ? (
-            <NeedsSignal words={team.error} onRetry={team.reload} testID="today-team-signal" />
-          ) : null}
-          <TodayBody {...today} embedded hideSends={shownOnce} part="team" />
-        </>
-      ) : null}
+          ) : ownLive.error ? (
+            <NeedsSignal
+              words={ownLive.error}
+              onRetry={ownLive.reload}
+              testID="today-done-signal"
+            />
+          ) : null
+        ) : null}
+        {part === 'team' ? (
+          <>
+            {team.data ? (
+              <TeamPart team={team.data} now={Date.now()} />
+            ) : team.error ? (
+              <NeedsSignal words={team.error} onRetry={team.reload} testID="today-team-signal" />
+            ) : null}
+            <TodayBody {...today} embedded hideSends={shownOnce} part="team" />
+          </>
+        ) : null}
+      </SettingFlashContext.Provider>
     </OutreachFrame>
   );
 }

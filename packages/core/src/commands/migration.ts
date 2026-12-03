@@ -83,6 +83,7 @@ import {
   MigrationTaskDoneInput,
   MigrationTaskDoneOutput,
   LIVE_SOURCES,
+  MIGRATION_SOURCE_DOORS,
   PRIVATE_TOKEN_SOURCES,
   SIGN_IN_SOURCES,
   SOURCE_LABELS,
@@ -380,8 +381,12 @@ export const migrationConnect = defineCommand({
         `${sourceLabel(input.source)} has no private token to paste — sign in to it instead.`,
       );
     // A private integration token reaches one sub-account and cannot be asked for the others, so the reach
-    // is not the person's to choose here. 0069 holds the same line in the database.
-    const installKind = token ? 'location' : input.installKind;
+    // is not the person's to choose here. 0069 holds the same line in the database. Nor is it for a sign-in
+    // that only ever reaches one account (a Salesforce org, a HubSpot portal).
+    const installKind =
+      token || MIGRATION_SOURCE_DOORS[input.source]?.signIn?.agency === false
+        ? 'location'
+        : input.installKind;
     const access = requireAccess(ctx);
     const state = randomBytes(32).toString('base64url');
     const [row] = await ctx.tx

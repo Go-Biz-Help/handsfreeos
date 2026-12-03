@@ -321,6 +321,21 @@ export const MIGRATION_CATEGORIES: readonly MigrationCategory[] = [
     release: 'ready',
   }),
   c({
+    id: 'files',
+    label: 'Files',
+    blurb: 'Documents and photos kept on a customer, a company or a lead, copied here.',
+    pass: MIGRATION_PASSES.children,
+    dependsOn: ['contacts'],
+    prefers: ['companies', 'opportunities'],
+    // The copying is the media category's job, so ticking this ticks that too.
+    comesWith: ['media'],
+    // Not `file`: that is the media category's, whose files are listed by the messages and calls that carry
+    // them. These are listed by the source like any other record, and each becomes a file on its record.
+    targetType: 'record_file',
+    selection: 'category',
+    release: 'ready',
+  }),
+  c({
     id: 'reviews',
     label: 'Reviews',
     blurb: 'What customers said about you in public, and who you asked.',

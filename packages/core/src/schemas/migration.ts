@@ -19,6 +19,14 @@ export const MIGRATION_SOURCES = [
   'housecall_pro',
   'servicetitan',
   'follow_up_boss',
+  // The owner's 3 Dec 2026 list of CRMs with an API (20261027040600).
+  'pipedrive',
+  'zoho',
+  'keap',
+  'activecampaign',
+  'close',
+  'freshsales',
+  'copper',
 ] as const;
 export type MigrationSourceSystem = (typeof MIGRATION_SOURCES)[number];
 export const migrationSource = z.enum(MIGRATION_SOURCES);
@@ -32,10 +40,14 @@ export const SOURCE_LABELS: Record<MigrationSourceSystem, string> = {
   housecall_pro: 'Housecall Pro',
   servicetitan: 'ServiceTitan',
   follow_up_boss: 'Follow Up Boss',
+  pipedrive: 'Pipedrive',
+  zoho: 'Zoho CRM',
+  keap: 'Keap',
+  activecampaign: 'ActiveCampaign',
+  close: 'Close',
+  freshsales: 'Freshsales',
+  copper: 'Copper',
 };
-
-/** The adapters that actually work today. The rest are named so the seam is the same when they arrive. */
-export const LIVE_SOURCES: readonly MigrationSourceSystem[] = ['gohighlevel'];
 
 export const MIGRATION_INSTALL_KINDS = ['agency', 'location'] as const;
 export const migrationInstallKind = z.enum(MIGRATION_INSTALL_KINDS);
@@ -51,16 +63,89 @@ export const MIGRATION_AUTH_KINDS = ['oauth', 'private_token'] as const;
 export type MigrationAuthKind = (typeof MIGRATION_AUTH_KINDS)[number];
 export const migrationAuthKind = z.enum(MIGRATION_AUTH_KINDS);
 
-/** The sources a private token can be pasted for. GoHighLevel calls its own "private integrations". */
-export const PRIVATE_TOKEN_SOURCES: readonly MigrationSourceSystem[] = ['gohighlevel'];
-
 /**
- * The sources the screens offer a sign-in for. None today: GoHighLevel's marketplace app is being retired (the
- * owner's call, 2026-10-06), so a business connects GoHighLevel with a private integration token, one
- * sub-account per token. The sign-in door itself stays on the worker for any connection already made through
- * it, and for a source that brings a sign-in of its own later.
+ * How a business connects one source: which doors it has, and what the connect dialog asks for at each
+ * (2026-12-03). The dialog, the connect command and the lists below all read this, so a new source is one entry
+ * here (beside its adapter on the worker) rather than an edit to the dialog.
+ *
+ * Hints are plain words; `**text**` is shown bold, for the menu names a person looks for on the other screen.
  */
-export const SIGN_IN_SOURCES: readonly MigrationSourceSystem[] = [];
+export interface MigrationSourceDoors {
+  /** One line under the source's name in the list of systems. */
+  readonly blurb?: string;
+  /**
+   * A sign-in at the source (OAuth), or null when it has none to offer. `agency` is whether one sign-in can reach
+   * several businesses, which is when the dialog asks what it should reach; otherwise it reaches one.
+   */
+  readonly signIn: null | {
+    readonly agency: boolean;
+    /** Said under "Sign in to …" when the source has both doors. */
+    readonly blurb?: string;
+  };
+  /** A token the business makes in the source and pastes here, or null when it has none. */
+  readonly token: null | {
+    /** What the source calls it: "Private integration token", "API token". */
+    readonly label: string;
+    readonly placeholder?: string;
+    /** Where to find or make it, under the box. */
+    readonly hint: string;
+    /** Said under "Paste …" when the source has both doors. */
+    readonly blurb?: string;
+    /**
+     * The second thing the token needs beside it — GoHighLevel's Location ID, a Copper user's email, a Freshsales
+     * domain — or null when the token is the whole story.
+     */
+    readonly account: null | {
+      readonly label: string;
+      readonly hint: string;
+      readonly placeholder?: string;
+      readonly type?: 'text' | 'email' | 'url';
+    };
+    /** Said when connecting for an agency: what one token reaches. */
+    readonly reach?: string;
+  };
+}
+
+export const MIGRATION_SOURCE_DOORS: Readonly<
+  Partial<Record<MigrationSourceSystem, MigrationSourceDoors>>
+> = {
+  /**
+   * The token only: GoHighLevel's marketplace app is being retired (the owner's call, 2026-10-06), so a business
+   * connects with a private integration token, one sub-account per token. The sign-in door itself stays on the
+   * worker for any connection already made through it.
+   */
+  gohighlevel: {
+    signIn: null,
+    token: {
+      label: 'Private integration token',
+      placeholder: 'pit-…',
+      hint: 'In GoHighLevel: **Settings** → **Private Integrations** → create one, tick the **read** access (View Contacts, and whatever else you want brought across), and copy the token. It is shown once.',
+      blurb:
+        'For an account that can’t add an app. You make a read-only token in GoHighLevel and paste it here, with the sub-account’s Location ID. One business at a time.',
+      account: {
+        label: 'Location ID',
+        hint: 'The sub-account this token belongs to: **Settings** → **Business Profile**, or the long code in the address bar after /location/.',
+      },
+      reach:
+        'A token reaches one sub-account. Moving several? Connect each one with its own token, then choose where each one lands — several can share one business.',
+    },
+  },
+};
+
+/** The adapters that actually work today: the ones with a way in. The rest are named so the seam is the same. */
+export const LIVE_SOURCES: readonly MigrationSourceSystem[] = MIGRATION_SOURCES.filter(
+  (s) => !!MIGRATION_SOURCE_DOORS[s],
+);
+
+/** The sources a private token can be pasted for. GoHighLevel calls its own "private integrations". */
+export const PRIVATE_TOKEN_SOURCES: readonly MigrationSourceSystem[] = LIVE_SOURCES.filter(
+  (s) => !!MIGRATION_SOURCE_DOORS[s]?.token,
+);
+
+/** The sources the screens offer a sign-in for. */
+export const SIGN_IN_SOURCES: readonly MigrationSourceSystem[] = LIVE_SOURCES.filter(
+  (s) => !!MIGRATION_SOURCE_DOORS[s]?.signIn,
+);
 
 export const MIGRATION_CONNECTION_STATUSES = [
   'pending',

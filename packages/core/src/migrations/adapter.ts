@@ -192,11 +192,18 @@ export interface CrmSourceAdapter {
   exchangeCode(input: {
     readonly code: string;
     readonly redirectUri: string;
+    /** The PKCE verifier for the challenge `authorizeUrl` was given. A source that does not use PKCE ignores it. */
     readonly codeVerifier?: string;
+    /**
+     * Whatever else the source put on the callback, beside the code and the state: a few short strings (Zoho names
+     * the data center the code must be exchanged at). Checked by the adapter against what it knows, never trusted.
+     */
+    readonly callbackParams?: Readonly<Record<string, string>>;
   }): Promise<SourceConnection>;
   /**
    * The second door, for the sources that have one: a token the business made inside its own account and
-   * pasted, with the id of the account it belongs to. The adapter's job is to prove the pair really works —
+   * pasted, with the id of the account it belongs to (empty when the source's token needs none; an adapter that
+   * needs one refuses an empty one in words). The adapter's job is to prove the pair really works —
    * by reading something with it — and to refuse plainly rather than storing a token nobody has tried.
    *
    * Absent when a source has no such thing, and the screen then offers only the sign-in.
@@ -308,6 +315,31 @@ export interface RepeatBill {
 export type RepeatBillStop =
   | { readonly stopped: true }
   | { readonly stopped: false; readonly reason: 'not_allowed' | 'cannot' };
+
+/**
+ * The old system said to wait. Thrown by an adapter whose source caps how much may be read in a while (Freshsales
+ * allows about 1,000 requests an hour on its cheaper plans), and only when waiting is the whole answer.
+ *
+ * The engine puts the batch back in the queue for `retryAfterMs` and does not count it as a failed try: an
+ * hourly cap outlasts every retry a batch gets (about twenty minutes in all), and a move that stopped because
+ * the old system was busy would have stopped for nothing. An adapter never waits that long itself, because the
+ * loop that runs its batch also sends a business's texts and emails.
+ */
+export class SourceRateLimitError extends Error {
+  readonly retryAfterMs: number;
+  constructor(message: string, retryAfterMs: number) {
+    super(message);
+    this.name = 'SourceRateLimitError';
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
+/** Whether this is the old system saying to wait. By name too, so a second copy of this module still counts. */
+export const isSourceRateLimit = (e: unknown): e is SourceRateLimitError =>
+  e instanceof SourceRateLimitError ||
+  (e instanceof Error &&
+    e.name === 'SourceRateLimitError' &&
+    typeof (e as { retryAfterMs?: unknown }).retryAfterMs === 'number');
 
 /** Adapters register themselves here; the engine only ever asks for one by name. */
 export interface AdapterRegistry {

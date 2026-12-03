@@ -208,6 +208,7 @@ export function TeammateDraftCard({
         className="flex items-center gap-3 px-4 py-3"
         data-testid="teammate-draft"
         data-draft-id={d.id}
+        data-item={d.id}
       >
         <KindTile tone="ai" icon={Sparkles} />
         <span className="flex min-w-0 flex-1 flex-col">
@@ -231,6 +232,7 @@ export function TeammateDraftCard({
       className="border-[color-mix(in_oklab,var(--accent)_45%,var(--border))] px-4 py-4 shadow-[0_0_0_3px_var(--accent-soft)] md:px-[18px]"
       data-testid="teammate-draft"
       data-draft-id={d.id}
+      data-item={d.id}
     >
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
         <KindTile tone="ai" icon={Sparkles} />
