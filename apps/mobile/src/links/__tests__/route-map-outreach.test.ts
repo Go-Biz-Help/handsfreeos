@@ -37,6 +37,22 @@ describe('Social Outreach’s links', () => {
     });
   });
 
+  it('open a push at the part and the thing it’s about (decision 202)', () => {
+    const ITEM = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+    expect(
+      routeFor(`/app/w/${WS}/a/outreach?view=waiting&part=comment&item=${ITEM}`),
+    ).toMatchObject({
+      kind: 'screen',
+      href: `/app/w/${WS}/a/outreach?view=waiting&part=comment&item=${ITEM}`,
+    });
+    expect(
+      routeFor(`/app/w/${WS}/a/outreach?view=today&net=threads&part=list&item=${ITEM}`),
+    ).toMatchObject({
+      kind: 'screen',
+      href: `/app/w/${WS}/a/outreach?view=today&part=list&net=threads&item=${ITEM}`,
+    });
+  });
+
   it('open the code’s own screen from its notification, with the ask it’s for (decision 82)', () => {
     const ASK = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
     expect(routeFor(`/app/w/${WS}/a/outreach/?view=code&ask=${ASK}`)).toMatchObject({

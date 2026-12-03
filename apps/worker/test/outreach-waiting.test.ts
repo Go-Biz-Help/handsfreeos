@@ -164,7 +164,8 @@ describe('pushes about what waits', () => {
       {
         title: '2 messages to OK',
         body: 'Tap to OK, change or skip them.',
-        path: `/app/w/${ws}/a/outreach?view=waiting`,
+        // The part of what it counts (decision 202).
+        path: `/app/w/${ws}/a/outreach?view=waiting&part=message`,
         user_ids: [owner.id],
       },
     ]);
@@ -318,17 +319,26 @@ describe('pushes about what waits', () => {
       why: 'couldn’t find the box to comment in',
     });
     await drain(s, ws);
+    // Each opens Needs you at its part and the thing itself (decision 202).
+    const [send] = await rows<{ id: string }>(
+      admin(),
+      sql`select id from addon_outreach.sends where workspace_id = ${ws} and state = 'waiting'`,
+    );
+    const [need] = await rows<{ id: string }>(
+      admin(),
+      sql`select id from addon_outreach.needs where workspace_id = ${ws} and state = 'open'`,
+    );
     expect(await pushes(ws)).toEqual([
       {
         title: 'Facebook message to OK',
         body: 'To Dana Reyes. Tap to OK, change or skip it.',
-        path: `/app/w/${ws}/a/outreach?view=waiting`,
+        path: `/app/w/${ws}/a/outreach?view=waiting&part=message&item=${send!.id}`,
         user_ids: [owner.id],
       },
       {
         title: 'Facebook step for you',
         body: 'Comment on Eli Brook’s post yourself, or let it go. Tap to open it.',
-        path: `/app/w/${ws}/a/outreach?view=waiting`,
+        path: `/app/w/${ws}/a/outreach?view=waiting&part=need&item=${need!.id}`,
         user_ids: [owner.id],
       },
     ]);
@@ -369,11 +379,16 @@ describe('pushes about what waits', () => {
     });
     expect(queued.state).toBe('waiting');
     await drain(s, ws);
+    const [send] = await rows<{ id: string }>(
+      admin(),
+      sql`select id from addon_outreach.sends where workspace_id = ${ws} and kind = 'comment'`,
+    );
     expect(await pushes(ws)).toEqual([
       {
         title: 'Instagram comment to OK',
         body: 'On Quinn Harper’s post. Tap to OK, change or skip it.',
-        path: `/app/w/${ws}/a/outreach?view=waiting`,
+        // The Comments part, at the comment: not the first part with anything (the owner, 3 Dec 2026).
+        path: `/app/w/${ws}/a/outreach?view=waiting&part=comment&item=${send!.id}`,
         user_ids: [owner.id],
       },
     ]);

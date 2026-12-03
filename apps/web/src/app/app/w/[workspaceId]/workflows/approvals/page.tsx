@@ -17,10 +17,13 @@ const DECIDED = 30;
 
 const FILTERS: readonly ApprovalsFilter[] = ['all', 'workflows', 'ai'];
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * What waits for the viewer's yes: workflow approval steps (owners and admins see every one, named approvers
  * theirs) and the AI teammate's drafts, with the ones decided or expired lately. `?filter=ai` opens on the
- * teammate's drafts (the AI teammate area has its own Approvals tab with only those).
+ * teammate's drafts (the AI teammate area has its own Approvals tab with only those). A notification opens at its
+ * own approval (`?approval=`) or draft (`?draft=`), open and ringed.
  */
 export default async function ApprovalsPage({
   params,
@@ -30,8 +33,12 @@ export default async function ApprovalsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { workspaceId } = await params;
-  const asked = (await searchParams).filter;
+  const sp = await searchParams;
+  const asked = sp.filter;
   const initialFilter = FILTERS.find((f) => f === asked) ?? 'all';
+  const named =
+    typeof sp.approval === 'string' ? sp.approval : typeof sp.draft === 'string' ? sp.draft : '';
+  const opened = UUID.test(named) ? named.toLowerCase() : null;
   const { api, userId } = await apiServer();
   // The teammate's drafts and who it is (the page works without them).
   const draftList = (status: 'pending' | 'decided') =>
@@ -97,6 +104,7 @@ export default async function ApprovalsPage({
         progress={teammate?.progress ?? null}
         timezone={got.workspace.timezone}
         initialFilter={initialFilter}
+        opened={opened}
       />
     </>
   );

@@ -5666,6 +5666,31 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
         available", in place of their profile. The step is skipped with nothing for the person or the AI helper, and
         `outreach.request.closed` (decision 156) keeps Today from picking them to warm up or follow again.
 
+201.  **Every push opens what it's about** (Chris, 3 Dec 2026, with a picture of the push "Threads comment to OK / On
+      realjonathanstroud's post" and the phone's Needs you open on In your hands: "i clicked this notification and it
+      brought me to this page", then "every notification should take you directly to what it’s referencing"). Every
+      push opened bare Needs you (`?view=waiting`) or bare Today, so the page picked its first part with anything in
+      it (decision 193). No migration, extension or data version.
+      - **A push names the part and the thing** (`push-links.ts`: `needsYouHref`, `todayHref`, the only place an
+        outreach push's address is built): a comment to OK opens Needs you's Comments part at that comment
+        (`?view=waiting&part=comment&item=<sendId>`), a message Messages, a step it needs you for Steps, a hand-over
+        Replies, an ask In your hands, a friend request Requests, Autopilot's notice Autopilot. A bundled push opens
+        the part of what it counts first (`bundlePart`: Comments when every message is a comment, decision 196). A
+        reply seen, a request accepted, a strong post, a referral and the morning list open Today's list on that
+        network, at the person, the post or the referral when there is one
+        (`?view=today&net=threads&part=list&item=<id>`); a warning,
+        the goal and a call open Today on its network. `send.queued` carries `sendId` so the "to OK" push names it.
+      - **The page marks it**: the web brings the card whose `data-item` holds the id into view and rings it for 4
+        seconds (`useRingItem`, `apps/web/src/lib/ring-item.ts`); a row on Today's list stands for its person, post
+        and chat, so it holds all three. The phone scrolls to it and edges it in the accent colour for 2.5 seconds
+        (`useSettingFlash('item')`, `FlashItem`), waiting up to 10 seconds for a list that comes from HandsFreeOS.
+        One done already, or past the list's end, leaves the page as it is. The phone keeps `item` (the manifest's
+        `phone[0].query`); a phone build from before still opens the right part, as it kept `part` already.
+      - **The rest of HandsFreeOS too**: a task's push and its email open the task (`/tasks?task=`), an approval's
+        and a draft's open Approvals at it (`?approval=`, `?filter=ai&draft=`), and a new review's opens Reviews at it
+        (`?review=`). The extension's own Chrome pop-ups still open Needs you bare: changing them is extension code,
+        which asks first.
+
 ## Rules worth knowing before changing anything
 
 - **Nothing is saved until the person presses a button in HandsFreeOS** (an ask, below), except the four steps the

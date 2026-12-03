@@ -666,6 +666,8 @@ export const sendQueue = defineAddonCommand(outreachAddon, {
           waits: !goes,
           // Whose it is: their phone hears it waits as their pushes say (the worker's waiting.ts).
           userId: me,
+          // Which: the push opens Needs you at it (decision 202).
+          sendId: made.id,
           // A reply the person counted on going: their phone hears why it came to them at once (the worker's alerts).
           ...(handOver ? { handOver: true, why: needsYou } : {}),
         },

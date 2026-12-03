@@ -154,6 +154,16 @@ describe('the route map', () => {
       later: null,
       params: { filter: 'ai' },
     });
+    // A push about one approval, or one of the teammate's drafts, opens Approvals at it (decision 202 in
+    // docs/outreach.md: "every notification should take you directly to what it’s referencing").
+    expect(routeFor(`/app/w/${WS}/workflows/approvals?approval=${ID}`)).toMatchObject({
+      href: `/app/w/${WS}/approvals?approval=${ID}`,
+      params: { approval: ID },
+    });
+    expect(routeFor(`/app/w/${WS}/workflows/approvals?filter=ai&draft=${ID}`)).toMatchObject({
+      href: `/app/w/${WS}/approvals?filter=ai&draft=${ID}`,
+      params: { filter: 'ai', draft: ID },
+    });
     // Add-ons at one add-on (the web's "See it"): the phone's list opens that add-on's own screen, from the old
     // Settings address too.
     expect(routeFor(`/app/w/${WS}/add-ons?addon=fxprop`)).toMatchObject({

@@ -29,6 +29,7 @@ import {
   NEED_SHOWN_DAYS,
   type NeedStep,
 } from '@hfos/core/addons/outreach/waiting-words';
+import { todayHref } from '@hfos/core/addons/outreach/push-links';
 import { localDateOf } from '@hfos/core/server';
 import { asWorker, rows, sql, type Tx } from '@hfos/db/client';
 import type { JobResult } from '../../jobs';
@@ -38,7 +39,6 @@ import type { AddonEventContext, AddonJobContext, AddonScopeContext } from '../t
 import { businessOf } from './alerts';
 
 export const LIVE_PRUNE_JOB = 'outreach.live_prune';
-const LIVE_HREF = '/a/outreach?view=live';
 const DAY = 86_400_000;
 
 /** A network's part of a push's key: none for Facebook, whose keys were made before networks were named. */
@@ -69,7 +69,8 @@ export async function warningSeen(ctx: AddonEventContext): Promise<void> {
       userIds: [userId],
       permission: 'outreach.use',
       ...warningPushWords(platform),
-      href: LIVE_HREF,
+      // Today on the network that warned, where its Heads up says what happened (decision 202).
+      href: todayHref({ net: platform }),
       collapseKey: `warning-${userId}${netKey(platform, '-')}`,
     }),
   );

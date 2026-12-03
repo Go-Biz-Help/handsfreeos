@@ -625,12 +625,18 @@ test('a name opens the person menu, their page first; Mark as client ends outrea
   );
   const rowanId = people.find((p) => p.name === rowan.name)?.profileId;
   expect(rowanId).toBeTruthy();
-  await api(token, 'commands', 'outreach.send.queue', {
+  const { sendId } = await api<{ sendId: string }>(token, 'commands', 'outreach.send.queue', {
     workspaceId,
     profileId: rowanId,
     kind: 'opener',
     text: 'Hi Rowan! How is the spring rush treating you?',
   });
+
+  // Its push opens Needs you at its part and the message itself (decision 202): the push's address goes on to the
+  // part's page, and the card is brought into view and ringed.
+  await page.goto(`/app/w/${workspaceId}/a/outreach?view=waiting&part=message&item=${sendId}`);
+  await expect(page).toHaveURL(new RegExp(`/a/outreach/needs-you/message\\?item=${sendId}$`));
+  await expect(page.locator(`[data-item~="${sendId}"]`)).toHaveClass(/ring-accent/);
 
   // Needs you: the name is a button that opens the person menu, and the card keeps its own Open. The messages are a
   // part of their own (decision 193), on the row with their count.

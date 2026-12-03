@@ -62,7 +62,7 @@ import {
 } from '@hfos/core/addons/outreach/page-parts';
 import { router, type Href } from 'expo-router';
 import * as React from 'react';
-import { View } from 'react-native';
+import { View, type ScrollView } from 'react-native';
 
 import { staffCan, useKeptStaff } from '@/admin/staff';
 import { change, ChangeError } from '@/changes';
@@ -72,11 +72,13 @@ import { Screen } from '@/components/shell/screen';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { FlashItem } from '@/components/ui/flash-item';
 import { Input } from '@/components/ui/input';
 import { Sheet } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { api, errorMessage, unwrap } from '@/lib/api';
+import { SettingFlashContext, useSettingFlash } from '@/settings/use-setting-flash';
 
 import {
   answerAutopilot,
@@ -232,11 +234,15 @@ function failed(e: unknown) {
 /**
  * Needs you's screen (`?view=waiting`, `&part=` one of its parts): everything waiting on the person, a part at a time
  * (decision 193), a change in a person menu reloading it. Pressing a part switches it in place, so nothing loads again.
+ * A push opens it at its part and the thing itself (`&item=`, decision 202), which is scrolled to and edged for a
+ * moment; a push tapped with the screen open already moves it to its part.
  */
 export function NeedsYouScreen({ part = null }: { part?: NeedsPart | null } = {}) {
   const ctx = useOutreachContext();
   const waiting = useWaitingProps();
   const [asked, setAsked] = React.useState<NeedsPart | null>(part);
+  React.useEffect(() => setAsked(part), [part]);
+  const flash = useSettingFlash('item');
   return (
     <PersonMenuScope
       workspaceId={ctx.workspaceId}
@@ -244,7 +250,9 @@ export function NeedsYouScreen({ part = null }: { part?: NeedsPart | null } = {}
       writesContacts={ctx.writesContacts}
       onChanged={waiting.onRetry}
     >
-      <WaitingBody {...waiting} parts={{ asked, onPick: setAsked }} />
+      <SettingFlashContext.Provider value={flash.value}>
+        <WaitingBody {...waiting} parts={{ asked, onPick: setAsked }} scrollRef={flash.scrollRef} />
+      </SettingFlashContext.Provider>
     </PersonMenuScope>
   );
 }
@@ -438,6 +446,7 @@ export function WaitingBody({
   onAutopilot,
   onHands,
   parts,
+  scrollRef,
 }: {
   phone: PhoneWaiting;
   server: WaitingFromServer | null;
@@ -470,6 +479,8 @@ export function WaitingBody({
    * Left out, every part shows, one after another.
    */
   parts?: { readonly asked: NeedsPart | null; readonly onPick: (part: NeedsPart) => void };
+  /** The screen's scrolling, for a push opening it at one thing (decision 202). */
+  scrollRef?: React.Ref<ScrollView>;
 }) {
   const [changing, setChanging] = React.useState<PhoneSend | null>(null);
   // The messages and the comments are a part each (decision 196), each with its own Approve all.
@@ -508,16 +519,17 @@ export function WaitingBody({
   const shownParts = parts ? needsPartsShown(open, counts) : [];
   const emptied = open !== null && !(counts[open] ?? 0);
   const sendRow = (send: PhoneSend) => (
-    <SendCard
-      key={send.sendId}
-      send={send}
-      recent={server?.recent.get(send.sendId) ?? []}
-      post={server?.posts?.get(send.sendId) ?? null}
-      now={now}
-      onOk={() => onOk(send)}
-      onChange={() => setChanging(send)}
-      onSkip={() => onSkip(send)}
-    />
+    <FlashItem key={send.sendId} ids={send.sendId}>
+      <SendCard
+        send={send}
+        recent={server?.recent.get(send.sendId) ?? []}
+        post={server?.posts?.get(send.sendId) ?? null}
+        now={now}
+        onOk={() => onOk(send)}
+        onChange={() => setChanging(send)}
+        onSkip={() => onSkip(send)}
+      />
+    </FlashItem>
   );
   return (
     <Screen
@@ -525,6 +537,7 @@ export function WaitingBody({
       subtitle={server ? waitingWords(count) : W.waitingMore(count)}
       leading="back"
       testID="outreach-waiting"
+      scrollRef={scrollRef}
       header={
         parts && shownParts.length ? (
           <PartsRow<NeedsPart>
@@ -560,13 +573,14 @@ export function WaitingBody({
           testID="waiting-ask"
         >
           {server.asks.map((ask) => (
-            <AskLine
-              key={ask.askId}
-              asks={{ timezone: timeZone, computer: null, now: new Date(now).toISOString() }}
-              ask={ask}
-              actions={askActions}
-              named
-            />
+            <FlashItem key={ask.askId} ids={ask.askId}>
+              <AskLine
+                asks={{ timezone: timeZone, computer: null, now: new Date(now).toISOString() }}
+                ask={ask}
+                actions={askActions}
+                named
+              />
+            </FlashItem>
           ))}
         </Group>
       ) : null}
@@ -578,7 +592,9 @@ export function WaitingBody({
             <Text className="text-text-3">· {server.hands.length.toLocaleString('en-US')}</Text>
           </Text>
           {server.hands.map((ask) => (
-            <HandsAskCard key={ask.profileId} ask={ask} online={online} onHands={onHands} />
+            <FlashItem key={ask.profileId} ids={ask.profileId}>
+              <HandsAskCard ask={ask} online={online} onHands={onHands} />
+            </FlashItem>
           ))}
         </View>
       ) : null}
@@ -677,17 +693,18 @@ export function WaitingBody({
               }
             >
               {server.needs.map((need) => (
-                <NeedCard
-                  key={need.needId}
-                  need={need}
-                  when={seenWords(need.seenAt, timeZone, now)}
-                  onClear={(how) => onClear(need, how)}
-                  onRetry={
-                    onRetrySends && needRetryable(need)
-                      ? () => onRetrySends([need.needId])
-                      : undefined
-                  }
-                />
+                <FlashItem key={need.needId} ids={need.needId}>
+                  <NeedCard
+                    need={need}
+                    when={seenWords(need.seenAt, timeZone, now)}
+                    onClear={(how) => onClear(need, how)}
+                    onRetry={
+                      onRetrySends && needRetryable(need)
+                        ? () => onRetrySends([need.needId])
+                        : undefined
+                    }
+                  />
+                </FlashItem>
               ))}
             </Group>
           ) : null}
@@ -700,13 +717,14 @@ export function WaitingBody({
               testID="waiting-request"
             >
               {server.requests.map((request) => (
-                <RequestCard
-                  key={request.profileId}
-                  request={request}
-                  when={seenWords(request.since, timeZone, now)}
-                  onLeave={() => onLeave(request)}
-                  onAnswer={onAnswer ? (said) => onAnswer(request, said) : undefined}
-                />
+                <FlashItem key={request.profileId} ids={request.profileId}>
+                  <RequestCard
+                    request={request}
+                    when={seenWords(request.since, timeZone, now)}
+                    onLeave={() => onLeave(request)}
+                    onAnswer={onAnswer ? (said) => onAnswer(request, said) : undefined}
+                  />
+                </FlashItem>
               ))}
             </Group>
           ) : null}

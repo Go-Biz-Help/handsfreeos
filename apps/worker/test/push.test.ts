@@ -1630,7 +1630,8 @@ describe('approvals waiting', () => {
     expect(msg.body).toMatch(/^Ava wrote: “/);
     expect(msg.body).toContain(draft!.preview.message.body.replace(/\s+/g, ' ').slice(0, 40));
     expect(dataOf(msg)).toMatchObject({
-      path: `/app/w/${t.workspaceId}/workflows/approvals?filter=ai`,
+      // The draft itself, among the teammate's.
+      path: `/app/w/${t.workspaceId}/workflows/approvals?filter=ai&draft=${draft!.id}`,
       refs: {
         draftId: draft!.id,
         conversationId: m.conversationId,
@@ -1721,7 +1722,8 @@ describe('approvals waiting', () => {
       categoryId: 'approval',
     });
     expect(dataOf(pushes[0]!.message)).toMatchObject({
-      path: `/app/w/${t.workspaceId}/workflows/approvals`,
+      // The approval itself.
+      path: `/app/w/${t.workspaceId}/workflows/approvals?approval=${approval!.id}`,
       refs: { approvalId: approval!.id, personId: c.id },
     });
   });

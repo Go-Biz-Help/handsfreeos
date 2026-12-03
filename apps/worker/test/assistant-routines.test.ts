@@ -108,7 +108,8 @@ describe('a task’s reminder', () => {
     const data = dataOf(ping!);
     expect(data.refs).toMatchObject({ taskId });
     expect(Object.keys(data.commandIds).sort()).toEqual(['task_done', 'task_later']);
-    expect(data.path).toBe(`/app/w/${w.workspaceId}/tasks`);
+    // The task itself (`?task=`), not the list.
+    expect(data.path).toBe(`/app/w/${w.workspaceId}/tasks?task=${taskId}`);
   });
 
   it('says nothing for one ticked off first, or one due on a day with no time', async () => {

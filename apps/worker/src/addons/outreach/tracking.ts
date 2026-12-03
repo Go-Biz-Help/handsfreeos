@@ -48,7 +48,8 @@ import { refusedForGood } from './waiting';
 export const DAY_REPORT_JOB = 'outreach.day_report';
 export const REVIEW_JOB = 'outreach.review';
 const RESULTS_HREF = '/a/outreach?view=results';
-const TODAY_HREF = '/a/outreach?view=today';
+/** Set up, where each network's Get ready has the messages to look over again (decision 202). */
+const SETUP_HREF = '/a/outreach?view=setup';
 const HOUR = 3_600_000;
 /** A review that runs this late (the worker was down) still goes; later, it waits for the next Monday. */
 const REVIEW_LATE_MS = 12 * HOUR;
@@ -311,7 +312,7 @@ export async function offerPublished(ctx: AddonEventContext): Promise<void> {
       permission: 'outreach.use',
       title: 'Your main offer changed',
       body: `Look over your messages again under Get ready: they now use version ${version}.`,
-      href: TODAY_HREF,
+      href: SETUP_HREF,
       collapseKey: 'main-offer',
     });
   });
