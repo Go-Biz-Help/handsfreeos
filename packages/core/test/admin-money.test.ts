@@ -768,6 +768,7 @@ describe('Admin → Money, through the kernel', () => {
           'livekit',
           'google_cloud',
           'opinly',
+          'coverr',
           first.service,
         ]),
       );

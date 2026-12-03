@@ -261,7 +261,8 @@ export async function alertOnReview(
           ? `${body.slice(0, 159)}…`
           : body
         : 'No words, just the stars.',
-      path: `/app/w/${scope.workspaceId}/reviews`,
+      // The review itself, brought into view and marked (`?review=`).
+      path: `/app/w/${scope.workspaceId}/reviews?review=${review.id}`,
       refs: {},
     });
   }

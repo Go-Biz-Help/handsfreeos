@@ -27,7 +27,8 @@ import { pushAddonNotice } from '../alerts';
 import { scheduleAddonJob } from '../queue';
 import type { AddonEventContext, AddonJobContext, AddonScopeContext } from '../types';
 import { businessOf } from './alerts';
-import { refusedForGood, WAITING_HREF } from './waiting';
+import { refusedForGood } from './waiting';
+import { needsYouHref } from '@hfos/core/addons/outreach/push-links';
 
 export const AUTOPILOT_LIST_JOB = 'outreach.autopilot_list';
 export const AUTOPILOT_REMINDER_JOB = 'outreach.autopilot_reminder';
@@ -97,7 +98,8 @@ async function push(
       userIds: [userId],
       permission: 'outreach.use',
       ...words,
-      href: WAITING_HREF,
+      // Needs you's People to OK (decision 202).
+      href: needsYouHref('autopilot'),
       collapseKey: `autopilot-${userId}`,
     }),
   );

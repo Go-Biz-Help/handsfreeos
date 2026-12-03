@@ -34,6 +34,39 @@ export interface Handoff {
   readonly code: string | null;
   readonly error: string | null;
   readonly errorDescription: string | null;
+  /**
+   * Anything else the provider put on the callback, for the one door that needs it: a migration source that says
+   * where the code must be exchanged (Zoho names its data center, 2026-12-03). Short strings only, bounded by
+   * `callbackExtras`; the adapter checks them against what it knows rather than trusting them.
+   */
+  readonly extra?: Readonly<Record<string, string>>;
+}
+
+/** At most this many extra callback values, each this long, this long in all: a data center's name, not a payload. */
+const EXTRA_KEYS = 8;
+const EXTRA_VALUE_MAX = 500;
+const EXTRA_TOTAL_MAX = 1500;
+const EXTRA_KEY = /^[A-Za-z0-9_.-]{1,40}$/;
+
+/**
+ * The callback's query beyond the state, the code and the refusal: plain strings under plain names, a few of them,
+ * short. Anything else is dropped rather than refused, so an odd parameter never costs anybody their sign-in.
+ */
+export function callbackExtras(
+  query: Readonly<Record<string, unknown>>,
+  known: readonly string[] = ['state', 'code', 'error', 'error_description'],
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  let total = 0;
+  for (const [key, value] of Object.entries(query)) {
+    if (Object.keys(out).length >= EXTRA_KEYS) break;
+    if (known.includes(key) || !EXTRA_KEY.test(key) || typeof value !== 'string') continue;
+    if (!value || value.length > EXTRA_VALUE_MAX || total + value.length > EXTRA_TOTAL_MAX)
+      continue;
+    out[key] = value;
+    total += value.length;
+  }
+  return out;
 }
 
 /** As long as the state it answered: the same ten minutes. */
@@ -78,6 +111,7 @@ export function openHandoff(
     code: typeof h.code === 'string' ? h.code : null,
     error: typeof h.error === 'string' ? h.error : null,
     errorDescription: typeof h.errorDescription === 'string' ? h.errorDescription : null,
+    ...(h.extra && typeof h.extra === 'object' ? { extra: callbackExtras(h.extra, []) } : {}),
   };
 }
 

@@ -151,6 +151,7 @@ export const PLATFORM_SERVICES = [
   'livekit',
   'google_cloud',
   'opinly',
+  'coverr',
 ] as const;
 export type PlatformService = (typeof PLATFORM_SERVICES)[number];
 
@@ -167,6 +168,7 @@ export const PLATFORM_SERVICE_NAMES: Readonly<Record<PlatformService, string>> =
   livekit: 'LiveKit',
   google_cloud: 'Google Cloud',
   opinly: 'Opinly',
+  coverr: 'Coverr',
 };
 
 /** What each is paid for, in a few words. */
@@ -183,6 +185,7 @@ export const PLATFORM_SERVICE_FOR: Readonly<Record<PlatformService, string>> = {
   livekit: 'The video calls plan; each call is counted under the providers',
   google_cloud: 'Maps: addresses, drive times and places to meet',
   opinly: 'The website’s blog and search ranking',
+  coverr: 'Free videos and music in Design Studio',
 };
 
 /** Where to see the bill, for the page's link. */
@@ -199,6 +202,7 @@ export const PLATFORM_SERVICE_PAGES: Readonly<Record<PlatformService, string>> =
   livekit: 'https://cloud.livekit.io/',
   google_cloud: 'https://console.cloud.google.com/billing',
   opinly: 'https://opinly.ai',
+  coverr: 'https://coverr.co',
 };
 
 /** The services the worker reads from their own billing (where its key can see it), and Stripe for its fees. */

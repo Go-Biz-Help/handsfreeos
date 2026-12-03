@@ -58174,7 +58174,14 @@
                       "jobber",
                       "housecall_pro",
                       "servicetitan",
-                      "follow_up_boss"
+                      "follow_up_boss",
+                      "pipedrive",
+                      "zoho",
+                      "keap",
+                      "activecampaign",
+                      "close",
+                      "freshsales",
+                      "copper"
                     ]
                   },
                   "installKind": {
@@ -70911,7 +70918,7 @@
     "/v1/commands/platform.bill.set": {
       "post": {
         "operationId": "command_platform_bill_set",
-        "summary": "Admin → Money → Platform bills → Set the bill: what HandsFreeOS pays a service to run (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit’s plan, Google Cloud for maps, Opinly, or any other, named), a month, a year or one time, counted in the costs from startsOn. The bill before it ends the day before; one that started on or after startsOn is replaced. Leave service out and give name for a new one. It changes nothing at the service.",
+        "summary": "Admin → Money → Platform bills → Set the bill: what HandsFreeOS pays a service to run (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit’s plan, Google Cloud for maps, Opinly, Coverr, or any other, named), a month, a year or one time, counted in the costs from startsOn. The bill before it ends the day before; one that started on or after startsOn is replaced. Leave service out and give name for a new one. It changes nothing at the service.",
         "tags": [
           "commands"
         ],
@@ -157062,7 +157069,14 @@
                               "jobber",
                               "housecall_pro",
                               "servicetitan",
-                              "follow_up_boss"
+                              "follow_up_boss",
+                              "pipedrive",
+                              "zoho",
+                              "keap",
+                              "activecampaign",
+                              "close",
+                              "freshsales",
+                              "copper"
                             ]
                           },
                           "sourceLabel": {
@@ -157172,7 +157186,14 @@
                               "jobber",
                               "housecall_pro",
                               "servicetitan",
-                              "follow_up_boss"
+                              "follow_up_boss",
+                              "pipedrive",
+                              "zoho",
+                              "keap",
+                              "activecampaign",
+                              "close",
+                              "freshsales",
+                              "copper"
                             ]
                           },
                           "sourceLabel": {
@@ -157328,7 +157349,14 @@
                             "jobber",
                             "housecall_pro",
                             "servicetitan",
-                            "follow_up_boss"
+                            "follow_up_boss",
+                            "pipedrive",
+                            "zoho",
+                            "keap",
+                            "activecampaign",
+                            "close",
+                            "freshsales",
+                            "copper"
                           ]
                         },
                         "sourceLabel": {
@@ -164751,7 +164779,7 @@
     "/v1/queries/platform.bills": {
       "post": {
         "operationId": "query_platform_bills",
-        "summary": "Admin → Money → Platform bills: what HandsFreeOS pays to run. Each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit, Google Cloud, Opinly, and any other typed in) with its bill as typed (amount, a month, a year or one time, since when, by whom), whether it’s read from its own billing (Vercel) and how that went, what it came to over the last 30 days, and a month now. Also how far Stripe’s fees have been read from Stripe, and the month’s total.",
+        "summary": "Admin → Money → Platform bills: what HandsFreeOS pays to run. Each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit, Google Cloud, Opinly, Coverr, and any other typed in) with its bill as typed (amount, a month, a year or one time, since when, by whom), whether it’s read from its own billing (Vercel) and how that went, what it came to over the last 30 days, and a month now. Also how far Stripe’s fees have been read from Stripe, and the month’s total.",
         "tags": [
           "queries"
         ],
@@ -225655,7 +225683,14 @@
                                   "jobber",
                                   "housecall_pro",
                                   "servicetitan",
-                                  "follow_up_boss"
+                                  "follow_up_boss",
+                                  "pipedrive",
+                                  "zoho",
+                                  "keap",
+                                  "activecampaign",
+                                  "close",
+                                  "freshsales",
+                                  "copper"
                                 ]
                               },
                               {
@@ -226127,7 +226162,14 @@
                                 "jobber",
                                 "housecall_pro",
                                 "servicetitan",
-                                "follow_up_boss"
+                                "follow_up_boss",
+                                "pipedrive",
+                                "zoho",
+                                "keap",
+                                "activecampaign",
+                                "close",
+                                "freshsales",
+                                "copper"
                               ]
                             },
                             {
@@ -227432,7 +227474,14 @@
                                   "jobber",
                                   "housecall_pro",
                                   "servicetitan",
-                                  "follow_up_boss"
+                                  "follow_up_boss",
+                                  "pipedrive",
+                                  "zoho",
+                                  "keap",
+                                  "activecampaign",
+                                  "close",
+                                  "freshsales",
+                                  "copper"
                                 ]
                               },
                               {

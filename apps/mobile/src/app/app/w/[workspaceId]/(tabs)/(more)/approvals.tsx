@@ -27,6 +27,7 @@ import { useBusiness } from '@/components/shell/business-context';
 import { Screen } from '@/components/shell/screen';
 import { Avatar } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
+import { FlashItem } from '@/components/ui/flash-item';
 import { FilterChip } from '@/components/ui/filter-chip';
 import { Icon } from '@/components/ui/icon';
 import { Segmented } from '@/components/ui/segmented';
@@ -36,6 +37,7 @@ import type { ApprovalListItem, DraftListItem } from '@/home/api-types';
 import { openWebPath } from '@/home/open';
 import { useDecidedLately, useWaitingWorkflowApprovals } from '@/home/use-approvals';
 import { useNow, useTeammateName, useWorkspaceRow } from '@/home/use-home';
+import { SettingFlashContext } from '@/settings/use-setting-flash';
 
 type View_ = 'waiting' | 'decided';
 type Filter = 'all' | 'workflows' | 'ai';
@@ -50,6 +52,11 @@ type Decided =
 
 const FILTERS: readonly Filter[] = ['all', 'workflows', 'ai'];
 
+/** A waiting row's id: the approval's, or the draft's. */
+const waitingId = (w: Waiting) => (w.kind === 'workflow' ? w.a.id : w.d.draft.id);
+/** How long the row a notification opened at stays edged. */
+const LIT_MS = 2500;
+
 /** Words for the phone only: the Decided view needs signal, since decided approvals don't reach phones. */
 const DECIDED_NEEDS_SIGNAL = 'What was decided lately shows when this phone has signal.';
 
@@ -60,7 +67,7 @@ const DECIDED_NEEDS_SIGNAL = 'What was decided lately shows when this phone has 
  */
 export default function Approvals() {
   const { business } = useBusiness();
-  const params = useLocalSearchParams<{ filter?: string }>();
+  const params = useLocalSearchParams<{ filter?: string; approval?: string; draft?: string }>();
   const now = useNow();
   const [view, setView] = React.useState<View_>('waiting');
   const [filter, setFilter] = React.useState<Filter>(
@@ -106,6 +113,29 @@ export default function Approvals() {
     })),
   ].sort((x, y) => y.t - x.t);
   const training = decided.progress?.status === 'training' ? progressShort(decided.progress) : null;
+
+  // A notification opens at its own approval (`?approval=`) or draft (`?draft=`, docs/outreach.md decision 202): the
+  // list scrolls to it once it's in, and it's edged for a moment.
+  const askedId = params.approval || params.draft || null;
+  const listRef = React.useRef<FlatList<Waiting>>(null);
+  const reached = React.useRef<string | null>(null);
+  const [lit, setLit] = React.useState<{ key: string; at: number } | null>(null);
+  const askedAt = askedId ? shown.findIndex((w) => waitingId(w) === askedId) : -1;
+  React.useEffect(() => {
+    if (askedId) setView('waiting');
+  }, [askedId]);
+  React.useEffect(() => {
+    if (!askedId || askedAt < 0 || reached.current === askedId) return;
+    reached.current = askedId;
+    listRef.current?.scrollToIndex({ index: askedAt, viewPosition: 0.15, animated: true });
+    setLit({ key: askedId, at: Date.now() });
+  }, [askedId, askedAt]);
+  React.useEffect(() => {
+    if (!lit) return;
+    const timer = setTimeout(() => setLit(null), LIT_MS);
+    return () => clearTimeout(timer);
+  }, [lit]);
+  const flash = React.useMemo(() => ({ flashing: lit, reveal: () => undefined }), [lit]);
 
   return (
     <Screen title="Approvals" leading="back" testID="approvals" scroll={false}>
@@ -154,8 +184,25 @@ export default function Approvals() {
       </View>
       {view === 'waiting' ? (
         <FlatList
+          ref={listRef}
           data={shown}
-          keyExtractor={(w) => (w.kind === 'workflow' ? w.a.id : w.d.draft.id)}
+          keyExtractor={waitingId}
+          // Not measured yet: as near as the rows so far say, then once more.
+          onScrollToIndexFailed={(info) => {
+            listRef.current?.scrollToOffset({
+              offset: info.averageItemLength * info.index,
+              animated: true,
+            });
+            setTimeout(
+              () =>
+                listRef.current?.scrollToIndex({
+                  index: info.index,
+                  viewPosition: 0.15,
+                  animated: true,
+                }),
+              100,
+            );
+          }}
           contentContainerClassName="gap-2.5 p-3 pb-8"
           testID="approvals-list"
           ListHeaderComponent={
@@ -176,13 +223,17 @@ export default function Approvals() {
               ) : null}
             </View>
           }
-          renderItem={({ item: w }) =>
-            w.kind === 'workflow' ? (
-              <WorkflowApprovalCard a={w.a} workspaceId={business.id} now={now} />
-            ) : (
-              <WaitingDraftCard w={w.d} timeZone={timeZone} now={now} progress={training} />
-            )
-          }
+          renderItem={({ item: w }) => (
+            <SettingFlashContext.Provider value={flash}>
+              <FlashItem ids={waitingId(w)}>
+                {w.kind === 'workflow' ? (
+                  <WorkflowApprovalCard a={w.a} workspaceId={business.id} now={now} />
+                ) : (
+                  <WaitingDraftCard w={w.d} timeZone={timeZone} now={now} progress={training} />
+                )}
+              </FlashItem>
+            </SettingFlashContext.Provider>
+          )}
           ListEmptyComponent={
             <Card className="items-center gap-1.5 px-6 py-8" testID="approvals-empty">
               <Text className="text-base font-semibold">{APPROVALS_WORDS.emptyTitle}</Text>

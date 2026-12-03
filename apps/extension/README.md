@@ -18,7 +18,8 @@ groups and their members, finding groups and posts, reading your chats for the A
 fits, cancelling old friend requests and unfriending the people you tick, and looking someone up before the AI drafts
 to them. It stops for the day on any
 Facebook warning, and tells HandsFreeOS what it's doing, so the app shows it live. Its icon shows how many things
-wait for you, and Chrome's pop-ups tell you of new ones, as your phone does; a click opens Needs you in HandsFreeOS.
+wait for you, and Chrome's pop-ups tell you of new ones, as your phone does; a click opens Needs you in HandsFreeOS at
+the thing it told of.
 It never sends a message you haven't OK'd, and never clicks, scrolls or changes a page but for what you asked or let
 it do.
 
@@ -3278,7 +3279,11 @@ count (`src/hfos/waiting.ts`), and the panel says it in a line (`src/panel/needs
   one. A reply handed over pops up at once either way, and isn't told again in the bundled one; friend requests never
   pop up. Only the computer that works shows them (src/hfos/live.ts); the first look after signing in tells of what's
   there, replies too, in one pop-up at most. A click, or **Open in HandsFreeOS**, opens Needs you in HandsFreeOS in a
-  new tab, never the side panel. A step an ask hands you pops up the same way, and its Carry on is there.
+  new tab, never the side panel, at the part the thing waits in and the thing itself, brought into view and ringed
+  (0.163.0, docs/outreach.md decision 202): a comment at Comments, a message at Messages, a step at Steps, a reply
+  handed over at Replies. Each pop-up's id says where (`hfos-waiting-comment-<sendId>`, `popUpTarget`); a bundled one
+  opens at the part of what waits first, from the last look. A step an ask hands you pops up the same way
+  (`hfos-waiting-ask-<askId>`), and opens at its Carry on.
 - **Steps it hands to you:** when the runner can't find a button or the box, Facebook shows a different page, or
   Facebook doesn't take a step, it hands the step to you (`outreach.need.note`, from the same waiting list as the
   steps it notes, so it keeps its moment offline), and still tries again another day. A message that didn't go is

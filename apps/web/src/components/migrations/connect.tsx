@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import {
   LIVE_SOURCES,
+  MIGRATION_SOURCE_DOORS,
   PRIVATE_TOKEN_SOURCES,
   SIGN_IN_SOURCES,
   SOURCE_LABELS,
@@ -87,6 +88,13 @@ export function ConnectSourceButton({
   );
 }
 
+/** A hint from core's doors: plain words, with `**menu names**` shown bold. */
+function Words({ text }: { text: string }) {
+  return (
+    <>{text.split('**').map((part, i) => (i % 2 === 1 ? <strong key={i}>{part}</strong> : part))}</>
+  );
+}
+
 function ConnectDialog({
   organizationId,
   workspaceId,
@@ -99,7 +107,7 @@ function ConnectDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const router = useRouter();
-  const [source, setSource] = useState<MigrationSourceSystem>('gohighlevel');
+  const [source, setSource] = useState<MigrationSourceSystem>(LIVE_SOURCES[0] ?? 'gohighlevel');
   const [how, setHow] = useState<MigrationAuthKind>('oauth');
   const [reach, setReach] = useState<'agency' | 'location'>(workspaceId ? 'location' : 'agency');
   const [token, setToken] = useState('');
@@ -107,11 +115,16 @@ function ConnectDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const label = SOURCE_LABELS[source];
-  const canPaste = PRIVATE_TOKEN_SOURCES.includes(source);
+  // What this source asks for, from core (2026-12-03): one entry per source, so a new one needs no edit here.
+  const doors = MIGRATION_SOURCE_DOORS[source];
+  const tokenDoor = doors?.token ?? null;
+  const account = tokenDoor?.account ?? null;
+  const canPaste = PRIVATE_TOKEN_SOURCES.includes(source) && !!tokenDoor;
   const canSignIn = SIGN_IN_SOURCES.includes(source);
-  // GoHighLevel takes the token only, now its app is being retired. The choice comes back for a source that
-  // offers both doors.
+  // The choice of door appears only for a source that offers both.
   const pasting = canPaste && (!canSignIn || how === 'private_token');
+  // Only a sign-in that can reach several businesses asks what it should reach.
+  const asksReach = !pasting && !workspaceId && !!doors?.signIn?.agency;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -124,7 +137,7 @@ function ConnectDialog({
             organizationId,
             workspaceId,
             source,
-            installKind: reach,
+            installKind: asksReach ? reach : 'location',
             authKind: pasting ? 'private_token' : 'oauth',
           },
         }),
@@ -139,7 +152,7 @@ function ConnectDialog({
       const { displayName } = await pasteToken({
         state: out.state,
         token,
-        accountId,
+        accountId: account ? accountId : '',
       });
       setToken('');
       toast.success(
@@ -173,9 +186,15 @@ function ConnectDialog({
                 <RadioCard
                   key={s}
                   selected={source === s}
-                  onSelect={() => setSource(s)}
+                  onSelect={() => {
+                    setSource(s);
+                    setError(null);
+                  }}
                   title={SOURCE_LABELS[s]}
-                  description="Customers, conversations, calendars, money and the rest, counted before anything moves."
+                  description={
+                    MIGRATION_SOURCE_DOORS[s]?.blurb ??
+                    'Customers, conversations, calendars, money and the rest, counted before anything moves.'
+                  }
                   testId={`migration-source-${s}`}
                 />
               ))}
@@ -189,30 +208,31 @@ function ConnectDialog({
                   onSelect={() => setHow('oauth')}
                   testId="migration-how-oauth"
                   title={`Sign in to ${label}`}
-                  description="The usual way. You approve what we may see, and nobody handles a password or a key."
+                  description={
+                    doors?.signIn?.blurb ??
+                    'The usual way. You approve what we may see, and nobody handles a password or a key.'
+                  }
                 />
                 <RadioCard
                   selected={how === 'private_token'}
                   onSelect={() => setHow('private_token')}
                   testId="migration-how-token"
-                  title="Paste a private token"
-                  description={`For an account that can't add an app. You make a read-only token in ${label} and paste it here, with the sub-account's Location ID. One business at a time.`}
+                  title={`Paste a ${tokenDoor?.label.toLowerCase() ?? 'token'}`}
+                  description={
+                    tokenDoor?.blurb ??
+                    `For an account that can't add an app. You make a read-only token in ${label} and paste it here.`
+                  }
                 />
               </div>
             </Field>
           ) : null}
-          {pasting ? (
+          {pasting && tokenDoor ? (
             <>
               <Field
-                label="Private integration token"
+                label={tokenDoor.label}
                 htmlFor="migration-token"
-                hint={
-                  <>
-                    In {label}: <strong>Settings</strong> → <strong>Private Integrations</strong> →
-                    create one, tick the <strong>read</strong> access (View Contacts, and whatever
-                    else you want brought across), and copy the token. It is shown once.
-                  </>
-                }
+                hint={<Words text={tokenDoor.hint} />}
+                error={account ? null : error}
               >
                 <Input
                   id="migration-token"
@@ -221,45 +241,38 @@ function ConnectDialog({
                   maxLength={4000}
                   autoComplete="off"
                   spellCheck={false}
-                  placeholder="pit-…"
+                  placeholder={tokenDoor.placeholder}
                   onChange={(e) => setToken(e.target.value)}
                   data-testid="migration-token"
                 />
               </Field>
-              <Field
-                label="Location ID"
-                htmlFor="migration-location"
-                hint={
-                  <>
-                    The sub-account this token belongs to: <strong>Settings</strong> →{' '}
-                    <strong>Business Profile</strong>, or the long code in the address bar after{' '}
-                    <code>/location/</code>.
-                  </>
-                }
-                error={error}
-              >
-                <Input
-                  id="migration-location"
-                  value={accountId}
-                  maxLength={200}
-                  autoComplete="off"
-                  spellCheck={false}
-                  onChange={(e) => setAccountId(e.target.value)}
-                  data-testid="migration-location"
-                />
-              </Field>
+              {account ? (
+                <Field
+                  label={account.label}
+                  htmlFor="migration-location"
+                  hint={<Words text={account.hint} />}
+                  error={error}
+                >
+                  <Input
+                    id="migration-location"
+                    type={account.type ?? 'text'}
+                    value={accountId}
+                    maxLength={200}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={account.placeholder}
+                    onChange={(e) => setAccountId(e.target.value)}
+                    data-testid="migration-location"
+                  />
+                </Field>
+              ) : null}
               <Hint>
-                We only ever read with it, and it never leaves HandsFreeOS. Delete the private
-                integration in {label} whenever you like — after the move is the usual time.
+                We only ever read with it, and it never leaves HandsFreeOS. Delete it in {label}{' '}
+                whenever you like — after the move is the usual time.
               </Hint>
-              {workspaceId ? null : (
-                <Hint>
-                  A token reaches one sub-account. Moving several? Connect each one with its own
-                  token, then choose where each one lands — several can share one business.
-                </Hint>
-              )}
+              {workspaceId || !tokenDoor.reach ? null : <Hint>{tokenDoor.reach}</Hint>}
             </>
-          ) : workspaceId ? null : (
+          ) : asksReach ? (
             <Field label="What it reaches" htmlFor="migration-reach" error={error}>
               <div className="flex flex-col gap-2" id="migration-reach">
                 <RadioCard
@@ -278,8 +291,8 @@ function ConnectDialog({
                 />
               </div>
             </Field>
-          )}
-          {workspaceId && !pasting ? <FieldError>{error}</FieldError> : null}
+          ) : null}
+          {!pasting && !asksReach ? <FieldError>{error}</FieldError> : null}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
@@ -287,7 +300,7 @@ function ConnectDialog({
             <Button
               type="submit"
               loading={busy}
-              disabled={pasting && (!token.trim() || !accountId.trim())}
+              disabled={pasting && (!token.trim() || (!!account && !accountId.trim()))}
               data-testid="migration-connect-go"
             >
               {pasting ? 'Connect' : `Sign in to ${label}`}
