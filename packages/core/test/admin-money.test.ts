@@ -619,7 +619,18 @@ describe('Admin → Money, through the kernel', () => {
       'twilio',
       'deepgram',
       'fal',
+      'zoom',
     ]);
+    // Zoom's Developer Pack credits are typed in like OpenAI's.
+    await run(
+      providerBalanceSet,
+      { provider: 'zoom', balanceCents: 4_000, note: 'money test' },
+      staffAdmin,
+    );
+    const zoom = (await ask(platformProviderBalances, { zone: ZONE }, staffAdmin)).providers.find(
+      (p) => p.provider === 'zoom',
+    )!;
+    expect(zoom).toMatchObject({ readsHourly: false, latest: { cents: 4_000, source: 'typed' } });
     const openai = providers.find((p) => p.provider === 'openai')!;
     expect(openai).toMatchObject({
       readsHourly: false,
@@ -733,15 +744,42 @@ describe('Admin → Money, through the kernel', () => {
       expect(none.rule).toBe('bill_not_running');
       expect(none.message).toContain(name);
 
+      // LiveKit's plan is one of the named ones.
+      await run(
+        platformBillSet,
+        {
+          service: 'livekit',
+          amountCents: 5000,
+          every: 'month',
+          startsOn: '2031-03-01',
+          note: 'money test',
+        },
+        staffAdmin,
+      );
+
       // Listed on Platform bills, with the services the page always names.
       const list = await ask(platformBills, { zone: ZONE }, staffAdmin);
       expect(list.services.map((s) => s.service)).toEqual(
-        expect.arrayContaining(['vercel', 'supabase', 'fly', 'expo', first.service]),
+        expect.arrayContaining([
+          'vercel',
+          'supabase',
+          'fly',
+          'expo',
+          'livekit',
+          'google_cloud',
+          'opinly',
+          first.service,
+        ]),
       );
       const mine = list.services.find((s) => s.service === first.service)!;
       expect(mine).toMatchObject({ name, custom: true, reads: false, read: null });
       // 2031 is still ahead, so it's one that starts later.
       expect(mine.bill).toMatchObject({ amountCents: 9300, every: 'month', state: 'starts' });
+      expect(list.services.find((s) => s.service === 'livekit')).toMatchObject({
+        name: 'LiveKit',
+        custom: false,
+        bill: { amountCents: 5000, every: 'month' },
+      });
       expect(list.services.find((s) => s.service === 'vercel')).toMatchObject({
         name: 'Vercel',
         reads: true,

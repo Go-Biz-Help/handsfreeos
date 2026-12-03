@@ -1,7 +1,7 @@
 /**
  * Admin → Money: what staff type in about HandsFreeOS's own costs.
  *
- * - **What's left with a provider** (20261027039800). Anthropic and OpenAI don't let anyone ask for the balance, so
+ * - **What's left with a provider** (20261027039800). Anthropic, OpenAI and Zoom don't let anyone ask for the balance, so
  *   staff type in what their billing page says after a top-up, and Admin → Money counts down from it by what we
  *   measure. Twilio, Deepgram and fal.ai are read by the worker every hour; typing one in still works, and counts until
  *   the next reading. Kept as it was typed, never changed: the newest is the one that counts.
@@ -32,7 +32,7 @@ import {
 export const providerBalanceSet = defineCommand({
   name: 'platform.provider_balance.set',
   description:
-    'Admin → Money → Set the balance: type in what HandsFreeOS has left with a provider it pays ahead (Anthropic, OpenAI, Twilio, Deepgram or fal.ai), as their billing page says now. The page counts down from it by what we measure, until a newer one is typed or read. It changes nothing at the provider.',
+    'Admin → Money → Set the balance: type in what HandsFreeOS has left with a provider it pays ahead (Anthropic, OpenAI, Twilio, Deepgram, fal.ai, or Zoom’s Developer Pack credits), as their billing page says now. The page counts down from it by what we measure, until a newer one is typed or read. It changes nothing at the provider.',
   risk: 1,
   input: ProviderBalanceSetInput,
   output: ProviderBalanceSetOutput,
@@ -79,7 +79,7 @@ async function typedName(tx: Parameters<typeof rows>[0], service: string): Promi
 export const platformBillSet = defineCommand({
   name: 'platform.bill.set',
   description:
-    'Admin → Money → Platform bills → Set the bill: what HandsFreeOS pays a service to run (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, or any other, named), a month, a year or one time, counted in the costs from startsOn. The bill before it ends the day before; one that started on or after startsOn is replaced. Leave service out and give name for a new one. It changes nothing at the service.',
+    'Admin → Money → Platform bills → Set the bill: what HandsFreeOS pays a service to run (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit’s plan, Google Cloud for maps, Opinly, or any other, named), a month, a year or one time, counted in the costs from startsOn. The bill before it ends the day before; one that started on or after startsOn is replaced. Leave service out and give name for a new one. It changes nothing at the service.',
   risk: 1,
   input: PlatformBillSetInput,
   output: PlatformBillSetOutput,

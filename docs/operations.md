@@ -11995,6 +11995,7 @@ each `security definer` and checking `platform.money.manage` itself). Core sorts
 | fal.ai    | Read every hour: `account/billing?expand=credits` with the Remove background key (`design.fal`)    |
 | Anthropic | Typed in: no API for it. Press **Set the balance** after a top-up; the page counts down from there |
 | OpenAI    | Typed in, the same way                                                                             |
+| Zoom      | Typed in: the Developer Pack credits Sales Coach's meeting transcripts draw on (migration 040400)  |
 
 - The worker's job is `provider_balances.read` (`apps/worker/src/money/provider-balances.ts`), hourly. A provider
   that can't be read is warned about in the log (`a provider’s balance could not be read`) and asked again next
@@ -12012,7 +12013,9 @@ each `security definer` and checking `platform.money.manage` itself). Core sorts
 ### Platform bills and Stripe's fees
 
 Migration 20261027040300. What HandsFreeOS pays to run: Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple
-Developer, Google Play, Cloudflare, and any other staff add by name (Google Workspace, a domain).
+Developer, Google Play, Cloudflare, LiveKit, Google Cloud and Opinly (those three since 20261027040400), and any other
+staff add by name (Google Workspace, a domain). LiveKit's bill is its plan only: each call is already counted as use,
+under the providers, as Rime's voices are (Rime is pay as you go, so it has no bill of its own).
 
 - **Typed bills** (`platform.platform_bills`, through `platform.bill.set` and `platform.bill.stop`): an amount a month,
   a year or one time, from a day. A monthly bill is spread over the days of each month, a yearly one over the days of
