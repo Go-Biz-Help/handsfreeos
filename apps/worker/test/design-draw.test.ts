@@ -5,8 +5,9 @@
  * print shop cuts; and a picture that isn't the business's own is never read. So are an icon, a QR code a phone can
  * read, a cropped picture, one cut to a circle, words with an effect, curved and wavy words, a graphic in its colors,
  * a frame (empty, and with a picture that's never stretched), a photo grid, a chart with its bars and its words, a
- * table with its rows and its words, and a free photo from the photo library's own address and nowhere else. No database, and no network: fonts come from the
- * files the worker ships.
+ * table with its rows and its words, and a free photo from the photo library's own address and nowhere else. And a
+ * page shown on a product: on every one of them, where core says it goes, in the color asked for. No database, and no
+ * network: fonts come from the files the worker ships.
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -36,6 +37,14 @@ import {
   newPhotoGrid,
 } from '@hfos/core/addons/design/frames';
 import { DESIGN_GRAPHICS } from '@hfos/core/addons/design/graphics';
+import {
+  MOCKUP_KEYS,
+  MOCKUP_TALL,
+  MOCKUP_WIDE,
+  mockupPictureSide,
+  mockupPlace,
+  type MockupAsk,
+} from '@hfos/core/addons/design/mockups';
 import { designPdf, type PdfWriter } from '@hfos/core/addons/design/pdf';
 import { STOCK_PHOTO_WIDEST, stockPhotoSrc } from '@hfos/core/addons/design/photos';
 import { DRAWN_SHAPE_KEYS } from '@hfos/core/addons/design/shapes';
@@ -58,6 +67,7 @@ import {
   withPage,
 } from '@hfos/core/addons/design/things';
 import {
+  drawOnProduct,
   drawPages,
   drawPdf,
   libraryPhoto,
@@ -1569,6 +1579,67 @@ describe('a design as a PDF', () => {
     expect(page.getSize()).toEqual({ width: 252 + 54, height: 144 + 54 });
     expect(page.getTrimBox()).toEqual({ x: 27, y: 27, width: 252, height: 144 });
     expect(page.getBleedBox()).toEqual({ x: 18, y: 18, width: 270, height: 162 });
+  });
+});
+
+describe('a page on a product', () => {
+  const ORANGE = [226, 87, 43] as const;
+  const RED = [179, 38, 30] as const;
+  /** The post on a product, half the scene's size: 800 by 600. */
+  const on = (mockup: MockupAsk) =>
+    drawOnProduct(
+      {
+        doc: post(),
+        page: pageSizeOf(POST),
+        pageNo: 0,
+        pageScale: mockupPictureSide(mockup, 1080, 1080, 0.5) / 1080,
+        mockup,
+        scale: 0.5,
+      },
+      deps(),
+    );
+  const all = { left: 0, top: 0, width: MOCKUP_WIDE / 2, height: MOCKUP_TALL / 2 };
+
+  it('is drawn on every product, where the design is said to go', async () => {
+    for (const product of MOCKUP_KEYS) {
+      const bytes = await on({ product });
+      expect(await sharp(bytes).metadata()).toMatchObject({
+        format: 'png',
+        width: 800,
+        height: 600,
+      });
+      // The post's own orange is on it: a little paler on cloth, a little darker in a fold.
+      expect(await count(bytes, all, ORANGE, 45)).toBeGreaterThan(3000);
+      // The mug's place is measured round it: its print is where the mug is, which the count above saw.
+      if (product === 'mug') continue;
+      const { design } = mockupPlace({ product }, 1080, 1080);
+      const box = {
+        left: Math.ceil(design.x / 2) + 8,
+        top: Math.ceil(design.y / 2) + 8,
+        width: Math.floor(design.width / 2) - 16,
+        height: Math.floor(design.height / 2) - 16,
+      };
+      // Most of the box is the page's orange (the rest is its blue square and its heading)…
+      expect(await count(bytes, box, ORANGE, 45)).toBeGreaterThan(box.width * box.height * 0.5);
+    }
+  }, 60_000);
+
+  it('is drawn smaller at a smaller size', async () => {
+    const big = await count(await on({ product: 'truck-door', size: 100 }), all, ORANGE, 45);
+    const small = await count(await on({ product: 'truck-door', size: 50 }), all, ORANGE, 45);
+    expect(small).toBeGreaterThan(big * 0.15);
+    expect(small).toBeLessThan(big * 0.35);
+  });
+
+  it('draws the product in the color asked for, and leaves the room as it was', async () => {
+    const white = await on({ product: 'shirt' });
+    const red = await on({ product: 'shirt', color: '#b3261e' });
+    expect(await count(white, all, RED, 40)).toBeLessThan(200);
+    expect(await count(red, all, RED, 40)).toBeGreaterThan(20_000);
+    // The wall behind it is the same wall.
+    expect(await pixel(red, 6, 6)).toEqual(await pixel(white, 6, 6));
+    // And the design is still on it.
+    expect(await count(red, all, ORANGE, 45)).toBeGreaterThan(3000);
   });
 });
 

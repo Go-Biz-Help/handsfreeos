@@ -172,6 +172,7 @@ import {
   Play,
   Plus,
   Redo2,
+  Shirt,
   Undo2,
   UserPlus,
   Users,
@@ -210,6 +211,7 @@ import { clipFileSrc, noteClipFiles } from './clip-files';
 import { playClock } from './clock';
 import { CropDialog } from './crop-dialog';
 import { DownloadDialog } from './download-dialog';
+import { MockupDialog } from './mockup-dialog';
 import { fontsReady } from './fonts';
 import { ManyDialog } from './many-dialog';
 import { MotionPanel, type ClipPanel, type MotionActions, type SoundPanel } from './motion-panel';
@@ -435,6 +437,8 @@ export default function DesignEditor({
   const [versions, setVersions] = useState(false);
   const [attaching, setAttaching] = useState(false);
   const [many, setMany] = useState(false);
+  /** See it on a product. */
+  const [onProduct, setOnProduct] = useState(false);
   /** Change size, and what it opens on: every page, or only the one that's showing. */
   const [resizing, setResizing] = useState<false | 'all' | 'one'>(false);
   /** The design playing over the page: what of it, and one more each time so a new play starts afresh. */
@@ -1636,6 +1640,7 @@ export default function DesignEditor({
         emailing ||
         versions ||
         attaching ||
+        onProduct ||
         resizing ||
         croppingId ||
         playing
@@ -1757,6 +1762,7 @@ export default function DesignEditor({
     emailing,
     groupPicked,
     liveIds,
+    onProduct,
     page,
     pickAll,
     playing,
@@ -2263,6 +2269,16 @@ export default function DesignEditor({
                 <Maximize2 className="h-4 w-4" aria-hidden />
                 {DESIGN_WORDS.resize.action}
               </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
+                  setEditingId(null);
+                  setOnProduct(true);
+                }}
+                data-testid="design-mockup"
+              >
+                <Shirt className="h-4 w-4" aria-hidden />
+                {DESIGN_WORDS.mockup.open}
+              </DropdownMenuItem>
               {design.template ? null : (
                 <DropdownMenuItem
                   onSelect={() => {
@@ -2545,6 +2561,19 @@ export default function DesignEditor({
         canKeep={kit.canChangeKit}
         video={design.motion === true}
         soundSrc={soundSrc}
+      />
+      <MockupDialog
+        open={onProduct}
+        onOpenChange={setOnProduct}
+        workspaceId={workspaceId}
+        name={name.trim() || savedName.current}
+        size={size}
+        page={page}
+        doc={doc}
+        showing={pageNo}
+        canKeep={kit.canChangeKit}
+        brandColor={kit.color}
+        moreColors={kit.moreColors}
       />
       <MakeEmailDialog
         open={emailing}

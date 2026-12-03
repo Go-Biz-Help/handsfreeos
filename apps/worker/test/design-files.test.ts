@@ -431,4 +431,31 @@ describe('a design kept in Your pictures', () => {
     expect(Math.abs(data[0]! - 0xe2)).toBeLessThan(6);
     expect(Math.abs(data[1]! - 0x57)).toBeLessThan(6);
   }, 60_000);
+
+  it('keeps the page shown on a product: the scene, with the page on it, said for what it is', async () => {
+    const { designId } = await run('design.design.create', { sizeKey: 'card', name: 'Our card' });
+    await run('design.design.save', { designId, revision: 1, doc: card() });
+    const asked = await run('design.design.keep_picture', {
+      designId,
+      onProduct: 'yard-sign',
+      productColor: '#1f3a6e',
+    });
+    expect(asked).toMatchObject({
+      pictureName: 'Our card on a yard sign.png',
+      onProduct: 'Yard sign',
+    });
+    await drain();
+    const kept = await picture(asked.pictureId);
+    // It says what it shows, for people who can't see it: the page's biggest words, and what they're on.
+    expect(kept).toMatchObject({
+      name: 'Our card on a yard sign.png',
+      words: 'Bayou Plumbing on a yard sign',
+      status: 'ready',
+      created_by: owner.id,
+    });
+    // The whole scene, as big as the library keeps: wider than tall, whatever shape the page is.
+    expect([kept!.width, kept!.height]).toEqual([2000, 1500]);
+    const made = await sharp(await s.store.download('pictures', kept!.path)).metadata();
+    expect([made.format, made.width, made.height]).toEqual(['webp', 2000, 1500]);
+  }, 60_000);
 });

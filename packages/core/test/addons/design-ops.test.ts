@@ -1280,6 +1280,71 @@ describe('keeping a design in Your pictures', () => {
       'went through',
     );
   });
+
+  it('asks for the page shown on a product, in a color it reads and a size it tidies', async () => {
+    const { designId } = await as(owner, 'design.design.create', { sizeKey: 'flyer' });
+    await as(owner, 'design.design.rename', { designId, name: 'Fall flyer' });
+    const asked = await as(owner, 'design.design.keep_picture', {
+      designId,
+      onProduct: 'mug',
+      productColor: 'Black',
+      designSize: 60,
+    });
+    // Named for what it shows, and told what the product is called.
+    expect(asked).toMatchObject({
+      pictureName: 'Fall flyer on a mug.png',
+      onProduct: 'Mug',
+      page: 1,
+    });
+    const said = async (pictureId: string) =>
+      (
+        await rows<{ payload: Any }>(
+          admin(),
+          sql`select payload from app.events
+              where workspace_id = ${ws} and event_type = 'design.picture.asked'
+                and payload ->> 'pictureId' = ${pictureId}`,
+        )
+      )[0]!.payload;
+    // The worker hears the product, its color as hex and the size: all it needs to draw it.
+    expect(await said(asked.pictureId)).toMatchObject({
+      pictureName: 'Fall flyer on a mug.png',
+      mockup: { product: 'mug', color: '#000000', size: 60 },
+    });
+    // With no color and no size said, the product's own.
+    const plain = await as(owner, 'design.design.keep_picture', { designId, onProduct: 'tote' });
+    expect(plain.pictureName).toBe('Fall flyer on a tote bag.png');
+    expect((await said(plain.pictureId)).mockup).toEqual({
+      product: 'tote',
+      color: '#efe6d2',
+      size: 85,
+    });
+    // The page as it is says nothing of a product.
+    const flat = await as(owner, 'design.design.keep_picture', { designId });
+    expect(flat.onProduct).toBeUndefined();
+    expect((await said(flat.pictureId)).mockup).toBeUndefined();
+
+    // Something that isn't a color is turned down, saying how to say one.
+    await expect(
+      as(owner, 'design.design.keep_picture', {
+        designId,
+        onProduct: 'shirt',
+        productColor: 'navy blue',
+      }),
+    ).rejects.toMatchObject({
+      rule: 'design_mockup_color',
+      message: expect.stringContaining('hex'),
+    });
+    // A color or a size with no product is asked which product.
+    await expect(
+      as(owner, 'design.design.keep_picture', { designId, productColor: '#1f3a6e' }),
+    ).rejects.toMatchObject({
+      rule: 'design_mockup_no_product',
+      message: expect.stringContaining('onProduct'),
+    });
+    await expect(
+      as(owner, 'design.design.keep_picture', { designId, designSize: 50 }),
+    ).rejects.toMatchObject({ rule: 'design_mockup_no_product' });
+  });
 });
 
 describe('made and changed in words', () => {

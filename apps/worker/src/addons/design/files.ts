@@ -25,6 +25,14 @@ import { blanksIn, filledDoc } from '@hfos/core/addons/design/blanks';
 import { withBrand } from '@hfos/core/addons/design/brand';
 import { CLIP_STILL_TYPE } from '@hfos/core/addons/design/clips';
 import { DESIGN_FILE_KINDS, DesignDoc, picturesIn } from '@hfos/core/addons/design/doc';
+import {
+  MOCKUP_KEYS,
+  MOCKUP_SIZE_LEAST,
+  MOCKUP_SIZE_MOST,
+  MOCKUP_WIDE,
+  mockupOf,
+  mockupPictureSide,
+} from '@hfos/core/addons/design/mockups';
 import { brandKitOf, readKit } from '@hfos/core/addons/design/ops/common';
 import { readFills, type FillRecordType } from '@hfos/core/addons/design/ops/fill';
 import {
@@ -49,7 +57,7 @@ import type { JobResult } from '../../jobs';
 import { makePicture } from '../../look/pictures';
 import { scheduleAddonJob } from '../queue';
 import type { AddonEventContext, AddonJobContext, AddonScopeContext } from '../types';
-import { drawPages, drawPdf, type FontSource } from './draw';
+import { drawOnProduct, drawPages, drawPdf, type FontSource } from './draw';
 
 export const DRAW_JOB = 'design.draw';
 
@@ -70,6 +78,14 @@ const PictureAsked = z.object({
   pictureId: z.uuid(),
   pictureName: z.string().min(1).max(200),
   by: z.uuid().nullable().default(null),
+  /** The page shown on a product ("On a product"), not as it is: which one, its color, and how big the design is. */
+  mockup: z
+    .object({
+      product: z.enum(MOCKUP_KEYS),
+      color: z.string().regex(/^#[0-9a-f]{6}$/i),
+      size: z.int().min(MOCKUP_SIZE_LEAST).max(MOCKUP_SIZE_MOST),
+    })
+    .optional(),
 });
 const PictureJob = PictureAsked.extend({ to: z.literal('pictures') });
 
@@ -251,7 +267,13 @@ function pageWords(doc: DesignDoc, pageNo: number): string {
   return (biggest?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 
-/** One page of a design, drawn and kept in Your pictures. */
+/** What a picture of a page on a product says: the page's biggest words, and what it's on ("Fall sale on a mug"). */
+function mockupWords(product: string | undefined, words: string): string {
+  const on = product ? mockupOf(product)?.on : undefined;
+  return on ? `${words} ${on}`.trim().slice(0, 200) : words;
+}
+
+/** One page of a design, drawn and kept in Your pictures: as it is, or shown on a product. */
 async function drawPicture(
   ctx: AddonJobContext,
   asked: z.infer<typeof PictureJob>,
@@ -263,12 +285,31 @@ async function drawPicture(
   const pageNo = Math.min(asked.page, to.doc.pages.length) - 1;
   // The library keeps a copy at most this many pixels on its longer side, so nothing bigger is drawn.
   const on = to.pageOn(pageNo);
-  const scale = Math.min(to.scaleOn(pageNo), PICTURE_MAX_SIDE / Math.max(on.width, on.height));
-  const [drawn] = await drawPages(
-    { doc: to.doc, page: to.page, scale, type: 'image/png', pages: [pageNo] },
-    to.deps,
-  );
-  const made = await makePicture(drawn!.bytes);
+  const long = Math.max(on.width, on.height);
+  let bytes: Buffer;
+  if (asked.mockup) {
+    // The scene as big as the library keeps, and the page as sharp as it shows on it.
+    const scale = PICTURE_MAX_SIDE / MOCKUP_WIDE;
+    bytes = await drawOnProduct(
+      {
+        doc: to.doc,
+        page: to.page,
+        pageNo,
+        pageScale: mockupPictureSide(asked.mockup, on.width, on.height, scale) / long,
+        mockup: asked.mockup,
+        scale,
+      },
+      to.deps,
+    );
+  } else {
+    const scale = Math.min(to.scaleOn(pageNo), PICTURE_MAX_SIDE / long);
+    const [drawn] = await drawPages(
+      { doc: to.doc, page: to.page, scale, type: 'image/png', pages: [pageNo] },
+      to.deps,
+    );
+    bytes = drawn!.bytes;
+  }
+  const made = await makePicture(bytes);
   const path = `${ws}/${asked.pictureId}.webp`;
   assertInWorkspace(path, ws);
   await ctx.store.upload(PICTURE_BUCKET, path, made.webp, 'image/webp', { upsert: true });
@@ -280,7 +321,7 @@ async function drawPicture(
         workspaceId: ws,
         pictureId: asked.pictureId,
         name: asked.pictureName,
-        words: pageWords(to.doc, pageNo),
+        words: mockupWords(asked.mockup?.product, pageWords(to.doc, pageNo)),
         made: { path, width: made.width, height: made.height, bytes: made.webp.length },
         by: asked.by,
       },

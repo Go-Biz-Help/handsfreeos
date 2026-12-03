@@ -692,6 +692,22 @@ missing from what the Assistant makes and changes today).
   video is silent like every clip; nothing on the phone yet. No migration. It was built without a key, so its
   real answers are checked once the key is in.
 
+## Part 21 as built
+
+- **⋯ → See it on a product** opens a window with seven products: a T-shirt, a mug, a yard sign, a truck door, a
+  tote bag, a framed poster and business cards. Each tile shows the page on it, and the one picked is drawn big.
+- **Every product is drawn by our own code,** in any color: nothing is a photo and nothing is brought in. A
+  sign, a poster and a card take the page's own shape; on the others the page sits whole where it's printed, and
+  on the mug it wraps round.
+- **The product's color and how big the design is** are picked under the picture, the brand kit's colors
+  first. Each product keeps its own while the window is open.
+- **Download picture** gives a PNG, 3,200 by 2,400 pixels. **Save to Your pictures** keeps one in the
+  business's library, to use in an email, a form or a booking page.
+- **The Assistant** keeps one in Your pictures on a Confirm card: `design_keep_as_picture` with `onProduct`,
+  `productColor` and `designSize`. The worker draws it from the same code.
+- **Where it differs from the ask.** Seven products where four were named. It's a picture of a design, not a
+  thing on a page. Nothing on the phone yet, and no placing by hand. No migration.
+
 ## Staying clear of Canva
 
 The add-on takes the idea of an easy design tool, which nobody owns, and nothing of Canva's own. This is care, not

@@ -75,6 +75,8 @@ business.
 | A clip's file: adding one, its still, and playing it            | the web's `editor/clip.ts`, `editor/clip-files.ts` (core's files, on the design)     |
 | Free videos and music: the library's rules, searches, one kept  | `stock.ts` (pure)                                                                    |
 | Free videos and Find free music in the editor                   | the web's `editor/stock.tsx`                                                         |
+| On a product: the products, where a design goes, drawing one    | `mockups.ts` (pure; whoever draws hands the canvas in)                               |
+| See it on a product in the editor                               | the web's `editor/mockup-dialog.tsx`                                                 |
 | Where the Assistant finds each page                             | `ai-places.ts`                                                                       |
 | The phone: how a page is drawn for it, and its words as a list  | `phone.ts` (pure; the phone's screens and the worker share it)                       |
 | The worker's half: the kit's catch-up, drawing, and AI words    | `apps/worker/src/addons/design/` (`draw.ts`, `files.ts`, `words.ts`)                 |
@@ -1490,7 +1492,7 @@ The editor's Save to Your pictures draws in the browser and uploads, as the pers
 the worker draws it.
 
 - **`design.design.keep_picture`** (the Assistant's `design_keep_as_picture`, on a Confirm card) takes a design
-  and a page, counted from 1. It checks the person could add a picture themselves (`design_keep_forbidden`), that
+  and a page, counted from 1, and with `onProduct` keeps the page shown on a product ("On a product"). It checks the person could add a picture themselves (`design_keep_forbidden`), that
   the design has that page (`design_page_gone`) and that the library has room (`picture_library_full`), then says
   what was asked for (`design.picture.asked`) with the picture's id already made.
 - **The worker draws it** in the same `design.draw` job that draws files: the page as it is then, in the brand kit
@@ -1501,6 +1503,42 @@ the worker draws it.
   one picture. It says what it shows, for people who can't see it: the page's biggest words.
 - **It's there in about a minute.** `read_picture_list` shows it once it's ready. The picture doesn't follow the
   design: a later change leaves it as it was.
+
+## On a product
+
+A page of a design shown on a thing it could be printed on, to show a customer before anything is printed. It's a
+picture to look at: nothing in the design changes, and nothing is ordered.
+
+- **Seven products:** a T-shirt, a mug, a yard sign, a truck door, a tote bag, a framed poster and business cards
+  (`MOCKUPS` in `mockups.ts`). Each has a key (`shirt`, `mug`, `yard-sign`, `truck-door`, `tote`, `poster`,
+  `cards`), a name, a color of its own until one is picked, and how big a design starts on it.
+- **Every product is drawn by our own code,** with a canvas's pen: its shape, its shading, and the room it stands
+  in. No photo of a real product is used and nothing is brought in, so there's nothing to license and nothing to
+  download.
+- **One drawing, two canvases.** `drawMockup(pen, ask, scale, picture)` draws the room and the product in its
+  color, then the page on it, then the product's folds and shine over the page. The editor hands it the browser's
+  canvas and the worker hands it its own, so a picture the Assistant keeps matches the one a person downloads.
+- **Where the page goes** is `mockupPlace`. A yard sign, a framed poster and business cards take the page's own
+  shape, within what such a thing is made as (a sign from square to twice as wide as tall, say), and the page
+  covers them. On a shirt, a mug, a truck door and a tote bag the page sits whole in the part that's printed, and
+  on the mug it's wrapped round the curve in upright strips. A page of another shape is never stretched.
+- **The size** is 30 to 100, a percent of the room the page has on the product. A shirt's print hangs from the
+  chest: smaller is shorter, never lower.
+- **In the editor:** ⋯ → See it on a product. A tile for each product shows the page on it; the one picked is drawn
+  big. Under it, the product's color (the brand kit's colors first), How big the design is, and Page on a design
+  with more than one. Each product remembers its own color and size while the window is open.
+- **The page is drawn once,** the way a file of it is (`drawCanvas` in `editor/stage.ts`), and every product is
+  drawn from that picture. Picking another product, a color or a size draws only the product again.
+- **Download picture** hands the person a PNG of the scene, 3,200 by 2,400 pixels. **Save to Your pictures** keeps
+  one 2,000 by 1,500 in the business's library, for people who can add to it. Both are named for what they show:
+  "Spring flyer on a mug.png".
+- **The Assistant** asks for one with `design_keep_as_picture`: `onProduct` (a key), `productColor` (hex, or
+  white, black or brand) and `designSize`. The command reads the color, tidies the ask (`tidyMockup`) and says it
+  in `design.picture.asked` as `mockup`; the worker's `design.draw` job draws the page, then the product
+  (`drawOnProduct`), and keeps it with `picture.store`. A color it can't read is refused
+  (`design_mockup_color`), and so is a color or a size with no product (`design_mockup_no_product`).
+- **It says what it shows,** for people who can't see it: the page's biggest words and what they're on ("Bayou
+  Plumbing on a yard sign").
 
 ## Files the worker draws
 
@@ -1838,7 +1876,7 @@ link to Templates opens the web.
   word effect, curved and wavy words and every graphic among them), renaming, copying, saving as a
   template, bringing an earlier version back, putting a design on a customer as a PDF or a PNG, putting one on
   each of up to 100 customers, companies, leads or records with their own details filled in
-  (`design_put_on_each`), keeping one in Your pictures, changing a design's size or making a copy in another size, removing one,
+  (`design_put_on_each`), keeping one in Your pictures (as it is, or shown on a product), changing a design's size or making a copy in another size, removing one,
   bringing a free video or song into a design as its own copy (`design_bring_in_free_media`), and the two
   that spend money: making a picture with AI and removing a picture's background, each on a card that says the
   cost.
@@ -1856,6 +1894,8 @@ link to Templates opens the web.
   ended ("nothing on this design can stay as words", say). See "Not yet".
 - **It can't download to the person's computer.** Putting the PDF or PNG on a customer's page is its way to hand
   a file over.
+- **It can't see a product's picture.** It asks for one by the product's key and says it shows roughly how the
+  design would look; See it on a product in the editor shows it.
 - **It can't add a sound or a clip from the person's computer.** The file is picked there. A free song or
   video it brings in, then adds with `add_sound` or `add_clip` ("Free videos and music"). It reads a design's
   sound, changes how it's played and takes it off, in steps on the same card.
@@ -2120,6 +2160,19 @@ link to Templates opens the web.
   follows the answer.
 - **A free video is a clip, and a free song is the sound.** Don't give either a kind of its own, a table or a
   bucket. One mark (`stock`) says where it came from; everything else is "Video clips" and "Sound".
+- **A product is drawn by `mockups.ts` alone, for the browser and the worker both.** Don't draw one a second
+  way, and don't lay a page on one anywhere but `drawMockup`: the Assistant's picture and the person's must
+  match.
+- **Every product is our own drawing.** No photo of a real product, no mockup file from a library or another
+  design tool, and nothing traced from one. A new product is drawn the same way, and goes at the end of the
+  list.
+- **A product's key, and `mockup`'s parts in `design.picture.asked` (`product`, `color`, `size`), are never
+  renamed or reused.** The Assistant says the keys (`onProduct`, `productColor`, `designSize`), and a job
+  queued before a deploy still carries them.
+- **`mockups.ts` never reads a drawing.** It's handed the page as a picture. So a product works for anything
+  that can be drawn, and `doc.ts` can change without it.
+- **A product's picture is something to show, never a proof.** Its words say so. Don't call it a preview of
+  what a printer will make, and don't offer to order one.
 - **A step never takes a file's word for itself.** `add_clip` with `clip` and `add_sound` with `sound` are
   checked against `designFilesThere`. Don't let a file's id from a step reach a drawing unchecked.
 - **Bringing one in is a person's yes, each time.** It keeps files and tells the library, so the Assistant's
@@ -2530,8 +2583,30 @@ link to Templates opens the web.
   they are, whether a song's first copy is whole, whether a browser may show its stills, what it says past its
   limit) is checked with the key before it's turned on.
 
+## Where part 21 differs from the plan
+
+- **It's the plan's step 21** ("a design shown on a shirt, a mug, a yard sign or a truck door, on base pictures
+  we draw"), the third of the four the owner picked on 3 Dec 2026. It's the add-on's `0.21.0`.
+- **Seven products, not four.** A tote bag, a framed poster and business cards came with the four named: each is
+  the same drawing code with another shape.
+- **Drawn by code each time, not kept as base pictures.** So a product comes in any color, at any size, from the
+  browser and the worker alike, with no files to ship.
+- **A window, not a new kind of thing on a page.** A product isn't put on a design: it's a picture made of one,
+  to download or keep.
+- **The Assistant's way is one it had.** `design_keep_as_picture` took three more inputs; there's no new tool, no
+  new command and no new job.
+- **No migration.**
+
 ## Not yet
 
+- A product's picture on the phone, more products (a hat, a hoodie, a banner, a van's side, a window sign), the
+  back of a shirt, a person wearing or holding one, and a choice of rooms.
+- A design placed by hand on a product: moved, turned, or put on a sleeve or a pocket. It's in the middle of the
+  part that's printed, at the size picked.
+- Several products in one picture, a product's picture of every page at once, and a product's picture put on a
+  customer's page as a file.
+- A product's picture the Assistant can see, and one it puts back on a design.
+- Ordering a print from a product's picture. Nothing is sent to a printer.
 - Free videos and music on the phone, and a video the Assistant can watch or a song it can hear.
 - A free video over 25 MB made smaller to fit, a part of one picked before it's brought in, and a song cut to
   length on the way in.
