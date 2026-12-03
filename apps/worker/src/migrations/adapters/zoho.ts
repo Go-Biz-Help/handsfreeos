@@ -20,15 +20,15 @@
  *
  * **What maps to what.**
  *   Users → team. Leads and Contacts → customers (a lead is tagged "Zoho lead"). Accounts → companies.
- *   Deals → leads, in pipelines rebuilt from the Deals module's Pipeline and Stage pick lists. Tasks and Notes →
- *   tasks and notes on the customer. Calls → calls, with what was written about them as the call's summary.
- *   Meetings → appointments, on one calendar made for them. Attachments → files on the customer, company or deal.
- *   Custom fields on Leads and Contacts → customer fields. Custom fields on Accounts and Deals have nowhere here
- *   yet: their values are kept with the record and said so in the scan.
+ *   Deals → leads, in pipelines rebuilt from the Deals module's Pipeline and Stage pick lists, on their contact
+ *   and their company. Tasks and Notes → tasks and notes. Calls → calls, with what was written about them as the
+ *   call's summary. Meetings → appointments, on one calendar made for them. Attachments → files on the customer,
+ *   company or deal. Custom fields on Leads, Contacts, Accounts and Deals → fields on customers, companies and
+ *   leads. What was written about a customer (a description, a job title, a lead's status) → a note on them.
  *
- * A note, task, call or meeting in Zoho can hang off an Account or a Deal rather than a person, and here each of
- * them belongs to a customer. So the list walk asks once which person that is — the deal's contact, or the
- * account's first contact — and the record says so in its own words ("On the deal “Roof repair”").
+ * A task or a note on an Account or a Deal sits on that company or lead here, and on the deal's contact too. A call
+ * or a meeting belongs to a person only, so the list walk asks once which person that is — the deal's contact, or
+ * the account's first contact — and the record says so in its own words ("On the deal “Roof repair”").
  *
  * **What is verified and what is not.** The endpoints, the token flow, the data centers, paging and the error
  * shapes follow Zoho's published v8 API (checked 3 Dec 2026). They have not been run against a live Zoho org
@@ -53,7 +53,12 @@ import type {
   SourcePage,
   SourceRecord,
 } from '@hfos/core/server';
-import { CANONICAL_SCHEMA_VERSION, migrationCategory, releaseCapability } from '@hfos/core/server';
+import {
+  CANONICAL_SCHEMA_VERSION,
+  SourceRateLimitError,
+  migrationCategory,
+  releaseCapability,
+} from '@hfos/core/server';
 
 export const ZOHO_ADAPTER_VERSION = '1.0.0';
 const SYSTEM = 'zoho';
@@ -131,8 +136,14 @@ export const ZOHO_ALL_SCOPES: readonly string[] = [...new Set(Object.values(ZOHO
 
 /** How many requests one walk makes at once. Zoho allows 5 to 25 at a time per org, depending on its plan. */
 const CONCURRENCY = 3;
-/** Tries after Zoho says "too many requests", and after a dropped or timed-out request. */
-const RATE_LIMIT_TRIES = 6;
+/**
+ * Tries after Zoho says "too many requests", and after a dropped or timed-out request. Only a few: a longer wait is
+ * the engine's to make (`SourceRateLimitError`), because the loop running this batch also sends a business's texts.
+ */
+const RATE_LIMIT_TRIES = 3;
+/** How long the engine waits after Zoho keeps saying "too many requests": a burst, or the day's credits used up. */
+const BUSY_WAIT_MS = 5 * 60_000;
+const OUT_OF_CREDITS_WAIT_MS = 60 * 60_000;
 const NETWORK_TRIES = 3;
 /** What Zoho will hand back in one page, and how many field names one request may name. */
 const PER_PAGE = 200;
@@ -213,6 +224,7 @@ const CONTACTS: ModuleSpec = {
 const ACCOUNTS: ModuleSpec = {
   module: 'Accounts',
   objectType: 'account',
+  customValues: true,
   fields: [
     'Account_Name',
     'Phone',
@@ -233,6 +245,7 @@ const ACCOUNTS: ModuleSpec = {
 const DEALS: ModuleSpec = {
   module: 'Deals',
   objectType: 'deal',
+  customValues: true,
   fields: [
     'Deal_Name',
     'Amount',
@@ -400,8 +413,16 @@ const FIELD_TYPES: Readonly<Record<string, string>> = {
   formula: 'text',
 };
 
-/** The custom fields that come across as customer fields: the ones on people. */
-const CUSTOM_FIELD_MODULES = ['Contacts', 'Leads'] as const;
+/** The modules whose custom fields come across, and what kind of record each one's fields are on here. */
+const CUSTOM_FIELD_MODULES: readonly {
+  module: string;
+  appliesTo: 'contact' | 'company' | 'lead';
+}[] = [
+  { module: 'Contacts', appliesTo: 'contact' },
+  { module: 'Leads', appliesTo: 'contact' },
+  { module: 'Accounts', appliesTo: 'company' },
+  { module: 'Deals', appliesTo: 'lead' },
+];
 
 class ZohoError extends Error {
   constructor(
@@ -495,6 +516,9 @@ interface Added {
   customer?: { readonly type: 'contact' | 'lead'; readonly id: string } | null;
   /** What it was attached to in Zoho when that was not a person: said in the record's own words. */
   about?: string | null;
+  /** The deal or the account it hangs off in Zoho, which are a lead and a company here. */
+  deal?: string | null;
+  account?: string | null;
   pipeline?: string | null;
   stage?: string | null;
   stageKind?: 'open' | 'won' | 'lost' | null;
@@ -565,6 +589,15 @@ export function createZohoAdapter(config: ZohoConfig): CrmSourceAdapter {
         } catch {
           message = text.slice(0, 200);
         }
+        // Zoho says how many credits are left once half the day's are gone. None left is a wait of hours.
+        if (
+          (res.status === 429 || zohoCode === 'TOO_MANY_REQUESTS') &&
+          res.headers.get('x-api-credits-remaining')?.trim() === '0'
+        )
+          throw new SourceRateLimitError(
+            'Zoho’s API allowance for today is used up. The move carries on when Zoho lets it.',
+            OUT_OF_CREDITS_WAIT_MS,
+          );
         const code =
           res.status === 429 || zohoCode === 'TOO_MANY_REQUESTS'
             ? 'rate_limited'
@@ -608,13 +641,19 @@ export function createZohoAdapter(config: ZohoConfig): CrmSourceAdapter {
       try {
         return await callOnce<T>(connection, path, init);
       } catch (e) {
+        if (e instanceof SourceRateLimitError) throw e;
         const err = e as ZohoError;
         const dropped = !(e instanceof ZohoError) || [500, 502, 503, 504].includes(err.status);
         if (dropped && attempt < NETWORK_TRIES) {
           await new Promise((r) => setTimeout(r, 2_000 * attempt));
           continue;
         }
-        if (err.code !== 'rate_limited' || attempt >= RATE_LIMIT_TRIES) throw e;
+        if (err.code !== 'rate_limited') throw e;
+        if (attempt >= RATE_LIMIT_TRIES)
+          throw new SourceRateLimitError(
+            'Zoho asked us to slow down. The move carries on in a few minutes.',
+            BUSY_WAIT_MS,
+          );
         await new Promise((r) => setTimeout(r, 2_000 * attempt));
       }
     }
@@ -716,29 +755,35 @@ export function createZohoAdapter(config: ZohoConfig): CrmSourceAdapter {
 
   // ---------- who a record is about ----------
 
-  const dealCache = new Map<string, Added['customer'] & { about?: string | null }>();
-  const accountCache = new Map<string, { id: string | null; name: string | null }>();
+  interface DealPeople {
+    readonly name: string;
+    readonly contact: string | null;
+    readonly account: string | null;
+  }
+  const dealCache = new Map<string, DealPeople | null>();
+  const accountCache = new Map<string, string | null>();
   const remember = <V>(cache: Map<string, V>, key: string, value: V) => {
     if (cache.size > 20_000) cache.clear();
     cache.set(key, value);
   };
 
-  /** An account's first contact, oldest first: the person its notes and deals sit on here. */
+  /**
+   * An account's first contact, oldest first. Only for a call or a meeting on an account: those need a person
+   * here, and a company has none of its own to give them.
+   */
   const accountContact = async (
     connection: SourceConnection,
     accountId: string,
-  ): Promise<{ id: string | null; name: string | null }> => {
+  ): Promise<string | null> => {
     const key = `${connection.id}:${accountId}`;
-    const hit = accountCache.get(key);
-    if (hit) return hit;
-    let found: { id: string | null; name: string | null } = { id: null, name: null };
+    if (accountCache.has(key)) return accountCache.get(key) ?? null;
+    let found: string | null = null;
     try {
       const body = await call<{ data?: Record<string, unknown>[] }>(
         connection,
         `/Accounts/${encodeURIComponent(accountId)}/Contacts?fields=id,Full_Name&per_page=1&sort_by=Created_Time&sort_order=asc`,
       );
-      const first = body.data?.[0];
-      found = { id: asString(first?.['id']), name: asString(first?.['Full_Name']) };
+      found = asString(body.data?.[0]?.['id']);
     } catch (e) {
       if (!['forbidden', 'not_found'].includes((e as ZohoError).code)) throw e;
     }
@@ -746,8 +791,8 @@ export function createZohoAdapter(config: ZohoConfig): CrmSourceAdapter {
     return found;
   };
 
-  /** The person each of these deals is for: its contact, or its account's first contact. */
-  const dealCustomers = async (connection: SourceConnection, dealIds: readonly string[]) => {
+  /** Each of these deals' name, contact and account, a hundred at a time, remembered. */
+  const dealPeople = async (connection: SourceConnection, dealIds: readonly string[]) => {
     const missing = [...new Set(dealIds)].filter((id) => !dealCache.has(`${connection.id}:${id}`));
     for (let i = 0; i < missing.length; i += IDS_PER_REQUEST) {
       const ids = missing.slice(i, i + IDS_PER_REQUEST);
@@ -761,79 +806,103 @@ export function createZohoAdapter(config: ZohoConfig): CrmSourceAdapter {
       } catch (e) {
         if (!['forbidden', 'not_found'].includes((e as ZohoError).code)) throw e;
       }
-      await inPool(rows, async (row) => {
+      for (const row of rows) {
         const id = asString(row['id']);
-        if (!id) return;
-        const about = `On the deal “${asString(row['Deal_Name']) ?? 'Untitled'}”`;
-        const contact = idOf(row['Contact_Name']);
-        if (contact) {
-          remember(dealCache, `${connection.id}:${id}`, { type: 'contact', id: contact, about });
-          return;
-        }
-        const account = idOf(row['Account_Name']);
-        const first = account ? await accountContact(connection, account) : null;
-        remember(
-          dealCache,
-          `${connection.id}:${id}`,
-          first?.id ? { type: 'contact', id: first.id, about } : null,
-        );
-      });
+        if (!id) continue;
+        remember(dealCache, `${connection.id}:${id}`, {
+          name: asString(row['Deal_Name']) ?? 'Untitled',
+          contact: idOf(row['Contact_Name']),
+          account: idOf(row['Account_Name']),
+        });
+      }
       for (const id of ids)
         if (!dealCache.has(`${connection.id}:${id}`))
           remember(dealCache, `${connection.id}:${id}`, null);
     }
   };
 
+  /** What a task, call, meeting or note hangs off in Zoho: the module and the record. */
+  const attachedTo = (p: Record<string, unknown>) => {
+    const parent = p['Parent_Id'] as Record<string, unknown> | null | undefined;
+    if (parent && typeof parent === 'object')
+      return {
+        module: asString((parent['module'] as Record<string, unknown> | undefined)?.['api_name']),
+        id: asString(parent['id']),
+        name: asString(parent['name']),
+      };
+    return {
+      module: asString(p['$se_module']),
+      id: idOf(p['What_Id']),
+      name: nameOf(p['What_Id']),
+    };
+  };
+
   /**
-   * Who a task, call, meeting or note is about. Zoho puts a contact in `Who_Id` and anything else in `What_Id`
-   * with its module beside it; a note has `Parent_Id` with the module inside. A lead or a contact is the
-   * person; a deal is its contact; an account is its first contact.
+   * Who and what a task, call, meeting or note is about. Zoho puts a contact in `Who_Id` and anything else in
+   * `What_Id` with its module beside it; a note has `Parent_Id` with the module inside.
+   *
+   * A deal is a lead here and an account a company, and a task or a note sits on them directly — and on the
+   * deal's contact too, so it shows on the customer as well. A call and a meeting belong to a person only, so
+   * `needPerson` finds one for them: the deal's contact, or the account's first contact.
    */
   const customerFor = async (
     connection: SourceConnection,
     p: Record<string, unknown>,
-  ): Promise<Pick<Added, 'customer' | 'about'>> => {
+    needPerson: boolean,
+  ): Promise<Pick<Added, 'customer' | 'about' | 'deal' | 'account'>> => {
     const who = idOf(p['Who_Id']);
-    let module = asString(p['$se_module']);
-    let target = idOf(p['What_Id']);
-    let targetName = nameOf(p['What_Id']);
-    const parent = p['Parent_Id'] as Record<string, unknown> | null | undefined;
-    if (parent && typeof parent === 'object') {
-      module = asString((parent['module'] as Record<string, unknown> | undefined)?.['api_name']);
-      target = asString(parent['id']);
-      targetName = asString(parent['name']);
+    const target = attachedTo(p);
+    const out: Pick<Added, 'customer' | 'about' | 'deal' | 'account'> = {
+      customer: who ? { type: 'contact', id: who } : null,
+      about: null,
+      deal: null,
+      account: null,
+    };
+    if (!target.id) {
+      // A meeting can name its people only as participants.
+      if (!out.customer && Array.isArray(p['Participants']))
+        for (const one of p['Participants'] as Record<string, unknown>[]) {
+          const kind = (asString(one['type']) ?? '').toLowerCase();
+          const id = asString(one['participant']);
+          if (id && (kind === 'contact' || kind === 'lead')) {
+            out.customer = { type: kind, id };
+            break;
+          }
+        }
+      return out;
     }
-    if (who) return { customer: { type: 'contact', id: who }, about: null };
-    if (target && module === 'Contacts')
-      return { customer: { type: 'contact', id: target }, about: null };
-    if (target && module === 'Leads')
-      return { customer: { type: 'lead', id: target }, about: null };
-    if (target && module === 'Deals') {
-      await dealCustomers(connection, [target]);
-      const hit = dealCache.get(`${connection.id}:${target}`);
-      return {
-        customer: hit ? { type: hit.type, id: hit.id } : null,
-        about: hit?.about ?? `On the deal “${targetName ?? 'Untitled'}”`,
-      };
+    switch (target.module) {
+      case 'Contacts':
+        out.customer ??= { type: 'contact', id: target.id };
+        break;
+      case 'Leads':
+        out.customer ??= { type: 'lead', id: target.id };
+        break;
+      case 'Deals': {
+        await dealPeople(connection, [target.id]);
+        const deal = dealCache.get(`${connection.id}:${target.id}`);
+        out.deal = target.id;
+        out.about = `On the deal “${deal?.name ?? target.name ?? 'Untitled'}”`;
+        if (!out.customer && deal?.contact) out.customer = { type: 'contact', id: deal.contact };
+        if (!out.customer && needPerson && deal?.account) {
+          const first = await accountContact(connection, deal.account);
+          if (first) out.customer = { type: 'contact', id: first };
+        }
+        break;
+      }
+      case 'Accounts': {
+        out.account = target.id;
+        if (!out.customer && needPerson) {
+          const first = await accountContact(connection, target.id);
+          if (first) out.customer = { type: 'contact', id: first };
+          out.about = `About ${target.name ?? 'the company'}`;
+        }
+        break;
+      }
+      default:
+        break;
     }
-    if (target && module === 'Accounts') {
-      const first = await accountContact(connection, target);
-      return {
-        customer: first.id ? { type: 'contact', id: first.id } : null,
-        about: `About ${targetName ?? 'the company'}`,
-      };
-    }
-    // A meeting can name its people only as participants.
-    const participants = Array.isArray(p['Participants'])
-      ? (p['Participants'] as Record<string, unknown>[])
-      : [];
-    for (const one of participants) {
-      const kind = (asString(one['type']) ?? '').toLowerCase();
-      const id = asString(one['participant']);
-      if (id && (kind === 'contact' || kind === 'lead'))
-        return { customer: { type: kind, id }, about: null };
-    }
-    return { customer: null, about: null };
+    return out;
   };
 
   // ---------- reading records a page at a time ----------
@@ -958,54 +1027,43 @@ export function createZohoAdapter(config: ZohoConfig): CrmSourceAdapter {
   };
 
   /** Who each activity is about, written into its payload so the mapper never has to ask. */
-  const enrichActivities = async (connection: SourceConnection, records: SourceRecord[]) => {
+  const enrichActivities = async (
+    connection: SourceConnection,
+    records: SourceRecord[],
+    needPerson: boolean,
+  ) => {
     // Every deal on the page in one go, rather than one request per task.
     const dealIds = records
-      .map((r) => {
-        const p = r.payload;
-        const parent = p['Parent_Id'] as Record<string, unknown> | null | undefined;
-        const module =
-          parent && typeof parent === 'object'
-            ? asString((parent['module'] as Record<string, unknown> | undefined)?.['api_name'])
-            : asString(p['$se_module']);
-        const id =
-          parent && typeof parent === 'object' ? asString(parent['id']) : idOf(p['What_Id']);
-        return module === 'Deals' && !idOf(p['Who_Id']) ? id : null;
-      })
-      .filter((id): id is string => !!id);
-    if (dealIds.length) await dealCustomers(connection, dealIds);
+      .map((r) => attachedTo(r.payload))
+      .filter((t) => t.module === 'Deals' && t.id)
+      .map((t) => t.id!);
+    if (dealIds.length) await dealPeople(connection, dealIds);
     await inPool(records, async (r) => {
-      const found = await customerFor(connection, r.payload);
+      const found = await customerFor(connection, r.payload, needPerson);
       (r.payload as Record<string, unknown>)[ADDED] = { ...added(r.payload), ...found };
     });
   };
 
-  /** Which pipeline and stage each deal is in, and who it is for. */
+  /** Which pipeline and stage each deal is in, and who and what it is for. */
   const enrichDeals = async (connection: SourceConnection, records: SourceRecord[]) => {
     const pipelines = await pipelinesOf(connection);
     const byKey = new Map(pipelines.map((p) => [p.key, p]));
     const fallback = pipelines.find((p) => p.isDefault) ?? pipelines[0]!;
-    await inPool(records, async (r) => {
+    for (const r of records) {
       const p = r.payload;
       const named = nameOf(p['Pipeline']) ?? asString(p['Pipeline']);
       const pipeline = (named && byKey.get(pipelineKey(named))) || fallback;
       const stage = asString(p['Stage']) ?? '';
       const known = pipeline.stages.find((s) => s.name.toLowerCase() === stage.toLowerCase());
-      let customer: Added['customer'] = null;
       const contact = idOf(p['Contact_Name']);
-      if (contact) customer = { type: 'contact', id: contact };
-      else {
-        const account = idOf(p['Account_Name']);
-        const first = account ? await accountContact(connection, account) : null;
-        if (first?.id) customer = { type: 'contact', id: first.id };
-      }
       (p as Record<string, unknown>)[ADDED] = {
         pipeline: pipeline.key,
         stage: stage || null,
         stageKind: known?.kind ?? (stage ? STAGE_KIND(stage) : 'open'),
-        customer,
+        customer: contact ? { type: 'contact', id: contact } : null,
+        account: idOf(p['Account_Name']),
       } satisfies Added;
-    });
+    }
   };
 
   /**
@@ -1128,7 +1186,7 @@ export function createZohoAdapter(config: ZohoConfig): CrmSourceAdapter {
           let count = 0;
           let readable = false;
           const unhoused: string[] = [];
-          for (const module of CUSTOM_FIELD_MODULES) {
+          for (const { module } of CUSTOM_FIELD_MODULES) {
             const fields = await moduleFields(connection, module);
             if (!fields) continue;
             readable = true;
@@ -1138,33 +1196,16 @@ export function createZohoAdapter(config: ZohoConfig): CrmSourceAdapter {
                 unhoused.push(f.field_label ?? f.api_name);
           }
           if (!readable) return refused(label);
-          // Accounts' and Deals' own fields: nowhere for their values yet, and said so before anything moves.
-          let elsewhere = 0;
-          for (const module of ['Accounts', 'Deals']) {
-            const fields = await moduleFields(connection, module);
-            elsewhere += [...(fields?.values() ?? [])].filter((f) => f.custom_field).length;
-          }
           const findings: SourceFinding[] = [];
           if (unhoused.length)
             findings.push({
               code: 'zoho.custom_field_type',
               capability: 'needs_review',
               severity: 'review',
-              summary: `${unhoused.length} custom field${unhoused.length === 1 ? ' is' : 's are'} a kind HandsFreeOS has no customer field for (lookups, subforms, file uploads).`,
+              summary: `${unhoused.length} custom field${unhoused.length === 1 ? ' is' : 's are'} a kind HandsFreeOS has no field for (lookups, subforms, file uploads).`,
               whatImports: 'Every other custom field and its values.',
               whatChanges: `${unhoused.slice(0, 5).join(', ')}${unhoused.length > 5 ? ' and others' : ''} stay in Zoho. Their values are kept with each record, so nothing is lost if we add a home later.`,
               affectedCount: unhoused.length,
-            });
-          if (elsewhere)
-            findings.push({
-              code: 'zoho.custom_fields_on_accounts_deals',
-              capability: 'needs_review',
-              severity: 'info',
-              summary: `${elsewhere} custom field${elsewhere === 1 ? '' : 's'} on Accounts and Deals have nowhere to go here yet.`,
-              whatImports: 'The companies and deals themselves, with their standard fields.',
-              whatChanges:
-                'Custom fields here are on customers. The values from Accounts and Deals are kept with each record, so nothing is lost if we add them later.',
-              affectedCount: elsewhere,
             });
           return { capability: 'ready', count, quality: 'complete', findings };
         }
@@ -1569,7 +1610,7 @@ export function createZohoAdapter(config: ZohoConfig): CrmSourceAdapter {
         }
         case 'custom_fields': {
           const records: SourceRecord[] = [];
-          for (const module of CUSTOM_FIELD_MODULES) {
+          for (const { module, appliesTo } of CUSTOM_FIELD_MODULES) {
             const fields = await moduleFields(connection, module);
             customFieldsOf(fields).forEach((f, i) => {
               records.push({
@@ -1578,7 +1619,8 @@ export function createZohoAdapter(config: ZohoConfig): CrmSourceAdapter {
                 payload: {
                   ...f,
                   module,
-                  // What the engine reads back when it maps a customer's values (mappingContext).
+                  appliesTo,
+                  // What the engine reads back when it maps a record's values (mappingContext).
                   fieldKey: f.api_name,
                   dataType: FIELD_TYPES[f.data_type ?? ''] ?? 'text',
                   position: i,
@@ -1640,8 +1682,11 @@ export function createZohoAdapter(config: ZohoConfig): CrmSourceAdapter {
         case 'calls':
         case 'appointments':
           return walk(connection, WALKS[category]!, options, (spec, records) =>
-            // What was written about a customer is about that customer: nothing to work out.
-            spec.uncounted ? Promise.resolve() : enrichActivities(connection, records),
+            // What was written about a customer is about that customer: nothing to work out. A task or a note
+            // can sit on a deal or a company here; a call or a meeting needs a person.
+            spec.uncounted
+              ? Promise.resolve()
+              : enrichActivities(connection, records, category !== 'tasks'),
           );
         case 'companies':
         case 'contacts':
@@ -1831,7 +1876,7 @@ const NOT_LINKED: Warning = {
   code: 'zoho.not_linked',
   field: 'What_Id',
   message:
-    'In Zoho this wasn’t linked to a lead, a contact, or a deal or account with a contact, so there is no customer here to put it on.',
+    'In Zoho this wasn’t linked to a lead, a contact, a deal or an account, so there is nothing here to put it on.',
 };
 
 function userEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
@@ -1873,6 +1918,7 @@ function customFieldEnvelope(record: SourceRecord, context: MappingContext): Can
     dataType?: string;
     position?: number;
     fieldKey?: string;
+    appliesTo?: 'contact' | 'company' | 'lead';
   };
   const type = p.dataType ?? 'text';
   const options =
@@ -1895,12 +1941,64 @@ function customFieldEnvelope(record: SourceRecord, context: MappingContext): Can
       options,
       required: false,
       position: Math.min(10_000, Math.max(0, Number(p.position ?? 0) || 0)),
-      appliesTo: 'contact',
+      appliesTo: p.appliesTo ?? 'contact',
     },
     {},
     [],
   );
 }
+
+/**
+ * A record's custom values, by the key its field was brought with, for the fields that came across. One that
+ * didn't come is left out: custom info comes only with Custom fields (the owner, 2026-11-23), and a field that
+ * came is in `context.customFields` under `<module>.<api name>`.
+ */
+function customValuesOf(
+  p: Record<string, unknown>,
+  module: string,
+  context: MappingContext,
+): { values: Record<string, unknown>; keys: string[] } {
+  const values: Record<string, unknown> = {};
+  const keys: string[] = [];
+  for (const [key, value] of Object.entries(p)) {
+    const known = context.customFields.get(`${module}.${key}`);
+    if (!known) continue;
+    keys.push(key);
+    if (value === null || value === undefined || value === '') continue;
+    // A lookup or a user is `{ id, name }` over there; here it is the name a person would read.
+    values[known.key] =
+      typeof value === 'object' && !Array.isArray(value)
+        ? (nameOf(value) ?? JSON.stringify(value))
+        : value;
+  }
+  return { values, keys };
+}
+
+const companyRef = (account: string | null | undefined): CanonicalEnvelope['relationships'] =>
+  account
+    ? [
+        {
+          category: 'companies',
+          objectType: 'account',
+          objectId: account,
+          role: 'company',
+          required: false,
+        },
+      ]
+    : [];
+
+const dealRef = (deal: string | null | undefined): CanonicalEnvelope['relationships'] =>
+  deal
+    ? [
+        {
+          category: 'opportunities',
+          objectType: 'deal',
+          objectId: deal,
+          role: 'lead',
+          required: false,
+        },
+      ]
+    : [];
 
 function tagEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
   const p = record.payload;
@@ -1918,6 +2016,7 @@ function tagEnvelope(record: SourceRecord, context: MappingContext): CanonicalEn
 function companyEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
   const p = record.payload;
   const name = asString(p['Account_Name']);
+  const custom = customValuesOf(p, 'Accounts', context);
   return envelopeOf(
     record,
     context,
@@ -1936,7 +2035,7 @@ function companyEnvelope(record: SourceRecord, context: MappingContext): Canonic
         country: countryCode(asString(p['Billing_Country'])),
       },
       tags: tagsOf(p).map((t) => t.slice(0, 60)),
-      customFields: {},
+      customFields: custom.values,
     },
     leftovers(p, [
       ...COMMON,
@@ -1948,6 +2047,7 @@ function companyEnvelope(record: SourceRecord, context: MappingContext): Canonic
       'Billing_State',
       'Billing_Code',
       'Billing_Country',
+      ...custom.keys,
     ]),
     name
       ? []
@@ -2016,18 +2116,7 @@ function personEnvelope(record: SourceRecord, context: MappingContext): Canonica
     endpoints.push({ kind: 'phone', value, primary: value === phone, label });
   }
 
-  // Their custom fields' values, by the field's key, for the fields that came across. One that didn't come is
-  // left out and said once: custom info comes only with Custom fields (the owner, 2026-11-23).
-  const customFields: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(p)) {
-    const known = context.customFields.get(`${module}.${key}`);
-    if (!known) continue;
-    if (value === null || value === undefined || value === '') continue;
-    customFields[known.key] =
-      value && typeof value === 'object' && !Array.isArray(value)
-        ? (nameOf(value) ?? JSON.stringify(value))
-        : value;
-  }
+  const custom = customValuesOf(p, module, context);
 
   const companyId = isLead ? null : idOf(p['Account_Name']);
   const relationships: CanonicalEnvelope['relationships'] = [...ownerRef(p)];
@@ -2068,7 +2157,7 @@ function personEnvelope(record: SourceRecord, context: MappingContext): Canonica
     },
     source: asString(p['Lead_Source'])?.slice(0, 200) ?? null,
     tags: [...new Set(tags.map((t) => t.slice(0, 60)))],
-    customFields,
+    customFields: custom.values,
     // Zoho records an email opt-out and nothing about texts, so texting stays unknown rather than assumed.
     consent: [{ channel: 'email', state: optedOut ? 'opted_out' : 'unknown' }],
   };
@@ -2104,7 +2193,7 @@ function personEnvelope(record: SourceRecord, context: MappingContext): Canonica
       'Mailing_Zip',
       'Mailing_Country',
       'Email_Opt_Out',
-      ...Object.keys(p).filter((k) => context.customFields.has(`${module}.${k}`)),
+      ...custom.keys,
     ]),
     warnings,
     relationships,
@@ -2190,14 +2279,15 @@ function dealEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
   const a = added(p);
   const kind = a.stageKind ?? 'open';
   const warnings: Warning[] = [];
-  if (!a.customer)
+  if (!a.customer && !a.account)
     warnings.push({
       code: 'zoho.deal_without_contact',
       field: 'Contact_Name',
       message:
-        'This deal had no contact in Zoho, and its account had none either, so there is no customer here to put it on.',
+        'This deal had no contact and no account in Zoho, so there is no customer or company here to put it on.',
     });
   const pipeline = a.pipeline ?? pipelineKey('Deals');
+  const custom = customValuesOf(p, 'Deals', context);
   const closedOn = dayAsMoment(p['Closing_Date']);
   return envelopeOf(
     record,
@@ -2216,6 +2306,7 @@ function dealEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
         kind === 'open' ? null : (closedOn ?? record.sourceUpdatedAt?.toISOString() ?? null),
       lostReason:
         kind === 'lost' ? (asString(p['Reason_For_Loss__s'])?.slice(0, 300) ?? null) : null,
+      customFields: custom.values,
     },
     leftovers(p, [
       ...COMMON,
@@ -2225,12 +2316,15 @@ function dealEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
       'Pipeline',
       'Closing_Date',
       'Contact_Name',
+      'Account_Name',
       'Lead_Source',
       'Reason_For_Loss__s',
+      ...custom.keys,
     ]),
     warnings,
     [
-      ...customerRef(a.customer),
+      ...customerRef(a.customer, false),
+      ...companyRef(a.account),
       {
         category: 'pipelines',
         objectType: 'pipeline',
@@ -2278,8 +2372,13 @@ function taskEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
       'Who_Id',
       'What_Id',
     ]),
-    a.customer ? [] : [NOT_LINKED],
-    [...customerRef(a.customer), ...ownerRef(p)],
+    a.customer || a.deal || a.account ? [] : [NOT_LINKED],
+    [
+      ...customerRef(a.customer, false),
+      ...dealRef(a.deal),
+      ...companyRef(a.account),
+      ...ownerRef(p),
+    ],
   );
 }
 
@@ -2299,8 +2398,13 @@ function noteEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
       occurredAt: (record.sourceCreatedAt ?? new Date()).toISOString(),
     },
     leftovers(p, [...COMMON, 'Note_Title', 'Note_Content', 'Parent_Id']),
-    a.customer ? [] : [NOT_LINKED],
-    [...customerRef(a.customer), ...ownerRef(p)],
+    a.customer || a.deal || a.account ? [] : [NOT_LINKED],
+    [
+      ...customerRef(a.customer, false),
+      ...dealRef(a.deal),
+      ...companyRef(a.account),
+      ...ownerRef(p),
+    ],
   );
 }
 
@@ -2373,8 +2477,13 @@ function callEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
         doneAt: null,
       },
       leftovers(p, used),
-      a.customer ? [] : [NOT_LINKED],
-      [...customerRef(a.customer), ...ownerRef(p)],
+      a.customer || a.deal || a.account ? [] : [NOT_LINKED],
+      [
+        ...customerRef(a.customer, false),
+        ...dealRef(a.deal),
+        ...companyRef(a.account),
+        ...ownerRef(p),
+      ],
     );
   const missed = type === 'missed';
   const status = outgoing === 'cancelled' ? 'canceled' : missed ? 'no_answer' : 'completed';

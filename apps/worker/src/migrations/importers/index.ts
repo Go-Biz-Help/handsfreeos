@@ -1960,6 +1960,19 @@ export const importCall: Importer = async (tx, scope, envelope) => {
     ? await existingMapping(tx, scope, contactRef.objectType, contactRef.objectId)
     : null;
   const personId = parent?.personId ?? (contact?.targetType === 'person' ? contact.targetId : null);
+  if (contactRef && !personId) {
+    // Their customer is not here yet (waiting on a "same person?" answer, say): tried again once they are.
+    await quarantine(tx, scope, {
+      category: 'calls',
+      sourceObjectType: envelope.source.objectType,
+      sourceObjectId: envelope.source.objectId,
+      kind: 'dependency',
+      code: 'call_without_customer',
+      message: 'The customer this call was with is not here.',
+      retryable: true,
+    });
+    return { counts: { failed: 1 } };
+  }
   const id = randomUUID();
   /**
    * No `provider_sid`, on purpose. That column is unique across the whole database because it holds a

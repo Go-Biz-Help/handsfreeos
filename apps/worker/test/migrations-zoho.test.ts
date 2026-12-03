@@ -8,7 +8,7 @@
  * No database: the adapter is the only thing under test, and `fetch` is the stand-in.
  */
 import type { SourceConnection, SourceRecord, SourceScope } from '@hfos/core/server';
-import { parseCanonical } from '@hfos/core/server';
+import { isSourceRateLimit, parseCanonical } from '@hfos/core/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createZohoAdapter,
@@ -358,9 +358,72 @@ describe('reading Zoho a page at a time', () => {
     expect(envelope!.relationships).toContainEqual(
       expect.objectContaining({ role: 'contact', objectType: 'contact', objectId: 'c9' }),
     );
+    // And on the deal itself, which is a lead here.
+    expect(envelope!.relationships).toContainEqual(
+      expect.objectContaining({ role: 'lead', objectType: 'deal', objectId: 'd1' }),
+    );
     expect((envelope!.data as { body: string }).body).toBe(
       'On the deal “Roof repair”:\nCalled back\nWants the metal roof',
     );
+  });
+
+  it('puts a task on an account on that company, and a call on an account on its first contact', async () => {
+    const calls = serve((url) => {
+      if (url.pathname === '/crm/v8/settings/fields')
+        return fieldsOf([
+          'Subject',
+          'What_Id',
+          'Who_Id',
+          'Call_Type',
+          'Created_Time',
+          'Modified_Time',
+        ]);
+      if (url.pathname === '/crm/v8/Tasks' || url.pathname === '/crm/v8/Calls')
+        return {
+          data: [
+            {
+              id: url.pathname.endsWith('Tasks') ? 't1' : 'k1',
+              Subject: 'Send brochure',
+              Call_Type: 'Outbound',
+              What_Id: { id: 'a1', name: 'Lee Homes' },
+              $se_module: 'Accounts',
+            },
+          ],
+          info: { more_records: false },
+        };
+      if (url.pathname === '/crm/v8/Accounts/a1/Contacts') return { data: [{ id: 'c5' }] };
+      throw new Error(`unexpected ${url}`);
+    });
+    const tasks = await configured.list({ ...connection, id: 'conn_acct' }, scope, 'tasks', {});
+    const [task] = configured.normalize(tasks.records[0]!, context);
+    expect(parseCanonical(task!).ok).toBe(true);
+    expect(task!.relationships.map((r) => [r.role, r.objectId])).toEqual([['company', 'a1']]);
+    expect(task!.warnings).toEqual([]);
+    // A task never asks who the company's people are.
+    expect(calls.some((c) => c.url.pathname.endsWith('/Contacts'))).toBe(false);
+
+    const callPage = await configured.list({ ...connection, id: 'conn_acct' }, scope, 'calls', {});
+    const [call] = configured.normalize(callPage.records[0]!, context);
+    expect(parseCanonical(call!).ok).toBe(true);
+    expect(call!.relationships).toContainEqual(
+      expect.objectContaining({ role: 'contact', objectType: 'contact', objectId: 'c5' }),
+    );
+    expect((call!.data as { summary: string }).summary).toBe('About Lee Homes:\nSend brochure');
+  });
+
+  it('hands a used-up day back to the engine to wait out, rather than waiting itself', async () => {
+    serve(
+      () =>
+        new Response(JSON.stringify({ code: 'TOO_MANY_REQUESTS', message: 'limit' }), {
+          status: 429,
+          headers: { 'content-type': 'application/json', 'x-api-credits-remaining': '0' },
+        }),
+    );
+    const err = await configured
+      .list({ ...connection, id: 'conn_busy' }, scope, 'users', {})
+      .catch((e: unknown) => e);
+    expect(isSourceRateLimit(err)).toBe(true);
+    expect((err as { retryAfterMs: number }).retryAfterMs).toBeGreaterThanOrEqual(30 * 60_000);
   });
 
   it('brings what was written about a customer as a note, and only for those with something written', async () => {
@@ -531,14 +594,20 @@ describe('what a Zoho record becomes', () => {
         Stage: 'Signed',
         Closing_Date: '2025-04-30',
         Contact_Name: { id: 'c1', name: 'Pat Lee' },
+        Account_Name: { id: 'a1', name: 'Lee Homes' },
+        Roof_Area: 1800,
         _hfos: {
           pipeline: pipelineKey('Residential'),
           stage: 'Signed',
           stageKind: 'won',
           customer: { type: 'contact', id: 'c1' },
+          account: 'a1',
         },
       }),
-      context,
+      {
+        ...context,
+        customFields: new Map([['Deals.Roof_Area', { key: 'Roof_Area', type: 'number' }]]),
+      },
     );
     expect(parseCanonical(envelope!).ok).toBe(true);
     expect(envelope!.canonicalType).toBe('lead');
@@ -549,7 +618,11 @@ describe('what a Zoho record becomes', () => {
       sourceStageId: 'p:residential::signed',
       expectedCloseOn: '2025-04-30',
       closedAt: '2025-04-30T12:00:00.000Z',
+      customFields: { Roof_Area: 1800 },
     });
+    expect(envelope!.relationships).toContainEqual(
+      expect.objectContaining({ role: 'company', objectType: 'account', objectId: 'a1' }),
+    );
     expect(envelope!.relationships).toContainEqual(
       expect.objectContaining({ role: 'pipeline', objectId: 'p:residential' }),
     );

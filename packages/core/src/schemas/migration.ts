@@ -130,6 +130,15 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
         'A token reaches one sub-account. Moving several? Connect each one with its own token, then choose where each one lands — several can share one business.',
     },
   },
+  /**
+   * A sign-in only: Zoho has no token a business pastes. One sign-in reaches one Zoho organization, in whichever of
+   * Zoho's data centers it lives (`apps/worker/src/migrations/adapters/zoho.ts`).
+   */
+  zoho: {
+    blurb: 'Sign in to Zoho and approve read-only access. Your Zoho stays as it is.',
+    signIn: { agency: false },
+    token: null,
+  },
 };
 
 /** The adapters that actually work today: the ones with a way in. The rest are named so the seam is the same. */
