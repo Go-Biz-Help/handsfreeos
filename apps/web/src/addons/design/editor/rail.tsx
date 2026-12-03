@@ -6,8 +6,9 @@
  * and the drawn ones, each a tile of its own outline), Icons, Graphics (seals, ribbons, dividers, backdrops, doodles
  * and borders, each a tile of its own drawing), Frames (shapes that hold a picture, and photo grids of them), Charts
  * and Tables (each kind and each ready-made table a tile of its own small picture), QR code, Brand kit (the logo,
- * color and font), and Layers (what's on the page, the front first, each with a lock). How things move is on the
- * right, under Motion (./side.tsx).
+ * color and font), and Layers (what's on the page, the front first, each with a lock). Videos adds a clip and Music
+ * the design's sound (./music-panel.tsx), each with a free list where one is set up. How things move is on the right,
+ * under Motion (./side.tsx).
  */
 import { blankTag, DESIGN_BLANKS, MAILING_ADDRESS } from '@hfos/core/addons/design/blanks';
 import { brandHeadingFontOf } from '@hfos/core/addons/design/brand';
@@ -86,6 +87,7 @@ import {
   Lock,
   LockOpen,
   Minus,
+  Music,
   Palette,
   QrCode,
   Shapes,
@@ -112,6 +114,8 @@ import { cn } from '@/lib/utils';
 import type { DesignKit } from '../types';
 import { MakePicture, type AiPictures } from './ai-pictures';
 import { CLIP_ACCEPT, useClipStill } from './clip';
+import type { SoundPanel } from './motion-panel';
+import { MusicPanel } from './music-panel';
 import { useWordsShots } from './shots';
 import { FreeVideos, useFreeStart } from './stock';
 
@@ -122,6 +126,7 @@ export const RAIL = [
   'words',
   'pictures',
   'videos',
+  'music',
   'shapes',
   'icons',
   'graphics',
@@ -138,6 +143,7 @@ const RAIL_ICONS: Readonly<Record<RailKey, LucideIcon>> = {
   words: Type,
   pictures: ImageIcon,
   videos: Video,
+  music: Music,
   shapes: Shapes,
   icons: Star,
   graphics: Sticker,
@@ -226,6 +232,7 @@ export function Rail({
   canTables,
   clips,
   clipsHere,
+  sound,
   intoFrame,
 }: {
   workspaceId: string;
@@ -253,6 +260,8 @@ export function Rail({
   clips: ClipAdding | undefined;
   /** The clips the design holds, once each. */
   clipsHere: readonly DesignClip[];
+  /** The design's sound: left out where the API reached keeps none (see `sound` on `design.design.get`). */
+  sound: SoundPanel | undefined;
   /** Whether a picture chosen now goes in a frame that's picked, and not on the page as a new one. */
   intoFrame: boolean;
 }) {
@@ -262,7 +271,8 @@ export function Rail({
       (key !== 'frames' || canFrames) &&
       (key !== 'charts' || canCharts) &&
       (key !== 'tables' || canTables) &&
-      (key !== 'videos' || !!clips),
+      (key !== 'videos' || !!clips) &&
+      (key !== 'music' || !!sound),
   );
   return (
     <div className="flex flex-none border-r border-border bg-card">
@@ -327,6 +337,9 @@ export function Rail({
               here={clipsHere}
               intoFrame={intoFrame}
             />
+          ) : null}
+          {open === 'music' && sound ? (
+            <MusicPanel workspaceId={workspaceId} sound={sound} />
           ) : null}
           {open === 'shapes' ? <ShapesPanel actions={actions} /> : null}
           {open === 'icons' ? <IconsPanel kit={kit} actions={actions} /> : null}

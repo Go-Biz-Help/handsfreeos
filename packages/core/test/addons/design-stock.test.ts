@@ -470,7 +470,7 @@ describe('the words for free videos and music', () => {
     expect(stockVideoCredit).toBe('Video from Coverr');
     expect(stockSongCredit).toBe('Music from Coverr');
     expect(STOCK_MEDIA_HREF).toMatch(/^https:\/\/coverr\.co\//);
-    for (const name of [F.videos, F.music, F.musicTitle]) expect(name).not.toContain(STOCK_MEDIA);
+    for (const name of [F.videos, F.music, F.yoursSound]) expect(name).not.toContain(STOCK_MEDIA);
   });
 
   it('say what’s wrong and what to do, in plain words', () => {

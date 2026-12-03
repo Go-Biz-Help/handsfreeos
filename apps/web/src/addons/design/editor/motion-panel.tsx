@@ -90,8 +90,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Segmented } from '@/components/ui/segmented';
 import { cn } from '@/lib/utils';
-import { SOUND_ACCEPT } from './sound';
-import { FindFreeMusic, StockCredit, type FreeMusic } from './stock';
+import { StockCredit, type FreeMusic } from './stock';
 
 const M = DESIGN_WORDS.editor.motion;
 const P = DESIGN_WORDS.editor.panel;
@@ -109,7 +108,10 @@ export interface MotionActions {
   playPage(): void;
 }
 
-/** The design's sound, as the panel shows it, and what can be done with it. */
+/**
+ * The design's sound, and what can be done with it: as Music on the left adds it (./music-panel.tsx), and as this
+ * panel sets how it plays.
+ */
 export interface SoundPanel {
   /** The sound the design has now. */
   readonly now: DesignSound | undefined;
@@ -130,6 +132,10 @@ export interface SoundPanel {
   remove(): void;
   /** Free music (./stock.tsx), for someone who may add a file: offered where it's set up. */
   readonly free?: FreeMusic | undefined;
+  /** Opens Music on the left, where a sound is added, or swapped for another. */
+  open(): void;
+  /** Shows how the sound plays: this panel, with nothing picked on the page. */
+  plays(): void;
 }
 
 /** A video clip that's picked, as the panel shows it, and what can be done with it. */
@@ -483,60 +489,31 @@ function Seconds({
 
 // ------------------------------------------------------------------------------------------------ the sound
 
-/** The design's sound: none yet and how to add one, or the one it has and how it's played. */
+/**
+ * The design's sound: none yet and where one is added, or the one it has and how it's played. Adding one, and
+ * swapping it, is Music's on the left: a button here opens it.
+ */
 function Sound({ sound, total }: { sound: SoundPanel; total: number }) {
-  const picker = useRef<HTMLInputElement>(null);
   const loud = useId();
   const now = sound.now;
-  const pick = (
-    <input
-      ref={picker}
-      type="file"
-      accept={SOUND_ACCEPT}
-      className="sr-only"
-      tabIndex={-1}
-      aria-hidden
-      onChange={(e) => {
-        const file = e.target.files?.[0];
-        // Picking the same file again is still a pick.
-        e.target.value = '';
-        if (file) sound.add(file);
-      }}
-      data-testid="design-sound-file"
-    />
-  );
-  const add = (words: string, testId: string) => (
+  const open = (words: string) => (
     <Button
       variant="secondary"
       size="sm"
-      loading={sound.adding}
       disabled={sound.adding}
-      onClick={() => picker.current?.click()}
+      onClick={sound.open}
       className="self-start"
-      data-testid={testId}
+      data-testid="design-sound-open"
     >
       <Music className="h-3.5 w-3.5" aria-hidden />
-      {sound.adding ? S.adding : words}
+      {words}
     </Button>
   );
   if (!now)
     return (
       <Section title={S.title}>
         <Hint>{S.hint}</Hint>
-        {sound.may ? (
-          <>
-            {pick}
-            <div className="flex flex-wrap items-center gap-2">
-              {add(S.add, 'design-sound-add')}
-              {sound.free ? <FindFreeMusic free={sound.free} disabled={sound.adding} /> : null}
-            </div>
-            <Hint>
-              {S.kinds} {S.rights}
-            </Hint>
-          </>
-        ) : (
-          <Hint>{S.notYours}</Hint>
-        )}
+        {sound.may ? open(S.open) : <Hint>{S.notYours}</Hint>}
       </Section>
     );
   const span = soundSpan(now);
@@ -667,13 +644,7 @@ function Sound({ sound, total }: { sound: SoundPanel; total: number }) {
         </>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {sound.may ? (
-          <>
-            {pick}
-            {add(S.another, 'design-sound-another')}
-            {sound.free ? <FindFreeMusic free={sound.free} disabled={sound.adding} /> : null}
-          </>
-        ) : null}
+        {sound.may ? open(S.swap) : null}
         <Button
           variant="secondary"
           size="sm"

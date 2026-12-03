@@ -72,7 +72,7 @@
     "apps/web/src/components/admin/accept-support-invite.tsx": "715e026544a0",
     "apps/web/src/components/admin/addon-gifts-block.tsx": "87f16c314b98",
     "apps/web/src/components/admin/addon-picks-admin.tsx": "cfbc4b7b5b98",
-    "apps/web/src/components/admin/admin-shell.tsx": "e6edf7b7de06",
+    "apps/web/src/components/admin/admin-shell.tsx": "377c5a3b1ed1",
     "apps/web/src/components/admin/affiliate-business-block.tsx": "a2483cdb0c8b",
     "apps/web/src/components/admin/affiliate-detail.tsx": "bb7d47aaa4e5",
     "apps/web/src/components/admin/affiliates-page.tsx": "1d832eef262f",
@@ -171,7 +171,7 @@
     {
       "path": "Admin area → menu → Back to the app",
       "kind": "do",
-      "file": "apps/web/src/components/admin/admin-shell.tsx:138",
+      "file": "apps/web/src/components/admin/admin-shell.tsx:183",
       "covered": "yes",
       "by": "the staff line says the way in (business name, then Admin area; phone More, then Support desk) and back (Back to the app)"
     },
@@ -3692,7 +3692,7 @@
     {
       "path": "Admin area → menu → Broadcasts (staff admins)",
       "kind": "do",
-      "file": "apps/web/src/components/admin/admin-shell.tsx:162",
+      "file": "apps/web/src/components/admin/admin-shell.tsx:163",
       "covered": "yes",
       "by": "read_platform_broadcasts, read_platform_broadcast, read_platform_broadcast_audience and read_platform_broadcast_businesses are offered to staff with platform.broadcasts.manage alone, as the menu asks"
     },
