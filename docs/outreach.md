@@ -5399,7 +5399,7 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
         settings, hours, day, warning, lists and today's list: a wait and why, a step before the day, a once-a-day
         read, the hour's search, or a piece of the list's work by its key, with today's list. Times come back on the
         runner's clock. What the move changed in the day comes with it (a round of finding again begun).
-      - **Only where it decides** (`PLAN_DECIDES`: Threads and X), only the person's working
+      - **Only where it decides** (`PLAN_DECIDES`: Threads, X and Alignable), only the person's working
         computer, and only a build from 0.156.0. Anyone else is told to plan for itself (`decides: false`). Taking a
         network out of `PLAN_DECIDES` hands its order back to the extension at its next go.
       - **The extension does the move as it does its own** (`asTold` in `src/auto/follows.ts`): the same read, the
@@ -5415,8 +5415,9 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - No migration. Nothing on the Plan is pressed yet (step 3), and nothing a person sees changes.
 
       **Step 2, Alignable** (extension 0.157.0). Alignable's runner asks and does the move it's sent, the same way
-      (`go` and `asTold` in `src/auto/alignable.ts`). Built, and **not decided by HandsFreeOS yet**: its name goes
-      into `PLAN_DECIDES` by itself, next after Threads and X, once a day with those two decided has gone well.
+      (`go` and `asTold` in `src/auto/alignable.ts`). **HandsFreeOS decides for Alignable now**, the third network:
+      its name went into `PLAN_DECIDES` by itself, with no new build, once a full day with Threads and X decided had
+      gone well.
       - **Its own checks stay first and unchanged,** in its hours and outside them. Then it asks, and does a step
         before its day, a once-a-day read, a wait, or the piece of its list's work HandsFreeOS picked: the same pages,
         pace and limits. By itself whenever it must, as above.
@@ -5509,9 +5510,9 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - **Do now, and any change to a once-a-day read, only where HandsFreeOS decides the order** (`PLAN_DECIDES`,
         and a build that asks, `ASKS_SINCE`): a runner that plans for itself wouldn't know of either. Each row says
         what it can be told (`can`), so the menu offers only that, and a press that can't be kept is refused with the
-        reason (`outreach_plan_order_not_here`). On Threads and X, where it decides, a row offers all of them. On the
-        other four, till each is in `PLAN_DECIDES`, that's Skip today and Move to a time for the steps, and nothing
-        for the reads.
+        reason (`outreach_plan_order_not_here`). On Threads, X and Alignable, where it decides, a row offers all of
+        them. On the other three, till each is in `PLAN_DECIDES`, that's Skip today and Move to a time for the steps,
+        and nothing for the reads.
       - **Where the runner plans its own go, a move only holds the step till its time:** it's back on the list
         then, in its own place. Where HandsFreeOS decides, it goes first from then on, and a runner with nothing else
         to do is told to look again at that time.
