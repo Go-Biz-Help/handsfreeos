@@ -37,3 +37,5 @@ eb3e8ee72b2f7da7c1bdb60ea142b385a58b5adf:apps/extension/src/messages.ts:linkedin
 # id and secret. The next commit words both lines so nothing reads that way.
 8885c4300e48cbe33e9e8398848ba8a9d8ac1c1a:apps/extension/src/jobs/linkedin/comment-research.ts:linkedin-client-id:27
 8885c4300e48cbe33e9e8398848ba8a9d8ac1c1a:apps/extension/test/comment-research-networks.test.ts:linkedin-client-secret:20
+# Not a key: a made-up Pipedrive token in a test, on the Pipedrive move's branch.
+a03b6a237bd974770b0e139b43fc8cbc7e71b98f:apps/worker/test/migrations-pipedrive.test.ts:generic-api-key:23
