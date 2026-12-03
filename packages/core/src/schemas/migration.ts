@@ -130,6 +130,13 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
         'A token reaches one sub-account. Moving several? Connect each one with its own token, then choose where each one lands — several can share one business.',
     },
   },
+  /** A sign-in only: Jobber has no tokens to paste, and one sign-in is one Jobber account (2026-12-03). */
+  jobber: {
+    blurb:
+      'Clients, requests, quotes, jobs with their visits, and invoices, counted before anything moves.',
+    signIn: { agency: false },
+    token: null,
+  },
 };
 
 /** The adapters that actually work today: the ones with a way in. The rest are named so the seam is the same. */

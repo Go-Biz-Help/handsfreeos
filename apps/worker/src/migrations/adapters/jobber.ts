@@ -50,7 +50,13 @@ import type {
   SourcePage,
   SourceRecord,
 } from '@hfos/core/server';
-import { CANONICAL_SCHEMA_VERSION, migrationCategory, releaseCapability } from '@hfos/core/server';
+import {
+  CANONICAL_SCHEMA_VERSION,
+  isSourceRateLimit,
+  migrationCategory,
+  releaseCapability,
+  SourceRateLimitError,
+} from '@hfos/core/server';
 
 export const JOBBER_ADAPTER_VERSION = '1.0.0';
 
@@ -65,8 +71,13 @@ const TOKEN_URL = `${API_BASE}/oauth/token`;
 const THROTTLE_TRIES = 8;
 /** How many times a dropped or busy request (timeout, 502, 503, 504) is asked again before the page fails. */
 const NETWORK_TRIES = 3;
-/** How many times a 429 from Jobber's request limiter is waited out. */
-const RATE_LIMIT_TRIES = 6;
+/** How many times a short 429 from Jobber's request limiter is waited out here. */
+const RATE_LIMIT_TRIES = 3;
+/**
+ * The longest wait spent here. Anything longer goes back to the queue as a SourceRateLimitError, because the loop
+ * running this batch also sends a business's texts and emails, and holding it for Jobber would hold those too.
+ */
+const SHORT_WAIT_MS = 10_000;
 /** Below this many points left in the bucket, wait for it to refill a little before the next query. */
 const BUCKET_FLOOR = 2_500;
 
@@ -101,6 +112,15 @@ export class JobberError extends Error {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * What a fallback must never swallow: a dead sign-in, which the screen has to ask about, and Jobber saying to wait,
+ * which the engine turns into the batch going back in the queue.
+ */
+const mustPassOn = (e: unknown): boolean =>
+  isSourceRateLimit(e) ||
+  (e as JobberError).code === 'unauthorized' ||
+  (e as JobberError).code === 'disconnected';
 
 const checksum = (v: unknown) =>
   createHash('sha256')
@@ -688,11 +708,16 @@ export function createJobberAdapter(config: JobberConfig): CrmSourceAdapter {
         throw new JobberError(`Jobber didn’t answer (${(e as Error).message}).`, 0, 'http_error');
       }
       clearTimeout(timer);
-      if (res.status === 429 && limited < RATE_LIMIT_TRIES) {
-        limited += 1;
+      if (res.status === 429) {
+        // Jobber's request limit: 2,500 in five minutes for this app and account.
         const after = Number(res.headers.get('retry-after'));
-        await sleep(Number.isFinite(after) && after > 0 ? after * 1000 : 5_000 * limited);
-        continue;
+        const waitMs = Number.isFinite(after) && after > 0 ? after * 1000 : 5_000 * (limited + 1);
+        if (waitMs <= SHORT_WAIT_MS && limited < RATE_LIMIT_TRIES) {
+          limited += 1;
+          await sleep(waitMs);
+          continue;
+        }
+        throw new SourceRateLimitError('Jobber asked us to slow down.', Math.max(waitMs, 60_000));
       }
       if ([502, 503, 504].includes(res.status) && attempt < NETWORK_TRIES) {
         await sleep(2_000 * attempt);
@@ -725,8 +750,6 @@ export function createJobberAdapter(config: JobberConfig): CrmSourceAdapter {
           /disconnected/i.test(said) ? 'disconnected' : 'unauthorized',
         );
       }
-      if (res.status === 429)
-        throw new JobberError('Jobber asked us to slow down.', 429, 'rate_limited');
       if (!res.ok)
         throw new JobberError(`Jobber answered ${res.status}.`, res.status, 'http_error');
 
@@ -735,10 +758,14 @@ export function createJobberAdapter(config: JobberConfig): CrmSourceAdapter {
       const rate = cost?.throttleStatus?.restoreRate || 500;
       if (body.errors?.some((e) => e.extensions?.code === 'THROTTLED')) {
         throttled += 1;
-        if (throttled > THROTTLE_TRIES)
-          throw new JobberError('Jobber kept asking us to wait.', 429, 'throttled');
         const want = cost?.requestedQueryCost ?? BUCKET_FLOOR;
-        await sleep(Math.min(30_000, (Math.max(0, want - (left ?? 0)) / rate) * 1000 + 1_000));
+        const waitMs = (Math.max(0, want - (left ?? 0)) / rate) * 1000 + 1_000;
+        if (waitMs > SHORT_WAIT_MS || throttled > THROTTLE_TRIES)
+          throw new SourceRateLimitError(
+            'Jobber’s points for this account are used up for now.',
+            waitMs,
+          );
+        await sleep(waitMs);
         continue;
       }
       if (body.errors?.length) {
@@ -824,11 +851,7 @@ export function createJobberAdapter(config: JobberConfig): CrmSourceAdapter {
       } catch (e) {
         // Jobber wouldn't say. Everything is asked for as written, and a page that fails says why.
         schemaAsked = null;
-        if (
-          (e as JobberError).code === 'unauthorized' ||
-          (e as JobberError).code === 'disconnected'
-        )
-          throw e;
+        if (mustPassOn(e)) throw e;
         return null;
       }
     })();
@@ -1160,11 +1183,7 @@ export function createJobberAdapter(config: JobberConfig): CrmSourceAdapter {
           },
         ];
       } catch (e) {
-        if (
-          (e as JobberError).code === 'unauthorized' ||
-          (e as JobberError).code === 'disconnected'
-        )
-          throw e;
+        if (mustPassOn(e)) throw e;
         return [
           {
             externalScopeId: connection.externalAccountId ?? 'jobber',
@@ -1258,7 +1277,7 @@ export function createJobberAdapter(config: JobberConfig): CrmSourceAdapter {
           }
         } catch (e) {
           const err = e as JobberError;
-          if (err.code === 'unauthorized' || err.code === 'disconnected') throw e;
+          if (mustPassOn(e)) throw e;
           const ourFault = err.code === 'graphql';
           findings.push({
             code: ourFault ? 'jobber.request_refused' : 'jobber.scan_failed',

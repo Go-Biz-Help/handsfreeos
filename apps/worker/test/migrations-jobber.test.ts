@@ -7,6 +7,7 @@
  * a shape HandsFreeOS accepts, jobs and their visits tied together.
  */
 import {
+  isSourceRateLimit,
   parseCanonical,
   type CanonicalEnvelope,
   type MappingContext,
@@ -200,6 +201,41 @@ describe('reading Jobber a page at a time', () => {
     expect(calls).toBe(2);
     expect(p.records.map((r) => r.objectId)).toEqual(['job_1']);
     expect(p.done).toBe(true);
+  });
+
+  it('hands a long wait back to the queue rather than holding the worker', async () => {
+    serve(
+      () =>
+        new Response(JSON.stringify({ message: 'Too many requests' }), {
+          status: 429,
+          headers: { 'retry-after': '120' },
+        }),
+    );
+    const adapter = createJobberAdapter(configured);
+    const failed = await adapter.list(connection, scope, 'jobs', { cursor: null }).catch((e) => e);
+    expect(isSourceRateLimit(failed)).toBe(true);
+    expect(failed.retryAfterMs).toBe(120_000);
+  });
+
+  it('hands an empty points bucket back to the queue too', async () => {
+    serve(({ query }) =>
+      query.includes('jobs')
+        ? {
+            errors: [{ message: 'Throttled', extensions: { code: 'THROTTLED' } }],
+            extensions: {
+              cost: {
+                requestedQueryCost: 9_000,
+                throttleStatus: { currentlyAvailable: 0, restoreRate: 500 },
+              },
+            },
+          }
+        : { data: {} },
+    );
+    const adapter = createJobberAdapter(configured);
+    const failed = await adapter.list(connection, scope, 'jobs', { cursor: null }).catch((e) => e);
+    expect(isSourceRateLimit(failed)).toBe(true);
+    // 9,000 points at 500 a second, and a second to spare.
+    expect(failed.retryAfterMs).toBe(19_000);
   });
 
   it('says a refusal is a refusal, not an empty account', async () => {
