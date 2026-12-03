@@ -19,8 +19,8 @@
     "apps/web/src/addons/design/editor/attach-dialog.tsx": "3469940f7e2a",
     "apps/web/src/addons/design/editor/color.tsx": "f2eb4708faff",
     "apps/web/src/addons/design/editor/crop-dialog.tsx": "32dd527ec855",
-    "apps/web/src/addons/design/editor/download-dialog.tsx": "b5c5f3353307",
-    "apps/web/src/addons/design/editor/editor.tsx": "3e773fe3cd63",
+    "apps/web/src/addons/design/editor/download-dialog.tsx": "7b95fb8d4b64",
+    "apps/web/src/addons/design/editor/editor.tsx": "dda5daa67f38",
     "apps/web/src/addons/design/editor/font-pick.tsx": "3e85ea362592",
     "apps/web/src/addons/design/editor/many-dialog.tsx": "52c2faee5555",
     "apps/web/src/addons/design/editor/open.tsx": "177cc1395b84",
@@ -30,7 +30,7 @@
     "apps/web/src/addons/design/editor/rail.tsx": "210467b4b06a",
     "apps/web/src/addons/design/editor/resize-dialog.tsx": "856ce2285fb5",
     "apps/web/src/addons/design/editor/save-file.ts": "b1858c263463",
-    "apps/web/src/addons/design/editor/stage.ts": "da4ddeae0d0b",
+    "apps/web/src/addons/design/editor/stage.ts": "2e1c52686ac9",
     "apps/web/src/addons/design/editor/versions-dialog.tsx": "3842d7110faa",
     "apps/web/src/addons/design/email/campaign-email-slot.tsx": "478097cf5f62",
     "apps/web/src/addons/design/email/make-email-dialog.tsx": "badaedaa3c3d",
@@ -977,49 +977,49 @@
     {
       "path": "Editor → the page: Shift and a click picks several things (or Ctrl/⌘ A for everything on the page); they move, resize and turn as one",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:917",
+      "file": "apps/web/src/addons/design/editor/stage.ts:919",
       "covered": "yes",
       "by": "design_change_design takes up to 40 steps in one change, each naming a thing by its id, so several things change together; group makes them one for the editor"
     },
     {
       "path": "Editor → the page: a box dragged on empty paper, or from beside the page, picks everything it touches (a group whole; Shift adds to what’s picked; locked things are left out)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:1233",
+      "file": "apps/web/src/addons/design/editor/stage.ts:1235",
       "covered": "yes",
       "by": "the Assistant has nothing to pick: design_get_design lists every thing on the page with its id and where it sits, and each step of design_change_design names a thing by its id"
     },
     {
       "path": "Editor → the page: a group is picked whole with one click, and a second click picks one thing inside it",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:906",
+      "file": "apps/web/src/addons/design/editor/stage.ts:908",
       "covered": "yes",
       "by": "design_change_design group and ungroup with thingIds; design_get_design says which things share a group. A step still names one thing by its id, grouped or not"
     },
     {
       "path": "Editor → the page: double-click a picture to crop it (a picture in a frame: to choose the part that shows)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:1058",
+      "file": "apps/web/src/addons/design/editor/stage.ts:1060",
       "covered": "partly",
       "by": "design_change_design change with crop: square, tall, wide, story or whole, around the picture’s middle. A part picked by eye is the Crop box’s own"
     },
     {
       "path": "Editor → the page: double-click an empty frame to choose its picture (it’s picked alone, even inside a photo grid, and Pictures opens)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:1057",
+      "file": "apps/web/src/addons/design/editor/stage.ts:1059",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which says which things are frames, which are empty and what each is cut to): change on the frame’s id with pictureId from read_picture_list, or photo from design_search_photos"
     },
     {
       "path": "Editor → the page: click to pick, drag to move, drag a handle to resize or turn; a locked thing is picked alone by a click (a group locked whole is picked whole) and can’t be dragged, resized or turned",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:529",
+      "file": "apps/web/src/addons/design/editor/stage.ts:531",
       "covered": "yes",
       "by": "design_change_design change with x, y, width, height and rotation, in the page’s own units (design_get_design page says how big the page is). design_change_design (Confirm card; after design_get_design, which names each thing by id and where it is). It places things by numbers, never by eye; a locked thing is changed the same way"
     },
     {
       "path": "Editor → the page: a locked thing that’s picked shows a small lock at its corner; pressing it unlocks the thing, or every thing of a group locked whole",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:649",
+      "file": "apps/web/src/addons/design/editor/stage.ts:651",
       "covered": "yes",
       "by": "design_get_design says which things are locked; design_change_design change with locked: false unlocks one, and a step for each unlocks a group"
     },
@@ -1061,7 +1061,7 @@
     {
       "path": "Editor → the page: the size said under a thing while it’s resized (“320 × 180”, “2.5 × 1.25 in”), and the angle while it’s turned (“45°”)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/stage.ts:1183",
+      "file": "apps/web/src/addons/design/editor/stage.ts:1185",
       "covered": "person",
       "by": "the person’s own view of the page while they drag; design_get_design says each thing’s size and angle"
     },
@@ -1089,7 +1089,7 @@
     {
       "path": "Editor → the page: a table dragged by a corner grows words and all; by a side it’s wider or narrower and its words wrap again; by its bottom its rows are given more room, and it stops at its words",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:957",
+      "file": "apps/web/src/addons/design/editor/stage.ts:959",
       "covered": "yes",
       "by": "design_change_design change with width (its words wrap again and it’s as tall as they need), height (a least: shorter than its words isn’t taken) and size (its words’ size). With lockRatio true a width changes its words’ size too"
     },
@@ -1864,58 +1864,72 @@
       "by": "design_resize_design (Confirm card): answers the copy’s name and link; a template’s copy is a template, on Templates"
     },
     {
-      "path": "Download → “<name> · Flyer · 8.5 × 11 in”, File type: PNG (sharpest), JPG (smaller) or PDF (every page in one file)",
+      "path": "Download → “<name> · Flyer · 8.5 × 11 in”, File type: PNG (sharpest), JPG (smaller) PDF (every page in one file) or, on a design that can move, Video (the design playing)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:198",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:277",
       "covered": "person",
       "by": "a file drawn in the person’s browser; the editor place says what each type is best for. design_put_on_record puts a PDF or a PNG on a customer’s page"
     },
     {
-      "path": "Download → Pages, on a design with more than one: All n pages (“n pictures, one for each page, in one zip file.”) or Page n only",
+      "path": "Download → Pages, on a design with more than one: All n pages (“n pictures, one for each page, in one zip file.”) or Page n only; for a video, “All n pages, one after another” or Page n only",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:226",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:305",
       "covered": "person",
       "by": "a choice about a file drawn in the person’s browser; the editor place says pictures of several pages come as one zip and a PDF holds them all"
     },
     {
       "path": "Download → See-through background (PNG): leaves the page’s own color out",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:241",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:324",
       "covered": "person",
       "by": "a choice about a file drawn in the person’s browser; the editor place says what it’s for"
     },
     {
       "path": "Download → Print edges (a PDF of a design in inches): an eighth of an inch past the cut, with marks where to cut",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:253",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:336",
       "covered": "person",
       "by": "a choice about a file drawn in the person’s browser; the editor place says what a print shop means by them"
     },
     {
-      "path": "Download → how big it comes out: “2,550 × 3,300 pixels, 300 dots an inch”, “2 pages, 300 dots an inch”, or “Each page comes out at its own size” for pictures of pages that differ; and why a very big design is less sharp",
+      "path": "Download → how big it comes out: “2,550 × 3,300 pixels, 300 dots an inch”, “2 pages, 300 dots an inch”, or “Each page comes out at its own size” for pictures of pages that differ; for a video “1,080 × 1,350 pixels, 10 s long”; and why a very big design is less sharp",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:258",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:341",
       "covered": "yes",
-      "by": "design_get_design size and pages, with each page’s own size when it says one; the editor place says a post downloads at its pixels, print at up to 300 dots an inch, and each page at its own size"
+      "by": "design_get_design size and pages, and every page’s seconds for how long a video is (the editor place says a video comes out at the page’s own shape, up to full HD), with each page’s own size when it says one; the editor place says a post downloads at its pixels, print at up to 300 dots an inch, and each page at its own size"
     },
     {
-      "path": "Download → Download PNG / JPG / PDF (“<file> is in your downloads.”, or why it couldn’t be drawn)",
+      "path": "Download → Download PNG / JPG / PDF / video (“<file> is in your downloads.”, or why it couldn’t be drawn)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:285",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:424",
       "covered": "person",
       "by": "the file is drawn by the person’s browser and saved on their computer"
     },
     {
-      "path": "Download → Save to Your pictures (people who can change the business’s pages; “<name> is in Your pictures.”)",
+      "path": "Download → Video → what’s said under its size: “Nothing here moves yet, so the video will show it standing still…”, that this browser makes a WebM, that this browser can’t make a video (the button is off), or that a video can be up to 3 min long and how long this would be (the button is off)",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:359",
+      "covered": "yes",
+      "by": "design_get_design says whether anything moves (each thing’s motion, each page’s turn) and every page’s seconds; the editor place says a video can be up to 3 minutes, that it has no sound yet, and that Chrome and Edge on a computer make an MP4"
+    },
+    {
+      "path": "Download → Video → while it’s made: how far along it is (“Making your video… 42%”, and a bar), and Stop (“Stopped. No video was made.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:276",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:404",
+      "covered": "person",
+      "by": "a video is made in the person’s own browser and saved on their computer; the editor place says what it is, how long one can be and which browsers make an MP4"
+    },
+    {
+      "path": "Download → Save to Your pictures (not for a video; people who can change the business’s pages; “<name> is in Your pictures.”)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:415",
       "covered": "yes",
       "by": "design_keep_as_picture (Confirm card): HandsFreeOS draws the page asked for and keeps it in Your pictures in about a minute; refused with design_keep_forbidden (who can), design_page_gone or picture_library_full. read_picture_list sees it once it is ready"
     },
     {
-      "path": "Download → under the buttons: put it in a campaign email above some words and a button, or who can save it for you",
+      "path": "Download → under the buttons: put it in a campaign email above some words and a button, or who can save it for you (not under a video)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:291",
+      "file": "apps/web/src/addons/design/editor/download-dialog.tsx:437",
       "covered": "yes",
       "by": "the editor place says both, and why an email of only a picture often lands in spam"
     },

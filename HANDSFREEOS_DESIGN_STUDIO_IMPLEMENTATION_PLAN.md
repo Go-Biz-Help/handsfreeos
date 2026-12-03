@@ -143,7 +143,11 @@ from the first batch, the order is:
     things to do while it shows, six ways for one page to give way to the next, and Play, which shows the design
     moving on the page itself.
 
-    16b. **A video to download, with sound.** Made in the browser from the same frames Play shows.
+    16b. **A video to download (built).** Download makes an MP4 of the design playing, in the browser, from the
+    same pictures Play shows.
+
+    16c. **Sound on a design.** A sound of the business's own, heard in Play and in the video. It needs
+    somewhere to keep sounds first.
 
 Then, each after the owner's picks, since they cost money or are big builds: stock videos and music (never Pexels
 or Pixabay), mockups, 3D, whether forms and sheets belong in a design at all, and AI designs (what's missing from
@@ -533,7 +537,24 @@ what the Assistant makes and changes today).
   goes out and moves, when and how fast; how long a page shows and how it turns; and a whole page coming in.
 - **Where it differs from the notes.** The notes came with pictures of another tool's lists of animations.
   The ways, their names and how each moves are ours, worked out by sums of our own. No timeline and no
-  keyframes: a thing says how it comes in and when. No migration. The video file and sound are part 16b.
+  keyframes: a thing says how it comes in and when. No migration. The video file is part 16b and sound is
+  part 16c.
+
+## Part 16b as built
+
+- **Video, a fourth kind in Download.** The design playing, as a file: every page one after another, or the
+  page that's showing alone.
+- **An MP4,** which phones and feeds take, at the page's own shape: a post at its own pixels, a small page
+  brought up to full HD and a big one brought down to it.
+- **Made in the browser,** a picture at a time from the same film Play shows, so the file is what was watched.
+  Nothing is sent anywhere, and the worker is never asked.
+- **It says how far along it is,** and Stop gives it up. A ten-second post takes a couple of seconds to make.
+- **Three minutes at most.** A longer design is told so, and what to do, before anything is made.
+- **Where a browser can't make an MP4** it makes a WebM and says so first. Where it can make neither it says to
+  use Chrome or Edge.
+- **Where it differs from the notes.** The note asked for videos "because we will be introducing animations
+  and audio". The video is here and sound is its own part, 16c: a sound has to be kept somewhere before a
+  design can carry it. No migration.
 
 ## Staying clear of Canva
 

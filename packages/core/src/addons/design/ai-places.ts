@@ -15,6 +15,7 @@ import { WORD_LOOKS } from './looks';
 import { STOCK_LIBRARY } from './photos';
 import { DESIGN_SIZES } from './sizes';
 import { CROP_SHAPE_NAMES, TEXT_EFFECT_NAMES } from './things';
+import { VIDEO_SECONDS_MOST } from './video';
 import { DESIGN_GROUP_WORDS, DESIGN_PAGES as P, DESIGN_WORDS as W } from './words';
 
 const NAME = W.title;
@@ -169,7 +170,8 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
       `Make something move: pick it on the page, then ${E.rail.motion} on the left and a tile under ${E.motion.comesIn} (${E.motion.goesOut} and ${E.motion.whileShown} are under it). The tile plays itself under the pointer, and pressing it plays that part of the page once. ${E.motion.startsAfter} makes it wait, so things come in one after another`,
       `Make a whole page come in: click an empty part of the page so nothing is picked, then ${E.rail.motion} → ${E.motion.pageAll} and a tile. Everything on the page comes in that way, one after another from the top down. ${E.motion.none} takes it off again`,
       `Set how long a page shows and how it goes to the next: with nothing picked, ${E.rail.motion} → ${E.motion.pageShows} (1 to 30 seconds), and a tile under ${E.motion.turn}`,
-      `Watch the design move: ${E.motion.play} along the top plays it on the page from the page that’s showing; drag the bar to go through it, and Esc or ${E.motion.stop} goes back to changing it. A file from ${E.download} is a still picture: everything is in its place`,
+      `Watch the design move: ${E.motion.play} along the top plays it on the page from the page that’s showing; drag the bar to go through it, and Esc or ${E.motion.stop} goes back to changing it. A ${L.png}, a ${L.jpg} or a ${L.pdf} from ${E.download} is a still picture: everything is in its place`,
+      `Get a video of the design to post as a reel or a story: ${E.download} → ${L.video}. It’s the design playing, as an MP4, made in the person’s browser: every page one after another, or the page that’s showing alone. It comes out at the page’s own shape, up to full HD, and can be up to ${VIDEO_SECONDS_MOST / 60} minutes long. It has no sound yet. The dialog says how far along it is, and ${L.videoStop} gives it up. Where a browser can’t make an MP4 the dialog says so first: Chrome and Edge on a computer can`,
       `Undo a change: ${E.undo} along the top, or Ctrl+Z (⌘Z on a Mac)`,
       `Get words written, or written again: pick a box of words, then ${I.title} at the top of the right-hand panel. Type what they should say and press ${I.write}, or press one of ${hows}. Press one of the ways that come back to put it in the box; ${E.undo} brings the old words back. Each ask counts toward the business’s daily AI limit`,
       `Have the Assistant change the design while it’s open: ${E.assistant.open} along the top (Ctrl+J, or ⌘J on a Mac). The editor moves over for it; say what to change, press Confirm on its card, and the page shows it at once. ${E.undo} takes it back, and the design as it was is kept in ${V.title}`,
@@ -197,6 +199,7 @@ export const DESIGN_PLACES: readonly AppPlace[] = [
       'the Assistant places things by numbers, never by eye: it can’t see the page. After it changes a design, look at the page and move what needs it',
       `a change made in the editor in the second or two before the Assistant’s own change lands may not be saved yet: the editor then says the design changed somewhere else and asks to reload, and that last change is made again. The top says ${E.saved} when it’s safe`,
       'the Assistant can’t download a file to the person’s computer: that’s the editor’s Download. It can put the PDF or PNG on a customer’s page instead',
+      'the Assistant can’t make a video of a design: a video is made in the person’s own browser, from the editor’s Download. It sets how the design moves, and says where Video is',
       `the Assistant can’t run ${M.open} or ${M.use}: the person’s browser measures and draws the design. It can read a design’s words and write a campaign’s email in blocks itself`,
     ],
     path: '[designId]',

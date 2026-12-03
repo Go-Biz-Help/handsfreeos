@@ -1038,6 +1038,35 @@ Download draws the file in the browser, from the same drawing the editor shows.
   pictures and put it at the top of a campaign email above the words and a button. An email that is only a picture
   often lands in spam, and the screens say so.
 
+## A video
+
+Download has a fourth kind, **Video**: the design playing ("Motion", above), as a file. It's made in the browser
+like every download, and nothing is sent anywhere.
+
+- **It's what Play shows.** `makeVideo` in the editor's `video.ts` asks `drawFilm` for the same film the player
+  plays, draws it a picture at a time, thirty a second (`VIDEO_FPS`), and hands each to the browser's own video
+  maker (WebCodecs). mediabunny puts the file together; it's loaded only when a video is asked for.
+- **An MP4 wherever the browser can make one** (H.264, which phones and feeds take), with the parts a player reads
+  first at the front. **A WebM where it can't** (VP9, then VP8), and the dialog says so before the download. A
+  browser that can make neither is told to use Chrome or Edge, and the button is off.
+- **How big** is `videoSizeOf` in core's `video.ts`, from the page the video starts on. A design to post comes out
+  at its own pixels. A small page (a flyer in inches, a business card) is brought up until its shorter side is
+  1,080, and a big one down until its longer side is 1,920. Both sides are always even, which the makers ask.
+- **The first page fills the frame exactly.** `drawFilm` is told the size in pixels (`size`), not a scale, and
+  stretches each way by its own hair, so no line of black shows along an edge.
+- **More than one page:** all of them one after another, or the page that's showing alone. Pages of other sizes
+  sit whole in the first one's frame, on black, as they play.
+- **Three minutes at most** (`VIDEO_SECONDS_MOST`): the file is put together in the browser's memory. A longer
+  design is told how long it is and what to do, and the button is off.
+- **A design where nothing moves still makes a video,** of it standing still for its seconds. The dialog says so,
+  and where to make things move.
+- **It says how far along it is,** in the button and on a bar, and **Stop** gives it up: nothing is downloaded,
+  and the dialog stays open. Leaving the editor stops it too.
+- **It keeps going in a tab that isn't being looked at.** Between pictures it waits on a message, not a timer,
+  which a browser slows to a crawl in the background.
+- **Save to Your pictures isn't offered for a video.** The library keeps pictures.
+- **No sound yet** (part 16c).
+
 ## A design on a customer
 
 ⋯ → **Put on a customer** keeps the design as a file on a customer or a company: every page as one PDF, or the
@@ -1657,7 +1686,7 @@ link to Templates opens the web.
   `MOTION_INS`, `MOTION_LOOPS` or `PAGE_TURNS`.
 - **Nothing a motion works out is kept in the drawing:** not where a thing is at a moment, how long a way in
   takes, or when a page starts. A drawing keeps what a person picked.
-- **Never move a thing a second way.** The page, a tile and (from part 16b) a video all ask `poseAt`,
+- **Never move a thing a second way.** The page, a tile and a video all ask `poseAt`,
   `letterPose` and `turnPlan`. Don't write a CSS animation or a tween that looks about right: it would drift
   from what's played and downloaded.
 - **A design that plays is laid out once.** `posePage` only puts shapes somewhere else and draws. Don't lay
@@ -1669,6 +1698,13 @@ link to Templates opens the web.
   the worker draws"); a film is hundreds of pictures.
 - **`motion.ts` never reads `doc.ts`,** as `charts.ts` doesn't. What a drawing's motion needs from both lives in
   `film.ts`.
+- **A video is the film, never a second drawing of it.** `makeVideo` draws with `drawFilm` and nothing else.
+  Don't record the player's canvas or the screen: a slow computer would drop pictures, and the file would be
+  the size of someone's window.
+- **A video is made in the browser, and its file never goes through the API or the worker.** It can be 100 MB.
+- **A video's sides are even, and it's an MP4 first.** Don't offer a size or a kind `videoSizeOf` and `planWith`
+  don't choose: an odd side is refused by H.264, and a WebM is refused by half the places a video is posted.
+- **mediabunny is loaded with `import()` inside `video.ts` only.** It mustn't land in the editor's first load.
 - **A locked thing is picked alone.** Nothing can be done to it with other things, so it never joins them: not by
   Shift and a click, a dragged box, or Ctrl or ⌘ with A. Only its own group brings it along, and leaves it where
   it is.
@@ -1944,11 +1980,29 @@ link to Templates opens the web.
 - **No new kind of thing, and the drawing's `v` stays 1.** Motion is optional parts on what's already there: no
   migration, and no `dataMigrations` step. An API from before part 16 would drop them on a save, which is why
   the editor asks before offering it.
-- **The file comes next.** Part 16 plays a design in the editor. A video to download, and sound, are part 16b.
+- **The file comes next.** Part 16 plays a design in the editor. A video to download is part 16b, and sound is
+  part 16c.
+
+## Where part 16b differs from the plan
+
+- **Not in the plan.** It's from the owner's note of 2 Dec 2026: "Add the ability to make videos as well because
+  we will be introducing animations and audio".
+- **Sound is its own part (16c).** A sound has to be kept somewhere before a design can carry it, and nothing in
+  the business's library keeps sounds yet. A video is useful without one.
+- **A fourth kind in Download, not a button of its own.** A video is another file of the same design, and the
+  dialog already asks which pages.
+- **mediabunny, not mp4-muxer.** mp4-muxer is the smaller library, and its own page says it's been taken over by
+  mediabunny. mediabunny is MPL-2.0: free to use as it comes, and only changes to its own files would have to be
+  published. It's used unchanged.
+- **No worker and no table.** Nothing is kept, so there's no migration.
 
 ## Not yet
 
-- A video to download, and sound on a design (part 16b). A design plays in the editor.
+- Sound on a design, in Play and in a video (part 16c).
+- A video longer than three minutes, a GIF, and a video with a see-through background.
+- A video the Assistant, the phone or the worker makes, and a video put on a customer or kept in the business's
+  library. A person downloads one in a browser.
+- Picking a video's size or how sharp it is. It comes out at the page's own shape, in full HD at most.
 - A motion drawn by hand: a path to follow, keyframes, or one thing's motion copied to another.
 - A thing that comes in when another is clicked, or links between pages. A design plays straight through.
 - A chart that draws itself in, bar by bar, and a table that fills in row by row. They move as one thing.
