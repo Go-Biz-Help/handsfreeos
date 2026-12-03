@@ -2,6 +2,8 @@
  * The demo player's on-screen pointer: an arrow that glides to what a scene clicks and shows the click, so a
  * recording reads as someone using the app. It never takes clicks itself.
  */
+import { sayingYes } from '@/components/ui/ask-first';
+
 const POINTER_ID = 'hfos-demo-pointer';
 const MOVE_MS = 650;
 
@@ -97,8 +99,8 @@ export async function pointAt(el: HTMLElement): Promise<void> {
 }
 
 /**
- * Points at `el`, shows the press, and clicks it. A browser "Are you sure?" the click opens says yes: the presenter
- * already chose this step, and the box would stop the scene halfway.
+ * Points at `el`, shows the press, and clicks it. An "Are you sure?" the click opens (the app's own box, or the
+ * browser's) says yes: the presenter already chose this step, and the box would stop the scene halfway.
  */
 export async function clickOn(el: HTMLElement): Promise<void> {
   await pointAt(el);
@@ -114,7 +116,7 @@ export async function clickOn(el: HTMLElement): Promise<void> {
   const ask = window.confirm;
   window.confirm = () => true;
   try {
-    el.click();
+    sayingYes(() => el.click());
   } finally {
     window.confirm = ask;
   }

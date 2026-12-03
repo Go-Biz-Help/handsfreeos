@@ -6,8 +6,12 @@ import {
   BIN_WORDS,
   can,
   closedBanner,
+  composerDraftKey,
   CONVERSATION_ACTIONS,
   CONVERSATION_DONE,
+  replyAllPeople,
+  replySubjectOf,
+  SEND_LATER_WORDS,
   customerFirstName,
   customerSinceLine,
   DRAFT_AFTER,
@@ -15,6 +19,7 @@ import {
   handoverNote,
   isSocialChannel,
   mailMoves,
+  MAIL_FOLDER_WORDS,
   memberLabel,
   NO_NUMBER_WORDS,
   notCustomerBanner,
@@ -42,12 +47,16 @@ import {
   ChevronDown,
   CircleCheck,
   Copy,
+  ExternalLink,
+  FolderInput,
   Inbox,
   Info,
   Link as LinkIcon,
   Loader2,
   Lock,
   Mail,
+  Maximize2,
+  Minimize2,
   MoreHorizontal,
   Phone,
   Share2,
@@ -95,10 +104,19 @@ import type {
   Tag,
   ThreadItem,
 } from '@/lib/api/types';
-import { dropDraft, useComposerDraft } from '@/lib/assistant/drafts';
+import { dropDraft, handDraft, useComposerDraft } from '@/lib/assistant/drafts';
 import { useCalls } from '@/lib/calls/call-provider';
+import {
+  openConversationWindow,
+  setFullScreen,
+  takeCarriedDraft,
+  useConversationFocus,
+  withFocus,
+  type CarriedDraft,
+} from '@/lib/conversation-focus';
 import { formatMoney } from '@/lib/format';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
+import { useUnread } from '@/lib/realtime/unread-provider';
 import { useMediaQuery } from '@/lib/use-media';
 import { SiteTag, WebsiteIcon } from './ai-bits';
 import {
@@ -112,6 +130,7 @@ import { ChannelIcon, ContactAvatar, QuietStrip, Words } from './bits';
 import { Composer, type ComposerTarget } from './composer';
 import { LaneSwitcher } from './lane-switcher';
 import { ContextPanel } from './context-panel';
+import { moveToFolder, MoveToFolderDialog } from './folder-bits';
 import {
   DraftCard,
   OwnMailDraft,
@@ -217,12 +236,48 @@ export function ConversationView({
   const canDelete = can(permissions, 'records.delete');
   const [deleting, setDeleting] = useState(false);
   const laneIds = c.lanes.length > 0 ? c.lanes.map((l) => l.id) : [c.id];
+  // The Inbox's own folders (2 Dec 2026, "Like Gmail"): every lane of the customer moves, as their row does.
+  const { summary: inboxSummary, refresh: refreshFolders } = useUnread();
+  const folders = inboxSummary?.folders ?? [];
+  const [movingToFolder, setMovingToFolder] = useState(false);
   const canSetUp = can(permissions, 'channels.manage');
   const phone = useMediaQuery('(max-width: 767px)') === true;
   // With the Assistant docked beside the inbox, the customer pane folds away (Customer details opens it).
   const assistantDocked = useAssistant().docked;
   // Edit on an Assistant text or email card for a number that isn't in Contacts lands here.
   const handedDraft = useComposerDraft(c.id);
+  // Full screen in this tab, or alone in a window of its own (lib/conversation-focus.ts): the menu and the list step
+  // aside, emails show wider and the message box grows taller.
+  const focus = useConversationFocus();
+  // What's in the message box now, so Open in a new window can take it along.
+  const typed = useRef<CarriedDraft | null>(null);
+  // Bumped when the draft goes to a new window, so the box here starts empty and the message can't go twice.
+  const [boxRound, setBoxRound] = useState(0);
+  /** Sent off to a window of its own with what was typed: this tab's box starts empty, not on the kept draft. */
+  const [poppedOut, setPoppedOut] = useState(false);
+  // In that new window: what was typed in the tab that opened it goes into the box, once.
+  useEffect(() => {
+    if (focus !== 'window') return;
+    const carried = takeCarriedDraft(c.id);
+    if (carried) handDraft(c.id, carried);
+  }, [focus, c.id]);
+  // Full screen: Esc goes back to the Inbox, unless a menu or dialog took it first or the cursor is in a box.
+  useEffect(() => {
+    if (focus !== 'full') return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const at = e.target instanceof HTMLElement ? e.target : null;
+      if (
+        at?.closest(
+          'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]',
+        )
+      )
+        return;
+      setFullScreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [focus]);
   const t = useThread(workspaceId, c.id, thread, allLanes);
   // A search result's message (`?message=…&at=…`): the thread opens at it and rings it.
   useOpenedMessage(t);
@@ -357,6 +412,24 @@ export function ConversationView({
   const tomorrow = snoozeOptions(timezone).find((o) => o.key === 'tomorrow')!;
   const tomorrowTime = zonedClock(tomorrow.until, timezone);
 
+  /** More → Open in a new window: this conversation alone in a window of its own, with what was typed. */
+  function popOut() {
+    const now = typed.current;
+    const draft = now && (now.text.trim() || now.subject?.trim()) ? now : null;
+    const path = `/app/w/${workspaceId}/inbox/${c.id}${withFocus(allLanes ? '?lanes=all' : '', 'window')}`;
+    const got = openConversationWindow(c.id, path, draft);
+    if (got === 'blocked') {
+      toast.error(CONVERSATION_ACTIONS.newWindowBlocked);
+      return;
+    }
+    if (got === 'opened' && draft) {
+      setUsedDraft(null);
+      setPoppedOut(true);
+      if (handedDraft) dropDraft(c.id);
+      setBoxRound((n) => n + 1);
+    }
+  }
+
   async function copyCounterpart() {
     const value = email ? c.counterpart : c.counterpartDisplay;
     try {
@@ -384,8 +457,12 @@ export function ConversationView({
     }
   }
 
-  /** Cancel on a text held for quiet hours: it never goes. A failed text sent again goes back as it was. */
+  /**
+   * Cancel on a text held for quiet hours: it never goes. A failed text sent again goes back as it was. Cancel send on
+   * an email sent later puts its words back in the message box, to change or send now.
+   */
   async function cancelHeld(messageId: string) {
+    const held = t.items.find((i) => i.id === messageId);
     try {
       const out = unwrap(
         await apiBrowser().POST('/v1/commands/message.cancel_scheduled', {
@@ -395,11 +472,40 @@ export function ConversationView({
       // A failed text tried again goes back to its old place, which may be further back than the newest page.
       if (out.stays) void t.bringBack(messageId);
       else t.forget(messageId);
+      if (held?.channel === 'email' && !out.stays && out.changed) {
+        const now = typed.current?.text.trim();
+        handDraft(c.id, {
+          text: [held.body ?? '', now].filter(Boolean).join('\n\n'),
+          ...(held.subject ? { subject: held.subject } : {}),
+          ...(held.ccAddresses.length ? { cc: held.ccAddresses } : {}),
+          mode: 'email',
+        });
+        toast.success(SEND_LATER_WORDS.cancelled(held.media.length));
+        return;
+      }
       toast.success(out.stays ? CONVERSATION_DONE.retryCancelled : CONVERSATION_DONE.heldCancelled);
     } catch (e) {
       toast.error(errorMessage(e));
       t.refresh();
     }
+  }
+
+  /**
+   * Reply or Reply all on an email in the thread (the owner, 2 Dec 2026): the box answers that email, under its subject
+   * and in its thread, keeping what was typed. Reply all copies in the others who were on it.
+   */
+  function replyToEmail(item: ThreadItem, all: boolean) {
+    handDraft(c.id, {
+      text: typed.current?.text ?? '',
+      subject: replySubjectOf(item),
+      mode: 'email',
+      replyTo: {
+        messageId: item.id,
+        subject: item.subject,
+        all,
+        people: all ? replyAllPeople(item, c.counterpart) : [],
+      },
+    });
   }
 
   /** Try again: the teammate writes a new draft for the same messages, with the reason. */
@@ -548,29 +654,42 @@ export function ConversationView({
     </div>
   ) : (
     <Composer
-      key={
+      key={`${
         handedDraft
           ? `${c.id}:${handedDraft.id}`
           : usedDraft
             ? `${c.id}:own:${usedDraft.forMessageId}`
             : c.id
-      }
+      }:${boxRound}`}
       target={target}
       variant={phone ? 'phone' : 'desktop'}
+      roomy={!!focus}
+      typedRef={typed}
+      draftScope={composerDraftKey.conversation(c.id)}
+      initialMode={handedDraft?.mode}
       onPending={t.addPending}
       onSettled={t.settlePending}
       onDropPending={t.dropPending}
       onEditPerson={person ? () => void editPerson() : undefined}
-      initialText={handedDraft?.text ?? usedDraft?.text}
+      initialText={handedDraft?.text ?? usedDraft?.text ?? (poppedOut ? '' : undefined)}
       initialSubject={handedDraft?.subject}
+      initialCc={handedDraft?.cc}
+      initialReplyTo={handedDraft?.replyTo}
+      initialFresh={handedDraft?.fresh}
       onSent={(out) => {
-        if (!out.crossChannel && c.status !== 'open') toast.success(SENT_WORDS.reopened);
+        if (!out.crossChannel && !out.moved && c.status !== 'open')
+          toast.success(SENT_WORDS.reopened);
         if (handedDraft) {
           handedDraft.onSent?.();
           dropDraft(c.id);
         }
         t.refresh();
         after();
+        // From their own address: it went in their own conversation with the customer, which opens.
+        if (out.moved)
+          router.push(
+            `/app/w/${workspaceId}/inbox/${out.conversationId}${withFocus(listQuery, focus)}`,
+          );
       }}
     />
   );
@@ -707,6 +826,19 @@ export function ConversationView({
       <div className="relative flex min-w-0 flex-1 flex-col">
         {/* Wide screens: name, assign, snooze, close, more. */}
         <header className="hidden h-16 flex-none items-center gap-2 border-b border-border bg-card pl-5 pr-4 md:flex">
+          {focus === 'full' ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setFullScreen(false)}
+              title={`${CONVERSATION_ACTIONS.backToInbox} (Esc)`}
+              className="-ml-1 mr-1"
+              data-testid="thread-back-to-inbox"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
+              {CONVERSATION_ACTIONS.backToInbox}
+            </Button>
+          ) : null}
           <ContactAvatar person={person} chat={chat} social={social} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-[15px] font-semibold" data-testid="thread-name">
@@ -720,7 +852,7 @@ export function ConversationView({
                 lanes={data.conversation.lanes}
                 currentId={c.id}
                 all={allLanes}
-                listQuery={listQuery}
+                listQuery={withFocus(listQuery, focus)}
               />
               {chat ? <WebsiteIcon className="h-3 w-3" /> : null}
               {social ? <SocialMark channel={social} className="h-3 w-3" /> : null}
@@ -835,6 +967,54 @@ export function ConversationView({
           )}
           <Button
             variant="ghost"
+            size="sm"
+            title={
+              c.mailFolder
+                ? MAIL_FOLDER_WORDS.inFolder(c.mailFolder.name)
+                : MAIL_FOLDER_WORDS.moveTo
+            }
+            onClick={() => setMovingToFolder(true)}
+            className={c.mailFolder ? 'text-accent-text' : undefined}
+            data-testid="move-to-folder"
+          >
+            <FolderInput className="h-3.5 w-3.5" strokeWidth={1.5} />
+            <span className="max-w-[140px] truncate max-lg:sr-only">
+              {c.mailFolder ? c.mailFolder.name : MAIL_FOLDER_WORDS.moveTo}
+            </span>
+          </Button>
+          {canArchive && !c.archived ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              title={CONVERSATION_ACTIONS.archive}
+              onClick={() => void actions.archive()}
+              data-testid="archive-conversation"
+            >
+              <Archive className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <span className="max-lg:sr-only">{CONVERSATION_ACTIONS.archiveButton}</span>
+            </Button>
+          ) : null}
+          {focus === 'window' ? null : (
+            <Button
+              variant="ghost"
+              size="icon"
+              title={focus ? CONVERSATION_ACTIONS.exitFullScreen : CONVERSATION_ACTIONS.fullScreen}
+              aria-label={
+                focus ? CONVERSATION_ACTIONS.exitFullScreen : CONVERSATION_ACTIONS.fullScreen
+              }
+              aria-pressed={!!focus}
+              onClick={() => setFullScreen(!focus)}
+              data-testid="thread-full-screen"
+            >
+              {focus ? (
+                <Minimize2 className="h-[18px] w-[18px]" strokeWidth={1.5} />
+              ) : (
+                <Maximize2 className="h-[18px] w-[18px]" strokeWidth={1.5} />
+              )}
+            </Button>
+          )}
+          <Button
+            variant="ghost"
             size="icon"
             className={assistantDocked ? undefined : 'min-[1440px]:hidden'}
             title={CONVERSATION_ACTIONS.customerDetails}
@@ -856,6 +1036,15 @@ export function ConversationView({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="min-w-[220px]">
+              {focus === 'window' ? null : (
+                <>
+                  <DropdownMenuItem onSelect={popOut} data-testid="thread-new-window">
+                    <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    {CONVERSATION_ACTIONS.newWindow}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
               {canCall ? (
                 <DropdownMenuItem
                   onSelect={() => calls.openDialer(callTarget)}
@@ -935,6 +1124,22 @@ export function ConversationView({
                   {email ? CONVERSATION_ACTIONS.copyEmail : CONVERSATION_ACTIONS.copyPhone}
                 </DropdownMenuItem>
               )}
+              {c.mailFolder ? (
+                <DropdownMenuItem
+                  onSelect={() =>
+                    void moveToFolder(workspaceId, laneIds, null).then((n) => {
+                      if (n > 0) {
+                        refreshFolders();
+                        after();
+                      }
+                    })
+                  }
+                  data-testid="thread-folder-inbox"
+                >
+                  <Inbox className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  {MAIL_FOLDER_WORDS.moveToInbox}
+                </DropdownMenuItem>
+              ) : null}
               {moves.length ? (
                 <>
                   <DropdownMenuSeparator />
@@ -1008,7 +1213,7 @@ export function ConversationView({
                 lanes={data.conversation.lanes}
                 currentId={c.id}
                 all={allLanes}
-                listQuery={listQuery}
+                listQuery={withFocus(listQuery, focus)}
               />
             ) : (
               <div className="truncate text-xs text-text-3">
@@ -1175,8 +1380,11 @@ export function ConversationView({
               onLoadEarlier={() => void t.loadEarlier()}
               onRetry={(id) => void retryMessage(id)}
               onCancelScheduled={(id) => void cancelHeld(id)}
+              customerAddress={c.channel === 'email' ? c.counterpart : null}
+              onReply={allLanes ? undefined : replyToEmail}
               tail={tail}
               timeZone={timezone}
+              wide={!!focus}
               aiFeedback={(item) => (
                 <ReplyFeedback
                   workspaceId={workspaceId}
@@ -1466,6 +1674,19 @@ export function ConversationView({
           }}
         />
       ) : null}
+      <MoveToFolderDialog
+        workspaceId={workspaceId}
+        open={movingToFolder}
+        onOpenChange={setMovingToFolder}
+        folders={folders}
+        conversationIds={laneIds}
+        rows={1}
+        current={c.mailFolder?.id ?? null}
+        onMoved={() => {
+          refreshFolders();
+          after();
+        }}
+      />
     </div>
   );
 }

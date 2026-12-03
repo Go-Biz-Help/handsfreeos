@@ -4,6 +4,7 @@ import {
   conversationChips,
   isSocialChannel,
   listTime,
+  MY_DRAFT_WORDS,
   previewLine,
   rowName,
   unreadLabel,
@@ -17,10 +18,12 @@ import { Pressable, View } from 'react-native';
 import { useAiColors } from '@/components/drafts';
 import {
   Clock,
+  Folder,
   Globe,
   Lock,
   Mail,
   MessageCircle,
+  PencilLine,
   Phone,
   Sparkles,
   UserRound,
@@ -105,6 +108,16 @@ export function RowChipView({ chip }: { chip: RowChip }) {
           <Text className="text-xs font-medium text-success-text">{chip.label}</Text>
         </View>
       );
+    case 'folder':
+      // The business's folder it's in (2 Dec 2026), when the list isn't that folder's.
+      return (
+        <View className={cn(base, 'max-w-[160px] bg-card-2')} testID="row-folder">
+          <Icon as={Folder} className="size-3 text-text-2" strokeWidth={1.75} />
+          <Text numberOfLines={1} className="shrink text-xs font-medium text-text-2">
+            {chip.label}
+          </Text>
+        </View>
+      );
     case 'closed':
       return (
         <View className={cn(base, 'rounded-full bg-success-soft px-2')}>
@@ -134,16 +147,25 @@ export const ConversationRow = React.memo(function ConversationRow({
   waitThreshold,
   timeZone,
   draftWaiting,
+  hasDraft = false,
+  folderShown = null,
   now,
   onPress,
+  onLongPress,
 }: {
   c: ConversationShape;
   myUserId: string;
   waitThreshold: number;
   timeZone: string;
   draftWaiting: boolean;
+  /** A reply was started here and not sent (kept while the app is open, `inbox/drafts.ts`). */
+  hasDraft?: boolean;
+  /** The folder the list is showing, whose own chip would only repeat it. */
+  folderShown?: string | null;
   now: number;
   onPress: (id: string) => void;
+  /** Its actions in a sheet (1 Dec 2026, app 1.0.3). */
+  onLongPress?: (id: string) => void;
 }) {
   // The row is the customer (0089): its badge counts what is unread on every line of theirs, as the web's does.
   const unreadCount = c.unreadTotal ?? c.unreadCount;
@@ -155,6 +177,7 @@ export const ConversationRow = React.memo(function ConversationRow({
     timeZone,
     now,
     teammateChip: 'handling',
+    folderShown,
   });
   const channelIcon = isSocialChannel(c.channel)
     ? SOCIAL_ICONS[c.channel]
@@ -170,6 +193,7 @@ export const ConversationRow = React.memo(function ConversationRow({
       accessibilityLabel={`${name}. ${previewLine(c, myUserId)}`}
       testID={`conversation-row-${c.id}`}
       onPress={() => onPress(c.id)}
+      onLongPress={onLongPress ? () => onLongPress(c.id) : undefined}
       className="min-h-[76px] flex-row gap-3 border-b border-border bg-card px-4 py-3 active:bg-card-2"
     >
       <View className="pt-0.5">
@@ -212,8 +236,17 @@ export const ConversationRow = React.memo(function ConversationRow({
         >
           {previewLine(c, myUserId)}
         </Text>
-        {chips.some((chip) => chip.kind !== 'stage') || c.assignee || unread ? (
+        {hasDraft || chips.some((chip) => chip.kind !== 'stage') || c.assignee || unread ? (
           <View className="mt-[7px] min-h-[22px] flex-row flex-wrap items-center gap-1.5">
+            {hasDraft ? (
+              <View
+                className="h-[22px] flex-row items-center gap-1 rounded-[6px] bg-card-2 px-1.5"
+                testID="row-my-draft"
+              >
+                <Icon as={PencilLine} className="size-3 text-danger-text" strokeWidth={1.75} />
+                <Text className="text-xs font-medium text-danger-text">{MY_DRAFT_WORDS.tag}</Text>
+              </View>
+            ) : null}
             {chips.map((chip, i) => (
               <RowChipView key={`${chip.kind}-${i}`} chip={chip} />
             ))}

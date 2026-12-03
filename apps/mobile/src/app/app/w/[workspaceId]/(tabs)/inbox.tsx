@@ -1,17 +1,27 @@
 import {
+  ADDRESS_MENU_WORDS,
   boxLabel,
+  BULK_WORDS,
   CALL_RINGS_WORDS,
+  CONVERSATION_ACTIONS,
+  CONVERSATION_DONE,
   COMPOSE_WORDS,
   holds,
   INBOX_SHOW_NOTES,
+  INBOX_STATUS_HOME,
   inboxEmptyWords,
   inboxShowOf,
   inboxShowPick,
+  MAIL_FOLDER_WORDS,
   NEEDS_PERSON,
+  OTHER_STATUSES_WORDS,
+  ROW_MENU_WORDS,
+  rowName,
+  searchesOtherStatuses,
   unreadFilterLabel,
-  type ConversationStatus,
   type InboxBoxKey,
   type InboxShowKey,
+  type InboxStatus,
 } from '@hfos/core';
 import { router, type Href } from 'expo-router';
 import * as React from 'react';
@@ -20,15 +30,28 @@ import { FlatList, Pressable, View } from 'react-native';
 import { hasCallingKit } from '@/calls/kit';
 import { useAiColors } from '@/components/drafts';
 import {
+  Archive,
+  CheckCheck,
+  CircleCheck,
+  Folder,
   Grip,
   Inbox as InboxIcon,
+  Mail,
+  RotateCcw,
   Search,
   Sparkles,
   SquarePen,
   UserRound,
   X,
 } from '@/components/icons';
+import { AddressPicker } from '@/components/inbox/address-picker';
 import { ConversationRow } from '@/components/inbox/conversation-row';
+import { MoveToFolderSheet } from '@/components/inbox/folder-sheet';
+import { useActionsSheet, type SheetAction } from '@/components/ui/actions-sheet';
+import { Button } from '@/components/ui/button';
+import { SwipeRow, type SwipeAction } from '@/components/ui/swipe-row';
+import { conversationActions, moveToFolder } from '@/inbox/actions';
+import { usePhoneDraftIds } from '@/inbox/drafts';
 import { NewMessageSheet } from '@/components/inbox/new-message-sheet';
 import { ShowPicker } from '@/components/inbox/show-picker';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
@@ -40,6 +63,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { Text } from '@/components/ui/text';
 import {
   useBusinessSettings,
+  useInboxAddresses,
   useInboxList,
   useNow,
   useTeammate,
@@ -50,11 +74,16 @@ import { SearchEverythingRow } from '@/search/rows';
 /** An Inbox that can't draw shows why, and the other tabs still work. */
 export { ScreenError as ErrorBoundary } from '@/components/shell/screen-error';
 
+/** A row of the list: a customer, or the line before a search's other statuses, or what's above it when nothing came first. */
+type Entry = InboxItem | { readonly kind: 'heading' | 'none' };
+
 /**
- * Inbox (the canvas's "The list"): Mine, Unassigned and All with their counts; one chip for what it shows (Open,
- * Snoozed, Closed, Other mail or Spam, M19); Unread; the AI teammate's boxes; and the conversations, newest first,
- * read from the phone's copy with this phone's own changes over them. The list is virtualized: only the rows on
- * screen are drawn. Its box filters conversations, and ends the list with Search everything for what was typed.
+ * Inbox (the canvas's "The list"): Mine, Unassigned and All with their counts; one chip for what it shows (All, where
+ * it starts, Open, Snoozed, Closed, Other mail or Spam, M19); Unread; the AI teammate's boxes; and the conversations,
+ * newest first, read from the phone's copy with this phone's own changes over them. A search on one status lists that
+ * status's matches, then the other statuses' under a line (Chris, 2026-12-02), as the web does. The list is
+ * virtualized: only the rows on screen are drawn. Its box filters conversations, and ends the list with Search
+ * everything for what was typed.
  *
  * The person's own mail is in the list beside the team's, each thread of theirs marked "Only you" (in Mine and All,
  * Other mail and Spam). It has no page of its own (Chris, 2026-11-11), as on the web.
@@ -68,16 +97,51 @@ export default function Inbox() {
   const mayCompose = !viewing && holds(business, 'inbox.use');
   const [composing, setComposing] = React.useState(false);
   const [box, setBox] = React.useState<InboxBoxKey>('all');
-  const [status, setStatus] = React.useState<ConversationStatus>('open');
+  const [status, setStatus] = React.useState<InboxStatus>(INBOX_STATUS_HOME);
   const [unread, setUnread] = React.useState(false);
+  // One of the business's folders (2 Dec 2026, "Like Gmail"), or one of its addresses (1 Dec): either narrows the list.
+  const [folderId, setFolderId] = React.useState<string | null>(null);
+  const [address, setAddress] = React.useState<string | null>(null);
+  // The row whose Move to folder is open: every lane of it, and the folder it's in.
+  const [moving, setMoving] = React.useState<{ ids: string[]; current: string | null } | null>(
+    null,
+  );
   const [typed, setTyped] = React.useState('');
   const [q, setQ] = React.useState('');
   React.useEffect(() => {
     const timer = setTimeout(() => setQ(typed.trim()), 300);
     return () => clearTimeout(timer);
   }, [typed]);
-  const filter = React.useMemo(() => ({ box, status, q, unread }), [box, status, q, unread]);
-  const { items, counts, loading } = useInboxList(filter);
+  const filter = React.useMemo(
+    () => ({
+      box,
+      status,
+      q,
+      unread,
+      ...(folderId ? { folderId } : {}),
+      ...(address ? { address } : {}),
+    }),
+    [box, status, q, unread, folderId, address],
+  );
+  const { items, others, counts, folders, loading } = useInboxList(filter);
+  const addresses = useInboxAddresses();
+  const folder = folderId ? (folders.find((f) => f.id === folderId) ?? null) : null;
+  // A folder taken away elsewhere: back to the Inbox.
+  React.useEffect(() => {
+    if (folderId && !loading && !folders.some((f) => f.id === folderId)) setFolderId(null);
+  }, [folderId, folders, loading]);
+  // The first part, then the other statuses under their line; a line above that when nothing came first.
+  const entries = React.useMemo<readonly Entry[]>(
+    () =>
+      others.length && searchesOtherStatuses(box, status, q)
+        ? [
+            ...(items.length ? items : [{ kind: 'none' as const }]),
+            { kind: 'heading' as const },
+            ...others,
+          ]
+        : items,
+    [items, others, box, status, q],
+  );
   const { timeZone } = useBusinessSettings();
   const teammate = useTeammate();
   const now = useNow();
@@ -87,11 +151,21 @@ export default function Inbox() {
     [business.id],
   );
   const showTeammateBoxes = !!teammate || counts.needsPerson > 0 || counts.ai > 0;
-  const empty = inboxEmptyWords(box, status, q, teammate?.name ?? 'The AI teammate', unread);
+  // Nothing to the address picked says so, with a way to put every address back, as the web does.
+  const addressEmpty = !folderId && !!address && !q && !unread;
+  const empty =
+    folderId && !q && !unread
+      ? { title: MAIL_FOLDER_WORDS.emptyTitle, body: MAIL_FOLDER_WORDS.emptyBodyPhone }
+      : addressEmpty && address
+        ? ADDRESS_MENU_WORDS.empty(address)
+        : inboxEmptyWords(box, status, q, teammate?.name ?? 'The AI teammate', unread);
   const segmentBox = box === 'mine' || box === 'unassigned' ? box : 'all';
-  // The counts are open conversations in the three boxes and Other mail; anywhere else the chip has no number.
-  const unreadCount =
-    status !== 'open'
+  // The counts are open conversations in the three boxes and Other mail; anywhere else the chip has no number. All
+  // shows them too: new mail opens a snoozed or closed conversation again, so what's unread is nearly always open. A
+  // folder says how many of its customers have something unread.
+  const unreadCount = folder
+    ? folder.unread
+    : status !== 'open' && status !== 'all'
       ? null
       : box === 'mine' || box === 'unassigned' || box === 'all'
         ? counts.unread[box]
@@ -101,23 +175,169 @@ export default function Inbox() {
   const show = inboxShowOf(box, status);
   const pickShow = (key: InboxShowKey) => {
     const next = inboxShowPick(key, box, 'all');
+    setFolderId(null);
     setBox(next.box);
     setStatus(next.status);
   };
+  const pickBox = (next: 'mine' | 'unassigned' | 'all') => {
+    setFolderId(null);
+    setBox(next);
+  };
+
+  // Replies started and not sent (1 Dec 2026): a Draft tag on their rows.
+  const myDrafts = usePhoneDraftIds(me.user.id, business.id);
+
+  // Swipe a row to close it (or open it again) or to mark it read or unread, and long-press it for both, without
+  // opening it (1 Dec 2026, app 1.0.3). Not in a teammate's view: a view is for seeing.
+  const actionsSheet = useActionsSheet('conversation-actions');
+  const showActions = actionsSheet.show;
+  const canAct = !viewing && holds(business, 'inbox.use');
+  const rowActions = React.useCallback(
+    (c: InboxItem['conversation']) => {
+      const act = conversationActions({
+        workspaceId: business.id,
+        conversationId: c.id,
+        myUserId: me.user.id,
+      });
+      const unread = (c.unreadTotal ?? c.unreadCount) > 0;
+      const read: SwipeAction = unread
+        ? {
+            key: 'read',
+            label: BULK_WORDS.markRead,
+            icon: CheckCheck,
+            tone: 'accent',
+            onSwipe: () => void act.markRead(),
+          }
+        : {
+            key: 'unread',
+            label: BULK_WORDS.markUnread,
+            icon: Mail,
+            tone: 'accent',
+            onSwipe: () => void act.markUnread(),
+          };
+      const close: SwipeAction =
+        c.status === 'closed'
+          ? {
+              key: 'reopen',
+              label: ROW_MENU_WORDS.reopen,
+              icon: RotateCcw,
+              tone: 'accent',
+              onSwipe: () => void act.reopen(),
+            }
+          : {
+              key: 'close',
+              label: BULK_WORDS.close,
+              icon: CircleCheck,
+              tone: 'success',
+              onSwipe: () => void act.close(CONVERSATION_DONE.closedShort),
+            };
+      return { read, close };
+    },
+    [business.id, me.user.id],
+  );
+  const longPress = React.useCallback(
+    (c: InboxItem['conversation']) => {
+      const { read, close } = rowActions(c);
+      const asSheet = (a: SwipeAction): SheetAction => ({
+        key: a.key,
+        label: a.label,
+        icon: a.icon,
+        onPress: a.onSwipe,
+      });
+      const ids = (c.lanes ?? [c]).map((l) => l.id);
+      const act = conversationActions({
+        workspaceId: business.id,
+        conversationId: c.id,
+        myUserId: me.user.id,
+      });
+      showActions(rowName(c), [
+        { key: 'open', label: ROW_MENU_WORDS.open, onPress: () => open(c.id) },
+        asSheet(read),
+        asSheet(close),
+        {
+          key: 'folder',
+          label: MAIL_FOLDER_WORDS.moveTo,
+          icon: Folder,
+          onPress: () => setMoving({ ids, current: c.mailFolder?.id ?? null }),
+        },
+        ...(c.mailFolder
+          ? [
+              {
+                key: 'to-inbox',
+                label: MAIL_FOLDER_WORDS.moveToInbox,
+                icon: InboxIcon,
+                onPress: () => void moveToFolder(business.id, ids, null),
+              },
+            ]
+          : []),
+        {
+          key: 'archive',
+          label: CONVERSATION_ACTIONS.archiveButton,
+          icon: Archive,
+          onPress: () => void act.archive(),
+        },
+      ]);
+    },
+    [rowActions, showActions, open, business.id, me.user.id],
+  );
 
   const renderItem = React.useCallback(
-    ({ item }: { item: InboxItem }) => (
-      <ConversationRow
-        c={item.conversation}
-        myUserId={me.user.id}
-        waitThreshold={counts.waitingThresholdMinutes}
-        timeZone={timeZone}
-        draftWaiting={item.draftWaiting}
-        now={now}
-        onPress={open}
-      />
-    ),
-    [me.user.id, counts.waitingThresholdMinutes, timeZone, now, open],
+    ({ item }: { item: Entry }) => {
+      if (!('conversation' in item)) {
+        if (status === 'all') return null;
+        return item.kind === 'heading' ? (
+          <View
+            className="flex-row items-center gap-3 px-3.5 pb-1.5 pt-4"
+            accessibilityRole="header"
+            testID="inbox-other-statuses"
+          >
+            <Text className="text-[12px] font-semibold uppercase tracking-[0.5px] text-text-3">
+              {OTHER_STATUSES_WORDS.heading(status)}
+            </Text>
+            <View className="h-px flex-1 bg-border" />
+          </View>
+        ) : (
+          <Text className="px-3.5 pb-1 pt-3 text-[14px] text-text-2" testID="inbox-none-in-status">
+            {OTHER_STATUSES_WORDS.none(status, q)}
+          </Text>
+        );
+      }
+      const row = (
+        <ConversationRow
+          c={item.conversation}
+          myUserId={me.user.id}
+          waitThreshold={counts.waitingThresholdMinutes}
+          timeZone={timeZone}
+          draftWaiting={item.draftWaiting}
+          hasDraft={myDrafts.has(item.conversation.id)}
+          folderShown={folderId}
+          now={now}
+          onPress={open}
+          onLongPress={canAct ? () => longPress(item.conversation) : undefined}
+        />
+      );
+      if (!canAct) return row;
+      const { read, close } = rowActions(item.conversation);
+      return (
+        <SwipeRow left={read} right={close} testID={`conversation-swipe-${item.conversation.id}`}>
+          {row}
+        </SwipeRow>
+      );
+    },
+    [
+      me.user.id,
+      counts.waitingThresholdMinutes,
+      timeZone,
+      folderId,
+      now,
+      open,
+      myDrafts,
+      canAct,
+      rowActions,
+      longPress,
+      status,
+      q,
+    ],
   );
 
   return (
@@ -182,8 +402,9 @@ export default function Inbox() {
         />
         <Segmented<'mine' | 'unassigned' | 'all'>
           label="Whose conversations"
-          value={segmentBox}
-          onChange={setBox}
+          // Nothing picked while a folder is on screen: a folder lists everything in it, whoever has it.
+          value={(folderId ? '' : segmentBox) as typeof segmentBox}
+          onChange={pickBox}
           options={[
             { value: 'mine', label: boxLabel('mine', counts.open.mine), testID: 'box-mine' },
             {
@@ -199,7 +420,13 @@ export default function Inbox() {
             value={show}
             counts={{ other: counts.mail.other, spam: counts.mail.spam }}
             onPick={pickShow}
+            folders={folders}
+            folderId={folderId}
+            onPickFolder={setFolderId}
           />
+          {addresses.length > 1 || address ? (
+            <AddressPicker addresses={addresses} value={address} onPick={setAddress} />
+          ) : null}
           <View className="flex-1" />
           <FilterChip
             label={unreadFilterLabel(unreadCount)}
@@ -227,7 +454,26 @@ export default function Inbox() {
           ) : null}
         </View>
       </View>
-      {show === 'other' || show === 'spam' ? (
+      {folderId ? (
+        <View
+          className="flex-row items-start gap-2.5 border-b border-border bg-card-2 px-3.5 py-2.5"
+          testID="inbox-folder-note"
+        >
+          <Text className="min-w-0 flex-1 text-[13px] leading-[19px] text-text-2">
+            {MAIL_FOLDER_WORDS.note(folder?.name ?? MAIL_FOLDER_WORDS.heading)}
+          </Text>
+          <Pressable
+            role="button"
+            onPress={() => setFolderId(null)}
+            hitSlop={10}
+            testID="inbox-folder-back"
+          >
+            <Text className="text-[13px] font-semibold text-accent-text">
+              {MAIL_FOLDER_WORDS.back}
+            </Text>
+          </Pressable>
+        </View>
+      ) : show === 'other' || show === 'spam' ? (
         <View
           className="flex-row items-start gap-2.5 border-b border-border bg-card-2 px-3.5 py-2.5"
           testID="inbox-show-note"
@@ -237,7 +483,7 @@ export default function Inbox() {
           </Text>
           <Pressable
             role="button"
-            onPress={() => pickShow('open')}
+            onPress={() => pickShow(INBOX_STATUS_HOME)}
             hitSlop={10}
             testID="inbox-show-back"
           >
@@ -248,8 +494,8 @@ export default function Inbox() {
         </View>
       ) : null}
       <FlatList
-        data={items as InboxItem[]}
-        keyExtractor={(item) => item.conversation.id}
+        data={entries as Entry[]}
+        keyExtractor={(item) => ('conversation' in item ? item.conversation.id : item.kind)}
         renderItem={renderItem}
         testID="conversation-list"
         initialNumToRender={12}
@@ -277,12 +523,34 @@ export default function Inbox() {
               <Text className="text-center text-[14.5px] leading-[21px] text-text-2">
                 {empty.body}
               </Text>
+              {addressEmpty ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-2"
+                  onPress={() => setAddress(null)}
+                  testID="inbox-address-show-all"
+                >
+                  {ADDRESS_MENU_WORDS.showAll}
+                </Button>
+              ) : null}
             </View>
           )
         }
       />
       {mayCompose ? (
         <NewMessageSheet open={composing} onClose={() => setComposing(false)} onOpened={open} />
+      ) : null}
+      {actionsSheet.sheet}
+      {canAct ? (
+        <MoveToFolderSheet
+          open={!!moving}
+          onClose={() => setMoving(null)}
+          workspaceId={business.id}
+          folders={folders}
+          conversationIds={moving?.ids ?? []}
+          current={moving?.current ?? null}
+        />
       ) : null}
     </Screen>
   );

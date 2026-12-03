@@ -66,7 +66,7 @@ const at = (msAgo = 0) => new Date(Date.now() - msAgo).toISOString();
 /** Waiting for the worker to make the upload ready. */
 const making = (): BusinessLook => ({
   ...NO_LOOK,
-  upload: { path: UPLOAD_PATH, name: 'logo.png', by: DALE, at: at(), sent: true },
+  upload: { path: UPLOAD_PATH, name: 'logo.png', by: DALE, at: at(), sent: true, as: 'logo' },
 });
 /** Made ready: a wide logo, its colour with it. */
 const ready = (): BusinessLook => ({

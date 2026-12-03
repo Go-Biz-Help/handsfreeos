@@ -15,6 +15,7 @@ import {
   allSteps,
   applyWorkflowOps,
   EmailBlocks,
+  flatEmailBlocks,
   emailBlocksText,
   type EmailBlock,
   approvalDecidedLine,
@@ -906,7 +907,7 @@ function blocksOf(v: unknown): EmailBlock[] | null {
   const r = EmailBlocks.safeParse(v);
   if (!r.success)
     throw need(
-      `Those blocks aren’t right: ${r.error.issues[0]?.message ?? 'check each one'}. Each is words {text}, picture {picture: path, width and height from read_picture_list}, button {label, url}, line or space, with an id and align left, center or right.`,
+      `Those blocks aren’t right: ${r.error.issues[0]?.message ?? 'check each one'}. Each is words {text, and if wanted size in pixels, bold, italic, color #rrggbb, font}, picture {picture: path, width and height from read_picture_list}, button {label, url, and if wanted color, look filled or outline}, line, space, or columns {cells: 2 or 3 of {blocks: words, picture, button or space}}, with an id, align left, center or right, and background #rrggbb if wanted.`,
     );
   return r.data;
 }
@@ -968,8 +969,9 @@ const editCampaign: SettingsConfirmTool = {
             : !body || !c.email.blocks)
         )
           throw nothingChanges('The email already says that.');
-        const pictures = blocks?.filter((b) => b.kind === 'picture').length ?? 0;
-        const buttons = blocks?.filter((b) => b.kind === 'button').length ?? 0;
+        const flat = blocks ? flatEmailBlocks(blocks) : [];
+        const pictures = flat.filter((b) => b.kind === 'picture').length;
+        const buttons = flat.filter((b) => b.kind === 'button').length;
         return {
           card: card(toolCallId, 'edit_campaign', {
             title: `Change the email in “${c.name}”?`,
@@ -3831,6 +3833,8 @@ async function listTeammateDrafts(db: Db, ctx: ToolContext, args: Args): Promise
         for: d.person?.fullName ?? 'Someone not in Contacts yet',
         personId: d.person?.id ?? null,
         conversationId: d.conversationId,
+        // As the card's byline says: a reply waits on their conversation in the inbox too, and is decided in either.
+        ...(d.kind === 'reply' ? { alsoInInbox: true } : {}),
         ...(d.preview.message
           ? {
               drafted: {

@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Callout } from '@/components/crm/chips';
 import { PageHeader } from '@/components/shell/page-header';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -240,10 +241,10 @@ export function ShowingsPage({
                                 size="sm"
                                 variant="ghost"
                                 loading={busy === `cancel:${sh.id}`}
-                                onClick={() =>
-                                  confirm(
+                                onClick={async () =>
+                                  (await askFirstText(
                                     `Cancel the showing ${sh.when}? ${sh.agentName} hears now.`,
-                                  ) && void decide(sh, 'cancel')
+                                  )) && void decide(sh, 'cancel')
                                 }
                               >
                                 Cancel it

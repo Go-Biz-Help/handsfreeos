@@ -7,7 +7,9 @@ import {
   LOOK_CORNERS,
   LOOK_LICENSE_MOST,
   LOOK_LOGO_PATH,
+  LOOK_MORE_COLORS_MAX,
   LOOK_SOCIALS_MAX,
+  LOOK_UPLOAD_AS,
   LOOK_UPLOAD_BUCKET,
   LOOK_UPLOAD_PATH,
   LookEmailLayout,
@@ -27,6 +29,8 @@ export const LookBeginUploadInput = z.object({
   name: z.string().trim().min(1, 'Pick a picture of your logo.').max(200),
   mimeType: z.string().trim().max(100),
   sizeBytes: z.int().min(1),
+  /** What it's for: the main logo (left out), or one more beside it. */
+  as: z.enum(LOOK_UPLOAD_AS).optional(),
 });
 export const LookBeginUploadOutput = z.object({
   bucket: z.literal(LOOK_UPLOAD_BUCKET),
@@ -82,6 +86,25 @@ export const LookSetInput = z
       })
       .nullable()
       .optional(),
+    /** Its colours beside the main one, all of them; none takes them all off. */
+    moreColors: z
+      .array(hex)
+      .max(LOOK_MORE_COLORS_MAX, {
+        error: `Keep it to ${LOOK_MORE_COLORS_MAX} more colours. Take one off to add another.`,
+      })
+      .optional(),
+    /** The font its headings are in, a Google font's name; null goes back to the brand kit's font. */
+    headingFont: z
+      .string()
+      .trim()
+      .max(60)
+      .regex(FONT_NAME, { error: 'Pick a font from the list.' })
+      .nullable()
+      .optional(),
+    /** Takes one of its more logos off, by where it's kept. */
+    removeMoreLogo: z.string().regex(LOOK_LOGO_PATH, 'Pick one of the logos shown.').optional(),
+    /** Makes one of its more logos the main one; the main one takes its place among the others. */
+    mainLogo: z.string().regex(LOOK_LOGO_PATH, 'Pick one of the logos shown.').optional(),
   })
   .refine(
     (v) =>
@@ -91,7 +114,11 @@ export const LookSetInput = z
       v.corners !== undefined ||
       v.email !== undefined ||
       v.socials !== undefined ||
-      v.license !== undefined,
+      v.license !== undefined ||
+      v.moreColors !== undefined ||
+      v.headingFont !== undefined ||
+      v.removeMoreLogo !== undefined ||
+      v.mainLogo !== undefined,
     { error: 'Nothing to change.' },
   );
 export const LookSetOutput = z.object({ look: BusinessLookSchema, changed: z.boolean() });
@@ -125,5 +152,7 @@ export const LookNoteUploadInput = z.object({
   color: hex.nullable(),
   /** Why it couldn't be used, in words for the person; null when it could. */
   problem: z.string().max(500).nullable(),
+  /** One more logo that's too light to show on white: kept for dark designs, never as the main logo. */
+  light: z.boolean().optional(),
 });
 export const LookNoteUploadOutput = z.object({ kept: z.boolean() });

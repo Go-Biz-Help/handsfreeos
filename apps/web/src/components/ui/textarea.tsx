@@ -1,13 +1,23 @@
-import type { TextareaHTMLAttributes } from 'react';
+'use client';
+import { useRef, type TextareaHTMLAttributes } from 'react';
+import { useFocusOnOpen } from '@/lib/focus-on-open';
 import { cn } from '@/lib/utils';
 
 export function Textarea({
   className,
   invalid,
+  focusOnOpen,
   ...props
-}: TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }) {
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  invalid?: boolean;
+  /** Click, then type: the cursor starts here when it shows, on a computer. See `lib/focus-on-open.ts`. */
+  focusOnOpen?: boolean;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useFocusOnOpen(ref, !!focusOnOpen);
   return (
     <textarea
+      ref={ref}
       aria-invalid={invalid || undefined}
       className={cn(
         // 16 px on phones: iPhones zoom the page in on a field with smaller text.

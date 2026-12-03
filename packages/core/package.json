@@ -13,7 +13,7 @@
     "./addons/*": "./src/addons/*.ts"
   },
   "scripts": {
-    "lint": "eslint . --config ../../eslint.config.js",
+    "lint": "node ../../scripts/design-icons.mjs --check && eslint . --config ../../eslint.config.js",
     "typecheck": "NODE_OPTIONS=--max-old-space-size=6144 tsc --noEmit",
     "test": "vitest run"
   },

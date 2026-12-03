@@ -1,7 +1,7 @@
 {
   "area": "ai-team",
   "title": "The AI teammate: setup, instructions, approvals, review, activity, funnels, AI setup and test chat",
-  "checkedOn": "2026-11-25",
+  "checkedOn": "2026-12-02",
   "files": {
     "apps/mobile/src/ai-setup/calls.ts": "881c51c1a351",
     "apps/mobile/src/ai-setup/use-ai-setup.ts": "4bec8c37baf1",
@@ -36,21 +36,21 @@
     "apps/web/src/components/ai-setup/try-ava.tsx": "3fe517fdd2f6",
     "apps/web/src/components/ai-team/activity.tsx": "4a4b99ffd06a",
     "apps/web/src/components/ai-team/approvals-tab.tsx": "f4e12aa525a5",
-    "apps/web/src/components/ai-team/builder.tsx": "d897948da23e",
+    "apps/web/src/components/ai-team/builder.tsx": "04de105d5539",
     "apps/web/src/components/ai-team/header.tsx": "cb364091d6bd",
     "apps/web/src/components/ai-team/history.tsx": "442221e6d917",
-    "apps/web/src/components/ai-team/instructions-tab.tsx": "d8cac98535bb",
-    "apps/web/src/components/ai-team/modules.tsx": "216952b8bbe6",
+    "apps/web/src/components/ai-team/instructions-tab.tsx": "938e16fd7274",
+    "apps/web/src/components/ai-team/modules.tsx": "595df6cd6ccf",
     "apps/web/src/components/ai-team/preset-picker.tsx": "009f65c50426",
     "apps/web/src/components/ai-team/qualify-module.tsx": "e577c68ec855",
     "apps/web/src/components/ai-team/rail.tsx": "31ba00f7e88a",
-    "apps/web/src/components/ai-team/reply-feedback.tsx": "661ebf8bbc3e",
+    "apps/web/src/components/ai-team/reply-feedback.tsx": "cd22f5751ce3",
     "apps/web/src/components/ai-team/review-tab.tsx": "434afa7aad39",
     "apps/web/src/components/ai-team/tab-shell.tsx": "64934961326e",
     "apps/web/src/components/ai-team/teammate-tab.tsx": "b615137a6e7f",
-    "apps/web/src/components/ai-team/test-console.tsx": "ca511606885d",
+    "apps/web/src/components/ai-team/test-console.tsx": "ef45021452e1",
     "apps/web/src/components/ai-team/voice-picker.tsx": "d3245dd75746",
-    "apps/web/src/components/funnels/builder.tsx": "5cd9094b0b4b",
+    "apps/web/src/components/funnels/builder.tsx": "a8b38f9b6121",
     "apps/web/src/components/funnels/editors.tsx": "42945dc1d7b3",
     "apps/web/src/components/funnels/funnel-map.tsx": "4089a8cb9d27",
     "apps/web/src/components/funnels/funnels-tab.tsx": "73056974103b",
@@ -60,14 +60,14 @@
     "apps/web/src/components/funnels/suggestions.tsx": "4137767fc330",
     "apps/web/src/components/funnels/try-it.tsx": "18912132fa9a",
     "apps/web/src/components/workflows/approvals/approvals-board.tsx": "3fdf26c91e68",
-    "apps/web/src/components/workflows/approvals/teammate-draft-card.tsx": "f77c69e55dc0",
+    "apps/web/src/components/workflows/approvals/teammate-draft-card.tsx": "98e58dfc4a77",
     "apps/web/src/lib/ai-setup/actions.ts": "5c312e19966a",
-    "packages/core/src/assistant/coverage.ts": "a4b40c71d73d",
-    "packages/core/src/assistant/screen-reads.ts": "167f1dd91bea",
-    "packages/core/src/assistant/settings-map.ts": "54ae1e6da864",
-    "packages/core/src/assistant/tools-content.ts": "59c81ea10785",
-    "packages/core/src/assistant/tools-extra.ts": "2c12f46c8057",
-    "packages/core/src/assistant/tools.ts": "74c944826a17"
+    "packages/core/src/assistant/coverage.ts": "97ed44928f46",
+    "packages/core/src/assistant/screen-reads.ts": "45fbc8968d05",
+    "packages/core/src/assistant/settings-map.ts": "6c14917ea1b7",
+    "packages/core/src/assistant/tools-content.ts": "ef91cfc662aa",
+    "packages/core/src/assistant/tools-extra.ts": "b392dbbef007",
+    "packages/core/src/assistant/tools.ts": "87860e99d8ae"
   },
   "items": [
     {
@@ -423,16 +423,16 @@
     {
       "path": "Identity → California warning",
       "kind": "see",
-      "file": "apps/web/src/components/ai-team/modules.tsx:193",
-      "covered": "partly",
-      "by": "disclosure readable; the warning isn’t in any tool"
+      "file": "apps/web/src/components/ai-team/modules.tsx:196",
+      "covered": "yes",
+      "by": "get_settings ai_teammate onScreen.californiaWarning: the screen’s warning, while it says it’s AI only when asked"
     },
     {
       "path": "Identity → Always-on callout",
       "kind": "see",
-      "file": "apps/web/src/components/ai-team/modules.tsx:205",
-      "covered": "partly",
-      "by": "config readable; the callout words aren’t"
+      "file": "apps/web/src/components/ai-team/modules.tsx:202",
+      "covered": "yes",
+      "by": "get_settings ai_teammate onScreen.alwaysOn: the callout’s words, with its name"
     },
     {
       "path": "Identity → Tone",
@@ -444,9 +444,9 @@
     {
       "path": "Identity → first-text preview",
       "kind": "see",
-      "file": "apps/web/src/components/ai-team/modules.tsx:225",
-      "covered": "no",
-      "by": "composed on the screen only"
+      "file": "apps/web/src/components/ai-team/modules.tsx:229",
+      "covered": "yes",
+      "by": "get_settings ai_teammate onScreen.firstText: the preview with the business’s name, and its note"
     },
     {
       "path": "Channels → Texts switch",
@@ -549,9 +549,9 @@
     {
       "path": "Phone → voice “(not ready)” and not-ready note",
       "kind": "see",
-      "file": "apps/web/src/components/ai-team/voice-picker.tsx:60",
-      "covered": "no",
-      "by": "voice readiness isn’t read by any tool"
+      "file": "apps/web/src/components/ai-team/voice-picker.tsx:179",
+      "covered": "yes",
+      "by": "get_settings ai_teammate onScreen.phoneVoice: the voice picked, ready, the not-ready note and the voice calls use instead; cantPickYet while Rime isn’t set up; no speech at all says who sets it up"
     },
     {
       "path": "Phone → Hear it / Stop",
@@ -885,16 +885,16 @@
     {
       "path": "Limits → Refunds and Bots locked rows",
       "kind": "see",
-      "file": "apps/web/src/components/ai-team/modules.tsx:1420",
-      "covered": "partly",
-      "by": "settled limits; no tool field, words not returned"
+      "file": "apps/web/src/components/ai-team/modules.tsx:1482",
+      "covered": "yes",
+      "by": "get_settings ai_teammate onScreen.limitsAlways: both rows’ words"
     },
     {
       "path": "Hand-off → locked rows: asks for a person, can’t answer, limit reached",
       "kind": "see",
-      "file": "apps/web/src/components/ai-team/modules.tsx:1470",
-      "covered": "partly",
-      "by": "settled; words not returned"
+      "file": "apps/web/src/components/ai-team/modules.tsx:1542",
+      "covered": "yes",
+      "by": "get_settings ai_teammate onScreen.handOff.alwaysWhen: the three rows, the second as Answer sets it"
     },
     {
       "path": "Hand-off → when frustrated",
@@ -906,9 +906,9 @@
     {
       "path": "Hand-off → built-in sensitive topics (locked)",
       "kind": "see",
-      "file": "apps/web/src/components/ai-team/modules.tsx:1505",
-      "covered": "partly",
-      "by": "custom topics readable; built-in list isn’t returned"
+      "file": "apps/web/src/components/ai-team/modules.tsx:1582",
+      "covered": "yes",
+      "by": "get_settings ai_teammate onScreen.handOff.topicsAlways: core’s BUILT_IN_HANDOFF_TOPICS, the list the chips show"
     },
     {
       "path": "Hand-off → own topics → remove / Add a topic",
@@ -920,9 +920,9 @@
     {
       "path": "Hand-off → emergencies callout",
       "kind": "see",
-      "file": "apps/web/src/components/ai-team/modules.tsx:1550",
-      "covered": "partly",
-      "by": "words not returned"
+      "file": "apps/web/src/components/ai-team/modules.tsx:1616",
+      "covered": "yes",
+      "by": "get_settings ai_teammate onScreen.handOff.emergencies"
     },
     {
       "path": "Hand-off → who gets told chips → Add: Owners and admins / a member, remove",
@@ -941,9 +941,9 @@
     {
       "path": "Hand-off → 15-minute note",
       "kind": "see",
-      "file": "apps/web/src/components/ai-team/modules.tsx:1665",
-      "covered": "partly",
-      "by": "words not returned"
+      "file": "apps/web/src/components/ai-team/modules.tsx:1728",
+      "covered": "yes",
+      "by": "get_settings ai_teammate onScreen.handOff.waiting"
     },
     {
       "path": "Hand-off → what it tells the customer ({expectation})",
@@ -955,9 +955,9 @@
     {
       "path": "Hand-off → open-hours and other-times previews",
       "kind": "see",
-      "file": "apps/web/src/components/ai-team/modules.tsx:1683",
-      "covered": "no",
-      "by": "composed on the screen only"
+      "file": "apps/web/src/components/ai-team/modules.tsx:1749",
+      "covered": "yes",
+      "by": "get_settings ai_teammate onScreen.handOff.tellsCustomer: the message filled in as the teammate itself fills it, now, in open hours and once closed"
     },
     {
       "path": "Add-ons → Use {add-on} switches",
@@ -1627,9 +1627,9 @@
     {
       "path": "Approvals → draft → “in the inbox too”",
       "kind": "see",
-      "file": "apps/web/src/components/workflows/approvals/teammate-draft-card.tsx:100",
-      "covered": "partly",
-      "by": "conversationId given; the note isn’t"
+      "file": "apps/web/src/components/workflows/approvals/teammate-draft-card.tsx:110",
+      "covered": "yes",
+      "by": "list_teammate_drafts alsoInInbox on a reply, with its conversationId"
     },
     {
       "path": "Approvals → draft → Review (open)",
@@ -1655,9 +1655,9 @@
     {
       "path": "Approvals → draft → safety check passed",
       "kind": "see",
-      "file": "apps/web/src/components/workflows/approvals/teammate-draft-card.tsx:160",
-      "covered": "no",
-      "by": "not in list_teammate_drafts"
+      "file": "apps/web/src/components/workflows/approvals/teammate-draft-card.tsx:309",
+      "covered": "yes",
+      "by": "list_teammate_drafts safety: Safety check passed (an add-on’s ask has none)"
     },
     {
       "path": "Approvals → draft → edit subject and words",
@@ -1669,9 +1669,9 @@
     {
       "path": "Approvals → draft → text segments, edited note",
       "kind": "see",
-      "file": "apps/web/src/components/workflows/approvals/teammate-draft-card.tsx:195",
-      "covered": "partly",
-      "by": "words given; segments not counted"
+      "file": "apps/web/src/components/workflows/approvals/teammate-draft-card.tsx:346",
+      "covered": "yes",
+      "by": "list_teammate_drafts length (“36 of 160 · 1 text”); decide_teammate_draft’s card says Edited: your words go instead of the AI’s"
     },
     {
       "path": "Approvals → draft → call preview",
@@ -2623,6 +2623,16 @@
       "fix": "Fixed: get_settings area ai_teammate shapes each link fix to say the screen it opens (Settings → Texting & calls) in place of the bare path.",
       "status": "fixed",
       "pr": null
+    },
+    {
+      "id": "tm-17",
+      "severity": "low",
+      "kind": "words",
+      "where": "AI teammate → Identity, Phone, Limits and Hand-off; Approvals → a draft.",
+      "gap": "What the screen says on top of the settings wasn’t in any tool.\n- Identity: the first-text preview, the California warning and the Always-on callout.\n- Phone: whether the picked voice can speak, and the not-ready note.\n- Limits and Hand-off: the locked rows, the built-in sensitive topics, the emergencies callout, the 15-minute note, and what the customer is told on a hand-off.\n- Approvals: a reply being in the inbox too.\n\nSo “what does Ava say first?” or “what does a customer hear when Ava hands off at night?” could only be guessed.",
+      "fix": "Fixed: get_settings area ai_teammate adds onScreen: the first text with the business’s name, the California warning when it says it’s AI only when asked, what it always does and always hands off, the emergencies and 15-minute notes, the hand-off message filled in as the teammate fills it (now, in open hours and once closed), the locked limits, and whether its phone voice can speak. list_teammate_drafts says a reply is in the inbox too.",
+      "status": "fixed",
+      "pr": 865
     }
   ]
 }

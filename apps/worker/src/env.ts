@@ -765,7 +765,10 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
     throw new Error('ADDON_CONNECTORS must be real or fake');
   if (production && addonConnectors === 'fake')
     throw new Error('ADDON_CONNECTORS=fake is for development and tests only');
-  const addonPlatformKeys = readAddonPlatformKeys(env.ADDON_PLATFORM_KEYS);
+  const addonPlatformKeys = withFalKey(
+    withUnsplashKey(readAddonPlatformKeys(env.ADDON_PLATFORM_KEYS), env.UNSPLASH_ACCESS_KEY),
+    env.FAL_KEY,
+  );
 
   const reminder = env.UNANSWERED_ALERT_MS ? Number(env.UNANSWERED_ALERT_MS) : null;
   return {
@@ -918,6 +921,33 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
     livekitApiKey,
     livekitApiSecret,
   };
+}
+
+/**
+ * UNSPLASH_ACCESS_KEY: HandsFreeOS's key at Unsplash, for Design Studio's free photos. One secret of its own, so
+ * setting it never means rewriting ADDON_PLATFORM_KEYS; read as that list's `design.unsplash`, which wins when both
+ * are set.
+ */
+function withUnsplashKey(
+  keys: Readonly<Record<string, Readonly<Record<string, string>>>>,
+  accessKey: string | undefined,
+): Readonly<Record<string, Readonly<Record<string, string>>>> {
+  const key = (accessKey ?? '').trim();
+  if (!key || keys['design.unsplash']) return keys;
+  return { ...keys, 'design.unsplash': { accessKey: key } };
+}
+
+/**
+ * FAL_KEY: HandsFreeOS's key at fal.ai, for Design Studio's Remove background (addons/design/cutouts.ts). One secret
+ * of its own, like Unsplash's; read as ADDON_PLATFORM_KEYS' `design.fal`, which wins when both are set.
+ */
+function withFalKey(
+  keys: Readonly<Record<string, Readonly<Record<string, string>>>>,
+  falKey: string | undefined,
+): Readonly<Record<string, Readonly<Record<string, string>>>> {
+  const key = (falKey ?? '').trim();
+  if (!key || keys['design.fal']) return keys;
+  return { ...keys, 'design.fal': { key } };
 }
 
 /**

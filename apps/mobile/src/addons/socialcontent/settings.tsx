@@ -24,7 +24,8 @@ import {
   type DesignStyle,
 } from '@hfos/core/addons/socialcontent/design-names';
 import { PICTURE_LOGO, type PictureLookInput } from '@hfos/core/addons/socialcontent/picture-look';
-import type { LearnedShown } from '@hfos/core/addons/socialcontent/schedule';
+import type { ReshuffleNetworkView } from '@hfos/core/addons/socialcontent/content-shapes';
+import { changesPostDays, type LearnedShown } from '@hfos/core/addons/socialcontent/schedule';
 import type { Overview, Work } from '@hfos/core/addons/socialcontent/shapes';
 import {
   SOCIALCONTENT_WORDS as W,
@@ -86,8 +87,15 @@ export interface SettingsActions {
   watch(on: boolean): void;
   tryWatching(): void;
   stop(work: Work): void;
-  /** Only what changes on one network's plan: the server keeps (and checks) the rest. */
-  setPlan(network: PostingNetwork, change: Partial<NetworkPlan>): void;
+  /** Only what changes on one network's plan: the server keeps (and checks) the rest. Whether it saved. */
+  setPlan(network: PostingNetwork, change: Partial<NetworkPlan>): Promise<boolean> | void;
+  /**
+   * After posts a week change (the owner, 2 Dec): how the network's waiting posts would move to fit the plan, or null
+   * when none would or it couldn't tell.
+   */
+  previewReshuffle(network: PostingNetwork): Promise<ReshuffleNetworkView | null>;
+  /** Update the calendar: the waiting posts laid out again on the plan. */
+  reshuffle(networks: PostingNetwork[]): void;
   autoFill(on: boolean): void;
   /** Whether it picks niches and creators on its own (decisions 29 to 31). */
   autoPick(on: boolean): void;
@@ -170,7 +178,36 @@ export function settingsActions(
           (await change('socialcontent.work.stop', { workspaceId: ws, workId: w.id })).output,
         W.settings.stopped,
       ),
-    setPlan: (n, plan) => save(`plan:${n}`, { plan: { [n]: plan } }),
+    setPlan: async (n, plan) =>
+      (await act(
+        `plan:${n}`,
+        async () =>
+          (await change('socialcontent.settings.save', { workspaceId: ws, plan: { [n]: plan } }))
+            .output,
+        W.settings.saved,
+      )) !== null,
+    previewReshuffle: async (n) => {
+      try {
+        const out = unwrap(
+          await api.POST('/v1/queries/socialcontent.calendar.reshuffle_preview', {
+            body: { workspaceId: ws, networks: [n] },
+          }),
+        );
+        const r = out.networks.find((x) => x.network === n);
+        return r && r.moving > 0 ? r : null;
+      } catch {
+        // The plan saved; the Calendar still offers to update it when more posts wait than it has room for.
+        return null;
+      }
+    },
+    reshuffle: (list) =>
+      void act(
+        'reshuffle',
+        async () =>
+          (await change('socialcontent.calendar.reshuffle', { workspaceId: ws, networks: list }))
+            .output,
+        (out) => W.reshuffle.done(out?.moved ?? 0),
+      ),
     autoFill: (on) =>
       save('autoFill', { autoFill: on }, on ? W.calendar.fillStarted : W.calendar.fillStopped),
     autoPick: (on) => save('pick', { autoPick: on }, W.settings.autoPickSaved(on)),
@@ -195,6 +232,14 @@ export function SettingsBody({
 }) {
   // Watching is turned on only after the notice again: it uses a lot more AI.
   const [asking, setAsking] = React.useState(false);
+  // After posts a week change, whether to update the calendar now (the owner, 2 Dec).
+  const [reshuffling, setReshuffling] = React.useState<ReshuffleNetworkView | null>(null);
+  const planChanged = async (n: PostingNetwork, c: Partial<NetworkPlan>) => {
+    const saved = await actions.setPlan(n, c);
+    if (!saved || !changesPostDays(c)) return;
+    const r = await actions.previewReshuffle(n);
+    if (r) setReshuffling(r);
+  };
   if (!overview)
     return (
       <Screen title={W.settings.title} leading="back" testID="socialcontent-settings">
@@ -362,7 +407,7 @@ export function SettingsBody({
             plan={settings.plan[n]}
             learned={overview.learned?.[n]}
             off={!online || !mayManage || busy !== null}
-            onChange={(c) => actions.setPlan(n, c)}
+            onChange={(c) => void planChanged(n, c)}
           />
         ))}
         {managersOnly}
@@ -428,6 +473,36 @@ export function SettingsBody({
             testID="socialcontent-watch-keep"
           >
             {W.phone.watchKeep}
+          </Button>
+        </View>
+      </Sheet>
+
+      <Sheet
+        open={reshuffling !== null}
+        onClose={() => setReshuffling(null)}
+        title={W.reshuffle.askTitle}
+        description={
+          reshuffling ? W.reshuffle.ask(networkName(reshuffling.network), reshuffling) : undefined
+        }
+        testID="socialcontent-reshuffle-sheet"
+      >
+        <View className="mt-4 gap-2">
+          <Button
+            onPress={() => {
+              const r = reshuffling;
+              setReshuffling(null);
+              if (r) actions.reshuffle([r.network]);
+            }}
+            testID="socialcontent-reshuffle-yes"
+          >
+            {W.reshuffle.yes}
+          </Button>
+          <Button
+            variant="ghost"
+            onPress={() => setReshuffling(null)}
+            testID="socialcontent-reshuffle-no"
+          >
+            {W.reshuffle.no}
           </Button>
         </View>
       </Sheet>

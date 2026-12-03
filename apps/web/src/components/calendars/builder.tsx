@@ -51,6 +51,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -67,6 +68,7 @@ import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { ZoneOptions } from '@/components/calendar/zone-field';
 import { ZoneChip } from '@/components/settings/my-calendar';
 import { ApiError, apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
@@ -353,7 +355,7 @@ export function CalendarBuilder(props: BuilderProps) {
   }
 
   async function restore(revision: number, decisions: Record<string, ImpactDecision> = {}) {
-    if (dirty && !confirm('Restoring drops your unsaved changes. Go ahead?')) return;
+    if (dirty && !(await askFirstText('Restoring drops your unsaved changes. Go ahead?'))) return;
     setRestoring(revision);
     try {
       const out = unwrap(
@@ -421,6 +423,7 @@ export function CalendarBuilder(props: BuilderProps) {
 
   return (
     <div data-testid="calendar-builder" data-calendar-id={calendar.id} className="pb-6">
+      <LeaveGuard dirty={dirty} />
       <div className="mb-2 flex items-center gap-1 text-xs text-text-3">
         <Link href={base} className="text-accent-text hover:underline">
           Settings
@@ -515,9 +518,9 @@ export function CalendarBuilder(props: BuilderProps) {
               ) : (
                 <DropdownMenuItem
                   danger
-                  onSelect={() => {
+                  onSelect={async () => {
                     if (
-                      confirm(
+                      await askFirstText(
                         `Archive ${calendar.name}? It stops taking bookings and leaves the calendar. Its history stays.`,
                       )
                     )

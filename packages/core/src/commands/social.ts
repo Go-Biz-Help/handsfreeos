@@ -1272,6 +1272,8 @@ export const metaMessageReceive = defineCommand({
         snoozedUntil: null,
         closedAt: null,
         closedBy: null,
+        // Back in the Inbox, still in its folder (20261027039300).
+        filedAt: null,
         awaitingReplySince: sql`coalesce(${conversations.awaitingReplySince}, ${at.toISOString()}::timestamptz)`,
         ...(autoLink ? { personId } : {}),
         ...(conv.metaAccountId ? {} : { metaAccountId: account.id }),

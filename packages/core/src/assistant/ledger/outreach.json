@@ -1,7 +1,7 @@
 {
   "area": "outreach",
   "title": "The Social Outreach add-on: every page",
-  "checkedOn": "2026-11-28",
+  "checkedOn": "2026-12-01",
   "files": {
     "apps/mobile/src/addons/outreach/actions.ts": "c88706e03ee6",
     "apps/mobile/src/addons/outreach/ai-help.tsx": "715ac076ab3b",
@@ -107,7 +107,7 @@
     "apps/web/src/addons/outreach/pipeline-view.tsx": "e1d6f4c59064",
     "apps/web/src/addons/outreach/plan-change.tsx": "6345d2847269",
     "apps/web/src/addons/outreach/plan-view.tsx": "1eea235d5fac",
-    "apps/web/src/addons/outreach/playbook-builder.tsx": "3697d7ab634c",
+    "apps/web/src/addons/outreach/playbook-builder.tsx": "457551081102",
     "apps/web/src/addons/outreach/playbook-test.tsx": "24d6b30fe7c6",
     "apps/web/src/addons/outreach/playbooks-page.tsx": "f2b65fbff057",
     "apps/web/src/addons/outreach/post-quote.tsx": "0d00a6705d36",

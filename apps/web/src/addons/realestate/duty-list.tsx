@@ -48,6 +48,7 @@ import {
   type DealStage,
 } from '@hfos/core/addons/realestate/states';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -145,6 +146,7 @@ export function DutyList({
         <div className="flex items-center gap-2">
           {list.unpublished ? <Badge variant="pending">Changes not published</Badge> : null}
           <Input
+            focusOnOpen
             inputSize="sm"
             className="w-52"
             placeholder="Find a duty"
@@ -641,8 +643,10 @@ function OwnDutyDialog({
             <Button
               variant="ghost"
               loading={busy === 'archive'}
-              onClick={() =>
-                confirm(`Take “${item.title}” off the list? Deals that have it keep it.`) &&
+              onClick={async () =>
+                (await askFirstText(
+                  `Take “${item.title}” off the list? Deals that have it keep it.`,
+                )) &&
                 void act(
                   'archive',
                   async () =>

@@ -26,8 +26,8 @@ import {
 } from '../search/server/run';
 import { SEARCH_WORDS } from '../search/words';
 
-/** Whatever got past a step, made safe to log. */
-async function guarded<T>(name: string, fn: () => Promise<T>): Promise<T> {
+/** Whatever got past a step, made safe to log. The keyboard's search (queries/keyboard.ts) is wrapped the same way. */
+export async function guarded<T>(name: string, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (e) {

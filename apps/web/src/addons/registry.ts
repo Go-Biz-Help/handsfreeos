@@ -18,7 +18,7 @@
  *
  *   pm: { icon: Building2, settings: () => import('./pm/settings') },
  */
-import type { AddonSlotName } from '@hfos/core';
+import type { AddonSlotName, EmailBlock } from '@hfos/core';
 import type { ComponentType, ReactNode } from 'react';
 import {
   House as realestateAddonIcon,
@@ -57,6 +57,7 @@ import {
   HardHat as contractorAddonIcon,
   Settings2 as contractorSettingsIcon,
 } from 'lucide-react';
+import { LayoutTemplate as designTemplatesIcon, Palette as designAddonIcon } from 'lucide-react';
 
 /** Any lucide icon, as the side menu draws its places. */
 export type AddonIcon = ComponentType<{ className?: string; strokeWidth?: number }>;
@@ -95,6 +96,11 @@ export type SlotEntities = EverySlot<{
     readonly estimateId: string;
     readonly status: string;
     readonly builtBy: string | null;
+  };
+  /** A campaign's email while it's written, and a way to fill its blocks (the person still saves them). */
+  'campaign.email': {
+    readonly campaignId: string;
+    readonly onUse: (blocks: EmailBlock[]) => void;
   };
 }>;
 
@@ -304,5 +310,12 @@ export const ADDON_UI: Readonly<Record<string, AddonUi>> = {
     },
     slots: { 'estimate.panels': () => import('./contractor/estimate-panel') },
     settings: () => import('./contractor/settings-link'),
+  },
+  design: {
+    icon: designAddonIcon,
+    navIcons: { templates: designTemplatesIcon },
+    slots: {
+      'campaign.email': () => import('./design/email/campaign-email-slot'),
+    },
   },
 };

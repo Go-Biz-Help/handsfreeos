@@ -2,6 +2,7 @@ import { ScriptedProvider, type ScriptRule } from '@hfos/ai';
 import { addDays, localDateOf, localInstant, weekdayOf } from '@hfos/core/server';
 import { isoWithOffset } from './calendar-format';
 import { attentionRules } from './scripted-attention';
+import { designRules } from './scripted-design';
 import { moneyRules } from './scripted-money';
 import { settingsRules } from './scripted-settings';
 import { workflowRules } from './scripted-workflows';
@@ -105,10 +106,22 @@ const MOVE =
   /^move (?:it|his appointment|her appointment|their appointment) to tomorrow at (\d{1,2})(?::(\d{2}))? ?(am|pm)$/i;
 
 const rules: ScriptRule[] = [
+  ...designRules,
   ...attentionRules,
   ...moneyRules,
   ...settingsRules,
   ...workflowRules,
+  // On the phone keyboard: a reply to what they copied and chose to use (the context carries it, quoted).
+  {
+    when: /^reply to what i copied\b/i,
+    reply: (q, _r, context) => {
+      const copied = /tapped Use what I copied[^\n]*: (".*")$/m.exec(context)?.[1];
+      const said = (parse(`{"said":${copied ?? '""'}}`)['said'] as string | undefined) ?? '';
+      if (!said) return 'Copy their message first, then tap **Use what I copied**.';
+      const mine = /:\s*(.+)$/.exec(q)?.[1]?.trim();
+      return `Thanks for your message${/\?\s*$/.test(said) ? ', good question' : ''}! ${mine ? `${capital(mine)}.` : 'I’ll get right back to you.'}`;
+    },
+  },
   // A slow answer, for asking and leaving before it lands (apps/web/e2e/assistant-leave.spec.ts).
   {
     when: /^take your time\b/i,

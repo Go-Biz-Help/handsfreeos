@@ -9,7 +9,6 @@ import {
   FilePenLine,
   KanbanSquare,
   Mail,
-  MapPin,
   Merge,
   MessageCircle,
   MoreHorizontal,
@@ -25,7 +24,7 @@ import { Fragment, useEffect, useRef, useState, type ComponentType } from 'react
 import { toast } from 'sonner';
 import { CallConsentRow } from '@/components/crm/call-consent';
 import { HandsDetailsRow } from '@/components/crm/hands';
-import { BIN_WORDS, can, type InHandsRow } from '@hfos/core';
+import { BIN_WORDS, can, COPY_WORDS, type InHandsRow } from '@hfos/core';
 import { AddonSlot } from '@/components/addons/slot';
 import { useBusinessZone } from '@/components/shell/workspace-shell';
 import { PersonFunnelLine } from '@/components/funnels/person-funnel';
@@ -51,6 +50,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { CopyButton, Copyable, MapLink } from '@/components/ui/copy-button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { errorMessage } from '@/lib/api/client';
@@ -71,6 +71,7 @@ import type {
   TimelineList,
 } from '@/lib/api/types';
 import { addressLine, daysLabel, formatDate, formatMoney, telHref } from '@/lib/format';
+import { RememberViewed } from '@/lib/recently-viewed';
 import {
   archivedNotice,
   contactLabelWords,
@@ -285,6 +286,7 @@ export function RecordPage(props: RecordPageProps) {
 
   return (
     <div className="pb-6" data-testid={`record-page-${kind}`}>
+      <RememberViewed kind={kind} id={recordId} name={name} />
       <div className="mb-3.5 flex items-center gap-1.5 text-[13px]">
         <Link
           href={`/app/w/${workspaceId}/customers${kind === 'company' ? '?tab=companies' : ''}`}
@@ -336,39 +338,66 @@ export function RecordPage(props: RecordPageProps) {
             </div>
             <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px]">
               {phone ? (
-                <a
-                  href={telHref(phoneE164) ?? '#'}
-                  className="inline-flex items-center gap-1.5 text-accent-text hover:underline"
-                >
-                  <Phone className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  {phone}
-                </a>
+                <Copyable>
+                  <a
+                    href={telHref(phoneE164) ?? '#'}
+                    className="inline-flex items-center gap-1.5 text-accent-text hover:underline"
+                  >
+                    <Phone className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    {phone}
+                  </a>
+                  <CopyButton
+                    value={phone}
+                    label={COPY_WORDS.copyPhone}
+                    done={COPY_WORDS.copiedPhone}
+                    testId="copy-phone"
+                  />
+                </Copyable>
               ) : null}
-              {email && person && !archived ? (
-                // Email from the workspace address (and into the thread), not the viewer's own mail app.
-                <button
-                  type="button"
-                  onClick={() => openSheet('email')}
-                  className="inline-flex items-center gap-1.5 text-accent-text hover:underline"
-                  data-testid="header-email"
-                >
-                  <Mail className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  {email}
-                </button>
-              ) : email ? (
-                <a
-                  href={`mailto:${email}`}
-                  className="inline-flex items-center gap-1.5 text-accent-text hover:underline"
-                >
-                  <Mail className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  {email}
-                </a>
+              {email ? (
+                <Copyable>
+                  {person && !archived ? (
+                    // Email from the workspace address (and into the thread), not the viewer's own mail app.
+                    <button
+                      type="button"
+                      onClick={() => openSheet('email')}
+                      className="inline-flex items-center gap-1.5 text-accent-text hover:underline"
+                      data-testid="header-email"
+                    >
+                      <Mail className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      {email}
+                    </button>
+                  ) : (
+                    <a
+                      href={`mailto:${email}`}
+                      className="inline-flex items-center gap-1.5 text-accent-text hover:underline"
+                    >
+                      <Mail className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      {email}
+                    </a>
+                  )}
+                  <CopyButton
+                    value={email}
+                    label={COPY_WORDS.copyEmail}
+                    done={COPY_WORDS.copiedEmail}
+                    testId="copy-email"
+                  />
+                </Copyable>
               ) : null}
               {address ? (
-                <span className="inline-flex items-center gap-1.5 text-text-2">
-                  <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  {address}
-                </span>
+                <Copyable>
+                  <MapLink
+                    address={address}
+                    className="inline-flex items-center gap-1.5 text-text-2 hover:text-text"
+                    testId="header-address"
+                  />
+                  <CopyButton
+                    value={address}
+                    label={COPY_WORDS.copyAddress}
+                    done={COPY_WORDS.copiedAddress}
+                    testId="copy-address"
+                  />
+                </Copyable>
               ) : null}
               {!phone && !email && !address && others === 0 ? (
                 <span className="text-text-3">{RECORD_WORDS.noContact}</span>
@@ -835,23 +864,36 @@ export function RecordPage(props: RecordPageProps) {
                 data-testid="record-details"
               >
                 <dt className="text-text-2">{RECORD_WORDS.labels.phone}</dt>
-                <dd className="font-medium">{phone ?? RECORD_WORDS.none}</dd>
+                <dd className="font-medium">
+                  {phone ? <CopyPhone phone={phone} /> : RECORD_WORDS.none}
+                </dd>
                 {record.otherPhones.map((p) => (
                   <Fragment key={`phone-${p.phoneE164}`}>
                     <dt className="text-text-2">{contactLabelWords(p.label, 'phone')}</dt>
                     <dd className="font-medium">
-                      <a href={telHref(p.phoneE164) ?? '#'} className="hover:underline">
-                        {p.phone}
-                      </a>
+                      <Copyable>
+                        <a href={telHref(p.phoneE164) ?? '#'} className="hover:underline">
+                          {p.phone}
+                        </a>
+                        <CopyButton
+                          value={p.phone}
+                          label={COPY_WORDS.copyPhone}
+                          done={COPY_WORDS.copiedPhone}
+                        />
+                      </Copyable>
                     </dd>
                   </Fragment>
                 ))}
                 <dt className="text-text-2">{RECORD_WORDS.labels.email}</dt>
-                <dd className="break-all font-medium">{email ?? RECORD_WORDS.none}</dd>
+                <dd className="break-all font-medium">
+                  {email ? <CopyEmail email={email} /> : RECORD_WORDS.none}
+                </dd>
                 {record.otherEmails.map((e) => (
                   <Fragment key={`email-${e.email}`}>
                     <dt className="text-text-2">{contactLabelWords(e.label, 'email')}</dt>
-                    <dd className="break-all font-medium">{e.email}</dd>
+                    <dd className="break-all font-medium">
+                      <CopyEmail email={e.email} />
+                    </dd>
                   </Fragment>
                 ))}
                 {company ? (
@@ -863,11 +905,19 @@ export function RecordPage(props: RecordPageProps) {
                   </>
                 ) : null}
                 <dt className="text-text-2">{RECORD_WORDS.labels.address}</dt>
-                <dd className="font-medium">{address || RECORD_WORDS.none}</dd>
+                <dd className="font-medium">
+                  {address ? <CopyAddress address={address} /> : RECORD_WORDS.none}
+                </dd>
                 {record.otherAddresses.map((a, i) => (
                   <Fragment key={`address-${i}`}>
                     <dt className="text-text-2">{contactLabelWords(a.label, 'address')}</dt>
-                    <dd className="font-medium">{addressLine(a)}</dd>
+                    <dd className="font-medium">
+                      {addressLine(a) ? (
+                        <CopyAddress address={addressLine(a)} />
+                      ) : (
+                        RECORD_WORDS.none
+                      )}
+                    </dd>
                   </Fragment>
                 ))}
                 {person ? (
@@ -1270,5 +1320,35 @@ function ChooseOne({
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** A phone number in Details, with Copy. */
+function CopyPhone({ phone }: { phone: string }) {
+  return (
+    <Copyable>
+      <span>{phone}</span>
+      <CopyButton value={phone} label={COPY_WORDS.copyPhone} done={COPY_WORDS.copiedPhone} />
+    </Copyable>
+  );
+}
+
+/** An email address in Details, with Copy. */
+function CopyEmail({ email }: { email: string }) {
+  return (
+    <Copyable>
+      <span className="break-all">{email}</span>
+      <CopyButton value={email} label={COPY_WORDS.copyEmail} done={COPY_WORDS.copiedEmail} />
+    </Copyable>
+  );
+}
+
+/** An address in Details: opens in the maps app, with Copy. */
+function CopyAddress({ address }: { address: string }) {
+  return (
+    <Copyable>
+      <MapLink address={address}>{address}</MapLink>
+      <CopyButton value={address} label={COPY_WORDS.copyAddress} done={COPY_WORDS.copiedAddress} />
+    </Copyable>
   );
 }

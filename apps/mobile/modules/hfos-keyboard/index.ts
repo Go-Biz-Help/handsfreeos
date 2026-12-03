@@ -20,6 +20,12 @@ interface HfosKeyboardModule {
   openSettings(): boolean;
   /** Shows the phone's keyboard picker. False when it couldn't. */
   showPicker(): boolean;
+  /**
+   * The keyboard's own sign-in, sealed with a key in the phone's key store (docs/phone-keyboard.md, "Going online"),
+   * or removed with null. False when it couldn't be saved. The iPhone's is modules/hfos-shared's, in the keychain.
+   */
+  writeSecret?(key: string, value: string | null): boolean;
+  readSecret?(key: string): string | null;
 }
 
 export default requireOptionalNativeModule<HfosKeyboardModule>('HfosKeyboard');

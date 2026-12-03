@@ -133,6 +133,23 @@ export function heldWhen(iso: string, timeZone: string, now = new Date()): strin
   return `${WEEKDAYS_LONG[p.weekday]!} at ${time}`;
 }
 
+/**
+ * When an email sent later goes, where the business is: "today at 8:00 AM", "tomorrow at 1:00 PM", "Friday at
+ * 8:00 AM" within the week, then "Mon, Dec 14 at 8:00 AM" (with the year when it isn't this one).
+ */
+export function sendsWhen(iso: string, timeZone: string, now = new Date()): string {
+  const p = zonedParts(new Date(iso), timeZone);
+  const n = zonedParts(now, timeZone);
+  const time = formatClock(`${two(p.hour)}:${two(p.minute)}`);
+  const day = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d);
+  const days = Math.round((day(p.year, p.month, p.day) - day(n.year, n.month, n.day)) / DAY_MS);
+  if (days === 0) return `today at ${time}`;
+  if (days === 1) return `tomorrow at ${time}`;
+  if (days > 1 && days < 7) return `${WEEKDAYS_LONG[p.weekday]!} at ${time}`;
+  const year = p.year === n.year ? '' : `, ${p.year}`;
+  return `${WEEKDAYS_SHORT[p.weekday]!}, ${MONTHS_SHORT[p.month - 1]!} ${p.day}${year} at ${time}`;
+}
+
 /** A moment as the business sees it: "3:10 PM", or "Sat 8:00 AM" when it isn't today there. */
 export function zonedWhen(at: Date, timeZone: string, now = new Date()): string {
   const p = zonedParts(at, timeZone);

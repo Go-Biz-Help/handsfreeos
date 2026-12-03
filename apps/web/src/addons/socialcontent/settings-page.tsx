@@ -33,7 +33,7 @@ import {
   type DesignStyle,
 } from '@hfos/core/addons/socialcontent/design-names';
 import { PICTURE_LOGO, type PictureLookInput } from '@hfos/core/addons/socialcontent/picture-look';
-import type { LearnedShown } from '@hfos/core/addons/socialcontent/schedule';
+import { changesPostDays, type LearnedShown } from '@hfos/core/addons/socialcontent/schedule';
 import {
   SOCIALCONTENT_WORDS as W,
   clockShown,
@@ -44,6 +44,7 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import { ExtensionDownloadButton } from '@/components/extension-download-button';
 import { PageHeader } from '@/components/shell/page-header';
+import { askFirst, askFirstText } from '@/components/ui/ask-first';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -102,9 +103,42 @@ export function SettingsPage({
           .then(unwrap),
       done,
     );
-  const watchOn = (on: boolean) => {
+  // A network's plan saved; when its posts a week changed, whether to update the calendar now, saying how the posts
+  // waiting would move (the owner, 2 Dec: "there should be a prompt that asks do i want to update the calendar
+  // immediately").
+  const savePlan = async (n: PostingNetwork, change: Partial<NetworkPlan>) => {
+    const saved = await save(`plan:${n}`, { plan: { [n]: change } });
+    if (!saved || !changesPostDays(change)) return;
+    const preview = await api
+      .POST('/v1/queries/socialcontent.calendar.reshuffle_preview', {
+        body: { workspaceId, networks: [n] },
+      })
+      .then(unwrap)
+      // The plan saved; the Calendar still offers to update it when more posts wait than it has room for.
+      .catch(() => null);
+    const r = preview?.networks.find((x) => x.network === n);
+    if (!r || r.moving === 0) return;
+    const yes = await askFirst({
+      title: W.reshuffle.askTitle,
+      body: W.reshuffle.ask(networkName(n), r),
+      yes: W.reshuffle.yes,
+      no: W.reshuffle.no,
+    });
+    if (!yes) return;
+    await act(
+      'reshuffle',
+      () =>
+        api
+          .POST('/v1/commands/socialcontent.calendar.reshuffle', {
+            body: { workspaceId, networks: [n] },
+          })
+          .then(unwrap),
+      (out) => W.reshuffle.done(out.moved),
+    );
+  };
+  const watchOn = async (on: boolean) => {
     // The notice again before it's turned on: it uses a lot more AI.
-    if (on && !window.confirm(`${W.watch.on}?\n\n${W.watch.cost}`)) return;
+    if (on && !(await askFirstText(`${W.watch.on}?\n\n${W.watch.cost}`))) return;
     void save('watch', { watchVideos: on }, W.settings.watchSaved(on));
   };
   const tryWatching = () =>
@@ -274,6 +308,7 @@ export function SettingsPage({
         learned={overview.learned}
         mayManage={mayManage}
         busy={busy}
+        onPlan={(n, change) => void savePlan(n, change)}
         onSave={(key, body) =>
           void save(
             key,
@@ -591,23 +626,26 @@ function PlanRow({
 
 /**
  * Posting (decisions 17, 18 and 21 to 27): the calendar's plan, whether it fills on its own (the owner's switch, 11 Nov), the
- * business's Facebook Page, and where Facebook posts go.
+ * business's Facebook Page, and where Facebook posts go. A change to how many posts a week asks whether to update the
+ * calendar now (the owner, 2 Dec).
  */
 function PostingCard({
   settings,
   learned,
   mayManage,
   busy,
+  onPlan,
   onSave,
 }: {
   settings: Overview['settings'];
   learned: Overview['learned'];
   mayManage: boolean;
   busy: string | null;
+  /** Only what changes is sent: the server keeps the rest of the network's plan (and checks it). */
+  onPlan: (network: PostingNetwork, change: Partial<NetworkPlan>) => void;
   onSave: (
     key: string,
     body: {
-      plan?: Partial<Record<PostingNetwork, Partial<NetworkPlan>>>;
       facebookPage?: string | null;
       facebookWhere?: FacebookWhere[];
       autoFill?: boolean;
@@ -616,9 +654,6 @@ function PostingCard({
 }) {
   const [page, setPage] = useState(settings.facebookPage ?? '');
   const off = !mayManage || busy !== null;
-  // Only what changes is sent: the server keeps the rest of the network's plan (and checks it).
-  const setPlan = (n: PostingNetwork, change: Partial<NetworkPlan>) =>
-    onSave(`plan:${n}`, { plan: { [n]: change } });
   const where = (w: FacebookWhere, on: boolean) => {
     const next = on
       ? [...settings.facebookWhere, w]
@@ -651,7 +686,7 @@ function PostingCard({
             plan={settings.plan[n]}
             learned={learned?.[n]}
             off={off}
-            onChange={(change) => setPlan(n, change)}
+            onChange={(change) => onPlan(n, change)}
           />
         ))}
       </div>

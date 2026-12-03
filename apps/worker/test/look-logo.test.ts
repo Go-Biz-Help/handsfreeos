@@ -160,6 +160,39 @@ describe('making a logo', () => {
     expect(tooLight(pixels(95, 5, 40))).toBe(true);
     expect(tooLight(pixels(60, 40, 40))).toBe(false);
   });
+
+  it('takes a white logo as one more beside the main one, and says it’s light', async () => {
+    // Two white shapes with see-through between and around them, as the letters of a white wordmark are.
+    const shape = {
+      create: { width: 100, height: 100, channels: 4 as const, background: '#ffffff' },
+    };
+    const white = await sharp({
+      create: { width: 340, height: 140, channels: 4, background: clear },
+    })
+      .composite([
+        { input: shape, left: 20, top: 20 },
+        { input: shape, left: 220, top: 20 },
+      ])
+      .png()
+      .toBuffer();
+    expect(await problemOf(white)).toBe('tooLight');
+    const logo = await makeLogo(white, { allowLight: true });
+    expect(logo).toMatchObject({ light: true, color: null });
+    expect(logo.width).toBeGreaterThanOrEqual(LOGO_LIMITS.minSide);
+    // One that shows on white isn't light, asked that way or not.
+    const red = await block({ width: 300, height: 100, color: '#b42318' }).png().toBuffer();
+    expect((await makeLogo(red, { allowLight: true })).light).toBe(false);
+    expect((await makeLogo(red)).light).toBe(false);
+    // A plain white picture shows nothing anywhere: still refused.
+    const blank = await sharp({
+      create: { width: 300, height: 100, channels: 3, background: '#fdfdfd' },
+    })
+      .png()
+      .toBuffer();
+    await expect(makeLogo(blank, { allowLight: true })).rejects.toMatchObject({
+      problem: 'tooLight',
+    });
+  });
 });
 
 describe('a safe SVG', () => {
@@ -288,18 +321,21 @@ describe('the logo customers see', () => {
       color: '#f5c518',
       font: null,
       corners: null,
+      headingFont: null,
     });
     expect(publicLookOf(settings, null)).toEqual({
       logo: null,
       color: '#f5c518',
       font: null,
       corners: null,
+      headingFont: null,
     });
     expect(publicLookOf({}, 'https://abc.supabase.co')).toEqual({
       logo: null,
       color: null,
       font: null,
       corners: null,
+      headingFont: null,
     });
   });
 

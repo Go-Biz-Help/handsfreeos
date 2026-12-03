@@ -93,6 +93,7 @@ export function TheirWork({
         <div className="mt-3 space-y-3 rounded-[10px] bg-card-2 p-3">
           <Field label={L.workLabel} htmlFor="person-their-work-work">
             <Input
+              focusOnOpen
               id="person-their-work-work"
               value={work}
               maxLength={80}

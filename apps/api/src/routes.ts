@@ -34,6 +34,9 @@ const RATE_LIMITED: Record<string, { max: number; timeWindow: string }> = {
 const SEARCH_LIMITS: Record<string, number> = {
   'search.everything': 90,
   'search.kind': 60,
+  // The phone keyboard's search box (docs/phone-keyboard.md): the same search, so the same slots and its own count.
+  // A keyboard asks once a pause in the typing, so a minute of steady searching stays well under this.
+  'keyboard.search': 60,
 };
 
 const searchRateLimit = (max: number) => ({

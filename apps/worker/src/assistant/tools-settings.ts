@@ -16,6 +16,7 @@ import {
   binItemWhen,
   binKindLabel,
   businessAddressOf,
+  BUILT_IN_HANDOFF_TOPICS,
   BUSINESS_PAGE_SETTINGS_WORDS,
   CHAT_BUILDERS,
   chatChannelsOf,
@@ -28,6 +29,7 @@ import {
   dayLabel,
   earningsTotals,
   emailDomainRecords,
+  firstTextPreview,
   handoverScreen,
   hasWorkspacePermission,
   intakeApiUrl,
@@ -40,6 +42,7 @@ import {
   metaAccountTrouble,
   migrationStatusWords,
   money,
+  openHoursOf,
   PARTNERS_WORDS,
   partSays,
   PAYMENT_ACCOUNT_BADGES,
@@ -47,6 +50,9 @@ import {
   PAYMENT_PROVIDER_NAMES,
   PERMISSION_GROUPS,
   permissionHeldBack,
+  PHONE_VOICE_PICK_WORDS,
+  phoneVoiceInfo,
+  phoneVoiceOf,
   PAYMENTS_PAGE_WORDS,
   PRODUCT_KIND_WORDS,
   stockSummary,
@@ -59,10 +65,14 @@ import {
   screenPlace,
   settingsArea,
   settingsWhere,
+  screenLink,
+  VOICES_ASSUMED,
+  voiceReady,
   whereIs,
   whoAnswersChat,
   type AssistantCard,
   type BinItemLike,
+  type DisclosureMode,
   type EmailDomainRecordsLike,
   type LeadsAccess,
   type MainOfferTryOut,
@@ -74,9 +84,12 @@ import {
   type ProductKind,
   type SettingsArea,
   type SettingsAreaInfo,
+  type VoiceReadiness,
+  type WeeklyHours,
   type WorkspaceRole,
 } from '@hfos/core/server';
 import type { Db } from '@hfos/db/client';
+import { handoffExpectation, handoffLine, nextOpenAt } from '../ai-team/hours';
 import type { WorkerServices } from '../services';
 import { addOnBillingRead, addOnsRead, addOnsTidy, voteRead } from './addons-page';
 import { publicOriginFor } from './full-links';
@@ -132,6 +145,137 @@ export function teammateRead(v: unknown): unknown {
     })),
   };
 }
+
+const TEAMMATE_SCREEN = {
+  firstTextNote: 'An example for a customer named Mike. The rest is written for each conversation.',
+  california:
+    'California law. A bot that helps sell to or book California customers has to say it’s a bot up front. If you have customers there, keep the first option, or check with a lawyer.',
+  alwaysOn: (name: string) =>
+    `${name} never says it’s a person. If someone sincerely asks, it says it’s an AI assistant, and a check blocks any reply that claims otherwise.`,
+  asksForPerson: 'The customer asks for a person: any way of asking, like “can I talk to someone”.',
+  cantAnswer: (handsOff: boolean) =>
+    handsOff
+      ? 'It can’t answer from your Knowledge: set in Answer. It never guesses.'
+      : 'It can’t answer from your Knowledge: set in Answer, where it takes a message instead.',
+  limitReached:
+    'A limit is reached, or something goes wrong: the team gets the note. The customer isn’t told why.',
+  topics: 'Always handed to a person, on top of the business’s own sensitive topics.',
+  emergencies:
+    'Emergencies such as a gas smell, smoke or sparks get fixed safety steps right away: leave the house, then call 911 or the gas company. Whoever Who gets told names gets an urgent alert. This can’t be turned off.',
+  waiting:
+    'If nobody replies in 15 minutes during open hours, the usual “customer is waiting” reminder goes out too. Emergencies always email everyone.',
+  limits: (name: string) => [
+    'Refunds: always go straight to a person.',
+    `Bots and auto-replies: ${name} never answers automatic emails, and stops if it seems to be talking to another bot.`,
+  ],
+  noSpeech:
+    'Voices aren’t set up for HandsFreeOS yet, so it can’t talk on calls. HandsFreeOS’s support team sets them up.',
+} as const;
+
+/** The first moment from `now` the business is closed, looking a week ahead in half hours; null when it's always open. */
+function nextClosedAt(hours: WeeklyHours, timeZone: string, now: number): number | null {
+  for (let t = now; t < now + 8 * DAY; t += 30 * 60_000)
+    if (nextOpenAt(hours, timeZone, t) !== t) return t;
+  return null;
+}
+
+/**
+ * What the AI teammate's screen says that its settings alone don't: the first-text preview, the California warning,
+ * what it always does, what it always hands to a person, what the customer is told on a hand-off (as the worker will
+ * fill it in now, in open hours and once closed), the limits nobody can change, and whether its phone voice can speak.
+ * `voices` is null when there's no speech at all. Pure, so the tests pin it.
+ */
+export function teammateOnScreen(
+  v: unknown,
+  at: { business: string; now: number; voices: VoiceReadiness | null },
+): Record<string, unknown> | null {
+  const got = v as {
+    teammate?: { name?: string; config?: Record<string, unknown> } | null;
+    catalogs?: { timeZone?: string; businessHours?: WeeklyHours | null };
+  } | null;
+  const config = got?.teammate?.config as
+    | {
+        identity?: { name?: string; disclosure?: DisclosureMode };
+        answer?: { whenUnsure?: string };
+        handOff?: { tellCustomer?: string };
+      }
+    | undefined;
+  if (!got?.teammate || !config) return null;
+  const W = TEAMMATE_SCREEN;
+  const name = config.identity?.name ?? got.teammate.name ?? 'Ava';
+  const disclosure = config.identity?.disclosure ?? 'first_message';
+  const tz = got.catalogs?.timeZone ?? 'America/Chicago';
+  // As the teammate itself works it out: the business's open hours, or weekdays 8 to 5 until they're set.
+  const hours = openHoursOf({ openHours: got.catalogs?.businessHours ?? null });
+  const template = config.handOff?.tellCustomer ?? '';
+  const line = (when: number) => handoffLine(template, handoffExpectation(hours, tz, when));
+  const openAt = nextOpenAt(hours, tz, at.now);
+  const closedAt = nextClosedAt(hours, tz, at.now);
+  const picked = phoneVoiceOf(config) ?? 'warm';
+  const info = phoneVoiceInfo(picked);
+  const ready = at.voices ? voiceReady(picked, at.voices) : false;
+  return {
+    firstText: { preview: firstTextPreview(name, disclosure, at.business), note: W.firstTextNote },
+    ...(disclosure === 'when_asked' ? { californiaWarning: W.california } : {}),
+    alwaysOn: W.alwaysOn(name),
+    handOff: {
+      alwaysWhen: [
+        W.asksForPerson,
+        W.cantAnswer(config.answer?.whenUnsure !== 'take_message'),
+        W.limitReached,
+      ],
+      topicsAlways: { topics: [...BUILT_IN_HANDOFF_TOPICS], note: W.topics },
+      emergencies: W.emergencies,
+      waiting: W.waiting,
+      ...(template
+        ? {
+            tellsCustomer: {
+              ifNow: line(at.now),
+              inOpenHours: line(openAt ?? at.now),
+              ...(closedAt !== null ? { onceClosed: line(closedAt) } : {}),
+            },
+          }
+        : {}),
+    },
+    limitsAlways: W.limits(name),
+    phoneVoice: {
+      voice: `${info.name}: ${info.sound}`,
+      ready,
+      ...(!at.voices
+        ? { note: W.noSpeech }
+        : ready
+          ? {}
+          : {
+              note: PHONE_VOICE_PICK_WORDS.notReadyNote,
+              callsUse: phoneVoiceInfo(info.fallback).name,
+            }),
+      ...(at.voices && !at.voices.rime
+        ? { cantPickYet: 'Rime voices: they aren’t set up yet, so pick a Deepgram voice.' }
+        : {}),
+    },
+  };
+}
+
+/** The AI teammate's settings and fixes (teammateRead), with what its screen says on top (teammateOnScreen). */
+const teammateOf = async (
+  v: unknown,
+  db: Db,
+  ctx: ToolContext,
+  services: WorkerServices | null,
+) => {
+  const read = teammateRead(v);
+  if (!(v as { teammate?: unknown } | null)?.teammate) return read;
+  const ws = await query<{ workspace: { name: string } }>(db, ctx, 'workspace.get').catch(
+    () => null,
+  );
+  const speech = services?.speech ?? null;
+  const onScreen = teammateOnScreen(v, {
+    business: ws?.workspace.name ?? 'your business',
+    now: Date.now(),
+    voices: speech ? (speech.voices?.() ?? VOICES_ASSUMED) : null,
+  });
+  return onScreen ? { ...(read as object), onScreen } : read;
+};
 
 type Site = { slug: string; path: string; page: boolean } | null;
 const siteOf = (v: unknown): Site => (v as { site?: Site } | null)?.site ?? null;
@@ -717,7 +861,7 @@ const QUERIES: Record<SettingsArea, readonly AreaQuery[]> = {
     { name: 'addon_billing.list', as: 'addOnBilling', shape: addOnBillingRead },
   ],
   action_center: [{ name: 'attention.settings', as: 'actionCenter', shape: actionCenterOf }],
-  ai_teammate: [{ name: 'ai_teammate.get', as: 'aiTeammate', shape: teammateRead }],
+  ai_teammate: [{ name: 'ai_teammate.get', as: 'aiTeammate', shape: teammateOf }],
   knowledge: [{ name: 'knowledge.profile', as: 'knowledge' }],
   // As Settings → Account shows it to them: only the rows their own screen has (my-account.ts).
   my_account: [
@@ -972,6 +1116,12 @@ function hiddenNote(area: SettingsArea, missing: readonly string[]): string {
  * Reads one area. A query the person's role refuses answers `null` for that part rather than failing the tool: the
  * model then says who can see it, which is what the screen does by not showing the tab.
  */
+/** The area's screen in this business, for the answer to write its name as a link to (1 Dec 2026). */
+function linkOf(ctx: ToolContext, info: SettingsAreaInfo): { link?: string } {
+  const link = screenLink(ctx.workspaceId, info.path);
+  return link ? { link } : {};
+}
+
 async function readArea(
   db: Db,
   ctx: ToolContext,
@@ -992,6 +1142,7 @@ async function readArea(
     result: {
       area: info.area,
       where: settingsWhere(info.area),
+      ...linkOf(ctx, info),
       canChange: info.canChange,
       theyDoThemselves: info.handovers.map((h) => h.what),
       ...(TIDY[info.area]?.(read) ?? read),
@@ -1074,6 +1225,7 @@ export const settingsReadTools: Record<
       result: {
         area: info.area,
         where: settingsWhere(info.area),
+        ...linkOf(ctx, info),
         onScreen: info.onScreen,
         what: info.what,
         canChange: info.canChange,
@@ -1094,14 +1246,15 @@ export const settingsReadTools: Record<
 
   /**
    * Where things are, looked up (30 Nov 2026): each place's whole line, word for word what the fixed instructions
-   * used to hold for every question. The same for everyone, so nothing here reads the business.
+   * used to hold for every question, and the link to each one with a screen of its own in the business asked from
+   * (1 Dec 2026), so the answer can be pressed to get there. Nothing here reads the business.
    */
-  async where_is(_db, _ctx, args) {
+  async where_is(_db, ctx, args) {
     const places = Array.isArray(args['places'])
       ? args['places'].filter((p): p is string => typeof p === 'string')
       : [];
     const words = typeof args['words'] === 'string' ? args['words'] : undefined;
-    const found = whereIs({ places, ...(words ? { words } : {}) });
+    const found = whereIs({ places, ...(words ? { words } : {}), workspaceId: ctx.workspaceId });
     if (!found.places.length)
       return {
         result: {
@@ -1112,6 +1265,8 @@ export const settingsReadTools: Record<
     return {
       result: {
         places: found.places,
+        // Each place with a screen of its own, linked in this business: its name is written as a link to it.
+        ...(found.links.length ? { links: found.links } : {}),
         ...(found.notAPlace.length
           ? {
               note: `Not a place by that name: ${found.notAPlace.join(', ')}. The closest place by its words is included; check it is what they meant.`,

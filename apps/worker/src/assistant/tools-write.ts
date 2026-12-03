@@ -12,6 +12,7 @@ import {
   isScreenReadTool,
   normalizePhone,
   segmentCounterLabel,
+  sendsWhen,
   SOCIAL_CHANNEL_NAMES,
   taskDueBucket,
   dueLabel,
@@ -1003,6 +1004,9 @@ const sendEmail: ConfirmTool = {
           },
           ...(e.cc.length ? [{ label: 'Cc', value: e.cc.join(', ') }] : []),
           { label: 'Subject', value: String(args['subject']) },
+          ...(str(args['sendAt'])
+            ? [{ label: 'Sends', value: sendsWhen(String(args['sendAt']), ctx.timezone) }]
+            : []),
           ...(sig === null
             ? []
             : [
@@ -1021,7 +1025,7 @@ const sendEmail: ConfirmTool = {
         stageTo: null,
         warnings: blocked ? [{ kind: 'blocked', text: blocked }] : [],
         reasons: [],
-        confirmLabel: blocked ? '' : 'Send email',
+        confirmLabel: blocked ? '' : str(args['sendAt']) ? 'Schedule email' : 'Send email',
         editable: !blocked && canEditWhere(e),
       }),
       result: { to: e.name, ...(blocked ? { cannotSend: blocked } : {}) },
@@ -1031,21 +1035,33 @@ const sendEmail: ConfirmTool = {
     const e = await emailTarget(db, ctx, args);
     const conversationId =
       e.to && e.personId ? await openWith(db, ctx, e.personId, 'email', e.to) : e.conversationId;
-    const sent = await command<{ conversationId: string }>(db, ctx, 'message.send', {
-      ...(conversationId ? { conversationId } : { personId: e.personId }),
-      channel: 'email',
-      subject: args['subject'],
-      body: args['body'],
-      ...(e.chosen?.emailAddressId ? { emailAddressId: e.chosen.emailAddressId } : {}),
-      ...(e.chosen?.mailboxConnectionId
-        ? { mailboxConnectionId: e.chosen.mailboxConnectionId }
-        : {}),
-      ...(e.cc.length ? { cc: e.cc } : {}),
-      ...(typeof args['signature'] === 'boolean' ? { signature: args['signature'] } : {}),
-      clientId: clientId(extra.toolCallId),
-    });
+    const sent = await command<{ conversationId: string; scheduledFor?: string }>(
+      db,
+      ctx,
+      'message.send',
+      {
+        ...(conversationId ? { conversationId } : { personId: e.personId }),
+        channel: 'email',
+        subject: args['subject'],
+        body: args['body'],
+        ...(e.chosen?.emailAddressId ? { emailAddressId: e.chosen.emailAddressId } : {}),
+        ...(e.chosen?.mailboxConnectionId
+          ? { mailboxConnectionId: e.chosen.mailboxConnectionId }
+          : {}),
+        ...(e.cc.length ? { cc: e.cc } : {}),
+        ...(typeof args['signature'] === 'boolean' ? { signature: args['signature'] } : {}),
+        ...(str(args['sendAt']) ? { sendAt: str(args['sendAt']) } : {}),
+        ...(str(args['inReplyToMessageId'])
+          ? { inReplyToMessageId: str(args['inReplyToMessageId']) }
+          : {}),
+        ...(args['fresh'] === true ? { fresh: true } : {}),
+        clientId: clientId(extra.toolCallId),
+      },
+    );
     return {
-      outcome: `Emailed ${e.name}`,
+      outcome: sent.scheduledFor
+        ? `Email to ${e.name} scheduled: it goes ${sendsWhen(sent.scheduledFor, ctx.timezone)}`
+        : `Emailed ${e.name}`,
       href: paths(ctx.workspaceId).conversation(sent.conversationId),
       command: 'message.send',
     };

@@ -1,9 +1,9 @@
 {
   "area": "settings-calendars",
   "title": "Settings: calendars, services, resources, territories and the booking site",
-  "checkedOn": "2026-11-27",
+  "checkedOn": "2026-12-02",
   "files": {
-    "apps/web/src/app/app/w/[workspaceId]/settings/calendars/[calendarId]/all/page.tsx": "fb713c558150",
+    "apps/web/src/app/app/w/[workspaceId]/settings/calendars/[calendarId]/all/page.tsx": "4f18c7d1194a",
     "apps/web/src/app/app/w/[workspaceId]/settings/calendars/[calendarId]/page.tsx": "0e22c274ca53",
     "apps/web/src/app/app/w/[workspaceId]/settings/calendars/booking-site/page.tsx": "e411dfb0bf46",
     "apps/web/src/app/app/w/[workspaceId]/settings/calendars/new/page.tsx": "1b37fdd5533a",
@@ -21,20 +21,20 @@
     "apps/web/src/components/calendars/calendar-card.tsx": "658da205d6fd",
     "apps/web/src/components/calendars/calendars-list.tsx": "a1b8e09035e6",
     "apps/web/src/components/calendars/chips.tsx": "e12df0c43d2b",
-    "apps/web/src/components/calendars/design-module.tsx": "104ac67dab3a",
+    "apps/web/src/components/calendars/design-module.tsx": "006037708aa6",
     "apps/web/src/components/calendars/embed-dialog.tsx": "1caea6bf874b",
     "apps/web/src/components/calendars/history-sheet.tsx": "84f5900a0942",
     "apps/web/src/components/calendars/impact-dialog.tsx": "a4f8fffc6f1b",
     "apps/web/src/components/calendars/modules.tsx": "18683fc91817",
     "apps/web/src/components/calendars/preset-picker.tsx": "933352f586c9",
-    "apps/web/src/components/calendars/resources-page.tsx": "2be3dc659304",
-    "apps/web/src/components/calendars/services-page.tsx": "b24ab458a23f",
+    "apps/web/src/components/calendars/resources-page.tsx": "6a29f39929a6",
+    "apps/web/src/components/calendars/services-page.tsx": "0a4ba246cf8c",
     "apps/web/src/components/calendars/subnav.tsx": "06ee0e5186ec",
-    "apps/web/src/components/calendars/territories-page.tsx": "26ca9cad2de8",
+    "apps/web/src/components/calendars/territories-page.tsx": "27c105641769",
     "apps/web/src/components/calendars/weekly-hours.tsx": "86cab98e3be1",
     "apps/web/src/components/calendars/zip-map.tsx": "c5f9f09dbb84",
     "apps/web/src/components/look/popup-embed.tsx": "fd00c665e31f",
-    "apps/web/src/components/settings/my-calendar.tsx": "b3a3033240a1",
+    "apps/web/src/components/settings/my-calendar.tsx": "dc20643219ab",
     "apps/web/src/components/workflows/calendar-automations.tsx": "42e8c6be6b8a",
     "apps/web/src/components/workflows/publish.tsx": "a8f1ae2114f8"
   },
@@ -1977,6 +1977,13 @@
       "file": "apps/web/src/components/calendars/design-module.tsx:128",
       "covered": "yes",
       "by": "update_calendar_settings design.buttonColor … mistakeColor (null = automatic)"
+    },
+    {
+      "path": "Calendar → Design → Colours → Your brand colours: the brand kit’s colours to pick from, when it has more than one",
+      "kind": "do",
+      "file": "apps/web/src/components/calendars/design-module.tsx:171",
+      "covered": "yes",
+      "by": "get_settings business look.color and look.moreColors, then update_calendar_settings design.buttonColor … mistakeColor"
     },
     {
       "path": "Calendar → Design → Font, Text size",

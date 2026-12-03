@@ -823,11 +823,25 @@
       "by": "socialcontent_save_settings (plan.<network>.week)"
     },
     {
+      "path": "Phone → Settings → Posting → after posts a week change: Update your calendar now? (how many posts would move and the last day), Update the calendar / Not now",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/socialcontent/settings.tsx:487",
+      "covered": "yes",
+      "by": "socialcontent_preview_calendar_update; socialcontent_update_calendar, on a Confirm card (socialcontent_save_settings says to offer it)"
+    },
+    {
       "path": "Phone → Settings → What it’s doing: each piece of work, how it went, and Stop",
       "kind": "do",
       "file": "apps/mobile/src/addons/socialcontent/settings.tsx:397",
       "covered": "yes",
       "by": "socialcontent_overview (work); socialcontent_stop_work"
+    },
+    {
+      "path": "Phone → Calendar → notice: networks with more posts waiting than the plan has room for, Update the calendar / Not now",
+      "kind": "do",
+      "file": "apps/mobile/src/addons/socialcontent/calendar.tsx:674",
+      "covered": "yes",
+      "by": "socialcontent_get_calendar (overPlan); socialcontent_update_calendar, on a Confirm card"
     },
     {
       "path": "Phone → Calendar → Fill the calendar (while it fills on its own)",
@@ -1271,6 +1285,13 @@
       "by": "socialcontent_rewrite_own_post (worker action)"
     },
     {
+      "path": "Calendar → notice: networks with more posts waiting than the plan has room for, Update the calendar / Not now",
+      "kind": "do",
+      "file": "apps/web/src/addons/socialcontent/calendar-page.tsx:384",
+      "covered": "yes",
+      "by": "socialcontent_get_calendar (overPlan); socialcontent_update_calendar, on a Confirm card"
+    },
+    {
       "path": "Calendar → header: title and that nothing goes up without an OK",
       "kind": "see",
       "file": "apps/web/src/addons/socialcontent/calendar-page.tsx:309",
@@ -1677,6 +1698,13 @@
       "by": "an upload from the person’s own device; the Assistant can say where"
     },
     {
+      "path": "Post → Picture → From Your pictures (pick one of the business’s own pictures; a copy is kept on the post, like a photo they added)",
+      "kind": "do",
+      "file": "apps/web/src/addons/socialcontent/post-sheet.tsx:1144",
+      "covered": "no",
+      "by": "no tool yet: the person’s browser copies the picture from Your pictures onto the post (gap socialcontent-1). The Assistant reads Your pictures and the post, and says where the button is"
+    },
+    {
       "path": "Post → Save",
       "kind": "do",
       "file": "apps/web/src/addons/socialcontent/post-sheet.tsx:962",
@@ -1780,6 +1808,13 @@
       "file": "apps/web/src/addons/socialcontent/settings-page.tsx:531",
       "covered": "yes",
       "by": "socialcontent_save_settings (plan.<network>.week)"
+    },
+    {
+      "path": "Settings → Posting → after posts a week change: Update your calendar now? (how many posts would move and the last day), Update the calendar / Not now",
+      "kind": "do",
+      "file": "apps/web/src/addons/socialcontent/settings-page.tsx:109",
+      "covered": "yes",
+      "by": "socialcontent_preview_calendar_update; socialcontent_update_calendar, on a Confirm card (socialcontent_save_settings says to offer it)"
     },
     {
       "path": "Settings → Posting → Your Facebook Page, Save",
@@ -1901,5 +1936,16 @@
       "by": "socialcontent_words_on_own_photo (words: true, ask), on its own; socialcontent_words_on_own_photo (words: false); socialcontent_get_own_post (ownPhotoId)"
     }
   ],
-  "gaps": []
+  "gaps": [
+    {
+      "id": "socialcontent-1",
+      "severity": "low",
+      "kind": "do",
+      "where": "AI Social Media Content Creator → Calendar → a post → Picture → From Your pictures",
+      "gap": "A picture from Your pictures becomes a post’s picture only in the person’s browser, which fetches it and uploads a copy to the post’s files. The Assistant can’t put one of Your pictures on a post.",
+      "fix": "A command in Content Creator that asks the worker to copy a picture from Your pictures onto a post’s files, then keeps it as the post’s picture; the Assistant runs it on a Confirm card. It goes with part 4 of HANDSFREEOS_DESIGN_STUDIO_IMPLEMENTATION_PLAN.md, where the Assistant learns to keep a design as a picture.",
+      "status": "open",
+      "pr": null
+    }
+  ]
 }

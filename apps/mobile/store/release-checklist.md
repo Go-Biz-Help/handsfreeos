@@ -91,6 +91,23 @@ Connect you submit a TestFlight build for review, and in Play Console you promot
   Review how to turn the keyboard on in the review notes. The store privacy answers don't change: the keyboard sends
   nothing and keeps nothing typed, and the widgets show only what the app already shows, from a copy on the phone.
 
+- **1.0.2 lets the keyboard go online** (docs/phone-keyboard.md, "Going online" and "Releasing it", steps 6 to 8):
+  its own search box searches everything, and a sparkle on its bar asks HandsFreeOS (the app's Assistant: answers to
+  insert, Confirm cards, and one-tap rewording and translating), once the person turns on Search and Ask in
+  Settings → Phone keyboard. No new target, bundle id or permission. Say so in the review notes: off by default, it
+  sends only what's typed in its own search or Ask box (and what was copied, only on a tap of Use what I copied),
+  and it types without it. The store privacy answers stay as they are: their search rows name the keyboard, and what
+  is asked there is what's typed to the Assistant, which they already count. 1.0.2 also brings template shortcuts
+  (`/thanks`) and emoji with search (step 8): both work from the copy on the phone and send nothing. Do the hand
+  checks in steps 6 to 8 on both phones before sending it to review: none of this has run on a real phone.
+
+- **1.0.3 brings swipes, long presses and a buzz** (the owner's "build them all" list of small comforts, 1 Dec 2026):
+  swipe a conversation to close it or mark it read, swipe a task to finish it, long-press either for its actions,
+  long-press a customer's number, email or address to copy it, and a small buzz under the finger (`expo-haptics`,
+  and `expo-clipboard` for copying, both native, which is why it's a store build). No new permission, target or
+  privacy answer. Try the swipes on both phones before it goes to review: a swipe inside a list has never run on a
+  real phone here.
+
 - **The first build with HandsFreeOS video calls** (docs/video-calls.md, "On the phone") is a store build, not an
   over-the-air update: LiveKit's WebRTC is native code. Before it goes to review, Play Console's Data safety form
   needs the new **Photos and videos → Videos** row and the longer voice recordings line from
@@ -106,7 +123,7 @@ Connect you submit a TestFlight build for review, and in Play Console you promot
   `requireCommit`: EAS's own dependency install rewrites `pnpm-lock.yaml` on its machines, and with `requireCommit` on,
   every update and build started by a workflow refused to run on that "dirty" tree.
 - **`appVersionSource` is `remote`**, so EAS keeps the build number and raises it itself on `preview` and `production`
-  (`autoIncrement`). `version` in `app.json` (`1.0.1` since the keyboard and widgets) stays the one Chris edits — it is what a customer sees. It is
+  (`autoIncrement`). `version` in `app.json` (`1.0.3` since the swipes and the buzz) stays the one Chris edits — it is what a customer sees. It is
   part of `runtimeVersion`'s fingerprint, so raising it means a new build for both phones, and a phone on the old
   version gets no more over-the-air updates until it installs the new one from its store. Raise it with a native
   change that is going to the stores anyway: once App Store review approves a version, TestFlight refuses any more

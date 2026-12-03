@@ -1,21 +1,42 @@
 'use client';
 import {
+  ADDRESS_MENU_WORDS,
   BIN_WORDS,
+  BULK_WORDS,
   boxLabel,
   can,
-  CONVERSATION_STATUSES,
+  composerDraftKey,
   INBOX_BOXES,
   INBOX_SHOW_NOTES,
+  INBOX_STATUS_HOME,
+  INBOX_STATUSES,
   inboxEmptyWords,
   inboxShowOf,
   inboxShowPick,
+  MAIL_FOLDER_WORDS,
+  OTHER_STATUSES_WORDS,
+  ROW_MENU_WORDS,
   rowName,
+  searchesOtherStatuses,
   unreadFilterLabel,
   unreadLabel,
   type InboxBoxKey,
   type InboxShowKey,
+  type InboxStatus,
+  type MailFolderCount,
 } from '@hfos/core';
-import { Search, SquarePen, Trash2 } from 'lucide-react';
+import {
+  CheckCheck,
+  CircleCheck,
+  ExternalLink,
+  FolderInput,
+  Inbox as InboxIcon,
+  Mail,
+  Search,
+  SquarePen,
+  Trash2,
+} from 'lucide-react';
+import { toast } from 'sonner';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   createContext,
@@ -27,6 +48,8 @@ import {
   type ReactNode,
 } from 'react';
 import { DeleteDialog } from '@/components/bin/delete-dialog';
+import { useWorkspaceShell } from '@/components/shell/workspace-shell';
+import { type RowMenuItem } from '@/components/ui/row-menu';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
@@ -36,13 +59,19 @@ import {
   useTeammateBrief,
   type TeammateBrief,
 } from '@/lib/ai-team/use-inbox';
-import type { ConversationStatus, ConversationSummary } from '@/lib/api/types';
+import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
+import type { ConversationSummary } from '@/lib/api/types';
+import { useConversationFocus } from '@/lib/conversation-focus';
+import { useDraftScopes } from '@/lib/inbox-drafts';
 import { useUnread } from '@/lib/realtime/unread-provider';
+import { useTicks } from '@/lib/ticks';
 import { cn } from '@/lib/utils';
 import { TeammateBoxes } from './ai-bits';
 import { ConversationRow } from './conversation-row';
 import { useInboxList } from './hooks';
 import { NewMessageDialog } from './new-message-dialog';
+import { AddressMenu } from './address-menu';
+import { FolderNameDialog, moveToFolder, MoveToFolderDialog, removeFolder } from './folder-bits';
 import { ShowMenu } from './show-menu';
 
 interface InboxContextValue {
@@ -95,6 +124,8 @@ export function InboxShell({
   const router = useRouter();
   const params = useSearchParams();
   const base = `/app/w/${workspaceId}/inbox`;
+  // Replies the person started and hasn't sent: a Draft tag on their rows.
+  const draftScopes = useDraftScopes(useWorkspaceShell().userId, workspaceId);
   const selectedId = pathname.startsWith(`${base}/`)
     ? (pathname.slice(base.length + 1).split('/')[0] ?? null)
     : null;
@@ -110,56 +141,200 @@ export function InboxShell({
   const box: InboxBoxKey = (INBOX_BOXES as readonly string[]).includes(boxParam)
     ? (boxParam as InboxBoxKey)
     : home;
-  const status: ConversationStatus = (CONVERSATION_STATUSES as readonly string[]).includes(
-    statusParam,
-  )
-    ? (statusParam as ConversationStatus)
-    : 'open';
+  // All, open, snoozed and closed together, unless one is picked (Chris, 2026-12-02).
+  const status: InboxStatus = (INBOX_STATUSES as readonly string[]).includes(statusParam)
+    ? (statusParam as InboxStatus)
+    : INBOX_STATUS_HOME;
   const q = params.get('q') ?? '';
   const unread = params.get('unread') === '1';
+  // One of the business's email addresses, from the address menu: only its email shows.
+  const address = params.get('address')?.trim().toLowerCase() || null;
+  // One of the business's folders (2 Dec 2026, "Like Gmail"), from the Show menu: everything in it, whatever the box
+  // and status.
+  const folderId = params.get('folder') || null;
   // Archived is chosen where the statuses are, because that is where somebody looks for a thread they put away —
   // but it is a box, not a status: an archived conversation keeps the status it had.
-  const archivedView = statusParam === 'archived';
+  const archivedView = !folderId && statusParam === 'archived';
   const [search, setSearch] = useState(q);
   const [newOpen, setNewOpen] = useState(false);
+  // The open conversation full screen, or in a window of its own: the list steps aside (lib/conversation-focus.ts).
+  const focus = useConversationFocus();
   // `status` still goes with it: the archived box ignores it server-side, since a thread keeps the status it had.
   const list = useInboxList(workspaceId, {
     box: archivedView ? ('archived' as InboxBoxKey) : box,
     status,
     ...(q ? { q } : {}),
     ...(unread ? { unread } : {}),
+    ...(address ? { address } : {}),
+    ...(folderId ? { folderId } : {}),
   });
-  const { summary } = useUnread();
+  // A search with one status picked: its matches first, then, under a line, the other statuses' (Chris, 2026-12-02).
+  // A customer the first part shows isn't in the second. A folder lists everything in it already, whatever the status.
+  const split = !archivedView && !folderId && searchesOtherStatuses(box, status, q);
+  const others = useInboxList(
+    workspaceId,
+    {
+      box,
+      status,
+      otherStatuses: true,
+      ...(q ? { q } : {}),
+      ...(unread ? { unread } : {}),
+      ...(address ? { address } : {}),
+    },
+    !split,
+  );
+  // Both parts of a split search hear this browser's own changes: a conversation reopened moves from one to the other.
+  const { reload: reloadMain, patch: patchMain } = list;
+  const { reload: reloadOthers, patch: patchOthers } = others;
+  const reloadList = useCallback(() => {
+    reloadMain();
+    reloadOthers();
+  }, [reloadMain, reloadOthers]);
+  const patchRow = useCallback(
+    (id: string, change: Partial<ConversationSummary>) => {
+      patchMain(id, change);
+      patchOthers(id, change);
+    },
+    [patchMain, patchOthers],
+  );
+  const { summary, refresh: refreshUnread } = useUnread();
+  const folders: readonly MailFolderCount[] = summary?.folders ?? [];
+  const folder = folderId ? (folders.find((f) => f.id === folderId) ?? null) : null;
+  // Move to folder, from Select or a row's menu: the rows, with every lane each carries.
+  const [moving, setMoving] = useState<ConversationSummary[] | null>(null);
+  // New folder, or renaming the one showing.
+  const [naming, setNaming] = useState<{ renaming: MailFolderCount | null } | null>(null);
   const counts = summary?.open ?? { mine: 0, unassigned: 0, all: 0 };
   const waitThreshold = summary?.waitingThresholdMinutes ?? 10;
   const teammate = useTeammateBrief(workspaceId);
-  // Deleting for good (records.delete): pick rows, then delete each with every lane it carries, as it shows them.
+  // Select: pick rows (Shift-click picks a run), then mark them read or unread, close them, or delete them for good
+  // (records.delete), each with every lane it carries, as it shows them.
   const canDelete = can(permissions, 'records.delete');
   const [picking, setPicking] = useState(false);
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
+  const ticks = useTicks([...list.items, ...others.items].map((c) => c.id));
   const [deleting, setDeleting] = useState(false);
-  const picked = list.items.filter((c) => ticked.has(c.id));
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const picked = [...list.items, ...others.items].filter((c) => ticks.ticked.has(c.id));
   const laneIds = (c: ConversationSummary) => (c.lanes?.length ? c.lanes.map((l) => l.id) : [c.id]);
   const stopPicking = () => {
     setPicking(false);
-    setTicked(new Set());
+    ticks.clear();
   };
-  const tick = (id: string) =>
-    setTicked((was) => {
-      const next = new Set(was);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  /** One conversation deleted from its row's menu, rather than the ones picked. */
+  const [deletingOne, setDeletingOne] = useState<ConversationSummary | null>(null);
+  /**
+   * One change to every picked conversation (or one row's, from its menu): each its own command, so one refused
+   * leaves the rest done.
+   */
+  async function bulk(what: 'read' | 'unread' | 'close', rows: ConversationSummary[] = picked) {
+    const ids = rows.flatMap(laneIds);
+    const one = async (conversationId: string) => {
+      const body = { workspaceId, conversationId };
+      if (what === 'read')
+        return unwrap(await apiBrowser().POST('/v1/commands/conversation.mark_read', { body }));
+      if (what === 'unread')
+        return unwrap(await apiBrowser().POST('/v1/commands/conversation.mark_unread', { body }));
+      return unwrap(await apiBrowser().POST('/v1/commands/conversation.close', { body }));
+    };
+    setBulkBusy(true);
+    const out = await Promise.allSettled(ids.map(one));
+    setBulkBusy(false);
+    const failed = out.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed.length === 0)
+      toast.success(
+        what === 'read'
+          ? BULK_WORDS.markedRead(rows.length)
+          : what === 'unread'
+            ? BULK_WORDS.markedUnread(rows.length)
+            : BULK_WORDS.closed(rows.length),
+      );
+    else
+      toast.error(
+        BULK_WORDS.someFailed(failed.length, ids.length, errorMessage(failed[0]!.reason)),
+      );
+    refreshUnread();
+    reloadList();
+    if (rows === picked) stopPicking();
+  }
+  /** A row's right-click and ⋯: open it in a new tab, mark it read or unread, close it, or delete it. */
+  const menuOf = (c: ConversationSummary): RowMenuItem[] => [
+    {
+      key: 'open-tab',
+      label: ROW_MENU_WORDS.openNewTab,
+      icon: ExternalLink,
+      href: `${base}/${c.id}${listQuery}`,
+      newTab: true,
+    },
+    'separator',
+    c.unreadTotal > 0
+      ? {
+          key: 'read',
+          label: BULK_WORDS.markRead,
+          icon: CheckCheck,
+          onSelect: () => void bulk('read', [c]),
+        }
+      : {
+          key: 'unread',
+          label: BULK_WORDS.markUnread,
+          icon: Mail,
+          onSelect: () => void bulk('unread', [c]),
+        },
+    ...(c.status === 'open'
+      ? [
+          {
+            key: 'close',
+            label: BULK_WORDS.close,
+            icon: CircleCheck,
+            onSelect: () => void bulk('close', [c]),
+          },
+        ]
+      : []),
+    {
+      key: 'move-folder',
+      label: `${MAIL_FOLDER_WORDS.moveTo}…`,
+      icon: FolderInput,
+      onSelect: () => setMoving([c]),
+    },
+    ...(c.mailFolder
+      ? [
+          {
+            key: 'move-inbox',
+            label: MAIL_FOLDER_WORDS.moveToInbox,
+            icon: InboxIcon,
+            onSelect: () =>
+              void moveToFolder(workspaceId, laneIds(c), null).then(() => {
+                refreshUnread();
+                reloadList();
+              }),
+          },
+        ]
+      : []),
+    ...(canDelete
+      ? [
+          'separator' as const,
+          {
+            key: 'delete',
+            label: ROW_MENU_WORDS.delete,
+            icon: Trash2,
+            danger: true,
+            onSelect: () => setDeletingOne(c),
+          },
+        ]
+      : []),
+  ];
   const withDrafts = useConversationsWithDrafts(workspaceId, !!teammate);
   const needsPerson = summary?.needsPerson ?? 0;
   const aiCount = summary?.ai ?? 0;
   // The teammate's boxes: once there's a teammate, or while anything is in them.
   const showBoxes = !!teammate || needsPerson > 0 || aiCount > 0;
   const mail = summary?.mail ?? { mine: 0, other: 0, spam: 0, own: false };
-  // The badges count open conversations in the three boxes and Other mail; anywhere else the chip has no number.
-  const unreadCount =
-    status !== 'open' || archivedView
+  const addresses = summary?.addresses ?? [];
+  // The badges count open conversations in the three boxes and Other mail; anywhere else the chip has no number. All
+  // shows them too: new mail opens a snoozed or closed conversation again, so what's unread is nearly always open. A
+  // folder says how many of its customers have something unread.
+  const unreadCount = folderId
+    ? (folder?.unread ?? null)
+    : (status !== 'open' && status !== 'all') || archivedView
       ? null
       : box === 'mine' || box === 'unassigned' || box === 'all'
         ? (summary?.unread[box] ?? null)
@@ -174,12 +349,14 @@ export function InboxShell({
     const p = new URLSearchParams();
     if (box !== 'all') p.set('box', box);
     if (archivedView) p.set('status', 'archived');
-    else if (status !== 'open') p.set('status', status);
+    else if (status !== INBOX_STATUS_HOME) p.set('status', status);
     if (q) p.set('q', q);
     if (unread) p.set('unread', '1');
+    if (address) p.set('address', address);
+    if (folderId) p.set('folder', folderId);
     const s = p.toString();
     return s ? `?${s}` : '';
-  }, [box, status, q, archivedView, unread]);
+  }, [box, status, q, archivedView, unread, address, folderId]);
 
   const setFilter = useCallback(
     (change: Record<string, string | null>) => {
@@ -200,13 +377,16 @@ export function InboxShell({
   );
   const pickShow = (key: InboxShowKey) => {
     const next = inboxShowPick(key, archivedView ? 'archived' : box, home);
-    if (next.box === 'archived') setFilter({ status: 'archived', box: null });
+    if (next.box === 'archived') setFilter({ status: 'archived', box: null, folder: null });
     else
       setFilter({
         box: next.box === home ? null : next.box,
-        status: next.status === 'open' ? null : next.status,
+        status: next.status === INBOX_STATUS_HOME ? null : next.status,
+        folder: null,
       });
   };
+  /** A folder's list: everything in it, so the box and status step aside. */
+  const pickFolder = (f: { id: string }) => setFilter({ folder: f.id, box: null, status: null });
 
   // Search as you type, a beat after the last key; follow searches started elsewhere (the phone's top bar).
   useEffect(() => {
@@ -234,8 +414,8 @@ export function InboxShell({
       permissions,
       members,
       timezone,
-      reloadList: list.reload,
-      patchRow: list.patch,
+      reloadList,
+      patchRow,
       listQuery,
       teammate,
     }),
@@ -245,19 +425,50 @@ export function InboxShell({
       permissions,
       members,
       timezone,
-      list.reload,
-      list.patch,
+      reloadList,
+      patchRow,
       listQuery,
       teammate,
     ],
   );
-  const empty = inboxEmptyWords(
-    archivedView ? 'archived' : box,
-    status,
-    q,
-    teammate?.name ?? 'The AI teammate',
-    unread,
+  const row = (c: ConversationSummary) => (
+    <ConversationRow
+      key={c.id}
+      c={c}
+      href={`${base}/${c.id}${listQuery}`}
+      selected={c.id === selectedId}
+      myUserId={myUserId}
+      waitThreshold={waitThreshold}
+      timezone={timezone}
+      onOpen={() => patchRow(c.id, { unreadCount: 0 })}
+      draftWaiting={withDrafts.has(c.id)}
+      hasDraft={c.id !== selectedId && draftScopes.has(composerDraftKey.conversation(c.id))}
+      menu={picking ? undefined : () => menuOf(c)}
+      folderShown={folderId}
+      pick={
+        picking
+          ? {
+              on: ticks.ticked.has(c.id),
+              toggle: (shift) => ticks.tick(c.id, !ticks.ticked.has(c.id), shift),
+            }
+          : undefined
+      }
+    />
   );
+  // Nothing to the address picked says so, with a way to put every address back, rather than "No conversations yet".
+  const addressEmpty = !folderId && !!address && !q && !unread;
+  const empty =
+    folderId && !q && !unread
+      ? { title: MAIL_FOLDER_WORDS.emptyTitle, body: MAIL_FOLDER_WORDS.emptyBody }
+      : addressEmpty && address
+        ? ADDRESS_MENU_WORDS.empty(address)
+        : inboxEmptyWords(
+            archivedView ? 'archived' : box,
+            status,
+            q,
+            teammate?.name ?? 'The AI teammate',
+            unread,
+          );
 
   return (
     <InboxContext.Provider value={value}>
@@ -270,6 +481,7 @@ export function InboxShell({
           className={cn(
             'min-h-0 w-full flex-col border-r border-border bg-card md:flex md:w-[340px] md:flex-none',
             selectedId ? 'hidden' : 'flex',
+            focus && 'md:hidden',
           )}
         >
           <div className="flex flex-col gap-3 border-b border-border px-3.5 py-3 md:px-4 md:pb-3 md:pt-[18px]">
@@ -289,8 +501,8 @@ export function InboxShell({
               fill
               ariaLabel="Whose conversations"
               className="max-md:[&>button]:h-9"
-              value={box}
-              onChange={(v) => setFilter({ box: v === home ? null : v })}
+              value={folderId ? '' : box}
+              onChange={(v) => setFilter({ box: v === home ? null : v, folder: null })}
               options={[
                 { value: 'mine', label: boxLabel('mine', counts.mine), testId: 'box-mine' },
                 {
@@ -307,11 +519,11 @@ export function InboxShell({
             />
             {showBoxes ? (
               <TeammateBoxes
-                box={box}
+                box={folderId ? 'all' : box}
                 name={teammate?.name ?? null}
                 needsPerson={needsPerson}
                 ai={aiCount}
-                onPick={(b) => setFilter({ box: b === home ? null : b })}
+                onPick={(b) => setFilter({ box: b === home ? null : b, folder: null })}
               />
             ) : null}
             {/* Unread and Select on top, the search and the Show menu under them. At phone width the search is in the
@@ -327,26 +539,38 @@ export function InboxShell({
                 value={show}
                 counts={{ other: mail.other, spam: mail.spam }}
                 onPick={pickShow}
+                folders={folders}
+                folderId={folderId}
+                onPickFolder={pickFolder}
+                onNewFolder={() => setNaming({ renaming: null })}
                 className="col-start-2 row-start-1 justify-self-start md:col-start-3 md:row-start-2"
               />
-              {canDelete ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-pressed={picking}
-                  onClick={() => (picking ? stopPicking() : setPicking(true))}
-                  className="col-start-3 row-start-1 justify-self-end"
-                  data-testid="inbox-pick"
-                >
-                  {picking ? 'Done' : 'Select'}
-                </Button>
+              {addresses.length > 1 || address ? (
+                <AddressMenu
+                  addresses={addresses}
+                  value={address}
+                  onPick={(a) => setFilter({ address: a })}
+                  className="col-span-3 col-start-1 row-start-2 justify-self-start md:col-span-1 md:col-start-2 md:row-start-1"
+                />
               ) : null}
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-pressed={picking}
+                onClick={() => (picking ? stopPicking() : setPicking(true))}
+                className="col-start-3 row-start-1 justify-self-end"
+                data-testid="inbox-pick"
+              >
+                {picking ? BULK_WORDS.done : BULK_WORDS.select}
+              </Button>
               <div className="relative col-span-2 col-start-1 row-start-2 hidden md:block">
                 <Search
                   className="pointer-events-none absolute left-2.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-text-3"
                   strokeWidth={1.5}
                 />
                 <Input
+                  // A conversation that's open has its own message box for the cursor.
+                  focusOnOpen={!selectedId}
                   inputSize="sm"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -381,11 +605,58 @@ export function InboxShell({
               <button
                 type="button"
                 className="flex-none pt-px text-[12.5px] font-semibold text-accent-text hover:underline"
-                onClick={() => pickShow('open')}
+                onClick={() => pickShow(INBOX_STATUS_HOME)}
                 data-testid="inbox-show-back"
               >
                 {INBOX_SHOW_NOTES.back}
               </button>
+            </div>
+          ) : null}
+          {folderId ? (
+            <div
+              className="flex flex-col gap-1.5 border-b border-border bg-card-2 px-3.5 py-2.5 md:px-4"
+              data-testid="inbox-folder-note"
+            >
+              <p className="text-[12.5px] leading-[1.45] text-text-2">
+                {MAIL_FOLDER_WORDS.note(folder?.name ?? MAIL_FOLDER_WORDS.heading)}
+              </p>
+              <div className="flex items-center gap-3 text-[12.5px] font-semibold">
+                {folder ? (
+                  <>
+                    <button
+                      type="button"
+                      className="text-accent-text hover:underline"
+                      onClick={() => setNaming({ renaming: folder })}
+                      data-testid="inbox-folder-rename"
+                    >
+                      {MAIL_FOLDER_WORDS.rename}
+                    </button>
+                    <button
+                      type="button"
+                      className="text-danger-text hover:underline"
+                      onClick={() =>
+                        void removeFolder(workspaceId, folder).then((gone) => {
+                          if (!gone) return;
+                          refreshUnread();
+                          setFilter({ folder: null });
+                        })
+                      }
+                      data-testid="inbox-folder-remove"
+                    >
+                      {MAIL_FOLDER_WORDS.remove}
+                    </button>
+                  </>
+                ) : null}
+                <span className="flex-1" />
+                <button
+                  type="button"
+                  className="text-accent-text hover:underline"
+                  onClick={() => setFilter({ folder: null })}
+                  data-testid="inbox-folder-back"
+                >
+                  {MAIL_FOLDER_WORDS.back}
+                </button>
+              </div>
             </div>
           ) : null}
           <div
@@ -398,46 +669,115 @@ export function InboxShell({
                 className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-card px-3.5 py-2 text-[13px] md:px-4"
                 data-testid="inbox-picked"
               >
-                <span className="font-medium">{picked.length} selected</span>
+                <input
+                  type="checkbox"
+                  checked={ticks.all}
+                  onChange={(e) => ticks.setAll(e.target.checked)}
+                  aria-label={BULK_WORDS.selectAll}
+                  className="h-[18px] w-[18px] cursor-pointer accent-accent"
+                  data-testid="inbox-pick-all"
+                />
+                <span className="font-medium">{BULK_WORDS.selected(picked.length)}</span>
                 <span className="flex-1" />
                 <Button
-                  variant="secondary"
+                  variant="ghost"
                   size="sm"
-                  className="text-danger-text hover:text-danger-text"
-                  disabled={picked.length === 0}
-                  onClick={() => setDeleting(true)}
-                  data-testid="inbox-delete"
+                  disabled={picked.length === 0 || bulkBusy}
+                  onClick={() => void bulk('read')}
+                  title={BULK_WORDS.markRead}
+                  aria-label={BULK_WORDS.markRead}
+                  data-testid="inbox-mark-read"
                 >
-                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  {BIN_WORDS.menu}
+                  <CheckCheck className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <span className="hidden lg:inline">{BULK_WORDS.markRead}</span>
                 </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={picked.length === 0 || bulkBusy}
+                  onClick={() => void bulk('unread')}
+                  title={BULK_WORDS.markUnread}
+                  aria-label={BULK_WORDS.markUnread}
+                  data-testid="inbox-mark-unread"
+                >
+                  <Mail className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <span className="hidden lg:inline">{BULK_WORDS.markUnread}</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={picked.length === 0 || bulkBusy}
+                  onClick={() => void bulk('close')}
+                  title={BULK_WORDS.close}
+                  aria-label={BULK_WORDS.close}
+                  data-testid="inbox-close-picked"
+                >
+                  <CircleCheck className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <span className="hidden lg:inline">{BULK_WORDS.close}</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={picked.length === 0 || bulkBusy}
+                  onClick={() => setMoving(picked)}
+                  title={MAIL_FOLDER_WORDS.moveTo}
+                  aria-label={MAIL_FOLDER_WORDS.moveTo}
+                  data-testid="inbox-move-picked"
+                >
+                  <FolderInput className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <span className="hidden lg:inline">{MAIL_FOLDER_WORDS.moveTo}</span>
+                </Button>
+                {canDelete ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="text-danger-text hover:text-danger-text"
+                    disabled={picked.length === 0 || bulkBusy}
+                    onClick={() => setDeleting(true)}
+                    data-testid="inbox-delete"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    {BIN_WORDS.menu}
+                  </Button>
+                ) : null}
               </div>
             ) : null}
             {list.items.length === 0 ? (
-              list.loading ? (
+              list.loading || (split && others.loading) ? (
                 <div className="px-4 py-6 text-center text-[13px] text-text-3">
                   Loading conversations…
                 </div>
               ) : list.error ? (
                 <EmptyState title="The inbox didn’t load">{list.error}</EmptyState>
+              ) : split && others.items.length > 0 ? (
+                <p
+                  className="px-3.5 pb-1 pt-3 text-[13px] text-text-2 md:px-4"
+                  data-testid="inbox-none-in-status"
+                >
+                  {OTHER_STATUSES_WORDS.none(status, q)}
+                </p>
               ) : (
-                <EmptyState title={empty.title}>{empty.body}</EmptyState>
+                <EmptyState
+                  title={empty.title}
+                  className="[overflow-wrap:anywhere]"
+                  actions={
+                    addressEmpty ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setFilter({ address: null })}
+                        data-testid="inbox-address-show-all"
+                      >
+                        {ADDRESS_MENU_WORDS.showAll}
+                      </Button>
+                    ) : null
+                  }
+                >
+                  {empty.body}
+                </EmptyState>
               )
             ) : (
-              list.items.map((c) => (
-                <ConversationRow
-                  key={c.id}
-                  c={c}
-                  href={`${base}/${c.id}${listQuery}`}
-                  selected={c.id === selectedId}
-                  myUserId={myUserId}
-                  waitThreshold={waitThreshold}
-                  timezone={timezone}
-                  onOpen={() => list.patch(c.id, { unreadCount: 0 })}
-                  draftWaiting={withDrafts.has(c.id)}
-                  pick={picking ? { on: ticked.has(c.id), toggle: () => tick(c.id) } : undefined}
-                />
-              ))
+              list.items.map(row)
             )}
             {list.hasMore ? (
               <div className="flex justify-center p-3">
@@ -450,6 +790,33 @@ export function InboxShell({
                   Show more
                 </Button>
               </div>
+            ) : null}
+            {split && others.items.length > 0 ? (
+              <section
+                aria-labelledby="inbox-other-statuses"
+                data-testid="inbox-other-statuses-list"
+              >
+                <h2
+                  id="inbox-other-statuses"
+                  className="flex items-center gap-3 px-3.5 pb-1.5 pt-4 text-[11.5px] font-semibold uppercase tracking-[0.04em] text-text-3 after:h-px after:flex-1 after:bg-border md:px-4"
+                  data-testid="inbox-other-statuses"
+                >
+                  {OTHER_STATUSES_WORDS.heading(status)}
+                </h2>
+                {others.items.map(row)}
+                {others.hasMore ? (
+                  <div className="flex justify-center p-3">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      loading={others.loadingMore}
+                      onClick={() => void others.loadMore()}
+                    >
+                      Show more
+                    </Button>
+                  </div>
+                ) : null}
+              </section>
             ) : null}
           </div>
         </section>
@@ -465,17 +832,57 @@ export function InboxShell({
         onOpenChange={setNewOpen}
         onOpened={(id) => router.push(`${base}/${id}${listQuery}`)}
       />
+      <MoveToFolderDialog
+        workspaceId={workspaceId}
+        open={moving !== null}
+        onOpenChange={(next) => {
+          if (!next) setMoving(null);
+        }}
+        folders={folders}
+        conversationIds={(moving ?? []).flatMap(laneIds)}
+        rows={moving?.length ?? 0}
+        current={
+          moving?.length && moving.every((c) => c.mailFolder?.id === moving[0]!.mailFolder?.id)
+            ? (moving[0]!.mailFolder?.id ?? null)
+            : null
+        }
+        onMoved={() => {
+          if (moving === picked) stopPicking();
+          refreshUnread();
+          reloadList();
+        }}
+      />
+      <FolderNameDialog
+        workspaceId={workspaceId}
+        open={naming !== null}
+        onOpenChange={(next) => {
+          if (!next) setNaming(null);
+        }}
+        folders={folders}
+        renaming={naming?.renaming ?? null}
+        onSaved={(f) => {
+          refreshUnread();
+          // A new folder opens, so the next thing is moving conversations into it.
+          if (!naming?.renaming) pickFolder(f);
+        }}
+      />
       {canDelete ? (
         <DeleteDialog
           workspaceId={workspaceId}
           kind="conversation"
-          ids={picked.flatMap(laneIds)}
-          names={picked.flatMap((c) => laneIds(c).map(() => rowName(c)))}
-          open={deleting}
-          onOpenChange={setDeleting}
+          ids={(deletingOne ? [deletingOne] : picked).flatMap(laneIds)}
+          names={(deletingOne ? [deletingOne] : picked).flatMap((c) =>
+            laneIds(c).map(() => rowName(c)),
+          )}
+          open={deleting || deletingOne !== null}
+          onOpenChange={(next) => {
+            if (next) return;
+            setDeleting(false);
+            setDeletingOne(null);
+          }}
           onDeleted={(ids) => {
-            stopPicking();
-            list.reload();
+            if (!deletingOne) stopPicking();
+            reloadList();
             // The open one went too: back to the list.
             if (selectedId && ids.includes(selectedId)) router.push(`${base}${listQuery}`);
           }}

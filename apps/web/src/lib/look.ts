@@ -57,6 +57,7 @@ export function kitLook(
         readonly color?: string | null;
         readonly font?: string | null;
         readonly corners?: LookCorners | null;
+        readonly headingFont?: string | null;
       }
     | null
     | undefined,

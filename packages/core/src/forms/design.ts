@@ -15,15 +15,17 @@
 import { z } from 'zod';
 import { contrastRatio, readableTextOn } from '../chat/origins';
 import { buttonColorFor, isLookColor, LOOK_DEFAULT_COLOR, mixColors } from '../look/colour';
-import { FONT_NAME, fontStackOf, formFontHref } from '../look/fonts';
+import { FONT_NAME, fontsHref, fontStackOf, headingStackOf } from '../look/fonts';
 import { PictureRef } from '../look/pictures';
 
 export {
+  fontsHref,
   fontStackOf,
   FORM_DEFAULT_FONT,
   FORM_FONTS,
   formFontHref,
   formFontOf,
+  headingStackOf,
   isFontName,
   type FormFont,
 } from '../look/fonts';
@@ -127,6 +129,8 @@ export type FormCorners = (typeof FORM_CORNERS)[number];
 export interface FormKit {
   readonly font?: string | null;
   readonly corners?: FormCorners | null;
+  /** The font of headings (the bigger kit, Design Studio's part 8); null or left out is the kit's font. */
+  readonly headingFont?: string | null;
 }
 
 /** The font a design is drawn in: its own, else the kit's; null is HandsFreeOS's own. */
@@ -286,6 +290,10 @@ export function formLook(
   };
   const stack = fontStackOf(fontName);
   if (stack) vars['--form-font'] = stack;
+  // A design that picked its own font is in that font all through; one that follows the kit takes its heading font too.
+  const headingName = d.font ? null : (options.kit?.headingFont ?? null);
+  const heading = headingStackOf(headingName, fontName);
+  if (heading) vars['--form-heading-font'] = heading;
   return {
     vars,
     data: {
@@ -296,7 +304,7 @@ export function formLook(
       'data-labels': d.labels,
     },
     paintsBackground,
-    fontHref: formFontHref(fontName),
+    fontHref: fontsHref([fontName, heading ? headingName : null]),
     cover: d.cover,
     backdrop: d.backdrop,
     align: d.align,

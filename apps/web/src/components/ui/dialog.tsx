@@ -2,6 +2,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { focusMainField } from '@/lib/focus-on-open';
 import { cn } from '@/lib/utils';
 
 export const Dialog = DialogPrimitive.Root;
@@ -14,17 +15,23 @@ export function DialogContent({
   children,
   className,
   hideClose,
+  onOpenAutoFocus,
 }: {
   title: string;
   description?: ReactNode;
   children: ReactNode;
   className?: string;
   hideClose?: boolean;
+  /** Where the cursor goes when it opens (by default, the dialog's first box). */
+  onOpenAutoFocus?: (e: Event) => void;
 }) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[var(--scrim)] data-[state=open]:animate-in data-[state=open]:fade-in" />
       <DialogPrimitive.Content
+        // Click, then type: the cursor starts in the dialog's first box (or the one marked `data-autofocus`), not on ×,
+        // unless the dialog says where (the ask-first box puts it on its yes button).
+        onOpenAutoFocus={onOpenAutoFocus ?? focusMainField}
         className={cn(
           'fixed left-1/2 top-1/2 z-50 w-[min(480px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-dialog border border-border bg-card p-6 shadow-3 focus:outline-none',
           className,

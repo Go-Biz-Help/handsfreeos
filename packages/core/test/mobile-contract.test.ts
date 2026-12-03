@@ -240,6 +240,9 @@ const ONLINE_COMMANDS = [
   'socialcontent.content.remove_many',
   'socialcontent.content.mark_posted',
   'socialcontent.content.look',
+  // Update the calendar (the owner, 2 Dec): the AI's waiting posts laid out again on a changed plan, from Settings'
+  // ask after posts a week change or the Calendar's notice.
+  'socialcontent.calendar.reshuffle',
   // Your link on its Playbook (docs/socialcontent.md, "Your link"; the owner, 24 Nov): the link and where it goes.
   'socialcontent.link.save',
   // Contractor Operations in the field (docs/contractor.md, "On the phone"), with signal: a job's own status, and
@@ -258,6 +261,13 @@ const ONLINE_COMMANDS = [
   'outreach.hands.keep',
   // Buttons on Today's Plan (decision 195, step 3), with signal: Do now, Skip today, Move to a time, and Put back.
   'outreach.plan.change',
+  // Design Studio on the phone (docs/designstudio.md, "On the phone"), with signal: a design's words changed, and
+  // changed back by Undo.
+  'design.design.change',
+  // The Inbox's own folders (2 Dec 2026, "Like Gmail"), with signal: a conversation moved into one or back to the
+  // Inbox, and a folder made on the spot to move it into.
+  'conversation.move_to_folder',
+  'mail_folder.create',
 ];
 /**
  * Commands only the browser extension sends, which can wait in it as long as the browser is offline (Social
@@ -384,6 +394,11 @@ const QUERIES = [
   // Search everything, with signal: the box, and one kind a page at a time (the search plan, stage 3).
   'search.everything',
   'search.kind',
+  // The phone keyboard, once the person lets it go online (docs/phone-keyboard.md, "Going online"): its own search,
+  // asked by the keyboard itself, and the app's copy of the person's other businesses for it. A shipped keyboard
+  // can't be changed until the person updates the app, so both only grow.
+  'keyboard.search',
+  'keyboard.business',
   // AI Social Media Content Creator's screens, with signal (part 5): what it's doing, the niches, the creators, their
   // posts and the standouts, the Playbook and the ideas.
   'socialcontent.overview',
@@ -394,6 +409,13 @@ const QUERIES = [
   'socialcontent.idea.list',
   'socialcontent.calendar.get',
   'socialcontent.content.get',
+  // What Update the calendar would move, asked after posts a week change (the owner, 2 Dec).
+  'socialcontent.calendar.reshuffle_preview',
+  // Design Studio's screens, with signal (docs/designstudio.md, "On the phone"): the designs, their small pictures,
+  // and one design whole, for its pages and its words.
+  'design.design.list',
+  'design.design.previews',
+  'design.design.get',
   // About you, with signal: it's the person's alone, so never in the phone's copy (decision 165).
   'user_about.get',
   // In your hands, with signal: whether someone on the team has a customer, and the list of everyone they have.

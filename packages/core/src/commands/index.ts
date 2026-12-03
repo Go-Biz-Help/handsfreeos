@@ -407,6 +407,7 @@ import {
   pictureBeginUpload,
   pictureNoteMade,
   pictureRemove,
+  pictureStore,
   pictureUpdate,
   pictureUseUpload,
 } from './picture';
@@ -524,6 +525,7 @@ import { problemReportCommands } from './problem-report';
 import { ownBusinessCommands } from './own-business';
 import { videoCallsSwitchCommands } from './video-calls-switch';
 import { mailFolderCommands } from './mail-folder';
+import { inboxFolderCommands } from './inbox-folder';
 import { ownMailDraftCommands } from './own-mail-draft';
 import { aiProviderCommands } from './ai-provider';
 import { pushDeviceRegister, pushDeviceRemove } from './push-device';
@@ -1028,6 +1030,7 @@ export const commands: readonly CommandDef[] = [
   emailSuppressionRelease,
   // Moving email threads between the Inbox, Other mail and Spam (M19).
   ...mailFolderCommands,
+  ...inboxFolderCommands,
   ...ownMailDraftCommands,
   emailReceive,
   emailSuppressionRecord,
@@ -1424,6 +1427,7 @@ export const commands: readonly CommandDef[] = [
   pictureUpdate,
   pictureRemove,
   pictureNoteMade,
+  pictureStore,
 ] as unknown as readonly CommandDef[];
 export { callPreview } from './call';
 export { VERIFY_CALLS_PER_DAY, VERIFY_CALLS_PER_HOUR } from './user-phone';
@@ -1526,6 +1530,7 @@ export * from './problem-report';
 export * from './own-business';
 export * from './video-calls-switch';
 export * from './mail-folder';
+export * from './inbox-folder';
 export * from './own-mail-draft';
 export * from './ai-provider';
 export * from './job';

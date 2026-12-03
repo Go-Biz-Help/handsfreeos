@@ -1,9 +1,10 @@
 /**
  * The copy of a business's templates and links that the HandsFreeOS keyboard reads (docs/phone-keyboard.md).
  *
- * The keyboard is native code (Swift on iPhone, Kotlin on Android) that never goes online and holds no sign-in, so
- * the app works everything out here and writes the result where the keyboard can read it: the App Group on iPhone,
- * the app's own preferences on Android. Every template is split into parts ahead of time: the business's own details
+ * The keyboard is native code (Swift on iPhone, Kotlin on Android) that only draws, and this copy never holds a
+ * sign-in or a customer's details (what it goes online with, once the person lets it, is `online.ts`'s). So the app
+ * works everything out here and writes the result where the keyboard can read it: the App Group on iPhone, the app's
+ * own preferences on Android. Every template is split into parts ahead of time: the business's own details
  * and links are filled in already, a first name is a part the keyboard asks for (the owner's pick, 27 Nov 2026), and a
  * placeholder nothing on a phone can fill (a lead's title) stays as typed, named in the template's note. All the
  * keyboard does is join the parts.
@@ -12,7 +13,9 @@
  */
 import { formatPhone } from '../crm/phone';
 import { publicFormPath } from '../forms/links';
+import type { KeyboardBusinessGetOutput } from '../schemas/keyboard';
 import { parseTag, render } from '../workflows/templates';
+import { KEYBOARD_EMOJI, type KeyboardEmojiGroup } from './emoji';
 import {
   KEYBOARD_NAME_FALLBACK,
   KEYBOARD_PANEL_WORDS,
@@ -27,6 +30,8 @@ export const KEYBOARD_DATA_VERSION = 1;
 export const KEYBOARD_DATA_KEY = 'keyboard';
 /** What the iPhone keyboard writes back when it opens with Full Access, so the setup screen can say it works. */
 export const KEYBOARD_SEEN_KEY = 'keyboard-seen';
+/** The person's choices for the keyboard on this phone (`KeyboardPrefs`): the app writes them, the keyboard reads them. */
+export const KEYBOARD_PREFS_KEY = 'keyboard-prefs';
 
 /**
  * Kept small on purpose: the App Group isn't the encrypted copy of the business, a keyboard has little memory, and
@@ -61,6 +66,13 @@ export interface KeyboardTemplate {
   readonly preview: string;
   /** "Fill in {{lead.title}} before you send it.", or null when nothing is left to fill. */
   readonly note: string | null;
+  /**
+   * What types it from the letters, after a slash: "/thanks" and a space puts the template in. Worked out from its
+   * name (`keyboardShortcuts`); null when the name has no letters or numbers a keyboard can type.
+   */
+  readonly shortcut: string | null;
+  /** Its name as plain lower-case words ("thanks for calling"): the start of any of them after a slash offers it. */
+  readonly match: string;
 }
 
 export type KeyboardLinkKind = 'booking' | 'form' | 'review' | 'website';
@@ -84,10 +96,15 @@ export interface KeyboardBusiness {
 
 export interface KeyboardData {
   readonly v: typeof KEYBOARD_DATA_VERSION;
-  /** The business the app had open last: the keyboard starts on it until the person picks another there. */
+  /**
+   * The business the app had open last. The keyboard starts on it the first time, then stays on its own business
+   * until the person picks another there (the owner's pick, 1 December 2026), wherever the app goes.
+   */
   readonly current: string | null;
   readonly businesses: readonly KeyboardBusiness[];
   readonly words: KeyboardPanelWords;
+  /** The emoji behind the smiley key, with their search words. A copy written before 1.0.2 has none. */
+  readonly emoji?: readonly KeyboardEmojiGroup[];
 }
 
 // ---------- what the phone gathers ----------
@@ -261,25 +278,83 @@ function previewOf(parts: readonly KeyboardPart[]): string {
   return whole.replace(/\s+/g, ' ').trim();
 }
 
+/** What a shortcut starts with, and the most letters one has. The keyboards say the same. */
+export const KEYBOARD_SHORTCUT = { starts: '/', max: 24, words: 6 } as const;
+
+/** A name as the plain lower-case words a keyboard can type: "Thanks, José!" is thanks and jose. */
+function plainWords(name: string): string[] {
+  return (
+    name
+      .normalize('NFKD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .match(/[a-z0-9]+/g) ?? []
+  );
+}
+
+/**
+ * Each template's shortcut, from its name: its first word, or as many of its first words as it takes to be the only
+ * one ("Appointment reminder" and "Appointment confirmed" are /appointmentreminder and /appointmentconfirmed, while
+ * "Thanks" beside "Thanks for calling" stays /thanks). Renaming a template is how a business changes one. Two
+ * templates with the same name are numbered, in an order that doesn't change as they're used.
+ */
+export function keyboardShortcuts(
+  templates: readonly { readonly id: string; readonly name: string }[],
+): Map<string, string> {
+  const { max, words: most } = KEYBOARD_SHORTCUT;
+  const keyAt = (words: readonly string[], n: number) => words.slice(0, n).join('').slice(0, max);
+  const out = new Map<string, string>();
+  const taken = new Set<string>();
+  let open = templates
+    .map((t) => ({ id: t.id, words: plainWords(t.name) }))
+    .filter((t) => t.words.length > 0);
+  for (let n = 1; open.length > 0 && n <= most; n++) {
+    const count = new Map<string, number>();
+    for (const t of open) count.set(keyAt(t.words, n), (count.get(keyAt(t.words, n)) ?? 0) + 1);
+    const left: typeof open = [];
+    for (const t of open) {
+      const key = keyAt(t.words, n);
+      // One letter is too easy to type by accident, while there are more words to add.
+      const short = key.length < 2 && t.words.length > n;
+      if (count.get(key) === 1 && !taken.has(key) && !short) {
+        out.set(t.id, key);
+        taken.add(key);
+      } else left.push(t);
+    }
+    open = left;
+  }
+  for (const t of [...open].sort((a, b) => a.id.localeCompare(b.id))) {
+    const base = keyAt(t.words, most);
+    let key = base;
+    for (let i = 2; taken.has(key); i++) key = `${base.slice(0, max - String(i).length)}${i}`;
+    out.set(t.id, key);
+    taken.add(key);
+  }
+  return out;
+}
+
 /** One business, as the keyboard holds it. */
 export function buildKeyboardBusiness(input: KeyboardBusinessInput): KeyboardBusiness {
   const values = businessValues(input);
-  const templates = (input.templates ?? [])
+  const kept = (input.templates ?? [])
     .filter((t) => !t.archivedAt && (t.channel === 'sms' || t.channel === 'email') && t.body.trim())
-    .slice(0, KEYBOARD_LIMITS.templates)
-    .map((t): KeyboardTemplate => {
-      const { parts, left } = keyboardParts(t.body.slice(0, KEYBOARD_LIMITS.templateChars), values);
-      return {
-        id: t.id,
-        name: t.name,
-        folder: text(t.folder),
-        channel: t.channel as 'sms' | 'email',
-        parts,
-        asks: parts.some((p) => 'ask' in p),
-        preview: previewOf(parts),
-        note: left.length ? keyboardGapsNote(left) : null,
-      };
-    });
+    .slice(0, KEYBOARD_LIMITS.templates);
+  const shortcuts = keyboardShortcuts(kept);
+  const templates = kept.map((t): KeyboardTemplate => {
+    const { parts, left } = keyboardParts(t.body.slice(0, KEYBOARD_LIMITS.templateChars), values);
+    return {
+      id: t.id,
+      name: t.name,
+      folder: text(t.folder),
+      channel: t.channel as 'sms' | 'email',
+      parts,
+      asks: parts.some((p) => 'ask' in p),
+      preview: previewOf(parts),
+      note: left.length ? keyboardGapsNote(left) : null,
+      shortcut: shortcuts.get(t.id) ?? null,
+      match: plainWords(t.name).join(' ').slice(0, 120),
+    };
+  });
   return {
     id: input.id,
     name: keyboardBusinessName(input),
@@ -306,6 +381,52 @@ export function buildKeyboardData(
     current: business.id,
     businesses: [business, ...others].slice(0, KEYBOARD_LIMITS.businesses),
     words: KEYBOARD_PANEL_WORDS,
+    emoji: KEYBOARD_EMOJI,
+  };
+}
+
+/**
+ * A business the phone hasn't open, from HandsFreeOS's answer (`keyboard.business`): the same rows the phone gathers
+ * for the open one, with the business's own web address once one is serving, else HandsFreeOS's.
+ */
+export function keyboardInputFromAnswer(
+  answer: KeyboardBusinessGetOutput,
+  webUrl: string,
+  now: string,
+): KeyboardBusinessInput {
+  return {
+    id: answer.id,
+    name: answer.name,
+    settings: answer.settings,
+    site: answer.site,
+    origin: answer.domain ? `https://${answer.domain}` : webUrl,
+    phoneE164: answer.phoneE164,
+    email: answer.email,
+    calendars: answer.calendars,
+    forms: answer.forms,
+    templates: answer.templates,
+    now,
+  };
+}
+
+/**
+ * The person's other businesses, put into the copy (the owner, 1 December 2026: the keyboard's switcher has every
+ * business they're in, opened on this phone or not). The open business stays first and as the phone built it; each
+ * other replaces its older copy where it stood, and one the keyboard didn't have goes after the rest.
+ */
+export function withKeyboardBusinesses(
+  data: KeyboardData,
+  others: readonly KeyboardBusiness[],
+): KeyboardData {
+  const fresh = new Map(others.map((b) => [b.id, b]));
+  const kept = data.businesses.map((b, i) => (i === 0 ? b : (fresh.get(b.id) ?? b)));
+  const have = new Set(kept.map((b) => b.id));
+  return {
+    ...data,
+    businesses: [...kept, ...others.filter((b) => !have.has(b.id))].slice(
+      0,
+      KEYBOARD_LIMITS.businesses,
+    ),
   };
 }
 
@@ -319,6 +440,47 @@ export function readKeyboardData(json: string | null): KeyboardData | null {
     return value as KeyboardData;
   } catch {
     return null;
+  }
+}
+
+/** Where the keyboard opens: on the templates and links, or on the letters. */
+export type KeyboardOpensOn = 'content' | 'letters';
+
+/**
+ * The person's own choices for the keyboard on this phone. They're the phone's, not a business's, so they sit under
+ * their own key, outside the copy of templates and links, and signing out leaves them alone.
+ */
+export interface KeyboardPrefs {
+  readonly opensOn: KeyboardOpensOn;
+  /** A click on each key. */
+  readonly sounds: boolean;
+  /** A small buzz on each key. */
+  readonly buzz: boolean;
+}
+
+/**
+ * Before anyone chooses: the templates and links first (the owner's pick, 1 December 2026), a buzz on each key as
+ * the phone's own keyboard gives, and no click, so a keyboard nobody set up never makes a noise in a quiet room.
+ */
+export const KEYBOARD_PREFS_DEFAULT: KeyboardPrefs = {
+  opensOn: 'content',
+  sounds: false,
+  buzz: true,
+};
+
+/** Reads the choices saved before; anything missing or unknown is its default. */
+export function readKeyboardPrefs(json: string | null): KeyboardPrefs {
+  if (!json) return KEYBOARD_PREFS_DEFAULT;
+  try {
+    const value = record(JSON.parse(json));
+    return {
+      opensOn: value['opensOn'] === 'letters' ? 'letters' : KEYBOARD_PREFS_DEFAULT.opensOn,
+      sounds:
+        typeof value['sounds'] === 'boolean' ? value['sounds'] : KEYBOARD_PREFS_DEFAULT.sounds,
+      buzz: typeof value['buzz'] === 'boolean' ? value['buzz'] : KEYBOARD_PREFS_DEFAULT.buzz,
+    };
+  } catch {
+    return KEYBOARD_PREFS_DEFAULT;
   }
 }
 

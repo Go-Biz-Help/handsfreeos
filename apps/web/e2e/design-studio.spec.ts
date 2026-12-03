@@ -1,0 +1,1720 @@
+import { expect, test, type Page } from '@playwright/test';
+import { consentToAssistant, WORKER } from './booking-helpers';
+import { addPerson } from './calendar';
+import { createBusiness, signUpAndConfirm } from './helpers';
+
+/**
+ * Design Studio (docs/designstudio.md): HandsFreeOS staff hand the add-on in testing to a business.
+ * - Its owner starts a newsletter from New design, adds a heading and types over it, and it saves by itself: after a
+ *   reload the words are still there. Undo takes a shape back off.
+ * - Download hands over a PNG named after the design.
+ * - Back on Designs the design has its small picture. Saved as a template, it's on Templates, and Use this template
+ *   starts the next issue from it, with the same words, while the template stays.
+ * - A design can be renamed and copied from its menu, and an owner can remove one.
+ * - Templates opens on the ready-made ones, each drawn with the business's own details. One kind at a time narrows
+ *   them. Use this template opens a design with the business's name already on it, in words that follow the brand
+ *   kit until their font is changed to another.
+ * - A business card gets a back from the strip of pages; each page keeps its own things. Download hands both over as
+ *   one PDF, or as a zip of pictures, and Designs says it has 2 pages.
+ * - A copy keeps how it started as an earlier version, and Bring this version back undoes what was done since.
+ * - Put on a customer asks the worker for the file, which then shows under the customer's Files.
+ * - AI words, on a box of words (the worker's scripted stand-in model): Friendlier offers two ways, the one pressed
+ *   goes in the box and Undo brings the old words back; Write offers three from what was asked for.
+ * - Ask HandsFreeOS opens the Assistant beside the editor, which moves over for it. A line the Assistant adds, once
+ *   OK'd, shows on the page without a reload, and Undo takes it back off.
+ * - More to add: an icon found by its name, a QR code for a link (none without one), and a free photo from the search
+ *   (the worker's stand-in library), each saying who took it. The photo is cropped to a square and shown whole again,
+ *   and cut to a circle. Words get an effect. Ctrl+A picks everything, Group keeps it together and Ungroup takes it
+ *   apart. It all saves, and Search everything finds the design by the words on it.
+ * - AI pictures (the worker's stand-ins for the image model and the cut-out service): Make a picture asks for a few
+ *   words first, then the picture lands on the page and in Your pictures while the editor stays free. Remove
+ *   background puts the new picture in its place, with both kept in Your pictures.
+ * - Change size, as a copy: it starts on a size the design isn't, refuses its own size, says when the copy will have
+ *   room left over, and opens the copy while the first design stays.
+ * - The bigger brand kit: a new heading starts in the kit's heading font and follows it, while other words stay in
+ *   the kit's font. The Brand kit panel offers the kit's other colors, and one used on words is kept as picked.
+ * - One for each customer: Make one for each customer says a design has no blanks until Words → A customer's details
+ *   puts one on, and a box's own panel adds another to its words. With customers ticked it shows each one's copy, says
+ *   who has nothing for a blank, hands them all over as one PDF or one's as a picture, and puts a file on each
+ *   customer's page.
+ * - Size and place: a box's width and height are typed, free at first, and Keep shape works one out from the other.
+ *   A typed angle turns it about its middle, so back at 0 it is where it was. Lock X holds it against the arrow keys
+ *   while it still moves up and down, and Lock angle holds the angle. Fit box to words takes a heading's box down to
+ *   its words, and Undo brings it back. The holds are saved with the design.
+ * - Picking, locking, shapes and fonts: a star from Shapes keeps its shape and is a Star in Layers. A box dragged
+ *   across the page picks both things on it; the right-click menu groups them, takes the group apart, and locks the
+ *   star, which then says it's locked, stays put under the arrow keys, and is unlocked from its notice. Layers locks
+ *   and unlocks a thing too, and a right-click on empty paper picks everything. The font list tries a font on the
+ *   page without changing or saving anything; one found by typing and kept with Enter is saved.
+ * - Several things as one: two things dragged together snap to the page's middle, and the page says so. Picked
+ *   together they have a size and a place: a typed X moves them both, a typed width resizes them in step, and the
+ *   lock beside X holds them both. Grouped and locked they stay picked as one locked thing, which a click picks
+ *   whole and its notice unlocks.
+ * - Change size, on the design itself: with nothing picked the panel says the page's size. A square post made a story
+ *   is a story at once, with what's on it kept, and Undo and Redo take the change back and forth. A design's own
+ *   size is refused. A page added to it is the same size; Change size from the panel changes only that page, so the
+ *   design has pages of two sizes, each shown in its own shape after a reload. Download says each page comes out at
+ *   its own size, and Designs shows the design at its first page's size.
+ * - Ready-made looks and more word effects: every look is on a tile with its own small picture. One pressed puts its
+ *   words on the page in its font, color and effect, already picked. Every effect is on a tile showing it on the
+ *   picked words; one that is in the words' own color (Neon, Hollow) has no color of its own to set, and the rest
+ *   do. No effect takes it off. A second look lands under the first, and it's all kept after a reload.
+ * - Curved and wavy words: Curve bends a heading into an arch, a full ring and a dip, its box keeping its middle.
+ *   Wavy takes the curve off and offers how many waves; both are kept after a reload. Curving again takes the waves
+ *   off, and Straighten gives back the box the words started in.
+ * - Graphics: all 59 are on tiles, a kind narrows them, and a word finds one or says none matches. A seal lands
+ *   keeping its shape, with a second color of its own that a typed one replaces, and no third. Bunting has three
+ *   colors and stretches freely. Both are in Layers by name, and the seal's colors are kept after a reload.
+ * - Frames and photo grids: a frame in every shape but a line, and 14 grids. A circle frame lands empty, with a
+ *   picture to choose and no fill of its own. A free photo clicked goes in it; made wider, it keeps its height, and
+ *   Choose the part that shows opens the Crop box with no shapes to pick. Cut to a heart, another photo takes the
+ *   first one's place; Take the picture out leaves the heart empty and Undo puts the photo back. A photo grid's
+ *   three frames are filled by three clicks, and the next photo is a new thing. It's all kept after a reload.
+ * - Charts: seven kinds for a few numbers and three for one, each on a tile. A column chart lands with numbers to
+ *   type over: a name and a number typed, a number that isn't one put back, a row added with the cursor in it and
+ *   one removed. Rows pasted from a spreadsheet fill the chart, and Undo takes them back in one step. Made a pie
+ *   it keeps its rows and loses Before and After; made a progress ring it keeps its first number, and says what
+ *   it's out of. It's all kept after a reload.
+ */
+async function turnOnDesign(page: Page, email: string, workspaceId: string) {
+  const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
+  expect(((await made.json()) as { made: number }).made).toBe(1);
+  await page.goto(`/admin/businesses/${workspaceId}`);
+  const testing = page.getByTestId('admin-addon-testing');
+  await testing.getByTestId('admin-addon-testing-design').click();
+  await expect(testing).toContainText('they can add it');
+  await page.goto(`/app/w/${workspaceId}/add-ons`);
+  const card = page.getByTestId('addon-design');
+  await page.getByTestId('addon-install-design').click();
+  await expect(card.getByTestId('addon-state')).toHaveText('On', { timeout: 90_000 });
+}
+
+const saved = (page: Page) =>
+  expect(page.getByTestId('design-save-state')).toHaveAttribute('data-state', 'saved');
+
+test('an owner designs a newsletter that saves itself, downloads it, and starts the next one from it as a template', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  // Designs starts empty, and New design offers the sizes.
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  const designs = page.getByTestId('design-designs');
+  await expect(designs).toContainText('No designs yet');
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-newsletter').check({ force: true });
+  await page.getByTestId('design-new-name').fill('November newsletter');
+  await page.getByTestId('design-start').click();
+
+  // The editor opens on a blank page. A heading goes on, picked, and Enter on the page types over it.
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  await expect(editor.getByTestId('design-name')).toHaveValue('November newsletter');
+  await editor.getByTestId('design-add-heading').click();
+  await expect(editor.getByTestId('design-props-title')).toBeVisible();
+  await editor.getByTestId('design-page').focus();
+  await page.keyboard.press('Enter');
+  await editor.getByTestId('design-typing').fill('Winter is coming. Is your water heater ready?');
+  await page.keyboard.press('Escape');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(1);
+  await expect(layers.first()).toContainText('Winter is coming');
+
+  // A shape goes on, and Undo takes it back off.
+  await editor.getByTestId('design-rail-shapes').click();
+  await editor.getByTestId('design-add-rect').click();
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(layers).toHaveCount(2);
+  await editor.getByTestId('design-undo').click();
+  await expect(layers).toHaveCount(1);
+
+  // It saves by itself, and a reload brings the same words back.
+  await saved(page);
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(layers).toHaveCount(1);
+  await expect(layers.first()).toContainText('Winter is coming');
+
+  // Download hands over a PNG named after the design, at print size.
+  await editor.getByTestId('design-download').click();
+  await expect(page.getByTestId('design-download-size')).toContainText('2,550 × 3,300 pixels');
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('design-download-go').click(),
+  ]);
+  expect(file.suggestedFilename()).toBe('November newsletter.png');
+
+  // Back on Designs it has its small picture. Saved as a template, it's on Templates too.
+  await editor.getByTestId('design-back').click();
+  const card = designs.getByTestId('design-card');
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText('November newsletter');
+  await expect(card).toContainText('Newsletter · 8.5 × 11 in');
+  await expect(card.locator('img')).toBeVisible();
+  await card.getByTestId('design-menu').click();
+  await page.getByTestId('design-menu-template').click();
+  await expect(page.getByText('November newsletter is in Templates now')).toBeVisible();
+  await page.getByTestId('design-to-templates').click();
+  const templates = page.getByTestId('design-templates');
+  // Templates opens on the ready-made ones; the business's own are under Your templates.
+  await expect(templates.getByTestId('design-starter').first()).toBeVisible();
+  await templates.getByTestId('design-templates-yours').click();
+  await expect(page).toHaveURL(/\/templates\?show=yours/);
+  await expect(templates.getByTestId('design-card')).toHaveCount(1);
+  await expect(templates.getByTestId('design-count')).toHaveText('1 template');
+
+  // Use this template starts the next issue: a design of its own, with the same words.
+  await templates.getByTestId('design-use-template').click();
+  await expect(editor).toBeVisible();
+  await expect(page).not.toHaveURL(/\/templates/);
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(layers.first()).toContainText('Winter is coming');
+  await editor.getByTestId('design-name').fill('December newsletter');
+  await editor.getByTestId('design-name').blur();
+  await editor.getByTestId('design-back').click();
+  await expect(designs.getByTestId('design-card')).toHaveCount(2);
+  await expect(designs).toContainText('December newsletter');
+
+  // From a design's menu: a copy, then the owner removes it.
+  const december = designs.getByTestId('design-card').filter({ hasText: 'December newsletter' });
+  await december.getByTestId('design-menu').click();
+  await page.getByTestId('design-menu-copy').click();
+  await expect(designs.getByTestId('design-card')).toHaveCount(3);
+  const copy = designs.getByTestId('design-card').filter({ hasText: 'Copy of December' });
+  await copy.getByTestId('design-menu').click();
+  await page.getByTestId('design-menu-remove').click();
+  await page.getByTestId('design-remove-confirm').click();
+  await expect(designs.getByTestId('design-card')).toHaveCount(2);
+  await expect(page.getByTestId('design-count')).toHaveText('2 designs');
+});
+
+test('an owner starts a flyer from a ready-made template, already in the business’s name', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-ready');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  // Templates opens on the ready-made ones, under whose brand kit they're shown in.
+  await page.goto(`/app/w/${workspaceId}/a/design/templates`);
+  const templates = page.getByTestId('design-templates');
+  await expect(templates.getByTestId('design-templates-kit')).toBeVisible();
+  const starters = templates.getByTestId('design-starter');
+  await expect(templates.getByTestId('design-count')).toHaveText('42 templates');
+  await expect(starters).toHaveCount(42);
+
+  // One kind at a time, kept in the address.
+  await templates.getByTestId('design-templates-flyer').click();
+  await expect(page).toHaveURL(/\/templates\?kind=flyer/);
+  await expect(templates.getByTestId('design-count')).toHaveText('8 templates');
+  await expect(starters).toHaveCount(8);
+  await expect(templates.getByTestId('design-templates-flyer')).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+
+  // Each one's picture is drawn here, in the browser, from the business's own details.
+  const special = templates.locator('[data-starter="flyer-special"]');
+  await expect(special).toContainText('Seasonal special');
+  await expect(special).toContainText('Flyer');
+  await expect(special.locator('[data-drawn="yes"] img')).toBeVisible({ timeout: 60_000 });
+
+  // Use this template opens a design of its own, with the business's name already on it.
+  await special.getByTestId('design-use-starter').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  await expect(editor.getByTestId('design-name')).toHaveValue('Seasonal special');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers.filter({ hasText: 'Bayou Plumbing' })).toHaveCount(1);
+  expect(await layers.count()).toBeGreaterThan(10);
+
+  // Its words follow the brand kit's font, until they're set in another.
+  await layers.filter({ hasText: 'Bayou Plumbing' }).click();
+  await expect(editor.getByTestId('design-font-follows')).toBeVisible();
+  await editor.getByTestId('design-font').click();
+  await page.getByTestId('design-font-list').locator('[data-font="Lato"]').click();
+  await expect(editor.getByTestId('design-font-follows')).toHaveCount(0);
+  await saved(page);
+
+  // It's a design like any other: on Designs, with its small picture.
+  await editor.getByTestId('design-back').click();
+  const card = page.getByTestId('design-designs').getByTestId('design-card');
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText('Seasonal special');
+  await expect(card).toContainText('Flyer · 8.5 × 11 in');
+  await expect(card.locator('img')).toBeVisible();
+});
+
+test('an owner makes a two-sided card, gets it as a PDF, goes back to an earlier version, and puts it on a customer', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const { email } = await signUpAndConfirm(page, 'design-pages');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+  const personId = await addPerson(page, workspaceId, 'Linh', 'Nguyen');
+
+  // A business card starts with one page. Its front gets a box.
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-card').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Proof card');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const strip = editor.getByTestId('design-pages');
+  await expect(strip.getByRole('listitem')).toHaveCount(1);
+  await editor.getByTestId('design-rail-shapes').click();
+  await editor.getByTestId('design-add-rect').click();
+
+  // Add a page: the back shows, empty, and what's added goes on it while the front keeps its own.
+  await strip.getByTestId('design-page-add').click();
+  await expect(strip.getByRole('listitem')).toHaveCount(2);
+  await expect(strip.getByTestId('design-page-2')).toHaveAttribute('aria-current', 'page');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(0);
+  await editor.getByTestId('design-rail-shapes').click();
+  await editor.getByTestId('design-add-ellipse').click();
+  await editor.getByTestId('design-add-rounded').click();
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(layers).toHaveCount(2);
+  await strip.getByTestId('design-page-1').click();
+  await expect(strip.getByTestId('design-page-1')).toHaveAttribute('aria-current', 'page');
+  await expect(layers).toHaveCount(1);
+  await saved(page);
+
+  // Download: both pages as one PDF, or as pictures in one zip file.
+  await editor.getByTestId('design-download').click();
+  await page.getByTestId('design-download-pdf').check({ force: true });
+  await expect(page.getByTestId('design-download-size')).toContainText('2 pages, 300 dots an inch');
+  // With a print shop's edges: the picture carried past the cut, and marks where to cut.
+  await page.getByTestId('design-download-edges').check({ force: true });
+  const [pdf] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('design-download-go').click(),
+  ]);
+  expect(pdf.suggestedFilename()).toBe('Proof card.pdf');
+  await editor.getByTestId('design-download').click();
+  await page.getByTestId('design-download-png').check({ force: true });
+  await expect(page.getByTestId('design-download-clear')).toBeAttached();
+  await expect(page.getByTestId('design-download-size')).toContainText(
+    '2 pictures, one for each page, in one zip file',
+  );
+  const [zip] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('design-download-go').click(),
+  ]);
+  expect(zip.suggestedFilename()).toBe('Proof card.zip');
+
+  // Designs says it has two pages. A copy of it keeps how it started.
+  await editor.getByTestId('design-back').click();
+  const designs = page.getByTestId('design-designs');
+  const card = designs.getByTestId('design-card');
+  await expect(card).toContainText('Business card · 3.5 × 2 in · 2 pages');
+  await card.getByTestId('design-menu').click();
+  await page.getByTestId('design-menu-copy').click();
+  await expect(card).toHaveCount(2);
+  await card.filter({ hasText: 'Copy of Proof card' }).getByTestId('design-open').click();
+  await expect(editor).toBeVisible();
+  await expect(editor.getByTestId('design-name')).toHaveValue('Copy of Proof card');
+  await expect(strip.getByRole('listitem')).toHaveCount(2);
+
+  // Its back page is removed. Earlier versions has the copy as it started, and brings it back.
+  await strip.getByTestId('design-page-2').click();
+  await strip.getByTestId('design-page-remove').click();
+  await expect(strip.getByRole('listitem')).toHaveCount(1);
+  await saved(page);
+  await editor.getByTestId('design-editor-more').click();
+  await page.getByTestId('design-versions').click();
+  const versions = page.getByTestId('design-version');
+  await expect(versions).toHaveCount(1);
+  await expect(versions).toContainText('As it was left');
+  await expect(versions).toContainText('2 pages');
+  await page.getByTestId('design-version-restore').click();
+  await expect(page.getByText('Copy of Proof card is back to that version')).toBeVisible();
+  await expect(strip.getByRole('listitem')).toHaveCount(2);
+  await saved(page);
+
+  // Put on a customer: the worker draws the PDF, and it's under her Files.
+  await editor.getByTestId('design-editor-more').click();
+  await page.getByTestId('design-attach').click();
+  const attach = page.getByRole('dialog', { name: 'Put on a customer' });
+  await attach.getByTestId('record-picker').fill('Linh');
+  await attach.getByRole('option', { name: /Linh Nguyen/ }).click();
+  await attach.getByTestId('design-attach-go').click();
+  await expect(
+    page.getByText('Copy of Proof card.pdf will be on Linh Nguyen’s page in about a minute'),
+  ).toBeVisible();
+  await page.goto(`/app/w/${workspaceId}/customers/people/${personId}`);
+  await expect(async () => {
+    await page.reload();
+    await page.getByTestId('tab-files').click();
+    await expect(page.getByTestId('file-grid')).toContainText('Copy of Proof card.pdf', {
+      timeout: 3_000,
+    });
+  }).toPass({ timeout: 120_000 });
+});
+
+test('an owner has the AI write a heading’s words, and the Assistant beside the editor adds a line', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const { email } = await signUpAndConfirm(page, 'design-ai');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await consentToAssistant(email);
+  await turnOnDesign(page, email, workspaceId);
+
+  // A flyer with one heading on it.
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  // Click, then type: the cursor starts in Name, with a flyer still picked (in Width it would pick Your own size).
+  await expect(page.getByTestId('design-new-name')).toBeFocused();
+  await page.getByTestId('design-new-name').fill('Spring flyer');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-add-heading').click();
+  await editor.getByTestId('design-page').focus();
+  await page.keyboard.press('Enter');
+  await editor.getByTestId('design-typing').fill('We fix leaks fast');
+  await page.keyboard.press('Escape');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(1);
+  await layers.first().click();
+
+  // AI words, on the heading: Friendlier offers two ways (never the words as they are), and nothing changes yet.
+  const ai = editor.getByTestId('design-ai-words');
+  await ai.getByTestId('design-ai-friendlier').click();
+  await expect(ai.getByTestId('design-ai-option-0')).toHaveText('Hi neighbor! We fix leaks fast');
+  await expect(ai.getByTestId('design-ai-option-1')).toBeVisible();
+  await expect(ai.getByTestId('design-ai-option-2')).toHaveCount(0);
+  await expect(layers.first()).not.toContainText('Hi neighbor');
+
+  // The one pressed goes in the box, and Undo brings the old words back.
+  await ai.getByTestId('design-ai-option-0').click();
+  await expect(ai.getByTestId('design-ai-option-0')).toHaveAttribute('aria-pressed', 'true');
+  await expect(layers.first()).toContainText('Hi neighbor! We fix leaks fast');
+  await editor.getByTestId('design-undo').click();
+  await expect(layers.first()).not.toContainText('Hi neighbor');
+  await expect(layers.first()).toContainText('We fix leaks fast');
+
+  // Write: three ways, from what was asked for.
+  await ai.getByTestId('design-ai-ask').fill('A headline for our spring special');
+  await ai.getByTestId('design-ai-write').click();
+  await expect(ai.getByTestId('design-ai-option-2')).toHaveText(
+    'A headline for our spring special (three)',
+  );
+  await ai.getByTestId('design-ai-close').click();
+  await expect(ai.getByTestId('design-ai-options')).toHaveCount(0);
+  await saved(page);
+
+  // Ask HandsFreeOS opens the Assistant beside the editor, which moves over for it.
+  await editor.getByTestId('design-ask').click();
+  const panel = page.getByTestId('assistant-panel');
+  await expect(panel).toBeVisible();
+  await expect(editor).toHaveAttribute('data-beside-assistant', 'true');
+
+  // It adds a line to the design that's open, once it's OK'd.
+  const question = 'Put a line on this design that says Free estimates';
+  const box = panel.getByRole('textbox', { name: 'Message the Assistant' });
+  await box.fill(question);
+  await box.press('Enter');
+  await expect(panel.getByTestId('assistant-question').last()).toHaveText(question);
+  const answer = panel.getByTestId('assistant-message').last();
+  await expect(answer).toHaveAttribute('data-state', 'done');
+  const change = answer.getByTestId('assistant-card-confirm');
+  await expect(change).toHaveAttribute('data-status', 'awaiting_confirmation');
+  // On a screen this size the editor's left panel folded away to leave the page room: Layers comes back with a
+  // press, and still holds the one heading.
+  await expect(layers).toHaveCount(0);
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(layers).toHaveCount(1);
+  await change.getByTestId('assistant-confirm').click();
+
+  // The page shows it without a reload, and Undo takes it back off.
+  await expect(
+    page.getByText('The Assistant changed this design. Undo takes it back.'),
+  ).toBeVisible();
+  await expect(layers).toHaveCount(2);
+  await expect(layers.filter({ hasText: 'Free estimates' })).toHaveCount(1);
+  await editor.getByTestId('design-undo').click();
+  await expect(layers).toHaveCount(1);
+  await expect(layers.first()).toContainText('We fix leaks fast');
+});
+
+/** A photo for the stand-in library's addresses: the browser tests never reach the real one. */
+const STAND_IN_PHOTO =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200"><rect width="1600" height="1200" fill="#0ea5e9"/><circle cx="500" cy="400" r="260" fill="#ffffff"/></svg>';
+
+test('an owner adds an icon, a QR code and a free photo, crops it, groups things, and finds the design by its words', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const { email } = await signUpAndConfirm(page, 'design-more');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+  await page.route('https://images.unsplash.com/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      headers: { 'access-control-allow-origin': '*' },
+      body: STAND_IN_PHOTO,
+    }),
+  );
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-new-name').fill('Spring flyer');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const title = editor.getByTestId('design-props-title');
+
+  // Words, typed over, with an effect.
+  await editor.getByTestId('design-add-heading').click();
+  await editor.getByTestId('design-page').focus();
+  await page.keyboard.press('Enter');
+  await editor.getByTestId('design-typing').fill('Zinnia tune-up special');
+  await page.keyboard.press('Escape');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await layers.first().click();
+  await expect(title).toHaveText('Words');
+  await expect(editor.getByTestId('design-effect-none')).toHaveAttribute('aria-pressed', 'true');
+  await editor.getByTestId('design-effect-outline').click();
+  await expect(editor.getByTestId('design-effect-outline')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-effect-amount')).toBeVisible();
+
+  // An icon, found by its name.
+  await editor.getByTestId('design-rail-icons').click();
+  await editor.getByTestId('design-icon-search').fill('star');
+  await editor.getByTestId('design-add-icon-star').click();
+  await expect(title).toHaveText('Icon');
+  await editor.getByTestId('design-icon-search').fill('zzzz');
+  await expect(editor.getByTestId('design-panel-icons')).toContainText('No icon matches “zzzz”');
+
+  // A QR code needs a link; a bare address gets https so a phone opens it.
+  await editor.getByTestId('design-rail-qr').click();
+  await editor.getByTestId('design-add-qr').click();
+  await expect(editor.getByTestId('design-panel-qr').getByRole('alert')).toHaveText(
+    'Type or paste the link the code should open.',
+  );
+  await editor.getByTestId('design-qr-link').fill('bayouplumbing.example/book');
+  await editor.getByTestId('design-add-qr').click();
+  await expect(title).toHaveText('QR code');
+  await expect(editor.getByTestId('design-qr-link-now')).toHaveValue(
+    'https://bayouplumbing.example/book',
+  );
+
+  // A free photo, from the search: each says who took it, with a link that says where the visitor came from.
+  await editor.getByTestId('design-rail-pictures').click();
+  await editor.getByTestId('design-pictures-free').click();
+  await editor.getByTestId('design-photo-search').fill('kitchen');
+  await editor.getByTestId('design-photo-go').click();
+  const photos = editor.getByTestId('design-add-photo');
+  await expect(photos).toHaveCount(3);
+  const credit = editor.getByTestId('design-photos').getByTestId('design-photo-credit').first();
+  await expect(credit).toHaveText('Photo by Ana Lima on Unsplash');
+  await expect(credit.getByRole('link', { name: 'Ana Lima' })).toHaveAttribute(
+    'href',
+    'https://unsplash.com/@analima?utm_source=handsfreeos&utm_medium=referral',
+  );
+  await photos.first().click();
+  await expect(title).toHaveText('Photo');
+  await expect(editor.getByTestId('design-props').getByTestId('design-photo-credit')).toHaveText(
+    'Photo by Ana Lima on Unsplash',
+  );
+
+  // Cropped to a square, shown whole again, and cut to a circle.
+  await expect(editor.getByTestId('design-show-all')).toBeDisabled();
+  await editor.getByTestId('design-crop').click();
+  const crop = page.getByRole('dialog', { name: 'Crop the picture' });
+  await expect(crop.getByTestId('design-crop-box')).toBeVisible();
+  await crop.getByTestId('design-crop-shape-square').click();
+  await crop.getByTestId('design-crop-done').click();
+  await expect(crop).toHaveCount(0);
+  await expect(editor.getByTestId('design-show-all')).toBeEnabled();
+  await editor.getByTestId('design-show-all').click();
+  await expect(editor.getByTestId('design-show-all')).toBeDisabled();
+  await editor.getByTestId('design-undo').click();
+  await expect(editor.getByTestId('design-show-all')).toBeEnabled();
+  await editor.getByTestId('design-frame-oval').click();
+  await expect(editor.getByTestId('design-frame-oval')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-corners')).toHaveCount(0);
+
+  // Everything picked at once, grouped, and taken apart again.
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(layers).toHaveCount(4);
+  await editor.getByTestId('design-page').focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect(title).toHaveText('4 things picked');
+  await expect(editor.getByTestId('design-ungroup')).toBeDisabled();
+  await editor.getByTestId('design-group').click();
+  await expect(editor.getByTestId('design-group')).toBeDisabled();
+  await expect(editor.getByTestId('design-layers').getByLabel('In a group')).toHaveCount(4);
+  // From Layers a thing is picked on its own, and says it's part of a group.
+  await layers.first().click();
+  await expect(title).not.toHaveText('4 things picked');
+  await expect(editor.getByTestId('design-props')).toContainText('Part of a group');
+  await editor.getByTestId('design-ungroup').click();
+  await expect(editor.getByTestId('design-layers').getByLabel('In a group')).toHaveCount(0);
+  await editor.getByTestId('design-undo').click();
+  await expect(editor.getByTestId('design-layers').getByLabel('In a group')).toHaveCount(4);
+
+  // It all saves: after a reload everything is still there, the photo and the code among it.
+  await saved(page);
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(layers).toHaveCount(4);
+  await expect(layers.filter({ hasText: 'QR code' })).toHaveCount(1);
+  await expect(layers.filter({ hasText: 'Photo' })).toHaveCount(1);
+  await expect(layers.filter({ hasText: 'Star icon' })).toHaveCount(1);
+
+  // Search everything finds the design by the words on it.
+  await editor.getByTestId('design-back').click();
+  await expect(page.getByTestId('design-new')).toBeVisible();
+  const box = page.getByTestId('shell-search');
+  await expect(async () => {
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(box).toBeFocused({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+  await page.keyboard.type('zinnia');
+  const panel = page.getByTestId('search-panel');
+  await expect(panel).toContainText('Spring flyer');
+  await expect(panel).toContainText('Words on it');
+});
+
+test('an owner has the AI make a picture, removes its background, and makes the flyer a wide post', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const { email } = await signUpAndConfirm(page, 'design-pictures');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-new-name').fill('Spring flyer');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const title = editor.getByTestId('design-props-title');
+
+  // Make a picture, in Pictures: it opens with the cursor in its box, and wants a few words first.
+  await editor.getByTestId('design-rail-pictures').click();
+  const make = editor.getByTestId('design-ai-picture');
+  await make.getByTestId('design-ai-picture-open').click();
+  const ask = make.getByTestId('design-ai-picture-ask');
+  await expect(ask).toBeFocused();
+  await expect(make.getByTestId('design-ai-picture-make')).toHaveText('Make it (9¢)');
+  await make.getByTestId('design-ai-picture-make').click();
+  await expect(make.getByRole('alert')).toContainText('Say what the picture should show');
+
+  // Asked for, it's made while the editor stays free, then it's on the page and in Your pictures.
+  await ask.fill('A plumber fixing a kitchen sink');
+  await make.getByTestId('design-ai-picture-wide').click();
+  await expect(make.getByTestId('design-ai-picture-wide')).toHaveAttribute('aria-pressed', 'true');
+  await make.getByTestId('design-ai-picture-make').click();
+  await expect(make.getByTestId('design-ai-picture-waiting')).toContainText('Making your picture');
+  await expect(page.getByText('Your picture is on the page, and in Your pictures.')).toBeVisible({
+    timeout: 120_000,
+  });
+  await expect(make.getByTestId('design-ai-picture-waiting')).toHaveCount(0);
+  await expect(title).toHaveText('Picture');
+  const yours = editor.getByTestId('design-add-picture');
+  await expect(yours).toHaveCount(1);
+  await saved(page);
+
+  // Remove background, on the picture that's picked: the new picture takes its place, and both are kept.
+  const cut = editor.getByTestId('design-cut-out');
+  await expect(cut).toHaveText('Remove background (3¢)');
+  await cut.click();
+  await expect(editor.getByTestId('design-cut-out-says')).toContainText('Removing the background');
+  await expect(
+    page.getByText('The background is gone. Undo puts the first picture back.'),
+  ).toBeVisible({ timeout: 120_000 });
+  await expect(editor.getByTestId('design-cut-out-says')).toContainText(
+    'Takes the background away',
+  );
+  await expect(yours).toHaveCount(2);
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(1);
+  await saved(page);
+
+  // Change size starts on a size this flyer isn't, and won't make a copy the same size.
+  await editor.getByTestId('design-editor-more').click();
+  await page.getByTestId('design-resize').click();
+  const resize = page.getByRole('dialog', { name: 'Change size' });
+  await expect(resize.getByTestId('design-size-square')).toBeChecked();
+  await resize.getByTestId('design-resize-copy').check({ force: true });
+  await resize.getByTestId('design-size-flyer').check({ force: true });
+  await expect(resize.getByRole('alert')).toHaveText(
+    'This design is that size already. Pick another size for the copy.',
+  );
+  await expect(resize.getByTestId('design-resize-go')).toBeDisabled();
+
+  // A wide post is a very different shape from a flyer, and it says so before the copy is made.
+  await resize.getByTestId('design-size-wide').check({ force: true });
+  await expect(resize.getByRole('alert')).toHaveCount(0);
+  await expect(resize.getByTestId('design-resize-room')).toContainText('room left over');
+  await resize.getByTestId('design-resize-go').click();
+  await expect(
+    page.getByText(
+      'Spring flyer (Wide post) is in Designs. Open it to move anything that needs it.',
+    ),
+  ).toBeVisible();
+
+  // The copy opens, with the picture on it. The flyer stays as it was.
+  await expect(editor.getByTestId('design-name')).toHaveValue('Spring flyer (Wide post)');
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(layers).toHaveCount(1);
+  await editor.getByTestId('design-back').click();
+  const cards = page.getByTestId('design-designs').getByTestId('design-card');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.filter({ hasText: 'Spring flyer (Wide post)' })).toContainText(
+    'Wide post · 1200 × 630',
+  );
+  await expect(cards.filter({ hasText: 'Flyer · 8.5 × 11 in' })).toHaveCount(1);
+});
+
+test('an owner’s headings start in the brand kit’s heading font, and its other colors are offered', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-kit');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  // The brand kit gets a font for headings, and one more color.
+  await page.goto(`/app/w/${workspaceId}/settings/workspace`);
+  await page.getByTestId('brand-kit-heading-font').selectOption('Oswald');
+  await expect(page.getByText('Heading font saved')).toBeVisible();
+  await page.getByTestId('brand-kit-more-color-add').fill('#14325c');
+  await expect(page.getByTestId('brand-kit-more-color')).toHaveText(/#14325c/);
+  await expect(page.getByText('Colour added')).toBeVisible();
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-flyer').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Kit check');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+
+  // A heading starts in the heading font and follows it.
+  await editor.getByTestId('design-add-heading').click();
+  await expect(editor.getByTestId('design-props-title')).toBeVisible();
+  await expect(editor.getByTestId('design-font')).toHaveAttribute('data-font', 'Oswald');
+  await expect(editor.getByTestId('design-font-follows')).toBeVisible();
+
+  // The Brand kit panel has the heading font and the other color. Used on the words, the color is kept as picked.
+  await editor.getByTestId('design-rail-kit').click();
+  await expect(editor.getByTestId('design-heading-font')).toContainText('Oswald');
+  await expect(editor.getByTestId('design-use-heading-font')).toBeEnabled();
+  await editor.getByTestId('design-more-colors').getByTestId('design-use-more-color').click();
+  await expect(editor.getByTestId('design-color-hex')).toHaveValue('#14325c');
+  await expect(editor.getByTestId('design-color-kit')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-color-follows')).toHaveCount(0);
+
+  // Body words stay in the kit's font, not the heading font.
+  await editor.getByTestId('design-rail-words').click();
+  await editor.getByTestId('design-add-body').click();
+  await expect(editor.getByTestId('design-font')).not.toHaveAttribute('data-font', 'Oswald');
+  await saved(page);
+});
+
+test('an owner puts each customer’s name on a card, sees their copies, downloads them, and puts one on each page', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const { email } = await signUpAndConfirm(page, 'design-many');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+  await addPerson(page, workspaceId, 'Linh', 'Nguyen');
+  const omar = await addPerson(page, workspaceId, 'Omar', 'Haddad');
+  // Somebody with no last name on file.
+  await addPerson(page, workspaceId, 'Zed', '');
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-card').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Thank-you card');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+
+  // With no blank on the design, every copy would be the same, and the box says where blanks are added.
+  const many = page.getByRole('dialog', { name: 'Make one for each customer' });
+  const openMany = async () => {
+    await editor.getByTestId('design-editor-more').click();
+    await page.getByTestId('design-many').click();
+    await expect(many).toBeVisible();
+  };
+  await openMany();
+  await expect(many.getByTestId('design-many-blanks')).toContainText('no blanks yet');
+  await expect(many.getByTestId('design-many-picked')).toHaveText('Nobody picked yet');
+  await many.getByRole('button', { name: 'Close' }).click();
+  await expect(many).toBeHidden();
+
+  // Words → A customer's details puts a first name on the page, and the box's panel adds a last name after it.
+  await editor.getByTestId('design-add-blank-person-first_name').click();
+  await expect(editor.getByTestId('design-props-title')).toBeVisible();
+  await editor.getByTestId('design-add-blank').selectOption('person.last_name');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(1);
+  await expect(layers.first()).toContainText('{{person.first_name}} {{person.last');
+  await saved(page);
+
+  // Everyone shown is ticked at once. Each one's copy can be looked at, and the box says who has nothing for a blank.
+  await openMany();
+  await expect(many.getByTestId('design-many-blanks')).toHaveText(
+    'It fills in: First name, Last name.',
+  );
+  await expect(many.getByTestId('design-many-tick')).toHaveCount(3);
+  await many.getByTestId('design-many-tick-shown').click();
+  await expect(many.getByTestId('design-many-picked')).toHaveText('3 customers picked');
+  await expect(many.getByTestId('design-many-showing')).toContainText('1 of 3');
+  await expect(many.locator('img')).toBeVisible();
+  await many.getByTestId('design-many-next').click();
+  await expect(many.getByTestId('design-many-showing')).toContainText('2 of 3');
+  await expect(many.getByTestId('design-many-missing')).toContainText(
+    'Zed has no last name on file',
+  );
+  // One PDF, a page for each of them.
+  await expect(many.getByTestId('design-many-go')).toHaveText('Download the PDF');
+  const [pdf] = await Promise.all([
+    page.waitForEvent('download'),
+    many.getByTestId('design-many-go').click(),
+  ]);
+  expect(pdf.suggestedFilename()).toBe('Thank-you card (3 customers).pdf');
+  await expect(many).toBeHidden();
+
+  // One customer, found by name, as a picture named for her.
+  await openMany();
+  await many.getByTestId('design-many-go').click();
+  await expect(many.getByTestId('design-many-error')).toHaveText(
+    'Tick at least one customer first.',
+  );
+  await many.getByTestId('design-many-search').fill('Linh');
+  await expect(many.getByTestId('design-many-tick')).toHaveCount(1);
+  await many.getByTestId('design-many-tick').check();
+  await expect(many.getByTestId('design-many-showing')).toHaveText('Linh Nguyen · 1 of 1');
+  await many.getByTestId('design-many-zip').check({ force: true });
+  const [jpg] = await Promise.all([
+    page.waitForEvent('download'),
+    many.getByTestId('design-many-go').click(),
+  ]);
+  expect(jpg.suggestedFilename()).toBe('Thank-you card - Linh Nguyen.jpg');
+
+  // Put on a customer says the blanks get filled for whoever it goes on.
+  await editor.getByTestId('design-editor-more').click();
+  await page.getByTestId('design-attach').click();
+  const attach = page.getByRole('dialog', { name: 'Put on a customer' });
+  await expect(attach.getByTestId('design-attach-blanks')).toContainText(
+    'filled in with their details',
+  );
+  await attach.getByRole('button', { name: 'Close' }).click();
+  await expect(attach).toBeHidden();
+
+  // On each one's page: the worker draws each customer their own PDF, and it's under their Files.
+  await openMany();
+  await expect(many.getByTestId('design-many-tick')).toHaveCount(3);
+  await many.getByTestId('design-many-tick-shown').click();
+  await expect(many.getByTestId('design-many-picked')).toHaveText('3 customers picked');
+  await many.getByTestId('design-many-files').check({ force: true });
+  await expect(many.getByTestId('design-many-go')).toHaveText('Put it on each page');
+  await many.getByTestId('design-many-go').click();
+  await expect(
+    page.getByText('Thank-you card.pdf will be on each of those 3 pages in a few minutes'),
+  ).toBeVisible();
+  await page.goto(`/app/w/${workspaceId}/customers/people/${omar}`);
+  await expect(async () => {
+    await page.reload();
+    await page.getByTestId('tab-files').click();
+    await expect(page.getByTestId('file-grid')).toContainText('Thank-you card.pdf', {
+      timeout: 3_000,
+    });
+  }).toPass({ timeout: 120_000 });
+});
+
+test('an owner types a box’s size and angle, holds it in place, and fits a box to its words', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-measure');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Size check');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+
+  // A box goes on. Its size is typed: each side on its own at first, then Keep shape works the height out.
+  await editor.getByTestId('design-rail-shapes').click();
+  await editor.getByTestId('design-add-rect').click();
+  await expect(editor.getByTestId('design-props-title')).toBeVisible();
+  const width = editor.getByTestId('design-width');
+  const height = editor.getByTestId('design-height');
+  const x = editor.getByTestId('design-x');
+  const y = editor.getByTestId('design-y');
+  const angle = editor.getByTestId('design-angle');
+  await width.fill('400');
+  await height.fill('100');
+  await expect(width).toHaveValue('400');
+  const keep = editor.getByTestId('design-keep-shape');
+  await expect(keep).toHaveAttribute('aria-pressed', 'false');
+  await keep.click();
+  await expect(keep).toHaveAttribute('aria-pressed', 'true');
+  await width.fill('200');
+  await expect(height).toHaveValue('50');
+
+  // A typed angle turns it about its middle: turned and turned back, it's where it was.
+  await x.fill('120');
+  await y.fill('300');
+  await angle.fill('90');
+  await expect(x).not.toHaveValue('120');
+  await angle.fill('0');
+  await expect(x).toHaveValue('120');
+  await expect(y).toHaveValue('300');
+
+  // Lock X holds it against the arrow keys, while it still moves down. Lock angle holds the angle.
+  const lockX = editor.getByTestId('design-lock-x');
+  await lockX.click();
+  await expect(lockX).toHaveAttribute('aria-pressed', 'true');
+  await expect(x).toBeDisabled();
+  await editor.getByTestId('design-page').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await expect(y).toHaveValue('301');
+  await expect(x).toHaveValue('120');
+  await editor.getByTestId('design-lock-turn').click();
+  await expect(angle).toBeDisabled();
+
+  // A heading's box is far wider than two words. Fit box to words takes it down to them, and Undo brings it back.
+  await editor.getByTestId('design-rail-words').click();
+  await editor.getByTestId('design-add-heading').click();
+  await expect(height).toHaveCount(0);
+  await editor.getByTestId('design-page').focus();
+  await page.keyboard.press('Enter');
+  await editor.getByTestId('design-typing').fill('Hi there');
+  await page.keyboard.press('Escape');
+  const wide = Number(await width.inputValue());
+  expect(wide).toBeGreaterThan(800);
+  await editor.getByTestId('design-fit-words').click();
+  await expect.poll(async () => Number(await width.inputValue())).toBeLessThan(wide / 2);
+  await editor.getByTestId('design-undo').click();
+  await expect(width).toHaveValue(String(wide));
+
+  // The holds are saved with the design.
+  await saved(page);
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  await editor.getByTestId('design-layer').last().click();
+  await expect(editor.getByTestId('design-lock-x')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-keep-shape')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-angle')).toBeDisabled();
+  await expect(editor.getByTestId('design-width')).toHaveValue('200');
+});
+
+test('an owner adds a star, picks things with a dragged box and the right-click menu, locks one, and tries fonts before keeping one', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-pick');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Pick check');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const paper = editor.getByTestId('design-page');
+  const title = editor.getByTestId('design-props-title');
+  const menu = page.getByTestId('design-page-menu');
+  const x = editor.getByTestId('design-x');
+
+  // A star lands in the middle of the page, keeping its shape. A box goes in the top corner, out of its way.
+  await editor.getByTestId('design-rail-shapes').click();
+  await editor.getByTestId('design-add-star').click();
+  await expect(editor.getByTestId('design-keep-shape')).toHaveAttribute('aria-pressed', 'true');
+  await editor.getByTestId('design-add-rect').click();
+  await expect(editor.getByTestId('design-keep-shape')).toHaveAttribute('aria-pressed', 'false');
+
+  // Both sit in the page's middle, side to side. Picked together and dragged away, then back to within a couple of
+  // pixels of it, they snap as one: the page says so while the button is still down.
+  await paper.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect(title).toHaveText('2 things picked');
+  const sheet = (await paper.boundingBox())!;
+  const mid = { x: sheet.x + sheet.width / 2, y: sheet.y + sheet.height / 2 };
+  await page.mouse.move(mid.x, mid.y);
+  await page.mouse.down();
+  await page.mouse.move(mid.x + 60, mid.y + 40, { steps: 4 });
+  await page.mouse.move(mid.x + 2, mid.y + 40, { steps: 4 });
+  await expect(editor.getByText('Centered side to side')).toBeVisible();
+  await page.mouse.move(mid.x, mid.y, { steps: 4 });
+  await page.mouse.up();
+  await expect(editor.getByText(/^Centered/)).toHaveCount(0);
+  // A click on one of them, with no drag, picks it alone: the box, which is on top.
+  await paper.click();
+  await expect(title).not.toHaveText('2 things picked');
+  await x.fill('40');
+  await editor.getByTestId('design-y').fill('40');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(2);
+  await expect(layers.filter({ hasText: 'Star' })).toHaveCount(1);
+
+  // A box dragged from one corner of the space round the page to the other picks them both.
+  const around = (await paper.boundingBox())!;
+  await page.mouse.move(around.x + 6, around.y + 6);
+  await page.mouse.down();
+  await page.mouse.move(around.x + around.width / 2, around.y + around.height / 2, { steps: 4 });
+  await page.mouse.move(around.x + around.width - 6, around.y + around.height - 6, { steps: 4 });
+  await page.mouse.up();
+  await expect(title).toHaveText('2 things picked');
+
+  // Right-click on the star, in the middle: the menu groups what's picked. On the group, it takes it apart.
+  await paper.click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  await menu.getByTestId('design-page-menu-group').click();
+  await expect(menu).toHaveCount(0);
+  await expect(editor.getByTestId('design-ungroup')).toBeEnabled();
+  await paper.click({ position: { x: 6, y: 6 } });
+  await expect(title).toHaveCount(0);
+  await paper.click({ button: 'right' });
+  await expect(title).toHaveText('2 things picked');
+  await menu.getByTestId('design-page-menu-ungroup').click();
+
+  // Right-clicked on its own, the star is picked and can be locked. It says so, and the arrow keys leave it be.
+  await paper.click({ position: { x: 6, y: 6 } });
+  await paper.click({ button: 'right' });
+  await expect(menu.getByTestId('design-page-menu-order-front')).toBeVisible();
+  await menu.getByTestId('design-page-menu-lock').click();
+  await expect(editor.getByTestId('design-locked-note')).toBeVisible();
+  await expect(x).toBeDisabled();
+  const was = await x.inputValue();
+  await paper.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(x).toHaveValue(was);
+
+  // A click still picks a locked thing, and its right-click menu is Unlock. The notice unlocks it too.
+  await paper.click({ position: { x: 6, y: 6 } });
+  await expect(title).toHaveCount(0);
+  await paper.click();
+  await expect(editor.getByTestId('design-locked-note')).toBeVisible();
+  await paper.click({ button: 'right' });
+  await expect(menu.getByTestId('design-page-menu-unlock')).toBeVisible();
+  await expect(menu.getByTestId('design-page-menu-lock')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await editor.getByTestId('design-unlock-now').click();
+  await expect(editor.getByTestId('design-locked-note')).toHaveCount(0);
+  await expect(x).toBeEnabled();
+
+  // Layers locks and unlocks a thing without picking it first.
+  const starLock = layers
+    .filter({ hasText: 'Star' })
+    .locator('..')
+    .getByTestId('design-layer-lock');
+  await starLock.click();
+  await expect(starLock).toHaveAttribute('data-locked', 'true');
+  await starLock.click();
+  await expect(starLock).not.toHaveAttribute('data-locked', 'true');
+
+  // A right-click on empty paper offers to pick everything.
+  await paper.click({ button: 'right', position: { x: 6, y: 6 } });
+  await menu.getByTestId('design-page-menu-pick-all').click();
+  await expect(title).toHaveText('2 things picked');
+
+  // Several picked have a size and a place too: those of the box they fill together. A typed X moves every one
+  // of them, and the box alone says where it went.
+  const width = editor.getByTestId('design-width');
+  const height = editor.getByTestId('design-height');
+  await expect(x).toHaveValue('40');
+  await x.fill('50');
+  await layers.filter({ hasText: 'Box' }).click();
+  await expect(title).not.toHaveText('2 things picked');
+  await expect(x).toHaveValue('50');
+  await paper.click({ button: 'right', position: { x: 6, y: 6 } });
+  await menu.getByTestId('design-page-menu-pick-all').click();
+  await expect(title).toHaveText('2 things picked');
+  await expect(x).toHaveValue('50');
+
+  // A typed width resizes them in step, so twice as wide is twice as tall, and back. The page says whole pixels,
+  // so a pixel or two of rounding is let by.
+  const wide = Number(await width.inputValue());
+  const tall = Number(await height.inputValue());
+  const tallNow = async () => Number(await height.inputValue());
+  await width.fill(String(wide * 2));
+  await expect.poll(async () => Math.abs((await tallNow()) - tall * 2)).toBeLessThanOrEqual(2);
+  await width.fill(String(wide));
+  await expect.poll(async () => Math.abs((await tallNow()) - tall)).toBeLessThanOrEqual(1);
+
+  // The lock beside X holds every one of them, and the box of X is greyed.
+  await editor.getByTestId('design-lock-x').click();
+  await expect(x).toBeDisabled();
+  await editor.getByTestId('design-lock-x').click();
+  await expect(x).toBeEnabled();
+
+  // Grouped and locked, they're one locked thing: it stays picked and says so, and a click on it picks all of it.
+  await editor.getByTestId('design-group').click();
+  await editor.getByTestId('design-lock').click();
+  await expect(editor.getByTestId('design-locked-note')).toBeVisible();
+  await expect(title).toHaveText('2 things picked');
+  await expect(width).toBeDisabled();
+  await paper.click({ position: { x: 6, y: 6 } });
+  await expect(title).toHaveCount(0);
+  await paper.click();
+  await expect(title).toHaveText('2 things picked');
+  await editor.getByTestId('design-unlock-now').click();
+  await expect(editor.getByTestId('design-locked-note')).toHaveCount(0);
+  await expect(width).toBeEnabled();
+  await editor.getByTestId('design-ungroup').click();
+
+  // A heading, and the font list. Resting on a font changes nothing that's kept: the box still says the font the
+  // words are in, and nothing is saved again. Escape shuts the list with the words as they were.
+  await editor.getByTestId('design-rail-words').click();
+  await editor.getByTestId('design-add-heading').click();
+  await saved(page);
+  const font = editor.getByTestId('design-font');
+  const first = await font.getAttribute('data-font');
+  expect(first).not.toBe('Playfair Display');
+  await font.click();
+  const list = page.getByTestId('design-font-list');
+  await expect(list).toBeVisible();
+  await expect(page.getByTestId('design-font-find')).toBeFocused();
+  await list.locator('[data-font="Lora"]').hover();
+  await expect(list.locator('[data-font="Lora"]')).toHaveAttribute('data-resting', 'true');
+  await expect(font).toHaveAttribute('data-font', first!);
+  await saved(page);
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  await expect(font).toHaveAttribute('data-font', first!);
+
+  // Typing finds a font by name, and Enter keeps the one found. That is saved.
+  await font.click();
+  await page.getByTestId('design-font-find').fill('playf');
+  await expect(list.getByTestId('design-font-option')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(list).toHaveCount(0);
+  await expect(font).toHaveAttribute('data-font', 'Playfair Display');
+  await saved(page);
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  await editor.getByTestId('design-layer').first().click();
+  await expect(editor.getByTestId('design-font')).toHaveAttribute('data-font', 'Playfair Display');
+});
+
+test('an owner makes a square post a story and takes it back, then gives the second page a size of its own', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-sizes');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Open house');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+
+  // With nothing picked, the panel says the page's size. A box goes on, and is let go of.
+  const size = editor.getByTestId('design-page-size');
+  await expect(size).toHaveText('Square post · 1080 × 1080');
+  await editor.getByTestId('design-rail-shapes').click();
+  await editor.getByTestId('design-add-rect').click();
+  await expect(editor.getByTestId('design-width')).toBeVisible();
+  await editor.getByTestId('design-page').focus();
+  await page.keyboard.press('Escape');
+  await expect(size).toBeVisible();
+
+  // Change size, from the menu: the design itself, which has one page, or a copy. The size it is already is refused.
+  await editor.getByTestId('design-editor-more').click();
+  await page.getByTestId('design-resize').click();
+  const resize = page.getByRole('dialog', { name: 'Change size' });
+  await expect(resize.getByTestId('design-resize-all')).toBeChecked();
+  await expect(resize.getByTestId('design-resize-one')).toHaveCount(0);
+  await resize.getByTestId('design-size-square').check({ force: true });
+  await expect(resize.getByRole('alert')).toHaveText(
+    'This design is that size already. Pick another size.',
+  );
+  await expect(resize.getByTestId('design-resize-go')).toBeDisabled();
+
+  // A story is a very different shape, and it says so. Changed, the page is a story with the box still on it.
+  await resize.getByTestId('design-size-story').check({ force: true });
+  await expect(resize.getByRole('alert')).toHaveCount(0);
+  await expect(resize.getByTestId('design-resize-room')).toContainText('room left over');
+  await expect(resize.getByTestId('design-resize-go')).toHaveText('Change size');
+  await resize.getByTestId('design-resize-go').click();
+  await expect(
+    page.getByText('This design is now Story · 1080 × 1920. Undo takes it back.'),
+  ).toBeVisible();
+  await expect(resize).toHaveCount(0);
+  await expect(size).toHaveText('Story · 1080 × 1920');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(1);
+
+  // Undo takes the size back, and Redo makes it a story again.
+  await editor.getByTestId('design-undo').click();
+  await expect(size).toHaveText('Square post · 1080 × 1080');
+  await expect(layers).toHaveCount(1);
+  await editor.getByTestId('design-redo').click();
+  await expect(size).toHaveText('Story · 1080 × 1920');
+
+  // A page added to it is a story too. Change size, from the panel, starts on only that page.
+  const strip = editor.getByTestId('design-pages');
+  await strip.getByTestId('design-page-add').click();
+  await expect(strip.getByTestId('design-page-2')).toHaveAttribute('aria-current', 'page');
+  await expect(size).toHaveText('Story · 1080 × 1920');
+  await editor.getByTestId('design-page-size-change').click();
+  await expect(resize.getByTestId('design-resize-one')).toBeChecked();
+  await resize.getByTestId('design-size-story').check({ force: true });
+  await expect(resize.getByRole('alert')).toHaveText(
+    'Page 2 is that size already. Pick another size.',
+  );
+  await resize.getByTestId('design-size-wide').check({ force: true });
+  await resize.getByTestId('design-resize-go').click();
+  await expect(
+    page.getByText('Page 2 is now Wide post · 1200 × 630. Undo takes it back.'),
+  ).toBeVisible();
+  await expect(size).toHaveText('Wide post · 1200 × 630');
+  await expect(editor.getByTestId('design-page-sizes')).toHaveText(
+    'This design has pages of 2 sizes.',
+  );
+  await strip.getByTestId('design-page-1').click();
+  await expect(size).toHaveText('Story · 1080 × 1920');
+  await saved(page);
+
+  // It's all kept: after a reload each page is still its own size.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await expect(size).toHaveText('Story · 1080 × 1920');
+  await strip.getByTestId('design-page-2').click();
+  await expect(size).toHaveText('Wide post · 1200 × 630');
+
+  // Download hands each page over at its own size, as pictures in one zip file.
+  await editor.getByTestId('design-download').click();
+  await page.getByTestId('design-download-png').check({ force: true });
+  await page.getByTestId('design-download-all').check({ force: true });
+  await expect(page.getByTestId('design-download-size')).toContainText(
+    'Each page comes out at its own size',
+  );
+  const [zip] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('design-download-go').click(),
+  ]);
+  expect(zip.suggestedFilename()).toBe('Open house.zip');
+
+  // Designs shows it at its first page's size.
+  await editor.getByTestId('design-back').click();
+  await expect(page.getByTestId('design-designs').getByTestId('design-card')).toContainText(
+    'Story · 1080 × 1920 · 2 pages',
+  );
+});
+
+test('an owner starts words from a ready-made look, and tries the other effects on them', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-looks');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-new-name').fill('Late hours');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const title = editor.getByTestId('design-props-title');
+
+  // Every look is on a tile, each with a small picture of its own words once its font is here.
+  const words = editor.getByTestId('design-panel-words');
+  await expect(words.locator('[data-testid^="design-add-look-"]')).toHaveCount(12);
+  const neon = words.getByTestId('design-add-look-neon');
+  await expect(neon).toHaveAccessibleName('Add words in the Neon sign look');
+  await expect(neon.locator('img')).toHaveAttribute('src', /^data:image\/png/);
+
+  // One pressed puts its words on the page, picked, in its font, color and effect.
+  await neon.click();
+  await expect(title).toHaveText('Words');
+  await expect(editor.getByTestId('design-font')).toHaveAttribute('data-font', 'Quicksand');
+  await expect(editor.getByTestId('design-color-hex')).toHaveValue('#ff3d9a');
+  const effects = editor.getByTestId('design-effect');
+  await expect(effects.locator('[data-testid^="design-effect-"]')).toHaveCount(14);
+  await expect(effects.getByTestId('design-effect-neon')).toHaveAttribute('aria-pressed', 'true');
+  await expect(effects.getByTestId('design-effect-block').locator('img')).toHaveAttribute(
+    'src',
+    /^data:image\/png/,
+  );
+
+  // Neon letters glow in their own color, so there's no color to set; how much of it there is can still be.
+  await expect(editor.getByTestId('design-effect-amount')).toBeVisible();
+  await expect(editor.getByTestId('design-effect-color-hex')).toHaveCount(0);
+
+  // Block has a color of its own. Hollow is the words' own again, and No effect takes it off.
+  await effects.getByTestId('design-effect-block').click();
+  await expect(effects.getByTestId('design-effect-block')).toHaveAttribute('aria-pressed', 'true');
+  await expect(effects.getByTestId('design-effect-neon')).toHaveAttribute('aria-pressed', 'false');
+  await expect(editor.getByTestId('design-effect-color-hex')).toBeVisible();
+  await effects.getByTestId('design-effect-hollow').click();
+  await expect(editor.getByTestId('design-effect-color-hex')).toHaveCount(0);
+  await effects.getByTestId('design-effect-none').click();
+  await expect(effects.getByTestId('design-effect-none')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-effect-amount')).toHaveCount(0);
+  await effects.getByTestId('design-effect-split').click();
+  await expect(effects.getByTestId('design-effect-split')).toHaveAttribute('aria-pressed', 'true');
+
+  // A second look goes on too, in its own font, with its own effect.
+  await words.getByTestId('design-add-look-poster').click();
+  await expect(editor.getByTestId('design-font')).toHaveAttribute('data-font', 'Oswald');
+  await expect(effects.getByTestId('design-effect-block')).toHaveAttribute('aria-pressed', 'true');
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(2);
+  await saved(page);
+
+  // It's all kept: after a reload the first words still have the effect they were left with.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(layers).toHaveCount(2);
+  await layers.filter({ hasText: 'Open late' }).click();
+  await expect(title).toHaveText('Words');
+  await expect(editor.getByTestId('design-effect-split')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-effect-color-hex')).toBeVisible();
+});
+
+test('an owner curves a heading into an arch and a full ring, makes it wavy, and straightens it', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-curve');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-new-name').fill('Round logo');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+
+  // A heading, its box made as wide as its words.
+  await editor.getByTestId('design-add-heading').click();
+  await expect(editor.getByTestId('design-props-title')).toHaveText('Words');
+  await editor.getByTestId('design-fit-words').click();
+  const width = editor.getByTestId('design-width');
+  const wide = async () => Number(await width.inputValue());
+  const middle = async () =>
+    Number(await editor.getByTestId('design-x').inputValue()) + (await wide()) / 2;
+  const straight = await wide();
+  const middleWas = await middle();
+
+  // Straight words: both sliders in the middle, no count of waves, and nothing to straighten.
+  const curve = editor.getByTestId('design-curve');
+  const wave = editor.getByTestId('design-wave');
+  const waves = editor.getByTestId('design-waves');
+  const straighten = editor.getByTestId('design-curve-straight');
+  await expect(curve).toHaveValue('0');
+  await expect(wave).toHaveValue('0');
+  await expect(waves).toHaveCount(0);
+  await expect(straighten).toHaveCount(0);
+
+  // An arch. The box is the arc's frame now, and it keeps its middle on the page.
+  await curve.fill('25');
+  await expect(editor.getByText('Arches 25%', { exact: true })).toBeVisible();
+  await expect(straighten).toBeVisible();
+  await expect.poll(wide).not.toBe(straight);
+  expect(Math.abs((await middle()) - middleWas)).toBeLessThan(1.5);
+
+  // All the way round: a ring, far narrower than the words are long.
+  await curve.fill('100');
+  await expect(editor.getByText('A full ring', { exact: true })).toBeVisible();
+  await expect.poll(wide).toBeLessThan(straight * 0.75);
+  expect(Math.abs((await middle()) - middleWas)).toBeLessThan(1.5);
+
+  // The other way: a dip.
+  await curve.fill('-30');
+  await expect(editor.getByText('Dips 30%', { exact: true })).toBeVisible();
+
+  // Wavy words aren't curved as well: the curve comes off, and there's how many waves to choose.
+  await wave.fill('60');
+  await expect(editor.getByText('Wavy 60%', { exact: true })).toBeVisible();
+  await expect(curve).toHaveValue('0');
+  await expect(waves).toHaveValue('2');
+  await waves.fill('3');
+  await expect(editor.getByText('3 waves', { exact: true })).toBeVisible();
+  await wave.fill('-60');
+  await expect(editor.getByText('Wavy 60%, down first', { exact: true })).toBeVisible();
+  await expect(waves).toHaveValue('3');
+  await saved(page);
+
+  // It's kept: after a reload the words are as wavy as they were left.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  await editor.getByTestId('design-layer').first().click();
+  await expect(wave).toHaveValue('-60');
+  await expect(waves).toHaveValue('3');
+  await expect(curve).toHaveValue('0');
+
+  // Curving them takes the waves off again.
+  await curve.fill('40');
+  await expect(editor.getByText('Arches 40%', { exact: true })).toBeVisible();
+  await expect(wave).toHaveValue('0');
+  await expect(waves).toHaveCount(0);
+
+  // Straighten gives back the box the words started in, where it was.
+  await straighten.click();
+  await expect(curve).toHaveValue('0');
+  await expect(straighten).toHaveCount(0);
+  await expect.poll(async () => Math.abs((await wide()) - straight)).toBeLessThan(1.5);
+  expect(Math.abs((await middle()) - middleWas)).toBeLessThan(1.5);
+  await saved(page);
+});
+
+test('an owner dresses a post with a seal and bunting, finds a graphic by a word, and gives the seal its colors', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-graphics');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  // A square post, measured in pixels: the sizes typed below are pixels.
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Grand opening');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const title = editor.getByTestId('design-props-title');
+
+  // Graphics: every one of ours on a tile, and a kind narrows them.
+  await editor.getByTestId('design-rail-graphics').click();
+  const panel = editor.getByTestId('design-panel-graphics');
+  const tiles = editor.getByTestId('design-graphics').getByRole('button');
+  await expect(tiles).toHaveCount(59);
+  const ribbons = editor.getByTestId('design-graphic-group-ribbons');
+  await ribbons.click();
+  await expect(ribbons).toHaveAttribute('aria-pressed', 'true');
+  await expect(tiles).toHaveCount(6);
+  await ribbons.click();
+  await expect(tiles).toHaveCount(59);
+
+  // One is found by a word for what it shows, and a word that finds none says so.
+  const search = editor.getByTestId('design-graphic-search');
+  await search.fill('zzzz');
+  await expect(panel).toContainText('No graphic matches “zzzz”');
+  await search.fill('prize');
+  await expect(editor.getByTestId('design-add-graphic-rosette')).toBeVisible();
+
+  // A seal lands picked, keeping its shape, with its ring in a second color of its own and no third.
+  await search.fill('seal');
+  await editor.getByTestId('design-add-graphic-seal-burst').click();
+  await expect(title).toHaveText('Graphic');
+  const keep = editor.getByTestId('design-keep-shape');
+  await expect(keep).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-color')).toBeVisible();
+  const second = editor.getByTestId('design-color-2-hex');
+  await expect(second).toHaveValue('#ffffff');
+  await expect(editor.getByTestId('design-color-3')).toHaveCount(0);
+  const width = editor.getByTestId('design-width');
+  const height = editor.getByTestId('design-height');
+  await width.fill('300');
+  await expect(height).toHaveValue('300');
+
+  // Its colors are its own to set.
+  await editor.getByTestId('design-color-hex').fill('#e03131');
+  await second.fill('#f2c200');
+  await expect(second).toHaveValue('#f2c200');
+  await expect(editor.getByTestId('design-color-hex')).toHaveValue('#e03131');
+
+  // Bunting has three colors, and stretches: it doesn't start by keeping its shape.
+  await search.fill('');
+  await ribbons.click();
+  await editor.getByTestId('design-add-graphic-bunting').click();
+  await expect(title).toHaveText('Graphic');
+  await expect(keep).toHaveAttribute('aria-pressed', 'false');
+  await expect(editor.getByTestId('design-color-2-hex')).toHaveValue('#f2c200');
+  await expect(editor.getByTestId('design-color-3-hex')).toHaveValue('#e03131');
+  await saved(page);
+
+  // Both are in Layers by name, the newest in front, and the seal's colors are kept after a reload.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(2);
+  await expect(layers.first()).toContainText('Bunting');
+  await expect(layers.last()).toContainText('Burst seal');
+  await layers.last().click();
+  await expect(title).toHaveText('Graphic');
+  await expect(editor.getByTestId('design-color-hex')).toHaveValue('#e03131');
+  await expect(editor.getByTestId('design-color-2-hex')).toHaveValue('#f2c200');
+  await expect(width).toHaveValue('300');
+});
+
+test('an owner puts a photo in a frame, chooses its part, takes it out, and fills a photo grid click by click', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-frames');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+  await page.route('https://images.unsplash.com/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      headers: { 'access-control-allow-origin': '*' },
+      body: STAND_IN_PHOTO,
+    }),
+  );
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  // A square post, measured in pixels: the sizes typed below are pixels.
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Before and after');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const title = editor.getByTestId('design-props-title');
+  const width = editor.getByTestId('design-width');
+  const height = editor.getByTestId('design-height');
+
+  // Frames: one in every shape but a line, and 14 photo grids.
+  await editor.getByTestId('design-rail-frames').click();
+  await expect(editor.getByTestId('design-frames').getByRole('button')).toHaveCount(19);
+  await expect(editor.getByTestId('design-grids').getByRole('button')).toHaveCount(14);
+
+  // A circle frame lands empty and picked: a picture to choose, and no fill of its own.
+  await editor.getByTestId('design-add-frame-ellipse').click();
+  await expect(title).toHaveText('Empty frame');
+  await expect(editor.getByTestId('design-frame-shape')).toHaveValue('oval');
+  await expect(editor.getByTestId('design-fill')).toHaveCount(0);
+  await editor.getByTestId('design-frame-choose').click();
+  const into = editor.getByTestId('design-pictures-into-frame');
+  await expect(into).toHaveText('Click a picture to put it in the frame that’s picked.');
+
+  // A free photo clicked goes in it: still one thing, now a picture in a frame.
+  const photos = editor.getByTestId('design-add-photo');
+  const findPhotos = async () => {
+    await editor.getByTestId('design-pictures-free').click();
+    await editor.getByTestId('design-photo-search').fill('kitchen');
+    await editor.getByTestId('design-photo-go').click();
+    await expect(photos).toHaveCount(3);
+  };
+  await findPhotos();
+  await expect(into).toBeVisible();
+  await photos.first().click();
+  await expect(title).toHaveText('Picture in a frame');
+  await expect(editor.getByTestId('design-props').getByTestId('design-photo-credit')).toHaveText(
+    'Photo by Ana Lima on Unsplash',
+  );
+
+  // A frame is any shape it's made: wider, it keeps its height, and its picture is fitted, not stretched.
+  const tall = await height.inputValue();
+  await width.fill('700');
+  await expect(width).toHaveValue('700');
+  await expect(height).toHaveValue(tall);
+
+  // Choose the part that shows: the Crop box held to the frame's shape, with no shapes to pick.
+  await expect(editor.getByTestId('design-show-all')).toHaveCount(0);
+  await editor.getByTestId('design-crop').click();
+  const part = page.getByRole('dialog', { name: 'Choose the part that shows' });
+  await expect(part.getByTestId('design-crop-box')).toBeVisible();
+  await expect(part.getByTestId('design-crop-shape-square')).toHaveCount(0);
+  await part.getByTestId('design-crop-box').press('ArrowLeft');
+  await expect(part.getByTestId('design-crop-done')).toHaveText('Show this part');
+  await part.getByTestId('design-crop-done').click();
+  await expect(part).toHaveCount(0);
+  await expect(width).toHaveValue('700');
+  await expect(height).toHaveValue(tall);
+
+  // Cut to a heart, and another photo takes the first one's place.
+  await editor.getByTestId('design-frame-more').selectOption('heart');
+  await expect(editor.getByTestId('design-frame-more')).toHaveValue('heart');
+  await photos.nth(1).click();
+  await expect(editor.getByTestId('design-props').getByTestId('design-photo-credit')).toHaveText(
+    'Photo by Sam Okafor on Unsplash',
+  );
+  await expect(title).toHaveText('Picture in a frame');
+  await expect(width).toHaveValue('700');
+
+  // Taken out, the heart is an empty frame where it was. Undo puts the photo back.
+  await editor.getByTestId('design-frame-take-out').click();
+  await expect(title).toHaveText('Empty frame');
+  await expect(editor.getByTestId('design-frame-shape')).toHaveValue('heart');
+  await expect(width).toHaveValue('700');
+  await editor.getByTestId('design-undo').click();
+  await expect(title).toHaveText('Picture in a frame');
+
+  // A photo grid: three frames in a group, picked as one, filled one after the next by clicking photos.
+  await editor.getByTestId('design-rail-frames').click();
+  await editor.getByTestId('design-add-grid-big-left').click();
+  await expect(title).toHaveText('3 things picked');
+  await editor.getByTestId('design-rail-pictures').click();
+  await findPhotos();
+  await expect(into).toBeVisible();
+  await photos.nth(0).click();
+  await photos.nth(1).click();
+  await expect(into).toBeVisible();
+  await photos.nth(2).click();
+  // Full: nothing is left to fill, so the next photo clicked is a new thing on the page.
+  await expect(into).toHaveCount(0);
+  await expect(title).toHaveText('3 things picked');
+  await photos.nth(0).click();
+  await expect(title).toHaveText('Photo');
+  await saved(page);
+
+  // It's all kept: the heart with its photo, the grid's three in their group, and the photo on its own.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(5);
+  await expect(editor.getByTestId('design-layers').getByLabel('In a group')).toHaveCount(3);
+  await layers.last().click();
+  await expect(title).toHaveText('Picture in a frame');
+  await expect(editor.getByTestId('design-frame-more')).toHaveValue('heart');
+  await expect(width).toHaveValue('700');
+  await layers.nth(1).click();
+  await expect(title).toHaveText('Picture in a frame');
+  await expect(editor.getByTestId('design-props')).toContainText('Part of a group');
+});
+
+test('an owner adds a chart, types and pastes its numbers, and makes the columns a pie and then a progress ring', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(240_000);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { email } = await signUpAndConfirm(page, 'design-charts');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Our year in numbers');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const title = editor.getByTestId('design-props-title');
+
+  // Charts: seven kinds for a few numbers and three for one, each on a tile.
+  await editor.getByTestId('design-rail-charts').click();
+  await expect(editor.getByTestId('design-charts').getByRole('button')).toHaveCount(7);
+  await expect(editor.getByTestId('design-charts-one').getByRole('button')).toHaveCount(3);
+
+  // A column chart lands picked, with a few plain numbers to type over.
+  await editor.getByTestId('design-add-chart-column').click();
+  await expect(title).toHaveText('Chart');
+  const kind = editor.getByTestId('design-chart-kind');
+  await expect(kind).toHaveValue('column');
+  const names = editor.getByTestId('design-chart-rows').locator('input[data-chart-name]');
+  await expect(names).toHaveCount(4);
+  const name = (row: number) => editor.getByTestId(`design-chart-name-${row}`);
+  const number = (row: number) => editor.getByTestId(`design-chart-number-${row}`);
+
+  // A name and a number typed, the number as a person writes one.
+  await name(1).fill('Repairs');
+  await number(1).fill('1,250');
+  await expect(number(1)).toHaveValue('1250');
+
+  // What isn't a number is marked, and goes back to the last one that was.
+  await number(2).fill('lots');
+  await expect(number(2)).toHaveAttribute('aria-invalid', 'true');
+  await name(2).click();
+  await expect(number(2)).toHaveValue('38');
+
+  // A new row starts with the cursor in it; a row is taken out by its own button.
+  await editor.getByTestId('design-chart-add-row').click();
+  await expect(names).toHaveCount(5);
+  await expect(name(5)).toBeFocused();
+  await page.keyboard.type('Decks');
+  await number(5).fill('640');
+  await editor.getByTestId('design-chart-remove-3').click();
+  await expect(names).toHaveCount(4);
+  await expect(name(3)).toHaveValue('Winter');
+  await expect(name(4)).toHaveValue('Decks');
+
+  // Rows copied from a spreadsheet fill the chart, and Undo takes them back in one step.
+  await page.evaluate(() =>
+    navigator.clipboard.writeText('Mon\t3\nTue\t7\nWed\t5\nThu\t9\nFri\t12\n'),
+  );
+  await name(1).focus();
+  await page.keyboard.press('ControlOrMeta+V');
+  await expect(names).toHaveCount(5);
+  await expect(name(5)).toHaveValue('Fri');
+  await expect(number(5)).toHaveValue('12');
+  await expect(editor.getByTestId('design-chart-pasted')).toHaveText('5 rows filled in.');
+  await editor.getByTestId('design-undo').click();
+  await expect(names).toHaveCount(4);
+  await expect(name(1)).toHaveValue('Repairs');
+
+  // What shows: a dollar sign before each number, and a color for each column.
+  await editor.getByTestId('design-chart-before').fill('$');
+  await editor.getByTestId('design-chart-many').check();
+  await expect(editor.getByTestId('design-chart-many')).toBeChecked();
+
+  // A pie keeps the rows. It shows shares, so it has nothing to write before or after a number.
+  await kind.selectOption('pie');
+  await expect(names).toHaveCount(4);
+  await expect(editor.getByTestId('design-chart-before')).toHaveCount(0);
+  await expect(editor.getByTestId('design-chart-many')).toBeChecked();
+
+  // A progress ring shows one number: the first row's, out of what's typed.
+  await kind.selectOption('ring');
+  await expect(names).toHaveCount(1);
+  await expect(name(1)).toHaveValue('Repairs');
+  await expect(number(1)).toHaveValue('1250');
+  await expect(editor.getByTestId('design-chart-add-row')).toHaveCount(0);
+  await expect(editor.getByTestId('design-chart-many')).toHaveCount(0);
+  const of = editor.getByTestId('design-chart-of');
+  await of.fill('5000');
+  await expect(of).toHaveValue('5000');
+  await expect(editor.getByTestId('design-chart-before')).toHaveValue('$');
+  await saved(page);
+
+  // It's kept: the ring in Layers by name, with its number and what it's out of.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(1);
+  await expect(layers.first()).toContainText('Progress ring');
+  await layers.first().click();
+  await expect(title).toHaveText('Chart');
+  await expect(kind).toHaveValue('ring');
+  await expect(number(1)).toHaveValue('1250');
+  await expect(of).toHaveValue('5000');
+});

@@ -5,6 +5,7 @@ import type { CopyDb, PhoneAddonSearch } from '@/search/copy-sql';
 
 import { ContractorMore } from './contractor/more';
 import { ContractorVisitPanel } from './contractor/visit-panel';
+import { DesignMore } from './design/more';
 import { OutreachMore } from './outreach/more';
 import { OutreachSocialCard } from './outreach/social-card';
 import { OutreachWidgetFacts } from './outreach/widget';
@@ -90,5 +91,10 @@ export const PHONE_ADDONS: readonly PhoneAddon[] = [
     permission: 'contractor.use',
     More: ContractorMore,
     VisitPanel: ContractorVisitPanel,
+  },
+  {
+    addonId: 'design',
+    permission: 'design.use',
+    More: DesignMore,
   },
 ];

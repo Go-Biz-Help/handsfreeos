@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The HandsFreeOS keyboard's company icon, white: KeyboardBoard tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:fillColor="#00000000"
+      android:pathData="M4,21V5a2,2 0 0 1 2,-2h8a2,2 0 0 1 2,2v16"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round"
+      android:strokeWidth="1.9" />
+  <path
+      android:fillColor="#00000000"
+      android:pathData="M16,9h2a2,2 0 0 1 2,2v10"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round"
+      android:strokeWidth="1.9" />
+  <path
+      android:fillColor="#00000000"
+      android:pathData="M3,21h18"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round"
+      android:strokeWidth="1.9" />
+  <path
+      android:fillColor="#00000000"
+      android:pathData="M8,7h0.01M12,7h0.01M8,11h0.01M12,11h0.01M8,15h0.01M12,15h0.01"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round"
+      android:strokeWidth="1.9" />
+</vector>

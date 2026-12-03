@@ -65,6 +65,23 @@ describe('photo-style pictures on OpenAI’s 2.6 image models', () => {
     });
   });
 
+  it('draws tall unless square or wide is asked for', async () => {
+    const sizes: [Parameters<NonNullable<ReturnType<typeof createPictures>>['make']>[1], string][] =
+      [
+        [undefined, '1024x1536'],
+        [{ square: true }, '1024x1024'],
+        [{ wide: true }, '1536x1024'],
+        // Square wins when both are said.
+        [{ square: true, wide: true }, '1024x1024'],
+      ];
+    for (const [how, size] of sizes) {
+      const { asked, fetchFn } = openAi(picture());
+      const maker = createPictures('sk-test', { model: 'gpt-image-2.6-sunburst', fetch: fetchFn })!;
+      await maker.make('A fence being painted', how);
+      expect(asked[0]!['size']).toBe(size);
+    }
+  });
+
   it('tries Flare once when Sunburst is busy or down', async () => {
     for (const first of [failed(429), failed(503), new Error('socket hang up')]) {
       const { asked, fetchFn } = openAi(first, picture());

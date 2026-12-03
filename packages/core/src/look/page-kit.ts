@@ -5,7 +5,7 @@
  * Browser-safe: the worker fills the footer (`customerFooterOf`, server side), the web draws both.
  */
 import { CORNER_RADII } from '../forms/design';
-import { fontStackOf, formFontHref } from './fonts';
+import { fontsHref, fontStackOf, headingStackOf } from './fonts';
 import type { LookCorners, LookSocialLink } from './look';
 
 /** What the bottom of a customer's page says about the business. */
@@ -30,11 +30,19 @@ export const websiteShown = (url: string): string =>
 
 /**
  * The brand kit's font and corners as a customer's page draws them: the radius tokens and the font, as CSS custom
- * properties for the page's frame, and where the browser gets the font. Nothing for a kit that has neither, so the
- * page looks as it always has.
+ * properties for the page's frame, and where the browser gets the font. Its headings take the kit's heading font
+ * when it has one (part 8 of the Design Studio plan). Nothing for a kit that has none of these, so the page looks as
+ * it always has.
  */
 export function pageKitOf(
-  kit: { readonly font?: string | null; readonly corners?: LookCorners | null } | null | undefined,
+  kit:
+    | {
+        readonly font?: string | null;
+        readonly corners?: LookCorners | null;
+        readonly headingFont?: string | null;
+      }
+    | null
+    | undefined,
 ): { vars: Record<string, string>; fontHref: string | null } {
   const vars: Record<string, string> = {};
   if (kit?.corners && kit.corners !== 'slight') {
@@ -45,5 +53,7 @@ export function pageKitOf(
   }
   const stack = fontStackOf(kit?.font);
   if (stack) vars['--kit-font'] = stack;
-  return { vars, fontHref: formFontHref(kit?.font) };
+  const heading = headingStackOf(kit?.headingFont, kit?.font);
+  if (heading) vars['--kit-heading-font'] = heading;
+  return { vars, fontHref: fontsHref([kit?.font, heading ? kit?.headingFont : null]) };
 }

@@ -88,8 +88,10 @@ Each is registered by one line in an explicit list (`ADDON_CATALOG`, `ADDON_SERV
 - **Panels** go on a customer, a company, a record, a conversation, a **lead** (`lead.panels`, step 6), Home,
   above the web's bar for a call in progress (`call.panels`, AI Sales Coach), above a conversation's message box
   (`composer.suggestions`, handed `onUse` to put words in the box; it never sends), on Settings → Main offer
-  (`main_offer.panels`, for an add-on that uses the main offer), or on an estimate's page in Money
-  (`estimate.panels`, handed the add-on whose builder wrote it: Contractor Operations' builder and margin).
+  (`main_offer.panels`, for an add-on that uses the main offer), on an estimate's page in Money
+  (`estimate.panels`, handed the add-on whose builder wrote it: Contractor Operations' builder and margin), or in a
+  campaign's email while it's written (`campaign.email`, handed `onUse` to fill the email's blocks; the person still
+  saves them: Design Studio's Use a design).
 - **Handing one out to try** (Real Estate step 2): HandsFreeOS staff with `platform.addons.manage` give one business
   an add-on in `development`, `beta` or `built` (or a paid `available` one) from **/admin/businesses/<id>**
   (`addon_grant.give`, kept in `platform.addon_grants`), free until taken back or through a last free day, with a
@@ -333,7 +335,9 @@ Each is registered by one line in an explicit list (`ADDON_CATALOG`, `ADDON_SERV
   which checks the add-on, the permission and the input. An action a person presses on the add-on's screens declares
   `ai` (`tool`, `description`, `autonomy`, `keywords`) and is a tool like an operation; it has no risk to go by, so it
   says `confirm` when it reaches people, changes something kept or can't be taken back. What only the add-on's browser
-  extension asks for declares none (apps/worker/test/assistant-addon-actions.test.ts holds the list).
+  extension asks for declares none, and neither does one that answers with a picture for a screen to show (Design
+  Studio's page drawn for a phone): the Assistant can't see a picture or pass one on
+  (apps/worker/test/assistant-addon-actions.test.ts holds both lists, each with what the Assistant does instead).
 - **A file the worker brings back** (a document signed at DocuSign, say) is uploaded to its place on the record
   (`storedFilePath`) and kept with core's `file.store`, as storage measured it, on the timeline. The add-on then
   files it its own way (Real Estate makes it a locked document).

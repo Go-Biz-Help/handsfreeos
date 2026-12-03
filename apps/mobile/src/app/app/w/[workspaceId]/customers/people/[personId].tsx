@@ -13,6 +13,7 @@ import { useQuery } from '@powersync/react-native';
 import * as React from 'react';
 import { Linking, View } from 'react-native';
 
+import { openMaps } from '@/lib/maps';
 import { savePerson, type PersonEdit } from '@/customers/actions';
 import { assignedWords, contactDetails, otherPhoneLines } from '@/customers/contact-lines';
 import { PERSON_CONVERSATIONS_SQL } from '@/customers/queries';
@@ -246,8 +247,13 @@ export default function PersonScreen() {
     // Their other numbers (0103), each a tap from a call like the main one.
     ...otherPhoneLines(person),
     person.email ? { key: 'email-line', text: person.email } : null,
-    data.address ? { key: 'address', text: data.address } : null,
-  ].filter((c): c is { key: string; text: string; onPress?: () => void } => c !== null);
+    // The address opens in the phone's maps app (1 Dec 2026), as an appointment's does.
+    data.address
+      ? { key: 'address', text: data.address, onPress: () => void openMaps(data.address!) }
+      : null,
+  ].filter(
+    (c): c is { key: string; text: string; onPress?: () => void; copy?: string } => c !== null,
+  );
 
   const opened: PersonEdit = {
     firstName: person.firstName,

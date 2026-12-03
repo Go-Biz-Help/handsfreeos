@@ -16,7 +16,8 @@
  * - **Instagram (part 10):** **Create** in its side menu (then **Post**, when Instagram asks which kind), the pictures
  *   or the person's video into Create new post's file field, **OK** when Instagram says a video goes up as a reel,
  *   **Original** under cropping's **Select crop** (Instagram starts on a square, which cut a 4:5 picture's bottom
- *   off), **Next** past cropping and editing, then the words in its caption box (only while it's empty) and **Share**.
+ *   off), **Next** past cropping and editing, then the words in its caption box (only while it's empty), the box left
+ *   so Instagram keeps them (it takes a caption only once its box loses the focus), and **Share**.
  * - **Threads and X (decision 41):** their own box, with each post of a chain in a box of its own (./post-short.ts).
  *
  * Pictures and the person's video come in as files from HandsFreeOS (the background fetches them). They're added the
@@ -590,9 +591,33 @@ async function igKeepShape(doc: Document, box: Element, steps: string[]): Promis
 }
 
 /**
+ * Leaves Instagram's caption box, as a person does on the way to Share, so Instagram keeps the words. Its caption box
+ * (Lexical) hands its words to the post only when it loses the focus: a person's press on Share moves the focus there
+ * first, but a script's click doesn't. So every post went up with no caption and no hashtags, though the box showed
+ * them all and its count said so (the owner, 2 Dec 2026; #622 blamed the hashtags, which wasn't it). Tried in
+ * Instagram's own Create new post that day: the words it would share stayed empty until the box was left, and were
+ * all there after, whether the box was left or only told it was.
+ *
+ * The box is left (`blur`). A window behind the person's may not say so, so then the box is told it was left, as its
+ * page would tell it. Whether it was left or told goes in the steps.
+ */
+function igLeaveCaption(win: PageWindow, writing: HTMLElement, steps: string[]): void {
+  let left = false;
+  const heard = () => {
+    left = true;
+  };
+  writing.addEventListener('blur', heard);
+  writing.blur();
+  writing.removeEventListener('blur', heard);
+  if (!left) writing.dispatchEvent(new win.FocusEvent('blur'));
+  steps.push(left ? 'caption:left' : 'caption:told');
+}
+
+/**
  * Puts the post up on Instagram: Create (then Post), the files into Create new post, OK for a reel, the picture's own
  * shape under cropping's Select crop, Next past cropping and editing, the words in the caption box, then Share. The
- * words go in last, as Instagram asks for them.
+ * words go in last, as Instagram asks for them, and the box is left before Share so Instagram keeps them
+ * (`igLeaveCaption`).
  */
 async function instagramPost(
   doc: Document,
@@ -730,6 +755,8 @@ async function instagramPost(
   if (!clean(writing.textContent) && !(writing as HTMLTextAreaElement).value)
     return end('not_sent');
   steps.push('typed');
+  igLeaveCaption(win, writing, steps);
+  await pause(300);
   const share = controlIn(caption.box, POST) ?? caption.share;
   share.click();
   steps.push('post');

@@ -1,4 +1,4 @@
-import { KEYBOARD_SETUP_WORDS, relativeTimeAgo } from '@hfos/core';
+import { KEYBOARD_SETUP_WORDS, relativeTimeAgo, type KeyboardPrefs } from '@hfos/core';
 import * as React from 'react';
 import { AppState, Linking, Platform, View } from 'react-native';
 
@@ -8,8 +8,11 @@ import { Screen } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
+import { Segmented } from '@/components/ui/segmented';
+import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
+import { ApiError } from '@/lib/api';
 import {
   keyboardState,
   openKeyboardSettings,
@@ -17,9 +20,17 @@ import {
   type KeyboardState,
 } from '@/keyboard/device';
 import {
+  canConnectKeyboard,
+  connectKeyboard,
+  disconnectKeyboard,
+  keyboardOnlineState,
+} from '@/keyboard/online';
+import {
   readKeyboardSeenStamp,
   readStoredKeyboard,
+  readStoredKeyboardPrefs,
   refreshKeyboard,
+  storeKeyboardPrefs,
   useKeyboardStatus,
 } from '@/keyboard/store';
 
@@ -27,8 +38,9 @@ const W = KEYBOARD_SETUP_WORDS;
 
 /**
  * Settings → Phone keyboard (docs/phone-keyboard.md): whether the HandsFreeOS keyboard is on, the steps to turn it on
- * (iOS's Settings, Android's keyboard list), what's on it, and why the phone's warning about keyboards is safe here.
- * Everything on it is about this phone, so nothing here is a command, and the Assistant can only explain it.
+ * (iOS's Settings, Android's keyboard list), the person's own choices for it (where it opens, key sounds, key buzz),
+ * whether it may go online to search everything, what's on it, and why the phone's warning about keyboards is safe
+ * here. Everything on it is about this phone, so nothing here is a command, and the Assistant can only explain it.
  */
 export default function KeyboardSettings() {
   const { business, me } = useBusiness();
@@ -47,9 +59,32 @@ export default function KeyboardSettings() {
     return () => sub.remove();
   }, []);
 
-  // Read again whenever the copy is saved.
+  // Read again whenever the copy, or one of the choices below, is saved.
   const stored = React.useMemo(() => readStoredKeyboard(), [status.version]);
+  const prefs = React.useMemo(() => readStoredKeyboardPrefs(), [status.version]);
+  const choose = (change: Partial<KeyboardPrefs>) => {
+    if (!storeKeyboardPrefs(change)) toast.show(W.notSaved);
+  };
   const onIt = stored?.businesses.find((b) => b.id === business.id) ?? null;
+
+  // Search everything: the keyboard's own sign-in, given when the switch goes on and taken away when it goes off.
+  const online = React.useMemo(() => keyboardOnlineState(), [status.version]);
+  const [connecting, setConnecting] = React.useState(false);
+  const connect = async () => {
+    setConnecting(true);
+    try {
+      await connectKeyboard();
+    } catch (e) {
+      // The worker's own words when it refused (too many tries, say); else no signal, or this phone couldn't keep it.
+      toast.show(e instanceof ApiError && e.status !== 401 ? e.message : W.onlineFailed);
+    } finally {
+      setConnecting(false);
+    }
+  };
+  const setOnline = (on: boolean) => {
+    if (on) void connect();
+    else disconnectKeyboard();
+  };
 
   const working = ios ? !!seen?.fullAccess : !!state?.enabled;
   const statusLine = ios
@@ -132,6 +167,96 @@ export default function KeyboardSettings() {
       )}
 
       <Text variant="group" className="mt-2 px-1">
+        {W.yoursTitle}
+      </Text>
+      <Card testID="keyboard-yours">
+        <View className="gap-2 border-b border-border px-4 py-3.5">
+          <Text className="text-[15px] font-semibold">{W.opensOn}</Text>
+          <Segmented
+            label={W.opensOn}
+            value={prefs.opensOn}
+            onChange={(opensOn) => choose({ opensOn })}
+            options={[
+              { value: 'content', label: W.opensOnContent, testID: 'keyboard-opens-content' },
+              { value: 'letters', label: W.opensOnLetters, testID: 'keyboard-opens-letters' },
+            ]}
+            testID="keyboard-opens-on"
+          />
+          <Text className="text-[13px] leading-[18px] text-text-2">
+            {W.opensOnHint[prefs.opensOn]}
+          </Text>
+        </View>
+        <Choice
+          title={W.sounds}
+          hint={W.soundsHint}
+          checked={prefs.sounds}
+          onChange={(sounds) => choose({ sounds })}
+          testID="keyboard-sounds"
+        />
+        <Choice
+          title={W.buzz}
+          hint={W.buzzHint}
+          checked={prefs.buzz}
+          onChange={(buzz) => choose({ buzz })}
+          testID="keyboard-buzz"
+          last={!ios}
+        />
+        {ios ? (
+          <Text className="px-4 py-3 text-[13px] leading-[18px] text-text-2">
+            {W.feedbackNeedsAccess}
+          </Text>
+        ) : null}
+      </Card>
+
+      <Text variant="group" className="mt-2 px-1">
+        {W.onlineTitle}
+      </Text>
+      <Card testID="keyboard-online">
+        {canConnectKeyboard() ? (
+          <>
+            <Choice
+              title={W.online}
+              hint={W.onlineHint}
+              checked={online !== 'off' || connecting}
+              onChange={setOnline}
+              testID="keyboard-search-everything"
+            />
+            <View className="gap-2 px-4 py-3">
+              {online === 'on' ? (
+                <Text className="text-[13px] leading-[18px] text-success-text">{W.onlineOn}</Text>
+              ) : online === 'lost' && !connecting ? (
+                <>
+                  <Text className="text-[13px] leading-[18px] text-warning-text">
+                    {W.onlineLost}
+                  </Text>
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    className="self-start"
+                    onPress={() => void connect()}
+                    testID="keyboard-connect-again"
+                  >
+                    {W.onlineConnect}
+                  </Button>
+                </>
+              ) : null}
+              <Text className="text-[13px] leading-[18px] text-text-2">{W.onlineHow}</Text>
+              <Text className="text-[13px] leading-[18px] text-text-2">{W.onlineAsk}</Text>
+              {ios ? (
+                <Text className="text-[13px] leading-[18px] text-text-2">
+                  {W.onlineNeedsAccess}
+                </Text>
+              ) : null}
+            </View>
+          </>
+        ) : (
+          <Text className="px-4 py-3.5 text-[14px] leading-[20px] text-text-2">
+            {W.onlineNotHere}
+          </Text>
+        )}
+      </Card>
+
+      <Text variant="group" className="mt-2 px-1">
         {W.onItTitle}
       </Text>
       <Card className="gap-1.5 px-4 py-3.5" testID="keyboard-on-it">
@@ -163,6 +288,21 @@ export default function KeyboardSettings() {
       </Card>
 
       <Text variant="group" className="mt-2 px-1">
+        {W.tipsTitle}
+      </Text>
+      <Card className="gap-2 px-4 py-3.5" testID="keyboard-tips">
+        {W.tips.map((tip) => (
+          <View key={tip} className="flex-row gap-2.5">
+            <Text className="text-[14px] leading-[20px] text-text-2">•</Text>
+            <Text className="min-w-0 flex-1 text-[14px] leading-[20px]">{tip}</Text>
+          </View>
+        ))}
+        {ios ? (
+          <Text className="text-[13px] leading-[18px] text-text-2">{W.pasteAsksIos}</Text>
+        ) : null}
+      </Card>
+
+      <Text variant="group" className="mt-2 px-1">
         {W.privacyTitle}
       </Text>
       <View className="flex-row items-start gap-2 px-1">
@@ -172,5 +312,38 @@ export default function KeyboardSettings() {
         </Text>
       </View>
     </Screen>
+  );
+}
+
+/** One of the keyboard's on/off choices: its name, what it does, and the switch. */
+function Choice({
+  title,
+  hint,
+  checked,
+  onChange,
+  testID,
+  last = false,
+}: {
+  title: string;
+  hint: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  testID: string;
+  last?: boolean;
+}) {
+  return (
+    <View
+      className={
+        last
+          ? 'flex-row items-center gap-3 px-4 py-3.5'
+          : 'flex-row items-center gap-3 border-b border-border px-4 py-3.5'
+      }
+    >
+      <View className="min-w-0 flex-1 gap-0.5">
+        <Text className="text-[15px] font-semibold">{title}</Text>
+        <Text className="text-[13px] leading-[18px] text-text-2">{hint}</Text>
+      </View>
+      <Switch label={title} checked={checked} onCheckedChange={onChange} testID={testID} />
+    </View>
   );
 }

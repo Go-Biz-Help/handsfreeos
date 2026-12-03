@@ -159,6 +159,7 @@ export function IdeaView({
             <form onSubmit={save} className="flex flex-col gap-4">
               <Field label={IDEAS_WORDS.titleLabel} htmlFor="edit-title">
                 <Input
+                  focusOnOpen
                   id="edit-title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}

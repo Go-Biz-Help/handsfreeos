@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { dayWords, PlainText, StatusPill } from '@/components/ideas/idea-bits';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
@@ -168,6 +169,7 @@ export function IdeaTeamViewPage({
               <form onSubmit={saveWords} className="flex flex-col gap-4">
                 <Field label={IDEAS_TEAM_WORDS.titleLabel} htmlFor="team-title">
                   <Input
+                    focusOnOpen
                     id="team-title"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
@@ -469,9 +471,11 @@ export function IdeaTeamViewPage({
                           size="sm"
                           variant="secondary"
                           loading={busy === 'merge'}
-                          onClick={() => {
+                          onClick={async () => {
                             if (
-                              window.confirm(IDEAS_TEAM_WORDS.mergeQuestion(idea.number, m.number))
+                              await askFirstText(
+                                IDEAS_TEAM_WORDS.mergeQuestion(idea.number, m.number),
+                              )
                             )
                               void merge(m.id);
                           }}

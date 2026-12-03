@@ -177,6 +177,8 @@ describe('get_settings', () => {
   it('reads the business as it really is, and says where it is changed', async () => {
     const { result } = await readTool('get_settings', 'business', owner);
     expect(result['where']).toBe('Settings → Workspace');
+    // Its screen in this business, for the answer to write as a link that opens it (1 Dec 2026).
+    expect(result['link']).toBe(`/app/w/${workspaceId}/settings/workspace`);
     expect(JSON.stringify(result['business'])).toContain(businessName);
     expect(result['canChange']).toContain('open hours');
   });
@@ -2457,6 +2459,29 @@ describe('the AI teammate', () => {
       owner,
     );
     expect(auto.card.warnings[0]!.text).toContain('without waiting for you');
+  });
+
+  it('reads what its screen says too: its first text with the business’s name, a hand-off, and its voice', async () => {
+    const { result } = await readTool('get_settings', 'ai_teammate', owner);
+    const onScreen = (
+      result['aiTeammate'] as {
+        onScreen: {
+          firstText: { preview: string };
+          handOff: { tellsCustomer: { ifNow: string } };
+          phoneVoice: { ready: boolean; note: string };
+        };
+      }
+    ).onScreen;
+    // The business's name as it is now: a test above renames it.
+    const { workspace } = await q<{ workspace: { name: string } }>('workspace.get');
+    expect(workspace.name).toContain(businessName);
+    expect(onScreen.firstText.preview).toBe(
+      `Hi Mike, this is Ava, the AI assistant at ${workspace.name}. How can I help?`,
+    );
+    expect(onScreen.handOff.tellsCustomer.ifNow).toContain('someone from our team will reply');
+    // No speech in this worker: it can't talk on calls, and the note says who sets that up.
+    expect(onScreen.phoneVoice).toMatchObject({ ready: false });
+    expect(onScreen.phoneVoice.note).toContain('support team');
   });
 
   it('changes one thing about it and leaves its name and the rest alone', async () => {

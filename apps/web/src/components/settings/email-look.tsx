@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { FieldError, Hint } from '@/components/ui/field';
 import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { errorMessage } from '@/lib/api/client';
 import { logoSrc } from '@/lib/look';
 import { lookActions } from '@/lib/look-actions';
@@ -129,6 +130,8 @@ export function EmailLookCard({
         </>
       }
     >
+      {/* Only what the person changed: with no look kept yet, Use this look is ready before anything is touched. */}
+      <LeaveGuard dirty={!same(draft, saved ?? START)} />
       <div
         className="mt-4 grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]"
         data-testid="email-look"

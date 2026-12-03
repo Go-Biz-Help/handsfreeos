@@ -19,8 +19,17 @@ import {
 } from '@hfos/core';
 import { Search, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { Fragment, useId, useMemo, useState, type ComponentType, type ReactNode } from 'react';
+import {
+  Fragment,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import { useWorkspaceShell } from '@/components/shell/workspace-shell';
+import { useFocusOnOpen } from '@/lib/focus-on-open';
 import { cn } from '@/lib/utils';
 
 type Icon = ComponentType<{ className?: string; strokeWidth?: number }>;
@@ -114,6 +123,9 @@ export function SettingsSearch({
   const activeRow = rows[active] ?? null;
   // ↵ with nothing picked opens the best match, a setting or a page found by its name, not the first row in menu order.
   const best = hits[0] ? rowOfHit(hits[0]) : null;
+  // Click Settings, then type: the menu's box has the cursor (the phone's list, under it, leaves the keyboard down).
+  const box = useRef<HTMLInputElement>(null);
+  useFocusOnOpen(box, sticky);
 
   function change(next: string) {
     onChange(next);
@@ -151,6 +163,7 @@ export function SettingsSearch({
             aria-hidden
           />
           <input
+            ref={box}
             type="search"
             value={q}
             placeholder={W.box}

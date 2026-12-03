@@ -1,7 +1,7 @@
 {
   "area": "settings-business",
   "title": "Settings: the business, branded domain, pipelines, tags, fields, relationships, Deleted bin, usage, action center and automations",
-  "checkedOn": "2026-11-30",
+  "checkedOn": "2026-12-02",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/businesses.tsx": "7ec6af7d1307",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/settings/index.tsx": "1bc740e47407",
@@ -27,9 +27,9 @@
     "apps/web/src/components/billing/payment-guard.tsx": "a5d19946a571",
     "apps/web/src/components/billing/payment-wall.tsx": "1c6605cb569f",
     "apps/web/src/components/billing/trial-ending-note.tsx": "7882f94d4023",
-    "apps/web/src/components/bin/delete-dialog.tsx": "38bdda39895b",
+    "apps/web/src/components/bin/delete-dialog.tsx": "0744ae31193f",
     "apps/web/src/components/bin/deleted-bin.tsx": "ac059400cae4",
-    "apps/web/src/components/look/brand-kit.tsx": "67077751ec12",
+    "apps/web/src/components/look/brand-kit.tsx": "2cfc3ccc5928",
     "apps/web/src/components/look/look-editor.tsx": "dea820065614",
     "apps/web/src/components/look/picture-library.tsx": "32d8c91027be",
     "apps/web/src/components/relationships/add-relationship-dialog.tsx": "66332ce8327a",
@@ -42,9 +42,9 @@
     "apps/web/src/components/settings/automations/automations-page.tsx": "b8e03756cd03",
     "apps/web/src/components/settings/automations/panels.tsx": "3910c8404ce2",
     "apps/web/src/components/settings/billing-page.tsx": "480282be3d3a",
-    "apps/web/src/components/settings/branded-domain-card.tsx": "210ef7bede14",
+    "apps/web/src/components/settings/branded-domain-card.tsx": "711414a7cf0e",
     "apps/web/src/components/settings/delete-workspace.tsx": "fe6ed95a9d1f",
-    "apps/web/src/components/settings/fields-settings.tsx": "60503c06ceb7",
+    "apps/web/src/components/settings/fields-settings.tsx": "7da4054cd292",
     "apps/web/src/components/settings/getting-started-switch.tsx": "77bfcc286007",
     "apps/web/src/components/settings/google-section.tsx": "8e40854795d2",
     "apps/web/src/components/settings/industry-picker.tsx": "3f2b1832961c",
@@ -56,9 +56,9 @@
     "apps/web/src/components/settings/passkeys-section.tsx": "8e0e9b4c0f72",
     "apps/web/src/components/settings/password-section.tsx": "d07810a8afd8",
     "apps/web/src/components/settings/pictures-card.tsx": "27e6ab5ea489",
-    "apps/web/src/components/settings/pipelines-editor.tsx": "332254d6099e",
-    "apps/web/src/components/settings/profile-form.tsx": "f5a3211463b6",
-    "apps/web/src/components/settings/relationships-settings.tsx": "b69c03f6ad96",
+    "apps/web/src/components/settings/pipelines-editor.tsx": "cdb1a745525a",
+    "apps/web/src/components/settings/profile-form.tsx": "b05078be91a1",
+    "apps/web/src/components/settings/relationships-settings.tsx": "1a7a814642b6",
     "apps/web/src/components/settings/settings-nav.tsx": "ff39499c4bbd",
     "apps/web/src/components/settings/settings-search.tsx": "31c3fc65ff90",
     "apps/web/src/components/settings/usage-page.tsx": "7919a8e13e3b",
@@ -505,63 +505,119 @@
     {
       "path": "Business → Brand kit → Match my website (site box, Match)",
       "kind": "do",
-      "file": "apps/web/src/components/look/brand-kit.tsx:113",
+      "file": "apps/web/src/components/look/brand-kit.tsx:137",
       "covered": "yes",
       "by": "read_website_brand_kit, then do_look_set color, font, corners, matchedSite"
     },
     {
       "path": "Business → Brand kit → Matched to the site, on the day",
       "kind": "see",
-      "file": "apps/web/src/components/look/brand-kit.tsx:124",
+      "file": "apps/web/src/components/look/brand-kit.tsx:164",
       "covered": "yes",
       "by": "get_settings business look.matched"
     },
     {
       "path": "Business → Brand kit → Font",
       "kind": "do",
-      "file": "apps/web/src/components/look/brand-kit.tsx:140",
+      "file": "apps/web/src/components/look/brand-kit.tsx:178",
       "covered": "yes",
       "by": "do_look_set font (null for HandsFreeOS’s own)"
     },
     {
       "path": "Business → Brand kit → Corners: Square, Slightly round, Round",
       "kind": "do",
-      "file": "apps/web/src/components/look/brand-kit.tsx:163",
+      "file": "apps/web/src/components/look/brand-kit.tsx:226",
       "covered": "yes",
       "by": "do_look_set corners (null for slightly round)"
     },
     {
+      "path": "Business → Brand kit → Heading font: Same as your font, or another for headings on forms, booking pages, invoices and designs",
+      "kind": "do",
+      "file": "apps/web/src/components/look/brand-kit.tsx:212",
+      "covered": "yes",
+      "by": "do_look_set headingFont (null for the same as the font)"
+    },
+    {
+      "path": "Business → Brand kit → More colours: each one beside the main colour",
+      "kind": "see",
+      "file": "apps/web/src/components/look/brand-kit.tsx:327",
+      "covered": "yes",
+      "by": "get_settings business look.moreColors"
+    },
+    {
+      "path": "Business → Brand kit → More colours → Add a colour (up to 6)",
+      "kind": "do",
+      "file": "apps/web/src/components/look/brand-kit.tsx:380",
+      "covered": "yes",
+      "by": "do_look_set moreColors (the whole list)"
+    },
+    {
+      "path": "Business → Brand kit → More colours → Remove on a colour",
+      "kind": "do",
+      "file": "apps/web/src/components/look/brand-kit.tsx:357",
+      "covered": "yes",
+      "by": "do_look_set moreColors (the list without it)"
+    },
+    {
+      "path": "Business → Brand kit → More logos: each one, a white one marked For dark backgrounds, Getting it ready…, why one couldn’t be used",
+      "kind": "see",
+      "file": "apps/web/src/components/look/brand-kit.tsx:466",
+      "covered": "partly",
+      "by": "get_settings business look.moreLogos (light marks a white one), moreLogoProblem; progress words not given"
+    },
+    {
+      "path": "Business → Brand kit → More logos → Add another logo (up to 4, after the main logo)",
+      "kind": "do",
+      "file": "apps/web/src/components/look/brand-kit.tsx:555",
+      "covered": "person",
+      "by": "file from device (look.begin_upload NEVER); settings_help business hands over More logos under Brand kit"
+    },
+    {
+      "path": "Business → Brand kit → More logos → Make it the main logo",
+      "kind": "do",
+      "file": "apps/web/src/components/look/brand-kit.tsx:501",
+      "covered": "yes",
+      "by": "do_look_set mainLogo (a path from look.moreLogos; never a light one)"
+    },
+    {
+      "path": "Business → Brand kit → More logos → Remove",
+      "kind": "do",
+      "file": "apps/web/src/components/look/brand-kit.tsx:511",
+      "covered": "yes",
+      "by": "do_look_set removeMoreLogo"
+    },
+    {
       "path": "Business → Brand kit → Social links: each one, named for its site (Facebook, Instagram…), with its address",
       "kind": "see",
-      "file": "apps/web/src/components/look/brand-kit.tsx:325",
+      "file": "apps/web/src/components/look/brand-kit.tsx:689",
       "covered": "yes",
       "by": "get_settings business look.socials"
     },
     {
       "path": "Business → Brand kit → Social links → Add a link",
       "kind": "do",
-      "file": "apps/web/src/components/look/brand-kit.tsx:378",
+      "file": "apps/web/src/components/look/brand-kit.tsx:742",
       "covered": "yes",
       "by": "do_look_set socials (the whole list)"
     },
     {
       "path": "Business → Brand kit → Social links → Remove",
       "kind": "do",
-      "file": "apps/web/src/components/look/brand-kit.tsx:349",
+      "file": "apps/web/src/components/look/brand-kit.tsx:713",
       "covered": "yes",
       "by": "do_look_set socials (the list without it)"
     },
     {
       "path": "Business → Brand kit → License number, shown at the bottom of customers’ invoices, estimates, documents to sign and appointment pages",
       "kind": "see",
-      "file": "apps/web/src/components/look/brand-kit.tsx:231",
+      "file": "apps/web/src/components/look/brand-kit.tsx:594",
       "covered": "yes",
       "by": "get_settings business settings.look.license"
     },
     {
       "path": "Business → Brand kit → License number → Save (empty takes it off)",
       "kind": "do",
-      "file": "apps/web/src/components/look/brand-kit.tsx:260",
+      "file": "apps/web/src/components/look/brand-kit.tsx:629",
       "covered": "yes",
       "by": "do_look_set license (null to take it off)"
     },
@@ -2398,6 +2454,13 @@
       "file": "apps/web/src/components/settings/billing-page.tsx:550",
       "covered": "yes",
       "by": "get_settings usage addOnBilling: each paid add-on with its price line, recent payments (addon_billing.list)"
+    },
+    {
+      "path": "Any editor or settings page with unsaved changes → Leave without saving? before going",
+      "kind": "see",
+      "file": "apps/web/src/components/ui/leave-guard.tsx:14",
+      "covered": "never",
+      "by": "A warning before leaving a page with changes on it; the Assistant saves through its own Confirm cards"
     }
   ],
   "gaps": [

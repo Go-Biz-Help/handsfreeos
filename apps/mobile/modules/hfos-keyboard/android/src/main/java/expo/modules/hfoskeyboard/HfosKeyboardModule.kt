@@ -10,7 +10,8 @@ import expo.modules.kotlin.modules.ModuleDefinition
 
 /**
  * What the app's Settings → Phone keyboard screen asks Android: whether the HandsFreeOS keyboard is switched on and in
- * use, the phone's keyboard settings to switch it on, and the phone's keyboard picker.
+ * use, the phone's keyboard settings to switch it on, and the phone's keyboard picker. It also keeps the keyboard's
+ * own sign-in for it, sealed (SecretStore), once the person turns Search everything on.
  */
 class HfosKeyboardModule : Module() {
   override fun definition() = ModuleDefinition {
@@ -40,6 +41,18 @@ class HfosKeyboardModule : Module() {
         ?: return@Function false
       imm.showInputMethodPicker()
       true
+    }
+
+    /** Saves the keyboard's own sign-in sealed (SecretStore), or removes it with null. False when it couldn't. */
+    Function("writeSecret") { key: String, value: String? ->
+      val context = appContext.reactContext ?: return@Function false
+      SecretStore.write(context, key, value)
+    }
+
+    /** The sign-in saved under the key, or null. */
+    Function("readSecret") { key: String ->
+      val context = appContext.reactContext ?: return@Function null
+      SecretStore.read(context, key)
     }
   }
 

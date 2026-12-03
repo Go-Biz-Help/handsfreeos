@@ -29,14 +29,22 @@ export function lookActions(workspaceId: string) {
   return {
     /**
      * Uploads a picture of the logo where `look.begin_upload` says, then hands it to the worker, which makes it
-     * ready (`look.upload_ready`). The look comes back waiting for it.
+     * ready (`look.upload_ready`). The look comes back waiting for it. `as: 'more'` is one more logo beside the main
+     * one.
      */
-    upload: async (file: File): Promise<BusinessLook> => {
+    upload: async (file: File, as: 'logo' | 'more' = 'logo'): Promise<BusinessLook> => {
       const ending = file.name.split('.').pop()?.toLowerCase() ?? '';
       const mimeType = file.type || BY_ENDING[ending] || 'application/octet-stream';
       const begun = unwrap(
         await api().POST('/v1/commands/look.begin_upload', {
-          body: { workspaceId, name: file.name, mimeType, sizeBytes: file.size },
+          body: {
+            workspaceId,
+            name: file.name,
+            mimeType,
+            sizeBytes: file.size,
+            // Left out for the main logo, as it always was.
+            ...(as === 'more' ? { as } : {}),
+          },
         }),
       );
       const { error } = await supabaseBrowser()
@@ -70,6 +78,14 @@ export function lookActions(workspaceId: string) {
       socials?: string[];
       /** The license number at the bottom of customers' pages; null takes it off. */
       license?: string | null;
+      /** Every colour beside the main one; none takes them all off. */
+      moreColors?: string[];
+      /** The font of headings; null goes back to the kit's font. */
+      headingFont?: string | null;
+      /** Takes one of the more logos off, by where it's kept. */
+      removeMoreLogo?: string;
+      /** Makes one of the more logos the main one. */
+      mainLogo?: string;
     }): Promise<BusinessLook> =>
       unwrap(await api().POST('/v1/commands/look.set', { body: { workspaceId, ...kit } }))
         .look as BusinessLook,

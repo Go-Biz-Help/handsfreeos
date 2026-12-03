@@ -175,13 +175,22 @@ const hasSomething = (html: string) => /<img\b/i.test(html) || !!signatureTextOf
 /** A signature's HTML as plain text, for the plain text part of an email when only the HTML one was given. */
 export function signatureTextOfHtml(html: string): string {
   if (!html.trim()) return '';
+  // A signature maker lays the phone, email and website out in table cells, with little icons between them: each cell
+  // and picture keeps a space, so they don't run together ("719-623-2211blake@…", a customer's, 1 Dec 2026).
+  const gap = { format: 'inlineSurround', options: { prefix: ' ', suffix: ' ' } };
   return convert(html, {
     wordwrap: false,
     selectors: [
-      { selector: 'img', format: 'skip' },
+      { selector: 'img', ...gap },
       { selector: 'a', options: { ignoreHref: true } },
+      { selector: 'td', ...gap },
+      { selector: 'th', ...gap },
+      { selector: 'tr', format: 'block', options: { leadingLineBreaks: 1, trailingLineBreaks: 1 } },
     ],
   })
+    .split('\n')
+    .map((line) => line.replace(/[ \t]{2,}/g, ' ').trim())
+    .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }

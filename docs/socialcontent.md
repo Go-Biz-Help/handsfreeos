@@ -341,7 +341,9 @@ Part 8 (decisions 13 to 20). The business's own posts, written by the AI from th
     16 Nov). After the
     first 39 posts (13 Nov), 9 designs had failed only for a mark or items their layout never draws, or for the body
     that list and before and after pages left out; they now draw it.
-  - **Your own**: **Add your photo** uploads to the post's files. A video post needs the person's own video: they
+  - **Your own**: **Add your photo** uploads to the post's files, and **From Your pictures** picks one from the
+    business's library (Settings → Workspace → Your pictures) and keeps a copy of it on the post the same way, so a
+    finished design saved there can be a post's picture. A video post needs the person's own video: they
     record it from the script and add it with **Add your video** (up to 25 MB, core's most for a file), which takes
     the place of one it had (part 10). Core's files take MP4, QuickTime and WebM videos for this (`ATTACHMENT_TYPES`,
     and the attachments bucket from `20261027025150_attachments_take_videos.sql`).
@@ -493,6 +495,21 @@ and the worker share):
   (`placed_by = 'person'`: changing its time on its sheet or screen, or writing one at a time that isn't a plan's
   place), one going up within half an hour, and I pick's networks are never moved; a post changed meanwhile isn't
   either, as the move names the time it had.
+- **Update the calendar** (the owner, 2 Dec): when a network's posts a week, its plan or I pick's times change, the
+  posts already waiting no longer fit. Saving the change asks "Update your calendar now?" on the web and the phone,
+  saying how many posts would move, to later days or closer together, and the last day one would go
+  (`socialcontent.calendar.reshuffle_preview`); Update the calendar runs `socialcontent.calendar.reshuffle`. It lays the
+  waiting posts AI picks placed (drafts and OK'd ones, keeping the OK) out again on the plan in the order they were in,
+  from today on (`reshuffleFor` in `schedule.ts`, with the same `timesFor` hours, so the worker's moves agree after).
+  It lays them out as if the plan had always been this one (the owner: "if it would have posted 1 post on mon, wed,
+  fri. it should just now post one on wed and fri ignoring monday and tues"): what went up, is going up or didn't go
+  stays where it is, earlier days' count for nothing, today's fill only today's places, and today's place goes at the
+  best hour still more than half an hour off (where `movesFor` leaves it). Fewer a week spreads them into the weeks
+  ahead; more packs them closer, and the open days after them fill as usual. Posts a person set the time of and ones
+  going up within half an hour stay where they are and count toward their week; skipped ones don't. A day never gets
+  more than 3 with what went up that day. Nothing is deleted, and 0 a week moves nothing. The
+  Calendar shows a notice with the same button while a network has more waiting than its plan has room for
+  (`overPlan` on `socialcontent.calendar.get`), and Not now hides it until the page opens again. Hours alone never ask.
 
 ## Setting up on its own
 
@@ -543,7 +560,8 @@ Instagram from 0.133.0, Threads and X from 0.138.0. The post's sheet offers **Co
   (Facebook last of those due at the same time, since it goes to two places and waits on Business Suite, so the rest
   never wait behind it: the owner's 12 PM posts of 16 Nov 2026),
   with its words as they go up (`postText`: the words, a blank line, then the hashtags, within what the network
-  takes: on Instagram no more than 5 hashtags, words included, since a caption with more goes up without its words;
+  takes: on Instagram no more than 5 hashtags, words included, all Instagram takes (#622 thought a caption with more
+  went up without its words; the real reason captions went missing was the box never being left, below);
   words written a line to a paragraph, with no blank line anywhere, get one between each, as decision 158 in
   `docs/outreach.md` asks, except on Threads and X, and the writer saves them that way too: `withParagraphs`),
   its pictures (or the person's video, on a video post), the places it still goes, and the Page's link. It's
@@ -587,8 +605,16 @@ Instagram from 0.133.0, Threads and X from 0.138.0. The post's sheet offers **Co
   which hid Create on 21 Nov 2026) is closed with it, never with Turn On (extension 0.150.2); then **Create** on its
   home page (then **Post** when it asks which kind), the pictures or the person's video into Create new post, **OK**
   when it says a video goes up as a reel, **Original** under cropping's **Select crop** (else 4:5: Instagram starts on a square, which cut the bottom off a 4:5 picture's words; extension
-  0.140.1), **Next** past cropping and editing, then the words in the caption box and **Share**. Its link comes from the person's own newest posts, as
+  0.140.1), **Next** past cropping and editing, then the words in the caption box, the box left, and **Share**. Its link comes from the person's own newest posts, as
   Instagram's page asks for them, by its first words.
+  - **The caption box is left before Share** (extension 0.160.5, `igLeaveCaption`). Instagram's caption box (Lexical)
+    hands its words to the post only when it loses the focus (its `PolarisCreationLexicalUpdateOnBlurPlugin`). A
+    person's press on Share moves the focus first; a script's click doesn't, so every Instagram post from 16 Nov to
+    2 Dec 2026 went up with no caption and no hashtags, though the box and its count showed them. Tried in
+    Instagram's own Create new post on 2 Dec 2026 (closed with Discard): the caption it would share stayed empty
+    until the box was left, then held all the words. In a window behind the person's, where the box may never have
+    had the focus, the box is told it was left (a `blur` event), which Instagram takes the same way. The steps say
+    `caption:left` or `caption:told`.
 - **Threads and X** (part 16, decision 41; `post-short.ts`): X's compose page (x.com/compose/post) or Threads' home
   page ("What's new?", else Create): the words in its first box, the pictures, then each post of the chain in a box of
   its own after **Add post** (X) or **Add to thread** (Threads), then **Post** (**Post all** with a chain). Its link
@@ -789,6 +815,9 @@ The same help Social Outreach's steps get (decision 142 in docs/outreach.md), fo
   it writes waits for an OK (decision 33).
 - **A time a person set is theirs** (decision 27): AI picks moves only the posts it placed, never one a person set
   the time of, and never on I pick's networks. Moving keeps a post's OK, by the owner's pick (7b, 12 Nov).
+- **Updating the calendar never deletes a post and waits for the person** (the owner, 2 Dec): changing posts a week
+  only asks; the posts move when a person presses Update the calendar (risk 1, a Confirm card from the Assistant), and
+  only the AI's waiting posts move, in their order.
 - **At most 3 posts a day on one network**, whoever picks (decision 21): more from one account risks a network's
   limits.
 - **Nothing the business posts goes up without a person's OK** (decision 15). The AI writes drafts; OKing one is risk

@@ -11,6 +11,10 @@
  * - The colour comes from the logo, or the website's own colour when the logo has none, until a person picks one.
  * - The font and corners are unset until a person picks them or matches a website (`matched`): unset is HandsFreeOS's
  *   own look. Forms and booking pages that haven't picked their own follow them (`lookKitOf`).
+ * - The bigger kit (HANDSFREEOS_DESIGN_STUDIO_IMPLEMENTATION_PLAN.md, part 8): more colours beside the main one, a font
+ *   for headings, and more logos beside the main one, each made by the worker the way the main one is. They're kept
+ *   here, in core, so everything that follows the kit can use them: Design Studio offers them, and headings on forms,
+ *   booking pages and the customer's pages are drawn in the heading font.
  */
 import { z } from 'zod';
 import { isLookColor } from './colour';
@@ -69,6 +73,39 @@ export const LookColor = z.object({
   at,
 });
 export type LookColor = z.infer<typeof LookColor>;
+
+/** The most colours a brand kit keeps beside its main one. */
+export const LOOK_MORE_COLORS_MAX = 6;
+/**
+ * More of the business's colours, beside its main one (part 8), in the order they were added. Buttons and links stay
+ * in the main colour: these are offered wherever a colour is picked.
+ */
+export const LookMoreColors = z.object({
+  list: z.array(hex).max(LOOK_MORE_COLORS_MAX),
+  at,
+});
+export type LookMoreColors = z.infer<typeof LookMoreColors>;
+
+/** The most logos a brand kit keeps beside its main one. */
+export const LOOK_MORE_LOGOS_MAX = 4;
+/**
+ * Another of the business's logos (a white one for dark backgrounds, a small mark), made the way the main one is.
+ * `light` marks one too light to show on white: it's kept for dark designs, and never made the main logo, which
+ * stands on the white of pages and emails.
+ */
+export const LookMoreLogo = z.object({
+  path: z.string().regex(LOOK_LOGO_PATH),
+  width: z.int().min(1).max(4000),
+  height: z.int().min(1).max(4000),
+  light: z.boolean().optional(),
+  at,
+});
+export type LookMoreLogo = z.infer<typeof LookMoreLogo>;
+export const LookMoreLogos = z.object({
+  list: z.array(LookMoreLogo).max(LOOK_MORE_LOGOS_MAX),
+  at,
+});
+export type LookMoreLogos = z.infer<typeof LookMoreLogos>;
 
 /** The corners the brand kit offers, the same as a form's. */
 export const LOOK_CORNERS = ['square', 'slight', 'round'] as const;
@@ -203,6 +240,10 @@ export const LookLicense = z.object({
 });
 export type LookLicense = z.infer<typeof LookLicense>;
 
+/** What an uploaded picture is for: the main logo, or one more beside it. */
+export const LOOK_UPLOAD_AS = ['logo', 'more'] as const;
+export type LookUploadAs = (typeof LOOK_UPLOAD_AS)[number];
+
 /** A place reserved for an upload, and whether the picture's there for the worker yet. */
 export const LookUpload = z.object({
   path: z.string().regex(LOOK_UPLOAD_PATH),
@@ -210,6 +251,8 @@ export const LookUpload = z.object({
   by: z.uuid(),
   at,
   sent: z.boolean().default(false),
+  /** Uploads kept before part 8 say nothing: they were the main logo's. */
+  as: z.enum(LOOK_UPLOAD_AS).default('logo'),
 });
 export type LookUpload = z.infer<typeof LookUpload>;
 
@@ -235,6 +278,17 @@ export const BusinessLookSchema = z.object({
   socials: LookSocials.nullable().default(null),
   /** Its license number, at the bottom of its customers' pages; null for none. */
   license: LookLicense.nullable().default(null),
+  /** More colours beside the main one; null for none. */
+  moreColors: LookMoreColors.nullable().default(null),
+  /** The font headings are in; null is the brand kit's font. */
+  headingFont: LookFont.nullable().default(null),
+  /** More logos beside the main one; null for none. */
+  moreLogos: LookMoreLogos.nullable().default(null),
+  /** Why the last upload of one more logo couldn't be used, in words for the person. */
+  moreLogoProblem: z
+    .object({ message: z.string().max(500), at })
+    .nullable()
+    .default(null),
 });
 export type BusinessLook = z.infer<typeof BusinessLookSchema>;
 
@@ -251,6 +305,10 @@ export const NO_LOOK: BusinessLook = {
   email: null,
   socials: null,
   license: null,
+  moreColors: null,
+  headingFont: null,
+  moreLogos: null,
+  moreLogoProblem: null,
 };
 
 const asRecord = (v: unknown): Record<string, unknown> =>
@@ -277,16 +335,50 @@ export function lookOf(settings: unknown): BusinessLook {
     email: part(LookEmail, look['email']),
     socials: part(LookSocials, look['socials']),
     license: part(LookLicense, look['license']),
+    moreColors: part(LookMoreColors, look['moreColors']),
+    headingFont: part(LookFont, look['headingFont']),
+    moreLogos: part(LookMoreLogos, look['moreLogos']),
+    moreLogoProblem: part(BusinessLookSchema.shape.problem, look['moreLogoProblem']),
   };
 }
 
-/** The brand kit as the pages that follow it need it: its font and corners, null where it has none. */
+/**
+ * The brand kit as the pages that follow it need it: its font, its heading font and its corners, null where it has
+ * none. A heading font the same as the font says nothing new, so it's null too.
+ */
 export const lookKitOf = (
-  look: Pick<BusinessLook, 'font' | 'corners'> | null | undefined,
-): { font: string | null; corners: LookCorners | null } => ({
-  font: look?.font?.name ?? null,
-  corners: look?.corners?.value ?? null,
-});
+  look:
+    | (Pick<BusinessLook, 'font' | 'corners'> & Partial<Pick<BusinessLook, 'headingFont'>>)
+    | null
+    | undefined,
+): { font: string | null; corners: LookCorners | null; headingFont: string | null } => {
+  const font = look?.font?.name ?? null;
+  const heading = look?.headingFont?.name ?? null;
+  return {
+    font,
+    corners: look?.corners?.value ?? null,
+    headingFont: heading && heading !== font ? heading : null,
+  };
+};
+
+/** The kit's colours, the main one first, each once: what a colour picker offers as the business's own. */
+export function lookColorsOf(
+  look: Partial<Pick<BusinessLook, 'color' | 'moreColors'>> | null | undefined,
+): string[] {
+  const all = [...(look?.color ? [look.color.hex] : []), ...(look?.moreColors?.list ?? [])];
+  return [...new Set(all)];
+}
+
+/** The kit's logos, the main one first. */
+export function lookLogosOf(
+  look: Partial<Pick<BusinessLook, 'logo' | 'moreLogos'>> | null | undefined,
+): { path: string; width: number; height: number }[] {
+  return [...(look?.logo ? [look.logo] : []), ...(look?.moreLogos?.list ?? [])].map((l) => ({
+    path: l.path,
+    width: l.width,
+    height: l.height,
+  }));
+}
 
 /** A logo wider than this usually spells the name out, so it stands for the name on its own. */
 export const LOOK_WIDE_LOGO = 1.6;
@@ -323,7 +415,8 @@ export type LookProgress = 'idle' | 'making' | 'searching';
 
 export function lookProgressOf(look: BusinessLook, now: Date): LookProgress {
   const recent = (iso: string) => now.getTime() - Date.parse(iso) < LOOK_WAIT_MS;
-  if (look.upload?.sent && recent(look.upload.at)) return 'making';
+  // One more logo being made is said beside the more logos (`moreLogoMaking`), not over the main one.
+  if (look.upload?.sent && look.upload.as !== 'more' && recent(look.upload.at)) return 'making';
   const asked = look.asked;
   if (
     !look.logo &&
@@ -334,6 +427,12 @@ export function lookProgressOf(look: BusinessLook, now: Date): LookProgress {
     return 'searching';
   return 'idle';
 }
+
+/** Whether one more logo is being made ready right now, until the worker says how it went or the screens stop waiting. */
+export const moreLogoMaking = (look: BusinessLook, now: Date): boolean =>
+  !!look.upload?.sent &&
+  look.upload.as === 'more' &&
+  now.getTime() - Date.parse(look.upload.at) < LOOK_WAIT_MS;
 
 /**
  * Whether to look on the website for a logo: there's a website, no logo yet, and it hasn't been looked at (or asked

@@ -373,6 +373,15 @@ export function CalendarScreen() {
           W.post.postNowAsked,
         )
       }
+      onReshuffle={(networks) =>
+        void act(
+          'reshuffle',
+          async () =>
+            (await change('socialcontent.calendar.reshuffle', { workspaceId: ws, networks }))
+              .output,
+          (out) => W.reshuffle.done(out?.moved ?? 0),
+        )
+      }
       onPostWritten={async (postIds) => {
         // One at a time, then the Calendar asked again once.
         const out = new Map<string, string | null>();
@@ -408,6 +417,7 @@ export function CalendarBody({
   onMarkOne,
   onPostNow,
   onPostWritten,
+  onReshuffle,
 }: {
   data: CalendarView | null;
   error: string | null;
@@ -449,9 +459,13 @@ export function CalendarBody({
    * Post now on what Write a post wrote, one or all: for each post, null when it's asked for, or why it can't go.
    */
   onPostWritten: (postIds: readonly string[]) => Promise<ReadonlyMap<string, string | null>>;
+  /** Update the calendar: the waiting posts on these networks laid out again on the plan (the owner, 2 Dec). */
+  onReshuffle?: (networks: PostingNetwork[]) => void;
 }) {
   // Write a post's two questions are up (the owner, 14 Nov).
   const [asking, setAsking] = React.useState(false);
+  // Not now on the notice that more posts wait than the plan has room for: it's back next visit.
+  const [overLater, setOverLater] = React.useState(false);
   // Picking many posts, and which kind of post shows (the owner, 15 Nov).
   const [selecting, setSelecting] = React.useState(false);
   const [filter, setFilter] = React.useState<ShowFilter>('all');
@@ -528,6 +542,7 @@ export function CalendarBody({
   const undated = c.undated.filter(shown);
   const recent = c.recent.filter(shown);
   const drafts = c.posts.filter((p) => p.state === 'draft').length;
+  const overPlan = c.overPlan ?? [];
 
   const dayTick = (d: string, posts: readonly Content[]) => {
     const n = posts.filter((p) => isPicked(p.id)).length;
@@ -651,6 +666,40 @@ export function CalendarBody({
             <Note>{W.calendar.intro}</Note>
             {/* No posts are written until the main offer is live (pick 7b); an older API doesn't say, and means live. */}
             {c.offerLive === false ? <OfferNotLive /> : null}
+            {/* More posts waiting than the plan has room for: Update the calendar spreads them out (the owner,
+                2 Dec). An older API doesn't say. */}
+            {overPlan.length && !overLater && onReshuffle ? (
+              <View
+                className="gap-2 rounded-card bg-warning-soft p-4"
+                testID="socialcontent-calendar-over-plan"
+              >
+                <Text className="text-[14px] font-medium text-warning-text">
+                  {W.reshuffle.over(overPlan.map((o) => networkName(o.network)))}
+                </Text>
+                <Text className="text-[13px] leading-[19px] text-warning-text">
+                  {W.reshuffle.overHint}
+                </Text>
+                <View className="flex-row gap-2">
+                  <Button
+                    size="sm"
+                    loading={busy === 'reshuffle'}
+                    disabled={other('reshuffle')}
+                    onPress={() => onReshuffle(overPlan.map((o) => o.network))}
+                    testID="socialcontent-calendar-reshuffle"
+                  >
+                    {W.reshuffle.yes}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onPress={() => setOverLater(true)}
+                    testID="socialcontent-calendar-reshuffle-later"
+                  >
+                    {W.reshuffle.no}
+                  </Button>
+                </View>
+              </View>
+            ) : null}
             <View className="gap-2">
               {c.autoFill && c.offerLive !== false ? (
                 <Button

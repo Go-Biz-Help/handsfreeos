@@ -37,8 +37,9 @@ test('uploads a photo to a person and sees it on the timeline', async ({ page })
 
   // Owners can remove a file; the tile disappears and the removal is audited.
   await page.getByRole('button', { name: 'File actions' }).click();
-  page.once('dialog', (d) => void d.accept());
   await page.getByRole('menuitem', { name: 'Remove' }).click();
+  // The app's own Are you sure? box (components/ui/ask-first.tsx).
+  await page.getByTestId('ask-first-yes').click();
   await expect(page.getByTestId('file-grid')).toHaveCount(0);
   await page.goto(`/app/w/${workspaceId}/audit`);
   await expect(page.getByText('uploaded roof.png')).toBeVisible();

@@ -7,6 +7,7 @@
  */
 import {
   CHAT_LIFT_LIMIT,
+  LOOK_WORDS,
   typedColor,
   type ChatCorner,
   type ChatDesktopButton,
@@ -236,6 +237,7 @@ export function ColorChoice({
   onChange,
   testId,
   hint,
+  brandColors,
 }: {
   title: string;
   autoLabel: string;
@@ -246,6 +248,11 @@ export function ColorChoice({
   onChange: (next: string | null) => void;
   testId: string;
   hint?: ReactNode;
+  /**
+   * The brand kit's colours, its main one first (core's `lookColorsOf`): offered as swatches once the kit has more
+   * than its main colour, which Automatic already follows.
+   */
+  brandColors?: readonly string[];
 }) {
   const id = useId();
   return (
@@ -287,6 +294,26 @@ export function ColorChoice({
           testId={`${testId}-hex`}
         />
       </div>
+      {brandColors && brandColors.length > 1 ? (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid={`${testId}-brand`}>
+          <span className="mr-0.5 text-[12.5px] text-text-3">{LOOK_WORDS.more.brandColors}</span>
+          {brandColors.map((c) => (
+            <button
+              key={c}
+              type="button"
+              title={LOOK_WORDS.pickColor(c)}
+              aria-label={LOOK_WORDS.pickColor(c)}
+              aria-pressed={value === c}
+              onClick={() => onChange(c)}
+              className={cn(
+                'h-6 w-6 flex-none rounded-full border border-[color-mix(in_oklab,var(--text)_16%,transparent)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+                value === c && 'shadow-[0_0_0_2px_var(--card),0_0_0_4px_var(--text)]',
+              )}
+              style={{ background: c }}
+            />
+          ))}
+        </div>
+      ) : null}
       {hint ? <Hint>{hint}</Hint> : null}
     </div>
   );

@@ -1,4 +1,9 @@
-import { KEYBOARD_DATA_KEY, KEYBOARD_SEEN_KEY, type KeyboardData } from '@hfos/core';
+import {
+  KEYBOARD_DATA_KEY,
+  KEYBOARD_PREFS_KEY,
+  KEYBOARD_SEEN_KEY,
+  type KeyboardData,
+} from '@hfos/core';
 import { useQuery } from '@powersync/react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as React from 'react';
@@ -10,6 +15,7 @@ import { KeepKeyboardFresh } from '@/keyboard/keep-fresh';
 import {
   forgetKeyboard,
   readStoredKeyboard,
+  readStoredKeyboardPrefs,
   refreshKeyboard,
   watchKeyboardOwner,
 } from '@/keyboard/store';
@@ -22,7 +28,8 @@ import HfosShared from '../../../modules/hfos-shared';
  * The HandsFreeOS keyboard's copy (docs/phone-keyboard.md): the business open now saves its templates (first names
  * asked for, its own details filled in) and its booking pages, live forms, review link and website for the keyboard;
  * no signal keeps the templates it had; without the Inbox there are links only; signing out forgets it all; and the
- * Phone keyboard screen says what's on it and updates it.
+ * Phone keyboard screen says what's on it, updates it, and keeps the person's choices (where it opens, key sounds,
+ * key buzz) where the keyboard reads them.
  */
 
 jest.mock('expo-router', () => ({
@@ -147,6 +154,7 @@ const onKeyboard = () => readStoredKeyboard()?.businesses.find((b) => b.id === L
 beforeEach(() => {
   forgetKeyboard();
   HfosShared.write(KEYBOARD_SEEN_KEY, null);
+  HfosShared.write(KEYBOARD_PREFS_KEY, null);
   mockGrants = { role: 'owner', permissions: null };
   templatesAnswer = () => ({ data: { templates: TEMPLATES } });
   mockQueries();
@@ -242,6 +250,45 @@ describe('Settings → Phone keyboard', () => {
     await waitFor(() => expect(toast.show).toHaveBeenCalledWith('The keyboard is up to date.'));
     expect(post.mock.calls.length).toBeGreaterThan(calls);
     view.unmount();
+  });
+
+  it('opens on the templates and links, with a buzz and no sound, until the person chooses', async () => {
+    const view = await render(inBusiness(<KeyboardSettings />));
+    expect(screen.getByTestId('keyboard-opens-content')).toBeSelected();
+    expect(screen.getByTestId('keyboard-sounds')).not.toBeChecked();
+    expect(screen.getByTestId('keyboard-buzz')).toBeChecked();
+    // Nothing is saved until they choose: the keyboard has the same defaults.
+    expect(HfosShared.read(KEYBOARD_PREFS_KEY)).toBeNull();
+    view.unmount();
+  });
+
+  it('saves each choice where the keyboard reads it, and keeps the others', async () => {
+    const view = await render(inBusiness(<KeyboardSettings />));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('keyboard-opens-letters'));
+    });
+    expect(screen.getByTestId('keyboard-opens-letters')).toBeSelected();
+    expect(screen.getByTestId('keyboard-yours')).toHaveTextContent(
+      /HandsFreeOS button at the top right/,
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('keyboard-sounds'));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('keyboard-buzz'));
+    });
+    expect(JSON.parse(HfosShared.read(KEYBOARD_PREFS_KEY)!)).toEqual({
+      opensOn: 'letters',
+      sounds: true,
+      buzz: false,
+    });
+    view.unmount();
+  });
+
+  it('keeps the choices when the person signs out: they’re the phone’s', () => {
+    HfosShared.write(KEYBOARD_PREFS_KEY, JSON.stringify({ opensOn: 'letters' }));
+    forgetKeyboard();
+    expect(readStoredKeyboardPrefs()).toEqual({ opensOn: 'letters', sounds: false, buzz: true });
   });
 
   it('shows it working once the iPhone keyboard has opened with Full Access', async () => {

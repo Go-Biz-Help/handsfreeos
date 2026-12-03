@@ -146,8 +146,9 @@ test('email layout, social links and a campaign email in blocks', async ({ page 
   await page.reload();
   await expect(page.getByTestId('email-block')).toHaveCount(3);
 
-  page.once('dialog', (d) => void d.accept());
   await page.getByTestId('campaign-approve').click();
+  // The app's own Are you sure? box (components/ui/ask-first.tsx).
+  await page.getByTestId('ask-first-yes').click();
   await expect(view).not.toHaveAttribute('data-status', 'review');
 
   const mail = await htmlTo(to);

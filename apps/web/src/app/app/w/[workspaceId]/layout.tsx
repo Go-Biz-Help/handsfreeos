@@ -13,11 +13,14 @@ import { LazyDemoDirector } from '@/components/demo/lazy-demo-director';
 import { Tour } from '@/components/onboarding/tour';
 import { SearchProvider } from '@/components/search/search-provider';
 import { PracticeBanner } from '@/components/practice/practice-banner';
+import { KeyboardShortcuts } from '@/components/shell/keyboard-shortcuts';
+import { RowMenuHost } from '@/components/ui/row-menu';
 import { MenuEditor } from '@/components/shell/menu-editor';
 import { MenuProvider } from '@/components/shell/menu-provider';
 import { MobileShell } from '@/components/shell/mobile-shell';
 import { NavigationProgress } from '@/components/shell/navigation-progress';
 import { Sidebar } from '@/components/shell/sidebar';
+import { SidebarSlot } from '@/components/shell/sidebar-slot';
 import { ThemeSync } from '@/components/shell/theme-sync';
 import { WorkspaceMain } from '@/components/shell/workspace-main';
 import { WorkspaceShellProvider } from '@/components/shell/workspace-shell';
@@ -150,7 +153,10 @@ export default async function WorkspaceLayout({
                           <TrialEndingNote workspaceId={workspaceId} />
                         ) : null}
                         <div className="flex min-h-0 flex-1">
-                          <Sidebar me={me} current={current} staff={staff} />
+                          {/* Out of the way while a conversation is full screen or in its own window. */}
+                          <SidebarSlot>
+                            <Sidebar me={me} current={current} staff={staff} />
+                          </SidebarSlot>
                           <div className="flex min-w-0 flex-1 flex-col">
                             <MobileShell me={me} current={current} staff={staff} />
                             <WorkspaceMain workspaceId={workspaceId}>{children}</WorkspaceMain>
@@ -165,6 +171,10 @@ export default async function WorkspaceLayout({
                       />
                     </MenuProvider>
                     <CallOverlays />
+                    {/* Single-key shortcuts on a computer, and ? to list them (1 Dec 2026). */}
+                    <KeyboardShortcuts />
+                    {/* Right-click and ⋯ menus on rows (components/ui/row-menu.tsx). */}
+                    <RowMenuHost />
                     {/* A plan payment that didn't go through puts the failed-payment page in front of every screen
                         (20261027023600): the business's own people only. */}
                     {!viewingAs && !teammateView ? (

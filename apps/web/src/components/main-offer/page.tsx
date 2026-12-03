@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { AddonSlot } from '@/components/addons/slot';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -52,7 +53,7 @@ export function MainOfferPage({
   const { live, draft } = offer;
 
   async function throwAway() {
-    if (!window.confirm(W.throwAwayAsk)) return;
+    if (!(await askFirstText(W.throwAwayAsk))) return;
     setBusy(true);
     try {
       await discardOfferDraft(workspaceId);

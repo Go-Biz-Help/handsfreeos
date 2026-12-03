@@ -59,17 +59,24 @@ export function MessageLog({
   onRetry,
   onCancelScheduled,
   compact,
+  wide,
   tail,
   timeZone,
   aiFeedback,
+  customerAddress = null,
+  onReply,
 }: {
   items: ThreadItem[];
+  /** The customer's email address, which Reply all leaves out (the reply goes to them). */
+  customerAddress?: string | null;
+  /** Reply or Reply all on an email in the thread. */
+  onReply?: (item: ThreadItem, all: boolean) => void;
   /** Under each message the AI teammate wrote: the thumbs and what came of them. */
   aiFeedback?: (item: ThreadItem) => ReactNode;
   /** The notes the business wrote about this customer, folded into the thread by time (M10 step 15). */
   notes?: readonly NoteEntry[];
   pending: PendingText[];
-  /** Cancel on a text held for quiet hours: it never goes. */
+  /** Cancel on a text held for quiet hours, or an email sent later: it never goes. */
   onCancelScheduled?: (messageId: string) => void;
   /** After the newest message: the AI teammate's draft, or what became of it. */
   tail?: ReactNode;
@@ -83,6 +90,8 @@ export function MessageLog({
   onRetry?: (messageId: string) => void;
   /** The record page's message sheet: tighter padding, day in the time. */
   compact?: boolean;
+  /** Full screen or a window of its own: emails show wider, so a newsletter reads as it was laid out. */
+  wide?: boolean;
   /** The business's time zone: a held text says when it goes on the business's clock, as quiet hours end. */
   timeZone: string;
 }) {
@@ -131,10 +140,13 @@ export function MessageLog({
               customerName={customerName}
               customerFirstName={customerFirstName}
               compact={compact}
+              wide={wide}
               onRetry={onRetry}
               onCancelScheduled={onCancelScheduled}
               timeZone={timeZone}
               aiFeedback={aiFeedback}
+              customerAddress={customerAddress}
+              onReply={onReply}
             />
           ),
         )}
@@ -147,6 +159,7 @@ export function MessageLog({
                 from={p.from ?? ''}
                 body={p.body}
                 compact={compact}
+                wide={wide}
               />
             ) : (
               <div className="mt-2 flex max-w-[84%] flex-col items-end gap-[3px] self-end md:max-w-[76%]">
@@ -174,10 +187,13 @@ function ThreadEntry({
   customerName,
   customerFirstName,
   compact,
+  wide,
   onRetry,
   onCancelScheduled,
   timeZone,
   aiFeedback,
+  customerAddress,
+  onReply,
 }: {
   item: ThreadItem;
   day: string | null;
@@ -185,10 +201,13 @@ function ThreadEntry({
   customerName: string | null;
   customerFirstName: string | null;
   compact?: boolean;
+  wide?: boolean;
   onRetry?: (messageId: string) => void;
   onCancelScheduled?: (messageId: string) => void;
   timeZone: string;
   aiFeedback?: (item: ThreadItem) => ReactNode;
+  customerAddress: string | null;
+  onReply?: (item: ThreadItem, all: boolean) => void;
 }) {
   return (
     <>
@@ -208,7 +227,12 @@ function ThreadEntry({
           time={time}
           customerName={customerName}
           compact={compact}
+          wide={wide}
           onRetry={onRetry}
+          timeZone={timeZone}
+          onCancelScheduled={onCancelScheduled}
+          customer={customerAddress}
+          onReply={onReply}
         />
       ) : (
         <MessageEntry

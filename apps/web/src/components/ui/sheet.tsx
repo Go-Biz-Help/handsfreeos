@@ -2,6 +2,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { focusMainField } from '@/lib/focus-on-open';
 import { cn } from '@/lib/utils';
 
 export const Sheet = DialogPrimitive.Root;
@@ -35,6 +36,8 @@ export function SheetContent({
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[var(--scrim)]" />
       <DialogPrimitive.Content
+        // Click, then type: the cursor starts in the panel's first box that shows (or the one marked `data-autofocus`).
+        onOpenAutoFocus={focusMainField}
         className={cn(
           'fixed z-50 flex flex-col overflow-y-auto border-border bg-card p-5 shadow-3 focus:outline-none sm:p-6',
           sides[side],

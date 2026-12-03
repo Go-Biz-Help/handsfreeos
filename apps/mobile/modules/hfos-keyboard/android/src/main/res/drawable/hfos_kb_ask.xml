@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The HandsFreeOS keyboard's Ask icon (two sparkles), white: KeyboardBoard tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="M10,5.5Q11,12.5 18,13.5Q11,14.5 10,21.5Q9,14.5 2,13.5Q9,12.5 10,5.5Z" />
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="M18.5,2Q19,5 22,5.5Q19,6 18.5,9Q18,6 15,5.5Q18,5 18.5,2Z" />
+</vector>

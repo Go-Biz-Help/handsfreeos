@@ -97,6 +97,7 @@ export function SavedReplies({
           <div className="flex flex-col gap-3">
             <Field label={SAVED_REPLY_WORDS.titleLabel} htmlFor="reply-title">
               <Input
+                focusOnOpen
                 id="reply-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}

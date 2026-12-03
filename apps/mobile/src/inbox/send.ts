@@ -54,6 +54,14 @@ export interface Reply {
   readonly emailAddressId?: string | null;
   /** Email: their own signature on it or not, from the Signature button; left out, as they set it in Settings. */
   readonly signature?: boolean | undefined;
+  /** Email: send it later, at this moment (a customer, 1 Dec 2026: "My ass sending emails at 1am"). */
+  readonly sendAt?: string | null;
+  /** Email: Reply or Reply all on one in the thread (the owner, 2 Dec 2026): the email it answers. */
+  readonly inReplyToMessageId?: string | null;
+  /** Email: who Reply all copies in. */
+  readonly cc?: readonly string[];
+  /** Email: a new one, not a reply (New message, the owner, 2 Dec 2026): its own thread in their mail. */
+  readonly fresh?: boolean;
   /** A text's buttons, card or carousel (RCS, 0103): core's `checkRich` value, as message.send takes it. */
   readonly rich?: RichInput | null;
   /**
@@ -100,6 +108,12 @@ export async function sendReply(reply: Reply): Promise<{ id: string; clientId: s
       ...(reply.channel === 'email' && reply.signature !== undefined
         ? { signature: reply.signature }
         : {}),
+      ...(reply.channel === 'email' && reply.sendAt ? { sendAt: reply.sendAt } : {}),
+      ...(reply.channel === 'email' && reply.inReplyToMessageId
+        ? { inReplyToMessageId: reply.inReplyToMessageId }
+        : {}),
+      ...(reply.channel === 'email' && reply.cc?.length ? { cc: [...reply.cc] } : {}),
+      ...(reply.channel === 'email' && reply.fresh ? { fresh: true } : {}),
       attachmentFileIds: reply.photos.map((p) => p.fileId),
       ...(reply.channel === 'sms' && reply.rich ? { rich: reply.rich } : {}),
       clientId,

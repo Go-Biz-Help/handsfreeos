@@ -571,6 +571,7 @@ export function ExpensesView({
           <span className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3" />
             <Input
+              focusOnOpen
               aria-label="Search expenses"
               placeholder="Search expenses"
               value={words}

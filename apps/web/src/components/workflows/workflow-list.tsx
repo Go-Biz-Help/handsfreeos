@@ -88,6 +88,7 @@ export function WorkflowList({
             strokeWidth={1.5}
           />
           <Input
+            focusOnOpen
             inputSize="sm"
             className="pl-9"
             placeholder="Search workflows"

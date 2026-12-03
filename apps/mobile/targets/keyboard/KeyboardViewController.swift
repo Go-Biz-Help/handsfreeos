@@ -2,8 +2,10 @@ import SwiftUI
 import UIKit
 
 /// The HandsFreeOS keyboard on iPhone (docs/phone-keyboard.md): it opens on the business's templates and links, like a
-/// GIF keyboard, with letters, numbers and symbols a tap away. It reads the copy the app keeps in the App Group each
-/// time it opens (which needs Full Access), never goes online, and never keeps or sends anything typed with it.
+/// GIF keyboard, with letters, numbers, symbols and emoji a tap away. It reads the copy the app keeps in the App Group
+/// each time it opens (which needs Full Access), and never keeps or sends anything typed into another app. It goes
+/// online only once the person turns on Search and Ask in the app, and then sends only what they type in its own
+/// search or Ask box, and what they copied when they tap Use what I copied (KeyboardOnline).
 ///
 /// App Review's rules for keyboards (4.4.1) shape it: it types without Full Access, it has a next-keyboard key, and it
 /// opens no other app.

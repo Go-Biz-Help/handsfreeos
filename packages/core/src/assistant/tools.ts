@@ -101,7 +101,7 @@ export const assistantTools = [
   define({
     name: 'list_customers',
     description:
-      'Many people at once, up to 100 a page, as the Contacts list shows them: each one’s id, tags, whether they are a client, open leads, last activity, company and town. Everyone, or the ones matching words (name, phone, email, street), with or without a tag, only leads or only clients, assigned to a teammate, at one company, or with archived ones too; by name or most recently changed. Use it to gather who to tag; pass nextCursor back for the next page. Companies are list_companies.',
+      'Many people at once, up to 100 a page, as the Contacts list shows them: each one’s id, tags, whether they are a client, open leads, last activity, company and town. Everyone, or the ones matching words (name, phone, email, street), with or without a tag, only leads or only clients, assigned to a teammate, at one company, or with archived ones too; by name, newest added, last heard from (their newest message, call or visit; people never heard from come last) or most recently changed, as Contacts’ Sort. Use it to gather who to tag; pass nextCursor back for the next page. Companies are list_companies.',
     input: z.object({
       query: z.string().trim().max(120).optional(),
       tagId: uuid.optional().describe('Only customers with this tag'),
@@ -113,7 +113,7 @@ export const assistantTools = [
       assignedUserId: uuid.optional().describe('Only the ones this teammate looks after'),
       companyId: uuid.optional().describe('Only the people at this company'),
       includeArchived: z.boolean().default(false),
-      sort: z.enum(['name', 'recent']).default('name'),
+      sort: z.enum(['name', 'newest', 'activity', 'recent']).default('name'),
       limit: z.number().int().min(1).max(100).default(50),
       cursor: z.string().max(400).optional().describe('nextCursor from the page before'),
     }),
@@ -485,7 +485,7 @@ export const assistantTools = [
   define({
     name: 'get_settings',
     description:
-      'How one part of the business is set up right now, and where it is on screen: the business itself (with its logo and colour, and Your page with its link), its own web address, its main offer, add-ons, calendars, services, resources, territories, booking page, pipelines, tags, fields, kinds of records and relationships, the Deleted bin, members, permissions, texting (with what the registration’s last check found: what isn’t green yet and each row a carrier’s reviewer would find), email, website chat, Facebook & Instagram (connected Pages and Instagram accounts, and their lead ads), templates, lead intake, payments, products, partners, balance and usage, automations, AI teammate, knowledge base, check-ins, imports and migrations, or the person’s own account and hours. Call it before proposing any change to settings, so what you propose is a change to what is really there, and to answer "what are my…" questions about the setup.',
+      'How one part of the business is set up right now, and where it is on screen: the business itself (with its logo and colour, and Your page with its link), its own web address, its main offer, add-ons, calendars, services, resources, territories, booking page, pipelines, tags, fields, kinds of records and relationships, the Deleted bin, members, permissions, texting (with what the registration’s last check found: what isn’t green yet and each row a carrier’s reviewer would find), email, website chat, Facebook & Instagram (connected Pages and Instagram accounts, and their lead ads), templates, lead intake, payments, products, partners, balance and usage, automations, AI teammate (with what its screen says: its first text, what a hand-off tells the customer now, what it always does and whether its phone voice can speak), knowledge base, check-ins, imports and migrations, or the person’s own account and hours. Call it before proposing any change to settings, so what you propose is a change to what is really there, and to answer "what are my…" questions about the setup.',
     input: z.object({
       area: z.enum(SETTINGS_AREAS).describe('Which part of the setup to read'),
       toChange: z
@@ -517,7 +517,7 @@ export const assistantTools = [
   define({
     name: 'where_is',
     description:
-      'Where something is in HandsFreeOS and how to do it there, word for word as the screens say it: the whole way from the side menu, what is on the screen top to bottom, its "How to" steps, what you can change there, what the person does themselves, and what HandsFreeOS doesn’t do there. Call it before you name a tab, section or button, give steps, or say HandsFreeOS doesn’t do something. Name the places that could hold it as your instructions list them (several at once), or give their words when you don’t know which place.',
+      'Where something is in HandsFreeOS and how to do it there, word for word as the screens say it: the whole way from the side menu, what is on the screen top to bottom, its "How to" steps, what you can change there, what the person does themselves, and what HandsFreeOS doesn’t do there. Call it before you name a tab, section or button, give steps, or say HandsFreeOS doesn’t do something. Name the places that could hold it as your instructions list them (several at once), or give their words when you don’t know which place. A place with a screen of its own comes with its link in this business: write the place’s name as a link to it, so they can press it to get there.',
     input: z.object({
       places: z
         .array(text(80))
@@ -2202,7 +2202,7 @@ export const assistantTools = [
   define({
     name: 'send_email',
     description:
-      'Draft an email to a customer from the business address, with a subject. It goes to their main email unless to names another of their emails (from get_customer). from picks another address it goes from, as the composer’s From does: one of the business’s addresses, or the person’s own connected Gmail or Outlook; when one can’t, the answer lists those that can. cc copies other people.',
+      'Draft an email to a customer from the business address, with a subject. It goes to their main email unless to names another of their emails (from get_customer). from picks another address it goes from, as the composer’s From does: one of the business’s addresses, or the person’s own connected Gmail or Outlook; when one can’t, the answer lists those that can. cc copies other people. sendAt sends it later, as Send later on the Send button does: it waits in the conversation until then, and manage_conversation cancel_held_text (messageId from unsent_messages) cancels it. inReplyToMessageId answers one email in the thread, as Reply on it does.',
     input: z.object({
       personId: uuid.optional(),
       conversationId: uuid.optional(),
@@ -2226,6 +2226,20 @@ export const assistantTools = [
         .optional()
         .describe(
           'The signature that goes with where it’s from on it (true) or left off this one (false), as the composer’s Signature button does: a team address’s or shared mailbox’s own, or the asker’s own from their own address or mailbox. Leave out for as it’s set',
+        ),
+      sendAt: when
+        .optional()
+        .describe('Send it later, at this time (up to a year ahead); leave out to send it now'),
+      inReplyToMessageId: uuid
+        .optional()
+        .describe(
+          'The email in the thread this answers (its id from get_conversation), as Reply on it does',
+        ),
+      fresh: z
+        .boolean()
+        .optional()
+        .describe(
+          'True for a new email, not a reply to the ones already there, as New message starts one: its own thread in their mail, under its own subject',
         ),
     }),
     autonomy: 'confirm',

@@ -152,6 +152,31 @@ describe('how it looks', () => {
     expect(formLook(saved, { kit }).vars['--radius-control']).toBe('8px');
   });
 
+  it('takes the kit’s heading font too, while it follows the kit’s font (the bigger kit)', () => {
+    const kit = { font: 'Inter', corners: null, headingFont: 'Playfair Display' };
+    const kitted = formLook(DEFAULT_FORM_DESIGN, { kit });
+    expect(kitted.vars['--form-font']).toContain("'Inter'");
+    expect(kitted.vars['--form-heading-font']).toContain("'Playfair Display'");
+    expect(kitted.fontHref).toBe(
+      'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap',
+    );
+    // A form that picked its own font is in that font all through.
+    const own = formLook(FormDesign.parse({ font: 'Lato' }), { kit });
+    expect(own.vars['--form-heading-font']).toBeUndefined();
+    expect(own.fontHref).toBe(
+      'https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap',
+    );
+    // A kit with no heading font, or the same one as its font, changes nothing.
+    expect(
+      formLook(DEFAULT_FORM_DESIGN, { kit: { font: 'Inter' } }).vars['--form-heading-font'],
+    ).toBeUndefined();
+    expect(
+      formLook(DEFAULT_FORM_DESIGN, { kit: { font: 'Inter', headingFont: 'Inter' } }).vars[
+        '--form-heading-font'
+      ],
+    ).toBeUndefined();
+  });
+
   it('turns the shape and layout into what the stylesheet reads', () => {
     const look = formLook(
       FormDesign.parse({

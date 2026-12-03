@@ -76,7 +76,8 @@ test('mailboxes: connect Outlook, mail with a customer comes in, and a reply goe
     .getByTestId('message-log')
     .locator('[data-kind="email"][data-direction="outbound"]')
     .last();
-  await expect(answer).toContainText('Tuesday at 9 works.');
+  // A sent email shows as it was delivered, in its own frame.
+  await expect(answer.frameLocator('iframe').locator('body')).toContainText('Tuesday at 9 works.');
   await expect(answer).toHaveAttribute('data-status', 'sent', { timeout: 20_000 });
   await expect(answer).toContainText('sent through Outlook');
 });

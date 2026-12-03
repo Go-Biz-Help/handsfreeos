@@ -13,7 +13,7 @@
 import type { ChatOptions } from '../facebook/chat';
 import { clean } from '../facebook/dom';
 import { lineOf, mergedSighting, type ReplySighting } from '../facebook/replies';
-import { readChat } from './chat';
+import { readChatTold } from './chat';
 import { listedRows, readChats } from './chats';
 import { mainOf } from './dom';
 import type { ChatPage, ThreadRef } from './types';
@@ -39,10 +39,22 @@ const theirsSaid = (said: string, name: string) =>
   !SEVERAL.test(name) &&
   !LINKEDIN.test(name);
 
-/** The open conversation, when its last message is theirs and it's with one person. */
-function lastFromThem(chat: ChatPage, thread: ThreadRef | null): ReplySighting | null {
-  const last = chat.messages[chat.messages.length - 1];
-  if (!last || last.from !== 'them' || !chat.name || SEVERAL.test(chat.name)) return null;
+/**
+ * The open conversation, when its last message is theirs and it's with one person: by LinkedIn's own word, the name
+ * or link of the person it's with over that message's run (`readChatTold`). Not by the side it sits on: LinkedIn's
+ * newer look draws everyone's on the left, and while Read my chats goes from one conversation to the next the page
+ * can show the last one's messages, or none, under the new one's address. Each of the owner's own messages counted
+ * as theirs that way on 1 Dec 2026, a moment after the conversation opened.
+ */
+function lastFromThem(
+  chat: ChatPage,
+  thread: ThreadRef | null,
+  theirsNamed: readonly boolean[],
+): ReplySighting | null {
+  const at = chat.messages.length - 1;
+  const last = chat.messages[at];
+  if (!last || last.from !== 'them' || !theirsNamed[at]) return null;
+  if (!chat.name || SEVERAL.test(chat.name)) return null;
   const threadKey = (chat.thread ?? thread)?.id ?? null;
   if (!threadKey && !chat.profile) return null;
   return {
@@ -72,10 +84,8 @@ export function readReplies(
         when: chat.when,
         last: lineOf(chat.preview, 'list'),
       });
-  const open =
-    address.kind === 'chat'
-      ? lastFromThem(readChat(doc, address, href, options), address.thread)
-      : null;
+  const told = address.kind === 'chat' ? readChatTold(doc, address, href, options) : null;
+  const open = told ? lastFromThem(told.chat, address.thread, told.theirsNamed) : null;
   const openAt = open ? found.push(open) - 1 : -1;
   // The rows that link to no conversation go by the name they show, but for the one open, which says who it's with.
   const named = new Set(linked.map((chat) => nameKey(chat.name)));

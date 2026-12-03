@@ -1,0 +1,1910 @@
+'use client';
+/**
+ * Design Studio's editor (docs/designstudio.md, "The editor"): one design, full screen. Along the top its name,
+ * whether it's saved, undo and redo, the zoom, Download and what else can be done with it; on the left what can go on
+ * the page; in the middle the page, with the design's pages in a strip under it; on the right what's picked and what
+ * can be changed about it. Several things can be picked at once (Shift and a click, a box dragged round them, or
+ * Ctrl+A): they move, copy and go together, and Group keeps them that way. A right-click opens a menu for what's
+ * picked (./page-menu.tsx). A font being looked at in the font list (./font-pick.tsx) is drawn on the page without
+ * being kept.
+ *
+ * The drawing lives here, as plain data: every change makes a new one and remembers the last, which is undo. The
+ * page (./stage.ts) draws whatever it's handed and says what the person did to it. Saving is on its own: a little
+ * after the last change and never more than every five seconds, carrying the revision the change was made from, so two
+ * windows can't overwrite each other.
+ *
+ * The Assistant sits beside it (⌘J, or Ask HandsFreeOS along the top): the editor moves over for its panel, and when
+ * the Assistant changes this design the page shows it at once, as one change that Undo takes back.
+ */
+import { blanksIn } from '@hfos/core/addons/design/blanks';
+import {
+  brandColorOf,
+  brandFontOf,
+  brandFontFor,
+  brandHeadingFontOf,
+  followsBrandColor,
+  patchWithMarks,
+  wordsStart,
+} from '@hfos/core/addons/design/brand';
+import type { ChartKind } from '@hfos/core/addons/design/charts';
+import {
+  chartWeights,
+  DESIGN_LIMITS,
+  fontsIn,
+  PREVIEW_SIDE,
+  nearestWeight,
+  startingFont,
+  tidy,
+  type BrandFontRole,
+  type DesignDoc,
+  type DesignLayer,
+  type DesignPicture,
+  type ImageLayer,
+  type PictureCrop,
+  type TextLayer,
+} from '@hfos/core/addons/design/doc';
+import {
+  alignOnPage,
+  turnedAbout,
+  turnedAboutMiddle,
+  zoomStep,
+  type Box,
+  type PageAlign,
+  type SnapGuide,
+} from '@hfos/core/addons/design/layout';
+import {
+  frameCropped,
+  frameEmptied,
+  frameFilled,
+  frameToFill,
+  isFilledFrame,
+  isFrame,
+  newFrame,
+  newPhotoGrid,
+  type FrameStarter,
+} from '@hfos/core/addons/design/frames';
+import { newLookText, wordLook } from '@hfos/core/addons/design/looks';
+import { withPagesSized, withSizesSaid } from '@hfos/core/addons/design/resize';
+import {
+  pageSizeOf,
+  pageSizeOn,
+  sizeOnPage,
+  sizesOf,
+  sizeWords,
+  type DesignSizeKept,
+} from '@hfos/core/addons/design/sizes';
+import {
+  canAddPage,
+  canGroup,
+  canMove,
+  canUngroup,
+  copiesOfLayers,
+  copyOfPage,
+  cropped,
+  DESIGN_BLUE,
+  fitToWords,
+  heldMove,
+  newChart,
+  newGraphic,
+  newIcon,
+  newImage,
+  newPage,
+  newQr,
+  newShape,
+  newText,
+  onePage,
+  pageAt,
+  scaledAbout,
+  scaleLimits,
+  sizedTo,
+  withBackground,
+  withGroup,
+  withItsGroup,
+  withLayerChanged,
+  withLayerMoved,
+  withLayerReplaced,
+  withLayers,
+  withLayersChanged,
+  withoutGroup,
+  withoutLayer,
+  withoutLayers,
+  withoutPage,
+  withPage,
+  withPageMoved,
+  type Order,
+  type ShapeStarter,
+  type TextStarter,
+} from '@hfos/core/addons/design/things';
+import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
+import { wordsAround, wordsKindOf } from '@hfos/core/addons/design/write';
+import {
+  ChevronLeft,
+  Download,
+  History as HistoryIcon,
+  Mail,
+  Maximize,
+  Maximize2,
+  Minus,
+  MoreHorizontal,
+  Plus,
+  Redo2,
+  Undo2,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
+import { toast } from 'sonner';
+import { useAssistant } from '@/components/assistant/assistant-provider';
+import { AssistantMark } from '@/components/assistant/mark';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { ApiError, apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
+import { cn } from '@/lib/utils';
+import { designHref, templatesHref } from '../bits';
+import type { DesignDetail, DesignKit } from '../types';
+import { MakeEmailDialog } from '../email/make-email-dialog';
+import { useAiPictures } from './ai-pictures';
+import { AttachDialog } from './attach-dialog';
+import { CropDialog } from './crop-dialog';
+import { DownloadDialog } from './download-dialog';
+import { fontsReady } from './fonts';
+import { ManyDialog } from './many-dialog';
+import { PageMenu, type PageMenuActions } from './page-menu';
+import { PagesStrip, type PagesActions } from './pages-strip';
+import { PropsPanel, type BlockOf, type PropsActions } from './props';
+import { Rail, type RailActions, type RailKey } from './rail';
+import { ResizeDialog } from './resize-dialog';
+import { srcOf } from './src';
+import { DesignStage, drawFile } from './stage';
+import { VersionsDialog } from './versions-dialog';
+
+const W = DESIGN_WORDS.editor;
+
+/** How soon after the last change a save goes, and the least time between two saves. */
+const SAVE_AFTER_MS = 1500;
+const SAVE_EVERY_MS = 5000;
+/** Changes with the same key this close together are one undo step (a dragged slider, a typed number). */
+const ONE_STEP_MS = 1200;
+const UNDO_STEPS = 100;
+
+// ------------------------------------------------------------------------------------------------ the drawing, and undo
+
+interface History {
+  readonly doc: DesignDoc;
+  readonly past: readonly DesignDoc[];
+  readonly future: readonly DesignDoc[];
+  readonly key: string | null;
+  readonly at: number;
+}
+type Step =
+  | { type: 'change'; fn: (doc: DesignDoc) => DesignDoc; key?: string | undefined; at: number }
+  | { type: 'undo' }
+  | { type: 'redo' }
+  /** The drawing was replaced whole from outside (an earlier version came back): nothing before it to undo to. */
+  | { type: 'replace'; doc: DesignDoc }
+  /** The Assistant changed the drawing: shown as one change, which Undo takes back. */
+  | { type: 'take'; doc: DesignDoc };
+
+function history(s: History, a: Step): History {
+  if (a.type === 'replace') return { doc: a.doc, past: [], future: [], key: null, at: 0 };
+  if (a.type === 'take')
+    return {
+      doc: a.doc,
+      past: [...s.past, s.doc].slice(-UNDO_STEPS),
+      future: [],
+      key: null,
+      at: 0,
+    };
+  if (a.type === 'undo') {
+    const last = s.past[s.past.length - 1];
+    if (!last) return s;
+    return { doc: last, past: s.past.slice(0, -1), future: [s.doc, ...s.future], key: null, at: 0 };
+  }
+  if (a.type === 'redo') {
+    const [next, ...rest] = s.future;
+    if (!next) return s;
+    return { doc: next, past: [...s.past, s.doc], future: rest, key: null, at: 0 };
+  }
+  const doc = a.fn(s.doc);
+  if (doc === s.doc) return s;
+  if (a.key && a.key === s.key && a.at - s.at < ONE_STEP_MS) return { ...s, doc, at: a.at };
+  return {
+    doc,
+    past: [...s.past, s.doc].slice(-UNDO_STEPS),
+    future: [],
+    key: a.key ?? null,
+    at: a.at,
+  };
+}
+
+type SaveState = 'saved' | 'unsaved' | 'saving' | 'failed' | 'conflict';
+
+const guideWords = (guides: readonly SnapGuide[]): string | null => {
+  const across = guides.some((g) => g.axis === 'x' && g.pageCenter);
+  const down = guides.some((g) => g.axis === 'y' && g.pageCenter);
+  return across && down
+    ? W.guide.centered
+    : across
+      ? W.guide.centeredAcross
+      : down
+        ? W.guide.centeredDown
+        : null;
+};
+
+const dataUrlOf = (blob: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error('unreadable'));
+    reader.readAsDataURL(blob);
+  });
+
+/** A thing by its id, whichever page it's on. */
+const thingIn = (doc: DesignDoc, id: string | null): DesignLayer | null => {
+  if (!id) return null;
+  for (const p of doc.pages) {
+    const found = p.layers.find((l) => l.id === id);
+    if (found) return found;
+  }
+  return null;
+};
+
+/** Several things by their ids, bottom to top as their pages hold them. */
+const thingsIn = (doc: DesignDoc, ids: readonly string[]): DesignLayer[] =>
+  doc.pages.flatMap((p) => p.layers.filter((l) => ids.includes(l.id)));
+
+const NONE: readonly string[] = [];
+
+const typingIn = (target: EventTarget | null): boolean => {
+  const el = target as HTMLElement | null;
+  return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
+};
+
+export default function DesignEditor({
+  workspaceId,
+  design,
+  kit,
+}: {
+  workspaceId: string;
+  design: DesignDetail;
+  kit: DesignKit;
+}) {
+  const router = useRouter();
+  const designId = design.id;
+  /**
+   * The design's size as it was when it opened: what a page that says no size of its own was then. The drawing here
+   * has every page's size said on it from the start (docs/designstudio.md, "Pages of different sizes"), so a page
+   * never changes size because another one did, and a size change is undone like any other change.
+   */
+  const opened = useMemo<DesignSizeKept>(
+    () => ({
+      sizeKey: design.sizeKey,
+      unit: design.unit,
+      width: design.width,
+      height: design.height,
+    }),
+    [design.sizeKey, design.unit, design.width, design.height],
+  );
+  const [state, step] = useReducer(history, null, () => ({
+    doc: withSizesSaid(design.doc as unknown as DesignDoc, opened),
+    past: [],
+    future: [],
+    key: null,
+    at: 0,
+  }));
+  const doc = state.doc;
+  // The page that's showing. A page that's gone (undone, say) falls back to the first.
+  const [pageId, setPageId] = useState<string>(doc.pages[0]!.id);
+  const pageNo = pageAt(doc, pageId);
+  const first = doc.pages[pageNo]!;
+  // Its size, and the page that makes in the editor's own units: each page may be a size of its own.
+  const own = sizeOnPage(first, opened);
+  const size = useMemo<DesignSizeKept>(
+    () => ({ sizeKey: own.sizeKey, unit: own.unit, width: own.width, height: own.height }),
+    [own.sizeKey, own.unit, own.width, own.height],
+  );
+  const page = useMemo(() => pageSizeOf(size), [size]);
+  const unit = size.unit;
+  /** The sizes this design's pages are, each once. */
+  const sizes = useMemo(() => sizesOf(doc.pages, opened), [doc.pages, opened]);
+  const [pickedIds, setPickedIds] = useState<readonly string[]>(NONE);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [croppingId, setCroppingId] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [fit, setFit] = useState(true);
+  const [, setPlaced] = useState(0);
+  const [panel, setPanel] = useState<RailKey | null>('words');
+  const [lined, setLined] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [emailing, setEmailing] = useState(false);
+  const [versions, setVersions] = useState(false);
+  const [attaching, setAttaching] = useState(false);
+  const [many, setMany] = useState(false);
+  /** Change size, and what it opens on: every page, or only the one that's showing. */
+  const [resizing, setResizing] = useState<false | 'all' | 'one'>(false);
+  /** The right-click menu: where it's open, on screen. */
+  const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
+  /** One more whenever fonts arrive, so the pages' small pictures are drawn again in them. */
+  const [fontsTick, setFontsTick] = useState(0);
+  const [name, setName] = useState(design.name);
+  const savedName = useRef(design.name);
+
+  /** Everything picked on this page, bottom to top; `picked` is the one thing, when it's just one. */
+  const pickedAll = useMemo(
+    () => first.layers.filter((l) => pickedIds.includes(l.id)),
+    [first.layers, pickedIds],
+  );
+  const picked = pickedAll.length === 1 ? pickedAll[0]! : null;
+  const pickedId = picked?.id ?? null;
+  /** The ids of what's picked and still here: something picked may have been undone away. */
+  const liveIds = useMemo(() => pickedAll.map((l) => l.id), [pickedAll]);
+  /**
+   * With several picked, the ones a size, a place or an angle typed for them all changes: those that aren't locked,
+   * or every one when they all are (a group locked whole, which only says where it is). Bottom to top.
+   */
+  const blockIds = useMemo(() => {
+    if (pickedAll.length < 2) return NONE;
+    const free = pickedAll.filter((l) => !l.locked);
+    return (free.length ? free : pickedAll).map((l) => l.id);
+  }, [pickedAll]);
+  /** The straight box they fill together on the page, as the page drew them. */
+  const [block, setBlock] = useState<Box | null>(null);
+  const cropping =
+    first.layers.find((l): l is ImageLayer => l.id === croppingId && l.kind === 'image') ?? null;
+  const editing =
+    first.layers.find((l): l is TextLayer => l.id === editingId && l.kind === 'text') ?? null;
+
+  const change = useCallback(
+    (fn: (doc: DesignDoc) => DesignDoc, key?: string) =>
+      step({ type: 'change', fn, key, at: Date.now() }),
+    [],
+  );
+
+  // ---------------------------------------------------------------- the page
+
+  const holder = useRef<HTMLDivElement>(null);
+  const stage = useRef<DesignStage | null>(null);
+  const says = useRef({
+    picked: (ids: readonly string[]) => setPickedIds(ids.length ? ids : NONE),
+    changed: (patches: Readonly<Record<string, Record<string, number>>>) =>
+      change((d) => withLayersChanged(d, patches)),
+    editWords: (id: string) => {
+      setPickedIds([id]);
+      setEditingId(id);
+    },
+    cropPicture: (id: string) => {
+      setPickedIds([id]);
+      setCroppingId(id);
+    },
+    // The frame alone, even one of a grid, and the pictures to choose from: the one clicked goes in it.
+    fillFrame: (id: string) => {
+      setEditingId(null);
+      setPickedIds([id]);
+      setPanel('pictures');
+    },
+    guides: (guides: readonly SnapGuide[]) => setLined(guideWords(guides)),
+    zoomed: (z: number, f: boolean) => {
+      setZoom(z);
+      setFit(f);
+    },
+    placed: () => setPlaced((n) => n + 1),
+    menu: (at: { readonly x: number; readonly y: number }) => {
+      setEditingId(null);
+      setMenu(at);
+    },
+    unlock: (ids: readonly string[]) =>
+      change((d) =>
+        withLayersChanged(d, Object.fromEntries(ids.map((id) => [id, { locked: false }]))),
+      ),
+  });
+
+  useEffect(() => {
+    const el = holder.current;
+    if (!el) return;
+    const accent =
+      getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || DESIGN_BLUE;
+    const made = new DesignStage(
+      el,
+      page,
+      srcOf,
+      {
+        picked: (ids) => says.current.picked(ids),
+        changed: (patches) => says.current.changed(patches),
+        editWords: (id) => says.current.editWords(id),
+        cropPicture: (id) => says.current.cropPicture(id),
+        fillFrame: (id) => says.current.fillFrame(id),
+        guides: (g) => says.current.guides(g),
+        zoomed: (z, f) => says.current.zoomed(z, f),
+        placed: () => says.current.placed(),
+        menu: (at) => says.current.menu(at),
+        unlock: (ids) => says.current.unlock(ids),
+      },
+      accent,
+      unit,
+    );
+    stage.current = made;
+    return () => {
+      made.destroy();
+      stage.current = null;
+    };
+    // A page of another size is another sheet of paper: laid out afresh, and fitted to the screen.
+  }, [page, unit]);
+
+  // A font being tried from the font list: the picked words (or the picked chart's) are drawn in it, and the drawing
+  // isn't touched, so there's nothing to save or undo until one is clicked.
+  const [fontTry, setFontTry] = useState<{ id: string; font: string } | null>(null);
+  const drawn = useMemo(() => {
+    // Only while those words are still the one thing picked: picking something else ends the try.
+    if (!fontTry || fontTry.id !== pickedId) return first;
+    return {
+      ...first,
+      layers: first.layers.map((l) =>
+        l.id !== fontTry.id
+          ? l
+          : l.kind === 'text'
+            ? { ...l, font: fontTry.font, weight: nearestWeight(fontTry.font, l.weight) }
+            : l.kind === 'chart'
+              ? { ...l, font: fontTry.font }
+              : l,
+      ),
+    };
+  }, [first, fontTry, pickedId]);
+  useEffect(() => {
+    if (!fontTry) return;
+    const l = drawn.layers.find((x) => x.id === fontTry.id);
+    if (l?.kind !== 'text' && l?.kind !== 'chart') return;
+    let on = true;
+    void fontsReady(
+      l.kind === 'text'
+        ? [{ font: l.font, weight: l.weight, italic: l.italic }]
+        : chartWeights(l.font).map((weight) => ({ font: l.font, weight, italic: false })),
+    ).then(() => on && stage.current?.fontsArrived());
+    return () => {
+      on = false;
+    };
+  }, [drawn, fontTry]);
+
+  useEffect(() => {
+    stage.current?.render(drawn, pickedIds, editingId);
+  }, [drawn, pickedIds, editingId]);
+
+  // The box several picked things fill together, as the page has just drawn them: where the panel reads their
+  // size and place from. Words are only as tall as the page made them, so it's asked once they're drawn.
+  useEffect(() => {
+    const box = blockIds.length ? (stage.current?.boxOfAll(blockIds) ?? null) : null;
+    setBlock((was) =>
+      was &&
+      box &&
+      was.x === box.x &&
+      was.y === box.y &&
+      was.width === box.width &&
+      was.height === box.height
+        ? was
+        : box,
+    );
+  }, [drawn, blockIds, editingId, fontsTick]);
+
+  // Its fonts: asked for as they come into use, and its words drawn again as each arrives.
+  const fontKey = useMemo(
+    () =>
+      fontsIn(doc)
+        .map((f) => `${f.font}|${f.weight}|${f.italic}`)
+        .sort()
+        .join(','),
+    [doc],
+  );
+  const docNow = useRef(doc);
+  docNow.current = doc;
+  useEffect(() => {
+    let on = true;
+    const kitFont = startingFont(kit.font);
+    const kitHeading = brandHeadingFontOf(kit);
+    void fontsReady([
+      ...fontsIn(docNow.current),
+      { font: kitFont, weight: 400, italic: false },
+      { font: kitFont, weight: 700, italic: false },
+      ...(kitHeading === kitFont ? [] : [{ font: kitHeading, weight: 700 as const, italic: false }]),
+    ]).then(() => {
+      if (!on) return;
+      stage.current?.fontsArrived();
+      setFontsTick((n) => n + 1);
+    });
+    return () => {
+      on = false;
+    };
+  }, [fontKey, kit.font, kit.headingFont]);
+
+  // ---------------------------------------------------------------- saving
+
+  const saved = useRef({ doc, revision: design.revision });
+  const [save, setSave] = useState<SaveState>('saved');
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const saving = useRef(false);
+  const lastTry = useRef(0);
+  /** A drawing the server refused as it is (too big, say): not sent again until it changes. */
+  const refused = useRef<DesignDoc | null>(null);
+
+  const keepPicture = useCallback(
+    async (of: DesignDoc, revision: number) => {
+      try {
+        await fontsReady(fontsIn(of));
+        // The small picture is of its first page, at that page's own size.
+        const on = pageSizeOn(of.pages[0], pageSizeOf(opened));
+        const scale = PREVIEW_SIDE / Math.max(on.width, on.height);
+        let picture = '';
+        for (const quality of [0.82, 0.6, 0.4]) {
+          const file = await drawFile(of, on, srcOf, { scale, type: 'image/jpeg', quality });
+          picture = await dataUrlOf(file.blob);
+          if (picture.length <= DESIGN_LIMITS.previewChars) break;
+        }
+        if (!picture || picture.length > DESIGN_LIMITS.previewChars) return;
+        await apiBrowser().POST('/v1/commands/design.design.keep_preview', {
+          body: { workspaceId, designId, revision, picture },
+        });
+      } catch {
+        // The Designs page shows a plain page for it until the next save draws one.
+      }
+    },
+    [designId, opened, workspaceId],
+  );
+
+  const saveNow = useCallback(async (): Promise<boolean> => {
+    const sending = docNow.current;
+    if (sending === saved.current.doc) return true;
+    if (saving.current) return false;
+    saving.current = true;
+    lastTry.current = Date.now();
+    setSave('saving');
+    try {
+      const out = unwrap(
+        await apiBrowser().POST('/v1/commands/design.design.save', {
+          body: {
+            workspaceId,
+            designId,
+            revision: saved.current.revision,
+            doc: sending as never,
+          },
+        }),
+      );
+      saved.current = { doc: sending, revision: out.revision };
+      refused.current = null;
+      setRefusal(null);
+      setSave(docNow.current === sending ? 'saved' : 'unsaved');
+      void keepPicture(sending, out.revision);
+      return true;
+    } catch (e) {
+      const settled = e instanceof ApiError && e.status >= 400 && e.status < 500;
+      if (e instanceof ApiError && e.rule === 'design_changed_elsewhere') setSave('conflict');
+      else {
+        if (settled) refused.current = sending;
+        setSave('failed');
+      }
+      setRefusal(errorMessage(e));
+      return false;
+    } finally {
+      saving.current = false;
+    }
+  }, [designId, keepPicture, workspaceId]);
+
+  useEffect(() => {
+    if (doc === saved.current.doc || save === 'conflict' || save === 'saving') return;
+    if (doc === refused.current) return;
+    if (save === 'saved') setSave('unsaved');
+    const wait = Math.max(SAVE_AFTER_MS, lastTry.current + SAVE_EVERY_MS - Date.now());
+    const t = window.setTimeout(() => void saveNow(), wait);
+    return () => window.clearTimeout(t);
+  }, [doc, save, saveNow]);
+
+  /** Saves what isn't saved yet, waiting out a save already under way. False when it couldn't be. */
+  const flush = useCallback(async (): Promise<boolean> => {
+    for (let i = 0; i < 100 && saving.current; i++) await new Promise((r) => setTimeout(r, 100));
+    return saveNow();
+  }, [saveNow]);
+
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (docNow.current !== saved.current.doc) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      // Leaving by the browser's Back: what isn't saved yet is sent on the way out.
+      void saveNow();
+    };
+  }, [saveNow]);
+
+  // A design nobody has drawn a small picture of yet (made by the Assistant, or just started) gets one now.
+  useEffect(() => {
+    if (design.previewRevision !== design.revision)
+      void keepPicture(design.doc as unknown as DesignDoc, design.revision);
+  }, [design, keepPicture]);
+
+  // ---------------------------------------------------------------- what the panels do
+
+  const pageIdNow = useRef(first.id);
+  pageIdNow.current = first.id;
+  /** Puts things on the page that's showing, in front, and picks them. Nothing goes on when they wouldn't all fit. */
+  const addAll = useCallback(
+    (layers: readonly DesignLayer[]) => {
+      if (!layers.length) return;
+      const on = docNow.current.pages[pageAt(docNow.current, pageIdNow.current)];
+      if ((on?.layers.length ?? 0) + layers.length > DESIGN_LIMITS.layers) {
+        toast.error(W.full(DESIGN_LIMITS.layers));
+        return;
+      }
+      change((d) => withLayers(d, layers, pageIdNow.current));
+      setEditingId(null);
+      setPickedIds(layers.map((l) => l.id));
+    },
+    [change],
+  );
+  const add = useCallback((layer: DesignLayer) => addAll([layer]), [addAll]);
+  const pickedNow = useRef(pickedAll);
+  pickedNow.current = pickedAll;
+  /**
+   * A picture chosen for the page. With a frame picked it goes in that frame, in place of the one there; with a
+   * photo grid picked, in its next empty frame; otherwise it's a new picture on the page.
+   */
+  const putPicture = useCallback(
+    (picture: DesignPicture) => {
+      const into = frameToFill(pickedNow.current);
+      if (!into) return add(newImage(page, picture));
+      change((d) => {
+        const l = thingIn(d, into);
+        return isFrame(l) ? withLayerReplaced(d, into, frameFilled(l, picture)) : d;
+      });
+    },
+    [add, change, page],
+  );
+
+  // AI pictures: asked about the first time something that offers one shows.
+  const panelNow = useRef(panel);
+  panelNow.current = panel;
+  const editingNow = useRef(editingId);
+  editingNow.current = editingId;
+  const cutOutFrom =
+    picked?.kind === 'image' && picked.picture.from === 'pictures' ? picked.picture : null;
+  const aiPictures = useAiPictures(
+    workspaceId,
+    kit.canChangeKit,
+    panel === 'pictures' || !!cutOutFrom,
+    {
+      // Onto the page that's showing, unless it's full or words are being typed on it: picking the picture would
+      // drop them. It's in Your pictures either way.
+      place: (picture) => {
+        const on = docNow.current.pages[pageAt(docNow.current, pageIdNow.current)];
+        if (editingNow.current) return false;
+        // A frame that's picked takes it, which needs no room on the page.
+        if (!frameToFill(pickedNow.current) && (on?.layers.length ?? 0) >= DESIGN_LIMITS.layers)
+          return false;
+        putPicture(picture);
+        return true;
+      },
+      // In place of the picture it was cut from, when that's still what the thing shows.
+      swap: (layerId, sourcePath, picture) => {
+        const shows = (d: DesignDoc) => {
+          const l = thingIn(d, layerId);
+          return l?.kind === 'image' && l.picture.from === 'pictures' && l.picture.path === sourcePath;
+        };
+        if (!shows(docNow.current)) return false;
+        change((d) => (shows(d) ? withLayerChanged(d, layerId, { picture }) : d));
+        return true;
+      },
+      panelOpen: () => panelNow.current === 'pictures',
+    },
+  );
+  const count = first.layers.length;
+  const brandFont = kit.font ? startingFont(kit.font) : null;
+  const headingFont = kit.headingFont ? brandHeadingFontOf(kit) : null;
+  // AI words, for a box of words: what kind of box it is by its size, and what else this page says.
+  const ai = useMemo(
+    () =>
+      picked?.kind === 'text'
+        ? {
+            workspaceId,
+            kind: wordsKindOf(picked.size, page),
+            around: wordsAround(first.layers, picked.id),
+          }
+        : null,
+    [first.layers, page, picked, workspaceId],
+  );
+
+  /** New words, under the words already on the page with a little air while there's room: never on top of them. */
+  const underWords = (made: TextLayer): TextLayer => {
+    const lowest = Math.max(
+      0,
+      ...first.layers.flatMap((l) => {
+        const box = l.kind === 'text' ? stage.current?.boxOf(l.id) : null;
+        return box ? [box.y + box.height] : [];
+      }),
+    );
+    const y = lowest + made.size * 0.5;
+    const fits = lowest > 0 && y + made.size * made.lineHeight <= page.height;
+    return fits ? { ...made, y: tidy(y) } : made;
+  };
+  const rail: RailActions = {
+    addText: (kind: TextStarter, text: string) =>
+      add(underWords(newText(page, kind, { text, count, ...wordsStart(kind, kit) }))),
+    addLook: (key) => {
+      const look = wordLook(key);
+      if (look) add(underWords(newLookText(page, look, kit, { count })));
+    },
+    addShape: (kind: ShapeStarter) => {
+      const color = brandColorOf(kit);
+      add(newShape(page, kind, color, count, followsBrandColor(color, kit)));
+    },
+    addPicture: putPicture,
+    addFrame: (kind: FrameStarter) => add(newFrame(page, kind, count)),
+    // A grid's frames go on together, grouped and picked as one.
+    addGrid: (key: string) => addAll(newPhotoGrid(page, key)),
+    // One of the kit's more logos is put down as it is: only the main logo is followed.
+    addMoreLogo: (logo) => add(newImage(page, { from: 'logo', ...logo }, false)),
+    addIcon: (icon: string) => {
+      const color = brandColorOf(kit);
+      add(newIcon(page, icon, color, count, followsBrandColor(color, kit)));
+    },
+    addGraphic: (key: string) => {
+      const color = brandColorOf(kit);
+      add(newGraphic(page, key, color, count, followsBrandColor(color, kit)));
+    },
+    addChart: (kind: ChartKind) => {
+      const color = brandColorOf(kit);
+      add(
+        newChart(page, kind, {
+          color,
+          font: brandFontOf(kit),
+          count,
+          brand: followsBrandColor(color, kit),
+          brandFont: !!kit.font,
+        }),
+      );
+    },
+    addQr: (link: string) => add(newQr(page, link, count)),
+    useKitColor: (color: string) => {
+      if (!picked || picked.kind === 'image') return;
+      const patch =
+        picked.kind !== 'shape'
+          ? { color }
+          : picked.shape === 'line' || picked.fill === null
+            ? { stroke: color }
+            : { fill: color };
+      change((d) => withLayerChanged(d, picked.id, patchWithMarks(patch, kit)));
+    },
+    useBrandFont: (role: BrandFontRole = 'brand') => {
+      if (picked?.kind !== 'text' && picked?.kind !== 'chart') return;
+      const font = brandFontFor(role, kit);
+      // Said outright which of the kit's fonts it follows: the two are the same font while the kit has no heading font.
+      const fontFrom = (role === 'heading' ? kit.headingFont || kit.font : kit.font)
+        ? role
+        : undefined;
+      // A chart's names and numbers are in its font's own regular and bold: it has no weight to keep.
+      const patch =
+        picked.kind === 'text'
+          ? { font, weight: nearestWeight(font, picked.weight), fontFrom }
+          : { font, fontFrom };
+      change((d) => withLayerChanged(d, picked.id, patchWithMarks(patch, kit)));
+    },
+    // From Layers, a thing is picked on its own: the way to change one thing that's in a group.
+    pick: (id: string) => {
+      setEditingId(null);
+      setPickedIds([id]);
+    },
+    lock: (id: string, locked: boolean) => change((d) => withLayerChanged(d, id, { locked })),
+  };
+
+  const removePicked = useCallback(() => {
+    if (!liveIds.length) return;
+    change((d) => withoutLayers(d, liveIds));
+    setPickedIds(NONE);
+  }, [change, liveIds]);
+  const copyPicked = useCallback(() => {
+    addAll(copiesOfLayers(thingsIn(docNow.current, liveIds), page));
+  }, [addAll, page, liveIds]);
+  const groupPicked = useCallback(() => {
+    change((d) => withGroup(d, liveIds));
+  }, [change, liveIds]);
+  const ungroupPicked = useCallback(() => {
+    change((d) => withoutGroup(d, liveIds));
+  }, [change, liveIds]);
+  const lockPicked = useCallback(
+    (locked: boolean) => {
+      if (!liveIds.length) return;
+      change((d) =>
+        withLayersChanged(d, Object.fromEntries(liveIds.map((id) => [id, { locked }]))),
+      );
+      // Locked things are never picked together: what's left picked is the one thing, or nothing. A group locked
+      // whole is one locked thing, and stays picked.
+      const group = liveIds.length > 1 ? withItsGroup(docNow.current, liveIds[0]!) : [];
+      const whole = group.length === liveIds.length && group.every((id) => liveIds.includes(id));
+      if (locked && liveIds.length > 1 && !whole) setPickedIds(NONE);
+    },
+    [change, liveIds],
+  );
+  /** Everything on the page that's showing and isn't locked. */
+  const pickAll = useCallback(() => {
+    const on = docNow.current.pages[pageAt(docNow.current, pageIdNow.current)];
+    setEditingId(null);
+    setPickedIds((on?.layers ?? []).filter((l) => !l.locked).map((l) => l.id));
+  }, []);
+  const cropTo = useCallback(
+    (id: string, to: PictureCrop | null) =>
+      change((d) => {
+        const l = thingIn(d, id);
+        if (l?.kind !== 'image') return d;
+        // A frame keeps its box: only the part of its picture that shows changes.
+        return withLayerChanged(d, id, l.inFrame ? frameCropped(to) : cropped(l, to));
+      }),
+    [change],
+  );
+
+  /**
+   * What several picked things were when a size or an angle began to be typed for them all. Every digit is worked
+   * out from here: "45" is one turn of 45 degrees, not 4 and then 41 more about a middle that moved, and a size
+   * typed digit by digit is rounded once. It holds for as long as the things are still as the last digit left them.
+   */
+  const blockFrom = useRef<{
+    key: string;
+    layers: readonly DesignLayer[];
+    box: Box;
+    left: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  } | null>(null);
+  const blockBase = (what: 'size' | 'turn') => {
+    if (!block || !blockIds.length) return null;
+    const key = `${blockIds.join(',')}:${what}`;
+    const now = thingsIn(docNow.current, blockIds);
+    const had = blockFrom.current;
+    const asLeft = (l: DesignLayer) => {
+      const left = had?.left[l.id];
+      const is = l as unknown as Record<string, unknown>;
+      return !!left && Object.entries(left).every(([k, v]) => is[k] === v);
+    };
+    if (had && had.key === key && now.every(asLeft)) return had;
+    return (blockFrom.current = { key, layers: now, box: block, left: {} });
+  };
+  const blockChanged = (
+    base: NonNullable<ReturnType<typeof blockBase>>,
+    patches: Record<string, Record<string, number>>,
+  ) => {
+    base.left = patches;
+    change((d) => withLayersChanged(d, patches), base.key);
+  };
+
+  /** What the panel says of several things picked: the box they fill, their angle, and what holds them. */
+  const blockNow = useMemo<BlockOf | null>(() => {
+    if (!block || pickedAll.length < 2) return null;
+    const of = pickedAll.filter((l) => blockIds.includes(l.id));
+    return {
+      box: block,
+      rotation: of[0]?.rotation ?? 0,
+      lockX: of.some((l) => !!l.lockX),
+      lockY: of.some((l) => !!l.lockY),
+      lockTurn: of.some((l) => !!l.lockTurn),
+      locked: pickedAll.every((l) => l.locked),
+      words: pickedAll.some((l) => l.kind === 'text' && !l.locked),
+      ...scaleLimits(of),
+    };
+  }, [block, pickedAll, blockIds]);
+
+  const props: PropsActions = {
+    patch: (patch, key) => {
+      // A color or a font set to the brand kit's own follows the kit from now on; any other stops following.
+      if (pickedId)
+        change(
+          (d) => withLayerChanged(d, pickedId, patchWithMarks(patch, kit)),
+          key && `${pickedId}:${key}`,
+        );
+    },
+    background: (color, key) =>
+      change(
+        (d) => withBackground(d, color, followsBrandColor(color, kit), first.id),
+        key && `page:${first.id}:${key}`,
+      ),
+    // From the page's own part of the panel: about the page that's showing, where there's more than one.
+    pageSize: () => {
+      setEditingId(null);
+      setResizing(doc.pages.length > 1 ? 'one' : 'all');
+    },
+    // Several picked line up as one: they keep their places among themselves. One held a way stays put that way.
+    lineUp: (how: PageAlign) => {
+      const free = pickedAll.filter((l) => !l.locked);
+      const box = stage.current?.boxOfAll(free.map((l) => l.id));
+      if (!box) return;
+      const { dx, dy } = alignOnPage(box, page, how);
+      change((d) =>
+        withLayersChanged(
+          d,
+          Object.fromEntries(
+            free.map((l) => {
+              const go = heldMove(l, dx, dy);
+              return [l.id, { x: tidy(l.x + go.dx), y: tidy(l.y + go.dy) }];
+            }),
+          ),
+        ),
+      );
+    },
+    // A size typed in: whatever keeps its shape has its other side worked out. Typed for several, every one grows
+    // or shrinks by as much from the top left corner of the box they fill, as far as the smallest of them can go.
+    resize: (ask, key) => {
+      if (pickedAll.length > 1) {
+        const base = blockBase('size');
+        const from =
+          ask.width !== undefined
+            ? base?.box.width
+            : ask.height !== undefined
+              ? base?.box.height
+              : 0;
+        if (!base || !from) return;
+        const { least, most } = scaleLimits(base.layers);
+        const by = Math.min(most, Math.max(least, (ask.width ?? ask.height ?? from) / from));
+        blockChanged(
+          base,
+          Object.fromEntries(base.layers.map((l) => [l.id, scaledAbout(l, by, base.box)])),
+        );
+        return;
+      }
+      if (!pickedId) return;
+      change((d) => {
+        const l = thingIn(d, pickedId);
+        return l ? withLayerChanged(d, pickedId, sizedTo(l, ask)) : d;
+      }, `${pickedId}:${key}`);
+    },
+    // An angle typed in turns it about its middle, as the round handle does. Several turn as one about the middle
+    // of the box they fill: their angle is the bottom one's, and each turns by what that one has to.
+    turnTo: (degrees, key) => {
+      if (pickedAll.length > 1) {
+        const base = blockBase('turn');
+        if (!base) return;
+        const by = degrees - (base.layers[0]?.rotation ?? 0);
+        const about = { x: base.box.x + base.box.width / 2, y: base.box.y + base.box.height / 2 };
+        blockChanged(
+          base,
+          Object.fromEntries(base.layers.map((l) => [l.id, turnedAbout(l, by, about)])),
+        );
+        return;
+      }
+      if (!pickedId) return;
+      const drawnTall = stage.current?.heightOf(pickedId) ?? 0;
+      change((d) => {
+        const l = thingIn(d, pickedId);
+        if (!l) return d;
+        const height =
+          l.kind === 'text' ? drawnTall : l.kind === 'shape' && l.shape === 'line' ? 0 : l.height;
+        return withLayerChanged(
+          d,
+          pickedId,
+          turnedAboutMiddle(
+            { x: l.x, y: l.y, width: l.width, height, rotation: l.rotation },
+            degrees,
+          ),
+        );
+      }, `${pickedId}:${key}`);
+    },
+    // Several picked: the box they fill goes to an X or a Y typed in, and they keep their places in it.
+    moveTo: (to, key) => {
+      if (!block || !blockIds.length) return;
+      const dx = to.x === undefined ? 0 : to.x - block.x;
+      const dy = to.y === undefined ? 0 : to.y - block.y;
+      change(
+        (d) =>
+          withLayersChanged(
+            d,
+            Object.fromEntries(
+              thingsIn(d, blockIds).map((l) => [l.id, { x: tidy(l.x + dx), y: tidy(l.y + dy) }]),
+            ),
+          ),
+        `${blockIds.join(',')}:${key}`,
+      );
+    },
+    // Several picked: every one is held that way, or let go.
+    hold: (way, held) =>
+      change((d) =>
+        withLayersChanged(
+          d,
+          Object.fromEntries(blockIds.map((id) => [id, { [way]: held ? true : undefined }])),
+        ),
+      ),
+    lock: lockPicked,
+    // The box made as wide as its words, which stay where they are on the page. Several picked: every box of words
+    // among them that isn't locked.
+    fitWords: () => {
+      if (pickedAll.length > 1) {
+        const fits = pickedAll.flatMap((l) => {
+          if (l.kind !== 'text' || l.locked) return [];
+          const widest = stage.current?.wordsWidthOf(l.id);
+          const fit = widest ? fitToWords(l, widest) : null;
+          return !fit || Math.abs(fit.width - l.width) < 0.5 ? [] : [[l.id, fit] as const];
+        });
+        if (fits.length) change((d) => withLayersChanged(d, Object.fromEntries(fits)));
+        return;
+      }
+      if (picked?.kind !== 'text') return;
+      const widest = stage.current?.wordsWidthOf(picked.id);
+      if (!widest) return;
+      if (Math.abs(fitToWords(picked, widest).width - picked.width) < 0.5) return;
+      change((d) => {
+        const l = thingIn(d, picked.id);
+        return l?.kind === 'text' ? withLayerChanged(d, l.id, fitToWords(l, widest)) : d;
+      });
+    },
+    tryFont: (font) =>
+      setFontTry(
+        font && (picked?.kind === 'text' || picked?.kind === 'chart')
+          ? { id: picked.id, font }
+          : null,
+      ),
+    order: (how: Order) => pickedId && change((d) => withLayerMoved(d, pickedId, how)),
+    canOrder: (how: Order) => !!pickedId && canMove(doc, pickedId, how),
+    copy: copyPicked,
+    remove: removePicked,
+    group: groupPicked,
+    ungroup: ungroupPicked,
+    canGroup: canGroup(doc, liveIds),
+    canUngroup: canUngroup(doc, liveIds),
+    crop: () => pickedId && setCroppingId(pickedId),
+    showAll: () => pickedId && cropTo(pickedId, null),
+    choosePicture: () => setPanel('pictures'),
+    takeOut: () =>
+      pickedId &&
+      change((d) => {
+        const l = thingIn(d, pickedId);
+        return isFilledFrame(l) ? withLayerReplaced(d, l.id, frameEmptied(l)) : d;
+      }),
+    cutOut: () => {
+      if (pickedId && cutOutFrom) void aiPictures.cutOut(pickedId, cutOutFrom);
+    },
+  };
+
+  // ---------------------------------------------------------------- its pages
+
+  const showPage = useCallback((id: string) => {
+    setEditingId(null);
+    setPickedIds(NONE);
+    setPageId(id);
+  }, []);
+  const pages: PagesActions = {
+    show: showPage,
+    add: () => {
+      if (!canAddPage(doc)) {
+        toast.error(W.pages.full(DESIGN_LIMITS.pages));
+        return;
+      }
+      const made = newPage(first);
+      change((d) => withPage(d, made, first.id));
+      showPage(made.id);
+    },
+    copy: () => {
+      if (!canAddPage(doc)) {
+        toast.error(W.pages.full(DESIGN_LIMITS.pages));
+        return;
+      }
+      const made = copyOfPage(first);
+      change((d) => withPage(d, made, first.id));
+      showPage(made.id);
+    },
+    remove: () => {
+      if (doc.pages.length < 2) return;
+      const next = doc.pages[pageNo + 1] ?? doc.pages[pageNo - 1]!;
+      change((d) => withoutPage(d, first.id));
+      showPage(next.id);
+      toast.success(W.pages.removed(pageNo + 1));
+    },
+    move: (by) => change((d) => withPageMoved(d, first.id, by)),
+  };
+
+  // ---------------------------------------------------------------- keys
+
+  const root = useRef<HTMLDivElement>(null);
+  const clipboard = useRef<readonly DesignLayer[]>([]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        typingIn(e.target) ||
+        downloading ||
+        emailing ||
+        versions ||
+        attaching ||
+        resizing ||
+        croppingId
+      )
+        return;
+      // Keys pressed in the Assistant's panel or an open menu are theirs, not the page's.
+      const from = e.target as Node | null;
+      if (from && from !== document.body && !root.current?.contains(from)) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+      if (mod && key === 'z') {
+        e.preventDefault();
+        step({ type: e.shiftKey ? 'redo' : 'undo' });
+        return;
+      }
+      if (mod && key === 'y') {
+        e.preventDefault();
+        step({ type: 'redo' });
+        return;
+      }
+      if (mod && key === 'v' && clipboard.current.length) {
+        e.preventDefault();
+        addAll(copiesOfLayers(clipboard.current, page));
+        return;
+      }
+      if (mod && key === 'a') {
+        // Everything on the page that isn't locked.
+        e.preventDefault();
+        pickAll();
+        return;
+      }
+      const now = thingsIn(docNow.current, liveIds);
+      if (!now.length) return;
+      if (mod && key === 'c') {
+        clipboard.current = now;
+        return;
+      }
+      if (mod && key === 'd') {
+        e.preventDefault();
+        copyPicked();
+        return;
+      }
+      if (mod && key === 'g') {
+        e.preventDefault();
+        if (e.shiftKey) ungroupPicked();
+        else groupPicked();
+        return;
+      }
+      if (e.key === 'Escape') {
+        setPickedIds(NONE);
+        return;
+      }
+      // A locked thing stays as it is: the keys act on the rest.
+      const free = now.filter((l) => !l.locked);
+      if (!free.length) return;
+      // Enter types over the words that are picked: from the page itself, never from a button it would press.
+      if (e.key === 'Enter' && !mod && now.length === 1 && now[0]!.kind === 'text') {
+        const on = e.target as Node | null;
+        if (on === document.body || (on && holder.current?.contains(on))) {
+          e.preventDefault();
+          setEditingId(now[0]!.id);
+        }
+        return;
+      }
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        const gone = free.map((l) => l.id);
+        change((d) => withoutLayers(d, gone));
+        setPickedIds((was) => was.filter((id) => !gone.includes(id)));
+        return;
+      }
+      const by = e.shiftKey ? 10 : 1;
+      const move: Record<string, [number, number]> = {
+        ArrowLeft: [-by, 0],
+        ArrowRight: [by, 0],
+        ArrowUp: [0, -by],
+        ArrowDown: [0, by],
+      };
+      const d = move[e.key];
+      if (d) {
+        e.preventDefault();
+        const ids = free.map((l) => l.id);
+        change(
+          (was) =>
+            withLayersChanged(
+              was,
+              Object.fromEntries(
+                thingsIn(was, ids).map((l) => {
+                  // One held a way stays put that way.
+                  const go = heldMove(l, d[0], d[1]);
+                  return [l.id, { x: tidy(l.x + go.dx), y: tidy(l.y + go.dy) }];
+                }),
+              ),
+            ),
+          `${ids.join(',')}:nudge`,
+        );
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [
+    addAll,
+    attaching,
+    change,
+    copyPicked,
+    croppingId,
+    downloading,
+    emailing,
+    groupPicked,
+    liveIds,
+    page,
+    pickAll,
+    resizing,
+    ungroupPicked,
+    versions,
+  ]);
+
+  // ---------------------------------------------------------------- the right-click menu
+
+  const pageMenu: PageMenuActions = {
+    copy: copyPicked,
+    remove: removePicked,
+    group: groupPicked,
+    ungroup: ungroupPicked,
+    canGroup: props.canGroup,
+    canUngroup: props.canUngroup,
+    lock: lockPicked,
+    order: props.order,
+    canOrder: props.canOrder,
+    paste: () => addAll(copiesOfLayers(clipboard.current, page)),
+    canPaste: clipboard.current.length > 0,
+    pickAll,
+  };
+  const closeMenu = useCallback(() => {
+    setMenu(null);
+    // The page gets the keys back.
+    holder.current?.focus({ preventScroll: true });
+  }, []);
+
+  // ---------------------------------------------------------------- typing over words
+
+  const typing = useRef<HTMLTextAreaElement>(null);
+  const [typed, setTyped] = useState('');
+  useEffect(() => {
+    if (!editing) return;
+    setTyped(editing.text);
+    const el = typing.current;
+    if (!el) return;
+    el.focus();
+    el.select();
+    // Only as words start being typed over: not again with every letter.
+  }, [editingId]);
+  useEffect(() => {
+    const el = typing.current;
+    if (!el || !editing) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [typed, editing, zoom]);
+  const doneTyping = useCallback(() => {
+    const id = editingId;
+    if (!id) return;
+    setEditingId(null);
+    if (!typed.trim()) {
+      change((d) => withoutLayer(d, id));
+      setPickedIds(NONE);
+    } else change((d) => withLayerChanged(d, id, { text: typed.slice(0, DESIGN_LIMITS.text) }));
+  }, [change, editingId, typed]);
+  const at = editing ? stage.current?.screenOf(editing.id) : null;
+  const typingStyle: CSSProperties | undefined =
+    editing && at
+      ? {
+          left: at.left,
+          top: at.top,
+          width: editing.width * at.zoom,
+          transform: `rotate(${editing.rotation}deg)`,
+          fontFamily: `"${editing.font}", sans-serif`,
+          fontSize: editing.size * at.zoom,
+          fontWeight: editing.weight,
+          fontStyle: editing.italic ? 'italic' : 'normal',
+          textDecoration: editing.underline ? 'underline' : 'none',
+          lineHeight: editing.lineHeight,
+          letterSpacing: `${editing.spacing}em`,
+          textAlign: editing.align,
+          color: editing.color,
+        }
+      : undefined;
+
+  // ---------------------------------------------------------------- the name, and leaving
+
+  const rename = async () => {
+    const next = name.trim();
+    if (!next) {
+      setName(savedName.current);
+      return;
+    }
+    if (next === savedName.current) return;
+    try {
+      unwrap(
+        await apiBrowser().POST('/v1/commands/design.design.rename', {
+          body: { workspaceId, designId, name: next },
+        }),
+      );
+      savedName.current = next;
+      setName(next);
+    } catch (e) {
+      setName(savedName.current);
+      toast.error(e instanceof ApiError ? errorMessage(e) : W.renameFailed);
+    }
+  };
+
+  const backHref = design.template
+    ? templatesHref(workspaceId, { yours: true })
+    : designHref(workspaceId);
+  const leave = async () => {
+    await flush();
+    router.push(backHref);
+    router.refresh();
+  };
+
+  // ---------------------------------------------------------------- the Assistant, beside the editor
+
+  const a = useAssistant();
+  const beside = a.open && a.docked;
+  // Its panel takes 400 px: on a smaller screen the left panel folds away, to leave the page room.
+  useEffect(() => {
+    if (beside && window.innerWidth < 1500) setPanel(null);
+  }, [beside]);
+
+  // What isn't saved yet is saved as the Assistant starts on a question, so its change is made to the page as it is.
+  useEffect(() => {
+    if (a.running) void saveNow();
+  }, [a.running, saveNow]);
+
+  /** A drawing saved from outside this window, shown in place of the one here. */
+  const take = useCallback(
+    (back: { doc: DesignDoc; revision: number }, how: 'replace' | 'take') => {
+      saved.current = { doc: back.doc, revision: back.revision };
+      refused.current = null;
+      setRefusal(null);
+      setSave('saved');
+      setEditingId(null);
+      step({ type: how, doc: back.doc });
+      void keepPicture(back.doc, back.revision);
+    },
+    [keepPicture],
+  );
+
+  /**
+   * Reads the design again after the Assistant did something, and shows what changed: its drawing, its name, or that
+   * it's gone. With changes here not saved yet the drawing is left alone: the save says it changed elsewhere, and
+   * offers a reload.
+   */
+  const catching = useRef<'no' | 'yes' | 'again'>('no');
+  const catchUp = useCallback(async () => {
+    if (catching.current !== 'no') {
+      catching.current = 'again';
+      return;
+    }
+    do {
+      catching.current = 'yes';
+      try {
+        const now = unwrap(
+          await apiBrowser().POST('/v1/queries/design.design.get', {
+            body: { workspaceId, designId },
+          }),
+        );
+        if (now.name !== savedName.current) {
+          savedName.current = now.name;
+          setName(now.name);
+          toast.success(W.assistant.renamed(now.name));
+        }
+        if (
+          now.revision !== saved.current.revision &&
+          docNow.current === saved.current.doc &&
+          !saving.current
+        ) {
+          take(
+            {
+              // A page of it that says no size is the design's size as it is now.
+              doc: withSizesSaid(now.doc as unknown as DesignDoc, {
+                sizeKey: now.sizeKey,
+                unit: now.unit,
+                width: now.width,
+                height: now.height,
+              }),
+              revision: now.revision,
+            },
+            'take',
+          );
+          toast.success(W.assistant.changed);
+        }
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) {
+          toast.message(W.assistant.gone);
+          router.push(backHref);
+          router.refresh();
+        }
+        // Anything else: the next save says so if the design moved on.
+      }
+    } while ((catching.current as string) === 'again');
+    catching.current = 'no';
+  }, [backHref, designId, router, take, workspaceId]);
+
+  // Each thing the Assistant finishes while the editor is open: the ones done before it opened are left alone.
+  const seen = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const done = Object.entries(a.calls)
+      .filter(
+        ([, c]) =>
+          (c.status === 'done' || c.status === 'confirmed') &&
+          (!c.tool || c.tool.startsWith('design_')),
+      )
+      .map(([id]) => id);
+    if (!seen.current) {
+      seen.current = new Set(done);
+      return;
+    }
+    const fresh = done.filter((id) => !seen.current!.has(id));
+    if (!fresh.length) return;
+    for (const id of fresh) seen.current.add(id);
+    void catchUp();
+  }, [a.calls, catchUp]);
+
+  const status =
+    save === 'saving'
+      ? W.saving
+      : save === 'saved'
+        ? W.saved
+        : save === 'unsaved'
+          ? W.unsaved
+          : W.saveFailed;
+
+  return (
+    <div
+      ref={root}
+      className={cn(
+        'fixed inset-y-0 left-0 z-40 flex flex-col bg-bg text-text',
+        // The Assistant's panel, docked, keeps its 400 px beside the editor.
+        beside ? 'right-[400px]' : 'right-0',
+      )}
+      data-testid="design-editor"
+      data-beside-assistant={beside || undefined}
+    >
+      <p className="m-auto max-w-[340px] px-6 text-center text-[15px] text-text-2 md:hidden">
+        {W.tooNarrow}
+      </p>
+      <header className="@container hidden h-14 flex-none items-center gap-2 border-b border-border bg-card px-3 md:flex">
+        <button
+          type="button"
+          onClick={() => void leave()}
+          className="flex h-8 items-center gap-1 rounded-control px-2 text-[13.5px] font-medium text-text-2 hover:bg-card-2 hover:text-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          data-testid="design-back"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden />
+          {design.template ? DESIGN_WORDS.templates.title : W.back}
+        </button>
+        <span className="h-5 w-px bg-border" aria-hidden />
+        <input
+          aria-label={W.nameLabel}
+          value={name}
+          maxLength={DESIGN_LIMITS.name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => void rename()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Escape') {
+              setName(savedName.current);
+              e.currentTarget.blur();
+            }
+          }}
+          className="h-8 w-[min(280px,26vw)] min-w-0 rounded-control border border-transparent bg-transparent px-2 text-[14px] font-semibold text-text hover:border-border-strong focus:border-accent focus:bg-card focus:outline-none focus:ring-[3px] focus:ring-ring"
+          data-testid="design-name"
+        />
+        {design.template ? (
+          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11.5px] font-medium text-accent-text">
+            {DESIGN_WORDS.templates.badge}
+          </span>
+        ) : null}
+        <span
+          className={cn('text-[12.5px]', save === 'failed' ? 'text-danger-text' : 'text-text-3')}
+          role="status"
+          data-testid="design-save-state"
+          data-state={save}
+        >
+          {save === 'conflict' ? '' : status}
+        </span>
+        {save === 'failed' ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              refused.current = null;
+              void saveNow();
+            }}
+            data-testid="design-save-again"
+          >
+            {W.tryAgain}
+          </Button>
+        ) : null}
+        <div className="ml-auto flex items-center gap-1">
+          <IconButton
+            label={W.undo}
+            disabled={!state.past.length}
+            onClick={() => step({ type: 'undo' })}
+            testId="design-undo"
+          >
+            <Undo2 className="h-4 w-4" aria-hidden />
+          </IconButton>
+          <IconButton
+            label={W.redo}
+            disabled={!state.future.length}
+            onClick={() => step({ type: 'redo' })}
+            testId="design-redo"
+          >
+            <Redo2 className="h-4 w-4" aria-hidden />
+          </IconButton>
+          <span className="mx-1.5 h-5 w-px bg-border" aria-hidden />
+          <IconButton
+            label={W.zoomOut}
+            onClick={() => stage.current?.setZoom(zoomStep(zoom, 'out'))}
+            testId="design-zoom-out"
+          >
+            <Minus className="h-4 w-4" aria-hidden />
+          </IconButton>
+          <span
+            className="w-11 text-center text-[12.5px] tabular-nums text-text-2"
+            data-testid="design-zoom"
+          >
+            {Math.round(zoom * 100)}%
+          </span>
+          <IconButton
+            label={W.zoomIn}
+            onClick={() => stage.current?.setZoom(zoomStep(zoom, 'in'))}
+            testId="design-zoom-in"
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+          </IconButton>
+          <IconButton
+            label={W.zoomFit}
+            pressed={fit}
+            onClick={() => stage.current?.zoomToFit()}
+            testId="design-zoom-fit"
+          >
+            <Maximize className="h-4 w-4" aria-hidden />
+          </IconButton>
+          <span className="mx-1.5 h-5 w-px bg-border" aria-hidden />
+          {a.enabled ? (
+            <button
+              type="button"
+              onClick={a.toggle}
+              aria-pressed={a.open}
+              aria-keyshortcuts={a.shortcut?.aria}
+              aria-label={W.assistant.open}
+              title={a.shortcut ? `${W.assistant.open} (${a.shortcut.title})` : W.assistant.open}
+              className={cn(
+                'mr-1.5 flex h-8 flex-none items-center gap-1.5 rounded-control border px-2 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+                a.open
+                  ? 'border-transparent bg-accent-soft text-accent-text'
+                  : 'border-border bg-card text-text-2 hover:bg-card-2 hover:text-text',
+              )}
+              data-testid="design-ask"
+            >
+              <AssistantMark size={18} />
+              <span className="hidden @[1180px]:inline">{W.assistant.open}</span>
+            </button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="secondary"
+            className="mr-1.5"
+            aria-label={DESIGN_WORDS.email.open}
+            title={DESIGN_WORDS.email.open}
+            onClick={() => {
+              setEditingId(null);
+              setEmailing(true);
+            }}
+            data-testid="design-make-email"
+          >
+            <Mail className="h-3.5 w-3.5" aria-hidden />
+            <span className="hidden @[900px]:inline">{DESIGN_WORDS.email.open}</span>
+          </Button>
+          <Button
+            size="sm"
+            aria-label={W.download}
+            title={W.download}
+            onClick={() => {
+              setEditingId(null);
+              setDownloading(true);
+            }}
+            data-testid="design-download"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden />
+            <span className="hidden @[900px]:inline">{W.download}</span>
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={W.more}
+              title={W.more}
+              className="ml-0.5 flex h-8 w-8 items-center justify-center rounded-control text-text-2 hover:bg-card-2 hover:text-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+              data-testid="design-editor-more"
+            >
+              <MoreHorizontal className="h-[18px] w-[18px]" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onSelect={() => {
+                  setEditingId(null);
+                  setVersions(true);
+                }}
+                data-testid="design-versions"
+              >
+                <HistoryIcon className="h-4 w-4" aria-hidden />
+                {DESIGN_WORDS.versions.open}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
+                  setEditingId(null);
+                  setResizing('all');
+                }}
+                data-testid="design-resize"
+              >
+                <Maximize2 className="h-4 w-4" aria-hidden />
+                {DESIGN_WORDS.resize.action}
+              </DropdownMenuItem>
+              {design.template ? null : (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setEditingId(null);
+                    setAttaching(true);
+                  }}
+                  data-testid="design-attach"
+                >
+                  <UserPlus className="h-4 w-4" aria-hidden />
+                  {DESIGN_WORDS.attach.open}
+                </DropdownMenuItem>
+              )}
+              {design.template ? null : (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setEditingId(null);
+                    setMany(true);
+                  }}
+                  data-testid="design-many"
+                >
+                  <Users className="h-4 w-4" aria-hidden />
+                  {DESIGN_WORDS.many.open}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
+
+      {save === 'conflict' || (save === 'failed' && refusal) ? (
+        <div
+          className="hidden flex-none items-center justify-between gap-3 border-b border-border bg-danger-soft px-4 py-2 text-[13px] text-danger-text md:flex"
+          role="alert"
+          data-testid="design-save-refusal"
+        >
+          <span>{refusal}</span>
+          {save === 'conflict' ? (
+            <Button variant="secondary" size="sm" onClick={() => window.location.reload()}>
+              {W.reload}
+            </Button>
+          ) : null}
+        </div>
+      ) : design.template ? (
+        <p className="hidden flex-none border-b border-border bg-accent-soft px-4 py-1.5 text-[12.5px] text-accent-text md:block">
+          {DESIGN_WORDS.templates.changing}
+        </p>
+      ) : null}
+
+      <div className="hidden min-h-0 flex-1 md:flex">
+        <Rail
+          workspaceId={workspaceId}
+          open={panel}
+          onOpen={setPanel}
+          canGraphics={design.graphics === true}
+          canFrames={design.frames === true}
+          canCharts={design.charts === true}
+          intoFrame={frameToFill(pickedAll) !== null}
+          kit={kit}
+          layers={first.layers}
+          picked={picked}
+          pickedIds={pickedIds}
+          actions={rail}
+          ai={aiPictures}
+        />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-card-2">
+            <div
+              ref={holder}
+              tabIndex={0}
+              className="absolute inset-0 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring"
+              role="application"
+              aria-label={W.pageLabel}
+              // The menu key (or Shift+F10) on the page itself: a right-click is the page's own (./stage.ts).
+              onContextMenu={(e) => {
+                if (e.target !== e.currentTarget) return;
+                e.preventDefault();
+                const edge = e.currentTarget.getBoundingClientRect();
+                setEditingId(null);
+                setMenu({ x: edge.left + edge.width / 2, y: edge.top + edge.height / 2 });
+              }}
+              data-testid="design-page"
+            />
+            {editing && typingStyle ? (
+              <textarea
+                ref={typing}
+                value={typed}
+                aria-label={W.typeHere}
+                placeholder={W.typeHere}
+                spellCheck
+                rows={1}
+                maxLength={DESIGN_LIMITS.text}
+                onChange={(e) => setTyped(e.target.value)}
+                onBlur={doneTyping}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') e.currentTarget.blur();
+                }}
+                className="absolute m-0 origin-top-left resize-none overflow-hidden whitespace-pre-wrap break-words border-0 bg-transparent p-0 outline outline-[1.5px] outline-accent"
+                style={typingStyle}
+                data-testid="design-typing"
+              />
+            ) : null}
+            {lined ? (
+              <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-toast-bg px-3 py-1 text-[12.5px] text-toast-text shadow-2">
+                {lined}
+              </span>
+            ) : null}
+          </div>
+          <PagesStrip
+            doc={doc}
+            page={page}
+            showing={pageNo}
+            fontsTick={fontsTick}
+            actions={pages}
+          />
+        </div>
+        <PropsPanel
+          layer={picked}
+          several={pickedAll.length > 1 ? pickedAll.length : 0}
+          block={blockNow}
+          background={first.background}
+          backgroundFollows={!!first.backgroundFrom}
+          brandColor={kit.color}
+          moreColors={kit.moreColors}
+          brandFont={brandFont}
+          headingFont={headingFont}
+          unit={unit}
+          size={sizeWords(size)}
+          sizes={sizes.length}
+          ai={ai}
+          cutOut={
+            cutOutFrom && pickedId && aiPictures.can?.cutout
+              ? { busy: aiPictures.cutting(pickedId), stopped: aiPictures.can.stopped }
+              : null
+          }
+          canCurve={design.curvedWords === true}
+          canFrames={design.frames === true}
+          actions={props}
+        />
+      </div>
+
+      <PageMenu
+        at={menu}
+        picked={pickedAll.length}
+        locked={pickedAll.length > 0 && pickedAll.every((l) => l.locked)}
+        onClose={closeMenu}
+        actions={pageMenu}
+      />
+      <DownloadDialog
+        open={downloading}
+        onOpenChange={setDownloading}
+        workspaceId={workspaceId}
+        name={name.trim() || savedName.current}
+        size={size}
+        sizeWords={sizes.length > 1 ? DESIGN_WORDS.resize.mixed : sizeWords(size)}
+        page={page}
+        doc={doc}
+        showing={pageNo}
+        canKeep={kit.canChangeKit}
+      />
+      <MakeEmailDialog
+        open={emailing}
+        onOpenChange={setEmailing}
+        workspaceId={workspaceId}
+        name={name.trim() || savedName.current}
+        doc={onePage(doc, pageNo)}
+        page={page}
+        website={kit.business.website}
+      />
+      <VersionsDialog
+        open={versions}
+        onOpenChange={setVersions}
+        workspaceId={workspaceId}
+        designId={designId}
+        name={name.trim() || savedName.current}
+        page={page}
+        timeZone={kit.timeZone}
+        flush={flush}
+        onRestored={(back) => {
+          setPickedIds(NONE);
+          setPageId(back.doc.pages[0]!.id);
+          take(back, 'replace');
+        }}
+      />
+      <CropDialog
+        layer={cropping}
+        onClose={() => setCroppingId(null)}
+        onCrop={(to) => {
+          if (croppingId) cropTo(croppingId, to);
+          setCroppingId(null);
+        }}
+      />
+      <AttachDialog
+        open={attaching}
+        onOpenChange={setAttaching}
+        workspaceId={workspaceId}
+        designId={designId}
+        name={name.trim() || savedName.current}
+        pages={doc.pages.length}
+        blanks={attaching && blanksIn(doc).length > 0}
+        flush={flush}
+      />
+      <ManyDialog
+        open={many}
+        onOpenChange={setMany}
+        workspaceId={workspaceId}
+        designId={designId}
+        name={name.trim() || savedName.current}
+        size={size}
+        page={page}
+        doc={doc}
+        flush={flush}
+      />
+      <ResizeDialog
+        open={!!resizing}
+        onOpenChange={(o) => setResizing(o ? 'all' : false)}
+        workspaceId={workspaceId}
+        designId={designId}
+        size={size}
+        doc={doc}
+        showing={pageNo}
+        start={resizing === 'one' ? 'one' : 'all'}
+        here={design.pageSizes === true}
+        flush={flush}
+        onChange={(to, onlyThisPage) => {
+          setEditingId(null);
+          change((d) =>
+            withPagesSized(d, opened, to, onlyThisPage ? pageAt(d, pageIdNow.current) : null),
+          );
+        }}
+      />
+    </div>
+  );
+}
+
+function IconButton({
+  label,
+  disabled,
+  pressed,
+  onClick,
+  testId,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  pressed?: boolean;
+  onClick: () => void;
+  testId: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        'flex h-8 w-8 items-center justify-center rounded-control text-text-2 hover:bg-card-2 hover:text-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
+        pressed && 'bg-card-2 text-text',
+      )}
+      data-testid={testId}
+    >
+      {children}
+    </button>
+  );
+}

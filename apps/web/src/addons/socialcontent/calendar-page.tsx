@@ -119,6 +119,8 @@ export function CalendarPage({
   const [written, setWritten] = useState<WriteDone | null>(null);
   // Picking many posts, and which kind of post shows (the owner, 15 Nov).
   const [selecting, setSelecting] = useState(false);
+  // Not now on the notice that more posts wait than the plan has room for: it's back next visit.
+  const [overLater, setOverLater] = useState(false);
   const [filter, setFilter] = useState<ShowFilter>('all');
   const { picked, pick, clear } = usePicked();
   // Deleting a post is archiving its record: owners and admins (records.archive). One going up waits till it's done.
@@ -287,6 +289,18 @@ export function CalendarPage({
       return out;
     });
 
+  const overPlan = c.overPlan ?? [];
+  const reshuffle = () =>
+    act(
+      'reshuffle',
+      () =>
+        api
+          .POST('/v1/commands/socialcontent.calendar.reshuffle', {
+            body: { workspaceId, networks: overPlan.map((o) => o.network) },
+          })
+          .then(unwrap),
+      (out) => W.reshuffle.done(out.moved),
+    );
   const filled = filledLine(c);
   const drafts = c.posts.filter((p) => p.state === 'draft').length;
   const row = (p: Content, withDay = false) => (
@@ -362,6 +376,33 @@ export function CalendarPage({
 
       {/* No posts are written until the main offer is live (pick 7b). */}
       {c.offerLive ? null : <OfferNotLive workspaceId={workspaceId} />}
+
+      {/* More posts waiting than the plan has room for: Update the calendar spreads them out (the owner, 2 Dec). */}
+      {overPlan.length && !overLater ? (
+        <div
+          className="rounded-card bg-warning-soft p-4 text-warning-text md:p-5"
+          data-testid="socialcontent-calendar-over-plan"
+        >
+          <p className="text-[13.5px] font-medium">
+            {W.reshuffle.over(overPlan.map((o) => networkName(o.network)))}
+          </p>
+          <p className="mt-1 text-[12.5px] leading-[1.5]">{W.reshuffle.overHint}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              loading={busy === 'reshuffle'}
+              disabled={busy !== null && busy !== 'reshuffle'}
+              onClick={() => void reshuffle()}
+              data-testid="socialcontent-calendar-reshuffle"
+            >
+              {W.reshuffle.yes}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setOverLater(true)}>
+              {W.reshuffle.no}
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       <Card className="p-4 md:p-5">
         <div className="flex items-start gap-3">

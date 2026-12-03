@@ -57,10 +57,14 @@ export interface ApiEnv {
 //
 // Rime (the AI's Rime voices): RIME_API_KEY is the worker's, like Deepgram's.
 //
+// Unsplash (Design Studio's free photos): UNSPLASH_ACCESS_KEY is the worker's, which asks Unsplash itself.
+//
+// fal.ai (Design Studio's Remove background): FAL_KEY is the worker's, which asks fal itself.
+//
 // LiveKit (docs/video-calls.md) by prefix: the worker alone signs the tickets people join a video call with, and
 // hears LiveKit's webhooks.
 const FORBIDDEN =
-  /SECRET|SERVICE_ROLE|SIGNING_KEY|ENCRYPTION_KEY|^ADDON_PLATFORM_KEYS$|^TWILIO_|^POSTMARK_|^META_WEBHOOK_|^TURNSTILE_|^(?!CLAUDE_CODE_).*_OAUTH_|^(ANTHROPIC|OPENAI|DEEPGRAM|RIME)_|^CHAT_IP_KEY$|^GOOGLE_MAPS_SERVER_KEY$|^STRIPE_|^SQUARE_|^PAYMENTS_|^PAYPAL_|^NMI_|^AUTHORIZE_NET_|^EXPO_(?!PUBLIC_)|^LIVEKIT_/i;
+  /SECRET|SERVICE_ROLE|SIGNING_KEY|ENCRYPTION_KEY|^ADDON_PLATFORM_KEYS$|^TWILIO_|^POSTMARK_|^META_WEBHOOK_|^TURNSTILE_|^(?!CLAUDE_CODE_).*_OAUTH_|^(ANTHROPIC|OPENAI|DEEPGRAM|RIME|UNSPLASH|FAL)_|^CHAT_IP_KEY$|^GOOGLE_MAPS_SERVER_KEY$|^STRIPE_|^SQUARE_|^PAYMENTS_|^PAYPAL_|^NMI_|^AUTHORIZE_NET_|^EXPO_(?!PUBLIC_)|^LIVEKIT_/i;
 
 /** Reads and validates the API process environment. Refuses to boot with privileged keys present. */
 export function readEnv(env: NodeJS.ProcessEnv = process.env): ApiEnv {

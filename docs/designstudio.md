@@ -1,0 +1,1827 @@
+# Design Studio
+
+An add-on (`design`) where a business makes its own flyers, social posts, newsletters, business cards, postcards,
+posters and signs, in its own brand. A person picks a size, puts words, pictures, shapes, icons, graphics, frames,
+photo grids, charts, QR codes and free photos on the page, and downloads a picture or a PDF to post or print. Or they start from a ready-made template that already wears their logo, color,
+font and details. A design holds up to 12 pages, keeps its earlier versions, and goes on a customer's page as a
+file. Any design can be saved as a template of their own, and the next one started from it. One design can be made
+for each of many customers, with their own name and address in its blanks.
+
+The owner's decisions and the build order are in `HANDSFREEOS_DESIGN_STUDIO_IMPLEMENTATION_PLAN.md`. Built: part 1,
+the editor; part 2, the ready-made templates and following the brand kit; part 3, pages, PDF, earlier versions
+and files the worker draws; part 4, the Assistant making and changing designs, and AI words; part 5, icons,
+QR codes, cropping, groups, word effects, free photos and finding a design by its words; part 6, AI pictures,
+Remove background and a copy in another size; part 7, the phone app: see a design, share it and change its
+words; part 8, the bigger brand kit: more colors, a font for headings and more logos, kept in core; part 9,
+one for each customer: blanks in a design's words, filled for each of many; part 10, size and place: the size
+and the angle said on the page and typed in the panel, Keep shape, a lock for X, Y and the angle, and Fit box to
+words; part 11, picking, locking, shapes and fonts: a box dragged on the page to pick several things, a
+right-click menu, a locked thing that's picked and unlocked on the page, 16 more shapes, and a font list that tries
+a font on the page before it's kept; part 12, sizes: Change size changes the design itself, every page or
+only one, so one design holds pages of different sizes; part 13, more for words: eight more word effects,
+each on a tile that shows it, and twelve ready-made looks; part 13b, curved and wavy words; part 14, graphics:
+59 small drawings of our own (seals, ribbons, lines, backdrops, doodles and borders) in up to three colors;
+part 14b, frames and photo grids: a shape that waits for a picture and cuts it to itself, and 14 layouts of them;
+and part 15, charts: ten kinds, drawn from the names and numbers a person types or pastes in.
+The add-on is in
+`development`, offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
+business.
+
+## Where things are
+
+| What                                                            | Where                                                                                |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| The manifest: permission, kind of record, events, menu          | `packages/core/src/addons/design/manifest.ts`                                        |
+| The tables (and their Drizzle mirror)                           | `supabase/migrations/…_addon_design.sql`, `…_design_pages_versions.sql`, `tables.ts` |
+| The table of AI picture asks                                    | `supabase/migrations/…_design_ai_pictures.sql`                                       |
+| The ready sizes, a size typed in, and how big a file comes out  | `sizes.ts` (pure; the web, the server and the worker all use it)                     |
+| The drawing: its shape, its limits, fonts and a thing's name    | `doc.ts` (pure)                                                                      |
+| Lining up, snapping, where a new picture goes, and zoom         | `layout.ts` (pure)                                                                   |
+| New words, pictures, shapes and pages, and changing a drawing   | `things.ts` (pure)                                                                   |
+| Drawing a thing, and laying a page out off-screen               | `nodes.ts` (pure; whoever draws hands the engine in)                                 |
+| The drawn shapes: a star, an arrow, a heart and the rest        | `shapes.ts` (pure)                                                                   |
+| The ready-made looks for words                                  | `looks.ts` (pure)                                                                    |
+| The graphics: every one's drawing, colors, and finding one      | `graphics.ts` (pure; drawn by its own sums, nothing brought in)                      |
+| Frames and photo grids: filling, emptying, and what one shows   | `frames.ts` (pure)                                                                   |
+| The charts: laying one out, its colors, and numbers typed in    | `charts.ts` (pure; drawn by its own sums, nothing brought in)                        |
+| The icons, and finding one by a word                            | `icons.ts` (pure; written by `scripts/design-icons.mjs`, never by hand)              |
+| Free photos: the library's addresses, credits and search shapes | `photos.ts` (pure)                                                                   |
+| A design as a PDF, with a print shop's edges                    | `pdf.ts` (pure; whoever makes the file hands the writer in)                          |
+| Following the brand kit: its colors, and catching a drawing up  | `brand.ts` (pure)                                                                    |
+| The bigger brand kit itself: more colors, heading font, logos   | core's `look/look.ts`, `commands/look.ts`; Settings: `look/brand-kit.tsx`            |
+| The ready-made templates, and their words by line of work       | `starters/` (pure; read only by the server)                                          |
+| The pages' words, and every refusal's                           | `words.ts`                                                                           |
+| The pages' names in the side menu                               | `pages.ts`                                                                           |
+| Shapes and limits of what's sent                                | `schemas.ts`                                                                         |
+| Starting, renaming, saving, copying, templates, removing        | `ops/commands.ts`                                                                    |
+| Bringing an earlier version back, and putting one on a record   | `ops/commands.ts`                                                                    |
+| Reading: the lists, one design, its versions, the kit           | `ops/queries.ts`                                                                     |
+| What they share (loading a design, the kit, checking)           | `ops/common.ts`                                                                      |
+| Its answer to Search everything                                 | `ops/search.ts`                                                                      |
+| A design made from words: the three looks, and what fits        | `compose.ts` (pure; read only by the server)                                         |
+| Changing a drawing a step at a time, and reading it as a list   | `steps.ts` (pure; read only by the server)                                           |
+| AI words: what's asked of the model, and what's offered back    | `write.ts` (pure)                                                                    |
+| AI pictures: names, shapes, limits, refusals, what's sent       | `aipictures.ts` (pure), `ops/aipictures.ts`                                          |
+| Change size: laying a drawing out for another page              | `resize.ts` (pure)                                                                   |
+| A customer's details on a design: the blanks, and filling them  | `blanks.ts` (pure; the editor, the server and the worker all fill with it)           |
+| What each customer, company, lead or record fills a blank with  | `ops/fill.ts`                                                                        |
+| Where the Assistant finds each page                             | `ai-places.ts`                                                                       |
+| The phone: how a page is drawn for it, and its words as a list  | `phone.ts` (pure; the phone's screens and the worker share it)                       |
+| The worker's half: the kit's catch-up, drawing, and AI words    | `apps/worker/src/addons/design/` (`draw.ts`, `files.ts`, `words.ts`)                 |
+| The worker's free photo search, and telling the library         | `apps/worker/src/addons/design/photos.ts`                                            |
+| The worker's AI picture job, and the cut-out service            | `apps/worker/src/addons/design/aipictures.ts`, `cutouts.ts`                          |
+| The worker drawing a page for a phone                           | `apps/worker/src/addons/design/phone.ts`                                             |
+| The phone's screens: Designs, and one design                    | `apps/mobile/src/addons/design/`, routes under `(more)/a/design/`                    |
+| The Designs and Templates pages, and New design                 | `apps/web/src/addons/design/`, routes under `a/design/`                              |
+| Drawing a small picture outside the editor                      | `apps/web/src/addons/design/draw.ts`                                                 |
+| The editor, its pages strip, AI words, Download and its dialogs | `apps/web/src/addons/design/editor/`                                                 |
+| The Crop box, and where a picture is shown from                 | `editor/crop-dialog.tsx`, `editor/src.ts`                                            |
+| The right-click menu, and the font list                         | `editor/page-menu.tsx`, `editor/font-pick.tsx`                                       |
+| Small pictures of words, for an effect's tile and a look's      | `editor/shots.ts` (drawn by `wordsShots` in `editor/stage.ts`)                       |
+| Make a picture, Remove background, and Change size              | `editor/ai-pictures.tsx`, `editor/resize-dialog.tsx`, `size-picker.tsx`              |
+| Make one for each customer, and handing a file to the browser   | `editor/many-dialog.tsx`, `editor/save-file.ts`                                      |
+| The Assistant's checklist for its screens                       | `packages/core/src/assistant/ledger/design.json`                                     |
+| The screen boards the owner reviewed                            | `design/designstudio/`                                                               |
+
+## How it works
+
+- **A design is a record.** Each is a record of the add-on's kind `design_design`, so its name, timeline, tasks,
+  files and search are core's. One row in `addon_design.designs` holds the rest: its size, its drawing (`doc`), its
+  `revision`, its small picture, who made and last changed it, and when a person last changed it (`changed_at`).
+  Its earlier versions are rows in `addon_design.design_versions`.
+- **A template of the business's own is a design with `template` set.** It's listed on Templates under Your
+  templates, not on Designs. **Save as a template** makes a copy that is a template, and **Use this template** makes
+  a copy that is a design, so a template never changes under a design started from it. **Change the template** opens
+  the template itself in the editor.
+- **A ready-made template is code, not a row.** See "Ready-made templates" below.
+- **One permission, `design.use`** (admins and members by default; owners always). It covers seeing, making and
+  changing every design and template in the business. Removing one is for people who may archive records
+  (`records.archive`), which the handler checks (`design_remove_forbidden`).
+- **Remove archives.** An add-on's records are never deleted. Remove archives the design's record, and an owner or
+  admin restores it from Search everything, under Archived.
+- **The drawing.** `doc` is `{ v, pages: [{ id, background, layers }] }`, one to twelve pages. A layer is words, a
+  picture, a shape, an icon or a QR code (`kind`: `text`, `image`, `shape`, `icon`, `qr`), each with a place, a
+  size, a turn, how see-through it is, whether it's locked, and the group it's in when it's in one. The first
+  layer is at the back. Every page and every thing has an id of its own across the whole drawing. `DesignDoc` (zod)
+  is the only shape a save accepts, and it's checked again on the server.
+- **Units.** A design to post is measured in pixels, and the page is exactly that many units. A design to print is
+  measured in inches, and the page is 96 units an inch, so type sizes read like a document's.
+- **Pictures.** A picture layer points at a picture in Your pictures, or at the brand kit's logo, by its path in
+  Storage, or at a free photo by its address at the photo library (see "Free photos"). A save refuses a path that
+  isn't under the business's own id (`design_picture_not_yours`), and an address that isn't the library's own. Uploading a
+  new one in the editor is core's Your pictures upload, shown only to people who may add pictures there.
+- **Fonts.** The brand kit's Google fonts. The editor asks Google for a font once, and draws the words again when
+  it arrives.
+
+## Sizes
+
+New design offers the ready sizes in `DESIGN_SIZES`, in two groups.
+
+| To post (pixels)         | To print (inches)      |
+| ------------------------ | ---------------------- |
+| Post, 1080 × 1350        | Flyer, 8.5 × 11        |
+| Square post, 1080 × 1080 | Newsletter, 8.5 × 11   |
+| Story, 1080 × 1920       | Business card, 3.5 × 2 |
+| Wide post, 1200 × 630    | Postcard, 6 × 4        |
+| Email header, 1200 × 600 | Poster, 18 × 24        |
+|                          | Yard sign, 24 × 18     |
+
+- **A size's key is kept on each design**, so a key is never reused or renamed.
+- **Newsletter is a letter page**, the same as Flyer. It has its own name because that is what people look for when
+  they start one each month. **Email header** is the picture at the top of a campaign email, twice as sharp as the
+  600 pixels an email is wide.
+- **Your own size** is typed in inches (1 to 48) or pixels (100 to 5,000). Inches keep two decimals.
+- **A new design is named after its size** ("Newsletter") when no name is typed, and "Design" in a size of its own.
+- **A design's size is its first page's.** Every page starts that size, and any page can be given another ("Pages
+  of different sizes"). Designs, Search everything and the phone's list show the first page's size.
+
+## Following the brand kit
+
+A color, a font or a logo on a design can be the brand kit's own. Then it changes when the kit changes.
+
+- **A mark beside the value.** Words carry `colorFrom` and `fontFrom`, a shape `fillFrom` and `strokeFrom`, a logo
+  `pictureFrom`, and the page `backgroundFrom`. The value itself is always kept too, as it last came out, so a
+  drawing draws without asking anything. The marks are optional, so drawings saved before them are still valid and
+  the drawing's `version` stays 1.
+- **Six colors come from the one brand color** (`brandColor` in `brand.ts`): `brand` is the color itself, `soft` a
+  near-white tint, `deep` a dark shade, `text` the color deepened until it reads as words on white, and `onBrand`
+  and `onDeep` are white or ink, whichever reads on that color. A pale yellow gets dark words on it by itself.
+- **Until a business picks a color or font,** what follows the kit comes out in HandsFreeOS's blue and its own
+  font, and still follows. It changes the day the business picks one.
+- **In the editor,** a color set to the kit's own color starts following, and so do words set in the kit's font.
+  Any other color or font stops following (`patchWithMarks`). New shapes and new words start in the kit's color and
+  font, following. The panel says "Follows your brand kit" under one that does.
+- **A new logo takes the old one's place** at the same size on the page (the same area, in its own shape), lined up
+  where the old one was: centered, on the left or on the right. Taking the logo off the kit leaves the one on a
+  design.
+- **Catching up.** When the kit changes (`look.changed`), the worker runs `design.brand.follow`, which rewrites
+  every stored drawing in the business that follows the kit. It also runs when the add-on turns on, because an
+  add-on hears no events while it's off. And `design.design.get` answers with the drawing brought up to the kit as
+  it is now, so the editor is never behind even if the worker is.
+- **A catch-up isn't an edit.** It leaves the design's `revision` and who changed it last, and tells no event, so
+  an open editor's next save is not a conflict. It clears the small picture, which is drawn again the next time the
+  design is on screen.
+- **Its "Changed" time does move.** `private.addon_table_policies` gives the table a trigger that stamps
+  `updated_at` on every write, so a catch-up, and keeping a small picture, each read as "Changed just now" on
+  Designs. See "Not yet".
+
+## The bigger brand kit
+
+Part 8. A brand kit holds more than one color, font and logo. All of it is core's, in `workspaces.settings.look`,
+written by `look.set` and shown under **Settings → Workspace → Brand kit**, so forms, booking pages and the
+customer's pages use it too. No migration: the look is read forgivingly (`lookOf`), and a kit saved before this
+simply has none of it.
+
+- **More colors** (`look.moreColors`, up to 6). They're offered wherever a color is picked: in the editor's color
+  pickers and its Brand kit panel, and beside the color pickers of a form's and a booking page's design ("Your
+  brand colours"). `look.set` takes the whole list (`moreColors`), keeps each once and never the main color again.
+  **Nothing follows them.** A color picked from them is kept as picked; buttons and everything that follows the
+  kit stay in the main color.
+- **A font for headings** (`look.headingFont`; null is the kit's font). Words carry `fontFrom: 'heading'` instead of
+  `'brand'` and follow it (`brandFontFor`). A new heading or subheading starts that way (`wordsStart`), and so do a
+  ready-made template's and a design from words' bold words (`sketch.ts`: weight 700 and up, or `heading: true`).
+  With no heading font they come out in the kit's font, still marked, and change the day one is picked. Outside
+  Design Studio, the headings of forms, booking pages and the customer's pages take it (`--form-heading-font`,
+  `--kit-heading-font`), while the form or page has no font of its own.
+- **More logos** (`look.moreLogos`, up to 4). One is uploaded like the main logo, with `as: 'more'` on
+  `look.begin_upload`; the worker makes it the same way and `look.note_upload` keeps it beside the main one, leaving
+  the business's color alone. The editor's Brand kit panel offers them. **Only the main logo is followed:** one of
+  the others put on a design carries no `pictureFrom` and stays as it is. Pages and emails keep the main logo.
+- **A white logo is welcome there, and only there.** The main logo stands on white pages and emails, so the worker
+  still turns a too-light one down. As one more it's kept and marked `light`. A light one is never made the main
+  logo (`look_logo_light`), and never stands in when the main one is taken off.
+- **Make it the main logo** (`mainLogo`) swaps one of the others with the main one. **Remove** (`removeMoreLogo`)
+  takes one off. Taking the main logo off (`removeLogo`) lets the first of the others that shows on white stand in.
+  A logo's file stays in the `brand` bucket, because a design may still show it.
+- **One upload waits at a time.** A logo of the other kind sent while one is being made is refused
+  (`look_upload_busy`) rather than dropping the first. More logos need a main one first (`look_needs_main_logo`),
+  and a fifth is refused (`look_more_logos_full`).
+- **The Assistant** sets the colors and the heading font, takes a logo off and makes one the main logo
+  (`do_look_set`). It can't upload a logo. On a design, a step's `font` takes "heading", or either of the kit's
+  fonts by name.
+
+## Ready-made templates
+
+Templates opens on 42 starters from HandsFreeOS: 8 flyers, 7 newsletters and email headers, 18 social posts, 3
+business cards, 3 postcards, and a poster and 2 yard signs.
+
+- **Each is drawn by code** (`starters/flyers.ts`, `news.ts`, `social.ts`, `print.ts`), from scratch, with the
+  small drawing kit in `starters/sketch.ts`: boxes, circles, lines, words and the logo, placed in thousandths of the
+  page's shorter side, so one drawing suits a card and a poster.
+- **Filled on the server for the business asking** (`design.starter.list`): its logo (or its name where it has
+  none), its color and font, its phone, website and address, and words for its line of work from
+  `starters/lines.ts`. A plumber's special is a drain cleaning and a salon's is a first visit. Every word, price
+  and name is made up as a place to start. A detail the business hasn't set says so ("Your phone number").
+- **Everything in the brand's color or font is marked as following the kit,** so a design started from one keeps up
+  with the kit like any other. A test draws every template in one color, catches it up to another, and expects the
+  same drawing as starting in that color.
+- **The business's own line of work comes first** (`startersFor`), marked "For your line of work", then the ones
+  for everyone, then the rest. Only the job-site yard sign is for one group today.
+- **Words are placed by a careful guess.** Only a browser can measure words, so `sketch.ts` guesses how wide each
+  font runs (`RUNS`, measured in a browser) and shrinks a line until it's guessed to fit, a little on the safe side.
+  A font it doesn't know is given extra room.
+- **Use this template** (`design.starter.use`) makes an ordinary design from the filled drawing and opens it. The
+  event `design.starter.used` keeps the template's key.
+- **The Templates page** asks for the list after it arrives, and draws each picture in the browser as its card
+  nears the screen, one at a time. Nothing is stored for a ready-made template.
+- **Your templates** (`?show=yours`) is the business's own, as in part 1. One kind of ready-made ones is
+  `?kind=flyer`.
+
+## The editor
+
+Opens full screen from a design. It is one client component, loaded with `next/dynamic` and `ssr: false`, because
+the drawing engine (Konva) needs the browser.
+
+- **Along the top:** back to Designs (or Templates), the name (press it to rename), whether it's saved, Undo, Redo,
+  the zoom, Ask HandsFreeOS, Make it an email, Download, and a ⋯ menu with Earlier versions and Put on a customer.
+  Where there's little room the buttons keep only their pictures.
+- **Under the page:** the pages strip (see "Pages").
+- **On the left:** Words (a heading, a subheading, body words, and the business's own details: name, phone,
+  website, address, license number), Pictures (Your pictures, upload, and Free photos where they're set up), Shapes
+  (a box, a rounded box, a circle, a line and 16 drawn ones: see "Shapes"), Icons, QR code, Brand kit (the logo,
+  the brand color, the brand font, the page's color) and Layers, where each thing has a lock of its own.
+- **In the middle:** the page. Click a thing to pick it. Drag to move it; it snaps to the page's middle and edges
+  and to other things, and so do several things dragged together, as the one box they fill. Drag a corner to resize, and the round handle to turn. Double-click words, or press Enter,
+  to type over them. Double-click a picture to crop it. Shift and a click, or a box dragged on empty paper, picks
+  several things (see "Picking several things, and groups"). A right-click opens a menu for what's picked (see
+  "The right-click menu").
+- **On the right:** what can change about the thing picked, or the page's color when nothing is. One thing picked
+  starts with its size, place and angle (see "Size and place"); a box of words has AI words next (see "AI words").
+  Several things picked, or a group, have the same Size and place, for the box they fill together.
+- **Keys:** arrows nudge (Shift for a bigger step), Delete removes, Ctrl or ⌘ with Z, Y, C, V and D undo, redo,
+  copy, paste and copy in place, with A pick everything on the page, with G group and with Shift and G ungroup,
+  Escape lets go. They act on everything picked.
+- **New words go under the lowest words already on the page**, so a heading, a subheading and body words added one
+  after another don't land on top of each other.
+- **Undo is the drawing before.** Every change answers a new drawing (`things.ts`), and the editor keeps the last 100. Changes to one thing within 1.2 seconds are one step, so dragging a slider is one undo.
+- **The Assistant beside the editor.** Ask HandsFreeOS (or Ctrl+J, ⌘J on a Mac) opens the Assistant. From 1024
+  pixels wide its panel docks, and the editor moves over for it rather than covering it; on a smaller screen the
+  left panel folds away to leave the page room. As the Assistant starts on a question the editor saves what isn't
+  saved yet. When something the Assistant did finishes, the editor reads the design again: a new drawing takes the
+  place of the one showing as one change, so Undo takes it back, and a new name shows too. With changes here still
+  unsaved at that moment the drawing is left alone, and the save's own refusal (`design_changed_elsewhere`) offers
+  a reload. Keys pressed in the Assistant's panel, or in an open menu, never move or remove what's picked.
+
+`stage.ts` is the only file in the web app that talks to Konva. The code that makes each thing into a shape and
+dresses it is core's (`nodes.ts`), handed the engine, so the editor's page, a download, a small picture and a file
+the worker draws all come from one place. That is why a file matches the screen.
+
+## Pages
+
+A design holds up to 12 pages: both sides of a card, a carousel's slides, a newsletter's pages. They start all
+one size, and any page can be given a size of its own ("Pages of different sizes").
+
+- **The strip under the page** shows each page as a small picture in its own shape, with its number. Pressing one
+  shows it. Beside
+  them: move earlier, move later, copy, remove (never the last one) and Add a page.
+- **A new page starts on the paper of the one it comes after,** at its size, still following the brand kit where
+  that one does. A copy has ids of its own.
+- **A thing is added to the page that's showing.** Changing, moving and removing a thing find its page on their own
+  (`things.ts`), so the rest of the editor never asks which page.
+- **Undo covers pages too.** Removing a page says so, and Undo brings it back.
+- **The small picture on Designs is the first page.** The card says how many pages when there's more than one.
+- **The ready-made templates are one page each.**
+
+## Picking several things, and groups
+
+- **Shift and a click adds a thing to what's picked,** or takes it out. Ctrl or ⌘ with A picks everything on the
+  page that isn't locked. Clicking empty paper lets go, unless Shift is held.
+- **A box dragged on empty paper picks everything it touches,** however little of it (`boxesTouch`, on each
+  thing's box as it sits on the page, turned or not), as the box is drawn. It can start beside the page too. A
+  group comes whole. With Shift held it adds to what was picked. A drag that starts on a locked thing draws the box
+  as well, so a locked background never gets in the way of picking what's on it. A press that moves less than 4
+  pixels is a click, not a box.
+- **Several things move, resize and turn as one.** They resize by their corners only, keeping their shape, so a
+  turned thing never skews. Every thing's change lands as one step, so one Undo takes the whole move back.
+- **Dragged together they snap as one.** The box they fill meets the page's middle and edges and the other
+  things', with the same guide lines as one thing dragged, and every one of them takes the same nudge
+  (`snapTogether`, in `stage.ts`). Before the owner's note of 2 Dec 2026 only a thing dragged alone snapped, so a
+  group never showed a guide. One of them held a way keeps the lot from snapping that way.
+- **The right-hand panel says how many are picked,** with their size, place and angle to type (see "Size and place
+  for several things"), Group, Ungroup, Line up on the page (the block of them moves as one), Lock, Copy and
+  Remove.
+- **A group is a mark on each thing,** not a thing of its own: `group`, an id the things share, all on one page
+  (`withGroup`, `withoutGroup`). So layers, saving, drawing and the Assistant's steps need nothing new for it.
+- **One click picks the whole group. A second click picks the one thing inside it,** to change its words or its
+  color. Layers picks a thing alone too, and marks each grouped thing.
+- **A copy of a group is a group of its own.** Removing things leaves the rest of their group together; a group
+  left with one thing is no group.
+- **A locked thing stays put.** It's left out when several are picked on the page, and a move of its group leaves
+  it where it is. A group locked whole is one locked thing. See "Locked things".
+
+## The right-click menu
+
+A right-click on the page (or the keyboard's menu key, with the page in focus) opens a short menu where the pointer
+is. Part 11, from the owner's notes of 2 Dec 2026. It does nothing the right-hand panel and the keys don't: it's a
+shorter way to Group and Lock.
+
+- **A right-click picks what it's on first,** unless that's already among the things picked: then they all stay
+  picked. On a thing in a group it picks the group. On empty paper it lets go of everything. On a handle of what's
+  picked, or on a locked thing's lock, the pick stays as it is.
+- **With one thing picked:** Copy, Lock, Bring to the front, Bring forward, Send back, Send to the back, Remove.
+- **With several:** Copy, Group or Ungroup (whichever can be done), Lock, Remove. Lock locks every one. One whole
+  group stays picked, as the one locked thing it now is; things that aren't a group are let go, since locked
+  things aren't picked together.
+- **On a locked thing:** Unlock and Copy.
+- **On empty paper:** Pick everything on the page, and Paste, once something was copied with Ctrl or ⌘ and C.
+- **Copy is the panel's Copy:** a copy lands beside the thing. Ctrl or ⌘ with C still copies to paste later.
+- **It's a menu like any other** (`page-menu.tsx`, core's dropdown, opened from a spot with no size where the
+  pointer was). Arrow keys, Enter and Escape work in it, and its keys never reach the page.
+
+## Locked things
+
+Lock is at the foot of the right-hand panel, in the right-click menu and on each row of Layers. A locked thing
+can't be moved, resized, turned, typed over or cropped until it's unlocked.
+
+- **A click picks a locked thing, alone.** Before part 11 it could only be picked from Layers, and nothing on the
+  page said why it wouldn't move. Now it shows its frame with no handles, and a small lock at its top right corner.
+- **Pressing that lock unlocks it.** So do Unlock in the right-click menu, the notice at the top of the right-hand
+  panel ("Locked: it can't be moved, resized or turned."), the Unlock button at the panel's foot and its row in
+  Layers.
+- **It's never picked with other things.** Shift and a click on one does nothing, a dragged box and Ctrl or ⌘ with
+  A leave it out, and a drag that starts on it draws the picking box instead of moving it. The one exception is
+  its own group: picked through another thing of the group it comes along, and stays where it is when they move.
+- **A group locked whole is one locked thing.** Lock on a group, from the panel's foot or the right-click menu,
+  locks every thing in it and leaves it picked. A click on any of them picks them all, in one frame with no
+  handles and one lock at its corner; that lock, the panel's notice ("Locked: they can't be moved, resized or
+  turned.") and Unlock in the menu unlock them all. With only some of a group locked, a click on a locked one
+  still picks it alone.
+- **Layers shows a closed lock on a locked thing's row always,** and an open one on the other rows as the pointer
+  or the keyboard reaches them. Pressing it locks or unlocks without picking the thing.
+- **Its colors and words can still be set from the panel,** as before: Lock is about where it sits.
+
+## Shapes
+
+The Shapes panel has a box, a rounded box, a circle and a line, and from part 11 sixteen drawn shapes: a triangle,
+a right triangle, a diamond, a pentagon, a hexagon, an octagon, a star, a burst, an arrow, a two-way arrow, a
+chevron, a heart, a speech bubble, a plus, a slanted box and a trapezoid.
+
+- **Each is an outline on a square one unit to a side** (`shapes.ts`, `DRAWN_SHAPES`): moves, lines and curves,
+  drawn by hand here. It's stretched to the shape's own box, so a triangle can be made tall or flat.
+- **They're shapes like a box:** the same `shape` layer, with the outline's key in `shape` ("star"). Fill, outline,
+  thickness, see-through, size, place, angle, locks, groups, copies and layers work unchanged. Rounded corners are
+  the box's alone.
+- **The engine's own pen draws them** (`drawShape` in `nodes.ts`, a box told how to draw itself), so the editor, a
+  download, a small picture and a file the worker draws all come from the one list, and nothing new is loaded. A
+  click lands on the shape itself, not on the empty corners of its box.
+- **A new one starts as wide for its height as it's meant to look** (`aspect`): a star regular, an arrow long. One
+  that squashing would spoil (a star, a burst, a heart, a plus, a pentagon, a hexagon, an octagon) starts with
+  Keep shape on, which a click lets go.
+- **A tile in the panel is the same outline** as an SVG path (`shapePath`), so the tile can't drift from the shape.
+- **The Assistant adds one by its key** (`add_shape` with `shape: "star"`), and reads it back by that key.
+- **A design as an email** draws one as part of a picture, as it does a circle.
+
+## Trying a font
+
+The Font box on a box of words opens a list of every font, each written in its own letters. Part 11, from the
+owner's notes of 2 Dec 2026.
+
+- **Resting the pointer on a font shows the picked words on the page in it.** Moving off the list, or shutting it,
+  puts them back. Arrowing through the list tries each font the same way.
+- **Nothing changes until one is clicked** (or Enter is pressed on the one being tried). A try isn't in the
+  drawing: the editor hands the page a copy with that one box's font swapped (`fontTry` in `editor.tsx`). So
+  there's nothing to save, nothing for Undo, and the small pictures don't flicker.
+- **The weight comes with it.** A font with no weight like the words' own is tried, and kept, in its nearest
+  (`nearestWeight`).
+- **The brand kit's font and heading font come first,** marked. A font from somewhere else (one Match my website
+  found) stays in the list at the end while the words are in it.
+- **Typing finds a font by name.** The cursor starts in the box (click, then type), and Enter keeps the only one
+  found.
+- **The fonts' letters are asked for when the list opens,** not with the editor (`fontsReady`): most visits never
+  open it. Until a font arrives its name shows in the stand-in.
+
+## Size and place
+
+At the top of the right-hand panel when one thing is picked: its width, height, X, Y and angle, to read and to
+type. Part 10, from the owner's notes of 2 Dec 2026.
+
+- **Pixels on a design to post, inches on one to print.** The drawing keeps its own units either way, 96 to an
+  inch; `shownLength` and `lengthTyped` (`sizes.ts`) turn them into what's shown and back. X and Y are how far the
+  thing's top left corner is from the page's, before it's turned.
+- **The page says the size while a thing is resized, and the angle while it's turned,** in a small dark label
+  under the thing: "320 × 180", "2.5 × 1.25 in", "45°". Several things picked show the size of the block of them.
+  The label is `stage.ts`'s (`measure`), and shows only during the drag.
+- **A typed size.** Words take a width, and stand as tall as their lines need. A line takes a length. A picture, an
+  icon and a QR code always keep their shape, so typing one side works out the other (`sizedTo`).
+- **Keep shape** is the link between a shape's width and height: `lockRatio` on the shape. With it on,
+  typing one side works out the other, and on the page the shape resizes by its corners only. It's off for a new
+  box, circle or triangle, as shapes always were, and on for a new star, heart and the like (see "Shapes").
+- **A typed angle turns the thing about its middle** (`turnedAboutMiddle`), as the round handle does, so its X and
+  Y change with it and come back when it's turned back. Angles are kept from -180 to 180 (`tidyTurn`).
+- **A lock beside X, Y or the angle holds just that** (`lockX`, `lockY`, `lockTurn`). Held left to right, a thing
+  can't be dragged, nudged with the arrow keys, lined up or snapped that way, and still moves up and down
+  (`heldMove`). Held both ways it can't be dragged at all. With its angle held, the round handle goes; several
+  things picked can't be turned while one of them is held. The box beside a closed lock is greyed.
+- **A hold is not Lock.** A locked thing can't be moved, resized or turned at all (see "Locked things"). A held
+  thing can still be resized, typed in and recolored, and resizing it from its left or its top still moves that
+  side.
+- **Fit box to words** brings a box of words in to its widest line (`fitWidthOf`; the browser measures the line,
+  `wordsWidthOf`). Words on the left stay where they start, centered ones keep their middle and ones on the right
+  keep where they end, turned or not (`widthInPlace`). One Undo takes it back.
+- **The Assistant** sets `lockX`, `lockY`, `lockTurn` and `lockRatio` in a `change` step, and reads them back as
+  `held` on a thing. Sizes, places and angles it could always set; a step's `rotation` now turns a thing about its
+  middle too, unless the same step says where it goes (before part 10 it swung about its top left corner). It
+  can't fit a box to its words exactly: only a browser measures words, so it sets a width by numbers.
+
+## Size and place for several things
+
+Several things picked, or a group, start the right-hand panel with the same Size and place: the owner's note of
+2 Dec 2026 ("all the sizing and locking etc changes should be available to grouped objects as well"). A group is
+still only a mark on each thing, so none of this is kept anywhere new: every number typed changes the things
+themselves.
+
+- **The numbers are those of the box they fill together,** straight on the page, as the page drew them
+  (`boxOfAll`, since only the page knows how tall words came out). The editor reads it after each drawing
+  (`block`), in whole pixels or inches like one thing's. Locked things in a group aren't counted, since they
+  don't move; a group locked whole is counted whole, with every box greyed.
+- **A typed X or Y moves them all** by as much, so the box's left side or top lands on the number.
+- **A typed width or height resizes them in step** from the box's top left corner: every thing by the same
+  amount, its place with it (`scaledAbout`), so they keep their places and shapes among themselves. Words grow by
+  their size and keep their lines. Keep shape shows as always on. They go no smaller than the smallest of them can
+  (words 4 units tall, a box of words 20 wide, a shape one unit), and no bigger than the biggest (`scaleLimits`).
+- **A typed angle turns them as one** about the middle of the box they fill (`turnedAbout`). Their angle is the
+  bottom one's: each turns by what that one has to. The page says the same angle while the round handle turns
+  them.
+- **Typing is worked out from where they started.** "45" is one turn of 45 degrees, not 4 and then 41 more about
+  a middle that had moved, and a size typed digit by digit is rounded once (`blockFrom`, in `editor.tsx`). It
+  holds for as long as the things are still as the last digit left them.
+- **A lock beside X, Y or the angle holds every one of them** (`lockX`, `lockY`, `lockTurn` on each). It shows
+  closed when any of them is held that way, and its box is greyed: pressing it then lets them all go.
+- **Fit boxes to words** shows when one of them is a box of words, and fits every one that isn't locked.
+- **Lock is at the panel's foot,** as it is for one thing. See "Locked things" for a group locked whole.
+- **The Assistant** does the same with the steps it has: it reads every thing's place, size and holds
+  (`design_get_design`) and sets them thing by thing in one `change`. It has no step for a group as one.
+
+## Icons
+
+206 simple line drawings in seven kinds (Contact, Marks and arrows, Business, Home and trades, Food and fun, Nature
+and weather, People and health), found by a plain word: "phone", "star", "house".
+
+- **They're from Lucide,** the set the app's own buttons use, under its ISC license (kept in `icons.ts`).
+  `scripts/design-icons.mjs` picks them, names them in our words and flattens each to one outline of moves, lines
+  and curves on a 24 by 24 grid. `icons.ts` is written by it and never by hand: core's lint runs its `--check`.
+- **An icon layer holds the icon's key and a color.** It's drawn as a round-ended line a twelfth of its box thick
+  (`drawIcon` in `nodes.ts`), by the editor and the worker alike, with no SVG reader.
+- **A new icon comes in the brand color when there is one,** and then follows the brand kit like words in the
+  brand color do.
+- **It's picked anywhere in its box,** not only on its thin lines, and resizes by its corners so it keeps its shape.
+- **An icon's key is kept in saved drawings.** Never rename, reuse or remove one: a drawing that holds a key the
+  list has lost can't be saved again.
+
+## Graphics
+
+59 small drawings to dress a page with, in six kinds: Seals and labels, Ribbons and banners, Lines and dividers,
+Backdrops, Doodles, and Borders and wreaths. **Graphics** in the rail lists them, each tile the graphic itself;
+a word finds one ("ribbon", "seal", "arrow"), and the row of kinds narrows the list.
+
+- **Every one is ours, drawn by the sums in `graphics.ts`.** Nothing is traced, adapted or brought in: no
+  library's drawings, no other product's. A graphic is a list of parts on a square one unit to a side, each an
+  outline that's filled or drawn as a round-ended line.
+- **A graphic layer (`kind: 'graphic'`) holds the graphic's key, its box and its colors.** It's stretched to its
+  box and drawn by the engine's pen (`drawGraphic` in `nodes.ts`), by the editor and the worker alike. No SVG
+  reader, and nothing new to load.
+- **Up to three colors.** `color` is its main one. A graphic with a second or a third says what each starts as
+  (a seal's ring is white, bunting's flags gold and red), and `color2` and `color3` are kept only once a person
+  picks another. The panel shows a picker for each color the graphic has, and no more.
+- **Shading comes from the one color.** A ribbon's folded tails are its main color made deeper (`shade`), so one
+  pick recolors the whole ribbon. Nothing keeps a shade.
+- **A new graphic comes in the brand color when there is one,** and then follows the brand kit like an icon
+  does. Its second and third colors are kept as picked and follow nothing.
+- **A line's thickness is a share of the box's shorter side,** so a graphic looks the same at any size.
+- **Some start keeping their shape** (`keeps`: a seal, a wreath, a crown) and resize by their corners. A ribbon,
+  a line or a blob stretches freely. **Keep shape** in the panel changes either.
+- **A long graphic comes in wide.** A ribbon or a line starts six tenths of the page wide; the others three
+  tenths of its shorter side.
+- **It's picked anywhere in its box,** like an icon, so a thin line is easy to catch.
+- **See-through, it fades as one thing.** A ribbon's band never shows the tail under it.
+- **Another graphic can take its place** (the Assistant's `change` with `graphic`): same place, same width, the
+  new one's shape, its middle where it was. Second and third colors start again as the new one's own.
+- **The tiles are small SVGs made from the same list** (`graphicTile`), in the brand color.
+- **A graphic becomes a picture in an email,** as a shape that isn't a plain box does.
+- **An editor newer than its API doesn't offer them.** An API from before part 14 would refuse a drawing with a
+  graphic in it. `design.design.get` says `graphics: true` when it knows them, and the rail shows Graphics only
+  then.
+- **The Assistant adds one by a step** (`add_graphic`, by key or by a word for what it shows) and changes its
+  colors, size and place like any other thing's. It refuses a second or third color for a graphic that hasn't
+  one, and says how many it has.
+
+## Frames and photo grids
+
+A frame is a shape that holds a picture. A photo grid is several of them laid out together: a collage. **Frames**
+in the rail lists both: a frame in every shape but a line (a box, a rounded box, a circle and the 16 drawn
+shapes), and 14 grids, each tile a small picture of its layout.
+
+- **An empty frame is a shape marked `forPicture`.** It's a pale box, circle or star (`FRAME_FILL`) with no fill
+  or outline of its own to set: the panel offers Choose a picture, its shape, and corners for a box.
+- **A filled frame is a picture marked `inFrame`,** cut to the frame's shape (`frame`). Putting a picture in and
+  taking it out change which of the two the thing is (`frameFilled`, `frameEmptied`). Its id, its box, its turn
+  and its group stay, so a grid stays a grid.
+- **A frame keeps its own box, whatever shape the picture is.** As much of the picture as fits fills it, about
+  its middle, worked out as it's drawn (`frameShows`). So a picture in a frame is never stretched, and a frame
+  resizes freely, by its sides too. Keep shape holds it, as for a shape.
+- **Choose the part that shows** opens the Crop box held to the frame's own shape. Only the part changes
+  (`frameCropped`); the frame stays where it is and as big. Show as much as fits takes the choice back.
+- **A chosen picture goes in the frame that's picked** (`frameToFill`): from Your pictures, the logo, a free
+  photo or a picture the AI made. A filled frame takes the new one in place of its own. With a photo grid picked
+  whole, it goes in the grid's next empty frame, in reading order, so a grid fills by clicking pictures one after
+  another. With nothing like that picked, a picture is a new thing on the page, as before. A locked frame is left
+  alone.
+- **A double-click on an empty frame** picks it alone, even inside a grid, and opens Pictures. On a filled one it
+  opens Choose the part that shows.
+- **Take the picture out** leaves the empty frame where it was. **Choose another picture** opens Pictures.
+- **The picture mark in an empty frame is drawn only on the page being worked on** (`marks`). A download, a PDF
+  and a file the worker draws show the pale shape alone, so a frame left empty never prints a symbol.
+- **A photo grid is box frames in one group.** Nothing new is kept in a drawing for it. A new one fills the page a
+  little in from its edges (`gridBoxOn`), with an even gap between its frames and none at its own edges
+  (`gridBoxes`). It's picked, moved, resized and turned as one, like any group; a double-click reaches one frame.
+- **The 14 layouts** (`PHOTO_GRIDS`): two side by side, two one above the other, three side by side, three in a
+  column, four, one big with two beside or under it (either way round), one big with three under or beside it,
+  one beside two columns, six, and nine.
+- **Any picture can be cut to a drawn shape,** not only one in a frame: Cut to in the panel offers Its box, A
+  circle, and a list of the drawn shapes. A plain picture cut to a star is stretched to its box like any plain
+  picture; a frame is what fits a picture without stretching.
+- **Rounded corners are for a box only,** on a frame as on a picture.
+- **In an email, a frame is a picture of what the page shows,** filled or empty, like a cropped picture.
+- **Change size carries a frame over as a frame:** its box is laid out for the new page, and the picture fits
+  itself again.
+- **An editor newer than its API doesn't offer them.** An API from before part 14b would drop `forPicture` and
+  `inFrame` from a saved drawing and refuse a picture cut to a star. `design.design.get` says `frames: true`
+  when it knows them; the rail shows Frames, and the panel the drawn shapes under Cut to, only then.
+- **The Assistant adds a frame or a grid by a step** (`add_frame`, `add_grid`), with pictures already in them
+  when it says which, and puts a picture in a frame, swaps it or takes it out with `change`. See "The Assistant
+  changes a design".
+
+## Charts
+
+A chart is a few names and numbers, drawn. **Charts** in the rail lists ten kinds, each tile a small picture of
+the chart it starts as. Seven are for a few numbers: columns, bars, a line, an area, a pie, a donut and a funnel.
+Three are for one number: a bar, a ring and a row of dots that are part full ("72%", "9 of 10").
+
+- **Every one is ours, drawn by the sums in `charts.ts`.** No charting library, in the editor or the worker.
+  `chartMarks` lays a chart out in its box as a list of plain marks (boxes, outlines, lines, slices, arcs, dots
+  and words), and `drawChart` in `nodes.ts` puts each on with the engine's pen. The editor, a download, a PDF
+  and the worker's files all come from the one list.
+- **A chart layer (`kind: 'chart'`) holds its kind, its names and numbers, and how it looks.** `data` is up to
+  12 names and numbers (`CHART_POINTS_MOST`), in the order they're drawn. Nothing that's worked out is kept:
+  not a ruler, not a slice's angle, not a word's size.
+- **It's laid out again for whatever box it's dragged to.** A chart resizes freely, by its sides too, and its
+  words grow and shrink with it (`chartWordSize`). Names a little too long for their columns, or for a pie's
+  list, all shrink together, down to seven tenths of that size; one still too long is cut with "…". Words are
+  measured in the chart's own font by whoever draws it. Keep shape holds it, as for a shape.
+- **A new chart has a few plain numbers to type over** (`chartStart`): four seasons, six months, three kinds of
+  job. They're ours, plainly not the business's, and they're there so the chart can be seen before it's filled.
+- **The panel has a row for each name and number.** Type in a box, press Add a row, or the ✕ to take one out.
+  A number is read as a person types one (`typedNumber`): "1,200", "$45", "72%". One that isn't a number is
+  marked and left as it was.
+- **Rows pasted from a spreadsheet fill the chart.** Paste into any box: one row fills that row, and more than
+  one take the place of them all (`chartDataFromText`). A name and a number to a line, with a tab, a comma or a
+  few spaces between. The panel says how many it filled in.
+- **A one-number chart is out of 100 unless it says** (`of`). Out of 100 it reads as a percent; out of anything
+  else it says both, "$7,200 of $10,000". Dots are out of ten unless they say, a whole number up to 100
+  (`CHART_DOTS_MOST`), and always say both.
+- **One color, or a color for each.** `color` is its main one. Columns, bars, a line and an area are that color
+  throughout. A pie, a donut and a funnel are shades of it, the color itself first, so neighbors can be told
+  apart (`chartColors`). **A color for each** (`many`) gives every column, bar, slice or step its own, from our
+  set of ten (`CHART_SET`), the chart's own color first.
+- **Its words have a color of their own** (`ink`), which its faint lines share. Words are never written on a
+  column, a slice or a step: they sit beside, above or under it, on the page's own color, so one ink reads
+  everywhere.
+- **A pie and a donut list their slices beside them,** or under them in a box that isn't wide: a dot of the
+  slice's color, its name, and its share of the whole as a percent.
+- **Names and numbers each show or hide** (`names`, `numbers`). **Before** and **After** are written round
+  every number ("$", "%", " jobs"; up to six letters each). A pie and a donut show shares, so they have no
+  Before and After.
+- **Its words are in one font,** regular for names and bold for numbers (`chartWeights`). **Word size** makes
+  them from half to twice what the chart would pick (`scale`).
+- **A new chart comes in the brand color and the brand font,** and then follows the brand kit as an icon and a
+  box of words do (`colorFrom`, `fontFrom`). Its ink and a color for each follow nothing.
+- **Another kind can take its place** (the panel's Kind; the Assistant's `change` with `chart`), keeping its
+  names and numbers (`chartDataFor`, `chartSwapped`). A list made one number keeps its first; one number made a
+  list keeps it as the first of the new kind's starting list. The box is reshaped about its middle only when
+  the two kinds' shapes differ a lot: a long, low bar made a pie.
+- **It's picked anywhere in its box,** and see-through it fades as one thing, like a graphic.
+- **The font list tries a font on a chart** before it's kept, as for words.
+- **The tiles are small SVGs made from the same marks** (`chartTile`), without their words, in the brand color.
+- **A chart becomes a picture in an email,** as a graphic does.
+- **Change size carries it over as a chart:** its box is laid out for the new page, and it lays itself out
+  again.
+- **An editor newer than its API doesn't offer them.** An API from before part 15 would refuse a drawing with a
+  chart in it. `design.design.get` says `charts: true` when it knows them, and the rail shows Charts only then.
+- **The Assistant adds one by a step** (`add_chart`) and changes its numbers, kind, colors and what shows with
+  `change`. It must be given the numbers: it never puts a chart down with numbers of its own. See "The
+  Assistant changes a design".
+
+## QR codes
+
+A square code that opens a link when a phone's camera reads it: a booking page on a yard sign, a review page on a
+receipt, the phone number on a truck.
+
+- **A QR layer holds the link, a color and what's behind it** (a color, or nothing). The squares are worked out
+  from the link wherever it's drawn (the `qrcode` package, medium error correction), by the editor (`stage.ts`)
+  and the worker (`draw.ts`), and handed to core's `drawQr`. Nothing is stored but the link.
+- **The link is plain.** The code opens it directly, for as long as the link itself works. Nothing goes through
+  HandsFreeOS, so nothing breaks if the add-on is turned off, and nothing is counted.
+- **A bare web address gets `https://` put on it** (`qrLinkOf`); `tel:`, `mailto:` and `sms:` links stay as typed.
+  A link holds up to 300 letters, so the code stays easy to scan.
+- **The panel offers the business's website and its phone number** (as a `tel:` link) with one click. Any other
+  link is pasted: a booking page's, a form's, a review page's.
+- **With a color behind it the code keeps a quiet edge** four squares wide, as the standard asks. With nothing
+  behind it the page is its quiet edge, and the panel says it only scans on a pale page.
+- **A code that can't be made** (no link yet) is drawn as an empty box, so the page still shows where it goes.
+
+## Cropping a picture
+
+- **A picture layer can show part of its picture:** `crop`, the part as shares of the whole (`x`, `y`, `width`,
+  `height`, each 0 to 1). Left out, all of it shows.
+- **Crop opens a box** (the right-hand panel, or a double-click on the picture) with the whole picture and a
+  frame over the part that shows. Drag the frame, drag a corner, or pick a shape: Any shape, Its own shape, Square,
+  Tall 4:5, Wide 16:9, Story 9:16. The arrow keys move it, and with Shift they change its size.
+- **Cropping never zooms.** The picture stays as big on the page and where it was; only its box changes to the
+  part that shows (`cropped` in `things.ts`). That holds for a turned picture too. Show all of it brings the rest
+  back.
+- **Cut to: Its box, A circle, or a drawn shape.** `frame: 'oval'` cuts the picture to an oval as big as its box,
+  a circle when the box is square; a drawn shape's key (`star`, `heart`: see "Shapes") cuts it to that shape,
+  stretched to the box. Rounded corners are for a box only.
+- **A picture in a frame is cropped the frame's way:** see "Frames and photo grids".
+- **A new picture swapped in shows whole.** The old crop was of the old picture.
+- **In an email, a cropped picture or one cut to a shape is a picture of what the page shows,** drawn like any other
+  part that can't be a row of its own.
+
+## Word effects
+
+Thirteen of them, each with how much, and most with a color of its own. One at a time.
+
+| Effect       | Key         | What it is                                                                        |
+| ------------ | ----------- | --------------------------------------------------------------------------------- |
+| Shadow       | `shadow`    | A blurred shadow, down and to the right                                           |
+| Glow         | `glow`      | A blur of color all round                                                         |
+| Outline      | `outline`   | An edge round the letters                                                         |
+| Hollow       | `hollow`    | The letters' edges alone, in the words' own color                                 |
+| Highlight    | `highlight` | A band of color behind each line                                                  |
+| Soft shadow  | `soft`      | A wide, faint shadow straight below: the words look lifted off the page           |
+| Solid shadow | `solid`     | A copy with a hard edge, down and to the right                                    |
+| Block        | `block`     | Depth behind the letters, like blocks seen from a little above                    |
+| Trail        | `trail`     | Three fainter copies trailing off behind                                          |
+| Color split  | `split`     | A copy to the left in the effect's color, and one to the right in its opposite    |
+| Neon         | `neon`      | Pale letters, edged and glowing in the words' own color                           |
+| Sticker      | `sticker`   | A thick edge all round, and a little shadow under the whole                       |
+| Shifted fill | `shifted`   | The letters' edge in the words' own color, their fill in the effect's a step away |
+
+- **A box of words holds one effect or none:** `effect: { kind, color, amount }`, with `amount` from 0 to 1.
+- **A key is kept in drawings and said to the Assistant.** Add to the end of `TEXT_EFFECTS`; never rename or
+  reuse one. A test holds the list.
+- **Each starts in a color that suits the words** (`newEffect`): a pale outline on dark words, a dark one on pale.
+- **Hollow and neon have no color of their own.** They're in the words' own, so the panel offers none
+  (`effectHasColor`).
+- **They're sized from the words' own size** (`effectAttrs` in `nodes.ts`), so an effect looks the same on a
+  business card and a banner, and a file matches the screen.
+- **An outline and a sticker's edge are drawn behind the letters,** so a thick one never eats into them.
+- **Words drawn more than once are the engine's own drawing, each time** (`drawWords`). A solid shadow, a block,
+  a trail, a color split and a shifted fill ask the engine to draw the words once for each copy, inked the copy's
+  way: its lines, spacing, lining up and underline are never worked out a second time here.
+- **A block is a copy for every pixel of its depth,** counted in the pixels it's drawn in, so it's one solid depth
+  on the screen and in a file four times the size. Never more than 200.
+- **See-through words fade as one thing.** Words with copies carry an edge too thin to see, so the engine draws
+  them off to one side and fades the whole: no copy shows through the letters. A blurred shadow is the engine's
+  own, and does show through see-through letters, as Shadow always has.
+- **The panel shows each on a tile:** two letters in the picked words' own font and color, on the page's color,
+  with the effect as it first comes. The tiles are drawn by the page's own drawing code (`wordsShots` in
+  `stage.ts`), never a second way in CSS.
+- **Words with an effect become a picture in an email.** An email's own words can't carry one.
+
+## Curved words
+
+A box of words bends into an arch, a dip or a full ring, or rides waves. Two sliders under Effect: **Curve** and
+**Wavy**, and with wavy words **How many waves**. **Straighten** takes either off.
+
+- **A box says how far it bends as `curve`, from -1 to 1** (`curve.ts`). Above 0 the words arch, their middle
+  highest; 0.5 is half way round a circle and 1 is all the way. Below 0 they dip the same way. Left out, or under
+  0.01 either way, is straight.
+- **Or it says how wavy it is as `wave`, from -1 to 1, and how many waves cross it as `waves`,** 1 to 8, two
+  when it's left out. Above 0 the first wave rises; below 0 it falls.
+- **Words are curved or wavy, never both.** Each slider takes the other's setting off (`curvedTo`, `wavyTo`), and
+  a drawing that says both is curved.
+- **A bent box's `width` is still its width on the page:** the arc's frame (the whole ring's width from half way
+  round), or how far the waves run. So picking, snapping, lining up, a typed size, a group and Make it an email
+  read a bent box like any other. Its height is the frame's (`bentTall`), worked out, never kept.
+- **What changes is how long a line can be before it wraps** (`room`): the length of the arc or of the waves,
+  which is longer than the frame is wide.
+- **Bending keeps the lines' room and the box's place.** A slider changes `width` so `room` stays what it was, and
+  keeps the middle of the box's top edge where it was. Words that fit still fit, and Straighten gives back the
+  box they started in.
+- **Letters on an arc are spaced along the edge of them nearest the middle of the circle:** their feet when they
+  arch, their tops when they dip. That is where they're closest together, so they never crowd however tight the
+  curve, and they fan apart from there.
+- **More lines sit inside the first,** each on a smaller circle of its own. An arch's first line is against the
+  outer edge, and a dip's last. Wavy lines all ride the same waves, one under the other.
+- **Waves are capped so letters stay readable.** At their most wavy they rise seven tenths of the letters' size,
+  are never steeper than 0.65, and never turn tighter at a crest than half the letters' size. So more waves across
+  the same box are lower ones.
+- **Every letter is the engine's own drawing, moved onto the arc** (`bendLetters` in `nodes.ts`). The engine draws
+  bent words a letter at a time and asks before each one where to put its pen. Font, spacing, lining up and
+  wrapping are never worked out a second time.
+- **Bent words are always drawn in passes** (`drawWords`): every letter's edge, then every letter's fill. Left to
+  itself the engine would finish each letter before the next, and a thick outline would cover the letter before
+  it. They carry the edge too thin to see, so a shadow is the whole word's and see-through words fade as one.
+- **Underline and Highlight go round with the words.** The engine's own underline is straight, so it's off for
+  bent words and drawn with them: one arc round a curve, short straight pieces along waves.
+- **A bent line wraps a little past its room** (`wrapAt`, 8% more). Drawn a letter at a time, a line is a little
+  longer than the same line straight, by font. Without it, words that just fit would drop to a second line the
+  moment they bent. A line longer than its room is drawn together to fit, so words never run past the ends of
+  their arc.
+- **Curved words are picked on their arc, not anywhere in its frame.** A ring of words round a logo lets a click
+  through to the logo. Wavy words are picked anywhere in their frame.
+- **The engine is told the frame** (`selfRectFunc`), so its handles, the snapping lines and the size it says while
+  a box is dragged are the frame's. `wordsWide`, `wordsTallOf` and `setWordsWide` are how the editor reads and
+  sets a box of words' size on the page; it never reads the engine's own width for one.
+- **Fit to words gives a bent box room for its widest line and no more,** and keeps its middle.
+- **An editor newer than its API doesn't offer them.** An API from before part 13b would drop `curve`, `wave`
+  and `waves` from a save without a word. `design.design.get` says `curvedWords: true` when it keeps them, and
+  the sliders show only then, or on words that are bent already.
+- **The Assistant bends words by a step** (`change` with `curve`, or `wave` and `waves`), as the sliders do. It
+  refuses both in one step, and how many waves for words that aren't wavy.
+- **Bent words become a picture in an email.** An email's own words are always straight.
+
+## Ready-made looks for words
+
+Twelve looks in the Words panel, each a font, a weight, a color and an effect that go together: Poster, Neon
+sign, Sticker, Elegant, Retro, Pop, Open letters, Marker, Speed, Color split, Raised and Misprint. Press one and
+its sample words are on the page, sized like a heading, ready to type over.
+
+- **Ours, written as code** (`looks.ts`): nothing traced, adapted or brought in from anywhere, sample words
+  included.
+- **Words made from a look are ordinary words.** Nothing remembers which look they came from, so every setting
+  changes like any other words', and a look can change later without changing a design already made.
+- **A look in the brand color follows the brand kit** (Sticker, Open letters, Speed, Raised): the words carry
+  `colorFrom: 'brand'`, and Speed's trail does too. With no brand color yet they're HandsFreeOS's blue and follow
+  nothing.
+- **The others are in colors of their own,** picked to read on most pages. A look made for a dark page (Neon
+  sign) still wants one.
+- **Each tile is the look's own sample, drawn by the page's own drawing code,** as small as fits. A sample is at
+  most ten letters so it reads there.
+- **The Assistant asks for one by its key** (`add_words` with `look`). Its words are a headline unless the step
+  says `style`, and a font, color or effect said in the same step wins over the look's.
+- **A key is said to the Assistant.** Add to the end of `WORD_LOOK_KEYS`; never rename or reuse one. A test holds
+  the list.
+
+## Free photos
+
+Photos from Unsplash, searched inside the editor: Pictures → Free photos. A business may use them free, on anything
+it makes, with no credit needed on the design.
+
+- **Off until HandsFreeOS has a key.** The worker reads HandsFreeOS's own Unsplash key from `ADDON_PLATFORM_KEYS`
+  under `design.unsplash` (`accessKey`); setting `UNSPLASH_ACCESS_KEY` alone fills it. Without it the search
+  answers `on: false` and the editor shows Your pictures alone. The API refuses to start with the key in its
+  environment.
+- **The worker asks Unsplash** (`design.photos.search`, an action; the Assistant's `design_search_photos`): a few
+  words, a shape (any, wide, tall, square) and a page of 24, up to ten pages. Only when the person presses Search,
+  never as they type. Unsplash's strictest content filter is on.
+- **An answer is kept for an hour** in the worker's memory, and asked for once. A new app at Unsplash may ask 50
+  times an hour for everyone together, until Unsplash approves it for more.
+- **A photo on a design is its address, not a copy:** `picture: { from: 'stock', id, url, width, height, by,
+byLink }`. It is always shown from Unsplash's own address (`images.unsplash.com`), as its rules ask, sized on the
+  way (`stockPhotoSrc`). A drawing with any other address is refused, and so is one of Unsplash's paid photos,
+  which live at another address.
+- **Unsplash is told when a photo is chosen.** A save or a change that adds a photo the design didn't hold emits
+  `design.photo.used`, and the worker asks the photo's `download_location`, as the rules ask. Three tries, then
+  it's left: it's a count for the photographer.
+- **Who took it is said.** The right-hand panel shows "Photo by Ana Lima on Unsplash", both linked with
+  `utm_source=handsfreeos&utm_medium=referral`. The Assistant says who took a photo when it offers one.
+- **The worker draws it from the same address,** and from nowhere else: only `https://images.unsplash.com/…`, with
+  no redirect followed (`libraryPhoto` in `draw.ts`). A photo that can't be had fails the file.
+- **Refusals a person reads:** `photos_busy` (Unsplash's asks for the hour are used up) and `photos_failed`.
+- **Development and the browser tests use a stand-in library:** three made-up photos, whatever is asked for.
+- **Save to Your pictures** still keeps a whole page as one picture, photo and all: a finished design, never the
+  photo by itself. Nothing copies a free photo alone into Your pictures.
+
+## Finding a design
+
+Search everything finds a design or one of the business's templates by its name, and by the words written on it.
+
+- **The add-on answers the search** (`design.search`, `manifest.search`; see "Search" in
+  `docs/addon-architecture.md`): one kind, Designs. Core runs it inside `search.everything` and `search.kind` and
+  nowhere else (`route: false`).
+- **The words are read out of each drawing as the search runs,** one statement, with no column of their own. A
+  business holds tens of designs, not thousands.
+- **A name match comes first.** A design found only by its words says "Words on it", with the box of words that
+  found it, marked. Words on any page count.
+- **A template says it's one,** before its size. A removed design shows only with Include archived. Only mine
+  keeps to the designs the person started.
+- **Core's own group of designs is left out when the add-on answered** (`covers`), so a design never shows twice.
+  Someone without Use Design Studio still finds designs by name there, as records.
+- **A hit opens the editor.**
+
+## Saving
+
+- **It saves as the person works:** 1.5 seconds after the last change, and at most every 5 seconds while changes
+  keep coming. Leaving by the browser's Back sends what isn't saved on the way out, and closing the tab with
+  something unsaved asks first.
+- **Every save carries the revision it was changed from.** `design.design.save` refuses a save from an older one
+  (`design_changed_elsewhere`, 409) and says who changed it and when. The editor then offers Reload. Two people
+  can't change one design at once.
+- **A drawing is at most 300 KB and 200 things** (`design_too_big`, 413). Pictures aren't in it, only their paths.
+- **History is told once a sitting.** `design.design.saved` is emitted on a design's first save, when someone else
+  picks it up, and when the same person comes back after 30 minutes. Saves in between write no event, outbox or
+  audit row, so saving every few seconds doesn't flood them.
+- **The Changed time is a person's.** `changed_at` moves when someone saves, renames or brings a version back. The
+  brand kit's catch-up and a small picture don't move it, so Designs stays in the order people worked.
+
+## Earlier versions
+
+- **One is kept as a sitting starts:** the drawing as the last sitting left it, with who had changed it and when.
+  A sitting is the same thing as for history: someone else picking the design up, or the same person back after 30
+  minutes. A design started from a template or a copy keeps how it started. A blank page is never kept.
+- **The newest 30 are kept** (`DESIGN_LIMITS.versions`). The oldest goes as one more is kept.
+- **⋯ → Earlier versions** lists them, the newest first, and draws the one picked. **Bring this version back** puts
+  it in place of what's there (`design.version.restore`), after keeping what was there as a version too, so
+  bringing one back never loses anything. The revision moves on, so another open editor is asked to reload.
+- **It comes back in the brand kit as it is now.** What followed the kit then follows it today.
+- **It comes back in the size it was.** A version from before a change of size brings that size back with it, page
+  by page ("Pages of different sizes" says how a version remembers).
+- **They go with their design.** Archiving a design keeps them; deleting the add-on's data for good removes them.
+- **A change the Assistant makes always keeps what was there first,** whenever the last sitting was, so its work
+  can always be taken back ("The Assistant changes a design").
+
+## Small pictures
+
+- **After a save,** the editor draws a JPEG at most 480 pixels on its long side and sends it with
+  `design.design.keep_preview`, which keeps it only if it shows the current revision. The Designs page asks for
+  them with `design.design.previews`, up to 48 at a time, so the list itself stays small.
+- **A design whose picture is missing or behind** (the brand kit changed, or the Assistant made it) gets one from
+  the Designs page itself: it reads the design, draws it, shows it, and keeps it with `keep_preview`.
+- **Outside the editor, pictures are drawn by `draw.ts`,** one after another, with the editor's own drawing code
+  fetched on first use. A ready-made template's picture is drawn the same way and kept only while the page is open.
+- **The phone can't draw one, so the worker keeps it.** When a phone looks at a design's first page and the small
+  picture is missing or behind, the worker makes one from the page it just drew and keeps it with `keep_preview`
+  (see "On the phone"). The command takes the system for that reason.
+
+## Getting a file
+
+Download draws the file in the browser, from the same drawing the editor shows.
+
+- **PNG** (sharpest), **JPG** (smaller) or **PDF** (every page in one file, at its real size). A design to post
+  comes out at exactly its pixels. A design to print comes out at 300 dots an inch, or as many as fit under 16
+  million pixels: a letter page is 2,550 × 3,300, and a poster comes out at 192 dots an inch. The dialog says the
+  size before the download.
+- **More than one page:** every page or the one showing. Several pictures come down as one zip file (`zip.ts`,
+  stored, not squeezed: the pictures already are).
+- **Pages of different sizes each come out at their own.** A PDF's pages are each their own size, and each picture
+  in a zip is its page's. The dialog then says "Each page comes out at its own size", and a PDF says the sharpness
+  of its biggest page, which is the least sharp. Print edges are offered when a page that's coming down is in
+  inches, and every page in the file gets them at its own size.
+- **See-through background** (PNG) leaves the page's own color out.
+- **Print edges** (PDF, a design in inches) carries the picture an eighth of an inch past the cut on every side
+  and marks each corner, as a print shop asks. The edges are the page's own edges mirrored outward, so nothing the
+  person drew is stretched or cut. The file's trim and bleed boxes say where the cut is.
+- **A PDF's pages are pictures,** JPGs at the download's sharpness. Words aren't kept as words in it yet.
+- **Save to Your pictures** keeps the finished design in the business's library, where a campaign email, a form or
+  a booking page can pick it. It's shown to people who may add pictures there. The library keeps pictures at most
+  `PICTURE_MAX_SIDE` on their long side, so a big print design is saved smaller than its download. The Assistant
+  asks the worker for the same thing ("In Your pictures", below).
+- **A newsletter by email:** use Make it an email (below), so its words stay words. Or save an Email header to Your
+  pictures and put it at the top of a campaign email above the words and a button. An email that is only a picture
+  often lands in spam, and the screens say so.
+
+## A design on a customer
+
+⋯ → **Put on a customer** keeps the design as a file on a customer or a company: every page as one PDF, or the
+first page as a PNG. The command takes a lead or a record (a job, say) too, which is how the Assistant puts one
+there; the box itself searches customers and companies.
+
+- **`design.design.attach`** checks the person could add a file there themselves (`records.write`) and that the
+  record is theirs to see, then says what was asked for (`design.file.asked`) with the file's id already made.
+- **The worker draws it** (`files.ts`): the event queues one `design.draw` job, of the heavy kind. It reads the
+  design as it is then, in the brand kit as it is then, draws it, uploads it and keeps it with core's `file.store`.
+  So it's under Files on their page and on their timeline, and core's search reads it like any other file.
+- **Safe to run again.** The file's id and its place in Storage are fixed when it's asked for, so a job tried
+  again keeps one file.
+- **The file doesn't follow the design.** A later change to the design leaves it as it was. Put it there again for
+  a new one.
+- **A template can't go on a customer** (`design_attach_template`): start a design from it first.
+- **A blank is filled for whoever the file goes on,** as they are when the worker draws it, and the box says so
+  when the design has one. On a company's file a person's details are left out. See "One for each customer".
+
+## One for each customer
+
+One design, a copy for each of many: thank-you cards with each first name, certificates, postcards with each
+address on the back.
+
+- **A blank is written the way the rest of HandsFreeOS writes one:** `{{person.first_name}}`, or
+  `{{person.first_name | default:"neighbor"}}` to say what to write for someone with none. There are twelve
+  (`DESIGN_BLANKS` in `blanks.ts`): first name, last name, full name, email, phone, street address, city, state,
+  ZIP code, company, and a lead's title and a record's name for the Assistant. They're parsed with core's own
+  `parseTag` and filled with core's `render`, so there is no second way to write one.
+- **Adding one.** Words → **A customer's details** puts a blank on the page as a box of words, or **Name and
+  mailing address** puts three lines for a postcard's back. A box's own panel has **Add a customer's detail**, which
+  adds one at the end of its words. A person can also just type one. Until the design is made for somebody, it
+  shows as typed.
+- **Filling** (`fillWords`, `filledDoc`). Only our own blanks are filled; any other braces stay as typed. Someone
+  with nothing on file for a blank, and no default written in, gets nothing there: the spaces around it close up,
+  a comma left hanging goes, and a line left with no letter or number is taken out, so an address with no street
+  has no empty line. A line with nothing missing comes out exactly as typed. A filled drawing is drawn, never
+  saved.
+- **What fills them** (`readFills` in `ops/fill.ts`), from core's own tables as they are then: a customer's own
+  details and their company's name; a company's name; a lead's title, its customer's details and its company's
+  name; a record's name. Phone numbers are written the way the business's screens write them.
+- **⋯ → Make one for each customer** (`many-dialog.tsx`) says which blanks the design fills, or that it has none
+  and where to add them. The person searches customers, narrows by Everyone, Clients or Leads and by a tag, and
+  ticks up to 100. **How it comes out** shows each ticked customer's own copy, one at a time, and a note says who
+  has nothing on file for which blank before anything is made.
+- **What you get:**
+  - **One PDF:** a page for each customer (each of a design's pages, for each), to print.
+  - **Pictures:** a JPG for each, named for its customer, in one zip file. One customer and one page is just the
+    picture.
+  - **On each one's page:** a PDF under Files on each customer's page, and on their timeline.
+- **The browser draws a download,** like every download here: each customer's copy from the same drawing code, at
+  the download's size, up to 200 pages in one go. It reads the customers again just before drawing, so someone
+  changed since they were ticked comes out as they are now, and the person is told how many were left out
+  because they're gone.
+- **The worker draws the files.** `design.design.attach_many` (the Assistant's `design_put_on_each`, on a Confirm
+  card) checks what `design.design.attach` checks, for all of them at once and all or none, then says what was
+  asked for once for each (`design.file.asked`). Each is the same one `design.draw` job a single file is, which
+  fills the design for whoever it goes on (`filledFor` in the worker's `files.ts`). Nothing new is queued or drawn
+  a second way. The command takes companies, leads and records too; the box ticks customers.
+- **`design.fill.list`** is the editor's read of what each ticked customer fills a blank with. It reads as the
+  person, so one who isn't theirs to see doesn't come back. It isn't one of the Assistant's tools.
+- **Elsewhere a blank stays as typed:** in a plain Download, in Save to Your pictures, on the phone and in a
+  design's small picture. In an email it's handled as "A design as an email" says.
+
+## In Your pictures
+
+The editor's Save to Your pictures draws in the browser and uploads, as the person. Where nobody is at a browser,
+the worker draws it.
+
+- **`design.design.keep_picture`** (the Assistant's `design_keep_as_picture`, on a Confirm card) takes a design
+  and a page, counted from 1. It checks the person could add a picture themselves (`design_keep_forbidden`), that
+  the design has that page (`design_page_gone`) and that the library has room (`picture_library_full`), then says
+  what was asked for (`design.picture.asked`) with the picture's id already made.
+- **The worker draws it** in the same `design.draw` job that draws files: the page as it is then, in the brand kit
+  as it is then, no bigger than the library keeps. It's made into the copy everyone sees the way an upload is (a
+  WebP) and kept with core's `picture.store`.
+- **`picture.store` is core's,** for any picture the system made: it takes one already in the business's own
+  folder of the `pictures` bucket, at the place named for it, and keeps it ready at once. A job tried again keeps
+  one picture. It says what it shows, for people who can't see it: the page's biggest words.
+- **It's there in about a minute.** `read_picture_list` shows it once it's ready. The picture doesn't follow the
+  design: a later change leaves it as it was.
+
+## Files the worker draws
+
+`apps/worker/src/addons/design/draw.ts` draws a design's pages as pictures, or as one PDF, wherever no browser is
+drawing.
+
+- **The same drawing code, the same engine.** Core's `nodes.ts` is handed Konva on the worker's own canvas
+  (`@napi-rs/canvas`), set up once the way `konva/skia-backend` does it. Nothing is laid out a second way.
+- **Fonts come from Google as files,** once for as long as the worker runs. A face Google doesn't have falls back
+  to the font's upright one, then its regular weight. Tests hand it fonts from the files the worker ships.
+- **Pictures are read from Storage with the worker's own key,** after checking each path is under the business's
+  own id. One that can't be read fails the file, so a file is never missing something without saying.
+- **Held to 8 million pixels a page** (`workerSizeOf`): a card and a letter page come out as sharp as a download,
+  a poster a little less. Drawing is in the worker's own process, one heavy job at a time.
+
+## A design as an email
+
+The owner, 1 Dec 2026: "could the picture be converted to an html template for email so it's not picture only?",
+then picked "Turn any design into an email" on a card. Any design, of any size, can become a campaign email whose
+words are words, whose buttons are buttons and whose links work.
+
+- **Two ways in.** **Make it an email** on the editor's top bar puts the design in an email campaign that's still
+  being written (`make-email-dialog.tsx`): it lists them, asks where each button goes, and says how many parts
+  become pictures, then sends `campaign.update_email` (the subject stays; a campaign without one takes the design's
+  name). **Use a design** sits in a campaign's email beside Design it (the `campaign.email` slot,
+  `campaign-email-slot.tsx`): the design picked fills the blocks editor, and nothing is kept until **Save the email**.
+  With no email campaign being written, the dialog says to start one in Campaigns.
+- **Core decides, the browser draws** (`emailFromDesign` in `email.ts`, pure and tested; `email/make-email.ts`). The
+  editor lays the design out off-screen (`measureDesign` in `stage.ts`), because only the drawing engine knows how
+  tall a box of words really is. The page is read top to bottom in rows (things whose heights overlap); a row whose
+  things sit apart side by side becomes two or three columns; a row of more is one picture. Then:
+  - a box of words becomes words, its size scaled to an email's 600 pixels (never under 14), bold from semi bold up,
+    its italic, colour, font and lining up kept (a narrow box goes by where it sits on the page);
+  - a filled box with one line of up to 40 characters on it, and nothing else, becomes a filled button in its colour;
+    where it goes is asked (guessed from its words: a phone number is `tel:`, an email `mailto:`, else the website);
+  - a line, or a box 6 units thin and at least 30% across, becomes a line in its colour;
+  - a picture from Your pictures, not turned or rounded, is used as it is, at its own width;
+  - a filled box at least half the page across is a band of colour behind the rows it reaches (the page's own colour
+    too, when it isn't white); the room a band has above and below its words is kept as spaces in its colour;
+  - a frame, filled or empty, is never a band, a button or a picture used as it is: it's part of a picture of the
+    page, like a circle;
+  - anything else (words over a photo, a turned thing, the logo, a circle) becomes a picture of that part of the
+    page: drawn at twice its email size, kept in Your pictures with its words as the words read out for it.
+    Gaps between rows become spaces, less the 12 pixels blocks leave under them. Past the 40-block limit, spaces go
+    first, then the last rows become one picture.
+- **Who can.** Anyone who uses Design Studio and manages campaigns (`workflows.manage`). A design with parts that
+  become pictures needs someone who may add to Your pictures (core's `canAddPictures`); the dialog says so and who
+  to ask. A design where nothing stays words is refused, with why (an email of only pictures often lands in spam).
+- **Fonts.** An email asks for a design's Google font, which iPhones and Apple Mail show; Gmail and Outlook show a
+  common one of its kind. The dialog says so before anything is made.
+- **Blanks.** Words that stay words keep the blanks a campaign fills by itself (`EMAIL_BLANKS`: first name, last
+  name, full name, email, phone, city), exactly as typed, and the campaign fills them for each person. Any other
+  blank is taken out (`wordsForEmail`), because a campaign skips a step whose email has a blank it doesn't know. A
+  part that becomes a picture is the same for everyone, so a blank on it shows its default, or nothing. The dialog
+  says so when the design has blanks.
+
+## A design from words
+
+Someone says what a flyer or a post should say, and `design.design.make` (the Assistant's `design_make_design`)
+lays it out. Nobody drags anything.
+
+- **What it takes:** a size (a ready one, or the person's own), and for each page a headline and, as wanted, a
+  small line above it, a line under it, up to six points, an offer, what to do next, and one of the business's own
+  pictures from Your pictures. Up to 12 pages: both sides of a card, or a carousel's slides. `MAKE_LIMITS` holds
+  how long each may be.
+- **Three looks** (`DESIGN_LOOKS`): a band of the brand color across the top, a clean white page, or bold, the
+  whole page in the brand color. Left out, a post is bold and paper gets the band (`lookFor`).
+- **It's in the brand.** The logo (or the business's name where there's no logo), the brand color and font, and
+  the phone and website along the bottom, unless told to leave them off. Everything in the brand's color or font
+  follows the brand kit afterwards, as a ready-made template's does. It's drawn with the templates' own pieces
+  (`starters/sketch.ts`).
+- **Words are placed by a careful guess.** Only a browser can measure words, so `compose.ts` guesses how tall each
+  box comes out and makes everything smaller, together, until the page is guessed to hold it. Nothing is ever
+  under 8.5 units.
+- **When it won't fit,** things are left out in this order: the points, the line under the headline, the small
+  line, the picture, the offer. The answer says so (`leftOut`), and says when the words came out small (`small`),
+  so the Assistant tells the person. A page read in the hand (paper up to nine inches across) may be half its
+  usual size before it counts as small; anything else, seven tenths.
+- **A picture must be ready and the business's own** (`design_picture_gone` says which page's isn't).
+- **It waits on a Confirm card** that says the size, the look, what goes with it and what each page says. The new
+  design opens in the editor, to finish by eye. `design.design.made` is the event.
+
+## The Assistant changes a design
+
+`design.design.change` (the Assistant's `design_change_design`) changes a drawing a step at a time, in place of
+dragging things about the page.
+
+- **It reads first.** `design_get_design` lists what's on every page, front first: each thing's id, what it is,
+  its words or its shape, and where it is and how big, in the page's own units, with the page's size. A long
+  design is cut to fit, saying how much was left off (`outlineToRead`).
+- **A step does one thing** (`DESIGN_STEP_KINDS`): add words, a shape (a box, a circle, a line or a drawn one by its key: see "Shapes"), a picture from Your pictures, the logo, an
+  icon (by what it shows: "phone"), a QR code for a link, a free photo exactly as `design_search_photos`
+  answered it, a frame (`add_frame`, in any shape but a line, empty or with a picture said), a photo grid
+  (`add_grid`, by its layout's key, with up to nine pictures said in reading order) or a chart (`add_chart`, by
+  its kind, with its names and numbers); change a thing (its words, font, size, bold, italic, underline, lining up, spacing, color, fill,
+  outline, corners, place, size, turn, how see-through, lock, which ways it's held (left to right, up and down,
+  its angle, its shape), what it's in front of, where it lines up on the page; an effect on words; a picture's crop, to a square, tall, wide or story shape around its middle, and its
+  cut, a box, an oval or a drawn shape; a frame's picture, put in, swapped or taken out (`takeOut`); a chart's kind, names and numbers, colors and
+  what shows; which icon; a
+  QR code's link); group things or take their group apart; copy or remove a
+  thing; add, copy, recolor, move or remove a page. A color or a font said as `brand` follows the brand kit.
+- **Up to 40 steps in one change** (`DESIGN_STEPS_MOST`), done in order, **all or none.** A step that can't be done
+  refuses the whole change with which step and why (`design_step_refused`): "Step 3: there's no thing with that id
+  on this design…". A change that would leave something too far off the page is refused too
+  (`design_change_wont_keep`).
+- **It waits on a Confirm card** that lists what each step does, in words (`said`).
+- **What was there is kept first,** as an earlier version ("As it was left"), every time. So Earlier versions can
+  always bring it back.
+- **A frame is read as one** (`is: 'frame'`, with `empty: true`, or a picture with `inFrame: true`), with what
+  it's cut to, so the Assistant knows where a picture can go. A picture said for a frame goes in it, where the
+  frame is and as big; a width and a height said with it change the frame, never the picture's shape. A frame's
+  crop is only `whole`: the part that shows is chosen by eye, in the editor. An empty frame has no color or
+  outline to change, and the refusal says to put a picture in it or add a shape.
+- **A grid's pictures are `pictureIds`** (Your pictures) **then `photos`** (free ones), up to as many as it has
+  frames; more is refused, saying how many it holds. A grid past the page's 200 things is refused whole.
+- **A chart's numbers are the person's own.** `add_chart` without `data` is refused, saying to ask for the
+  names and numbers; the step's description tells the model never to make them up. A one-number kind takes one
+  number and may say what it's out of (`of`; 0 takes it off again, back to a percent); a list takes up to 12
+  and refuses `of`. Dots take a whole number up to 100.
+- **A chart is read as one** (`is: 'chart'`): its kind, its names and numbers, what it's out of, its colors,
+  what it hides and what's written before and after. So the Assistant can change one number and send the rest
+  back as they were: `data` is always the whole list.
+- **Only a chart takes a chart's parts.** Names, numbers, Before, After, ink or word size said for anything
+  else is refused, saying what the thing is.
+- **It places by numbers, never by eye.** The Assistant can't see the page. Its descriptions say so, and the
+  editor is where a person looks and nudges.
+- **The editor shows it at once.** See "The Assistant beside the editor" under "The editor".
+
+## AI words
+
+A box of words written, or written again, for the person, a few ways to pick from.
+
+- **In the editor:** a box of words starts its right-hand panel with AI words. Type what the words should say and
+  press Write, or press Shorter, Longer, Friendlier, Punchier or Fix spelling for the words already there. Up to
+  three ways come back. Pressing one puts it in the box as one change, so Undo brings the old words back. Nothing
+  changes until one is pressed.
+- **The worker asks the model** (`design.words.write`, an action; the Assistant's `design_write_words`). It's told
+  the business's name and line of work, what kind of box it is (a heading, a subheading or body words, by its size
+  on the page: `wordsKindOf`), the words in it, up to 12 of the page's other words, and what to do.
+- **What a person typed is quoted,** so the model reads it as words and never as orders.
+- **What's offered** (`wordsOptions`): each way tidied, none twice, three at most. A rewrite that came back as the
+  words already there isn't offered. Fix spelling is one way, and words with nothing wrong come back as they are:
+  the editor then says there's nothing to fix.
+- **It never makes things up.** The model is told not to invent a price, a discount, a date, a phone number, a web
+  address, a license, a guarantee, an award or a number of years, and to keep every fact that's there.
+- **It counts as the add-on's use of the AI,** inside the business's daily limit and out of its balance. The
+  refusals say what to do: `design_words_ask_needed`, `design_words_needed`, `budget_reached`, `wallet_empty`,
+  `ai_not_configured`, `ai_busy`, `ai_failed`.
+- **Nothing is saved by asking.** The editor saves the one picked, as the person's own change. The Assistant puts
+  one on a design with `design_change_design`.
+
+## AI pictures
+
+A picture made from a few words, and a picture with its background taken away. Both land in Your pictures.
+
+- **In the editor:** Pictures → Make a picture asks what it should show and in which shape (Square, Wide or Tall),
+  and its button says the price. A picture from Your pictures that's picked has Remove background in the right-hand
+  panel, with its price too. Both show only to people who can add to Your pictures, and only where the worker says
+  it's set up (`design.pictures.can`, an action, asked once).
+- **Asking writes an ask down** (`design.picture.make`, `design.picture.cut_out`) in `addon_design.picture_asks`
+  and says so (`design.aipicture.asked`). Nothing is made inside the request. The ask's id is the id the picture
+  will have in Your pictures.
+- **The worker makes it in a job of its own** (`design.aipicture`), keeps it with core's `picture.store`, and says
+  how it ended (`design.picture.finish`, the system's alone): `ready`, or `failed` with why, in words for the
+  person.
+- **The editor looks every three seconds** while one waits (`design.picture.asks`), and the person keeps working.
+  A made picture goes on the page that's showing. A cut-out takes the place of the picture it was cut from, as one
+  change that Undo takes back. When the page is full, words are being typed on it, or the picture is gone from the
+  page, the new one is in Your pictures and the editor says so.
+- **Make a picture is OpenAI's image model,** the one Content Creator uses (the worker's `pictures.ts`): 1024 ×
+  1024, 1536 × 1024 or 1024 × 1536. It's asked for a picture with no words, letters, logos or watermarks, since a
+  design's words are typed on top and image models still garble them.
+- **Remove background is a cut-out model, never an image model** (the owner's pick, 2 Dec 2026): fal.ai's hosted
+  Bria RMBG 2.0 (`cutouts.ts`). An image model would draw the whole picture again and change faces, logos and
+  small details. Only the answer's see-through layer is used, laid over the picture as it was, so every pixel that
+  stays is the real photo's.
+- **Nothing is kept at fal.** One request carries the picture (`sync_mode`, with `X-Fal-Store-IO: 0`). An answer
+  that comes back as a file is fetched from fal's own file host and nowhere else.
+- **Only a picture from Your pictures** can have its background removed. A free photo stays at Unsplash, and the
+  logo is the brand kit's.
+- **A picture made costs the business 9¢ and a background removed 3¢,** the prices of `ai.image` and `ai.cutout`
+  (`AI_PICTURE_RATES`), charged once the picture is kept and by the ask's id, so a job tried again lands on the same
+  line. One that fails is never charged. A made picture costs HandsFreeOS about 6¢ and a cut-out $0.018, and both
+  are priced at the card's usual 1.5×.
+- **Off until HandsFreeOS has the keys.** Make a picture needs `OPENAI_API_KEY`. Remove background needs `FAL_KEY`,
+  read as `ADDON_PLATFORM_KEYS`' `design.fal` (`key`). Both live in the worker alone, and the API refuses to start
+  with either. Without a key, the editor doesn't offer that button.
+- **Three may wait at once** in a business, and a full library takes no more. An ask nobody took up is let go
+  after 15 minutes, so it holds nothing back.
+- **A busy service is tried three times,** then the ask fails and says so. A reason trying again won't change (the
+  AI turned it down, nothing to cut away, the balance has run out) fails it at once.
+- **Safe to run again.** A job tried again after its picture was uploaded keeps that one: nothing is made twice.
+- **Refusals a person reads:** `design_picture_forbidden`, `design_pictures_waiting`, `design_picture_gone` and
+  `picture_library_full` when asking; and on an ask that failed, why, in words (`AI_PICTURE_REFUSALS`).
+- **Development and the browser tests use stand-ins:** a plain two-color picture, and an oval kept from the
+  picture's middle.
+
+## Change size
+
+A design laid out for a page of another size: ⋯ → Change size, or Change size under Size in the panel with
+nothing picked. The size is picked the way a new design's is, then what gets it (`design.design.resize`; the
+Assistant's `design_resize_design`).
+
+- **The design itself, every page.** This is what it starts on from the ⋯ menu. It's one change in the editor, so
+  Undo takes it back and Redo makes it again, and it saves like any other change.
+- **Only the page that's showing,** offered when there's more than one page, and what it starts on from the
+  panel. The other pages stay as they are ("Pages of different sizes").
+- **A copy.** The design it was made from stays as it is, and a template's copy is a template. It's named for its
+  size: "Spring flyer (Square post)". What isn't saved yet is saved first, and the copy opens in the editor.
+- **Nothing is rearranged, so nothing comes out broken** (`resize.ts`, pure). Every page is made bigger or smaller,
+  all together, until it fits the new page, and set in its middle. Words keep their lines, and everything keeps
+  its place beside everything else.
+- **Whatever reached an edge still does.** A background, a band of color or a photo to the edge is stretched to
+  the same edge of the new page, as far past it as it ran. A picture stretched that way shows a little less of
+  itself rather than being squashed.
+- **Words, icons, QR codes, turned things and pictures cut to a circle or a drawn shape are never stretched.** A
+  line never gets thicker.
+- **A box frame that reached an edge still does,** and its picture fits itself to the frame's new shape as it's
+  drawn. Nothing is cropped for it.
+- **A very different shape leaves room** (a story made into a wide post). The box says so before anything
+  changes, and so does the Assistant's card (`resizeLeavesRoom`: the design fills under two thirds of the page).
+- **No AI, and nothing charged.**
+- **The size it already is is refused** (`design_size_same`), in words for what was asked: the design, the page,
+  or the copy. The design itself can take another name for the same measurements (a Flyer made a Newsletter); a
+  copy can't, since it would be the design again.
+- **The Assistant does all three with one tool.** Left as it is, `design_resize_design` makes a copy. With
+  `copy: false` the design itself changes, every page or only `page` (counted from 1), on a card that says what
+  it is, what it will be and which pages. What it was is kept as an earlier version first, since the editor's
+  Undo doesn't reach a change made outside it. An open editor is told, and shows the new size without a reload.
+  A copy of one page is refused (`design_copy_whole_only`), and so is a page that isn't there
+  (`design_size_page_gone`).
+
+## Pages of different sizes
+
+One design can hold a square post, a story and a flyer: each page may say a size of its own.
+
+- **A page's size is in the drawing:** `size` on the page, as `{ sizeKey, unit, width, height }` (`PageOwnSize` in
+  `doc.ts`). A ready size's key must be that size, and a size of the person's own keeps the same limits as a new
+  design's. A page that says none is the design's size, which is how every drawing kept before part 12 reads.
+- **The design's own size is its first page's.** The design's row (`size_key`, `unit`, `width`, `height`) always
+  says the first page's size, however that page came to be first: its size changed, a page was moved in front of
+  it, the first page was removed, or an earlier version came back. `sizedToKeep` (`ops/common.ts`) does it for
+  every command that writes a drawing.
+- **Earlier versions remember without being asked.** A version kept before part 12 says no sizes, so it means
+  "the design's size". When the design's size is about to change, `sizedToKeep` first writes the old size onto
+  every page of the kept versions that says none. A version read afterwards still says what it was drawn for.
+- **The editor says every page's size.** It writes the design's size onto each page as it opens, on the
+  Assistant's catch-up and on a version brought back (`withSizesSaid`), so a change of size is a plain change to
+  the drawing and Undo covers it. The page that's showing decides the paper, the rulers' units and the fit to the
+  screen.
+- **An editor newer than its API offers only a copy.** A push to `main` reaches the browser minutes before it
+  reaches the API, and an API from before part 12 would drop a page's size from a save without a word.
+  `design.design.get` says `pageSizes: true` when it keeps them, and Change size offers the design itself and one
+  page only then.
+- **The panel says the size** with nothing picked: "Story · 1080 × 1920", and "This design has pages of 2 sizes."
+  when they differ.
+- **Everything that draws a page asks for that page's size** (`pageSizeOn`, `sizeOnPage` in `sizes.ts`): the
+  editor, the strip, a small picture, Download, Make one for each customer, Earlier versions, a file the worker
+  draws, the phone's picture, the brand kit's catch-up (a new logo is placed on its own page), and the Assistant's
+  steps, which place by numbers on the page they're on.
+- **The Assistant is told.** `design_get_design` says a page's `size`, `width` and `height` when the page says a
+  size of its own.
+- **A copy in another size is one size all through.** Each page is laid out from its own size, and none of the
+  copy's pages says a size of its own.
+- **Make it an email reads the page that's showing, at its size.** Use a design, from a campaign's own email,
+  reads the first page. The phone frames each page in its own shape.
+
+## On the phone
+
+The phone app shows a design, shares it and changes its words. Starting one, moving things about, pictures, pages,
+templates and downloads stay in the editor on a computer, and the phone's screens say so. It's the add-on's one row
+in More (`ui.phone`: Designs, and one design at `a/design/<id>`). A link to a design opens the phone's screen; a
+link to Templates opens the web.
+
+- **It needs signal.** The phone keeps none of it: nothing is added to what syncs (`sync-config.yaml` is
+  untouched), and each screen asks HandsFreeOS. With no signal a screen says it needs signal, with Try again.
+- **Designs** lists the business's designs, the last changed first, 24 at a time (`design.design.list`), each with
+  its small picture (`design.design.previews`), its size and when it changed. Search narrows them by name. A
+  design with no small picture yet says "Open it to see it". The business's own templates aren't listed.
+- **A phone can't draw a design.** The drawing engine runs in a browser and in the worker. So the worker draws a
+  page as a picture when a phone asks: `design.page.draw`, a worker action for anyone with `design.use`
+  (`POST /v1/addons/design/actions/design.page.draw`). It answers with the picture itself.
+  - **To look at:** a JPG, its longer side 1,440 pixels at most.
+  - **To share:** a PNG of up to 4 million pixels (a letter page at about 200 dots an inch). One over 2.5 MB, a
+    page full of photos say, goes as a JPG instead.
+  - **Drawn, sent and forgotten.** Nothing is put in Storage, so there's nothing to clean up when a design is
+    removed or the add-on's data is deleted.
+  - **One at a time.** Asks wait their turn in the worker. With four already there, the one being drawn among
+    them, the next is told to try again in a moment (`design_draw_busy`). A page that can't be drawn says so
+    (`design_draw_failed`).
+  - **As the design is now,** in the brand kit as it is now. A page removed since the phone last looked answers
+    with the last page there is.
+- **Share** asks for the page on screen as the sharper picture, puts it in the phone's cache under the design's
+  name ("Spring flyer.png", "Proof card 2.png") and hands it to the phone's share sheet: a text, an email,
+  Photos, Files or a printer. The app asks for no access to the person's photos.
+- **Words** lists the page's boxes of words in the order they're read: top to bottom, and left to right among
+  boxes that start on the same line (`wordsBoxes`). Each says whether it's a heading, a subheading or body words.
+  Empty boxes are left out.
+  - **Changing them is a change in steps** (`design.design.change`), a step for each box whose words changed.
+    Only the words change: nothing moves, and what the design was is kept as an earlier version first.
+  - **Undo, on the note that follows,** sends the old words back the same way.
+  - **Words typed on one page stay typed** while another is looked at. Save words saves them all.
+  - **A locked box is shown and can't be changed.** It's unlocked in the editor.
+  - **An empty box isn't saved.** A box is taken off the page in the editor, not by clearing its words.
+  - **Longer words take more room.** The box grows down the page as it does in the editor, so the screen asks the
+    person to look at the picture after saving.
+- **It keeps the small picture up to date.** A first page drawn to look at, for a design whose small picture is
+  missing or behind, is kept as that small picture too. So a design reworded on the phone shows its new words on
+  Designs, on the phone and the web alike.
+- **It comes as an update to the app,** with no new build from the stores: nothing native is new.
+
+## The Assistant
+
+- **Runs on its own:** listing designs and templates, listing the ready-made templates (their keys, names, kinds
+  and sizes, not the drawings), reading one design (its size, its pages, and everything on each page by id),
+  listing its earlier versions, writing a box's words a few ways (`design_write_words`), looking for free
+  photos (`design_search_photos`), which changes nothing, asking what AI pictures are set up
+  (`design_can_make_pictures`), and reading how the ones asked for came out (`design_read_ai_pictures`).
+- **Waits on a Confirm card:** starting a blank design, starting from a ready-made template or one of the
+  business's own, making a whole design from words, changing one in steps (words in a ready-made look, every
+  word effect, curved and wavy words and every graphic among them), renaming, copying, saving as a
+  template, bringing an earlier version back, putting a design on a customer as a PDF or a PNG, putting one on
+  each of up to 100 customers, companies, leads or records with their own details filled in
+  (`design_put_on_each`), keeping one in Your pictures, changing a design's size or making a copy in another size, removing one, and the two
+  that spend money: making a picture with AI and removing a picture's background, each on a card that says the
+  cost.
+- **It writes a blank as words.** A step's text may hold `{{person.first_name}}`; the change and put-on-each
+  tools name every blank. `design_put_on_each` answers with the blanks the design has, so with none it can say
+  every copy is the same, and with who had nothing on file for a blank, so it can say whose copy leaves it out.
+- **A picture takes a minute, so the Assistant asks and then reads.** It's told to read the ask until it's ready,
+  then put the picture on a design with a step. It never sees the picture.
+- **Never:** saving a drawing, the small picture, one earlier version's drawing, the editor's copy of the
+  brand kit, and the editor's read of what each customer fills a blank with (`notForTheAssistant` in `server.ts`,
+  with why). The worker's word on a finished picture
+  (`design.picture.finish`) is the system's alone.
+- **Still only in the browser:** Make it an email and Use a design (the checklist's gap `design-3`). The worker
+  could measure and draw one now, but drawing is a queued job, and a job has no way yet to tell the person how it
+  ended ("nothing on this design can stay as words", say). See "Not yet".
+- **It can't download to the person's computer.** Putting the PDF or PNG on a customer's page is its way to hand
+  a file over.
+- **`design.brand.follow` is the add-on's own work,** run by the worker as the system. No person and no Assistant
+  runs it.
+- **The phone's page picture isn't one of its tools.** `design.page.draw` answers with a picture, which the
+  Assistant can neither see nor pass on (`apps/worker/test/assistant-addon-actions.test.ts` lists it, with why).
+  It hands a design over as a picture with `design_keep_as_picture`, or as a file on a customer. Changing words
+  from the phone is `design.design.change`, which it already does as `design_change_design`.
+
+## Rules worth knowing before changing anything
+
+- **Hidden until the owner says.** The catalogue status stays `development`. Going to `available` is the owner's
+  call, planned for after part 3. Nothing on the website or the Add-ons page names it before then.
+- **Free, and never added by default.** `billing: { model: 'free' }`, and no code installs it for a business.
+- **Nothing of Canva's.** No name close to it, no "Magic" feature names, no templates, pictures or screens traced
+  from it, and no bringing in its files. Names stay plain: Save as a template, Download, Save to Your pictures.
+- **Ready-made templates are drawn by us, as code, from scratch.** Never traced, exported, adapted or brought in
+  from anywhere. Their words are written here too. No stock photos.
+- **A template's key is kept on events and said to the Assistant.** Never rename or reuse one; a test holds the
+  list. The same goes for a kind (`flyer`, `newsletter`, `social`, `card`, `postcard`, `sign`).
+- **A word effect's key is kept in drawings, and a look's is said to the Assistant.** Add to the end of
+  `TEXT_EFFECTS` or `WORD_LOOK_KEYS`; never rename or reuse one. A test holds each list.
+- **Never draw an effect a second way.** A tile, a file and the page all come from `effectAttrs` and `drawWords`
+  in `nodes.ts`. A CSS shadow that looks about right would drift from what's downloaded.
+- **A template uses the brand's colors by role, never by value.** Draw with `BRAND`, `SOFT`, `DEEP`, `BRAND_TEXT`,
+  `ON_BRAND` and `ON_DEEP` from `sketch.ts`. A hex typed in for a brand color would stay behind when the kit
+  changes, and the test above fails.
+- **The catch-up never counts as a change.** `design.brand.follow` doesn't move the revision, the Changed time
+  (`changed_at`) or the person, keeps no version and writes no event. Moving the revision would make an open
+  editor's next save a conflict. The table's own `updated_at` still moves on every write; no screen reads it.
+- **The templates stay off every signed-in page's weight.** The manifest imports only `manifest.ts` and
+  `pages.ts`, and `schemas.ts` only the templates' kinds (`starters/def.ts`). The drawings reach the browser as
+  data from `design.starter.list`, never as code.
+- **The server never trusts a drawing.** Every save is parsed by `DesignDoc` and checked by `checkDoc`: its size,
+  its count, and every picture's path.
+- **Unsplash's rules are the price of free photos.** Show a photo from its own address, never a copy. Tell it when
+  one is chosen. Say who took it, with the links. Search only when asked, and keep answers. Keep "Unsplash" out of
+  any name of ours. Its key lives in the worker alone. `photos.ts` in core has them all.
+- **Pexels and Pixabay belong to Canva.** Don't build on them.
+- **A background is removed by a cut-out model, never by an image model** (the owner, 2 Dec 2026). The real photo's
+  pixels stay as they were. Don't swap it for one that draws the picture again.
+- **A removed background costs 3¢, and a picture made 9¢** (the owner, 2 Dec 2026). The cut-out has its own line
+  on the card, `ai.cutout`, at the usual 1.5× of what the cut-out service charges. Don't fold it back into
+  `ai.image`.
+- **Provider keys stay in the worker.** `OPENAI_API_KEY`, `UNSPLASH_ACCESS_KEY` and `FAL_KEY` are refused by the
+  API at start.
+- **Whoever asks for an AI picture must be able to add a picture to Your pictures themselves,** since that's where
+  the worker keeps it. The commands check `canAddPictures` before they ask.
+- **An AI picture is charged once, when it's kept,** never when it's asked for and never for one that failed.
+- **Change size never rearranges.** It scales everything together and stretches only what reached an
+  edge. Moving things by guesswork made broken designs in every tool that tried it.
+- **The design's row says its first page's size.** Anything that writes a drawing goes through `sizedToKeep`,
+  which also tells the kept versions the old size before it changes. Write `doc` without it and a design's card,
+  its small picture and its earlier versions can come out the wrong size.
+- **Never draw a page at the design's size.** Ask for the page's own (`pageSizeOn`, `sizeOnPage`). A page that
+  says no size is the design's, and that's the only time the design's size is a page's.
+- **A QR code's link is never rewritten.** No redirect through HandsFreeOS, so a printed code works for as long as
+  its link does.
+- **The icons file is written by its script.** Add an icon in `scripts/design-icons.mjs` and run it.
+- **A size's key, a layer's `kind`, an icon's key, an effect's `kind` and the drawing's `v` are kept in saved data,** in designs and in their earlier
+  versions alike. Never rename or reuse one. When the drawing changes shape, add a `dataMigrations` step and bump `dataVersion`; those run only on
+  install, so a change to live drawings must also bring an old one up when it's read.
+- **One copy of the drawing code.** Sizes, the drawing's shape, layout, what a new thing starts as, how a thing is
+  made into a shape (`nodes.ts`) and how a PDF is laid out (`pdf.ts`) live in core and are pure. The editor, a
+  download, a small picture and a file the worker draws all use them. A file is never drawn a second way.
+- **The engine is handed in, never imported by core.** Konva is imported by `editor/stage.ts` in the web app and
+  `draw.ts` in the worker, and nowhere else; pdf-lib by the Download box and `draw.ts`. Core and the API never load
+  either. The editor stays behind `next/dynamic` with `ssr: false`.
+- **A file is drawn from fonts and pictures that are really there.** A picture that can't be read fails the file
+  rather than leaving a hole in it.
+- **A version is kept once a sitting, never on every save,** and only the newest 30. Bringing one back keeps what
+  was there first, and so does every change the Assistant makes.
+- **The Assistant changes a drawing only through steps,** never by saving a whole one. A change is all or none,
+  waits on a Confirm card that says each step in words, and keeps what was there first.
+- **A step's `do`, a look's name and an AI words `how` are said to the Assistant and kept on events.** Never rename
+  or reuse one.
+- **What a person types for AI words is quoted to the model,** and the model is told never to invent a price, a
+  date, a number or a promise. Asking saves nothing: the person picks.
+- **Drawing is a queued job, one at a time.** Nothing draws a design inside a request or the Assistant's turn: a
+  command says what was asked for, and the `design.draw` job draws it.
+- **One thing draws while someone waits: a page for a phone** (`design.page.draw`). It's held small (1,440 pixels
+  to look at, 4 million to share), drawn one at a time with no more than four in line, and it keeps nothing.
+  Don't add a second, and don't make this one bigger: the worker has one shared CPU and 512 MB, and answers calls
+  and texts from the same process.
+- **The phone never draws a design a second way.** It shows the worker's picture. No layout code of its own.
+- **The phone changes words and nothing else.** Anything that moves a thing belongs to the editor, where the
+  person sees the page while they do it.
+- **Whoever keeps a design in Your pictures must be able to add a picture there themselves.** The worker keeps it,
+  so the command checks `canAddPictures` before it asks.
+- **Whoever puts a design on a record must be able to add a file there themselves.** The worker keeps the file,
+  so the command checks `records.write` and that the record is theirs to see before it asks.
+- **Screens branch on a refusal's `rule`,** never its words: `design_changed_elsewhere`, `design_too_big`,
+  `design_picture_not_yours`, `design_size_needed`, `design_size_out_of_range`, `design_not_template`,
+  `design_already_template`, `design_remove_forbidden`, `design_starter_gone`, `design_version_gone`,
+  `design_attach_forbidden`, `design_attach_gone`, `design_attach_template`, `design_picture_gone`,
+  `design_step_refused`, `design_change_wont_keep`, `design_keep_forbidden`, `design_page_gone`,
+  `design_words_ask_needed`, `design_words_needed`, `photos_busy`, `photos_failed`, `design_size_same`,
+  `design_picture_forbidden`, `design_pictures_waiting`, `design_draw_busy`, `design_draw_failed`.
+- **Removing is for people who may archive records,** and the Assistant asks first. Nothing deletes a design for
+  good.
+- **Saves stay quiet.** Don't emit an event on every save, and don't make the editor save more often than every 5
+  seconds.
+- **The bigger brand kit is core's, never the add-on's.** More colors, the heading font and more logos live in
+  `settings.look` and are written only by the look commands. Design Studio reads them; it keeps no copy.
+- **Only the main color and the main logo are followed.** The more colors and more logos are offered and kept as
+  picked. Making them follow would change designs when someone only tidied their kit.
+- **`fontFrom` is `brand` or `heading`, kept in saved drawings.** Never rename one. A drawing saved before part 8
+  has `brand` on its headings, which keep following the kit's font until someone sets them to the heading font.
+- **The main logo is never a light one.** It stands on white. A white logo lives among the more logos.
+- **`lockX`, `lockY`, `lockTurn` and `lockRatio` are kept in saved drawings.** Never rename or reuse one. They're
+  left out when off, so a drawing saved before part 10 reads as it did and `v` stays 1.
+- **A hold stops moving, never changing.** `lockX` and `lockY` are checked wherever a thing is moved by hand: the
+  drag, the arrow keys, Line up and snapping (`heldMove`, and `stage.ts`). A new way to move a thing by hand checks
+  them too. A typed number, a resize and the Assistant's steps still go through.
+- **A group has no size, place or angle of its own in the drawing.** What the panel says of several things is read
+  off the things (`boxOfAll`, the bottom one's angle), and what's typed changes each of them (`scaledAbout`,
+  `turnedAbout`). Saved drawings and the Assistant's steps know only things, so nothing new is kept for a group.
+- **Sizes are shown and typed through `sizes.ts`** (`shownLength`, `lengthTyped`, `sizeShown`), so the panel and
+  the label on the page say the same number for the same thing.
+- **A drawn shape's key is kept in saved drawings and said to the Assistant.** Never rename or reuse one; a test
+  holds the list. A new one goes at the end of `DRAWN_SHAPE_KEYS`. Changing an outline changes every saved design
+  that has that shape, so fix one only when it's wrong.
+- **A shape is drawn from `shapes.ts` and nowhere else.** The page, the tile, a download and the worker's file all
+  read that one outline. Don't draw a shape with an engine shape of its own (a star node, a path node): the worker
+  would need it too, and the two would drift.
+- **A bent box of words is read by its frame, never by the engine's own width.** Bent, the engine's width is where
+  a line wraps, not how wide the box is. Read and set a box of words' size on the page with `wordsWide`,
+  `wordsTallOf`, `setWordsWide` and `nodeBox`. Work a bend out in `curve.ts` and nowhere else.
+- **Bent words are the engine's own letters, moved.** Don't lay a line out a second time, and don't draw bent words
+  with an engine shape of its own (a text-on-a-path node): the worker would need it too, and the two would drift.
+- **`curve`, `wave` and `waves` are kept in saved drawings and said to the Assistant.** Never rename or reuse one,
+  and never change what a number means: every saved design with bent words would bend another way.
+- **A graphic's key is kept in saved drawings and said to the Assistant.** Never rename, reuse or remove one; a
+  test holds the list. A new one goes at the end of its kind in `DESIGN_GRAPHICS`. Changing a graphic's parts
+  changes every saved design that has it, so fix one only when it's wrong.
+- **A graphic is drawn from `graphics.ts` and nowhere else,** by sums of our own. Don't bring one in from a
+  library, a file or another product, and don't draw one with an engine shape of its own (a path node, an SVG
+  picture): the worker would need it too, and the two would drift.
+- **What a graphic's second and third colors start as is in the list (`more`), never in the drawing.** A drawing
+  keeps `color2` or `color3` only when a person picked one, so a graphic's own colors can be put right for every
+  design at once.
+- **A frame is a mark on a shape or a picture** (`forPicture`, `inFrame`), never a kind of thing of its own, and
+  a photo grid is a group of frames. Don't add a `frame` or a `grid` kind, and don't keep a grid's layout in the
+  drawing: every tool that reads shapes, pictures and groups already works on them.
+- **Filling and emptying a frame go through `frameFilled` and `frameEmptied`,** which keep its id, box, turn and
+  group. Swap the thing in with `withLayerReplaced`; don't remove one and add another, or a grid loses its frame's
+  place in the pile and Undo takes two steps.
+- **What a frame shows is worked out as it's drawn** (`frameShows`), never kept. A frame's `crop` is the part a
+  person chose, of the whole picture; the frame's own shape is fitted inside that each time. Don't write a
+  frame's fitted crop back into the drawing: resizing the frame would then lose the rest of the picture.
+- **An empty frame's picture mark is the editor's alone** (`marks`). The worker and a download never pass it.
+- **A grid's key is said to the Assistant.** Never rename or reuse one; a test holds the list. A new one goes at
+  the end of `PHOTO_GRID_KEYS`. A grid's cells are in reading order: the first picture goes in the first.
+- **`PICTURE_FRAMES` is kept in saved drawings.** It's `box`, `oval` and the drawn shapes' keys, so a new drawn
+  shape is a new cut too. Never rename or remove one.
+- **A chart's kind is kept in saved drawings and said to the Assistant.** Never rename, reuse or remove one; a
+  test holds the list. A new one goes at the end of `CHART_KINDS`.
+- **A chart is laid out by `chartMarks` and nowhere else,** by sums of our own. Don't bring in a charting
+  library, in the editor or the worker: the two would stop drawing the same chart. A new kind is a new function
+  there that pushes marks, and a new sort of mark is drawn in `drawChart` and in the tile's `markSvg` both.
+- **Nothing a chart works out is kept in the drawing:** not its ruler, a slice's angle, a shade or a word's
+  size. A drawing keeps what a person set, and the chart is laid out again each time it's drawn.
+- **`charts.ts` never reads `doc.ts`.** The drawing's shapes are built from its kinds and limits, so it's the
+  other way round. What a chart on a page needs from both lives in `things.ts`.
+- **The Assistant never makes up a chart's numbers.** `add_chart` refuses without `data`, and its description
+  says so. Don't give the step a default list. The plain numbers a new chart starts with are for a person
+  pressing a tile in the editor, who sees them and types over them.
+- **A one-number chart holds exactly one name and number,** and only it has `of`. The drawing's shape, the panel
+  and the steps all hold to it (`chartChecked`), so a kind swap goes through `chartDataFor`.
+- **A locked thing is picked alone.** Nothing can be done to it with other things, so it never joins them: not by
+  Shift and a click, a dragged box, or Ctrl or ⌘ with A. Only its own group brings it along, and leaves it where
+  it is.
+- **Trying a font never touches the drawing.** It's a copy handed to the page. Don't make a try a change that's
+  undone after: it would save, flicker the small pictures, and leave steps in Undo.
+- **A blank's path is kept in saved drawings.** Never rename or reuse one; a test holds the list. A new one goes
+  at the end of `DESIGN_BLANKS`.
+- **A blank is written and filled core's way** (`parseTag`, `render`). Don't add a second way to write one, and
+  don't fill one anywhere but `fillWords`: the editor's picture, a download and the worker's file must say the
+  same.
+- **Braces that aren't one of our blanks are left as typed,** and a filled drawing is never saved.
+- **Only the blanks a campaign fills stay in an email.** `EMAIL_BLANKS` must be core's own (`TEMPLATE_VARIABLES`);
+  a test holds it. One a campaign doesn't know would stop that email being sent.
+- **One file, one job.** Many files are many `design.file.asked` events, each its own `design.draw` job. Don't
+  draw many in one job, and don't draw a download for many in the worker: only `design.page.draw` draws while
+  someone waits.
+- **All or none, up to 100.** When one of them isn't there, or isn't the person's to see, nobody gets a file.
+
+## Where part 1 differs from the plan
+
+- **The browser draws the file,** not the worker. One engine in one place was enough to make the file match the
+  screen, and it needs no queue. The worker draws files when part 3 adds PDF.
+- **It saves at most every 5 seconds,** not 10. Events are told once a sitting, so history stays short.
+- **The business's own templates and Save to Your pictures came forward** from parts 2 and 3, with the Newsletter
+  and Email header sizes, so a business can keep a newsletter template and reuse it each month (the owner, 1 Dec
+  2026).
+- **One page per design.** More pages are part 3.
+
+## Where part 2 differs from the plan
+
+- **42 templates, not "about 40",** and they're code rather than rows, so they need no migration and no seed, and
+  every business gets a new one the moment it ships.
+- **The browser draws their pictures,** like every other picture here. Nothing is stored for them.
+- **Following is automatic.** The plan had a person mark a layer as "brand color". Instead a thing set to the
+  kit's own color or font follows, and any other stops, so there's no new control to learn.
+- **Designs made in part 1 follow nothing.** Their colors were plain values. Setting one to the brand color again
+  in the editor makes it follow.
+
+## Where part 3 differs from the plan
+
+- **The browser still draws a download,** PDF included. It's instant and matches the screen. The worker draws the
+  files nobody is at a browser for: a design put on a customer now, and the Assistant's and the phone's later.
+- **A new column, not a dropped trigger.** The Changed time is `changed_at`, set by the commands. Dropping the
+  table's `updated_at` trigger would have needed the owner's Terminal.
+- **Attaching is asked from the editor,** not from the customer's page. Core's customer pages have no slot for it
+  yet, and an add-on never reaches into them.
+- **Content Creator picks from Your pictures in its own post sheet** (From Your pictures, beside Add your photo). A
+  copy of the picture is kept on the post, like a photo the person added. It doesn't touch Design Studio: a design
+  gets there through Save to Your pictures.
+- **A PDF's pages are pictures.** Words as words, and a print shop's colors (CMYK), aren't in it.
+
+## Where part 4 differs from the plan
+
+- **A design is made from what each page says,** not from one sentence. The Assistant turns the person's sentence
+  into a headline, points and the rest, and the layout is ours: three looks, drawn with the templates' own pieces.
+  The model never places anything, so a made design can't come out broken.
+- **Changes are steps with numbers,** not a drawing the model writes. The Assistant reads each thing's id and
+  place, and says what to change. It can't see the page, and says so.
+- **AI words is in the right-hand panel,** at the top for a box of words, not a button on the page.
+- **The Assistant keeps a design in Your pictures** through a new core command, `picture.store`, for a picture the
+  system made. Part 6's AI pictures will use the same one.
+- **Making a design an email stays in the browser.** The plan meant to move it to the worker here. The worker can
+  measure and draw one, but only in a queued job, and a job can't yet tell the person how it ended. It waits for
+  that (gap `design-3`).
+
+## Where part 5 differs from the plan
+
+- **Unsplash,** picked by the owner on 2 Dec 2026. Its photos stay at its own address, so nothing of them is
+  stored here.
+- **A picture inside a shape is a circle or an oval.** Other shapes (a star, a letter) wait until someone asks.
+  (Part 14b added the drawn shapes.)
+- **A QR code takes any link,** with the website and the phone number one click away. Picking a booking page or a
+  form from a list waits: an add-on can't read core's pages of links yet, and a pasted link does the job.
+- **Grouping came with picking several things,** which the plan didn't name and grouping needs.
+- **No migration.** Everything new is inside the drawing, and old drawings read as they are.
+
+## Where part 6 differs from the plan
+
+- **Remove background is its own service,** fal.ai's cut-out model, picked by the owner on 2 Dec 2026. The image
+  model the plan assumed draws the whole picture again.
+- **Make it another size (now Change size) uses no AI.** It's a rule: scale everything together, and stretch what reached an edge.
+  It's free, it's instant, and it can't come out broken. A very different shape leaves room, and says so.
+- **A picture is made in a job, with an ask the editor reads.** It takes up to a couple of minutes, too long for a
+  request. This is also the first job here that tells the person how it ended.
+- **A cut-out costs 3¢, not the 9¢ of a picture made** (the owner's pick, 2 Dec 2026). It first shipped at one
+  price for both, which was simpler to say and five times what a cut-out costs HandsFreeOS. It has its own line on
+  the card now (`ai.cutout`, migration 20261027039600), at the usual 1.5×.
+
+## Where part 7 differs from the plan
+
+- **The worker draws for the phone while it waits,** not in a queued job (the owner, 2 Dec 2026). A job would
+  have needed somewhere to keep each picture and a sweep to clear them, and the person would wait several seconds
+  longer to see a design. The pictures are small and drawn one at a time.
+- **Share sends a picture, not a PDF.** A picture is what a text or a post takes. A PDF comes from the editor.
+- **Words are changed in a list under the picture,** not by pressing them on the page. The phone doesn't know
+  where each box sits in the picture, and a list works with a thumb.
+- **No migration, and nothing new to sync.**
+
+## Where part 8 differs from the plan
+
+- **Headings follow the heading font by a mark of their own** (`fontFrom: 'heading'`), so the kit can change it
+  everywhere at once. Designs made before part 8 keep their headings in the kit's font; nothing rewrites them.
+- **The more colors and logos are offered, not followed.** The plan didn't say either way.
+- **A white logo can be kept,** which the main logo never could. It's the commonest reason to have a second logo.
+- **Forms, booking pages and the customer's pages use it now.** Posts and the email builder don't yet: see "Not
+  yet".
+- **No migration, and nothing new on the phone.** The phone shows no brand kit.
+
+## Where part 9 differs from the plan
+
+- **The list is customers ticked on screen,** found by search, Everyone, Clients or Leads, and a tag. The plan
+  said "a list of customers or records"; the command takes companies, leads and records too, which is how the
+  Assistant makes one for each of those. No spreadsheet is read.
+- **Blanks are core's own `{{…}}`,** not a new kind of thing on the page, so one typed by hand or by the Assistant
+  works, and a design made into an email keeps the ones a campaign fills.
+- **The browser draws the one PDF and the pictures; the worker draws the files on each page,** through the job it
+  already had. Nothing new is queued.
+- **"Put on a customer" fills blanks too.** One customer is just the smallest list.
+- **No migration, and nothing new on the phone.**
+
+## Where part 10 differs from the plan
+
+- **Part 10 wasn't in the first plan.** It's the first of the owner's notes of 2 Dec 2026, after all nine parts
+  were live: the angle while turning, the size while resizing and typed, Keep shape, a lock for X, Y and the
+  angle, and Fit box to words. The rest of those notes are parts 11 and 12, and the two after (see the plan).
+- **A lock holds against moving by hand, not against a typed number.** The owner asked to "lock one of the x or y
+  axis and or the angle"; a person who types a new X means it, so the box is greyed until the lock is opened
+  rather than refusing.
+- **Pictures, icons and QR codes always keep their shape,** so Keep shape is shown on for them and can't be turned
+  off. A picture changes shape by cropping.
+- **The Assistant's turn changed with it.** A step's `rotation` turns a thing about its middle, as the handle and
+  the Angle box do. It used to turn about the top left corner, which swung the thing across the page.
+- **No migration, and nothing new on the phone.** The new marks are inside the drawing.
+
+## Where part 11 differs from the plan
+
+- **Part 11 wasn't in the first plan.** It's from the owner's notes of 2 Dec 2026: group several things, lock a
+  thing, more shapes, and a font list that shows the words in a font before it's picked. Grouping and Lock were
+  there since part 5 and part 1; what was missing was a way to reach them on the page, so this part adds the
+  dragged box, the right-click menu and a locked thing that says it's locked.
+- **A locked thing can be clicked.** It used to ignore the pointer, which read as broken. It's picked alone and
+  shows a lock; it still can't be dragged, and a drag on it picks what's on top of it.
+- **Sixteen shapes drawn here, not a library of them.** Each is a few points in `shapes.ts`. Nothing is loaded,
+  and nothing is anyone else's.
+- **The font list is our own list, not the browser's.** A browser's own drop-down can't show each font in its
+  letters or say which one the pointer is on.
+- **No migration, and nothing new on the phone.** A new shape is a new word in the drawing's `shape`; the phone
+  shows the worker's picture.
+- **Groups got what one thing has, the same day.** The owner tried parts 10 and 11 on a group and found no guide
+  lines, no size or place to type and no lock that kept it one thing. Several things dragged together now snap
+  as one, the panel has Size and place for them, and a group locked whole is picked and unlocked whole.
+
+## Where part 12 differs from the plan
+
+- **Part 12 wasn't in the first plan.** It's from the owner's notes of 2 Dec 2026: "resize the whole design with
+  the standard options or with a custom size" and "different sized pages in the same project/design". Until now a
+  design's size was fixed when it started, and another size meant a copy.
+- **Make it another size became Change size.** One box does both, with a choice of what gets the new size. The
+  copy is still there, and still what the Assistant's tool does unless it's told otherwise, so nothing that asked
+  for a copy before changes a design now.
+- **A page's size is kept in the drawing, not in a table of its own.** The drawing's `v` stays 1: a page that says
+  no size reads as it always did. No migration, and no `dataMigrations` step.
+- **The design's row follows its first page** rather than being a size of its own. One size on the row keeps
+  Designs, search and the phone's list as they were.
+- **A tab left open from before part 12 drops a page's own size when it saves.** It doesn't know the word. It's
+  asked to reload as soon as anyone else saves, and the earlier version has the sizes.
+
+## Where part 13 differs from the plan
+
+- **Part 13 wasn't in the first plan.** It's from the owner's second batch of notes of 2 Dec 2026, "text
+  effects", with a screenshot of what to cover. What it shows is covered our own way: our names, our drawing, our
+  looks, nothing traced.
+- **Eight effects were added to the five, not nine new ones.** Shadow, Outline, Hollow and Highlight were already
+  there. The eight are the looks the five couldn't make.
+- **No new kind of thing in a drawing.** An effect's `kind` may hold eight more values, and a look leaves ordinary
+  words. The drawing's `v` stays 1: no migration, and no `dataMigrations` step.
+- **An API from before part 13 refuses a drawing with a new effect,** since it doesn't know the key. The browser
+  gets a push minutes before the API does, so for those minutes a save with a new effect says it couldn't save,
+  and saves once the API is there. Nothing is lost or dropped.
+- **Curved words are their own part.** Words on an arc change the box a thing fills, which picking, snapping,
+  typed sizes and Make it an email all read.
+
+## Where part 13b differs from the plan
+
+- **Not in the plan.** The owner's notes of 2 Dec 2026 on words asked for a curve; the same day they asked that
+  curved words go all the way to a full circle and anywhere in between, and be wavy as well.
+- **One number for a curve, not a shape picked from a list.** Arch, dip, half circle and ring are all places on
+  one slider, so anywhere in between is there too.
+- **Wavy is a second slider, not a second kind of curve.** Words are one or the other, so each slider takes the
+  other's setting off.
+- **Letters are placed along the bend; their shapes aren't warped.** Each letter stays the font's own, turned to
+  stand on its arc or its wave.
+- **No new kind of thing in a drawing.** A box of words may carry `curve`, or `wave` and `waves`, which an older
+  drawing lacks. The drawing's `v` stays 1: no migration, and no `dataMigrations` step.
+
+## Where part 14 differs from the plan
+
+- **Not in the plan.** It's from the owner's second batch of notes of 2 Dec 2026: "element categories we can
+  add. create multiple of each", with a screenshot of the kinds to cover. Graphics is the first of them; what it
+  shows is covered our own way: our drawings, our names, our kinds.
+- **Drawn by code, not brought in as pictures.** A set of drawings from somewhere else would need a license, a
+  reader for its files in the editor and the worker both, and a check that none of it was another product's.
+  Ours are a list of outlines the page's own pen draws.
+- **A new kind of thing in a drawing, `graphic`.** An older drawing has none, and the drawing's `v` stays 1: no
+  migration, and no `dataMigrations` step. An API from before part 14 doesn't know the kind, which is why the
+  editor asks before offering it.
+- **Frames and photo grids are their own part (14b).** A frame changes what a picture is cut to, which Crop and
+  a download both read.
+
+## Where part 14b differs from the plan
+
+- **Not in the plan.** It's the next two of the owner's second batch of notes of 2 Dec 2026 ("element
+  categories we can add. create multiple of each"), covered our own way: our shapes, our layouts, our names.
+- **No new kind of thing.** A frame is a shape or a picture with a mark on it, and a grid is a group. So
+  locking, lining up, typed sizes, the right-click menu, Layers, Change size and the phone's picture all work on
+  them with nothing added.
+- **The frames are the shapes we already draw.** No frames shaped like letters, phones or torn paper: each would
+  be a drawing brought in or traced. A new drawn shape is a new frame for free.
+- **A grid's frames are plain boxes with an even gap.** Rounding them, or making one a circle, is each frame's
+  own setting once it's on the page.
+- **A picture is put in by picking, not by dragging.** Pick the frame, click the picture. Dragging a picture
+  from the list onto a frame waits (see "Not yet").
+- **Nothing new is kept but three marks:** `forPicture` on a shape, `inFrame` and `lockRatio` on a picture, and
+  the drawn shapes' keys as cuts. The drawing's `v` stays 1: no migration, and no `dataMigrations` step. An API
+  from before part 14b would drop the marks, which is why the editor asks before offering them.
+
+## Where part 15 differs from the plan
+
+- **Not in the plan.** It's the next of the owner's second batch of notes of 2 Dec 2026 ("element categories we
+  can add. create multiple of each"), covered our own way: our kinds, our names, our colors, our drawing.
+- **Tables are their own part (15b).** The plan's line is "Charts and tables". A table is words in a grid of
+  cells, typed into on the page; a chart is numbers drawn. They share nothing but the rail.
+- **Drawn by code, not by a charting library.** A library would draw to its own canvas or to SVG, in a browser.
+  The worker draws a page with no browser, and the two have to make the same picture. Marks the page's own pen
+  draws do that with nothing new to load.
+- **Ten kinds, and no more settings than a flyer needs.** No axis titles, no second set of numbers side by
+  side, no stacked bars, no legends to place. A chart here says one thing on a flyer or a post; a report belongs
+  in a spreadsheet.
+- **The numbers are typed or pasted, never linked.** A chart doesn't read the business's own figures, a sheet
+  or a file (see "Not yet").
+- **A new kind of thing in a drawing, `chart`.** An older drawing has none, and the drawing's `v` stays 1: no
+  migration, and no `dataMigrations` step. An API from before part 15 doesn't know the kind, which is why the
+  editor asks before offering it.
+
+## Not yet
+
+- Tables. They're part 15b.
+- A chart drawn from the business's own figures (jobs booked, money in, reviews), from a spreadsheet's link or
+  from a file. The numbers are typed or pasted.
+- Two or more sets of numbers on one chart (this year beside last), stacked columns, and a line with a second
+  line.
+- A color picked for one column, bar or slice alone. It's one color, shades of it, or our set.
+- A title, a legend or an axis's name as part of the chart. Add a box of words.
+- A scatter of points, a radar, a gauge, a map, and a pictogram made of icons.
+- A chart that draws itself in (it waits for animations, part 16).
+- Charts on the phone's list of things to change. The phone shows them; it changes words.
+- A ready-made template with a chart in it, and a design made from words that uses one.
+- A picture dragged from the list, or from the computer, onto a frame. Pick the frame, then click the picture.
+- A picture moved or made bigger inside its frame on the page itself. Choose the part that shows does it in a box.
+- A video in a frame, and a frame that holds a color or a graphic.
+- Frames in the shape of a letter, a number, a phone or a torn edge, and a person's own frame shapes.
+- A grid of the person's own layout, a gap or rounded corners set for a whole grid at once, and a grid that
+  lays itself out again when a frame is removed. Each frame is resized on its own.
+- Pictures swapped between two frames by dragging one onto the other.
+- A ready-made template with frames in it, and a design made from words that uses a grid.
+- Frames on the phone's list of things to change. The phone shows them; it changes words.
+- A person's own graphics, brought in as an SVG, and graphics drawn by AI.
+- Drawn pictures of things (a house, a van, a cake) and people. The graphics are decoration; an icon or a free
+  photo shows a thing.
+- A graphic's line made thicker or thinner, its parts moved, or one part's color alone. It has up to three
+  colors, and that's all that's set.
+- A gradient or a pattern in a graphic, and a graphic that repeats to fill a page.
+- Graphics on the phone's list of things to change. The phone shows them; it changes words.
+- Words along a path drawn by hand, and words warped into a shape (letters stretched to fill a flag or a bulge).
+  Curved and wavy words turn each letter; they don't change its shape.
+- Curved and wavy words both at once: waves that go round a ring.
+- More than one effect on the same words, and an effect on part of a box of words.
+- An effect's tile showing it as it's tuned. A tile shows the effect as it first comes.
+- A ready-made look put on words already on the page, and a business's own looks, kept to use again. A look adds
+  new words; copy a box of words to use its settings again.
+- Looks that pair a heading with a line under it, as one thing.
+- Picking which pages change size, other than all of them or the one showing. Change one at a time.
+- A page's size changed by dragging the paper's edge, and turning a page on its side with one button. Type the
+  size the other way round.
+- Change size moving things about for a very different shape. It leaves room, and the person moves them.
+- Print edges for some pages of a PDF and not others. With a page in inches among them, every page gets them.
+- A group's own angle and size, remembered: a group is a mark on each thing, so its angle is its bottom thing's
+  and its box is always straight on the page.
+- Snapping while several things are resized or turned, and snapping to an even gap between things.
+
+- Lines with arrowheads, and shapes with words inside them that move as one. A shape and a box of words can be
+  grouped.
+- Rounded corners on a drawn shape, and a star with more or fewer points. Each is one outline.
+- A person's own shape, drawn with a pen or brought in as an SVG.
+- Trying a color, a size or an effect on the page before it's kept, the way a font is tried. An effect's tile
+  shows it in small.
+- The right-click menu on the pages strip, in Layers, and on the phone.
+- A dragged box that picks only what's wholly inside it.
+- The numbers in the panel following a drag as it happens. The label on the page does; the panel catches up when
+  the drag ends.
+- Typed sizes, places and angles for several things at once. One thing picked has them.
+- A lock for a thing's size alone, and a hold the Assistant's own steps respect. Its steps place by numbers.
+- The Assistant fitting a box to its words exactly, and Fit box to words for the height of a box: words already
+  stand as tall as their lines need.
+- Posts (the Content Creator) and the email builder using the heading font, the more colors or the more logos.
+  They read the kit's main color, font and logo.
+- Following one of the kit's more colors, so a design changes when that color does. They're kept as picked.
+- Bringing older designs' headings over to the heading font in one go. A person sets each, or starts a new design.
+- Naming a color or a logo ("Dark blue", "White mark"). They're shown as they look.
+- The brand kit on the phone.
+- The Assistant making a design into an email. It reads a design's words and writes a campaign's email in blocks
+  itself; Make it an email and Use a design are the person's, in the browser.
+- The Assistant picking a weight other than regular or bold, and seeing the page: it places by numbers.
+- A design made from words with more than one picture a page, or in a layout of the person's own. It's a start to
+  finish by eye in the editor.
+- AI words for a whole page at once, or in another language than the page's.
+- Putting a design on a customer from the customer's own page. It's asked from the editor.
+- Words kept as words in a PDF, and print colors (CMYK). A PDF's pages are pictures at 300 dots an inch.
+- Print edges on a file the worker draws. They're in the browser's Download.
+- Ready-made templates of more than one page.
+- An italic the worker draws when Google has none for that font: it falls back to upright.
+- Ready-made templates with photos in them, and ones made for more lines of work than the trades' yard sign.
+- Searching the ready-made templates by a word. There are 42, sorted by kind.
+- Following one of the kit's shades from the editor. A person can set a thing to the brand color itself; the soft
+  and deep shades come only on a ready-made template.
+- A QR code picked from a list of the business's booking pages, forms and review page, and counting its scans.
+- Free photos in the ready-made templates, and searching them by color.
+- Cropping by eye for the Assistant: it crops to a shape around the picture's middle.
+- More than one effect on a box of words.
+- Changing part of a picture with AI: taking one thing out of a photo, or making a photo wider.
+- Removing the background of a free photo or the logo. Only a picture in Your pictures.
+- Telling someone who left the editor that their picture is ready. It's in Your pictures when they come back.
+- The price list naming a design's picture. A picture made here is charged as `ai.image`, which the Balance page's
+  price list calls "A photo-style picture the AI makes for a post" (`packages/core/src/queries/wallet.ts`), and a
+  background removed as `ai.cutout`, which that list doesn't show yet. Change those words and add that line when
+  Design Studio is offered, not before: they'd name a thing nobody can see yet.
+- On the phone: starting a design, the editor, pictures, pages, templates and earlier versions. Sharing a PDF, or
+  every page at once. Pinching the picture bigger. Asking before leaving with words typed and not saved. Designs
+  with no signal.
+- Ticking companies, leads or records in Make one for each customer. The Assistant puts one on each of those.
+- A list read from a spreadsheet, and blanks for details a business keeps in fields of its own.
+- A picture or a QR code of each customer's own. A blank is words.
+- More than 100 at a time, more than 200 pages in one download, and print edges on the PDF for many.
+- Sending each customer their copy by email or text in one go. A campaign email fills its own blanks.
+- Blanks filled in a plain Download, in Save to Your pictures or on the phone, and ready-made templates that come
+  with blanks.
+- Telling the person when every file is on its page. Each shows on its customer's timeline as it lands.
+- Everyone uploading pictures. Adding to Your pictures is for people who may change how the business's pages look
+  (core's `canAddPictures`), and so is Save to Your pictures. Anyone else designs with the pictures already there
+  and downloads the file.
+- Reusable email templates in Campaigns. Core has none: a newsletter is kept as a design template, and made into
+  each month's campaign email with Make it an email or Use a design.
+- Words laid over a photo staying words in an email. Outlook can't show words on a picture, so that part of a design
+  stays a picture.
+- Two people in one design at once. The second to save is asked to reload.

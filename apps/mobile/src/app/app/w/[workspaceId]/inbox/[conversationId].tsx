@@ -4,6 +4,7 @@ import {
   assigneeShort,
   BIN_WORDS,
   checkRich,
+  COMPOSE_WORDS,
   COMPOSER_WORDS,
   CONTACT_EDIT_WORDS,
   CONVERSATION_ACTIONS,
@@ -19,8 +20,12 @@ import {
   mailMoves,
   nameProblem,
   PENDING_REPLY_WORDS,
+  replyAllCopies,
   replySubject,
+  replySubjectOf,
+  REPLY_WORDS,
   rowName,
+  SEND_LATER_WORDS,
   SENDER_WORDS,
   SENT_WORDS,
   SOCIAL_CHANNEL_NAMES,
@@ -40,6 +45,7 @@ import {
   type MailMove,
   type RichDraft,
   type StageRef,
+  type ThreadItemShape,
   VIDEO_LINK_WORDS,
 } from '@hfos/core';
 import { useQuery } from '@powersync/react-native';
@@ -83,6 +89,7 @@ import { LinkPersonSheet } from '@/components/inbox/link-person-sheet';
 import { LaneSwitcher } from '@/components/inbox/lane-switcher';
 import { OwnMailDraftCard, OwnMailDraftUsed } from '@/components/inbox/own-mail-draft';
 import { PendingReplyBubble } from '@/components/inbox/pending-reply';
+import { MoveToFolderSheet } from '@/components/inbox/folder-sheet';
 import { CallCard, DayDivider, EmailCard, MessageBubble } from '@/components/inbox/thread-items';
 import { ReplyFeedback } from '@/components/ai-team/reply-feedback';
 import { DeleteSheet } from '@/components/bin/delete-sheet';
@@ -103,17 +110,20 @@ import { savePerson, saveTags, type PersonEdit } from '@/customers/actions';
 import { TAGS_OF_SQL, TAGS_SQL } from '@/customers/queries';
 import { moveLead, setNextAction } from '@/pipeline/actions';
 import { useStagesOf } from '@/pipeline/use-pipeline';
-import { conversationActions } from '@/inbox/actions';
+import { conversationActions, moveToFolder } from '@/inbox/actions';
+import { readPhoneDraft, writePhoneDraft } from '@/inbox/drafts';
 import { startCall } from '@/inbox/calls';
 import { inputOf, type PendingReply } from '@/inbox/outbox';
 import { dropReplyPhoto, sendReply, takeReplyPhoto, type TrayPhoto } from '@/inbox/send';
 import { threadEntries, type ThreadEntry } from '@/inbox/thread-entries';
 import { useConversation, useThread } from '@/inbox/use-conversation';
+import { clearFresh, isFresh } from '@/inbox/fresh';
+import { useComposeFrom } from '@/inbox/use-compose-from';
 import { useEmailFacts } from '@/inbox/use-email';
 import { useMySignature } from '@/inbox/use-my-signature';
 import { useOwnMailDraft, type OwnMailDraft } from '@/inbox/use-own-mail-draft';
 import { useSender } from '@/inbox/use-sender';
-import { useLanes, useMembers, useNow } from '@/inbox/use-inbox';
+import { useInboxAddresses, useLanes, useMailFolders, useMembers, useNow } from '@/inbox/use-inbox';
 import { api, errorMessage, unwrap } from '@/lib/api';
 import { config } from '@/lib/config';
 import { useGrants } from '@/lib/grants';
@@ -220,6 +230,13 @@ function Thread() {
   const [sending, setSending] = React.useState(false);
   const [boxKey, setBoxKey] = React.useState(0);
   const [editing, setEditing] = React.useState<OutboxRow | null>(null);
+  // Reply or Reply all on one email in the thread (the owner, 2 Dec 2026): the email, and whether it's to all.
+  const [replyTo, setReplyTo] = React.useState<{ item: ThreadItemShape; all: boolean } | null>(
+    null,
+  );
+  // The business's folders and its own addresses: Move to folder lists the one, Reply all leaves the other out.
+  const folders = useMailFolders();
+  const ourAddresses = useInboxAddresses();
   const sentHere = React.useRef(new Set<string>());
   const asked = React.useRef(new Set<string>());
 
@@ -237,6 +254,7 @@ function Thread() {
     | 'add-person'
     | 'link-person'
     | 'delete'
+    | 'folder'
     | null
   >(null);
   const [busy, setBusy] = React.useState<'take' | 'back' | null>(null);
@@ -263,9 +281,29 @@ function Thread() {
   const phoneDisplay = person?.phone ?? (channel === 'sms' ? (c?.counterpartDisplay ?? '') : '');
   const emailTo = channel === 'email' ? (c?.counterpart ?? null) : (person?.email ?? null);
   const email = useEmailFacts(conversationId, current === 'email' ? emailTo : null);
+  // With signal, the addresses an email can go from, their own among them: in a team thread their own takes the email
+  // to their own conversation with the customer (the owner, 2 Dec 2026: "still can't send this email as chris@…").
+  const fromList = useComposeFrom(
+    business.id,
+    current === channel ? { conversationId } : person ? { personId: person.id } : null,
+    current === 'email' && !!emailTo,
+  );
+  const [fromPick, setFromPick] = React.useState<string | null>(null);
+  const fromChoice =
+    fromList?.choices.find((x) => x.id === fromPick) ??
+    fromList?.choices.find((x) => x.id === fromList.usual) ??
+    null;
+  const fromId = fromChoice?.id ?? email.fromAddressId;
+  const moving = current === 'email' && !!fromChoice?.moves;
+  // New message opened a conversation they already have: the box starts on a new email, not a reply (the owner, 2 Dec
+  // 2026: "why is it a reply box? i didn't hit reply").
+  const [fresh, setFresh] = React.useState(() => isFresh(conversationId));
+  React.useEffect(() => {
+    clearFresh(conversationId);
+  }, [conversationId]);
   // The signature that goes with where it's from (a team address's own, or theirs), and whether this email goes with
   // it (core's messaging/signature.ts).
-  const mySignature = useMySignature(business.id, current === 'email', email.fromAddressId);
+  const mySignature = useMySignature(business.id, current === 'email', fromId);
   const [signaturePick, setSignaturePick] = React.useState<boolean | null>(null);
   const signatureOn = signaturePick ?? signatureStartsOn(mySignature);
   // Team email from somebody not linked yet: who already has the address, and the name their mail gave (2026-10-29).
@@ -301,6 +339,26 @@ function Thread() {
     draftOnce.current = true;
     setBody(params.draft);
   }, [params.draft]);
+
+  // A half-written reply (1 Dec 2026): what's typed stays while they look at another conversation, and is back in the
+  // box when they return (kept while the app is open, `inbox/drafts.ts`). A waiting reply being changed isn't one.
+  const keptRead = React.useRef(false);
+  React.useEffect(() => {
+    if (keptRead.current) return;
+    keptRead.current = true;
+    if (params.draft) return;
+    const kept = readPhoneDraft(myUserId, business.id, conversationId);
+    if (!kept) return;
+    setBody(kept.text);
+    if (kept.subject) setSubject(kept.subject);
+  }, []);
+  React.useEffect(() => {
+    if (!keptRead.current || editing) return;
+    writePhoneDraft(myUserId, business.id, conversationId, {
+      text: body,
+      ...(subject.trim() ? { subject } : {}),
+    });
+  }, [body, subject, editing, myUserId, business.id, conversationId]);
 
   // Their own mail, when their address lets the AI teammate read it ("Let Ava read this mail", 2026-11-22): its draft
   // for the newest mail, while they haven't answered it. Asked of HandsFreeOS, so it shows with signal only.
@@ -560,7 +618,7 @@ function Thread() {
     }
   };
 
-  const send = async () => {
+  const send = async (sendAt?: Date) => {
     const text = body.trim();
     if (!text) return;
     // The draft's first problem, before anything goes (as on the web).
@@ -583,26 +641,38 @@ function Thread() {
         setBody('');
         return;
       }
+      // Replying to one email: under that email's subject, in its thread in their mail, and to all on it when asked.
+      const answering = current === 'email' && sameChannel ? replyTo : null;
+      // New message's new email: under its own subject, not threaded under the ones above.
+      const freshEmail = current === 'email' && sameChannel && fresh && !answering;
       const subjectLine =
         current === 'email'
-          ? sameChannel
-            ? (replySubject(lastEmailSubject) ??
-              emailSubjectOf(subject, { businessName: business.name }))
-            : emailSubjectOf(subject, { businessName: business.name })
+          ? answering
+            ? replySubjectOf(answering.item) ||
+              emailSubjectOf(subject, { businessName: business.name })
+            : sameChannel && !freshEmail
+              ? (replySubject(lastEmailSubject) ??
+                emailSubjectOf(subject, { businessName: business.name }))
+              : emailSubjectOf(subject, { businessName: business.name })
           : null;
       const extras = richCheck?.ok ? richCheck.value : null;
       const carousel = extras?.kind === 'carousel';
       const result = await sendReply({
         workspaceId: business.id,
-        conversationId: sameChannel ? conversationId : null,
+        // From their own address: to their own conversation with the customer, which HandsFreeOS finds or starts.
+        conversationId: sameChannel && !(moving && person) ? conversationId : null,
         personId: person?.id ?? null,
         channel: current,
         body: text,
         subject: subjectLine,
         photos,
         quiet: null,
-        emailAddressId: current === 'email' ? email.fromAddressId : null,
+        emailAddressId: current === 'email' ? fromId : null,
         signature: current === 'email' && mySignature ? signatureOn : undefined,
+        sendAt: current === 'email' && sendAt ? sendAt.toISOString() : null,
+        inReplyToMessageId: moving ? null : (answering?.item.id ?? null),
+        fresh: freshEmail,
+        cc: answering?.all ? replyAllCopies(answering.item, c.counterpart, ourAddresses) : [],
         rich: extras,
         cardPhotos: carousel
           ? (rich?.cards ?? []).flatMap((card) => {
@@ -617,13 +687,18 @@ function Thread() {
       setSubject('');
       setPhotos([]);
       setSignaturePick(null);
+      setReplyTo(null);
+      setFresh(false);
+      if (current === 'email' && sendAt)
+        toast.show(SEND_LATER_WORDS.scheduled(who, sendAt.toISOString(), data.timeZone));
+      else if (moving) toast.show(COMPOSE_WORDS.sentFromOwn(who));
       if (extras) {
         // A carousel's pictures went with it; any taken for cards of a draft that became something else go.
         if (!carousel) for (const photo of Object.values(cardPhotos)) dropReplyPhoto(userId, photo);
         setCardPhotos({});
         setRich(null);
       }
-      if (!sameChannel)
+      if (!sameChannel && !moving)
         toast.show(
           current === 'email'
             ? SENT_WORDS.emailElsewhere(emailTo ?? '')
@@ -634,6 +709,29 @@ function Thread() {
     } finally {
       setSending(false);
     }
+  };
+
+  /**
+   * Cancel send on an email sent later: it doesn't go, and its words come back to the box, as on the web. A held text
+   * is cancelled as before.
+   */
+  const cancelScheduled = async (messageId: string) => {
+    const held = thread.items.find((i) => i.id === messageId);
+    if (held?.channel !== 'email') {
+      void actions.cancelHeld(messageId);
+      return;
+    }
+    const done = await actions.cancelHeld(messageId, SEND_LATER_WORDS.cancelled(held.media.length));
+    if (!done) return;
+    setMode('email');
+    setBody((was) => [held.body ?? '', was.trim()].filter(Boolean).join('\n\n'));
+    if (held.subject && !sameChannel) setSubject(held.subject);
+  };
+
+  /** Reply or Reply all on one email: the box answers it, under its subject. */
+  const replyToEmail = (item: ThreadItemShape, toAll: boolean) => {
+    setMode('email');
+    setReplyTo({ item, all: toAll });
   };
 
   const takeOver = async () => {
@@ -860,6 +958,10 @@ function Thread() {
               item={i}
               customerName={person?.fullName ?? null}
               onRetry={(messageId) => void actions.retry(messageId, who, data.timeZone)}
+              timeZone={data.timeZone}
+              onCancelScheduled={(messageId) => void cancelScheduled(messageId)}
+              customer={channel === 'email' ? c.counterpart : null}
+              onReply={all || channel !== 'email' ? undefined : replyToEmail}
             />
           ) : (
             <MessageBubble
@@ -1044,7 +1146,7 @@ function Thread() {
               onBody={setBody}
               subject={subject}
               onSubject={setSubject}
-              showSubject={current === 'email' && !sameChannel}
+              showSubject={current === 'email' && (!sameChannel || (fresh && !replyTo))}
               photos={photos}
               onAddPhoto={(source) => void addPhoto(source)}
               onRemovePhoto={(photo) => {
@@ -1058,8 +1160,28 @@ function Thread() {
               first={first}
               phoneDisplay={phoneDisplay}
               fromNumber={data.fromNumber}
-              fromEmail={email.fromAddress}
-              fromEmailOwn={email.fromOwn}
+              fromEmail={fromChoice?.address ?? email.fromAddress}
+              fromEmailOwn={fromChoice ? fromChoice.mine : email.fromOwn}
+              fromChoices={
+                fromList && fromList.choices.length > 1 && !editing ? fromList.choices : null
+              }
+              fromPicked={fromId}
+              onPickFrom={(id) => {
+                setFromPick(id);
+                // Another address can go with another signature: it starts as that one says.
+                setSignaturePick(null);
+              }}
+              fromMoves={moving ? COMPOSE_WORDS.fromOwnMoves(who) : null}
+              fresh={
+                current === 'email' &&
+                sameChannel &&
+                fresh &&
+                !replyTo &&
+                !editing &&
+                lastEmailSubject
+                  ? { onStop: () => setFresh(false) }
+                  : null
+              }
               signature={
                 mySignature && !editing
                   ? { on: signatureOn, onToggle: () => setSignaturePick(!signatureOn) }
@@ -1077,6 +1199,19 @@ function Thread() {
               }}
               busy={sending}
               onSend={() => void send()}
+              sendLater={
+                current === 'email'
+                  ? { timeZone: data.timeZone, onPick: (at) => void send(at) }
+                  : null
+              }
+              replying={
+                replyTo && current === 'email' && sameChannel
+                  ? {
+                      label: REPLY_WORDS.replyingTo(replyTo.all, replyTo.item.subject),
+                      onStop: () => setReplyTo(null),
+                    }
+                  : null
+              }
               boxKey={boxKey}
               rich={rich}
               onRich={changeRich}
@@ -1139,9 +1274,31 @@ function Thread() {
         moves={moves}
         onMove={(m) => void moveTo(m)}
         onShare={priv ? () => void share() : null}
+        onFolder={all ? null : () => setSheet('folder')}
+        onToInbox={
+          all || !c.mailFolder
+            ? null
+            : () =>
+                void moveToFolder(
+                  business.id,
+                  lanes.length ? lanes.map((l) => l.id) : [conversationId],
+                  null,
+                )
+        }
+        onArchive={all ? null : () => void actions.archive().then((ok) => ok && backToList())}
         onDelete={
           canDelete ? () => (online ? setSheet('delete') : toast.error(BIN_WORDS.offline)) : null
         }
+      />
+      <MoveToFolderSheet
+        open={sheet === 'folder'}
+        onClose={() => setSheet(null)}
+        workspaceId={business.id}
+        folders={folders}
+        // Every lane of the customer, as the web's: their row moves as one.
+        conversationIds={lanes.length ? lanes.map((l) => l.id) : [conversationId]}
+        current={c.mailFolder?.id ?? null}
+        onMoved={backToList}
       />
       <AssignSheet
         open={sheet === 'assign'}

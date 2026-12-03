@@ -16,8 +16,9 @@ import {
 } from '@hfos/core';
 import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { askFirstText } from '@/components/ui/ask-first';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -27,6 +28,7 @@ import { Input, Select } from '@/components/ui/input';
 import { RadioCard } from '@/components/ui/radio-card';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { LeaveGuard } from '@/components/ui/leave-guard';
 import { ApiError, errorMessage } from '@/lib/api/client';
 import { funnelActions, type FunnelGetOut } from '@/lib/funnels/actions';
 import { FUNNEL_STEPS, type FunnelStepKey } from '@/lib/funnels/steps';
@@ -99,13 +101,6 @@ export function FunnelBuilder({
     setStepState(next);
     window.history.replaceState(null, '', `?step=${next}`);
   }, []);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
-
   const update = (fn: (d: FunnelDefinition) => FunnelDefinition) => {
     setDef((d) => fn(d));
     setDirty(true);
@@ -172,7 +167,7 @@ export function FunnelBuilder({
   }
 
   async function archive() {
-    if (!window.confirm(`Archive ${name}? Everyone in it leaves, and nothing more is sent.`))
+    if (!(await askFirstText(`Archive ${name}? Everyone in it leaves, and nothing more is sent.`)))
       return;
     setBusy('archive');
     try {
@@ -224,6 +219,7 @@ export function FunnelBuilder({
 
   return (
     <div className="flex min-h-[calc(100vh-120px)] flex-col pb-10" data-testid="funnel-builder">
+      <LeaveGuard dirty={dirty} />
       <header className="mb-4 flex flex-wrap items-center gap-2 border-b border-border pb-3">
         <ButtonLink href={back} size="sm" variant="ghost">
           <ChevronLeft className="h-4 w-4" aria-hidden />

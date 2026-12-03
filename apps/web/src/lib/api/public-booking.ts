@@ -35,6 +35,8 @@ export interface PublicBusiness {
     readonly color: string | null;
     /** The brand kit's font and corners, which a design leaving them unset follows. */
     readonly font?: string | null;
+    /** The font of headings, when the kit has one that isn't its font. */
+    readonly headingFont?: string | null;
     readonly corners?: 'square' | 'slight' | 'round' | null;
   };
   /**

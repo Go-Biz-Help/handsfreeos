@@ -80,6 +80,8 @@ import {
   ConversationHandToAiOutput,
   ConversationLinkPersonInput,
   ConversationLinkPersonOutput,
+  ConversationFileInput,
+  ConversationFileOutput,
   ConversationMoveInput,
   ConversationMoveOutput,
   ConversationOpenInput,
@@ -135,6 +137,8 @@ import {
   LookSetOutput,
   LookUseUploadInput,
   LookUseUploadOutput,
+  MailFolderCreateInput,
+  MailFolderCreateOutput,
   MainOfferPublishInput,
   MainOfferPublishOutput,
   MainOfferSaveDirectionInput,
@@ -476,6 +480,7 @@ import {
   WorkOrderItemOutput as ContractorWorkOrderItemOutput,
   WorkOrderItemSetInput as ContractorWorkOrderItemSetInput,
 } from '@hfos/core/addons/contractor/schemas';
+import { DesignChangeInput, DesignChangeOutput } from '@hfos/core/addons/design/schemas';
 import {
   Creator as SocialcontentCreator,
   CreatorAddInput as SocialcontentCreatorAddInput,
@@ -497,6 +502,8 @@ import {
   WorkStopInput as SocialcontentWorkStopInput,
 } from '@hfos/core/addons/socialcontent/shapes';
 import {
+  CalendarReshuffleInput as SocialcontentCalendarReshuffleInput,
+  CalendarReshuffleOutput as SocialcontentCalendarReshuffleOutput,
   Content as SocialcontentContent,
   ContentApproveInput as SocialcontentContentApproveInput,
   ContentApproveManyInput as SocialcontentContentApproveManyInput,
@@ -661,6 +668,9 @@ export const PHONE_COMMANDS = {
     ContractorWorkOrderItemSetInput,
     ContractorWorkOrderItemOutput,
   ),
+  // Design Studio on the phone (docs/designstudio.md, "On the phone"), with signal: a design's words changed, and
+  // changed back by Undo.
+  'design.design.change': command(ONLINE, DesignChangeInput, DesignChangeOutput),
   // Putting a thread away and bringing it back. Both are idempotent — the command returns early when it is
   // already where it is going — which is why they can wait out a tunnel.
   'conversation.archive': command(ANYTIME, ConversationRefInput, ConversationRefOutput),
@@ -680,6 +690,9 @@ export const PHONE_COMMANDS = {
   // Moving an email thread between the Inbox, Other mail and Spam, and sharing someone's own mail with the team
   // (M19): online only, so the thread is where the person put it when they look again.
   'conversation.move': command(ONLINE, ConversationMoveInput, ConversationMoveOutput),
+  // Into one of the business's folders, or back to the Inbox, and a new folder to move into (2 Dec 2026, "Like
+  // Gmail"): online only, like the move above, so the folder the person picked is where it is when they look again.
+  'conversation.move_to_folder': command(ONLINE, ConversationFileInput, ConversationFileOutput),
   'conversation.mark_unread': command(ANYTIME, ConversationRefInput, ConversationRefOutput),
   'conversation.open': command(ANYTIME, ConversationOpenInput, ConversationOpenOutput),
   'conversation.reopen': command(ANYTIME, ConversationRefInput, ConversationRefOutput),
@@ -731,6 +744,7 @@ export const PHONE_COMMANDS = {
   'look.use_upload': command(ONLINE, LookUseUploadInput, LookUseUploadOutput),
   // Settings → Main offer: a part edited, the direction, a list for content, and going live. Online, since each is for the draft as the
   // server has it now (its revision) and the score the worker gave it.
+  'mail_folder.create': command(ONLINE, MailFolderCreateInput, MailFolderCreateOutput),
   'main_offer.publish': command(ONLINE, MainOfferPublishInput, MainOfferPublishOutput),
   'main_offer.save_direction': command(
     ONLINE,
@@ -1007,7 +1021,13 @@ export const PHONE_COMMANDS = {
   // AI Social Media Content Creator's screens (part 5), with signal: niches and creators picked, added and found,
   // reading someone again, its settings, trying watching, stopping work, and an idea saved, used or skipped. Its
   // Calendar (part 12): a post saved, OK'd or its OK taken back, the week OK'd, skipped or brought back, Post it now,
-  // Redo posts, and picked posts OK'd, hidden or shown again, deleted, marked as posted or looked for (the owner, 15 Nov).
+  // Redo posts, and picked posts OK'd, hidden or shown again, deleted, marked as posted or looked for (the owner, 15 Nov);
+  // and Update the calendar, laying the waiting posts out again on the plan (the owner, 2 Dec).
+  'socialcontent.calendar.reshuffle': command(
+    ONLINE,
+    SocialcontentCalendarReshuffleInput,
+    SocialcontentCalendarReshuffleOutput,
+  ),
   'socialcontent.content.approve': command(
     ONLINE,
     SocialcontentContentApproveInput,

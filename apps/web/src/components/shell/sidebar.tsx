@@ -6,6 +6,7 @@ import type { Me, StaffMe, WorkspaceSummary } from '@/lib/api/types';
 import { GetHelp } from '@/components/support/get-help';
 import { guideOf } from '@/lib/guide';
 import { FootLinks, NavLinks } from './nav-links';
+import { NewButton } from './new-menu';
 import { NotificationsBell } from './notifications-bell';
 import { UserMenu } from './user-menu';
 import { WorkspaceSwitcher } from './workspace-switcher';
@@ -40,6 +41,7 @@ export function Sidebar({
         <WorkspaceSwitcher me={me} current={current} staff={staff} />
         <SearchBox className="mt-2" />
         <AskButton className="mt-1.5" />
+        <NewButton className="mt-1.5" />
       </div>
       <div
         data-testid="sidebar-menu"

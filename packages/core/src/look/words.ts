@@ -1,5 +1,5 @@
 /** The words for a business's logo and colour, the same on the web and the phone. Browser-safe. */
-import { LOOK_UPLOAD_MAX_BYTES } from './look';
+import { LOOK_MORE_LOGOS_MAX, LOOK_UPLOAD_MAX_BYTES } from './look';
 
 const mb = Math.round(LOOK_UPLOAD_MAX_BYTES / (1024 * 1024));
 
@@ -47,6 +47,49 @@ export const LOOK_WORDS = {
     'Your logo, colour, font and corners: on your booking page, forms, website chat, invoices and the emails HandsFreeOS sends for you.',
   cantChange:
     'Your role can’t change the business’s logo and colour. Ask an owner of this business to change them.',
+  /** The bigger kit (Design Studio's part 8), in Settings → Workspace → Brand kit. */
+  more: {
+    colors: 'More colours',
+    colorsHint:
+      'Your other brand colours. They’re offered wherever you pick a colour. Buttons stay in your main colour.',
+    addColor: 'Add a colour',
+    removeColor: (hex: string) => `Remove ${hex}`,
+    colorAdded: 'Colour added',
+    colorRemoved: 'Colour removed',
+    colorsFull: (most: number) => `That’s all ${most}. Remove one to add another.`,
+    colorThere: 'That colour is already in your brand kit.',
+    /** Beside a colour picker on a form, a booking page or the website chat. */
+    brandColors: 'Your brand colours',
+    headingFont: 'Heading font',
+    headingFontHint:
+      'For headings on your forms, booking pages, invoices and designs. The rest stays in your font.',
+    sameFont: 'Same as your font',
+    headingFontSaved: 'Heading font saved',
+    logos: 'More logos',
+    logosHint:
+      'Other versions of your logo, like a white one for dark backgrounds or a small mark. Design Studio offers them. Your pages and emails keep using your main logo.',
+    addLogo: 'Add another logo',
+    makingLogo: 'Getting it ready…',
+    logoAdded: 'Logo added',
+    logoRemoved: 'Logo removed',
+    removeLogo: 'Remove',
+    makeMain: 'Make it the main logo',
+    madeMain: 'That’s your main logo now',
+    logoAlt: (n: number) => `Logo ${n}`,
+    needMain: 'Upload your main logo first, above. Then add more here.',
+    /** The same, refused away from the screen. */
+    needMainFirst:
+      'Your brand kit has no main logo yet. Upload it in Settings → Workspace → Brand kit first, then add more logos.',
+    /** Under a logo too light to show on white, where "Make it the main logo" would be. */
+    forDark: 'For dark backgrounds',
+    lightLogo:
+      'That logo is too light to show on your pages and emails, which are white. Keep it for dark designs, and pick a darker one as your main logo.',
+    logosFull: `You already have ${LOOK_MORE_LOGOS_MAX} more logos. Remove one in Settings → Workspace → Brand kit, then add this one.`,
+    logoGone:
+      'That logo isn’t in your brand kit any more. Open Settings → Workspace → Brand kit to see the ones you have.',
+    busy: (name: string) =>
+      `${name} is still being made ready. Wait a moment for it to finish, then upload this one.`,
+  },
   /** The setup's summary line, once there's a logo or a colour. */
   summary: (logo: boolean) =>
     `Your ${logo ? 'logo and colour are' : 'colour is'} on your booking page, website chat, invoices and emails.`,

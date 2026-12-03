@@ -2,13 +2,25 @@
 import {
   assignedToLabel,
   conversationChips,
+  MY_DRAFT_WORDS,
   listTime,
   previewLine,
+  ROW_MENU_WORDS,
   rowName,
   type RowChip,
 } from '@hfos/core';
-import { AlarmClock, DoorOpen, Layers, Lock, Mail, MessageCircle } from 'lucide-react';
+import {
+  AlarmClock,
+  DoorOpen,
+  Folder,
+  Layers,
+  Lock,
+  Mail,
+  MessageCircle,
+  PencilLine,
+} from 'lucide-react';
 import Link from 'next/link';
+import { onRowContextMenu, RowMenuButton, type RowMenuItem } from '@/components/ui/row-menu';
 import { StageBadge } from '@/components/crm/chips';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -62,6 +74,12 @@ function Chip({ chip }: { chip: RowChip }) {
       return <Pill icon={AlarmClock}>{chip.label}</Pill>;
     case 'closed':
       return <Badge variant="ok">{chip.label}</Badge>;
+    case 'folder':
+      return (
+        <Pill icon={Folder} testId="row-folder">
+          {chip.label}
+        </Pill>
+      );
   }
 }
 
@@ -79,7 +97,10 @@ export function ConversationRow({
   timezone,
   onOpen,
   draftWaiting = false,
+  hasDraft = false,
   pick,
+  menu,
+  folderShown = null,
 }: {
   c: ConversationSummary;
   href: string;
@@ -90,11 +111,22 @@ export function ConversationRow({
   onOpen?: () => void;
   /** The teammate's reply waits for someone's OK. */
   draftWaiting?: boolean;
+  /** The person started a reply here and hasn't sent it (kept on this device, `lib/inbox-drafts.ts`). */
+  hasDraft?: boolean;
   /** Picking rows to delete: whether this one is ticked, and ticking it. */
-  pick?: { readonly on: boolean; readonly toggle: () => void };
+  pick?: { readonly on: boolean; readonly toggle: (shift: boolean) => void };
+  /** Its right-click and ⋯ menu (components/ui/row-menu.tsx). */
+  menu?: () => readonly RowMenuItem[];
+  /** The folder whose list this is, so its rows don't each name it. */
+  folderShown?: string | null;
 }) {
   const unread = c.unreadTotal > 0;
-  const chips = conversationChips(c, { waitThreshold, draftWaiting, timeZone: timezone });
+  const chips = conversationChips(c, {
+    waitThreshold,
+    draftWaiting,
+    timeZone: timezone,
+    folderShown,
+  });
   const row =
     'flex w-full gap-3 border-b border-border px-3.5 py-3 text-left transition-colors max-md:min-h-[76px] md:px-4';
   const body = (
@@ -144,6 +176,11 @@ export function ConversationRow({
         {previewLine(c, myUserId)}
       </p>
       <div className="mt-[7px] flex min-h-5 items-center gap-1.5">
+        {hasDraft ? (
+          <Pill icon={PencilLine} className="text-danger-text" testId="row-my-draft">
+            <span title={MY_DRAFT_WORDS.rowTitle}>{MY_DRAFT_WORDS.tag}</span>
+          </Pill>
+        ) : null}
         {chips.map((chip, i) => (
           <Chip key={i} chip={chip} />
         ))}
@@ -167,7 +204,7 @@ export function ConversationRow({
           <input
             type="checkbox"
             checked={pick.on}
-            onChange={pick.toggle}
+            onChange={(e) => pick.toggle((e.nativeEvent as MouseEvent).shiftKey === true)}
             aria-label={`Select ${rowName(c)}`}
             className="h-[18px] w-[18px] cursor-pointer accent-accent"
           />
@@ -175,11 +212,14 @@ export function ConversationRow({
         {body}
       </label>
     );
-  return (
+  const link = (
     <Link
       href={href}
       onClick={onOpen}
+      onContextMenu={menu ? onRowContextMenu(menu) : undefined}
       aria-current={selected ? 'page' : undefined}
+      // J and K open the next and the one before (keyboard-shortcuts.tsx).
+      data-nav-row="open"
       data-testid={`conversation-row-${c.id}`}
       className={cn(row, selected ? 'bg-accent-soft' : 'hover:bg-card-2')}
     >
@@ -190,5 +230,18 @@ export function ConversationRow({
       />
       {body}
     </Link>
+  );
+  if (!menu) return link;
+  // The ⋯ sits over the row's right edge on hover (a computer), beside the Link rather than in it.
+  return (
+    <div className="group/row relative">
+      {link}
+      <RowMenuButton
+        items={menu}
+        label={ROW_MENU_WORDS.actionsFor(rowName(c))}
+        className="absolute bottom-2 right-2 hidden bg-card shadow-1 focus-visible:flex md:group-hover/row:inline-flex"
+        testId={`conversation-menu-${c.id}`}
+      />
+    </div>
   );
 }

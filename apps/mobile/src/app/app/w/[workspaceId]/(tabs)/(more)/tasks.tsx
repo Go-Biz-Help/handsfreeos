@@ -1,4 +1,4 @@
-import { TASK_WORDS, tasksSummary, type TaskOut } from '@hfos/core';
+import { ROW_MENU_WORDS, TASK_WORDS, tasksSummary, type TaskOut } from '@hfos/core';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import * as React from 'react';
 import { SectionList, View } from 'react-native';
@@ -7,6 +7,10 @@ import { addTask, completeTask, reopenTask } from '@/tasks/actions';
 import { useTasks, type TaskScope } from '@/tasks/use-tasks';
 import { TaskSheet } from '@/components/customers/sheets';
 import { TaskRow } from '@/components/tasks/task-row';
+import { Check, RotateCcw } from '@/components/icons';
+import { useActionsSheet } from '@/components/ui/actions-sheet';
+import { SwipeRow } from '@/components/ui/swipe-row';
+import { buzz } from '@/lib/haptics';
 import { businessHref, useBusiness } from '@/components/shell/business-context';
 import { Screen } from '@/components/shell/screen';
 import { Button } from '@/components/ui/button';
@@ -58,11 +62,14 @@ export default function Tasks() {
       if (task.doneAt) await reopenTask(business.id, task.id);
       else {
         await completeTask(business.id, task.id, me.user.id);
+        buzz('done');
         toast.show(TASK_WORDS.completed);
       }
     },
     [business.id, me.user.id],
   );
+
+  const taskSheet = useActionsSheet('task-actions');
 
   const openRecord = React.useCallback(
     (task: TaskOut) => {
@@ -119,14 +126,41 @@ export default function Tasks() {
         sections={sections}
         keyExtractor={(task) => task.id}
         renderItem={({ item }) => (
-          <TaskRow
-            task={item}
-            timeZone={list.timeZone}
-            showRelated
-            waiting={stateOf(list.changes, item.id).waiting > 0}
-            onToggle={(t) => void toggle(t)}
-            onPress={openRecord}
-          />
+          // Swipe right to finish it (or open it again), long-press for that and opening its customer (1 Dec 2026,
+          // app 1.0.3).
+          <SwipeRow
+            background="bg"
+            left={{
+              key: item.doneAt ? 'reopen' : 'done',
+              label: item.doneAt ? TASK_WORDS.reopen : TASK_WORDS.complete,
+              icon: item.doneAt ? RotateCcw : Check,
+              tone: item.doneAt ? 'accent' : 'success',
+              onSwipe: () => void toggle(item),
+            }}
+            testID={`task-swipe-${item.id}`}
+          >
+            <TaskRow
+              task={item}
+              timeZone={list.timeZone}
+              showRelated
+              waiting={stateOf(list.changes, item.id).waiting > 0}
+              onToggle={(t) => void toggle(t)}
+              onPress={openRecord}
+              onLongPress={(t) =>
+                taskSheet.show(t.title, [
+                  {
+                    key: t.doneAt ? 'reopen' : 'done',
+                    label: t.doneAt ? TASK_WORDS.reopen : TASK_WORDS.complete,
+                    icon: t.doneAt ? RotateCcw : Check,
+                    onPress: () => void toggle(t),
+                  },
+                  ...(t.lead || t.person || t.company
+                    ? [{ key: 'open', label: ROW_MENU_WORDS.open, onPress: () => openRecord(t) }]
+                    : []),
+                ])
+              }
+            />
+          </SwipeRow>
         )}
         renderSectionHeader={({ section }) => (
           <Text
@@ -186,6 +220,7 @@ export default function Tasks() {
           toast.show('Task added.');
         }}
       />
+      {taskSheet.sheet}
     </Screen>
   );
 }
