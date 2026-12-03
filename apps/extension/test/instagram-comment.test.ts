@@ -197,26 +197,79 @@ describe('a comment on their reel in the reels player on Instagram', () => {
   };
 
   /**
-   * The player opened on `first`, `next` under it. A reel's Comment opens its comments beside the player, with their
-   * box to comment in (`box`); `opened` says whose were opened.
+   * The comments over the page as the owner's problem report of 29 Nov 2026 outlined them: Close and their title, the
+   * comments, then the bare input beside Emoji, deeper in than the box's own Post can be looked for around it.
    */
-  function player(first: string, next: string, others = '', box: keyof typeof BOXES = 'form') {
+  type Send = 'far' | 'enter' | 'never';
+  const COMMENTS_NOW = `<div role="dialog"><div>
+      <div><div role="button"><svg role="img" aria-label="Close"></svg></div><span dir="auto">Comments</span></div>
+      <div>${comment('sam.lee', '17900000000000001', 'Great work!')}</div>
+      <div><img alt=""><div id="own"><input placeholder="Add a comment…">
+        <div role="button" aria-expanded="false"><svg role="img" aria-label="Emoji"></svg></div></div></div>
+    </div><div class="foot"></div></div>`;
+
+  /**
+   * Their box as that report's comments drew it: Post shows once something's written, `far` at the foot of the box
+   * over the page, or never, and Enter sends (`enter`), or nothing does (`never`). Sending takes the comment (`posted`)
+   * and empties the box.
+   */
+  function sendable(doc: Document, send: Send): string[] {
+    const posted: string[] = [];
+    const box = doc.querySelector<HTMLInputElement>('#own input')!;
+    const take = () => {
+      posted.push(box.value);
+      box.value = '';
+      draw();
+    };
+    const draw = () => {
+      doc.querySelector('[data-post]')?.remove();
+      if (send !== 'far' || !box.value.trim()) return;
+      doc
+        .querySelector('.foot')!
+        .insertAdjacentHTML('beforeend', '<div role="button" data-post>Post</div>');
+      doc.querySelector('[data-post]')!.addEventListener('click', take);
+    };
+    box.addEventListener('input', draw);
+    box.addEventListener('keydown', (e) => {
+      if (send === 'enter' && (e as KeyboardEvent).key === 'Enter' && box.value.trim()) take();
+    });
+    return posted;
+  }
+
+  /**
+   * The player opened on `first`, `next` under it. A reel's Comment opens its comments beside the player, with their
+   * box to comment in (`box`), `late` ms after it's pressed; `opened` says whose were opened. With `send`, the comments
+   * are drawn as the report of 29 Nov 2026 outlined them (`COMMENTS_NOW`, `sendable`).
+   */
+  function player(
+    first: string,
+    next: string,
+    others = '',
+    box: keyof typeof BOXES = 'form',
+    { send, late = 0 }: { send?: Send; late?: number } = {},
+  ) {
     const doc = new JSDOM(
       `<!doctype html><html><body><main role="main"><div>${reelPart(first, 'first', others)}${reelPart(next, 'next')}</div></main></body></html>`,
       { url: `${IG}/reels/C4ddddddd/` },
     ).window.document;
     const opened: string[] = [];
     let posted: string[] = [];
+    const comments = () => {
+      doc.body.insertAdjacentHTML(
+        'beforeend',
+        send
+          ? COMMENTS_NOW
+          : `<div role="dialog"><div><h2>Comments</h2>${comment('sam.lee', '17900000000000001', 'Great work!')}</div>
+            ${BOXES[box]}</div>`,
+      );
+      posted = send ? sendable(doc, send) : postable(doc);
+    };
     for (const id of ['first', 'next'])
       doc.getElementById(id)!.addEventListener('click', () => {
         opened.push(id);
         doc.getElementById(id)!.setAttribute('aria-expanded', 'true');
-        doc.body.insertAdjacentHTML(
-          'beforeend',
-          `<div role="dialog"><div><h2>Comments</h2>${comment('sam.lee', '17900000000000001', 'Great work!')}</div>
-            ${BOXES[box]}</div>`,
-        );
-        posted = postable(doc);
+        if (late) setTimeout(comments, late);
+        else comments();
       });
     return { doc, opened, posted: () => posted };
   }
@@ -236,6 +289,33 @@ describe('a comment on their reel in the reels player on Instagram', () => {
     expect(await commenting(doc, REEL)).toBe('done');
     expect(opened).toEqual(['first']);
     expect(posted()).toEqual([TEXT]);
+    expect(doc.querySelector<HTMLInputElement>('#own input')!.value).toBe('');
+  });
+
+  it('waits for the reel’s comments to load their box, and finds their Post anywhere in the box over the page', async () => {
+    // The owner's problem report of 29 Nov 2026 (0.160.1): the reel's comments opened with their box, but the comment
+    // was taken out again with nothing sent, "couldn’t find the post’s own box to comment in".
+    const { doc, opened, posted } = player('dana.reyes', 'sam.lee', '', 'input', {
+      send: 'far',
+      late: 9_000,
+    });
+    expect(await commenting(doc, REEL)).toBe('done');
+    expect(opened).toEqual(['first']);
+    expect(posted()).toEqual([TEXT]);
+    expect(doc.querySelector<HTMLInputElement>('#own input')!.value).toBe('');
+  });
+
+  it('sends with Enter in the reel’s comments’ box when no Post shows by it, as a person does', async () => {
+    const { doc, posted } = player('dana.reyes', 'sam.lee', '', 'input', { send: 'enter' });
+    expect(await commenting(doc, REEL)).toBe('done');
+    expect(posted()).toEqual([TEXT]);
+    expect(doc.querySelector<HTMLInputElement>('#own input')!.value).toBe('');
+  });
+
+  it('takes out what it typed when Enter doesn’t send it either', async () => {
+    const { doc, posted } = player('dana.reyes', 'sam.lee', '', 'input', { send: 'never' });
+    expect(await commenting(doc, REEL)).toBe('not_sent');
+    expect(posted()).toEqual([]);
     expect(doc.querySelector<HTMLInputElement>('#own input')!.value).toBe('');
   });
 

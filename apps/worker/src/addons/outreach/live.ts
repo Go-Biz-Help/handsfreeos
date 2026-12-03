@@ -22,12 +22,15 @@ import {
   warningPushWords,
 } from '@hfos/core/addons/outreach/live';
 import {
+  letGoLine,
+  NEED_AUTO_RETRY_DAYS,
   NEED_GONE_DAYS,
   NEED_QUIET_DAYS,
   NEED_SHOWN_DAYS,
+  type NeedStep,
 } from '@hfos/core/addons/outreach/waiting-words';
 import { localDateOf } from '@hfos/core/server';
-import { asWorker, rows, sql } from '@hfos/db/client';
+import { asWorker, rows, sql, type Tx } from '@hfos/db/client';
 import type { JobResult } from '../../jobs';
 import { pushAddonNotice } from '../alerts';
 import { scheduleAddonJob } from '../queue';
@@ -115,9 +118,60 @@ export const liveChangedWanted = (payload: Readonly<Record<string, unknown>>): b
  * been found again for `FIND_FRESH_DAYS` (decision 116: past then they're never checked or offered); and computers not
  * seen for `COMPUTER_KEEP_DAYS`, but the one that works for each person (ranked as core's
  * `workingOf`): their lines went with the week already, and an ask one took keeps no computer. Seen again, a computer
- * comes back as new. And counts of what the extension did, once `TALLY_KEEP_DAYS` old (decision 140). It comes back
- * tomorrow.
+ * comes back as new. And counts of what the extension did, once `TALLY_KEEP_DAYS` old (decision 140). And steps that
+ * go again on their own (decision 200) that no pass tried since they were due (their network wasn't run): due again
+ * now, so they stay off Steps it needs you for; tried so for `NEED_AUTO_RETRY_DAYS`, they're let go, said in the feed.
+ * It comes back tomorrow.
  */
+/**
+ * Steps Today's list takes back, that go again on their own (decision 200; core's `openNeed`), and that no pass has
+ * tried since they were due: a day past it, they're due again now, as Today offers one put back for `NEED_RETRY_DAYS`
+ * and Steps it needs you for shows it after; past `NEED_AUTO_RETRY_DAYS` from the first time it didn't go, it's let go
+ * as core lets one go, with its line in the person's feed. Never handed to the person.
+ */
+async function keepRetrying(
+  tx: Tx,
+  ws: string,
+  now: number,
+): Promise<void> {
+  const at = new Date(now).toISOString();
+  const listStep = sql`n.state = 'open' and n.send_id is null and n.retry_at is not null
+    and (n.step in ('confirm', 'friend_request', 'warm_up') or (n.step = 'comment' and n.post_id is not null))`;
+  const old = await rows<{
+    id: string;
+    user_id: string;
+    step: NeedStep;
+    name: string;
+    why: string;
+    platform: Platform;
+  }>(
+    tx,
+    sql`select n.id, n.user_id, n.step, n.name, n.why, p.platform
+        from addon_outreach.needs n join addon_outreach.profiles p on p.id = n.profile_id
+        where n.workspace_id = ${ws} and ${listStep}
+          and n.created_at < ${new Date(now - NEED_AUTO_RETRY_DAYS * DAY).toISOString()}::timestamptz`,
+  );
+  for (const n of old) {
+    await rows(
+      tx,
+      sql`update addon_outreach.needs set state = 'dismissed', cleared_at = ${at}::timestamptz,
+            updated_at = ${at}::timestamptz where id = ${n.id}`,
+    );
+    await rows(
+      tx,
+      sql`insert into addon_outreach.live_steps (workspace_id, user_id, at, kind, line)
+          values (${ws}, ${n.user_id}, ${at}::timestamptz, 'passed',
+            ${letGoLine(n.step, n.name, n.platform, n.why)})`,
+    );
+  }
+  await rows(
+    tx,
+    sql`update addon_outreach.needs n set retry_at = ${at}::timestamptz, updated_at = ${at}::timestamptz
+        where n.workspace_id = ${ws} and ${listStep}
+          and n.retry_at < ${new Date(now - DAY).toISOString()}::timestamptz`,
+  );
+}
+
 export async function livePruneJob(ctx: AddonJobContext): Promise<JobResult> {
   const before = new Date(ctx.now - LIVE_KEEP_DAYS * DAY).toISOString();
   const asked = new Date(ctx.now - ASK_KEEP_DAYS * DAY).toISOString();
@@ -156,6 +210,7 @@ export async function livePruneJob(ctx: AddonJobContext): Promise<JobResult> {
             and ((state <> 'open' and cleared_at < ${cleared}::timestamptz)
               or (state = 'open' and seen_at < ${offList}::timestamptz))`,
     );
+    await keepRetrying(tx, ctx.scope.workspaceId!, ctx.now);
     // Someone found and never checked goes once they haven't been found again for 2 weeks (decision 116): the checks
     // and Today pass them by from then. A check of theirs keeps the find, for how they were found.
     await rows(

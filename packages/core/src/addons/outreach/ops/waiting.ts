@@ -57,6 +57,7 @@ import {
   type WaitingKinds,
   type WaitingNeed,
   type WaitingRequest,
+  wentNowhere,
 } from '../waiting';
 import { asksNeedingYou } from './ask-rows';
 import { automationOf, everyoneAutomation } from './automation';
@@ -480,7 +481,7 @@ export const needNote = defineAddonCommand(outreachAddon, {
   scope: inWorkspace,
   // The extension couldn't, there and then: kept whenever it arrives, at that moment.
   offline: 'anytime',
-  emits: ['outreach.need.noted'],
+  emits: ['outreach.need.noted', 'outreach.need.cleared'],
   async handler(ctx, input) {
     const me = requireHuman(ctx).userId;
     const ws = ctx.scope.workspaceId!;
@@ -591,22 +592,26 @@ export const needRetry = defineAddonCommand(outreachAddon, {
     const ws = ctx.scope.workspaceId!;
     const at = changeMoment(ctx.meta);
     // The steps waiting for the person, oldest first: the first goes again first. One put back on Today's list lately
-    // is there already, and isn't put back twice.
-    const open = await ctx.tx
-      .select()
-      .from(needs)
-      .where(
-        and(
-          eq(needs.workspaceId, ws),
-          eq(needs.userId, me),
-          eq(needs.state, 'open'),
-          or(isNull(needs.retryAt), lt(needs.retryAt, new Date(retrySince(at.getTime())))),
-          ...(input.needIds ? [inArray(needs.id, input.needIds)] : []),
-          ...(input.sends ? [] : [isNull(needs.sendId)]),
-        ),
-      )
-      .orderBy(asc(needs.seenAt), asc(needs.id))
-      .limit(NEED_RETRY_MOST);
+    // is there already, and isn't put back twice. Without sends (the extension's own Retry all after an update), a
+    // message or comment that didn't go is left for a press, unless it surely went nowhere (decision 200): one that may
+    // have gone would go twice.
+    const open = (
+      await ctx.tx
+        .select()
+        .from(needs)
+        .where(
+          and(
+            eq(needs.workspaceId, ws),
+            eq(needs.userId, me),
+            eq(needs.state, 'open'),
+            or(isNull(needs.retryAt), lt(needs.retryAt, new Date(retrySince(at.getTime())))),
+            ...(input.needIds ? [inArray(needs.id, input.needIds)] : []),
+          ),
+        )
+        .orderBy(asc(needs.seenAt), asc(needs.id))
+    )
+      .filter((n) => input.sends || n.sendId === null || wentNowhere(n.step, n.why))
+      .slice(0, NEED_RETRY_MOST);
     if (input.needIds && !open.length)
       throw HfosError.notFound(
         'That isn’t waiting for you any more: it was done, let go or tried again already. Refresh Needs you.',

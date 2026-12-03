@@ -149,6 +149,46 @@ export const RETRY_GAP_MINUTES = { least: 3, most: 7 } as const;
  */
 export const NEED_RETRY_DAYS = 3;
 
+/**
+ * A step that didn't go goes back on its network's list on its own (decision 200) this many hours after: the next
+ * day's go, whoever's computer works. Nobody presses Retry.
+ */
+export const NEED_AUTO_RETRY_HOURS = 20;
+/**
+ * It's tried again each day for this many days from the first time it didn't go (decision 200), and a message or
+ * comment that went nowhere this many times at most. Still not done by then, it's let go on its own: never handed to
+ * the person, as nothing they'd do by hand would go either (a network's limit, a page gone).
+ */
+export const NEED_AUTO_RETRY_DAYS = 5;
+
+/**
+ * Whether a message or comment that didn't go surely went nowhere, by the extension's own words for it (decision 200):
+ * the comment's box was never found (what was typed, if anything, was taken out again), or it said nothing was sent.
+ * Only those go again on their own: one that may have gone, sent again, would go twice, so it waits for the person.
+ */
+export const wentNowhere = (step: NeedStep, why: string | null | undefined): boolean => {
+  const said = (why ?? '').trim().toLowerCase().replace(/'/g, '’');
+  if (step === 'comment') return said.startsWith('couldn’t find the post’s own box');
+  if (step === 'message') return /\bnothing was sent\b|\bsent nothing\b/.test(said);
+  return false;
+};
+
+/**
+ * The day's feed line when a step is let go on its own (decision 200), after its days of tries: "Let go of the friend
+ * request to Dana Reyes on Facebook: it didn’t go in 5 days of tries (Facebook didn’t take it)."
+ */
+export function letGoLine(step: NeedStep, name: string, platform: Platform, why: string): string {
+  const what: Record<NeedStep, string> = {
+    confirm: `answering ${name}’s request`,
+    friend_request: `the ${NETWORKS[platform].words.friendRequest} to ${name}`,
+    warm_up: `liking ${name}’s post`,
+    comment: `the comment on ${name}’s post`,
+    message: `the message to ${name}`,
+  };
+  const said = why.trim().replace(/[.\s]+$/, '');
+  return `Let go of ${what[step]} on ${NETWORKS[platform].name}: it didn’t go in ${NEED_AUTO_RETRY_DAYS} days of tries${said ? ` (${said})` : ''}.`;
+}
+
 /** Why a step tried again is on Today's list (decision 145), first among its reasons. */
 export const RETRIED_WHY = 'Trying again: it didn’t go before';
 

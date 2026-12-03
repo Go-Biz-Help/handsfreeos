@@ -1155,6 +1155,31 @@ describe('a warm-up on Instagram', () => {
     });
     expect(world.noted).toEqual([]);
   });
+
+  it('passes over an account Instagram says isn’t there, with nothing for the person, and never picks them again', async () => {
+    // The owner's Steps of 3 Dec 2026: a warm-up handed over as "showed a different account", its page Instagram's
+    // "Sorry, this page isn't available." where their account was (decision 200).
+    world.pages = () => ({
+      html: `${MENU}<section><main role="main"><div><span dir="auto">Sorry, this page isn't available.</span>
+        <span>The link you followed may be broken, or the page may have been removed.</span></div></main></section>`,
+    });
+    world.answers['/v1/commands/outreach.request.closed'] = () => ({ profileId: PROFILE_ID });
+    expect(
+      await doWork({ do: 'step', item: item({ kind: 'warm_up' }) }, ME.businessId, true, 3),
+    ).toEqual({
+      done: false,
+      line: 'Dana Reyes: Instagram says their account isn’t there any more',
+      skip: true,
+    });
+    expect(world.posted.filter((p) => p.path === '/v1/commands/outreach.request.closed')).toEqual([
+      {
+        path: '/v1/commands/outreach.request.closed',
+        body: { workspaceId: ME.businessId, profileId: PROFILE_ID },
+      },
+    ]);
+    expect(world.noted).toEqual([]);
+    expect(world.needs).toEqual([]);
+  });
 });
 
 describe('a follow on Instagram', () => {

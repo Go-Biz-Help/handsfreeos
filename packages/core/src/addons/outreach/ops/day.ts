@@ -78,12 +78,15 @@ export function dayShown(row: typeof days.$inferSelect | undefined, today: strin
   };
 }
 
-/** A line in the person's feed that HandsFreeOS writes: a day pressed, or a warning. */
+/**
+ * A line in the person's feed that HandsFreeOS writes: a day pressed, a warning, or a step let go on its own after its
+ * days of tries (decision 200).
+ */
 export async function writeLine(
   ctx: Ctx,
   userId: string,
   at: Date,
-  kind: Extract<StepKind, 'day' | 'stopped'>,
+  kind: Extract<StepKind, 'day' | 'stopped' | 'passed'>,
   line: string,
 ): Promise<void> {
   await ctx.tx.insert(liveSteps).values({

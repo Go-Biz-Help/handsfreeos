@@ -338,6 +338,13 @@ async function openAccount(
   if (stop) return { outcome: { stop } };
   if (page.signedOut) return { outcome: { again: SIGNED_OUT } };
   const shown = page.found.profile;
+  // Instagram says nobody's there ("Sorry, this page isn't available."): their account is gone, renamed or hidden from
+  // the person. Nothing can be done there, by hand or here, so it's passed over with nothing for the person to do, and
+  // Today never picks them to warm up or follow again (decision 200; the owner's Steps of 3 Dec 2026).
+  if (!shown && page.gone) {
+    await closed(item, businessId);
+    return { outcome: { done: false, line: `${item.name}: ${GONE}`, skip: true } };
+  }
   if (!shown || !isTheirs(shown, { username: want.username!, url: want.url }))
     return {
       outcome: {
@@ -347,6 +354,20 @@ async function openAccount(
       },
     };
   return { page, noted: want, name: shown.name ?? item.name };
+}
+
+/** What a step on an account Instagram says isn't there comes to. */
+const GONE = 'Instagram says their account isn’t there any more';
+
+/** Tells HandsFreeOS nothing can be sent them (decision 156): Today never picks them for a follow again. */
+async function closed(item: TodayListItem, businessId: string): Promise<void> {
+  if (!item.profileId) return;
+  await call(
+    api().POST('/v1/commands/outreach.request.closed', {
+      body: { workspaceId: businessId, profileId: item.profileId },
+    }),
+    businessId,
+  ).catch(() => undefined);
 }
 
 /** Where a warm-up leads: the follow, or for a partner (decision 81) the ask about partnering. */
