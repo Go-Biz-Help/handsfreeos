@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { bookingSites, workspaces } from '@hfos/db/schema';
 import type { Tx } from '@hfos/db/client';
@@ -28,9 +29,27 @@ export function siteSlugFrom(name: string): string {
   return !base || RESERVED.has(base) ? `${base || 'business'}-hq` : base;
 }
 
+/** How many businesses with one name are told apart by a number: the name itself, then `-2` to `-25`. */
+const NUMBERED_TRIES = 25;
+/** Tries with random letters after that. Each has 16 million names to land on, so the first nearly always does. */
+const RANDOM_TRIES = 5;
+
+/**
+ * The link name to try on a given attempt: the name itself, then a number after it, and once twenty-five
+ * businesses hold those, six random letters and digits. Before that the 26th business with one name got no link
+ * name at all, so its chat, its contact form and any form it published failed. Always a slug `booking_sites`
+ * accepts: `wanted` is 56 characters at most and never ends in a dash.
+ */
+export function siteSlugTry(wanted: string, attempt: number): string {
+  if (attempt === 0) return wanted;
+  if (attempt < NUMBERED_TRIES) return `${wanted.slice(0, 58)}-${attempt + 1}`;
+  return `${wanted.slice(0, 56)}-${randomBytes(3).toString('hex')}`;
+}
+
 /**
  * The workspace's booking site, made from its name if it hasn't got one yet. A slug someone else holds gets a
  * number after it: the name is unique across HandsFreeOS, and two businesses called the same thing is ordinary.
+ * Past twenty-five of them it gets random letters instead (`siteSlugTry`), so a business always gets a name.
  * Never changes a site that already exists.
  */
 export async function ensureBookingSite(
@@ -51,11 +70,12 @@ export async function ensureBookingSite(
   const name = ws?.name?.trim() || 'Business';
   const wanted = siteSlugFrom(name);
 
-  // A handful of tries rather than a loop without end: past that, something else is wrong. Another business's site
-  // is invisible here (row security shows only this one's), so a name that looks free can still be held: the insert
-  // runs in a savepoint and a clash on the name moves on to the next number.
-  for (let attempt = 0; attempt < 25; attempt++) {
-    const slug = attempt === 0 ? wanted : `${wanted.slice(0, 58)}-${attempt + 1}`;
+  // A set number of tries rather than a loop without end: past the random ones, something else is wrong. Another
+  // business's site is invisible here (row security shows only this one's), so a name that looks free can still be
+  // held, and how many hold one can't be counted: the insert runs in a savepoint and a clash on the name moves on to
+  // the next one to try.
+  for (let attempt = 0; attempt < NUMBERED_TRIES + RANDOM_TRIES; attempt++) {
+    const slug = siteSlugTry(wanted, attempt);
     try {
       const [row] = await tx.transaction((sp) =>
         sp

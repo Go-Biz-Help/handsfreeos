@@ -2520,6 +2520,7 @@ export default function DesignEditor({
               }
               canCurve={design.curvedWords === true}
               canFrames={design.frames === true}
+              canThreeD={design.threeD === true}
               cell={inCell && picked?.id === inCell.id ? inCell : null}
               actions={props}
             />

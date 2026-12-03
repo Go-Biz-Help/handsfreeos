@@ -6,8 +6,9 @@
  * read, a cropped picture, one cut to a circle, words with an effect, curved and wavy words, a graphic in its colors,
  * a frame (empty, and with a picture that's never stretched), a photo grid, a chart with its bars and its words, a
  * table with its rows and its words, and a free photo from the photo library's own address and nowhere else. And a
- * page shown on a product: on every one of them, where core says it goes, in the color asked for. No database, and no
- * network: fonts come from the files the worker ships.
+ * page shown on a product: on every one of them, where core says it goes, in the color asked for. And a shape and
+ * words in 3D: sides where the depth runs, the face in its own color over them, and a shadow under it. No database,
+ * and no network: fonts come from the files the worker ships.
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -23,6 +24,7 @@ import {
   type DesignPicture,
   type GraphicLayer,
   type ImageLayer,
+  type ShapeLayer,
   type TableLayer,
   type TextEffect,
   type TextLayer,
@@ -62,10 +64,12 @@ import {
   newShape,
   newTable,
   newText,
+  newThreeD,
   withBackground,
   withLayer,
   withPage,
 } from '@hfos/core/addons/design/things';
+import { threeDSide } from '@hfos/core/addons/design/threed';
 import {
   drawOnProduct,
   drawPages,
@@ -811,6 +815,170 @@ describe('words with an effect', () => {
       const drawn = await draw(newEffect(kind, '#ffffff'));
       expect((await sharp(drawn).metadata()).width, kind).toBe(1080);
     }
+  });
+});
+
+describe('a shape and words in 3D', () => {
+  const page = pageSizeOf(POST);
+  const rgb = (hex: string): [number, number, number] => {
+    const n = Number.parseInt(hex.slice(1), 16);
+    return [n >> 16, (n >> 8) & 255, n & 255];
+  };
+  const PAPER = [226, 87, 43];
+  const BLUE = [28, 126, 214];
+  /** The post's blue box, 400 square in the middle of an orange page, in 3D or flat. */
+  const boxed = (threeD?: ShapeLayer['threeD'], over: Partial<ShapeLayer> = {}): DesignDoc =>
+    withLayer(withBackground(blankDoc(), '#e2572b'), {
+      ...(newShape(page, 'rect', '#1c7ed6') as ShapeLayer),
+      x: 340,
+      y: 340,
+      width: 400,
+      height: 400,
+      ...over,
+      ...(threeD ? { threeD } : {}),
+    });
+  const draw = async (doc: DesignDoc, scale = 1) =>
+    (await drawPages({ doc, page, scale, type: 'image/png' }, deps()))[0]!.bytes;
+  const close = (got: number[], want: readonly number[], within = 4) =>
+    got.slice(0, 3).every((c, i) => Math.abs(c - want[i]!) <= within);
+
+  it('draws a box’s sides below and to its right, its face over them, and the face narrower than it lies flat', async () => {
+    const flat = await draw(boxed());
+    const solid = await draw(boxed({ ...newThreeD(), shadow: 0 }));
+    const side = rgb(threeDSide('#1c7ed6'));
+    // Flat: blue to its edge, and the page past it.
+    expect(await pixel(flat, 735, 540)).toEqual([...BLUE, 255]);
+    expect(await pixel(flat, 745, 540)).toEqual([...PAPER, 255]);
+    expect(await pixel(flat, 345, 540)).toEqual([...BLUE, 255]);
+    // In 3D: its face in the middle, its side past the face's right edge and under its foot, then the page.
+    expect(await pixel(solid, 540, 540)).toEqual([...BLUE, 255]);
+    // (A side is one color painted many times over, so it's its color to within a shade.)
+    expect(close(await pixel(solid, 740, 540), side)).toBe(true);
+    expect(close(await pixel(solid, 560, 735), side)).toBe(true);
+    expect(await pixel(solid, 780, 540)).toEqual([...PAPER, 255]);
+    // Turned, the face is narrower: where its left edge lay flat is the page now, and no side shows on that side.
+    expect(await pixel(solid, 345, 540)).toEqual([...PAPER, 255]);
+    expect(await count(solid, { left: 300, top: 400, width: 50, height: 200 }, side)).toBe(0);
+    // Its top right corner is higher than its top left: turned left and tipped up.
+    expect(await pixel(solid, 700, 345)).toEqual([...BLUE, 255]);
+    expect(await pixel(solid, 380, 345)).toEqual([...PAPER, 255]);
+  });
+
+  it('runs the depth the other way for a face turned right and tipped down, in a side color that was picked', async () => {
+    const solid = await draw(
+      boxed({ depth: 0.6, turn: 35, tilt: -25, shadow: 0, color: '#f2c200' }),
+    );
+    const yellow = [242, 194, 0] as const;
+    const above = { left: 300, top: 250, width: 480, height: 80 };
+    const below = { left: 300, top: 780, width: 480, height: 80 };
+    expect(await count(solid, above, yellow)).toBeGreaterThan(2000);
+    expect(await count(solid, below, yellow)).toBe(0);
+    expect(
+      await count(solid, { left: 250, top: 400, width: 80, height: 200 }, yellow),
+    ).toBeGreaterThan(2000);
+    expect(await count(solid, { left: 760, top: 400, width: 80, height: 200 }, yellow)).toBe(0);
+    expect(await pixel(solid, 540, 540)).toEqual([...BLUE, 255]);
+  });
+
+  it('shows no depth seen straight on, and draws the box where it lies', async () => {
+    const straight = await draw(boxed({ depth: 1, turn: 0, tilt: 0, shadow: 0 }));
+    const flat = await draw(boxed());
+    for (const [x, y] of [
+      [345, 345],
+      [735, 735],
+      [540, 540],
+      [330, 540],
+      [750, 540],
+      [540, 750],
+    ] as const)
+      expect(await pixel(straight, x, y), `${x},${y}`).toEqual(await pixel(flat, x, y));
+  });
+
+  it('puts a soft shadow under it, darker the more there is, and none at none', async () => {
+    const under = { left: 440, top: 790, width: 200, height: 40 };
+    const none = await draw(boxed({ ...newThreeD(), shadow: 0 }));
+    expect(await count(none, under, PAPER as never, 0)).toBe(200 * 40);
+    const some = await draw(boxed({ ...newThreeD(), shadow: 0.3 }));
+    const lots = await draw(boxed({ ...newThreeD(), shadow: 1 }));
+    const [r1] = await pixel(some, 540, 800);
+    const [r2] = await pixel(lots, 540, 800);
+    expect(r1!).toBeLessThan(PAPER[0]! - 4);
+    expect(r2!).toBeLessThan(r1! - 10);
+    // The shadow is the whole thing's: none of it falls on the face.
+    expect(await pixel(lots, 540, 540)).toEqual([...BLUE, 255]);
+  });
+
+  it('fades a see-through one as one thing: its sides never show through its face', async () => {
+    const faint = await draw(boxed({ ...newThreeD(), shadow: 0 }, { opacity: 0.5 }));
+    const side = rgb(threeDSide('#1c7ed6'));
+    const half = (over: readonly number[]) => over.map((c, i) => (c + PAPER[i]!) / 2);
+    expect(close(await pixel(faint, 540, 540), half(BLUE))).toBe(true);
+    expect(close(await pixel(faint, 740, 540), half(side))).toBe(true);
+  });
+
+  it('draws a circle, a star and an outline alone in 3D too, each from its own outline', async () => {
+    const side = rgb(threeDSide('#1c7ed6'));
+    for (const shape of ['ellipse', 'star', 'heart'] as const) {
+      const solid = await draw(boxed({ ...newThreeD(), shadow: 0 }, { shape }));
+      expect(
+        await count(solid, { left: 300, top: 300, width: 500, height: 500 }, side),
+        shape,
+      ).toBeGreaterThan(1500);
+      // The corner of its box is the page: it's its own shape, not a box.
+      expect(await pixel(solid, 350, 350), shape).toEqual([...PAPER, 255]);
+    }
+    const ring = await draw(
+      boxed({ ...newThreeD(), shadow: 0 }, { fill: null, stroke: '#1c7ed6', strokeWidth: 20 }),
+    );
+    // Nothing inside an outline: the page shows through its middle.
+    expect(await pixel(ring, 540, 540)).toEqual([...PAPER, 255]);
+    expect(
+      await count(ring, { left: 300, top: 300, width: 500, height: 500 }, side),
+    ).toBeGreaterThan(1500);
+  });
+
+  it('draws words in 3D with their sides behind them, straight or curved, and without their effect', async () => {
+    const band = { left: 0, top: 40, width: 1080, height: 420 };
+    const heading = (over: Partial<TextLayer> = {}): DesignDoc =>
+      withLayer(withBackground(blankDoc(), '#2f9e44'), {
+        ...newText(page, 'heading', { text: 'Spring special', font: 'Poppins', color: '#ffffff' }),
+        y: 120,
+        ...over,
+      });
+    const threeD = { ...newThreeD(), depth: 0.6, shadow: 0, color: '#1c7ed6' };
+    const plain = await draw(heading());
+    const white = await count(plain, band, [255, 255, 255]);
+    expect(await count(plain, band, BLUE as never)).toBe(0);
+    const solid = await draw(heading({ threeD }));
+    expect(await count(solid, band, BLUE as never)).toBeGreaterThan(3000);
+    // The letters are whole over their sides: a little narrower for being turned, and no more.
+    expect(await count(solid, band, [255, 255, 255])).toBeGreaterThan(white * 0.8);
+    // An effect kept beside 3D isn't drawn: no yellow outline.
+    const both = await draw(
+      heading({ threeD, effect: { kind: 'outline', color: '#f2c200', amount: 0.8 } }),
+    );
+    expect(await count(both, band, [242, 194, 0])).toBe(0);
+    expect(await count(both, band, BLUE as never)).toBeGreaterThan(3000);
+    const straight = heading({ threeD }).pages[0]!.layers[0] as TextLayer;
+    const curved = await draw(heading({ threeD, ...curvedTo(straight, 0.3, 40) }));
+    expect(await count(curved, band, BLUE as never)).toBeGreaterThan(2000);
+    expect(await count(curved, band, [255, 255, 255])).toBeGreaterThan(white * 0.7);
+  });
+
+  it('is as deep drawn twice as big: its sides are a part of the page, not a count of pixels', async () => {
+    const side = rgb(threeDSide('#1c7ed6'));
+    const one = await count(
+      await draw(boxed({ ...newThreeD(), shadow: 0 })),
+      { left: 300, top: 300, width: 500, height: 500 },
+      side,
+    );
+    const two = await count(
+      await draw(boxed({ ...newThreeD(), shadow: 0 }), 2),
+      { left: 600, top: 600, width: 1000, height: 1000 },
+      side,
+    );
+    expect(two / one).toBeGreaterThan(3.8);
+    expect(two / one).toBeLessThan(4.2);
   });
 });
 

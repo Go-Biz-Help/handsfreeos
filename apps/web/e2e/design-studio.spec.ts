@@ -2920,3 +2920,133 @@ test('an owner sees a flyer on a T-shirt and a mug, picks the shirt’s color, d
   await editor.getByTestId('design-rail-layers').click();
   await expect(editor.getByTestId('design-layer')).toHaveCount(1);
 });
+
+test('an owner makes a star and a heading 3D, turns and tilts them, picks a side color, and an effect makes the words flat again', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-3d');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-new-name').fill('Grand opening');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const title = editor.getByTestId('design-props-title');
+  const threeD = editor.getByTestId('design-3d');
+  const depth = editor.getByTestId('design-3d-depth');
+  const turn = editor.getByTestId('design-3d-turn');
+  const tilt = editor.getByTestId('design-3d-tilt');
+  const shadow = editor.getByTestId('design-3d-shadow');
+  const straightOn = editor.getByTestId('design-3d-straight');
+  const ownColor = editor.getByTestId('design-3d-own-color');
+  // What's said beside a slider: its name, and how far it's set.
+  const says = (slider: typeof depth) => slider.locator('xpath=..');
+
+  // A star starts flat: 3D is one box to tick, with nothing to set until it is.
+  await editor.getByTestId('design-rail-shapes').click();
+  await editor.getByTestId('design-add-star').click();
+  await threeD.scrollIntoViewIfNeeded();
+  await expect(threeD).not.toBeChecked();
+  await expect(depth).toHaveCount(0);
+
+  // Ticked, it has a little depth, shows below and to the right, and sits over a soft shadow.
+  await threeD.check();
+  await expect(depth).toHaveValue('35');
+  await expect(turn).toHaveValue('-20');
+  await expect(tilt).toHaveValue('15');
+  await expect(shadow).toHaveValue('40');
+  await expect(says(turn)).toContainText('20° left');
+  await expect(says(tilt)).toContainText('15° up');
+  await expect(straightOn).toHaveCount(0);
+
+  // Deeper, turned the other way and tipped down.
+  await depth.fill('80');
+  await turn.fill('40');
+  await tilt.fill('-30');
+  await expect(says(turn)).toContainText('40° right');
+  await expect(says(tilt)).toContainText('30° down');
+
+  // Seen straight on there's no side to see, and it says so until it's turned again.
+  await turn.fill('0');
+  await tilt.fill('0');
+  await expect(says(turn)).toContainText('Straight on');
+  await expect(says(tilt)).toContainText('Level');
+  await expect(straightOn).toBeVisible();
+  await turn.fill('-25');
+  await expect(straightOn).toHaveCount(0);
+
+  // Its sides are a shade of its own color until one is picked. A picked one can be handed back.
+  const side = editor.getByTestId('design-3d-color-hex');
+  await expect(ownColor).toHaveCount(0);
+  const ownShade = await side.inputValue();
+  await side.fill('#1f3a6e');
+  await side.blur();
+  await expect(ownColor).toBeVisible();
+  await ownColor.click();
+  await expect(ownColor).toHaveCount(0);
+  await expect(side).toHaveValue(ownShade);
+  await side.fill('#1f3a6e');
+  await side.blur();
+  await expect(ownColor).toBeVisible();
+
+  // No shadow under it.
+  await shadow.fill('0');
+  await expect(says(shadow)).toContainText('None');
+
+  // A line has no face to turn, so it isn't offered 3D.
+  await editor.getByTestId('design-add-line').click();
+  await expect(title).toBeVisible();
+  await expect(threeD).toHaveCount(0);
+
+  // A heading with an effect: making it 3D takes the effect off, since words in 3D show without one.
+  await editor.getByTestId('design-rail-words').click();
+  await editor.getByTestId('design-add-heading').click();
+  await expect(title).toHaveText('Words');
+  const effects = editor.getByTestId('design-effect');
+  await effects.getByTestId('design-effect-outline').click();
+  await expect(editor.getByTestId('design-effect-amount')).toBeVisible();
+  await threeD.scrollIntoViewIfNeeded();
+  await threeD.check();
+  await expect(depth).toHaveValue('35');
+  await expect(effects.getByTestId('design-effect-none')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('design-effect-amount')).toHaveCount(0);
+  await expect(editor.getByText('Words in 3D show without an effect.')).toBeVisible();
+
+  // An effect picked makes them flat again, and Undo gives the 3D back.
+  await effects.getByTestId('design-effect-shadow').click();
+  await expect(threeD).not.toBeChecked();
+  await expect(effects.getByTestId('design-effect-shadow')).toHaveAttribute('aria-pressed', 'true');
+  await editor.getByTestId('design-undo').click();
+  await expect(threeD).toBeChecked();
+  await expect(effects.getByTestId('design-effect-none')).toHaveAttribute('aria-pressed', 'true');
+  await tilt.fill('30');
+  await saved(page);
+
+  // It's all kept: after a reload the star and the heading are as they were left.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(3);
+  await layers.filter({ hasText: 'Star' }).click();
+  await expect(threeD).toBeChecked();
+  await expect(depth).toHaveValue('80');
+  await expect(turn).toHaveValue('-25');
+  await expect(tilt).toHaveValue('0');
+  await expect(shadow).toHaveValue('0');
+  await expect(side).toHaveValue('#1f3a6e');
+  await expect(ownColor).toBeVisible();
+  await layers.filter({ hasText: 'Your heading' }).click();
+  await expect(title).toHaveText('Words');
+  await expect(threeD).toBeChecked();
+  await expect(tilt).toHaveValue('30');
+  await expect(effects.getByTestId('design-effect-none')).toHaveAttribute('aria-pressed', 'true');
+
+  // Unticked, it's flat again, with nothing left to set.
+  await threeD.uncheck();
+  await expect(depth).toHaveCount(0);
+});

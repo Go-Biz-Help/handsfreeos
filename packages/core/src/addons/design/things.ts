@@ -25,6 +25,7 @@ import {
   type TableLayer,
   type TextEffect,
   type TextEffectKind,
+  type ThreeD,
   type TextLayer,
   type TextWeight,
 } from './doc';
@@ -53,6 +54,7 @@ import {
   type TableLookKey,
 } from './drawn-tables';
 import { DRAWN_SHAPE_KEYS, drawnShape } from './shapes';
+import { THREE_D_NEW } from './threed';
 
 /** The color new words start in, and new shapes when the brand kit has no color. */
 export const DESIGN_INK = '#1a1d23';
@@ -563,6 +565,9 @@ function isDark(color: string): boolean {
   const b = n & 255;
   return 0.299 * r + 0.587 * g + 0.114 * b < 140;
 }
+
+/** What 3D starts as on a thing: a little depth, showing below and to the right, over a soft shadow. */
+export const newThreeD = (): ThreeD => ({ ...THREE_D_NEW });
 
 /** Whether an effect has a color of its own to pick: hollow and neon letters are in the words' own. */
 export const effectHasColor = (kind: TextEffectKind): boolean =>

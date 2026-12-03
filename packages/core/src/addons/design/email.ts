@@ -12,8 +12,8 @@
  * - **a picture** for a picture from Your pictures, as it is;
  * - **a band of colour** behind the rows on a wide filled box, or on the page's own colour;
  * - **a picture of that part of the page** for anything else: words laid over a photo, a turned thing, the logo, a
- *   circle, an icon, a QR code, a free photo, a cropped picture, words with an effect. Its words are what a screen
- *   reader says for it.
+ *   circle, an icon, a QR code, a free photo, a cropped picture, words with an effect, a shape or words in 3D. Its
+ *   words are what a screen reader says for it.
  *
  * Gaps between rows become spaces. What comes out holds no picture of the page itself yet: each such part is a slice
  * (a box on the page), drawn and kept in Your pictures by the editor, then put in its place (`fillEmailSlices`).
@@ -202,6 +202,8 @@ export function emailFromDesign(input: {
       // An empty frame is a place for a picture, never a band of the page's colour.
       !l.forPicture &&
       l.fill &&
+      // A box in 3D is a picture of itself, sides, shadow and all.
+      !l.threeD &&
       solid(l) &&
       !turned(l) &&
       it.box.width >= page.width * 0.5 &&
@@ -252,11 +254,12 @@ export function emailFromDesign(input: {
     const place = placeOf(box, area);
     if (group.length === 1) {
       const l = group[0]!.layer;
-      // Words with an effect, or bent, are kept as a picture: an email's own words can't be either.
+      // Words with an effect, in 3D or bent are kept as a picture: an email's own words can't be any of them.
       if (
         l.kind === 'text' &&
         !turned(l) &&
         !l.effect &&
+        !l.threeD &&
         !isBent(l) &&
         l.text.length <= EMAIL_BLOCK_WORDS_MAX
       ) {
@@ -308,10 +311,12 @@ export function emailFromDesign(input: {
         box0.shape === 'rect' &&
         !box0.forPicture &&
         box0.fill &&
+        !box0.threeD &&
         !turned(box0) &&
         text.kind === 'text' &&
         !turned(text) &&
         !text.effect &&
+        !text.threeD &&
         !isBent(text) &&
         buttonWords(wordsForEmail(text.text)) &&
         inside(b!.box, a!.box)

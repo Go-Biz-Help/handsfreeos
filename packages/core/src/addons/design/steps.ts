@@ -28,6 +28,8 @@ import {
   isDesignColor,
   layerName,
   nearestWeight,
+  takesThreeD,
+  threeDOf,
   tidy,
   type ChartLayer,
   type DesignDoc,
@@ -36,6 +38,7 @@ import {
   type PictureFrame,
   type TableLayer,
   type TextEffect,
+  type ThreeD,
 } from './doc';
 import { isFontName } from '../../look/fonts';
 import {
@@ -106,6 +109,7 @@ import {
   newPage,
   newQr,
   newShape,
+  newThreeD,
   newTable,
   newText,
   pageIndexOf,
@@ -333,6 +337,16 @@ export function wordsTall(l: Extract<DesignLayer, { kind: 'text' }>): number {
 }
 
 const tallOf = (l: DesignLayer): number => (l.kind === 'text' ? wordsTall(l) : l.height);
+
+/** The parts of a step that say a thing's 3D. */
+const THREE_D_KEYS = [
+  'threeD',
+  'threeDDepth',
+  'threeDTurn',
+  'threeDTilt',
+  'threeDColor',
+  'threeDShadow',
+] as const;
 
 /** The parts of a step that say how words look. */
 const TYPE_KEYS = [
@@ -610,6 +624,42 @@ function patchFor(
       patch.effect = effect;
     }
     parts.push(W.parts.effect);
+  }
+  if (THREE_D_KEYS.some((k) => s[k] !== undefined)) {
+    if (!takesThreeD(l)) not('3D: that’s for words, and for any shape but a line or a frame');
+    const thing = l as Extract<DesignLayer, { kind: 'text' | 'shape' }>;
+    const said = THREE_D_KEYS.filter((k) => k !== 'threeD' && s[k] !== undefined);
+    if (s.threeD === false) {
+      if (said.length) refuse(W.threeDOff);
+      patch.threeD = undefined;
+    } else {
+      // An effect asked for in the same step would be taken off again by this: one or the other.
+      if (l.kind === 'text' && s.effect !== undefined && s.effect !== 'none')
+        refuse(W.threeDOrEffect);
+      const was = thing.threeD ?? newThreeD();
+      const side =
+        s.threeDColor === undefined
+          ? was.color
+          : isNone(s.threeDColor)
+            ? undefined
+            : colorOf(s.threeDColor, ctx.kit, refuse).color;
+      const { color: _was, ...plain } = was;
+      const threeD: ThreeD = {
+        ...plain,
+        ...(s.threeDDepth === undefined ? {} : { depth: s.threeDDepth }),
+        ...(s.threeDTurn === undefined ? {} : { turn: s.threeDTurn }),
+        ...(s.threeDTilt === undefined ? {} : { tilt: s.threeDTilt }),
+        ...(s.threeDShadow === undefined ? {} : { shadow: s.threeDShadow }),
+        ...(side ? { color: side } : {}),
+      };
+      patch.threeD = threeD;
+      // Words in 3D show without an effect.
+      if (l.kind === 'text' && l.effect) patch.effect = undefined;
+    }
+    parts.push(W.parts.threeD);
+  } else if (l.kind === 'text' && l.threeD && patch.effect) {
+    // An effect on words in 3D makes them flat again: one or the other shows.
+    patch.threeD = undefined;
   }
   if (s.frame !== undefined) {
     if (isEmptyFrame(l)) {
@@ -1538,6 +1588,14 @@ export interface OutlineThing {
   readonly held?: readonly ('x' | 'y' | 'turn' | 'ratio')[];
   /** The effect on words, by its key: shadow, glow, outline, block, neon and the rest (`TEXT_EFFECTS`). */
   readonly effect?: string;
+  /** A shape's or words' 3D: how deep, how far turned and tipped (degrees), its shadow, and its sides' color when one was picked. */
+  readonly threeD?: {
+    readonly depth: number;
+    readonly turn: number;
+    readonly tilt: number;
+    readonly shadow: number;
+    readonly color?: string;
+  };
   /** Which icon, by what it shows. */
   readonly icon?: string;
   /** Which graphic, by its key: seal-burst, ribbon, wavy-line and the rest. */
@@ -1694,7 +1752,8 @@ export function outlineOf(doc: DesignDoc, clipsGone?: ReadonlySet<string>): Outl
           ...(l.weight >= 600 ? { bold: true } : {}),
           align: l.align,
           color: l.color,
-          ...(l.effect ? { effect: l.effect.kind } : {}),
+          ...(l.effect && !l.threeD ? { effect: l.effect.kind } : {}),
+          ...threeDRead(l),
           ...(curveOf(l.curve)
             ? { curve: curveOf(l.curve) }
             : waveOf(l.wave)
@@ -1824,11 +1883,27 @@ export function outlineOf(doc: DesignDoc, clipsGone?: ReadonlySet<string>): Outl
         height: whole(l.height),
         color: l.shape === 'line' ? l.stroke : l.fill,
         ...(l.shape !== 'line' && l.stroke && l.strokeWidth > 0 ? { outline: l.stroke } : {}),
+        ...threeDRead(l),
         ...(l.fillFrom || l.strokeFrom ? { followsBrand: true as const } : {}),
         ...rest,
       };
     }),
   }));
+}
+
+/** A thing's 3D as a design read out says it: nothing for a flat thing. */
+function threeDRead(l: DesignLayer): Pick<OutlineThing, 'threeD'> {
+  const threeD = threeDOf(l);
+  if (!threeD) return {};
+  return {
+    threeD: {
+      depth: threeD.depth,
+      turn: threeD.turn,
+      tilt: threeD.tilt,
+      shadow: threeD.shadow,
+      ...(threeD.color ? { color: threeD.color } : {}),
+    },
+  };
 }
 
 /** The most of an outline read at once, in letters as it's written out: well under what one answer holds. */
