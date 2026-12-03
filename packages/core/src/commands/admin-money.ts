@@ -79,7 +79,7 @@ async function typedName(tx: Parameters<typeof rows>[0], service: string): Promi
 export const platformBillSet = defineCommand({
   name: 'platform.bill.set',
   description:
-    'Admin → Money → Platform bills → Set the bill: what HandsFreeOS pays a service to run (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit’s plan, Google Cloud for maps, Opinly, or any other, named), a month, a year or one time, counted in the costs from startsOn. The bill before it ends the day before; one that started on or after startsOn is replaced. Leave service out and give name for a new one. It changes nothing at the service.',
+    'Admin → Money → Platform bills → Set the bill: what HandsFreeOS pays a service to run (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit’s plan, Google Cloud for maps, Opinly, Coverr, or any other, named), a month, a year or one time, counted in the costs from startsOn. The bill before it ends the day before; one that started on or after startsOn is replaced. Leave service out and give name for a new one. It changes nothing at the service.',
   risk: 1,
   input: PlatformBillSetInput,
   output: PlatformBillSetOutput,

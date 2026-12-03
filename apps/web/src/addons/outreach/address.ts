@@ -44,6 +44,7 @@ import {
   type TodayPart,
 } from '@hfos/core/addons/outreach/page-parts';
 import { PARTNER_VIEW_KEYS, type PartnerView } from '@hfos/core/addons/outreach/partners';
+import { readItem } from '@hfos/core/addons/outreach/push-links';
 import { settingsPartOf, type SettingsPart } from '@hfos/core/addons/outreach/settings-parts';
 import { STAGE_VIEW_KEYS, type StageView } from '@hfos/core/addons/outreach/stages';
 
@@ -189,6 +190,11 @@ export interface OutreachAddress {
   readonly net: Platform | null;
   /** In your hands: only the person's own (`?mine=1`), else everyone's. */
   readonly mine: boolean;
+  /**
+   * The thing a push is about (`?item=`, decision 202), on Needs you or Today: brought into view and marked. Null for
+   * none.
+   */
+  readonly item: string | null;
 }
 
 type Query = Record<string, string | string[] | undefined>;
@@ -224,13 +230,15 @@ export function readOutreachAddress(
     // The address's own; with none, the last picked; `all` (or nothing) is every network.
     net: sp.net !== undefined ? readNetwork(one(sp.net)) : readNetwork(remembered),
     mine: one(sp.mine) === '1',
+    item: readItem(one(sp.item)),
   };
 }
 
 /**
  * Where an old address goes (`/a/outreach?view=…`, decision 59's page and the phone's views): the page its view
- * became, with the rest of its query kept, Settings' part as its path. Null for the bare page with no query at all,
- * which opens Today (or the setup, for a first-timer).
+ * became, with the rest of its query kept, Settings' part as its path, and Needs you's and Today's too, as pushes open
+ * them at what they're about (decision 202). Null for the bare page with no query at all, which opens Today (or the
+ * setup, for a first-timer).
  */
 export function forwardedHref(workspaceId: string, sp: Query): string | null {
   const old = one(sp.view);
@@ -244,10 +252,17 @@ export function forwardedHref(workspaceId: string, sp: Query): string | null {
   if (old === 'never_contact') params.set('show', 'never_contact');
   if (old === 'countries') params.delete('show');
   const unsure = old === 'countries' && one(sp.show) === 'unsure';
-  const part = view === 'settings' ? settingsPartOf(one(sp.part)) : 'general';
+  const part =
+    view === 'settings'
+      ? settingsPartOf(one(sp.part))
+      : view === 'needs'
+        ? readNeedsPart(one(sp.part))
+        : view === 'today'
+          ? readTodayPart(one(sp.part), true)
+          : null;
   const path = unsure
-    ? VIEW_PATH.needs
-    : `${VIEW_PATH[view]}${part !== 'general' ? `/${part}` : ''}`;
+    ? `${VIEW_PATH.needs}/unsure`
+    : `${VIEW_PATH[view]}${part && part !== 'general' && part !== 'overview' ? `/${part}` : ''}`;
   const qs = params.toString();
   return `/app/w/${workspaceId}/a/outreach/${path}${qs ? `?${qs}` : ''}`;
 }

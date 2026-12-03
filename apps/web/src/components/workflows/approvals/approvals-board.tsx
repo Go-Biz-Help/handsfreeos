@@ -17,6 +17,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { FieldError, Label } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
+import { useRingItem } from '@/lib/ring-item';
 import type { TeammateDraft, TeammateGetOut } from '@/lib/ai-team/inbox-types';
 import { progressShort } from '@/lib/ai-team/inbox-words';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
@@ -81,6 +82,7 @@ export function ApprovalsBoard({
   timezone = 'America/Chicago',
   initialFilter = 'all',
   teammateOnly = false,
+  opened = null,
 }: {
   workspaceId: string;
   /** Pending approvals the viewer can decide, newest first. */
@@ -103,8 +105,14 @@ export function ApprovalsBoard({
   initialFilter?: ApprovalsFilter;
   /** The AI teammate area's Approvals tab: only its drafts, so no filter between kinds. */
   teammateOnly?: boolean;
+  /**
+   * The approval or draft a notification is about (`?approval=`, `?draft=`): open, brought into view and ringed. Null
+   * for none.
+   */
+  opened?: string | null;
 }) {
   useLiveRefresh(['workflow_approval', 'ai_teammate_draft']);
+  useRingItem(opened);
   const now = useNow(serverNow);
   const [view, setView] = useState<View>('waiting');
   const [filter, setFilter] = useState<ApprovalsFilter>(initialFilter);
@@ -205,7 +213,7 @@ export function ApprovalsBoard({
                 workspaceId={workspaceId}
                 now={now}
                 allowPrices={allowPrices}
-                startOpen={i === 0}
+                startOpen={i === 0 || w.a.id === opened}
                 onDone={() => markDone(w.a.id)}
               />
             ) : (
@@ -215,7 +223,7 @@ export function ApprovalsBoard({
                 workspaceId={workspaceId}
                 timezone={timezone}
                 now={now}
-                startOpen={i === 0}
+                startOpen={i === 0 || w.d.id === opened}
                 onDone={() => markDone(w.d.id)}
               />
             ),
@@ -304,6 +312,7 @@ function ApprovalCard({
         className="flex items-center gap-3 px-4 py-3"
         data-testid="approval-card"
         data-approval-id={a.id}
+        data-item={a.id}
       >
         <KindTile tone="appr" icon={ShieldCheck} />
         <span className="flex min-w-0 flex-1 flex-col">
@@ -326,6 +335,7 @@ function ApprovalCard({
       className="border-[color-mix(in_oklab,var(--accent)_45%,var(--border))] px-4 py-4 shadow-[0_0_0_3px_var(--accent-soft)] md:px-[18px]"
       data-testid="approval-card"
       data-approval-id={a.id}
+      data-item={a.id}
     >
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
         <KindTile tone="appr" icon={ShieldCheck} />

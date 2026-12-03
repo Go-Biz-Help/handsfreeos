@@ -90,7 +90,8 @@ export async function approvalPushOf(
     userIds: named.length ? named : await managerIds(tx, scope.workspaceId),
     title: `Approval · ${customer ?? workflow}`,
     body: `${workflow}: ${written ? quoted(written) : (str(preview['message']) ?? 'waiting for your OK')}`,
-    path: `/app/w/${scope.workspaceId}/workflows/approvals`,
+    // The approval itself, brought into view and marked (`?approval=`).
+    path: `/app/w/${scope.workspaceId}/workflows/approvals?approval=${approvalId}`,
     refs: { approvalId, ...(personId ? { personId } : {}) },
   };
 }
@@ -251,7 +252,8 @@ export async function draftPushOf(
     userIds,
     title: `Approval · ${customer ?? d.name}`,
     body,
-    path: `/app/w/${ws}/workflows/approvals?filter=ai`,
+    // The draft itself, among the teammate's, brought into view and marked (`&draft=`).
+    path: `/app/w/${ws}/workflows/approvals?filter=ai&draft=${draftId}`,
     refs: {
       draftId,
       ...(d.conversation_id && conv
@@ -491,7 +493,8 @@ export const onAssignedPush = pushMoment('assigned', async (ctx, scope) => {
         userIds: [task.assignee_user_id],
         title: 'Task assigned to you',
         body: `${task.title}${when}${by}`,
-        path: `/app/w/${ws}/tasks`,
+        // The task itself, opened on Tasks (`?task=`), not the list.
+        path: `/app/w/${ws}/tasks?task=${id}`,
         refs,
       });
       return;

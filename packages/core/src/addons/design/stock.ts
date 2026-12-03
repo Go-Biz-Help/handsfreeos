@@ -11,7 +11,9 @@
  *   they stop working within a day.
  * - **Choosing one is told to the library:** the worker fetches a video from the address that counts it.
  * - **Where it came from is said, with a link,** wherever one is offered and on one that's picked.
- * - **Only what's free there is asked for.** Its paid ones come marked across the picture for a key like ours.
+ * - **Its paid ones come only to a key with paid access.** Nothing here asks for them by name: the library answers
+ *   its paid ones to a key that may have them (HandsFreeOS's Pro plan, from 3 Dec 2026), with files that come
+ *   without the mark across the picture, and only its free ones to any other key.
  * - **One at a time, as a person picks.** Nothing here fetches the library in bulk or hands its files on by
  *   themselves.
  * - **The key stays in the worker.** Nothing here, and nothing in a browser, ever holds it.
@@ -53,6 +55,32 @@ export const STOCK_VIDEO_SHAPE_NAMES: Readonly<Record<StockVideoShape, string>> 
   tall: 'Tall',
 };
 
+/** The orders a search's results can come in. A category's own list keeps the library's order. */
+export const STOCK_VIDEO_SORTS = ['popular', 'date', 'trending'] as const;
+export type StockVideoSort = (typeof STOCK_VIDEO_SORTS)[number];
+export const STOCK_VIDEO_SORT_NAMES: Readonly<Record<StockVideoSort, string>> = {
+  popular: 'Popular',
+  date: 'Newest',
+  trending: 'Trending',
+};
+export const STOCK_SONG_SORTS = ['popular', 'date'] as const;
+export type StockSongSort = (typeof STOCK_SONG_SORTS)[number];
+export const STOCK_SONG_SORT_NAMES: Readonly<Record<StockSongSort, string>> = {
+  popular: 'Popular',
+  date: 'Newest',
+};
+
+/**
+ * A word the library files a song under (a kind of music, an instrument), as its own songs write it: "Acoustic",
+ * "Piano". Nothing that could change what's asked of it: no comma or colon, and no minus at the start, which there
+ * means "leave these out".
+ */
+const filedAs = z
+  .string()
+  .trim()
+  .max(40)
+  .regex(/^(?!-)[^,:]*$/);
+
 /** How many a page of results holds, and the last page that's asked for. */
 export const STOCK_MEDIA_PAGE = 24;
 export const STOCK_MEDIA_PAGES_MOST = 10;
@@ -61,8 +89,17 @@ export const DesignVideosSearchInput = z.object({
   /** What to look for. Left empty: the ones picked most. */
   query: z.string().trim().max(80).default(''),
   shape: z.enum(STOCK_VIDEO_SHAPES).default('any'),
+  /** One of the library's categories, by its id (`design.videos.categories`). Left out: all of them. */
+  category: z.string().regex(STOCK_MEDIA_ID).optional(),
+  /** How they're ordered. Not used inside a category, which keeps the library's own order. */
+  sort: z.enum(STOCK_VIDEO_SORTS).default('popular'),
+  /** False leaves out the videos the library says were made with AI. */
+  aiMade: z.boolean().default(true),
   page: z.int().min(1).max(STOCK_MEDIA_PAGES_MOST).default(1),
 });
+
+/** What a search for videos is asked with, before the blanks are filled: what a browser sends. */
+export type DesignVideosSearchAsk = z.input<typeof DesignVideosSearchInput>;
 
 /** A video a search found: enough to show it in the list, and what it's asked for by. */
 export const StockVideoFound = z.object({
@@ -89,11 +126,32 @@ export const DesignVideosSearchOutput = z.object({
 });
 export type DesignVideosSearchOutput = z.infer<typeof DesignVideosSearchOutput>;
 
+/** One of the library's categories of videos: "Business", "Food". */
+export const StockCategory = z.object({
+  id: z.string().regex(STOCK_MEDIA_ID),
+  name: z.string().min(1).max(80),
+});
+export type StockCategory = z.infer<typeof StockCategory>;
+
+export const DesignVideoCategoriesOutput = z.object({
+  on: z.boolean(),
+  categories: z.array(StockCategory),
+});
+export type DesignVideoCategoriesOutput = z.infer<typeof DesignVideoCategoriesOutput>;
+
 export const DesignMusicSearchInput = z.object({
   /** What to look for: a mood, a kind of music, an instrument. Left empty: the ones picked most. */
   query: z.string().trim().max(80).default(''),
+  /** Only songs of this kind of music, in the library's own word for it. '' for any. */
+  genre: filedAs.default(''),
+  /** Only songs this instrument plays in, in the library's own word for it. '' for any. */
+  instrument: filedAs.default(''),
+  sort: z.enum(STOCK_SONG_SORTS).default('popular'),
   page: z.int().min(1).max(STOCK_MEDIA_PAGES_MOST).default(1),
 });
+
+/** What a search for music is asked with, before the blanks are filled: what a browser sends. */
+export type DesignMusicSearchAsk = z.input<typeof DesignMusicSearchInput>;
 
 const said = z.array(z.string().max(40)).max(8);
 
@@ -164,11 +222,10 @@ function videoSize(v: Record<string, unknown>): { width: number; height: number 
 
 /**
  * One of the library's own search results (as its API answers), as a video here: null when it lacks what a tile
- * needs, or is one of its paid ones.
+ * needs. One of its paid ones is answered only to a key that may have it, so it's offered like the rest.
  */
 export function stockVideoFrom(found: unknown): StockVideoFound | null {
   const v = named(found);
-  if (either(v, 'is_premium', 'isPremium') === true) return null;
   const preview = address(either(named(v['urls']), 'mp4_preview', 'mp4Preview'));
   const parsed = StockVideoFound.safeParse({
     id: v['id'],
@@ -182,7 +239,7 @@ export function stockVideoFrom(found: unknown): StockVideoFound | null {
   return parsed.success ? parsed.data : null;
 }
 
-/** One of the library's own songs (as its API answers), as a song here: null for one of its paid ones. */
+/** One of the library's own songs (as its API answers), as a song here: null when it lacks a name or an id. */
 export function stockSongFrom(found: unknown): StockSongFound | null {
   const s = (found ?? {}) as {
     id?: unknown;
@@ -193,11 +250,8 @@ export function stockSongFrom(found: unknown): StockSongFound | null {
     moods?: unknown;
     instruments?: unknown;
     tempo?: unknown;
-    isPremium?: unknown;
-    is_premium?: unknown;
     urls?: { preview?: unknown } | null;
   };
-  if (s.isPremium === true || s.is_premium === true) return null;
   const listen = address(s.urls?.preview);
   const parsed = StockSongFound.safeParse({
     id: s.id,
@@ -210,6 +264,38 @@ export function stockSongFrom(found: unknown): StockSongFound | null {
     ...(listen ? { listen } : {}),
   });
   return parsed.success ? parsed.data : null;
+}
+
+/**
+ * One of the library's own categories (as its API answers), as a category here: null when it has no id or name.
+ */
+export function stockCategoryFrom(found: unknown): StockCategory | null {
+  const c = named(found);
+  const parsed = StockCategory.safeParse({
+    id: c['id'],
+    name: text(c['title'], 80) || text(c['name'], 80),
+  });
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * The kinds of music, or the instruments, the songs listed so far are filed under, the most common first: what a
+ * Genre or Instrument choice offers, since the library has no list of them of its own. Its own words, as it wrote
+ * them, which is what a search for one has to say.
+ */
+export function stockSongWords(
+  songs: readonly Pick<StockSongFound, 'genres' | 'instruments'>[],
+  which: 'genres' | 'instruments',
+  most = 16,
+): string[] {
+  const counts = new Map<string, number>();
+  for (const song of songs)
+    for (const word of new Set(song[which])) counts.set(word, (counts.get(word) ?? 0) + 1);
+  return [...counts]
+    .filter(([word]) => filedAs.safeParse(word).success && word)
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+    .slice(0, most)
+    .map(([word]) => word);
 }
 
 /** "Ambient, Fantasy · Calm · 1:25": a song's kinds, how it feels and how long it is, on one line. */

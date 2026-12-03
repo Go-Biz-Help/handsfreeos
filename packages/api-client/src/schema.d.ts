@@ -12647,7 +12647,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Admin → Money → Platform bills → Set the bill: what HandsFreeOS pays a service to run (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit’s plan, Google Cloud for maps, Opinly, or any other, named), a month, a year or one time, counted in the costs from startsOn. The bill before it ends the day before; one that started on or after startsOn is replaced. Leave service out and give name for a new one. It changes nothing at the service.
+         * Admin → Money → Platform bills → Set the bill: what HandsFreeOS pays a service to run (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit’s plan, Google Cloud for maps, Opinly, Coverr, or any other, named), a month, a year or one time, counted in the costs from startsOn. The bill before it ends the day before; one that started on or after startsOn is replaced. Leave service out and give name for a new one. It changes nothing at the service.
          * @description Risk level 1. Requires platform.money.manage. Emits platform.bill_set.
          */
         post: operations["command_platform_bill_set"];
@@ -26467,7 +26467,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Admin → Money → Platform bills: what HandsFreeOS pays to run. Each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit, Google Cloud, Opinly, and any other typed in) with its bill as typed (amount, a month, a year or one time, since when, by whom), whether it’s read from its own billing (Vercel) and how that went, what it came to over the last 30 days, and a month now. Also how far Stripe’s fees have been read from Stripe, and the month’s total.
+         * Admin → Money → Platform bills: what HandsFreeOS pays to run. Each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit, Google Cloud, Opinly, Coverr, and any other typed in) with its bill as typed (amount, a month, a year or one time, since when, by whom), whether it’s read from its own billing (Vercel) and how that went, what it came to over the last 30 days, and a month now. Also how far Stripe’s fees have been read from Stripe, and the month’s total.
          * @description Requires platform.money.manage.
          */
         post: operations["query_platform_bills"];
@@ -50623,7 +50623,7 @@ export interface operations {
                     /** Format: uuid */
                     organizationId: string;
                     /** @enum {string} */
-                    source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss";
+                    source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss" | "pipedrive" | "zoho" | "keap" | "activecampaign" | "close" | "freshsales" | "copper";
                     workspaceId?: string | null;
                 };
             };
@@ -98483,7 +98483,7 @@ export interface operations {
                             name: string;
                             putRecordsHere: boolean;
                             /** @enum {string} */
-                            source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss";
+                            source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss" | "pipedrive" | "zoho" | "keap" | "activecampaign" | "close" | "freshsales" | "copper";
                             sourceLabel: string;
                             startedAt: string | null;
                             /** @enum {string} */
@@ -98586,7 +98586,7 @@ export interface operations {
                             installKind: "agency" | "location";
                             missingScopes: string[];
                             /** @enum {string} */
-                            source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss";
+                            source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss" | "pipedrive" | "zoho" | "keap" | "activecampaign" | "close" | "freshsales" | "copper";
                             sourceLabel: string;
                             /** @enum {string} */
                             status: "pending" | "active" | "reauth_required" | "error" | "disconnected";
@@ -98600,7 +98600,7 @@ export interface operations {
                             name: string;
                             scopes: number;
                             /** @enum {string} */
-                            source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss";
+                            source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss" | "pipedrive" | "zoho" | "keap" | "activecampaign" | "close" | "freshsales" | "copper";
                             sourceLabel: string;
                             startedAt: string | null;
                             /** @enum {string} */
@@ -98946,7 +98946,7 @@ export interface operations {
                             intervalCount: number;
                             lastError: string | null;
                             leadId: string | null;
-                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss") | null;
+                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss" | "pipedrive" | "zoho" | "keap" | "activecampaign" | "close" | "freshsales" | "copper") | null;
                             nextBillingOn: string | null;
                             oldBillSteps: string | null;
                             oldBillStoppedAt: string | null;
@@ -118884,7 +118884,7 @@ export interface operations {
                             intervalCount: number;
                             lastError: string | null;
                             leadId: string | null;
-                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss") | null;
+                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss" | "pipedrive" | "zoho" | "keap" | "activecampaign" | "close" | "freshsales" | "copper") | null;
                             nextBillingOn: string | null;
                             oldBillSteps: string | null;
                             oldBillStoppedAt: string | null;
@@ -118976,7 +118976,7 @@ export interface operations {
                             intervalCount: number;
                             lastError: string | null;
                             leadId: string | null;
-                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss") | null;
+                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss" | "pipedrive" | "zoho" | "keap" | "activecampaign" | "close" | "freshsales" | "copper") | null;
                             nextBillingOn: string | null;
                             oldBillSteps: string | null;
                             oldBillStoppedAt: string | null;

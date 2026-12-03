@@ -188,7 +188,8 @@ describe('referring someone on a post asking for a recommendation', () => {
       {
         title: 'You could refer Dana Reyes',
         body: 'Someone is asking for a roofer in Boise. Your comment and their heads-up are ready on Today.',
-        path: `/app/w/${ws}/a/outreach?view=today`,
+        // Today's list on the post's network, at the referral (decision 202).
+        path: `/app/w/${ws}/a/outreach?view=today&net=facebook&part=list&item=${list[0]!.referralId}`,
       },
     ]);
     // Seen again: one look a post, one referral a post.
@@ -299,7 +300,9 @@ describe('referring someone on a post asking for a recommendation', () => {
       );
     const asks = () =>
       runAs(owner, ws, 'outreach.referrals', {}).then(
-        (r: { asks: { name: string; referred: number; text: string; state: string }[] }) => r.asks,
+        (r: {
+          asks: { askId: string; name: string; referred: number; text: string; state: string }[];
+        }) => r.asks,
       );
     // The heads-up went today, so the chat isn't quiet: it looks again three days on.
     await due();
@@ -331,7 +334,7 @@ describe('referring someone on a post asking for a recommendation', () => {
       {
         title: 'Ask Dana Reyes to send people your way',
         body: 'You’ve referred them twice. A short note asking them back is ready on Today.',
-        path: `/app/w/${ws}/a/outreach?view=today`,
+        path: `/app/w/${ws}/a/outreach?view=today&net=facebook&part=list&item=${note!.askId}`,
       },
     ]);
   });

@@ -4,6 +4,8 @@
  * address and those words, for the panel and the background alike.
  */
 import type { AskReply } from '@hfos/core/addons/outreach/asks';
+import type { NeedsPart } from '@hfos/core/addons/outreach/page-parts';
+import { needsYouHref } from '@hfos/core/addons/outreach/push-links';
 import { outreachPath } from '@hfos/core/addons/outreach/setup';
 
 /** Needs you's heading on HandsFreeOS's Today (apps/web/src/addons/outreach/waiting-view.tsx): the link goes to it. */
@@ -15,6 +17,20 @@ export const NEEDS_YOU_LINK = 'Open Needs you';
 /** Needs you on the web for a business: Today, which `?view=waiting` opens, at its Needs you. */
 export function needsYouUrl(webUrl: string, businessId: string): string {
   return `${webUrl}${outreachPath(businessId, 'waiting')}#${NEEDS_YOU_ANCHOR}`;
+}
+
+/**
+ * Needs you at the part a thing waits in, and the thing itself (decision 202: "every notification should take you
+ * directly to what it’s referencing"): what a pop-up opens, as the phone's push does. The page brings the thing into
+ * view and rings it.
+ */
+export function needsYouAt(
+  webUrl: string,
+  businessId: string,
+  part: NeedsPart | null,
+  item: string | null = null,
+): string {
+  return `${webUrl}/app/w/${businessId}${needsYouHref(part, item)}`;
 }
 
 /** The panel's line under Next up: "3 things need you in HandsFreeOS". Null when nothing waits. */

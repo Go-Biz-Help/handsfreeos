@@ -1431,14 +1431,26 @@ credit needed on the design.
   tier; its older Terms speak of "non-commercial use of the Website". The owner asks Coverr to confirm its API
   may be used in a paid app like ours, and the key goes in after. Don't turn it on for businesses before that.
 - **The worker asks Coverr** (`design.videos.search` and `design.music.search`, both actions; the Assistant's
-  `design_search_videos` and `design_search_music`): a few words, a shape for a video (any, wide, tall) and a
-  page of 24, up to ten pages. Only when the person presses Search, never as they type. With nothing to look
-  for it answers the ones picked most, which is what Free videos opens on. Only what's free at Coverr is asked
-  for (`is_premium:false`), and a paid one that comes back anyway is dropped. So is a video over three minutes
-  and a song over ten: a design couldn't keep them.
+  `design_search_videos` and `design_search_music`): a few words and a page of 24, up to ten pages, and for a
+  video a shape (any, wide, tall), one of Coverr's categories, an order (popular, newest, trending) and whether
+  videos made with AI are in it (`is_ai_generated:false` when they're left out); for a song a kind of music and
+  an instrument (`genres:` and `instruments:`, in Coverr's own words) and an order (popular, newest). Only when
+  the person presses Search or changes a choice, never as they type. With nothing to look for it answers the
+  ones picked most, which is what Free videos opens on. A video over three minutes and a song over ten are
+  dropped: a design couldn't keep them.
+- **A category is Coverr's own list** (`/categories/<id>/videos`), which takes no order, so Order waits while
+  one is picked. The categories come from `design.videos.categories` (the Assistant's `design_video_categories`),
+  kept for a day. Coverr has no list of its kinds of music or instruments, so Free music offers the ones its
+  songs listed so far are filed under, the most common first. Coverr can't narrow by length or mood.
+- **Coverr's paid videos and songs come to a paid key.** HandsFreeOS moved to Coverr's Pro plan on 3 Dec 2026
+  (the owner, after asking whether Plus would find more: only Pro and Ultimate keys are "Production" keys, with
+  paid access and 2,000 asks an hour). Nothing asks for paid ones by name: with no `is_premium` filter, Coverr
+  answers its paid ones too to a key with paid access, their files without the mark across the picture, and only
+  its free ones to any other key. So nothing changes if the key loses paid access, and a paid one is offered like
+  the rest. Until 3 Dec the worker asked for free ones only (`is_premium:false`).
 - **An answer is kept for an hour** in the worker's memory, and asked for once. Each video or song it found is
-  remembered for the hour too, so bringing one in asks Coverr nothing more. A new key (Coverr's Demo tier) may
-  ask 50 times an hour for everyone together; a Production key, 2,000.
+  remembered for the hour too, so bringing one in asks Coverr nothing more. A Demo key may ask 50 times an hour
+  for everyone together; a Production key, 2,000.
 - **Coverr's answers aren't always the shape its docs show.** Its docs show a video's length as a number; its
   own website's data writes it as text (`"15.240000"`), and with the real key every video of a search was
   dropped, so Free videos found nothing for anything, while Free music worked (3 Dec 2026). `stockVideoFrom`
@@ -1484,6 +1496,12 @@ credit needed on the design.
   its shape and where it's from. Add to page there brings it in as a click on the tile does, and waits while
   another is coming in. Nothing is counted as chosen at Coverr until Add to page. The owner asked to watch one
   before bringing it in (3 Dec 2026).
+- **Free videos and Free music can be narrowed** (the owner asked for categories and filters, 3 Dec 2026). Under
+  the search box, Free videos has its shapes, then Category (Coverr's, with All categories first) and Order
+  (Popular, Newest, Trending; Coverr's own order while a category is picked), and "Leave out videos made with
+  AI". Free music has Kind of music and Instrument (Any first, then the ones its songs so far are filed under)
+  and Order (Popular, Newest). Each change asks again at once with the words last searched for. When nothing is
+  found with a choice made, it says so ("Nothing found with these choices…").
 - **Free music, in Music** (`FreeSongs` in `stock.tsx`, shown by `MusicPanel`): where it's set up and the
   person may add files, Music has two lists, Your sound and Free music, the way Videos does. Free music opens
   on the songs picked most, with a search. Each song says its kinds, how it feels and how long it is, and plays

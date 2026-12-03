@@ -18,11 +18,10 @@ import {
   askStuckPushWords,
 } from '@hfos/core/addons/outreach/asks';
 import type { Platform } from '@hfos/core/addons/outreach/networks';
+import { needsYouHref } from '@hfos/core/addons/outreach/push-links';
 import { asWorker, rows, sql } from '@hfos/db/client';
 import { clearAddonAlert, pushAddonNotice, raiseAddonAlert } from '../alerts';
 import type { AddonEventContext } from '../types';
-
-const LIVE_HREF = '/a/outreach?view=live';
 
 /** The notification while an ask waits on a code, and the one once it ran out. */
 export const codeAlertKey = (askId: string) => `ask-code:${askId}`;
@@ -86,7 +85,8 @@ export async function askProgressed(ctx: AddonEventContext): Promise<void> {
       userIds: [userId],
       permission: 'outreach.use',
       ...askStuckPushWords(state, ask.line),
-      href: LIVE_HREF,
+      // Needs you's Your computer, at the ask with Carry on (decision 202).
+      href: needsYouHref('ask', askId),
       collapseKey: `ask-${askId}`,
     }),
   );
