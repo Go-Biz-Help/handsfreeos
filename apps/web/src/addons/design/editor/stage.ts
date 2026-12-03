@@ -253,6 +253,31 @@ export async function drawFile(
   }
 }
 
+/**
+ * One page of a design drawn off-screen on a canvas of its own, `scale` times its size: what a file of it is made
+ * from, for something that draws the page onto another picture (a product, "On a product"). Its pictures are waited
+ * for first, as for a file.
+ */
+export async function drawCanvas(
+  doc: DesignDoc,
+  page: PageSize,
+  srcOf: SrcOf,
+  opts: Pick<DrawOptions, 'scale' | 'page'>,
+): Promise<HTMLCanvasElement> {
+  const which = doc.pages[opts.page ?? 0] ?? doc.pages[0]!;
+  const pictures = picturesFrom(srcOf);
+  await picturesReady(which, pictures);
+  const { stage } = layOutPage<Konva.Stage>(KIT, which, page, pictures, {
+    paper: true,
+    stage: { container: document.createElement('div') },
+  });
+  try {
+    return stage.toCanvas({ pixelRatio: opts.scale });
+  } finally {
+    stage.destroy();
+  }
+}
+
 // ------------------------------------------------------------------------------------------------ playing it
 
 /** A design ready to play: any moment of it drawn on one canvas, from the same drawing a file is made from. */

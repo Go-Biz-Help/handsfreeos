@@ -1,6 +1,6 @@
 {
   "area": "design",
-  "title": "The Design Studio add-on: Designs, Templates (ready-made and the business’s own), New design, the editor with its pages, icons, graphics, frames and photo grids, charts, tables, QR codes, free photos, AI pictures, cropping, groups, a box to pick with and a right-click menu, drawn shapes, locks, typed sizes and holds, word effects on tiles that show them, ready-made looks for words, curved and wavy words, motion with exact times and ramps, a sound under the design with its start, end, fades and beat, video clips on a page, cut to the part that plays, free videos and free music brought in from a library, Play and the timeline that all of it is dragged along, Look and Motion as the two tabs of the panel on the right, AI words, the brand kit’s logos, colors and fonts and the Assistant beside it, Download, Earlier versions, Change size, Put on a customer, Make one for each customer and Make it an email; and on the phone, Designs and one design to see, share and reword",
+  "title": "The Design Studio add-on: Designs, Templates (ready-made and the business’s own), New design, the editor with its pages, icons, graphics, frames and photo grids, charts, tables, QR codes, free photos, AI pictures, cropping, groups, a box to pick with and a right-click menu, drawn shapes, locks, typed sizes and holds, word effects on tiles that show them, ready-made looks for words, curved and wavy words, motion with exact times and ramps, a sound under the design with its start, end, fades and beat, video clips on a page, cut to the part that plays, free videos and free music brought in from a library, Play and the timeline that all of it is dragged along, Look and Motion as the two tabs of the panel on the right, AI words, the brand kit’s logos, colors and fonts and the Assistant beside it, Download, See it on a product (a page shown on a T-shirt, a mug, a sign and more), Earlier versions, Change size, Put on a customer, Make one for each customer and Make it an email; and on the phone, Designs and one design to see, share and reword",
   "checkedOn": "2026-12-03",
   "files": {
     "apps/mobile/src/addons/design/design.tsx": "5016205bd4b0",
@@ -20,9 +20,10 @@
     "apps/web/src/addons/design/editor/color.tsx": "f2eb4708faff",
     "apps/web/src/addons/design/editor/crop-dialog.tsx": "15a51913ea48",
     "apps/web/src/addons/design/editor/download-dialog.tsx": "db33fe19285f",
-    "apps/web/src/addons/design/editor/editor.tsx": "905dbbddfac5",
+    "apps/web/src/addons/design/editor/editor.tsx": "8198a54d940c",
     "apps/web/src/addons/design/editor/font-pick.tsx": "3e85ea362592",
     "apps/web/src/addons/design/editor/many-dialog.tsx": "52c2faee5555",
+    "apps/web/src/addons/design/editor/mockup-dialog.tsx": "b24deb9fa15c",
     "apps/web/src/addons/design/editor/motion-panel.tsx": "a3c740c6ee05",
     "apps/web/src/addons/design/editor/open.tsx": "177cc1395b84",
     "apps/web/src/addons/design/editor/page-menu.tsx": "a934a9fd3628",
@@ -33,7 +34,7 @@
     "apps/web/src/addons/design/editor/resize-dialog.tsx": "856ce2285fb5",
     "apps/web/src/addons/design/editor/save-file.ts": "b1858c263463",
     "apps/web/src/addons/design/editor/side.tsx": "04d65d26fd09",
-    "apps/web/src/addons/design/editor/stage.ts": "83b98c98b18b",
+    "apps/web/src/addons/design/editor/stage.ts": "60494bcf4939",
     "apps/web/src/addons/design/editor/stock.tsx": "65f312dfe41a",
     "apps/web/src/addons/design/editor/timeline.tsx": "99bdec5f886e",
     "apps/web/src/addons/design/editor/versions-dialog.tsx": "2789029773d8",
@@ -422,56 +423,56 @@
     {
       "path": "Editor → ‹ Designs (or ‹ Templates): saves what isn’t saved, then goes back",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2065",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2071",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
     {
       "path": "Editor → the design’s name (type over it; Enter saves, Escape puts it back)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2085",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2091",
       "covered": "yes",
       "by": "design_rename_design"
     },
     {
       "path": "Editor → Template badge, and “You’re changing a template. Designs already started from it stay as they are.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2312",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2328",
       "covered": "yes",
       "by": "design_get_design template: true; the Templates place says the same"
     },
     {
       "path": "Editor → Saving… / Saved / Not saved yet / Couldn’t save, with Try saving again",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2095",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2101",
       "covered": "person",
       "by": "the editor’s own saving as the person works; design.design.save is on the add-on’s notForTheAssistant"
     },
     {
       "path": "Editor → someone saved a newer one: “<name> changed this design 5 minutes ago… Reload the page”, with Reload the page",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2301",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2317",
       "covered": "person",
       "by": "the editor’s own save being refused (design_changed_elsewhere); the Assistant reads the newest with design_get_design"
     },
     {
       "path": "Editor → Undo, Redo (also Ctrl/⌘ Z, and Shift or Y to redo)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2118",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2124",
       "covered": "person",
       "by": "the steps the person took in this window, kept only there"
     },
     {
       "path": "Editor → zoom: −, the percent, +, Fit the page (also Ctrl/⌘ and the wheel)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2134",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2140",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
     {
       "path": "Editor → Play (plays the design on the page itself, with its sound, from the page that’s showing to the last; off, with “Nothing moves yet…”, while there’s one page, nothing on it moves, it holds no video clip and it has no sound; a clip plays in its place, and “A clip didn’t load, so this is playing with its still picture…” says when one couldn’t)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2182",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2188",
       "covered": "person",
       "by": "watching a design move is the person’s, in the editor. The Assistant reads how it plays (design_get_design: each thing’s motion, each page’s seconds and turn, its video clips and which part of each plays, and its sound), says how long it runs, and the editor place says where Play is"
     },
@@ -485,56 +486,63 @@
     {
       "path": "Editor → Download (opens the Download box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2233",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2239",
       "covered": "person",
       "by": "a file drawn in the person’s browser and saved to their computer; the Assistant says where the button is, and can put the PDF or PNG on a customer’s page instead (design_put_on_record)"
     },
     {
-      "path": "Editor → ⋯ (More for this design): Earlier versions, Change size, and Put on a customer and Make one for each customer (not on a template)",
+      "path": "Editor → ⋯ (More for this design): Earlier versions, Change size, See it on a product, and Put on a customer and Make one for each customer (not on a template)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2243",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2249",
       "covered": "yes",
-      "by": "design_list_versions and design_bring_back_version; design_resize_design; design_put_on_record and design_put_on_each, which refuse a template with design_attach_template; the editor place says where the menu is"
+      "by": "design_list_versions and design_bring_back_version; design_resize_design; design_keep_as_picture with onProduct; design_put_on_record and design_put_on_each, which refuse a template with design_attach_template; the editor place says where the menu is"
     },
     {
       "path": "Editor → ⋯ → Make one for each customer (opens the box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2286",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2302",
       "covered": "yes",
       "by": "design_put_on_each (Confirm card) puts a file on each one’s page; the editor place says where the box is and what it hands over"
     },
     {
       "path": "Editor → ⋯ → Change size (opens the box, on the design itself)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2261",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2267",
       "covered": "yes",
       "by": "design_resize_design (Confirm card): a copy, or with copy false the design itself; the editor place says where it is"
     },
     {
+      "path": "Editor → ⋯ → See it on a product (opens the box)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2277",
+      "covered": "yes",
+      "by": "design_keep_as_picture (Confirm card) with onProduct keeps the same picture in Your pictures without the box; the editor place says where the box is and what it shows"
+    },
+    {
       "path": "Editor → Ask HandsFreeOS (also Ctrl/⌘ J): the Assistant opens beside the editor, which moves over for it",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2204",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2210",
       "covered": "yes",
       "by": "the Assistant itself; the editor place says where the button is and what it can change from there"
     },
     {
       "path": "Editor → the Assistant changed this design: the page shows it at once (“The Assistant changed this design. Undo takes it back.”), a new name too",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2003",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2009",
       "covered": "yes",
       "by": "design_change_design and design_rename_design answer what was done; the editor place says Undo takes it back and Earlier versions keeps what it was"
     },
     {
       "path": "Editor → a screen too small: “The editor needs a bigger screen…”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2058",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2064",
       "covered": "yes",
       "by": "the editor place says it needs a computer or a tablet turned sideways"
     },
     {
       "path": "Editor → leaving with changes not saved yet: the browser’s own “leave?” question",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:754",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:758",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
@@ -1010,7 +1018,7 @@
     {
       "path": "Editor → Timeline, beside Play: shows the timeline under the page, or hides it (offered where a design can move; open or shut is remembered in the person’s own browser)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2167",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2173",
       "covered": "person",
       "by": "how one person lays their editor out, kept in their own browser: nothing in the design changes. The editor place says where the timeline is and what each drag on it does; every time it drags is a number the Assistant reads with design_get_design and sets with design_change_design"
     },
@@ -1472,56 +1480,56 @@
     {
       "path": "Editor → the page: the design itself, drawn",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2351",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2367",
       "covered": "partly",
       "by": "design_get_design says its words, size and how many things are on it; how it looks is a picture"
     },
     {
       "path": "Editor → the page: Shift and a click picks several things (or Ctrl/⌘ A for everything on the page); they move, resize and turn as one",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:936",
+      "file": "apps/web/src/addons/design/editor/stage.ts:961",
       "covered": "yes",
       "by": "design_change_design takes up to 40 steps in one change, each naming a thing by its id, so several things change together; group makes them one for the editor"
     },
     {
       "path": "Editor → the page: a box dragged on empty paper, or from beside the page, picks everything it touches (a group whole; Shift adds to what’s picked; locked things are left out)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:1252",
+      "file": "apps/web/src/addons/design/editor/stage.ts:1277",
       "covered": "yes",
       "by": "the Assistant has nothing to pick: design_get_design lists every thing on the page with its id and where it sits, and each step of design_change_design names a thing by its id"
     },
     {
       "path": "Editor → the page: a group is picked whole with one click, and a second click picks one thing inside it",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:925",
+      "file": "apps/web/src/addons/design/editor/stage.ts:950",
       "covered": "yes",
       "by": "design_change_design group and ungroup with thingIds; design_get_design says which things share a group. A step still names one thing by its id, grouped or not"
     },
     {
       "path": "Editor → the page: double-click a picture to crop it (a picture in a frame: to choose the part that shows)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:1077",
+      "file": "apps/web/src/addons/design/editor/stage.ts:1102",
       "covered": "partly",
       "by": "design_change_design change with crop: square, tall, wide, story or whole, around the picture’s middle. A part picked by eye is the Crop box’s own"
     },
     {
       "path": "Editor → the page: double-click an empty frame to choose its picture (it’s picked alone, even inside a photo grid, and Pictures opens)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:1076",
+      "file": "apps/web/src/addons/design/editor/stage.ts:1101",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which says which things are frames, which are empty and what each is cut to): change on the frame’s id with pictureId from read_picture_list, or photo from design_search_photos"
     },
     {
       "path": "Editor → the page: click to pick, drag to move, drag a handle to resize or turn; a locked thing is picked alone by a click (a group locked whole is picked whole) and can’t be dragged, resized or turned",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:548",
+      "file": "apps/web/src/addons/design/editor/stage.ts:573",
       "covered": "yes",
       "by": "design_change_design change with x, y, width, height and rotation, in the page’s own units (design_get_design page says how big the page is). design_change_design (Confirm card; after design_get_design, which names each thing by id and where it is). It places things by numbers, never by eye; a locked thing is changed the same way"
     },
     {
       "path": "Editor → the page: a locked thing that’s picked shows a small lock at its corner; pressing it unlocks the thing, or every thing of a group locked whole",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:668",
+      "file": "apps/web/src/addons/design/editor/stage.ts:693",
       "covered": "yes",
       "by": "design_get_design says which things are locked; design_change_design change with locked: false unlocks one, and a step for each unlocks a group"
     },
@@ -1556,56 +1564,56 @@
     {
       "path": "Editor → the page: guides while dragging one thing, or several together as the box they fill, and “Centered on the page / side to side / top to bottom”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:332",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:334",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
     {
       "path": "Editor → the page: the size said under a thing while it’s resized (“320 × 180”, “2.5 × 1.25 in”), and the angle while it’s turned (“45°”)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/stage.ts:1202",
+      "file": "apps/web/src/addons/design/editor/stage.ts:1227",
       "covered": "person",
       "by": "the person’s own view of the page while they drag; design_get_design says each thing’s size and angle"
     },
     {
       "path": "Editor → the page: double-click words, or press Enter, to type over them (emptied words are removed)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2369",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2385",
       "covered": "yes",
       "by": "design_change_design change with text; remove takes a box of words away"
     },
     {
       "path": "Editor → the page: double-click a table’s cell, or press Enter with the table picked, to type in it (a box over the cell with its words picked; the row grows as the words wrap). Tab goes to the next cell and Shift+Tab back, Tab past the last cell adds a row, Enter goes down a row, Esc is done, and a click on another cell moves there",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2424",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2440",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads a table as is: table, with its words row by row, its look, where each column’s words sit, its colors and its words’ size): change on the table’s id with cells: the whole table as it should be, row by row (it reads the table first, changes the cell that’s asked, and sends them all). The table is made as tall as its words need"
     },
     {
       "path": "Editor → the page: rows copied from a spreadsheet, pasted into the cell being typed in, fill the cells from that one on, and the table grows to hold them (up to 20 rows of 8)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2391",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2407",
       "covered": "yes",
       "by": "design_change_design change with cells, from rows the person pastes or says in the chat. A row shorter or longer than the first is refused, saying which row and to use \"\" for an empty cell"
     },
     {
       "path": "Editor → the page: a table dragged by a corner grows words and all; by a side it’s wider or narrower and its words wrap again; by its bottom its rows are given more room, and it stops at its words",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stage.ts:976",
+      "file": "apps/web/src/addons/design/editor/stage.ts:1001",
       "covered": "yes",
       "by": "design_change_design change with width (its words wrap again and it’s as tall as they need), height (a least: shorter than its words isn’t taken) and size (its words’ size). With lockRatio true a width changes its words’ size too"
     },
     {
       "path": "Editor → keys: arrows nudge (Shift for 10; not the way a thing is held), Delete removes, Ctrl/⌘ C, V and D copy, Ctrl/⌘ A picks everything, Ctrl/⌘ G groups (with Shift, ungroups), Escape lets go",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1750",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1755",
       "covered": "yes",
       "by": "design_change_design: change x and y to nudge, remove, copy, group and ungroup"
     },
     {
       "path": "Editor → “A page holds up to 200 things. Remove some to add more.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:778",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:782",
       "covered": "yes",
       "by": "design_get_design things; the limit is in the editor place"
     },
@@ -1654,7 +1662,7 @@
     {
       "path": "Editor → Pages → “A design holds up to 12 pages. Remove one to add another.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1230",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1234",
       "covered": "yes",
       "by": "design_get_design pages; the limit is in the editor place"
     },
@@ -2443,6 +2451,62 @@
       "by": "the editor place says both, and why an email of only a picture often lands in spam"
     },
     {
+      "path": "See it on a product → “<name> on a T-shirt, a mug, a sign and more, to show a customer before anything is printed.”, Product: T-shirt, Mug, Yard sign, Truck door, Tote bag, Framed poster, Business cards, each a small picture with the page on it",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/mockup-dialog.tsx:250",
+      "covered": "yes",
+      "by": "design_keep_as_picture onProduct: shirt, mug, yard-sign, truck-door, tote, poster or cards, each said with its name; left out, the page as it is"
+    },
+    {
+      "path": "See it on a product → the product that’s picked, drawn big with the page on it (“Drawing it…” first, or why it couldn’t be drawn): a sign, a framed poster and business cards take the page’s own shape, and on the others the page sits whole where it’s printed",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/mockup-dialog.tsx:267",
+      "covered": "person",
+      "by": "the Assistant can’t see a picture: it knows the product, its color and the size it asked for, and its own words say so. Looking at it is the person’s, here or in Your pictures"
+    },
+    {
+      "path": "See it on a product → the product’s color (Shirt color, Mug color, Sign color, Truck color, Bag color, Frame color, Card color): the brand kit’s colors first, then a color picker and a box for six hex digits; each product keeps its own",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/mockup-dialog.tsx:298",
+      "covered": "yes",
+      "by": "design_keep_as_picture productColor: hex, or white, black or brand for the brand color; left out, the product’s own (white, a natural tote bag, a black frame). Refused with design_mockup_color when it isn’t a color, and with design_mockup_no_product when no product is said"
+    },
+    {
+      "path": "See it on a product → How big the design is, a slider from 30% to 100%",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/mockup-dialog.tsx:320",
+      "covered": "yes",
+      "by": "design_keep_as_picture designSize: 30 to 100, a percent of the room the design has on the product; left out, the usual size"
+    },
+    {
+      "path": "See it on a product → Page, on a design with more than one (it opens on the page that’s showing)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/mockup-dialog.tsx:337",
+      "covered": "yes",
+      "by": "design_keep_as_picture page, counted from 1; refused with design_page_gone for one the design doesn’t have"
+    },
+    {
+      "path": "See it on a product → “Downloads as a PNG, 3,200 × 2,400 pixels.”, and Download picture (“<name> on a mug.png is in your downloads.”)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/mockup-dialog.tsx:365",
+      "covered": "person",
+      "by": "the file is drawn by the person’s browser and saved on their computer; the Assistant keeps the same picture in Your pictures instead"
+    },
+    {
+      "path": "See it on a product → Save to Your pictures (people who can change the business’s pages; “<name> on a mug is in Your pictures.”)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/mockup-dialog.tsx:356",
+      "covered": "yes",
+      "by": "design_keep_as_picture (Confirm card) with onProduct: HandsFreeOS draws the page on the product, from the same drawing the box uses, and keeps it in Your pictures in about a minute, named for what it shows (“Fall flyer on a mug.png”); refused with design_keep_forbidden (who can), design_page_gone or picture_library_full. read_picture_list sees it once it is ready"
+    },
+    {
+      "path": "See it on a product → under the buttons: “A drawing to show what it could look like. A printer’s colors, and where exactly it prints, will differ a little.”, and who can save it for you",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/mockup-dialog.tsx:371",
+      "covered": "yes",
+      "by": "design_keep_as_picture’s own words say a product is a drawing, never a photo of a real one, and to say it shows roughly how it would look; the editor place says the same, and who can add to Your pictures"
+    },
+    {
       "path": "Earlier versions → “<name> as it was…”, and “A design keeps its newest 30 versions.”",
       "kind": "see",
       "file": "apps/web/src/addons/design/editor/versions-dialog.tsx:161",
@@ -2648,7 +2712,7 @@
     {
       "path": "Editor → Make it an email (opens the Make it an email box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2220",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2226",
       "covered": "no",
       "by": "no tool yet: a design becomes an email only in the person’s browser, which measures its words and draws the parts that become pictures (gap design-3). The Assistant can read a design’s words (design_get_design) and write an email in blocks itself (edit_campaign change_email)"
     },

@@ -33,6 +33,7 @@ import {
 import { PHOTO_GRID_KEYS, PHOTO_GRIDS } from './frames';
 import { DESIGN_GRAPHIC_GROUP_NAMES, DESIGN_GRAPHIC_GROUPS, DESIGN_GRAPHICS } from './graphics';
 import { PAGE_ALIGNS } from './layout';
+import { MOCKUP_KEYS, MOCKUP_SIZE_LEAST, MOCKUP_SIZE_MOST, MOCKUPS } from './mockups';
 import {
   MOTION_AT_MOST,
   MOTION_FOR_MOST,
@@ -524,14 +525,38 @@ export const DesignKeepPictureInput = z.object({
     .max(DESIGN_LIMITS.pages)
     .default(1)
     .describe('Which page to keep as the picture, counting from 1.'),
+  onProduct: z
+    .enum(MOCKUP_KEYS)
+    .optional()
+    .describe(
+      `Show the page on a product, drawn by HandsFreeOS, instead of keeping the page as it is: ${MOCKUPS.map((m) => `${m.key} (${m.name.toLowerCase()})`).join(', ')}. Left out: the page itself.`,
+    ),
+  productColor: z
+    .string()
+    .trim()
+    .max(30)
+    .optional()
+    .describe(
+      'The product’s color, with onProduct: hex like #1f3a6e, or "white", "black" or "brand" for the brand color. On a framed poster it’s the frame’s color. Left out: the product’s usual one (white; a natural tote bag; a black frame).',
+    ),
+  designSize: z
+    .int()
+    .min(MOCKUP_SIZE_LEAST)
+    .max(MOCKUP_SIZE_MOST)
+    .optional()
+    .describe(
+      `How big the design is on the product, with onProduct: ${MOCKUP_SIZE_LEAST} to ${MOCKUP_SIZE_MOST}, as a percent of the room it has there. Left out: the usual size.`,
+    ),
 });
 export const DesignKeepPictureOutput = z.object({
   designId: uuid,
   /** The picture's id in Your pictures, as it will be once it's drawn. */
   pictureId: uuid,
-  /** "Fall flyer.png", or "Fall flyer page 2.png". */
+  /** "Fall flyer.png", "Fall flyer page 2.png", or "Fall flyer on a mug.png". */
   pictureName: z.string(),
   page: z.int(),
+  /** What it's shown on, when it's on a product: "Mug". */
+  onProduct: z.string().optional(),
 });
 export type DesignKeepPictureOutput = z.infer<typeof DesignKeepPictureOutput>;
 

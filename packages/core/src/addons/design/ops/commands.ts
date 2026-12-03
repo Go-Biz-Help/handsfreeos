@@ -26,12 +26,13 @@ import type { CommandContext } from '../../../kernel/types';
 import { defineAddonCommand } from '../../server';
 import { uuidArray } from '../../../calendar/load';
 import { blankLabel, blanksIn, filledDoc } from '../blanks';
-import { withBrand } from '../brand';
+import { brandColorOf, withBrand } from '../brand';
 import { compose, lookFor } from '../compose';
 import {
   blankDoc,
   DESIGN_LIMITS,
   DESIGN_LOOKS,
+  designColorOf,
   DesignDoc,
   stockPhotosIn,
   type DesignLook,
@@ -39,6 +40,7 @@ import {
   type DesignVersionWhy,
 } from '../doc';
 import { designAddon } from '../manifest';
+import { MOCKUP_KEYS, mockupName, mockupOf, tidyMockup, type MockupAsk } from '../mockups';
 import { resizedDoc, sizingLeavesRoom, withPagesSized } from '../resize';
 import {
   BrandFollowOutput,
@@ -999,7 +1001,7 @@ export const designAttachMany = defineAddonCommand(designAddon, {
 export const designKeepPicture = defineAddonCommand(designAddon, {
   name: 'design.design.keep_picture',
   description:
-    'Keep one page of a design in Your pictures, as a picture. HandsFreeOS draws it, and within a minute or so it’s in the business’s library, to use in a campaign email, a form or a booking page. For people who may add to Your pictures.',
+    'Keep one page of a design in Your pictures, as a picture: the page itself, or the page shown on a product (a T-shirt, a mug, a yard sign and more) to show a customer. HandsFreeOS draws it, and within a minute or so it’s in the business’s library, to use in a campaign email, a form or a booking page. For people who may add to Your pictures.',
   risk: 1,
   input: DesignKeepPictureInput,
   output: DesignKeepPictureOutput,
@@ -1008,9 +1010,21 @@ export const designKeepPicture = defineAddonCommand(designAddon, {
   ai: {
     tool: 'design_keep_as_picture',
     description:
-      'Keep one page of a design in Your pictures as a picture (page counts from 1; the first when left out). HandsFreeOS draws it, and it’s in Your pictures in about a minute: read_picture_list shows it once it’s ready, and then it can go in a campaign email, a form or a booking page. For people who may add to Your pictures. Changing the design later doesn’t change the picture. Asks the person first.',
+      'Keep one page of a design in Your pictures as a picture (page counts from 1; the first when left out). HandsFreeOS draws it, and it’s in Your pictures in about a minute: read_picture_list shows it once it’s ready, and then it can go in a campaign email, a form or a booking page. With onProduct it’s the page shown on a product instead, to show a customer what it could look like before anything is printed: a T-shirt, a mug, a yard sign, a truck door, a tote bag, a framed poster or business cards, in productColor, with the design as big as designSize says. A product is a drawing, never a photo of a real one, so say it shows roughly how it would look. The Assistant can’t see the picture. For people who may add to Your pictures. Changing the design later doesn’t change the picture. Asks the person first.',
     autonomy: 'confirm',
-    keywords: ['save to your pictures', 'keep as a picture', 'picture of the design', 'use it in'],
+    keywords: [
+      'save to your pictures',
+      'keep as a picture',
+      'picture of the design',
+      'use it in',
+      'mockup',
+      'on a shirt',
+      'on a mug',
+      'on a yard sign',
+      'on a truck',
+      'on a product',
+      'what it would look like',
+    ],
     what: 'Keep the design in Your pictures as a picture',
     outcome: (output) => ({
       words: W.download.keepAsked(str(output, 'pictureName')),
@@ -1030,7 +1044,39 @@ export const designKeepPicture = defineAddonCommand(designAddon, {
         422,
         DESIGN_REFUSALS.keepPageGone(input.page, pages),
       );
-    const pictureName = designPictureName(d.name, input.page);
+    // On a product: which one, in a color read the way a step's is, and how big the design is on it.
+    let mockup: Required<MockupAsk> | null = null;
+    if (input.onProduct) {
+      let color: string | undefined;
+      const said = input.productColor?.toLowerCase();
+      if (said) {
+        const hex =
+          said === 'brand'
+            ? brandColorOf(brandKitOf(await loadKit(ctx)))
+            : said === 'white'
+              ? '#ffffff'
+              : said === 'black'
+                ? '#000000'
+                : designColorOf(said);
+        if (!hex)
+          throw HfosError.rule(
+            'design_mockup_color',
+            422,
+            DESIGN_REFUSALS.mockupNotAColor(input.productColor!),
+          );
+        color = hex;
+      }
+      mockup = tidyMockup({ product: input.onProduct, color, size: input.designSize });
+    } else if (input.productColor || input.designSize !== undefined)
+      throw HfosError.rule(
+        'design_mockup_no_product',
+        422,
+        DESIGN_REFUSALS.mockupNoProduct(MOCKUP_KEYS),
+      );
+    const pictureName = designPictureName(
+      mockup ? mockupName(d.name, mockup.product) : d.name,
+      input.page,
+    );
     if ((await picturesKept(ctx)) >= PICTURE_LIBRARY_MAX)
       throw pictureLibraryFull(pictureName, 'keep');
     const pictureId = randomUUID();
@@ -1045,10 +1091,17 @@ export const designKeepPicture = defineAddonCommand(designAddon, {
         pictureId,
         pictureName,
         by: userIdOf(ctx.actor),
+        ...(mockup ? { mockup } : {}),
       },
       after: { name: d.name, picture: pictureName },
     });
-    return { designId: d.id, pictureId, pictureName, page: input.page };
+    return {
+      designId: d.id,
+      pictureId,
+      pictureName,
+      page: input.page,
+      ...(mockup ? { onProduct: mockupOf(mockup.product)!.name } : {}),
+    };
   },
 });
 

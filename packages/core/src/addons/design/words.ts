@@ -1239,6 +1239,30 @@ export const DESIGN_WORDS = {
     videoFailed:
       'The video couldn’t be made. A picture in it may not have loaded, or the browser ran short of memory: reload the page and try again, or make a video of one page.',
   },
+  /** See it on a product (docs/designstudio.md, "On a product"): a page of the design on a T-shirt, a mug and more. */
+  mockup: {
+    open: 'See it on a product',
+    title: 'See it on a product',
+    sub: (name: string) =>
+      `${name} on a T-shirt, a mug, a sign and more, to show a customer before anything is printed.`,
+    product: 'Product',
+    size: 'How big the design is',
+    /** Beside the slider: "85%". */
+    sizeSays: (percent: number) => `${percent}%`,
+    /** Which page, on a design with more than one. */
+    page: 'Page',
+    pageN: (n: number) => `Page ${n}`,
+    drawing: 'Drawing it…',
+    drawFailed:
+      'It couldn’t be drawn. A picture in the design may not have loaded: check your connection, close this and open it again.',
+    go: 'Download picture',
+    working: 'Drawing it…',
+    /** "1,600 × 1,200 pixels" under the picture: what comes down. */
+    comesOut: (width: number, height: number) =>
+      `Downloads as a PNG, ${width.toLocaleString('en-US')} × ${height.toLocaleString('en-US')} pixels.`,
+    /** Said under the buttons: it's a drawing, not a proof. */
+    note: 'A drawing to show what it could look like. A printer’s colors, and where exactly it prints, will differ a little.',
+  },
   /** Earlier versions: a design as it was, to look at and bring back. */
   versions: {
     open: 'Earlier versions',
@@ -1525,6 +1549,11 @@ export const DESIGN_REFUSALS = {
     'Only an owner or admin can remove a design. Ask one of them to remove it for you.',
   versionGone:
     'That earlier version isn’t kept anymore: a design keeps its newest ones. Open Earlier versions again and pick another.',
+  /** A color or a size said for a product, with no product said. */
+  mockupNoProduct: (products: readonly string[]) =>
+    `A color or a size here is for a product, and none was said. Say which with onProduct: ${products.join(', ')}.`,
+  mockupNotAColor: (said: string) =>
+    `“${said}” isn’t a color here. Give six hex digits like #1f3a6e, or say brand for the brand color, white or black.`,
   keepPageGone: (page: number, pages: number) =>
     pages === 1
       ? `This design has one page, so there’s no page ${page} to keep. Keep page 1.`

@@ -2832,3 +2832,91 @@ test('an owner brings a free video onto a post, and puts free music under it', a
   await page.keyboard.press('Escape');
   await expect(player).toHaveCount(0);
 });
+
+test('an owner sees a flyer on a T-shirt and a mug, picks the shirt’s color, downloads the picture and saves it to Your pictures', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-mockup');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-flyer').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Spring flyer');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-add-heading').click();
+  await saved(page);
+
+  // ⋯ → See it on a product: it opens on a T-shirt in its own color, with the flyer on it.
+  await editor.getByTestId('design-editor-more').click();
+  await page.getByTestId('design-mockup').click();
+  const shown = page.getByTestId('design-mockup-shown');
+  await expect(page.getByTestId('design-mockup-waiting')).toHaveCount(0, { timeout: 30_000 });
+  await expect(shown).toBeVisible();
+  await expect(shown).toHaveAccessibleName('Spring flyer on a T-shirt');
+  await expect(page.getByTestId('design-mockup-shirt')).toBeChecked();
+  await expect(shown).toHaveAttribute('data-color', '#ffffff');
+  await expect(shown).toHaveAttribute('data-size', '85');
+  // Every product is offered, each by its name.
+  await expect(page.locator('input[name="design-mockup-product"]')).toHaveCount(7);
+  for (const name of ['T-shirt', 'Mug', 'Yard sign', 'Truck door', 'Tote bag', 'Framed poster'])
+    await expect(page.getByRole('radio', { name, exact: true })).toBeAttached();
+
+  // The shirt in another color, and the design smaller on it.
+  const color = page.getByTestId('design-mockup-color');
+  await expect(color.locator('legend')).toHaveText('Shirt color');
+  await page.getByTestId('design-mockup-color-hex').fill('#1f3a6e');
+  await expect(shown).toHaveAttribute('data-color', '#1f3a6e');
+  await page.getByTestId('design-mockup-size').fill('50');
+  await expect(shown).toHaveAttribute('data-size', '50');
+  // It's really drawn in it: a good part of the picture is the shirt's navy.
+  const navy = await shown.evaluate((el) => {
+    const canvas = el as HTMLCanvasElement;
+    const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4)
+      if (
+        Math.abs(data[i]! - 31) <= 40 &&
+        Math.abs(data[i + 1]! - 58) <= 40 &&
+        Math.abs(data[i + 2]! - 110) <= 40
+      )
+        n += 1;
+    return n;
+  });
+  expect(navy).toBeGreaterThan(50_000);
+
+  // A mug comes in its own color, and the shirt is as it was left when it's come back to.
+  await page.getByTestId('design-mockup-mug').check({ force: true });
+  await expect(shown).toHaveAccessibleName('Spring flyer on a mug');
+  await expect(shown).toHaveAttribute('data-color', '#ffffff');
+  await expect(color.locator('legend')).toHaveText('Mug color');
+  await page.getByTestId('design-mockup-shirt').check({ force: true });
+  await expect(shown).toHaveAttribute('data-color', '#1f3a6e');
+  await expect(shown).toHaveAttribute('data-size', '50');
+
+  // Download: a PNG, named for what it shows.
+  await expect(page.getByTestId('design-mockup-size-out')).toHaveText(
+    'Downloads as a PNG, 3,200 × 2,400 pixels.',
+  );
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('design-mockup-go').click(),
+  ]);
+  expect(file.suggestedFilename()).toBe('Spring flyer on a T-shirt.png');
+  await expect(page.getByText('Spring flyer on a T-shirt.png is in your downloads.')).toBeVisible();
+
+  // Saved to Your pictures, where an email, a form or a booking page can use it.
+  await page.getByTestId('design-mockup-keep').click();
+  await expect(page.getByText('Spring flyer on a T-shirt is in Your pictures.')).toBeVisible({
+    timeout: 30_000,
+  });
+  // It's something to show, not a change: the design is as it was.
+  await page.keyboard.press('Escape');
+  await expect(shown).toHaveCount(0);
+  await editor.getByTestId('design-rail-layers').click();
+  await expect(editor.getByTestId('design-layer')).toHaveCount(1);
+});

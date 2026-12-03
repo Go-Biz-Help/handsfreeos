@@ -4607,7 +4607,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Keep one page of a design in Your pictures, as a picture. HandsFreeOS draws it, and within a minute or so it’s in the business’s library, to use in a campaign email, a form or a booking page. For people who may add to Your pictures.
+         * Keep one page of a design in Your pictures, as a picture: the page itself, or the page shown on a product (a T-shirt, a mug, a yard sign and more) to show a customer. HandsFreeOS draws it, and within a minute or so it’s in the business’s library, to use in a campaign email, a form or a booking page. For people who may add to Your pictures.
          * @description Risk level 1. Requires design.use. Emits design.picture.asked.
          */
         post: operations["command_design_design_keep_picture"];
@@ -40420,11 +40420,20 @@ export interface operations {
                 "application/json": {
                     /** Format: uuid */
                     designId: string;
+                    /** @description How big the design is on the product, with onProduct: 30 to 100, as a percent of the room it has there. Left out: the usual size. */
+                    designSize?: number;
+                    /**
+                     * @description Show the page on a product, drawn by HandsFreeOS, instead of keeping the page as it is: shirt (t-shirt), mug (mug), yard-sign (yard sign), truck-door (truck door), tote (tote bag), poster (framed poster), cards (business cards). Left out: the page itself.
+                     * @enum {string}
+                     */
+                    onProduct?: "shirt" | "mug" | "yard-sign" | "truck-door" | "tote" | "poster" | "cards";
                     /**
                      * @description Which page to keep as the picture, counting from 1.
                      * @default 1
                      */
                     page?: number;
+                    /** @description The product’s color, with onProduct: hex like #1f3a6e, or "white", "black" or "brand" for the brand color. On a framed poster it’s the frame’s color. Left out: the product’s usual one (white; a natural tote bag; a black frame). */
+                    productColor?: string;
                     /** Format: uuid */
                     workspaceId: string;
                 };
@@ -40440,6 +40449,7 @@ export interface operations {
                     "application/json": {
                         /** Format: uuid */
                         designId: string;
+                        onProduct?: string;
                         page: number;
                         /** Format: uuid */
                         pictureId: string;

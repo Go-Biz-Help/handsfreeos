@@ -154949,7 +154949,7 @@
     "/v1/commands/design.design.keep_picture": {
       "post": {
         "operationId": "command_design_design_keep_picture",
-        "summary": "Keep one page of a design in Your pictures, as a picture. HandsFreeOS draws it, and within a minute or so it’s in the business’s library, to use in a campaign email, a form or a booking page. For people who may add to Your pictures.",
+        "summary": "Keep one page of a design in Your pictures, as a picture: the page itself, or the page shown on a product (a T-shirt, a mug, a yard sign and more) to show a customer. HandsFreeOS draws it, and within a minute or so it’s in the business’s library, to use in a campaign email, a form or a booking page. For people who may add to Your pictures.",
         "tags": [
           "commands"
         ],
@@ -154977,6 +154977,30 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 12
+                  },
+                  "onProduct": {
+                    "description": "Show the page on a product, drawn by HandsFreeOS, instead of keeping the page as it is: shirt (t-shirt), mug (mug), yard-sign (yard sign), truck-door (truck door), tote (tote bag), poster (framed poster), cards (business cards). Left out: the page itself.",
+                    "type": "string",
+                    "enum": [
+                      "shirt",
+                      "mug",
+                      "yard-sign",
+                      "truck-door",
+                      "tote",
+                      "poster",
+                      "cards"
+                    ]
+                  },
+                  "productColor": {
+                    "description": "The product’s color, with onProduct: hex like #1f3a6e, or \"white\", \"black\" or \"brand\" for the brand color. On a framed poster it’s the frame’s color. Left out: the product’s usual one (white; a natural tote bag; a black frame).",
+                    "type": "string",
+                    "maxLength": 30
+                  },
+                  "designSize": {
+                    "description": "How big the design is on the product, with onProduct: 30 to 100, as a percent of the room it has there. Left out: the usual size.",
+                    "type": "integer",
+                    "minimum": 30,
+                    "maximum": 100
                   }
                 },
                 "required": [
@@ -155012,6 +155036,9 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "onProduct": {
+                      "type": "string"
                     }
                   },
                   "required": [

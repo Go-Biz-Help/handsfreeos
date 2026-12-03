@@ -14,6 +14,13 @@ import QRCode from 'qrcode';
 import { fontsIn, type DesignDoc, type DesignPicture } from '@hfos/core/addons/design/doc';
 import type { PageSize } from '@hfos/core/addons/design/layout';
 import {
+  drawMockup,
+  MOCKUP_TALL,
+  MOCKUP_WIDE,
+  type MockupAsk,
+  type MockupPen,
+} from '@hfos/core/addons/design/mockups';
+import {
   layOutPage,
   picturesReady,
   type DrawnStage,
@@ -293,6 +300,50 @@ export async function drawPages(
     }
   }
   return out;
+}
+
+/**
+ * One page of a design shown on a product (docs/designstudio.md, "On a product"), as a PNG: the page drawn as a file
+ * of it is, `pageScale` times its size, then put on the product by core's own drawing of it, which the editor's
+ * window draws from too. The picture is `scale` times the scene.
+ */
+export async function drawOnProduct(
+  input: {
+    readonly doc: DesignDoc;
+    readonly page: PageSize;
+    /** Which page, counted from 0. */
+    readonly pageNo: number;
+    readonly pageScale: number;
+    readonly mockup: MockupAsk;
+    readonly scale: number;
+  },
+  deps: DrawDeps,
+): Promise<Buffer> {
+  const [drawn] = await drawPages(
+    {
+      doc: input.doc,
+      page: input.page,
+      scale: input.pageScale,
+      type: 'image/png',
+      pages: [input.pageNo],
+    },
+    deps,
+  );
+  if (!drawn) throw new Error('that page isn’t in the design');
+  const { canvas } = await loadEngine();
+  const picture = await canvas.loadImage(drawn.bytes);
+  const scene = canvas.createCanvas(
+    Math.round(MOCKUP_WIDE * input.scale),
+    Math.round(MOCKUP_TALL * input.scale),
+  );
+  const pen = scene.getContext('2d');
+  pen.imageSmoothingQuality = 'high';
+  drawMockup(pen as unknown as MockupPen, input.mockup, input.scale, {
+    source: picture,
+    width: drawn.width,
+    height: drawn.height,
+  });
+  return scene.encode('png');
 }
 
 /**
