@@ -4,13 +4,15 @@
  * changed about it. Words get their font, size, weight, lining up, spacing, color and an effect (a shadow, a glow, an
  * outline, depth, neon and the rest, each on a tile that shows it); shapes their fill, outline and corners; pictures Crop, a circle to be cut to,
  * and their corners; an icon its color; a QR code its link and colors; a chart its kind, its names and numbers, what
- * shows, its colors and its font; and everything how see-through it is, where it
+ * shows, its colors and its font; a table its rows and columns, how it looks, its colors, its font and its words'
+ * size (its words are typed on the page); and everything how see-through it is, where it
  * lines up on the page, what it's in front of, and Lock, Copy and Remove. Every one thing starts with Size and place:
- * its width, height, X, Y and angle to type, Keep shape, a lock on each of X, Y and the angle, and Fit box to words
- * for a box of words. A locked thing says so first, with Unlock beside it. A font is picked from a list that tries
+ * its width, height, X, Y and angle to type, Keep shape, a lock on each of X, Y and the angle, Fit box to words
+ * for a box of words, and Show sizes in, which swaps pixels and inches. A locked thing says so first, with Unlock
+ * beside it. A font is picked from a list that tries
  * each on the page (./font-pick.tsx). With several picked, or a group, it's what can be done to them together: the
  * same Size and place for the box they fill, Group, lining up, Lock, Copy and Remove. With nothing picked it's the
- * page's own color. A box of words starts with AI words (./ai-words.tsx): new words, or the ones there written
+ * page's own color and size. A box of words starts with AI words (./ai-words.tsx): new words, or the ones there written
  * again, to pick from.
  */
 import { DESIGN_BLANKS, wordsWithBlank } from '@hfos/core/addons/design/blanks';
@@ -38,10 +40,28 @@ import {
   TEXT_WEIGHT_NAMES,
   type ChartLayer,
   type DesignLayer,
+  type TableLayer,
   type TextAlign,
   type TextEffectKind,
   type TextLayer,
 } from '@hfos/core/addons/design/doc';
+import {
+  TABLE_ALIGNS,
+  TABLE_COLS_MOST,
+  TABLE_HEADERS,
+  TABLE_LINES,
+  TABLE_ROWS_MOST,
+  TABLE_SIZE_LEAST,
+  TABLE_SIZE_MOST,
+  tableAlign,
+  tableAligned,
+  tableSize,
+  tableWithColumn,
+  tableWithoutColumn,
+  tableWithoutRow,
+  tableWithRow,
+  type TableAlign,
+} from '@hfos/core/addons/design/drawn-tables';
 import {
   curvedTo,
   curveOf,
@@ -60,7 +80,12 @@ import {
 import { graphicColors, graphicInks } from '@hfos/core/addons/design/graphics';
 import { PAGE_ALIGNS, type Box, type PageAlign } from '@hfos/core/addons/design/layout';
 import { DRAWN_SHAPE_KEYS, type DrawnShapeKey } from '@hfos/core/addons/design/shapes';
-import { lengthTyped, shownLength, type DesignUnit } from '@hfos/core/addons/design/sizes';
+import {
+  DESIGN_UNITS,
+  lengthTyped,
+  shownLength,
+  type DesignUnit,
+} from '@hfos/core/addons/design/sizes';
 import {
   chartSwapped,
   effectHasColor,
@@ -97,6 +122,7 @@ import {
   Lock,
   LockOpen,
   Maximize2,
+  Minus,
   MoveHorizontal,
   Plus,
   SendToBack,
@@ -116,10 +142,12 @@ import {
   useRef,
   useState,
   type ClipboardEvent,
+  type MouseEvent,
   type ReactNode,
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Segmented } from '@/components/ui/segmented';
 import { cn } from '@/lib/utils';
 import { RemoveBackground } from './ai-pictures';
 import { AiWords, type AiWordsFor } from './ai-words';
@@ -196,6 +224,8 @@ export interface PropsActions {
   choosePicture(): void;
   /** Takes the picture out of the frame that's picked, and leaves the empty frame. */
   takeOut(): void;
+  /** Shows sizes in pixels or in inches from now on: the person's own choice, and nothing in the design changes. */
+  showIn(unit: DesignUnit): void;
 }
 
 /** What Size and place says of several things picked, or a group: the box they fill together, and what holds them. */
@@ -236,12 +266,15 @@ export function PropsPanel({
   brandFont,
   headingFont,
   unit,
+  ownUnit,
   size,
+  sizeIn,
   sizes,
   ai,
   cutOut,
   canCurve,
   canFrames,
+  cell,
   actions,
 }: {
   /** The one thing picked; null with nothing picked, or several. */
@@ -259,10 +292,14 @@ export function PropsPanel({
   brandFont: string | null;
   /** The brand kit's heading font, when it has one that isn't its font. */
   headingFont: string | null;
-  /** What the page that's showing is measured in: sizes and places are typed in it. */
+  /** The measure sizes and places are read and typed in: the page's own, unless the person picked the other. */
   unit: DesignUnit;
+  /** What the page that's showing is measured in. */
+  ownUnit: DesignUnit;
   /** That page's size, in words: "Post · 1080 × 1350". */
   size: string;
+  /** That size in the measure sizes show in, when it isn't the page's own: "That’s 11.25 × 14.06 inches." */
+  sizeIn: string | null;
   /** How many sizes the design's pages are: more than 1 when they aren't all the same. */
   sizes: number;
   /** What AI words goes by for the box of words that's picked; null with anything else picked. */
@@ -273,6 +310,8 @@ export function PropsPanel({
   canCurve: boolean;
   /** Whether a picture can be cut to a drawn shape here: the API reached keeps one (see `frames` on `design.design.get`). */
   canFrames: boolean;
+  /** The cell being typed in, when the table that's picked is being typed in on the page. */
+  cell: { readonly row: number; readonly col: number } | null;
   actions: PropsActions;
 }) {
   const lineUp = (locked: boolean) => (
@@ -323,7 +362,9 @@ export function PropsPanel({
             </Button>
           </div>
         ) : null}
-        {block ? <BlockSizeAndPlace block={block} unit={unit} actions={actions} /> : null}
+        {block ? (
+          <BlockSizeAndPlace block={block} unit={unit} own={ownUnit} actions={actions} />
+        ) : null}
         <Section>
           <GroupButtons actions={actions} />
           <p className="text-[12px] leading-snug text-text-3">{P.groupHint}</p>
@@ -386,6 +427,11 @@ export function PropsPanel({
           <p className="text-[13px] text-text" data-testid="design-page-size">
             {size}
           </p>
+          {sizeIn ? (
+            <p className="text-[12.5px] leading-snug text-text-3" data-testid="design-page-size-in">
+              {sizeIn}
+            </p>
+          ) : null}
           {sizes > 1 ? (
             <p className="text-[12.5px] leading-snug text-text-3" data-testid="design-page-sizes">
               {DESIGN_WORDS.resize.sizes(sizes)}
@@ -401,6 +447,7 @@ export function PropsPanel({
             <Maximize2 className="h-3.5 w-3.5" aria-hidden />
             {DESIGN_WORDS.resize.action}
           </Button>
+          <ShowIn unit={unit} own={ownUnit} onPick={actions.showIn} />
         </Section>
       </aside>
     );
@@ -425,11 +472,13 @@ export function PropsPanel({
                 ? P.graphic
                 : layer.kind === 'chart'
                   ? P.chart
-                  : layer.kind === 'qr'
-                    ? P.qr
-                    : line
-                      ? P.line
-                      : P.shape;
+                  : layer.kind === 'table'
+                    ? P.table
+                    : layer.kind === 'qr'
+                      ? P.qr
+                      : line
+                        ? P.line
+                        : P.shape;
   const effect = layer.kind === 'text' ? layer.effect : undefined;
   // Curved words aren't wavy as well: a box that says both is curved.
   const wavy = layer.kind === 'text' && !curveOf(layer.curve) ? waveOf(layer.wave) : 0;
@@ -462,7 +511,7 @@ export function PropsPanel({
         </div>
       ) : null}
 
-      <SizeAndPlace layer={layer} unit={unit} actions={actions} />
+      <SizeAndPlace layer={layer} unit={unit} own={ownUnit} actions={actions} />
 
       {layer.kind === 'text' ? (
         <>
@@ -1098,6 +1147,18 @@ export function PropsPanel({
         />
       ) : null}
 
+      {layer.kind === 'table' ? (
+        <TableProps
+          layer={layer}
+          cell={cell}
+          brandColor={brandColor}
+          moreColors={moreColors}
+          brandFont={brandFont}
+          headingFont={headingFont}
+          actions={actions}
+        />
+      ) : null}
+
       {layer.kind === 'qr' ? (
         <Section>
           <LinkBox
@@ -1357,21 +1418,25 @@ function GroupButtons({ actions }: { actions: PropsActions }) {
 function SizeAndPlace({
   layer,
   unit,
+  own,
   actions,
 }: {
   layer: DesignLayer;
   unit: DesignUnit;
+  own: DesignUnit;
   actions: PropsActions;
 }) {
   const line = layer.kind === 'shape' && layer.shape === 'line';
   const words = layer.kind === 'text';
   const off = layer.locked;
   const kept = keepsShape(layer);
-  // Only a shape, a graphic, a chart and a frame can be let go of their shape: a picture changes shape by cropping.
+  // Only a shape, a graphic, a chart, a table and a frame can be let go of their shape: a picture changes shape by
+  // cropping.
   const canFree =
     (layer.kind === 'shape' && !line) ||
     layer.kind === 'graphic' ||
     layer.kind === 'chart' ||
+    layer.kind === 'table' ||
     isFilledFrame(layer);
   const step = unit === 'in' ? 0.05 : 1;
   const far = shownLength(20_000, unit);
@@ -1487,6 +1552,7 @@ function SizeAndPlace({
           {P.fitWords}
         </Button>
       ) : null}
+      <ShowIn unit={unit} own={own} onPick={actions.showIn} />
     </Section>
   );
 }
@@ -1500,10 +1566,12 @@ function SizeAndPlace({
 function BlockSizeAndPlace({
   block,
   unit,
+  own,
   actions,
 }: {
   block: BlockOf;
   unit: DesignUnit;
+  own: DesignUnit;
   actions: PropsActions;
 }) {
   const off = block.locked;
@@ -1617,6 +1685,7 @@ function BlockSizeAndPlace({
           {P.fitWordsAll}
         </Button>
       ) : null}
+      <ShowIn unit={unit} own={own} onPick={actions.showIn} />
     </Section>
   );
 }
@@ -1975,6 +2044,284 @@ function ChartProps({
   );
 }
 
+const TABLE_ALIGN_ICONS: Readonly<Record<TableAlign, LucideIcon>> = {
+  left: TextAlignStart,
+  center: TextAlignCenter,
+  right: TextAlignEnd,
+};
+
+/**
+ * A table's own part of the panel (docs/designstudio.md, "Tables"): its rows and columns, more of them or fewer;
+ * how its first row, its first column, its rows and its lines look; where each column's words sit; its colors, its
+ * font and the size of its words. Its words are typed on the page, in the cells themselves. While one is being
+ * typed in, a row or a column can go in right there, or that one come out.
+ */
+function TableProps({
+  layer,
+  cell,
+  brandColor,
+  moreColors,
+  brandFont,
+  headingFont,
+  actions,
+}: {
+  layer: TableLayer;
+  /** The cell being typed in on the page, when one is. */
+  cell: { readonly row: number; readonly col: number } | null;
+  brandColor: string | null;
+  moreColors: readonly string[];
+  brandFont: string | null;
+  headingFont: string | null;
+  actions: PropsActions;
+}) {
+  const { rows, cols } = tableSize(layer.cells);
+  const rowsFull = rows >= TABLE_ROWS_MOST;
+  const colsFull = cols >= TABLE_COLS_MOST;
+  const setCells = (cells: readonly (readonly string[])[], aligns?: readonly TableAlign[]) =>
+    actions.patch({ cells, ...(layer.aligns ? { aligns } : {}) });
+  /** A button pressed while a cell is typed in leaves the keys with the cell. */
+  const keepTyping = (e: MouseEvent<HTMLButtonElement>) => e.preventDefault();
+  const stepper = (
+    label: string,
+    count: number,
+    less: { label: string; off: boolean; go: () => void },
+    more: { label: string; off: boolean; go: () => void },
+    testId: string,
+  ) => (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-[12.5px] font-medium text-text">{label}</span>
+      <div className="flex items-center gap-1.5">
+        <Toggle
+          label={less.label}
+          icon={Minus}
+          disabled={less.off}
+          onClick={less.go}
+          testId={`${testId}-less`}
+        />
+        <span
+          className="min-w-6 text-center text-[13px] tabular-nums text-text"
+          data-testid={`${testId}s`}
+        >
+          {count}
+        </span>
+        <Toggle
+          label={more.label}
+          icon={Plus}
+          disabled={more.off}
+          onClick={more.go}
+          testId={`${testId}-more`}
+        />
+      </div>
+    </div>
+  );
+  const here = (label: string, off: boolean, go: () => void, testId: string) => (
+    <Button
+      variant="secondary"
+      size="sm"
+      disabled={off}
+      onMouseDown={keepTyping}
+      onClick={go}
+      data-testid={testId}
+    >
+      {label}
+    </Button>
+  );
+  return (
+    <>
+      <Section title={P.tableCells}>
+        <p className="text-[12px] leading-snug text-text-3" data-testid="design-table-hint">
+          {cell ? P.tableTyping(cell.row + 1, cell.col + 1) : P.tableType}
+        </p>
+        {stepper(
+          P.tableRows,
+          rows,
+          {
+            label: P.tableRowLess,
+            off: rows <= 1,
+            go: () => setCells(tableWithoutRow(layer.cells, rows - 1), layer.aligns),
+          },
+          {
+            label: rowsFull ? P.tableRowsFull(TABLE_ROWS_MOST) : P.tableRowMore,
+            off: rowsFull,
+            go: () => setCells(tableWithRow(layer.cells, rows), layer.aligns),
+          },
+          'design-table-row',
+        )}
+        {stepper(
+          P.tableCols,
+          cols,
+          {
+            label: P.tableColLess,
+            off: cols <= 1,
+            go: () => {
+              const next = tableWithoutColumn(layer.cells, layer.aligns, cols - 1);
+              setCells(next.cells, next.aligns);
+            },
+          },
+          {
+            label: colsFull ? P.tableColsFull(TABLE_COLS_MOST) : P.tableColMore,
+            off: colsFull,
+            go: () => {
+              const next = tableWithColumn(layer.cells, layer.aligns, cols);
+              setCells(next.cells, next.aligns);
+            },
+          },
+          'design-table-col',
+        )}
+        {cell ? (
+          <div className="grid grid-cols-1 gap-1.5" data-testid="design-table-here">
+            {here(
+              P.tableRowHere,
+              rowsFull,
+              () => setCells(tableWithRow(layer.cells, cell.row + 1), layer.aligns),
+              'design-table-row-here',
+            )}
+            {here(
+              P.tableColHere,
+              colsFull,
+              () => {
+                const next = tableWithColumn(layer.cells, layer.aligns, cell.col + 1);
+                setCells(next.cells, next.aligns);
+              },
+              'design-table-col-here',
+            )}
+            {here(
+              P.tableRowOut,
+              rows <= 1,
+              () => setCells(tableWithoutRow(layer.cells, cell.row), layer.aligns),
+              'design-table-row-out',
+            )}
+            {here(
+              P.tableColOut,
+              cols <= 1,
+              () => {
+                const next = tableWithoutColumn(layer.cells, layer.aligns, cell.col);
+                setCells(next.cells, next.aligns);
+              },
+              'design-table-col-out',
+            )}
+          </div>
+        ) : null}
+      </Section>
+
+      <Section title={P.tableLook}>
+        <Labeled label={P.tableHeader}>
+          {(id) => (
+            <select
+              id={id}
+              value={layer.header}
+              onChange={(e) => actions.patch({ header: e.target.value })}
+              className={selectClass}
+              data-testid="design-table-header"
+            >
+              {TABLE_HEADERS.map((h) => (
+                <option key={h} value={h}>
+                  {P.tableHeaders[h]}
+                </option>
+              ))}
+            </select>
+          )}
+        </Labeled>
+        <Checkbox
+          label={P.tableSide}
+          checked={!!layer.side}
+          onChange={(e) => actions.patch({ side: e.target.checked || undefined })}
+          data-testid="design-table-side"
+        />
+        <Checkbox
+          label={P.tableStripes}
+          checked={!!layer.stripes}
+          onChange={(e) => actions.patch({ stripes: e.target.checked || undefined })}
+          data-testid="design-table-stripes"
+        />
+        <Labeled label={P.tableLines}>
+          {(id) => (
+            <select
+              id={id}
+              value={layer.lines}
+              onChange={(e) => actions.patch({ lines: e.target.value })}
+              className={selectClass}
+              data-testid="design-table-lines"
+            >
+              {TABLE_LINES.map((l) => (
+                <option key={l} value={l}>
+                  {P.tableLinesOf[l]}
+                </option>
+              ))}
+            </select>
+          )}
+        </Labeled>
+        <div>
+          <p className="mb-1.5 text-[12.5px] font-medium text-text">{P.tableAligns}</p>
+          <div className="flex flex-wrap gap-1.5" data-testid="design-table-aligns">
+            {Array.from({ length: cols }, (_, c) => {
+              const now = tableAlign(layer, c);
+              const next = TABLE_ALIGNS[(TABLE_ALIGNS.indexOf(now) + 1) % TABLE_ALIGNS.length]!;
+              return (
+                <Toggle
+                  key={c}
+                  label={P.tableAlignOf(c + 1, P.tableAlignNames[now])}
+                  icon={TABLE_ALIGN_ICONS[now]}
+                  onClick={() =>
+                    actions.patch({ aligns: tableAligned(layer.cells, layer.aligns, c, next) })
+                  }
+                  testId={`design-table-align-${c + 1}`}
+                />
+              );
+            })}
+          </div>
+        </div>
+      </Section>
+
+      <Section>
+        <ColorPick
+          label={P.tableColor}
+          value={layer.color}
+          onChange={(color, key) => color && actions.patch({ color }, key)}
+          brand={brandColor}
+          more={moreColors}
+          follows={!!layer.colorFrom}
+          testId="design-color"
+        />
+        {/* Kept as picked: only a table's own color follows the brand kit. */}
+        <ColorPick
+          label={P.tableInk}
+          value={layer.ink}
+          onChange={(ink, key) => ink && actions.patch({ ink }, key ? `${key}-ink` : undefined)}
+          brand={brandColor}
+          more={moreColors}
+          testId="design-table-ink"
+        />
+      </Section>
+
+      <Section>
+        <Labeled label={P.tableFont}>
+          {(id) => (
+            <FontPick
+              id={id}
+              value={layer.font}
+              brandFont={brandFont}
+              headingFont={headingFont}
+              onTry={actions.tryFont}
+              onPick={(font) => actions.patch({ font })}
+            />
+          )}
+        </Labeled>
+        {layer.fontFrom ? <Follows testId="design-font-follows" /> : null}
+        <Num
+          label={P.tableSize}
+          value={layer.size}
+          min={TABLE_SIZE_LEAST}
+          max={TABLE_SIZE_MOST}
+          step={1}
+          onChange={(size) => actions.patch({ size }, 'table-size')}
+          testId="design-table-size"
+        />
+      </Section>
+    </>
+  );
+}
+
 /**
  * A number someone types as they'd write it ("1,200", "$45", "-3.5"): kept as they type, and sent on once it's a
  * number that fits. With `value` null it may be left empty, which sends null on.
@@ -2032,6 +2379,43 @@ function NumberBox({
       className={cn(selectClass, wrong && 'border-danger', className)}
       data-testid={testId}
     />
+  );
+}
+
+/**
+ * Show sizes in: pixels or inches, for the boxes above and the size said beside a thing as it's resized. It starts
+ * as the page's own measure. The pick is the person's own, kept in their browser: nothing in the design changes.
+ */
+function ShowIn({
+  unit,
+  own,
+  onPick,
+}: {
+  unit: DesignUnit;
+  own: DesignUnit;
+  onPick: (unit: DesignUnit) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[12.5px] text-text-2">{P.showIn}</span>
+        <Segmented<DesignUnit>
+          value={unit}
+          onChange={onPick}
+          ariaLabel={P.showIn}
+          options={DESIGN_UNITS.map((u) => ({
+            value: u,
+            label: P.units[u],
+            testId: `design-unit-${u}`,
+          }))}
+        />
+      </div>
+      {unit === own ? null : (
+        <p className="text-[12px] leading-snug text-text-3" data-testid="design-unit-note">
+          {P.showInNote(own)}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -2094,7 +2478,10 @@ function Num({
 }) {
   const shown = String(Math.round(value * 100) / 100);
   const [typed, setTyped] = useState(shown);
-  useEffect(() => setTyped(shown), [shown]);
+  // Left with a number in it, the box says what the thing is now: not what was typed, when that wasn't taken as it
+  // was (a table is never shorter than its words).
+  const [left, setLeft] = useState(0);
+  useEffect(() => setTyped(shown), [shown, left]);
   return (
     <Labeled label={label} title={title}>
       {(id) => (
@@ -2120,6 +2507,7 @@ function Num({
               const kept = Math.round(Math.min(max, Math.max(min, n)) * 100) / 100;
               setTyped(String(kept));
               if (kept !== value) onChange(kept);
+              setLeft((n) => n + 1);
             }
           }}
           className={cn(selectClass, 'disabled:cursor-not-allowed disabled:opacity-60')}

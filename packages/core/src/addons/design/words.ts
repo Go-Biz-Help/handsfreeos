@@ -318,6 +318,7 @@ export const DESIGN_WORDS = {
       graphics: 'Graphics',
       frames: 'Frames',
       charts: 'Charts',
+      tables: 'Tables',
       qr: 'QR code',
       kit: 'Brand kit',
       layers: 'Layers',
@@ -458,6 +459,11 @@ export const DESIGN_WORDS = {
       one: 'For one number',
       add: (name: string) => `Add a ${name.toLowerCase()}`,
     },
+    /** Tables (docs/designstudio.md, "Tables"). */
+    tables: {
+      hint: 'Click a table to add it to the page. Then double-click a cell and type your own words over ours.',
+      add: (name: string) => `Add a table: ${name}`,
+    },
     /** Frames and photo grids (docs/designstudio.md, "Frames and photo grids"). */
     frames: {
       hint: 'A frame holds a picture in a shape. Click one to add it, then choose its picture.',
@@ -537,6 +543,7 @@ export const DESIGN_WORDS = {
       icon: 'Icon',
       graphic: 'Graphic',
       chart: 'Chart',
+      table: 'Table',
       qr: 'QR code',
       photo: 'Photo',
       /** With several things picked. */
@@ -596,6 +603,48 @@ export const DESIGN_WORDS = {
       chartInk: 'Color of its words',
       chartFont: 'Font',
       chartScale: 'Size of its words',
+      /** A table's own. */
+      tableCells: 'Rows and columns',
+      tableType:
+        'Double-click a cell on the page to type in it. Tab goes to the next cell, and Esc is done.',
+      tableTyping: (row: number, col: number) => `Typing in row ${row}, column ${col}.`,
+      tableRows: 'Rows',
+      tableCols: 'Columns',
+      tableRowMore: 'Add a row',
+      tableRowLess: 'Take out the last row',
+      tableColMore: 'Add a column',
+      tableColLess: 'Take out the last column',
+      tableRowHere: 'Add a row under this one',
+      tableColHere: 'Add a column after this one',
+      tableRowOut: 'Take out this row',
+      tableColOut: 'Take out this column',
+      tableRowsFull: (most: number) => `A table holds up to ${most} rows.`,
+      tableColsFull: (most: number) => `A table holds up to ${most} columns.`,
+      tableLook: 'How it looks',
+      tableHeader: 'First row',
+      tableHeaders: {
+        none: 'Like the rest',
+        bold: 'A heading, in bold',
+        fill: 'A heading, on your color',
+      },
+      tableSide: 'First column in bold',
+      tableStripes: 'Striped rows',
+      tableLines: 'Lines',
+      tableLinesOf: {
+        none: 'None',
+        rows: 'Between rows',
+        grid: 'Round every cell',
+        box: 'Round the table',
+      },
+      tableAligns: 'Where each column’s words sit',
+      tableAlignOf: (col: number, how: string) => `Column ${col}: ${how}. Click to change.`,
+      tableAlignNames: { left: 'on the left', center: 'in the middle', right: 'on the right' },
+      tableColor: 'Color',
+      tableInk: 'Color of its words',
+      tableFont: 'Font',
+      tableSize: 'Size of its words',
+      /** Said over the cell being typed in, to a screen reader. */
+      tableCell: (row: number, col: number) => `Row ${row}, column ${col}`,
       /** Words' own. */
       effect: 'Effect',
       effectNone: 'None',
@@ -682,8 +731,22 @@ export const DESIGN_WORDS = {
       copy: 'Copy',
       remove: 'Remove',
       editWords: 'Double-click the words on the page to type over them.',
-      /** A thing's size, place and angle, to read and to type: in pixels on a design to post, inches on one to print. */
+      /**
+       * A thing's size, place and angle, to read and to type: in pixels on a design to post and inches on one to
+       * print, unless the person has picked the other (Show sizes in).
+       */
       sizePlace: (unit: 'px' | 'in') => `Size and place, in ${unit === 'in' ? 'inches' : 'pixels'}`,
+      /** The switch between the two measures, and what each is called on it. */
+      showIn: 'Show sizes in',
+      units: { px: 'Pixels', in: 'Inches' },
+      /** Said under the switch while sizes show in the measure the page isn't its own: how the two meet. */
+      showInNote: (own: 'px' | 'in') =>
+        own === 'in'
+          ? 'This page is measured in inches. An inch is 96 pixels here.'
+          : 'This page is measured in pixels. 96 pixels make an inch here.',
+      /** The page's size in the measure sizes show in, when that isn't its own: "That’s 816 × 1056 pixels." */
+      pageIn: (width: number, height: number, unit: 'px' | 'in') =>
+        `That’s ${width} × ${height} ${unit === 'in' ? 'inches' : 'pixels'}.`,
       width: 'Width',
       height: 'Height',
       length: 'Length',
@@ -1155,6 +1218,9 @@ export const DESIGN_STEP_WORDS = {
     one === null
       ? `Add a ${name.toLowerCase()} of ${numbers} ${numbers === 1 ? 'number' : 'numbers'}`
       : `Add a ${name.toLowerCase()}: ${one}`,
+  /** "Add a table: 4 rows of 3". */
+  addTable: (rows: number, cols: number) =>
+    `Add a table: ${rows} ${rows === 1 ? 'row' : 'rows'} of ${cols}`,
   addQr: (link: string) => `Add a QR code that opens ${quoted(link, 60)}`,
   addPhoto: (by: string) => `Add a free photo by ${by}`,
   /** "Add a circle frame", "Add an arrow frame with a picture in it". */
@@ -1202,6 +1268,8 @@ export const DESIGN_STEP_WORDS = {
     chart: 'the kind of chart it is',
     numbers: 'its names and numbers',
     shows: 'what it shows',
+    cells: 'its words',
+    tableLook: 'how it looks',
     effect: 'its effect',
     frame: 'the shape it’s cut to',
     crop: 'the part of it that shows',
@@ -1257,6 +1325,14 @@ export const DESIGN_STEP_WORDS = {
     `That’s an empty frame, so it has no ${what}. Put a picture in it with pictureId or photo, or change its shape, size and place.`,
   notForChart: (what: string) =>
     `That’s a chart, so it has no ${what}. Its names and numbers (data), its kind, colors, font, size and place can change.`,
+  notForTable: (what: string) =>
+    `That’s a table, so it has no ${what}. Its words (cells), how it looks (table, header, side, stripes, lines, aligns), its colors, font, size and place can change.`,
+  tableCellsNeeded:
+    'Say the table’s words: cells, a list of rows, each a list of its cells. Use the person’s own prices, hours and dates.',
+  tableUneven: (first: number, row: number, has: number) =>
+    `Every row of a table has the same number of cells. The first has ${first}, and row ${row} has ${has}. Use "" for an empty cell.`,
+  tableAlignsMany: (cols: number, said: number) =>
+    `This table has ${cols} ${cols === 1 ? 'column' : 'columns'}, and aligns names ${said}. Say one for each column, or fewer.`,
   chartNeeded: (kinds: readonly string[]) => `Say which kind of chart: ${kinds.join(', ')}.`,
   chartDataNeeded:
     'Say the chart’s names and numbers: data, with a label and a value for each. A chart is never added with made-up numbers.',

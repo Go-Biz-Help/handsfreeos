@@ -4,8 +4,9 @@
  * opens. Words (a heading, a subheading, body words, and the business's own details), Pictures (Your pictures, with
  * uploading and Make a picture for people who may, and Free photos where they're on), Shapes (a box, a circle, a line
  * and the drawn ones, each a tile of its own outline), Icons, Graphics (seals, ribbons, dividers, backdrops, doodles
- * and borders, each a tile of its own drawing), Frames (shapes that hold a picture, and photo grids of them), QR code, Brand kit (the logo, color and font), and Layers (what's on
- * the page, the front first, each with a lock).
+ * and borders, each a tile of its own drawing), Frames (shapes that hold a picture, and photo grids of them), Charts
+ * and Tables (each kind and each ready-made table a tile of its own small picture), QR code, Brand kit (the logo,
+ * color and font), and Layers (what's on the page, the front first, each with a lock).
  */
 import { blankTag, DESIGN_BLANKS, MAILING_ADDRESS } from '@hfos/core/addons/design/blanks';
 import { brandHeadingFontOf } from '@hfos/core/addons/design/brand';
@@ -25,6 +26,7 @@ import {
   isOneNumber,
   type ChartKind,
 } from '@hfos/core/addons/design/charts';
+import { TABLE_LOOKS, tableTile, type TableLookKey } from '@hfos/core/addons/design/drawn-tables';
 import {
   FRAME_STARTERS,
   frameStarterName,
@@ -87,6 +89,7 @@ import {
   SquareRoundCorner,
   Star,
   Sticker,
+  Table as TableIcon,
   Type,
   Upload,
   X,
@@ -115,6 +118,7 @@ export const RAIL = [
   'graphics',
   'frames',
   'charts',
+  'tables',
   'qr',
   'kit',
   'layers',
@@ -129,6 +133,7 @@ const RAIL_ICONS: Readonly<Record<RailKey, LucideIcon>> = {
   graphics: Sticker,
   frames: LayoutDashboard,
   charts: ChartColumn,
+  tables: TableIcon,
   qr: QrCode,
   kit: Palette,
   layers: Layers,
@@ -167,6 +172,8 @@ export interface RailActions {
   addGraphic(key: string): void;
   /** A chart of a kind, with a few numbers to type over. */
   addChart(kind: ChartKind): void;
+  /** A table in a ready-made look, with a few words to type over. */
+  addTable(look: TableLookKey): void;
   addQr(link: string): void;
   /** One of the brand kit's colors on what's picked: its main color follows the kit, the others are kept as picked. */
   useKitColor(color: string): void;
@@ -190,6 +197,7 @@ export function Rail({
   canGraphics,
   canFrames,
   canCharts,
+  canTables,
   intoFrame,
 }: {
   workspaceId: string;
@@ -211,6 +219,8 @@ export function Rail({
   canFrames: boolean;
   /** The same for charts (see `charts` on `design.design.get`). */
   canCharts: boolean;
+  /** The same for tables (see `tables` on `design.design.get`). */
+  canTables: boolean;
   /** Whether a picture chosen now goes in a frame that's picked, and not on the page as a new one. */
   intoFrame: boolean;
 }) {
@@ -218,7 +228,8 @@ export function Rail({
     (key) =>
       (key !== 'graphics' || canGraphics) &&
       (key !== 'frames' || canFrames) &&
-      (key !== 'charts' || canCharts),
+      (key !== 'charts' || canCharts) &&
+      (key !== 'tables' || canTables),
   );
   return (
     <div className="flex flex-none border-r border-border bg-card">
@@ -281,6 +292,7 @@ export function Rail({
           {open === 'graphics' ? <GraphicsPanel kit={kit} actions={actions} /> : null}
           {open === 'frames' ? <FramesPanel actions={actions} /> : null}
           {open === 'charts' ? <ChartsPanel kit={kit} actions={actions} /> : null}
+          {open === 'tables' ? <TablesPanel kit={kit} actions={actions} /> : null}
           {open === 'qr' ? <QrPanel kit={kit} actions={actions} /> : null}
           {open === 'kit' ? (
             <KitPanel workspaceId={workspaceId} kit={kit} picked={picked} actions={actions} />
@@ -845,6 +857,7 @@ const LAYER_ICONS: Readonly<Record<DesignLayer['kind'], LucideIcon>> = {
   icon: Star,
   graphic: Sticker,
   chart: ChartColumn,
+  table: TableIcon,
   qr: QrCode,
 };
 
@@ -1256,6 +1269,45 @@ function ChartsPanel({ kit, actions }: { kit: DesignKit; actions: RailActions })
       )}
       <h3 className="mt-1.5 text-[12.5px] font-medium text-text">{W.charts.one}</h3>
       {tiles(CHART_KINDS.filter(isOneNumber), 'design-charts-one')}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ tables
+
+/**
+ * The ready-made tables (docs/designstudio.md, "Tables"). Each tile is the table it starts as, drawn from the same
+ * marks as the page's (`tableTile`) in the brand color, with a bar standing in for each cell's words.
+ */
+function TablesPanel({ kit, actions }: { kit: DesignKit; actions: RailActions }) {
+  const color = kit.color ?? DESIGN_BLUE;
+  return (
+    <div className="flex flex-col gap-2.5">
+      <Hint>{W.tables.hint}</Hint>
+      <div className="grid grid-cols-2 gap-1.5" data-testid="design-tables">
+        {TABLE_LOOKS.map((look) => (
+          <button
+            key={look.key}
+            type="button"
+            aria-label={W.tables.add(look.name)}
+            onClick={() => actions.addTable(look.key)}
+            className={cn(tile, 'flex flex-col items-center gap-1.5 px-2 pb-2 pt-2.5')}
+            data-testid={`design-add-table-${look.key}`}
+          >
+            <span className="flex h-[54px] w-full items-center justify-center">
+              <img
+                src={`data:image/svg+xml;utf8,${encodeURIComponent(tableTile(look.key, color, CHART_TILE_INK))}`}
+                alt=""
+                className="max-h-full max-w-full"
+                draggable={false}
+              />
+            </span>
+            <span className="text-center text-[12px] font-medium leading-tight text-text-2">
+              {look.name}
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

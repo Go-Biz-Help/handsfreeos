@@ -38,6 +38,16 @@ import { designIconName, isDesignIcon } from './icons';
 import { STOCK_PHOTO_BY_LINK, STOCK_PHOTO_ID, STOCK_PHOTO_URL } from './photos';
 import { DRAWN_SHAPE_KEYS, DRAWN_SHAPES, type DrawnShapeKey } from './shapes';
 import { DESIGN_UNITS, designSizeOf, ownSizeProblem, sameMeasure } from './sizes';
+import {
+  TABLE_ALIGNS,
+  TABLE_CELL_MOST,
+  TABLE_COLS_MOST,
+  TABLE_HEADERS,
+  TABLE_LINES,
+  TABLE_ROWS_MOST,
+  TABLE_SIZE_LEAST,
+  TABLE_SIZE_MOST,
+} from './drawn-tables';
 
 /** The most a design holds, so one always opens quickly and saves in one go. */
 export const DESIGN_LIMITS = {
@@ -454,6 +464,64 @@ export const ChartLayer = z
   });
 export type ChartLayer = z.infer<typeof ChartLayer>;
 
+/**
+ * A table (./drawn-tables.ts): rows and columns of words, for a price list, opening hours or a schedule. Laid out as
+ * it's drawn: columns as wide as their words need, rows as tall as their lines. Its words are in `ink`, in its own
+ * font and at its own `size`; `color` is its heading's band and its stripes.
+ */
+export const TableLayer = z
+  .object({
+    ...base,
+    kind: z.literal('table'),
+    /** Its words: rows of cells, every row as long as the first. */
+    cells: z
+      .array(
+        z
+          .array(
+            z
+              .string()
+              .max(TABLE_CELL_MOST, { error: `Keep a cell under ${TABLE_CELL_MOST} letters.` }),
+          )
+          .min(1)
+          .max(TABLE_COLS_MOST, {
+            error: `A table holds up to ${TABLE_COLS_MOST} columns. Take some out, or make a second table.`,
+          }),
+      )
+      .min(1, { error: 'A table needs at least one row.' })
+      .max(TABLE_ROWS_MOST, {
+        error: `A table holds up to ${TABLE_ROWS_MOST} rows. Take some out, or make a second table.`,
+      }),
+    width: length,
+    /** The least it's tall: it's as tall as its words need when that's more, so none are ever cut off. */
+    height: length,
+    /** Its first row: like the rest, in bold over a line, or on a band of its color. */
+    header: z.enum(TABLE_HEADERS).default('bold'),
+    /** Set to put its first column in bold. */
+    side: z.boolean().optional(),
+    /** Set to put every other row on a pale band of its color. */
+    stripes: z.boolean().optional(),
+    lines: z.enum(TABLE_LINES).default('rows'),
+    /** Its color: the heading's band and the stripes. */
+    color: DesignColor,
+    colorFrom: ColorFrom,
+    /** The color of its words and lines. */
+    ink: DesignColor,
+    /** A Google font's name, as for words. */
+    font: z.string().refine(isFontName, { error: 'Pick a font from the list.' }),
+    fontFrom: FontFrom,
+    /** Where each column's words sit. A column left out sits left. */
+    aligns: z.array(z.enum(TABLE_ALIGNS)).max(TABLE_COLS_MOST).optional(),
+    /** The size of its words, in the page's units: a box of words' own limits. */
+    size: z.number().min(TABLE_SIZE_LEAST).max(TABLE_SIZE_MOST),
+    /** Set to resize it only from a corner, words and all. Left out: a side stretches it too. */
+    lockRatio: z.boolean().optional(),
+  })
+  .refine((l) => l.cells.every((row) => row.length === l.cells[0]!.length), {
+    error: 'Every row of a table has the same number of cells.',
+    path: ['cells'],
+  });
+export type TableLayer = z.infer<typeof TableLayer>;
+
 /** The longest link a QR code holds here: a longer one makes a code too fine to print small. */
 export const QR_LINK_MOST = 300;
 
@@ -485,6 +553,7 @@ export const DesignLayer = z.discriminatedUnion('kind', [
   QrLayer,
   GraphicLayer,
   ChartLayer,
+  TableLayer,
 ]);
 export type DesignLayer = z.infer<typeof DesignLayer>;
 export type DesignLayerKind = DesignLayer['kind'];
@@ -607,8 +676,9 @@ export function fontsIn(doc: DesignDoc): { font: string; weight: TextWeight; ita
           weight: l.weight,
           italic: l.italic,
         });
-      // A chart's names are in its font's regular weight, and its numbers in its bold.
-      if (l.kind === 'chart')
+      // A chart's names are in its font's regular weight, and its numbers in its bold; a table's words the same,
+      // with its heading in bold.
+      if (l.kind === 'chart' || l.kind === 'table')
         for (const weight of chartWeights(l.font))
           seen.set(`${l.font}|${weight}|false`, { font: l.font, weight, italic: false });
     }
@@ -626,6 +696,12 @@ export function wordsIn(doc: DesignDoc): string[] {
         const names = l.data.map((p) => p.label.trim()).filter(Boolean);
         if (names.length) out.push(names.join(', '));
       }
+      // A table is found by its words, a row to a line.
+      if (l.kind === 'table')
+        for (const row of l.cells) {
+          const said = row.map((cell) => cell.trim().replace(/\s+/g, ' ')).filter(Boolean);
+          if (said.length) out.push(said.join(', '));
+        }
     }
   return out;
 }
@@ -653,6 +729,7 @@ export function layerName(layer: DesignLayer): string {
   if (layer.kind === 'icon') return `${designIconName(layer.icon)} icon`;
   if (layer.kind === 'graphic') return designGraphicName(layer.graphic);
   if (layer.kind === 'chart') return CHART_NAMES[layer.chart];
+  if (layer.kind === 'table') return 'Table';
   if (layer.kind === 'qr') return 'QR code';
   if (layer.forPicture && layer.shape !== 'line') return 'Empty frame';
   return SHAPE_NAMES[layer.shape];

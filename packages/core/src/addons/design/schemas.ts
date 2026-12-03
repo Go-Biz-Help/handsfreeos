@@ -34,6 +34,16 @@ import { DESIGN_GRAPHIC_GROUP_NAMES, DESIGN_GRAPHIC_GROUPS, DESIGN_GRAPHICS } fr
 import { PAGE_ALIGNS } from './layout';
 import { StockPhotoFound } from './photos';
 import { DESIGN_GROUPS, DESIGN_SIZE_KEYS, DESIGN_UNITS } from './sizes';
+import {
+  TABLE_ALIGNS,
+  TABLE_CELL_MOST,
+  TABLE_COLS_MOST,
+  TABLE_HEADERS,
+  TABLE_LINES,
+  TABLE_LOOK_KEYS,
+  TABLE_LOOKS,
+  TABLE_ROWS_MOST,
+} from './drawn-tables';
 import { STARTER_KINDS } from './starters/def';
 import { WORD_LOOK_KEYS } from './looks';
 import { ORDERS, SHAPE_STARTERS, TEXT_STARTERS } from './things';
@@ -115,6 +125,8 @@ export const DesignGetOutput = DesignRow.extend({
   frames: z.literal(true),
   /** The same for charts (docs/designstudio.md, "Charts"): this API keeps a chart on a page. */
   charts: z.literal(true),
+  /** The same for tables (docs/designstudio.md, "Tables"): this API keeps a table on a page. */
+  tables: z.literal(true),
 });
 export type DesignGetOutput = z.infer<typeof DesignGetOutput>;
 
@@ -552,6 +564,7 @@ export const DESIGN_STEP_KINDS = [
   'add_icon',
   'add_graphic',
   'add_chart',
+  'add_table',
   'add_qr',
   'add_photo',
   'add_frame',
@@ -604,7 +617,7 @@ export const DesignStep = z.object({
   do: z
     .enum(DESIGN_STEP_KINDS)
     .describe(
-      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.',
+      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.',
     ),
   thingId: z
     .string()
@@ -639,9 +652,16 @@ export const DesignStep = z.object({
     .max(60)
     .optional()
     .describe(
-      '"brand" for the brand kit’s font, "heading" for its heading font, or a font’s name. Either of the kit’s follows it from then on. For words, or for a chart’s names and numbers.',
+      '"brand" for the brand kit’s font, "heading" for its heading font, or a font’s name. Either of the kit’s follows it from then on. For words, a chart’s names and numbers, or a table’s words.',
     ),
-  size: z.number().min(4).max(2000).optional().describe('The words’ size, in the page’s units.'),
+  size: z
+    .number()
+    .min(4)
+    .max(2000)
+    .optional()
+    .describe(
+      'The words’ size, in the page’s units. For a table too: the size of all its words; it grows taller or shorter to fit them.',
+    ),
   bold: z.boolean().optional(),
   italic: z.boolean().optional(),
   underline: z.boolean().optional(),
@@ -674,7 +694,7 @@ export const DesignStep = z.object({
       'How many waves cross a wavy box of words: 1 to 8, two when it’s left out. More waves are lower ones. Said with `wave`, or for words that are wavy already.',
     ),
   color: ColorSaid.optional().describe(
-    'The color of words, of a shape, of a line, of an icon, of a QR code’s squares, a graphic’s main color, or a chart’s: "brand", "white", "black", or hex like #1c7ed6.',
+    'The color of words, of a shape, of a line, of an icon, of a QR code’s squares, a graphic’s main color, a chart’s, or a table’s (its heading’s band and its stripes): "brand", "white", "black", or hex like #1c7ed6.',
   ),
   color2: ColorSaid.optional().describe(
     'A graphic’s second color, for one drawn in two or three: the ring on a seal, the small sparkles, every second flag. Left out, the one the graphic starts in.',
@@ -751,7 +771,7 @@ export const DesignStep = z.object({
       'For a chart: true gives each column, bar, slice or step a color of its own, from a ready set that starts with the chart’s color. False, or left out: the one color, in shades for a pie, a donut and a funnel.',
     ),
   ink: ColorSaid.optional().describe(
-    'The color of a chart’s names and numbers, and of its faint lines: pick one that reads on the page behind it, like "white" on a dark page.',
+    'The color of a chart’s names and numbers and its faint lines, or of a table’s words and lines: pick one that reads on the page behind it, like "white" on a dark page.',
   ),
   names: z.boolean().optional().describe('For a chart: false hides its names.'),
   numbers: z.boolean().optional().describe('For a chart: false hides its numbers.'),
@@ -777,7 +797,61 @@ export const DesignStep = z.object({
     .max(2)
     .optional()
     .describe(
-      'For a chart: how big its names and numbers are, beside the size the chart picks for its box. 1 is as picked, 1.5 half as big again, 0.5 half the size.',
+      'For a chart: how big its words are, beside the size it picks for its box. 1 is as picked, 1.5 half as big again, 0.5 half the size.',
+    ),
+  table: z
+    .enum(TABLE_LOOK_KEYS)
+    .optional()
+    .describe(
+      `For add_table, or to give a table another ready-made look: ${TABLE_LOOKS.map(
+        (l) => `${l.key} (${l.name.toLowerCase()})`,
+      ).join(
+        ', ',
+      )}. Left out of add_table: band. header, side, stripes and lines change one part of a look.`,
+    ),
+  cells: z
+    .array(
+      z
+        .array(
+          z
+            .string()
+            .max(TABLE_CELL_MOST, { error: `Keep a cell under ${TABLE_CELL_MOST} letters.` }),
+        )
+        .min(1)
+        .max(TABLE_COLS_MOST, { error: `A table holds up to ${TABLE_COLS_MOST} columns.` }),
+    )
+    .min(1)
+    .max(TABLE_ROWS_MOST, { error: `A table holds up to ${TABLE_ROWS_MOST} rows.` })
+    .optional()
+    .describe(
+      `For add_table, or a table’s new words: its rows, top to bottom, each a list of its cells, left to right; up to ${TABLE_ROWS_MOST} rows of up to ${TABLE_COLS_MOST} cells, every row the same length ("" for an empty cell). The first row is its heading unless header is none. Use the person’s own prices, hours and dates: never make them up. New cells replace all of the old, so to change one cell send every row back with that cell changed.`,
+    ),
+  header: z
+    .enum(TABLE_HEADERS)
+    .optional()
+    .describe(
+      'For a table: its first row. none: like every other row. bold: in bold, with a line under it. fill: on a band of the table’s color.',
+    ),
+  side: z
+    .boolean()
+    .optional()
+    .describe('For a table: true puts its first column in bold, like the days in opening hours.'),
+  stripes: z
+    .boolean()
+    .optional()
+    .describe('For a table: true puts every other row on a pale band of its color.'),
+  lines: z
+    .enum(TABLE_LINES)
+    .optional()
+    .describe(
+      'For a table: its lines. none; rows: one between rows; grid: one round every cell; box: one round the whole table.',
+    ),
+  aligns: z
+    .array(z.enum(TABLE_ALIGNS))
+    .max(TABLE_COLS_MOST)
+    .optional()
+    .describe(
+      'For a table: where each column’s words sit, a left, center or right for each column in order. Prices and numbers read best on the right. A column left out sits left.',
     ),
   link: z
     .string()
@@ -846,7 +920,9 @@ export const DesignStep = z.object({
     .min(1)
     .max(20_000)
     .optional()
-    .describe('Not for words: they’re as tall as they need.'),
+    .describe(
+      'Not for words: they’re as tall as they need. For a table it’s the least it’s tall: one is never shorter than its words need.',
+    ),
   rotation: z
     .number()
     .min(-360)
@@ -869,7 +945,7 @@ export const DesignStep = z.object({
     .boolean()
     .optional()
     .describe(
-      'For a box, a circle, a graphic, a chart or a frame: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do.',
+      'For a box, a circle, a graphic, a chart, a table or a frame: its width and height change together from now on, so it keeps its shape (a table’s words grow and shrink with it). A picture, an icon and a QR code always do.',
     ),
   order: z
     .enum(ORDERS)

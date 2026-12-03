@@ -147,8 +147,9 @@ export function sizesOf(pages: readonly SizedPage[], design: DesignSizeKept): De
 const plain = (n: number) => String(Math.round(n * 100) / 100);
 
 /**
- * A length on the page as a person reads it: whole pixels on a design to post, inches to two decimals on one to
- * print. What the editor shows as a thing is resized, and in its size and place boxes.
+ * A length on the page as a person reads it: whole pixels, or inches to two decimals. What the editor shows as a
+ * thing is resized, and in its size and place boxes. `unit` is the page's own (pixels on a design to post, inches on
+ * one to print) unless the person picked the other: either way an inch is `UNITS_PER_INCH` of the page's units.
  */
 export const shownLength = (units: number, unit: DesignUnit): number =>
   unit === 'in' ? Math.round((units / UNITS_PER_INCH) * 100) / 100 : Math.round(units);

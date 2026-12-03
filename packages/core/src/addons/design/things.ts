@@ -1,6 +1,6 @@
 /**
  * Putting things on a design's page and changing the drawing (docs/designstudio.md, "The editor"): what a new box of
- * words, picture, shape, icon, graphic or QR code starts as, a copy of a thing, changing one, a size typed for one, cropping a
+ * words, picture, shape, icon, graphic, chart, table or QR code starts as, a copy of a thing, changing one, a size typed for one, cropping a
  * picture, grouping things, removing one, moving one in front of or behind the others, and adding, copying, moving
  * and removing its pages. Browser-safe and pure: every change answers a new
  * drawing and leaves the old one as it was, so undo is the drawing before.
@@ -22,6 +22,7 @@ import {
   type PictureCrop,
   type QrLayer,
   type ShapeLayer,
+  type TableLayer,
   type TextEffect,
   type TextEffectKind,
   type TextLayer,
@@ -38,6 +39,19 @@ import {
 import { fitWideOf, isBent } from './curve';
 import { designGraphic } from './graphics';
 import { newPictureBox, widthInPlace, type PageSize } from './layout';
+import {
+  TABLE_SIZE_LEAST,
+  TABLE_SIZE_MOST,
+  TABLE_STARTS,
+  tableHeightAfter,
+  tableLook,
+  tableSize,
+  tableSquared,
+  tableStart,
+  type TableAlign,
+  type TableCells,
+  type TableLookKey,
+} from './drawn-tables';
 import { DRAWN_SHAPE_KEYS, drawnShape } from './shapes';
 
 /** The color new words start in, and new shapes when the brand kit has no color. */
@@ -370,6 +384,80 @@ export function newChart(
 }
 
 /**
+ * A new table, in a ready-made look, in the middle of the page: its words a size that reads there, and as tall as
+ * they need. One with many rows starts with smaller words, so it fits the page. Its height here is a guess at how
+ * wide words come out; the editor's own pen says it exactly (`tableHeightAfter`). `brand` says its color is the brand
+ * kit's, and `brandFont` that its font is, so each follows the kit from now on (./brand.ts).
+ */
+export function newTable(
+  page: PageSize,
+  look: TableLookKey,
+  opts: {
+    readonly color: string;
+    readonly font: string;
+    readonly count?: number;
+    readonly brand?: boolean;
+    readonly brandFont?: boolean;
+    /** Its words, when they're known already, and where each column's sit. */
+    readonly cells?: TableCells;
+    readonly aligns?: readonly TableAlign[];
+  },
+): TableLayer {
+  const { key: _key, name: _name, ...how } = tableLook(look);
+  const start = tableStart(how);
+  const cells = opts.cells?.length ? tableSquared(opts.cells) : start.cells;
+  const aligns = opts.cells?.length ? opts.aligns : (opts.aligns ?? start.aligns);
+  const { cols } = tableSize(cells);
+  const short = Math.min(page.width, page.height);
+  const width = Math.max(
+    16,
+    Math.round(page.width * (cols <= 2 ? TABLE_STARTS.narrow : TABLE_STARTS.wide)),
+  );
+  const made = (size: number): TableLayer => {
+    const table: TableLayer = {
+      id: '',
+      kind: 'table',
+      x: Math.round((page.width - width) / 2),
+      y: 0,
+      rotation: 0,
+      opacity: 1,
+      locked: false,
+      cells,
+      width,
+      height: 1,
+      header: how.header,
+      ...(how.side ? { side: true } : {}),
+      ...(how.stripes ? { stripes: true } : {}),
+      lines: how.lines,
+      color: opts.color,
+      ...(opts.brand ? { colorFrom: 'brand' as const } : {}),
+      ink: DESIGN_INK,
+      font: opts.font,
+      ...(opts.brandFont ? { fontFrom: 'brand' as const } : {}),
+      ...(aligns?.length ? { aligns: aligns.slice(0, cols) } : {}),
+      size: tidy(clamp(size, TABLE_SIZE_LEAST, TABLE_SIZE_MOST)),
+    };
+    return { ...table, height: tableHeightAfter(null, table) };
+  };
+  let table = made(Math.round(short * TABLE_STARTS.size));
+  const most = page.height * TABLE_STARTS.tall;
+  if (table.height > most) table = made(Math.floor((table.size * most) / table.height));
+  const height = Math.min(table.height, Math.max(1, Math.floor(page.height)));
+  return {
+    ...table,
+    id: newLayerId(),
+    height,
+    y: tidy(
+      clamp(
+        (page.height - height) / 2 + stagger(page, opts.count ?? 0) / 2,
+        0,
+        Math.max(0, page.height - height),
+      ),
+    ),
+  };
+}
+
+/**
  * A chart made another kind, as a change to it, with its names and numbers carried over as far as the new kind holds
  * them (`chartDataFor`). Its colors, font and what shows stay. A kind of much the same shape keeps its box; a chart
  * made a long, low bar (or a bar made a ring) takes the new kind's own shape, as wide as it was and no taller than
@@ -529,16 +617,21 @@ export function copiesOfLayers(layers: readonly DesignLayer[], page: PageSize): 
 export const MIN_TEXT_WIDTH = 20;
 export const MIN_SIDE = 4;
 
+/** The smallest and the biggest words are drawn, in the page's units (the drawing's own limits). */
+const MIN_WORDS_SIZE = 4;
+const MAX_WORDS_SIZE = 2000;
+
 /**
  * Whether a thing's width and height stay in step as it's resized. A picture, an icon and a QR code always do
- * (a picture changes shape by cropping); a shape, a graphic, a chart and a picture in a frame do once they're told to
- * (`lockRatio`: a frame is any shape it's made, and shows as much of its picture as fits); words and a line never.
+ * (a picture changes shape by cropping); a shape, a graphic, a chart, a table and a picture in a frame do once they're
+ * told to (`lockRatio`: a frame is any shape it's made, and shows as much of its picture as fits; a table then grows
+ * and shrinks words and all); words and a line never.
  */
 export const keepsShape = (l: DesignLayer): boolean =>
   (l.kind === 'image' && (!l.inFrame || !!l.lockRatio)) ||
   l.kind === 'icon' ||
   l.kind === 'qr' ||
-  ((l.kind === 'graphic' || l.kind === 'chart') && !!l.lockRatio) ||
+  ((l.kind === 'graphic' || l.kind === 'chart' || l.kind === 'table') && !!l.lockRatio) ||
   (l.kind === 'shape' && l.shape !== 'line' && !!l.lockRatio);
 
 /**
@@ -559,7 +652,14 @@ export function sizedTo(
     const shape = l.width / l.height;
     const width = ask.width ?? (ask.height === undefined ? undefined : ask.height * shape);
     if (width === undefined) return {};
-    return { width: side(width, 1), height: side(width / shape, 1) };
+    return {
+      width: side(width, 1),
+      height: side(width / shape, 1),
+      // A table that keeps its shape is made bigger or smaller words and all.
+      ...(l.kind === 'table'
+        ? { size: tidy(clamp((l.size * width) / l.width, MIN_WORDS_SIZE, MAX_WORDS_SIZE)) }
+        : {}),
+    };
   }
   return {
     ...(ask.width === undefined ? {} : { width: side(ask.width, 1) }),
@@ -567,9 +667,6 @@ export function sizedTo(
   };
 }
 
-/** The smallest and the biggest words are drawn, in the page's units (the drawing's own limits). */
-const MIN_WORDS_SIZE = 4;
-const MAX_WORDS_SIZE = 2000;
 const MAX_SIDE = 20_000;
 
 /**
@@ -590,6 +687,10 @@ export function scaleLimits(layers: readonly DesignLayer[]): { least: number; mo
     } else {
       least = Math.max(least, 1 / l.width, 1 / l.height);
       most = Math.min(most, MAX_SIDE / l.width, MAX_SIDE / l.height);
+      if (l.kind === 'table') {
+        least = Math.max(least, MIN_WORDS_SIZE / l.size);
+        most = Math.min(most, MAX_WORDS_SIZE / l.size);
+      }
     }
   }
   return { least: Math.min(least, 1), most: Math.max(most, 1) };
@@ -609,7 +710,13 @@ export function scaledAbout(
   const at = { x: tidy(about.x + (l.x - about.x) * by), y: tidy(about.y + (l.y - about.y) * by) };
   if (l.kind === 'text') return { ...at, width: tidy(l.width * by), size: tidy(l.size * by) };
   if (l.kind === 'shape' && l.shape === 'line') return { ...at, width: tidy(l.width * by) };
-  return { ...at, width: tidy(l.width * by), height: tidy(l.height * by) };
+  return {
+    ...at,
+    width: tidy(l.width * by),
+    height: tidy(l.height * by),
+    // A table's words grow with it, so its lines stay as they are too.
+    ...(l.kind === 'table' ? { size: tidy(l.size * by) } : {}),
+  };
 }
 
 /** How far a thing really goes when it's dragged, nudged or lined up: nowhere the way it's held (`lockX`, `lockY`). */

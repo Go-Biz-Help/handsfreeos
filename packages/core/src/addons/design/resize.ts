@@ -99,6 +99,16 @@ function resizedLayer(l: DesignLayer, from: PageSize, to: PageSize): DesignLayer
     return { ...l, x, y, width: side(l.width), size: tidy(within(l.size * s, 4, 2000)) };
   if (l.kind === 'icon' || l.kind === 'qr' || l.kind === 'graphic' || l.kind === 'chart')
     return { ...l, x, y, width: side(l.width), height: side(l.height) };
+  // A table's words grow and shrink with it, like a box of words'.
+  if (l.kind === 'table')
+    return {
+      ...l,
+      x,
+      y,
+      width: side(l.width),
+      height: side(l.height),
+      size: tidy(within(l.size * s, 4, 2000)),
+    };
 
   const round = { radius: tidy(Math.max(0, l.radius * s)) };
   const line =

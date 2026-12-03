@@ -6,7 +6,7 @@
  * can be changed about it. Several things can be picked at once (Shift and a click, a box dragged round them, or
  * Ctrl+A): they move, copy and go together, and Group keeps them that way. A right-click opens a menu for what's
  * picked (./page-menu.tsx). A font being looked at in the font list (./font-pick.tsx) is drawn on the page without
- * being kept.
+ * being kept. Words are typed on the page: over a box of words, and in a table's cell, where Tab goes on to the next.
  *
  * The drawing lives here, as plain data: every change makes a new one and remembers the last, which is undo. The
  * page (./stage.ts) draws whatever it's handed and says what the person did to it. Saving is on its own: a little
@@ -28,6 +28,22 @@ import {
 } from '@hfos/core/addons/design/brand';
 import type { ChartKind } from '@hfos/core/addons/design/charts';
 import {
+  TABLE_CELL_MOST,
+  TABLE_ROWS_MOST,
+  tableAlign,
+  tableBold,
+  tableCellBox,
+  tableFromText,
+  tableHeightAfter,
+  tableInk,
+  tableNext,
+  tablePasted,
+  tableSize,
+  tableWithCell,
+  tableWithRow,
+  type TableLookKey,
+} from '@hfos/core/addons/design/drawn-tables';
+import {
   chartWeights,
   DESIGN_LIMITS,
   fontsIn,
@@ -41,6 +57,7 @@ import {
   type DesignPicture,
   type ImageLayer,
   type PictureCrop,
+  type TableLayer,
   type TextLayer,
 } from '@hfos/core/addons/design/doc';
 import {
@@ -68,6 +85,7 @@ import { withPagesSized, withSizesSaid } from '@hfos/core/addons/design/resize';
 import {
   pageSizeOf,
   pageSizeOn,
+  shownLength,
   sizeOnPage,
   sizesOf,
   sizeWords,
@@ -91,6 +109,7 @@ import {
   newPage,
   newQr,
   newShape,
+  newTable,
   newText,
   onePage,
   pageAt,
@@ -153,6 +172,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useWorkspaceShell } from '@/components/shell/workspace-shell';
 import { ApiError, apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 import { designHref, templatesHref } from '../bits';
@@ -170,7 +190,8 @@ import { PropsPanel, type BlockOf, type PropsActions } from './props';
 import { Rail, type RailActions, type RailKey } from './rail';
 import { ResizeDialog } from './resize-dialog';
 import { srcOf } from './src';
-import { DesignStage, drawFile } from './stage';
+import { DesignStage, drawFile, measureIn, tableLaid } from './stage';
+import { useShownUnit } from './units';
 import { VersionsDialog } from './versions-dialog';
 
 const W = DESIGN_WORDS.editor;
@@ -230,6 +251,35 @@ function history(s: History, a: Step): History {
     key: a.key ?? null,
     at: a.at,
   };
+}
+
+/**
+ * A drawing after a change, with every table the change touched as tall as its words need now (core's
+ * `tableHeightAfter`): rows grow as words are typed into them and shrink as they go, and a table dragged shorter
+ * than its words stops at them. Measured in each table's own font, as the page draws it. Part of the same change,
+ * so Undo takes both back together.
+ */
+function withTablesTall(was: DesignDoc, now: DesignDoc): DesignDoc {
+  if (now === was) return now;
+  let any = false;
+  const pages = now.pages.map((p) => {
+    const before = was.pages.find((b) => b.id === p.id);
+    if (before?.layers === p.layers) return p;
+    let touched = false;
+    const layers = p.layers.map((l) => {
+      if (l.kind !== 'table') return l;
+      const old = before?.layers.find((b) => b.id === l.id);
+      if (old === l) return l;
+      const height = tableHeightAfter(old?.kind === 'table' ? old : null, l, measureIn(l.font));
+      if (height === l.height) return l;
+      touched = true;
+      return { ...l, height };
+    });
+    if (!touched) return p;
+    any = true;
+    return { ...p, layers };
+  });
+  return any ? { ...now, pages } : now;
 }
 
 type SaveState = 'saved' | 'unsaved' | 'saving' | 'failed' | 'conflict';
@@ -320,6 +370,9 @@ export default function DesignEditor({
   );
   const page = useMemo(() => pageSizeOf(size), [size]);
   const unit = size.unit;
+  // The measure sizes are read and typed in: the page's own, unless the person picked the other (Show sizes in).
+  const { userId } = useWorkspaceShell();
+  const [shownUnit, showIn] = useShownUnit(userId, workspaceId, unit);
   /** The sizes this design's pages are, each once. */
   const sizes = useMemo(() => sizesOf(doc.pages, opened), [doc.pages, opened]);
   const [pickedIds, setPickedIds] = useState<readonly string[]>(NONE);
@@ -371,9 +424,11 @@ export default function DesignEditor({
 
   const change = useCallback(
     (fn: (doc: DesignDoc) => DesignDoc, key?: string) =>
-      step({ type: 'change', fn, key, at: Date.now() }),
+      step({ type: 'change', fn: (d) => withTablesTall(d, fn(d)), key, at: Date.now() }),
     [],
   );
+  /** The cell of a table being typed in, on the page itself. */
+  const [cell, setCell] = useState<{ id: string; row: number; col: number } | null>(null);
 
   // ---------------------------------------------------------------- the page
 
@@ -390,6 +445,11 @@ export default function DesignEditor({
     cropPicture: (id: string) => {
       setPickedIds([id]);
       setCroppingId(id);
+    },
+    editCell: (id: string, row: number, col: number) => {
+      setEditingId(null);
+      setPickedIds([id]);
+      setCell({ id, row, col });
     },
     // The frame alone, even one of a grid, and the pictures to choose from: the one clicked goes in it.
     fillFrame: (id: string) => {
@@ -428,6 +488,7 @@ export default function DesignEditor({
         editWords: (id) => says.current.editWords(id),
         cropPicture: (id) => says.current.cropPicture(id),
         fillFrame: (id) => says.current.fillFrame(id),
+        editCell: (id, row, col) => says.current.editCell(id, row, col),
         guides: (g) => says.current.guides(g),
         zoomed: (z, f) => says.current.zoomed(z, f),
         placed: () => says.current.placed(),
@@ -444,9 +505,13 @@ export default function DesignEditor({
     };
     // A page of another size is another sheet of paper: laid out afresh, and fitted to the screen.
   }, [page, unit]);
+  // The size said beside a thing as it's resized is in the measure the panel's boxes are in.
+  useEffect(() => {
+    stage.current?.showIn(shownUnit);
+  }, [shownUnit, page, unit]);
 
-  // A font being tried from the font list: the picked words (or the picked chart's) are drawn in it, and the drawing
-  // isn't touched, so there's nothing to save or undo until one is clicked.
+  // A font being tried from the font list: the picked words (or the picked chart's or table's) are drawn in it, and
+  // the drawing isn't touched, so there's nothing to save or undo until one is clicked.
   const [fontTry, setFontTry] = useState<{ id: string; font: string } | null>(null);
   const drawn = useMemo(() => {
     // Only while those words are still the one thing picked: picking something else ends the try.
@@ -458,7 +523,7 @@ export default function DesignEditor({
           ? l
           : l.kind === 'text'
             ? { ...l, font: fontTry.font, weight: nearestWeight(fontTry.font, l.weight) }
-            : l.kind === 'chart'
+            : l.kind === 'chart' || l.kind === 'table'
               ? { ...l, font: fontTry.font }
               : l,
       ),
@@ -467,7 +532,7 @@ export default function DesignEditor({
   useEffect(() => {
     if (!fontTry) return;
     const l = drawn.layers.find((x) => x.id === fontTry.id);
-    if (l?.kind !== 'text' && l?.kind !== 'chart') return;
+    if (l?.kind !== 'text' && l?.kind !== 'chart' && l?.kind !== 'table') return;
     let on = true;
     void fontsReady(
       l.kind === 'text'
@@ -479,9 +544,26 @@ export default function DesignEditor({
     };
   }, [drawn, fontTry]);
 
+  // The table being typed in, and the cell: only while that table is still the one thing picked and still has it.
+  const typingTable =
+    drawn.layers.find(
+      (l): l is TableLayer => l.kind === 'table' && l.id === cell?.id && l.id === pickedId,
+    ) ?? null;
+  const inCell =
+    cell &&
+    typingTable &&
+    !typingTable.locked &&
+    cell.row < typingTable.cells.length &&
+    cell.col < (typingTable.cells[0]?.length ?? 0)
+      ? cell
+      : null;
   useEffect(() => {
-    stage.current?.render(drawn, pickedIds, editingId);
-  }, [drawn, pickedIds, editingId]);
+    if (cell && !inCell) setCell(null);
+  }, [cell, inCell]);
+
+  useEffect(() => {
+    stage.current?.render(drawn, pickedIds, editingId, inCell);
+  }, [drawn, pickedIds, editingId, inCell]);
 
   // The box several picked things fill together, as the page has just drawn them: where the panel reads their
   // size and place from. Words are only as tall as the page made them, so it's asked once they're drawn.
@@ -774,6 +856,18 @@ export default function DesignEditor({
         }),
       );
     },
+    addTable: (look: TableLookKey) => {
+      const color = brandColorOf(kit);
+      add(
+        newTable(page, look, {
+          color,
+          font: brandFontOf(kit),
+          count,
+          brand: followsBrandColor(color, kit),
+          brandFont: !!kit.font,
+        }),
+      );
+    },
     addQr: (link: string) => add(newQr(page, link, count)),
     useKitColor: (color: string) => {
       if (!picked || picked.kind === 'image') return;
@@ -786,13 +880,13 @@ export default function DesignEditor({
       change((d) => withLayerChanged(d, picked.id, patchWithMarks(patch, kit)));
     },
     useBrandFont: (role: BrandFontRole = 'brand') => {
-      if (picked?.kind !== 'text' && picked?.kind !== 'chart') return;
+      if (picked?.kind !== 'text' && picked?.kind !== 'chart' && picked?.kind !== 'table') return;
       const font = brandFontFor(role, kit);
       // Said outright which of the kit's fonts it follows: the two are the same font while the kit has no heading font.
       const fontFrom = (role === 'heading' ? kit.headingFont || kit.font : kit.font)
         ? role
         : undefined;
-      // A chart's names and numbers are in its font's own regular and bold: it has no weight to keep.
+      // A chart's and a table's words are in their font's own regular and bold: they've no weight to keep.
       const patch =
         picked.kind === 'text'
           ? { font, weight: nearestWeight(font, picked.weight), fontFrom }
@@ -1043,7 +1137,7 @@ export default function DesignEditor({
     },
     tryFont: (font) =>
       setFontTry(
-        font && (picked?.kind === 'text' || picked?.kind === 'chart')
+        font && (picked?.kind === 'text' || picked?.kind === 'chart' || picked?.kind === 'table')
           ? { id: picked.id, font }
           : null,
       ),
@@ -1055,6 +1149,7 @@ export default function DesignEditor({
     ungroup: ungroupPicked,
     canGroup: canGroup(doc, liveIds),
     canUngroup: canUngroup(doc, liveIds),
+    showIn,
     crop: () => pickedId && setCroppingId(pickedId),
     showAll: () => pickedId && cropTo(pickedId, null),
     choosePicture: () => setPanel('pictures'),
@@ -1172,12 +1267,19 @@ export default function DesignEditor({
       // A locked thing stays as it is: the keys act on the rest.
       const free = now.filter((l) => !l.locked);
       if (!free.length) return;
-      // Enter types over the words that are picked: from the page itself, never from a button it would press.
-      if (e.key === 'Enter' && !mod && now.length === 1 && now[0]!.kind === 'text') {
+      // Enter types over the words that are picked, or in a picked table's first cell: from the page itself, never
+      // from a button it would press.
+      if (
+        e.key === 'Enter' &&
+        !mod &&
+        now.length === 1 &&
+        (now[0]!.kind === 'text' || now[0]!.kind === 'table')
+      ) {
         const on = e.target as Node | null;
         if (on === document.body || (on && holder.current?.contains(on))) {
           e.preventDefault();
-          setEditingId(now[0]!.id);
+          if (now[0]!.kind === 'table') setCell({ id: now[0]!.id, row: 0, col: 0 });
+          else setEditingId(now[0]!.id);
         }
         return;
       }
@@ -1303,6 +1405,65 @@ export default function DesignEditor({
           color: editing.color,
         }
       : undefined;
+
+  // ---------------------------------------------------------------- typing in a table's cell
+
+  const cellBox = useRef<HTMLTextAreaElement>(null);
+  const cellWords = inCell && typingTable ? typingTable.cells[inCell.row]![inCell.col]! : '';
+  useEffect(() => {
+    const el = cellBox.current;
+    if (!inCell || !el) return;
+    el.focus({ preventScroll: true });
+    el.select();
+    // Only as a cell starts being typed in: not again with every letter.
+  }, [inCell?.id, inCell?.row, inCell?.col]);
+  useEffect(() => {
+    const el = cellBox.current;
+    if (!el || !inCell) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [cellWords, inCell, zoom, typingTable]);
+  /** Typing in the cell is over: the page gets the keys back, with the table still picked. */
+  const doneCell = useCallback(() => {
+    setCell(null);
+    holder.current?.focus({ preventScroll: true });
+  }, []);
+  const setCells = useCallback(
+    (id: string, next: (table: TableLayer) => readonly (readonly string[])[], key?: string) =>
+      change((d) => {
+        const l = thingIn(d, id);
+        return l?.kind === 'table' ? withLayerChanged(d, id, { cells: next(l) }) : d;
+      }, key),
+    [change],
+  );
+  // Where the cell is on screen, worked out from the table as it is now, so the box to type in is never a letter
+  // behind: its columns move as its words are typed.
+  const cellLaid =
+    inCell && typingTable ? tableLaid(typingTable, typingTable.width, typingTable.height) : null;
+  const cellAt = inCell ? stage.current?.screenOf(inCell.id) : null;
+  const cellStyle = (() => {
+    if (!inCell || !typingTable || !cellLaid || !cellAt) return null;
+    const box = tableCellBox(cellLaid, inCell.row, inCell.col);
+    const turn = (typingTable.rotation * Math.PI) / 180;
+    const bold = tableBold(typingTable, inCell.row, inCell.col);
+    const frame: CSSProperties = {
+      left: cellAt.left + (box.x * Math.cos(turn) - box.y * Math.sin(turn)) * cellAt.zoom,
+      top: cellAt.top + (box.x * Math.sin(turn) + box.y * Math.cos(turn)) * cellAt.zoom,
+      width: box.width * cellAt.zoom,
+      height: box.height * cellAt.zoom,
+      transform: `rotate(${typingTable.rotation}deg)`,
+    };
+    const words: CSSProperties = {
+      fontFamily: `"${typingTable.font}", sans-serif`,
+      fontSize: cellLaid.size * cellAt.zoom,
+      fontWeight: chartWeights(typingTable.font)[bold ? 1 : 0],
+      lineHeight: cellLaid.line / cellLaid.size,
+      textAlign: tableAlign(typingTable, inCell.col),
+      color: tableInk(typingTable, inCell.row),
+      paddingInline: cellLaid.pad * cellAt.zoom,
+    };
+    return { frame, words };
+  })();
 
   // ---------------------------------------------------------------- the name, and leaving
 
@@ -1697,6 +1858,7 @@ export default function DesignEditor({
           canGraphics={design.graphics === true}
           canFrames={design.frames === true}
           canCharts={design.charts === true}
+          canTables={design.tables === true}
           intoFrame={frameToFill(pickedAll) !== null}
           kit={kit}
           layers={first.layers}
@@ -1742,6 +1904,64 @@ export default function DesignEditor({
                 data-testid="design-typing"
               />
             ) : null}
+            {inCell && typingTable && cellStyle ? (
+              <div
+                className="absolute flex origin-top-left items-center outline outline-[1.5px] outline-accent"
+                style={cellStyle.frame}
+              >
+                <textarea
+                  ref={cellBox}
+                  value={cellWords}
+                  aria-label={W.panel.tableCell(inCell.row + 1, inCell.col + 1)}
+                  spellCheck
+                  rows={1}
+                  maxLength={TABLE_CELL_MOST}
+                  onChange={(e) => {
+                    const words = e.target.value.replace(/\s*\n\s*/g, ' ');
+                    const { id, row, col } = inCell;
+                    setCells(
+                      id,
+                      (t) => tableWithCell(t.cells, row, col, words),
+                      `${id}:cell:${row}:${col}`,
+                    );
+                  }}
+                  onPaste={(e) => {
+                    // Rows copied from a spreadsheet fill the cells from this one on, and the table grows to hold them.
+                    const block = tableFromText(e.clipboardData.getData('text'));
+                    if (!block) return;
+                    e.preventDefault();
+                    const { id, row, col } = inCell;
+                    setCells(id, (t) => tablePasted(t.cells, row, col, block));
+                  }}
+                  onBlur={() => setCell((now) => (now === inCell ? null : now))}
+                  onKeyDown={(e) => {
+                    const { id, row, col } = inCell;
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      doneCell();
+                    } else if (e.key === 'Tab') {
+                      // On to the next cell, or back to the one before. Past the last cell, a new row to type in.
+                      e.preventDefault();
+                      const next = tableNext(typingTable.cells, row, col, e.shiftKey);
+                      const { rows } = tableSize(typingTable.cells);
+                      if (next) setCell({ id, row: next[0], col: next[1] });
+                      else if (!e.shiftKey && rows < TABLE_ROWS_MOST) {
+                        setCells(id, (t) => tableWithRow(t.cells, t.cells.length));
+                        setCell({ id, row: rows, col: 0 });
+                      }
+                    } else if (e.key === 'Enter') {
+                      // Down a row, as in a spreadsheet; done after the last.
+                      e.preventDefault();
+                      if (row + 1 < typingTable.cells.length) setCell({ id, row: row + 1, col });
+                      else doneCell();
+                    }
+                  }}
+                  className="m-0 w-full resize-none overflow-hidden whitespace-pre-wrap break-words border-0 bg-transparent py-0 outline-none"
+                  style={cellStyle.words}
+                  data-testid="design-table-typing"
+                />
+              </div>
+            ) : null}
             {lined ? (
               <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-toast-bg px-3 py-1 text-[12.5px] text-toast-text shadow-2">
                 {lined}
@@ -1766,8 +1986,18 @@ export default function DesignEditor({
           moreColors={kit.moreColors}
           brandFont={brandFont}
           headingFont={headingFont}
-          unit={unit}
+          unit={shownUnit}
+          ownUnit={unit}
           size={sizeWords(size)}
+          sizeIn={
+            shownUnit === unit
+              ? null
+              : W.panel.pageIn(
+                  shownLength(page.width, shownUnit),
+                  shownLength(page.height, shownUnit),
+                  shownUnit,
+                )
+          }
           sizes={sizes.length}
           ai={ai}
           cutOut={
@@ -1777,6 +2007,7 @@ export default function DesignEditor({
           }
           canCurve={design.curvedWords === true}
           canFrames={design.frames === true}
+          cell={inCell && picked?.id === inCell.id ? inCell : null}
           actions={props}
         />
       </div>

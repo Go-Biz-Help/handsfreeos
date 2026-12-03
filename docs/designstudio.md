@@ -2,7 +2,7 @@
 
 An add-on (`design`) where a business makes its own flyers, social posts, newsletters, business cards, postcards,
 posters and signs, in its own brand. A person picks a size, puts words, pictures, shapes, icons, graphics, frames,
-photo grids, charts, QR codes and free photos on the page, and downloads a picture or a PDF to post or print. Or they start from a ready-made template that already wears their logo, color,
+photo grids, charts, tables, QR codes and free photos on the page, and downloads a picture or a PDF to post or print. Or they start from a ready-made template that already wears their logo, color,
 font and details. A design holds up to 12 pages, keeps its earlier versions, and goes on a customer's page as a
 file. Any design can be saved as a template of their own, and the next one started from it. One design can be made
 for each of many customers, with their own name and address in its blanks.
@@ -22,7 +22,8 @@ only one, so one design holds pages of different sizes; part 13, more for words:
 each on a tile that shows it, and twelve ready-made looks; part 13b, curved and wavy words; part 14, graphics:
 59 small drawings of our own (seals, ribbons, lines, backdrops, doodles and borders) in up to three colors;
 part 14b, frames and photo grids: a shape that waits for a picture and cuts it to itself, and 14 layouts of them;
-and part 15, charts: ten kinds, drawn from the names and numbers a person types or pastes in.
+part 15, charts: ten kinds, drawn from the names and numbers a person types or pastes in; and part 15b, tables:
+rows and columns of words typed on the page, in ten ready-made looks.
 The add-on is in
 `development`, offered to nobody; staff give it to a business from Admin → Businesses. It is free, and nothing adds it for a
 business.
@@ -44,6 +45,7 @@ business.
 | The graphics: every one's drawing, colors, and finding one      | `graphics.ts` (pure; drawn by its own sums, nothing brought in)                      |
 | Frames and photo grids: filling, emptying, and what one shows   | `frames.ts` (pure)                                                                   |
 | The charts: laying one out, its colors, and numbers typed in    | `charts.ts` (pure; drawn by its own sums, nothing brought in)                        |
+| The tables a page draws: cells, laying one out, and its looks   | `drawn-tables.ts` (pure; not `tables.ts`, which is the add-on's database tables)     |
 | The icons, and finding one by a word                            | `icons.ts` (pure; written by `scripts/design-icons.mjs`, never by hand)              |
 | Free photos: the library's addresses, credits and search shapes | `photos.ts` (pure)                                                                   |
 | A design as a PDF, with a print shop's edges                    | `pdf.ts` (pure; whoever makes the file hands the writer in)                          |
@@ -51,6 +53,7 @@ business.
 | The bigger brand kit itself: more colors, heading font, logos   | core's `look/look.ts`, `commands/look.ts`; Settings: `look/brand-kit.tsx`            |
 | The ready-made templates, and their words by line of work       | `starters/` (pure; read only by the server)                                          |
 | The pages' words, and every refusal's                           | `words.ts`                                                                           |
+| Show sizes in: the person's pick of inches or pixels            | the web's `editor/units.ts` (kept in the browser, `lib/device-store.ts`)             |
 | The pages' names in the side menu                               | `pages.ts`                                                                           |
 | Shapes and limits of what's sent                                | `schemas.ts`                                                                         |
 | Starting, renaming, saving, copying, templates, removing        | `ops/commands.ts`                                                                    |
@@ -395,7 +398,8 @@ owner's notes of 2 Dec 2026.
 At the top of the right-hand panel when one thing is picked: its width, height, X, Y and angle, to read and to
 type. Part 10, from the owner's notes of 2 Dec 2026.
 
-- **Pixels on a design to post, inches on one to print.** The drawing keeps its own units either way, 96 to an
+- **Pixels on a design to post, inches on one to print,** until the person picks the other (see "Inches or
+  pixels"). The drawing keeps its own units either way, 96 to an
   inch; `shownLength` and `lengthTyped` (`sizes.ts`) turn them into what's shown and back. X and Y are how far the
   thing's top left corner is from the page's, before it's turned.
 - **The page says the size while a thing is resized, and the angle while it's turned,** in a small dark label
@@ -451,6 +455,30 @@ themselves.
 - **Lock is at the panel's foot,** as it is for one thing. See "Locked things" for a group locked whole.
 - **The Assistant** does the same with the steps it has: it reads every thing's place, size and holds
   (`design_get_design`) and sets them thing by thing in one `change`. It has no step for a group as one.
+
+## Inches or pixels
+
+**Show sizes in** is a switch at the foot of Size and place, for one thing and for several, and under the
+page's size with nothing picked: Pixels or Inches. From the owner's note of 2 Dec 2026 ("need a setting to choose
+between inches or pixels for the sizes of things").
+
+- **It starts as the page's own measure:** pixels on a design to post, inches on one to print.
+- **It changes what's read and typed, and nothing in the design.** Width, height, X and Y in the panel, and the
+  size the page says beside a thing as it's resized (`showIn` on the stage). The drawing's units, the design's
+  size, a download and a print shop's file are as they were.
+- **An inch is 96 pixels, both ways** (`UNITS_PER_INCH`). A post 1080 wide reads 11.25 inches; a flyer 8.5
+  inches wide reads 816 pixels. While sizes show in the measure the page isn't its own, a line under the switch
+  says so, and with nothing picked the page's size is said both ways ("That’s 816 × 1056 pixels.").
+- **Inches to two decimals, pixels whole,** as before. A number typed is turned back into the page's units
+  (`lengthTyped`).
+- **A word's size, a line's thickness and rounded corners stay in the page's units.** They read like a
+  document's point sizes on every design, and always have.
+- **The pick is the person's own, kept in their browser** (`useShownUnit` in `editor/units.ts`, in the device
+  store, per person and per business). There are two: one for pages measured in pixels and one for pages
+  measured in inches. So reading a flyer in pixels leaves posts as they were, and a design with pages of both
+  kinds keeps each page's. Where nothing can be kept (a private window), the pick lasts while the editor is open.
+- **Not a setting of the design, and not one the Assistant sets.** It's how one person reads the page. The
+  Assistant works in the page's own units, as it always has.
 
 ## Icons
 
@@ -610,6 +638,78 @@ Three are for one number: a bar, a ring and a row of dots that are part full ("7
 - **The Assistant adds one by a step** (`add_chart`) and changes its numbers, kind, colors and what shows with
   `change`. It must be given the numbers: it never puts a chart down with numbers of its own. See "The
   Assistant changes a design".
+
+## Tables
+
+A table is rows and columns of words: a price list, opening hours, what's in each package. **Tables** in the
+rail lists ten ready-made ones, each tile a small picture of the table it starts as: a colored heading (plain,
+striped or boxed), simple lines, striped, boxed cells, in a box, no lines, names down the side, and a heading
+with names down the side.
+
+- **A table layer (`kind: 'table'`) holds its words and how it looks.** `cells` is its rows, top to bottom,
+  each a list of its cells, left to right: up to 20 rows of 8 (`TABLE_ROWS_MOST`, `TABLE_COLS_MOST`), 200
+  letters to a cell. Every row has as many cells as the first. Nothing that's worked out is kept: not a
+  column's width, a row's height or where a word wraps.
+- **Its looks are four settings, and a ready-made table is a choice of them** (`TABLE_LOOKS`): how the first
+  row stands out (`header`: like the rest, in bold, or on a band of the table's color), the first column in
+  bold (`side`), every other row tinted (`stripes`), and its lines (`lines`: none, between rows, round every
+  cell, or between rows with a frame round it). Each is changed alone in the panel afterwards.
+- **It's laid out by `tableLayout` and nowhere else.** Every column gets the room its widest words need, and a
+  column of prices is never squeezed for a long description beside it: one column takes at most 62% of the
+  table. When they all fit, what's left over is shared evenly. When they don't, words go onto more lines, at
+  spaces; a word too long for a line of its own is cut with "…".
+- **Its words have a size of their own** (`size`, in the page's units, like a box of words'). They don't shrink
+  to fit a box.
+- **A table is never shorter than its words.** `height` is the least it's tall. A row is as tall as its
+  tallest cell, and when the table is taller than its rows need, they share the room evenly. Nothing is ever
+  cut off at the bottom: whoever draws it draws every row (`tableLayout`'s `needs`).
+- **`tableHeightAfter` says how tall it is after a change,** for the editor and the Assistant both. A height
+  said (a handle dragged, a number typed) is taken, or what its words need when that's more. Anything else
+  (words typed, a row added, a size or a font picked, made narrower) keeps it as airy as it was: a snug table
+  stays snug, and one whose rows were given more room keeps that share. The editor measures in the table's own
+  font (`measureIn` in `stage.ts`); the server guesses (`roughMeasure`), and the editor puts it right the next
+  time the table is changed there.
+- **Dragged by a corner, it grows words and all; by a side, it only stretches.** A side handle makes it wider
+  or narrower and the words wrap again; the bottom makes its rows airier, and stops at its words. **Keep
+  shape** leaves it its corners only, and then a typed width changes its words' size too.
+- **Typed into on the page.** Double-click a cell, or press Enter with the table picked for its first cell. A
+  box sits over the cell, in its font and size, turned as the table is, with the cell's words selected to type
+  over. Every letter is in the drawing at once, so the row grows as the words wrap, and Undo takes a cell's
+  typing back in one step. While typing, a click on another cell moves there, and the table can't be dragged.
+- **Tab goes to the next cell and Shift+Tab back** (`tableNext`). Tab past the last cell adds a row. Enter goes
+  down a row, as in a spreadsheet, and is done after the last. Esc is done. A new line in a cell isn't typed;
+  words wrap by themselves.
+- **Rows pasted from a spreadsheet fill the cells** from the one they're pasted in (`tableFromText`,
+  `tablePasted`): tabs between cells, a line to a row. The table grows to hold them, up to its most rows and
+  columns, and Undo takes them back in one step. One cell's worth of words pastes as words.
+- **The panel counts its rows and columns,** with a button to add one at the end or take the last out. While a
+  cell is typed in, four more: a row under this one, a column after this one, and this row or this column
+  taken out. They don't take the cursor out of the cell.
+- **Each column's words sit left, in the middle or right** (`aligns`; left unless it says). A new price list
+  starts with its last column on the right. The panel has a button for each column that goes round the three.
+- **One color, and a color for its words** (`color`, `ink`). The color is the heading's band and the stripes'
+  tint. On the band, words are white or the table's ink, whichever reads better there (`tableReadsOn`). Lines
+  are the ink, fainter.
+- **One font,** regular and bold (`chartWeights`): the heading and the names down the side are what's bold.
+- **A new table has plain words to type over** (`tableStart`): a price list of four rows of three, or opening
+  hours for a table with no heading. It's 76% of the page wide (60% with two columns), its words 3% of the
+  page's shorter side, and one with many rows starts smaller so it fits (`newTable`).
+- **A new table comes in the brand color and the brand font,** and follows the brand kit as a chart does
+  (`colorFrom`, `fontFrom`). Its ink follows nothing.
+- **Drawn by the page's one drawing code.** `tableMarks` lays it out as the same plain marks a chart is made
+  of, and `drawTable` in `nodes.ts` puts them on (`drawMarks`, which a chart shares). The editor, a download, a
+  PDF and the worker's files all come from the one list. The cell being typed in is left out of the picture
+  while the box is over it (`typing`).
+- **It's picked anywhere in its box,** and see-through it fades as one thing.
+- **The font list tries a font on a table** before it's kept, as for words.
+- **The tiles are small SVGs made from the same marks** (`tableTile`), with a bar for each cell's words.
+- **Its words are found by Search everything** (`wordsIn`).
+- **A table becomes a picture in an email,** as a chart does.
+- **Change size carries it over as a table:** its box and its words' size are scaled for the new page.
+- **An editor newer than its API doesn't offer them.** `design.design.get` says `tables: true` when it knows
+  them, and the rail shows Tables only then.
+- **The Assistant adds one by a step** (`add_table`) and changes its words and its look with `change`. It must
+  be given the words: it never puts a table down with words of its own. See "The Assistant changes a design".
 
 ## QR codes
 
@@ -1056,12 +1156,12 @@ dragging things about the page.
 - **A step does one thing** (`DESIGN_STEP_KINDS`): add words, a shape (a box, a circle, a line or a drawn one by its key: see "Shapes"), a picture from Your pictures, the logo, an
   icon (by what it shows: "phone"), a QR code for a link, a free photo exactly as `design_search_photos`
   answered it, a frame (`add_frame`, in any shape but a line, empty or with a picture said), a photo grid
-  (`add_grid`, by its layout's key, with up to nine pictures said in reading order) or a chart (`add_chart`, by
-  its kind, with its names and numbers); change a thing (its words, font, size, bold, italic, underline, lining up, spacing, color, fill,
+  (`add_grid`, by its layout's key, with up to nine pictures said in reading order), a chart (`add_chart`, by
+  its kind, with its names and numbers) or a table (`add_table`, with its words, in a ready-made look); change a thing (its words, font, size, bold, italic, underline, lining up, spacing, color, fill,
   outline, corners, place, size, turn, how see-through, lock, which ways it's held (left to right, up and down,
   its angle, its shape), what it's in front of, where it lines up on the page; an effect on words; a picture's crop, to a square, tall, wide or story shape around its middle, and its
   cut, a box, an oval or a drawn shape; a frame's picture, put in, swapped or taken out (`takeOut`); a chart's kind, names and numbers, colors and
-  what shows; which icon; a
+  what shows; a table's words, its look, where each column's words sit and their size; which icon; a
   QR code's link); group things or take their group apart; copy or remove a
   thing; add, copy, recolor, move or remove a page. A color or a font said as `brand` follows the brand kit.
 - **Up to 40 steps in one change** (`DESIGN_STEPS_MOST`), done in order, **all or none.** A step that can't be done
@@ -1087,6 +1187,18 @@ dragging things about the page.
   back as they were: `data` is always the whole list.
 - **Only a chart takes a chart's parts.** Names, numbers, Before, After, ink or word size said for anything
   else is refused, saying what the thing is.
+- **A table's words are the person's own.** `add_table` without `cells` is refused, saying to use the person's
+  own prices, hours and dates. `cells` is always the whole table, row by row; a row shorter or longer than the
+  first is refused, saying which row and to use "" for an empty cell.
+- **A table's look is a ready-made one, or its parts** (`table`, by its key; `header`, `side`, `stripes`,
+  `lines`, `aligns`). Said together, the parts win over the look's own. `aligns` names fewer columns than it
+  has, or as many; more is refused.
+- **A table's `size` is its words' size,** and it's made as tall as they need by a guess at how wide words come
+  out (`tableHeightAfter`). A height said shorter than that isn't taken, without a refusal. Bold, italic,
+  underline, spacing or a single lining-up said for a table is refused: its heading and its side are what's
+  bold, and `aligns` lines up its columns.
+- **A table is read as one** (`is: 'table'`): its words, its look, where its columns' words sit, its colors and
+  its words' size. Only a table takes a table's parts; `ink` is a chart's and a table's.
 - **It places by numbers, never by eye.** The Assistant can't see the page. Its descriptions say so, and the
   editor is where a person looks and nudges.
 - **The editor shows it at once.** See "The Assistant beside the editor" under "The editor".
@@ -1470,6 +1582,20 @@ link to Templates opens the web.
   pressing a tile in the editor, who sees them and types over them.
 - **A one-number chart holds exactly one name and number,** and only it has `of`. The drawing's shape, the panel
   and the steps all hold to it (`chartChecked`), so a kind swap goes through `chartDataFor`.
+- **`drawn-tables.ts` is the tables a page draws; `tables.ts` is the add-on's database tables.** Don't mix them
+  up, and don't put one's work in the other.
+- **A table is never shorter than its words, and no word is cut off at the bottom.** `tableLayout` never
+  shrinks a row. Don't make its words fit its box by making them smaller: its size is what the person set.
+- **Every change to a table's words, size, font, heading, side or width goes through `tableHeightAfter`.** The
+  editor does it for every change at once (`withTablesTall` in `editor.tsx`), and the steps for theirs. A new
+  way to change a table goes through one of the two.
+- **A table's look keys, and its `header`, `lines` and `aligns` words, are kept in saved drawings or said to the
+  Assistant.** Never rename, reuse or remove one; a test holds the lists. A new one goes at the end.
+- **The Assistant never makes up a table's words.** `add_table` refuses without `cells`. The words a new table
+  starts with are for a person pressing a tile, who sees them and types over them.
+- **`drawn-tables.ts` never reads `doc.ts`,** as `charts.ts` doesn't.
+- **A chart's marks and a table's are drawn by one loop** (`drawMarks`). A new sort of mark is drawn there and
+  in both tiles' `markSvg`.
 - **A locked thing is picked alone.** Nothing can be done to it with other things, so it never joins them: not by
   Shift and a click, a dragged box, or Ctrl or ⌘ with A. Only its own group brings it along, and leaves it where
   it is.
@@ -1714,9 +1840,42 @@ link to Templates opens the web.
   migration, and no `dataMigrations` step. An API from before part 15 doesn't know the kind, which is why the
   editor asks before offering it.
 
+## Where part 15b differs from the plan
+
+- **Not in the plan.** It's the other half of the plan's line "Charts and tables", from the owner's second
+  batch of notes of 2 Dec 2026.
+- **Typed on the page, not in the panel.** A chart's numbers are typed in rows in the panel. A table's cells
+  are where they show, so that's where they're typed, as a box of words is.
+- **Its words have a size, and the table fits them.** The first build sized the words from the box and cut
+  them with "…" when rows ran out of room. Words went missing as a person typed, so it was turned round before
+  it shipped: a size of their own, a row that grows, and a height that's a least.
+- **Ten looks out of four settings.** No cell's own color, no merged cells, no column widths set by hand. A
+  table here is a price list or opening hours on a flyer; a spreadsheet does the rest.
+- **A new kind of thing in a drawing, `table`.** An older drawing has none, and the drawing's `v` stays 1: no
+  migration, and no `dataMigrations` step. An API from before part 15b doesn't know the kind, which is why the
+  editor asks before offering it.
+- **A number box now says what the thing is when it's left** (`Num` in `props.tsx`). Before, a number typed
+  that wasn't taken as it was stayed in the box. A table is the first thing to turn a typed height down.
+- **Show sizes in came with it** (see "Inches or pixels"): the owner asked for it while tables were being built.
+
 ## Not yet
 
-- Tables. They're part 15b.
+- The Show sizes in pick kept with the person's account, so it follows them to another computer. It's kept in
+  the browser.
+- Millimeters, centimeters and points to show sizes in, and a ruler along the page's edges.
+- A cell with a color, a font or a size of its own, and words in bold or italic inside a cell. A table has one
+  color, one ink, one font and one size.
+- Cells joined across columns or rows, and a column's width or a row's height set by hand. Columns take the
+  room their words need.
+- A row or a column dragged to another place, and a table sorted by a column.
+- A new line typed in a cell. Words wrap by themselves.
+- Sums: a total row that adds up, or a number worked out from others.
+- A picture, an icon or a tick in a cell.
+- A customer's details in a table's cells (One for each customer fills boxes of words).
+- A table filled from the business's own price list, products or hours, or from a spreadsheet's link.
+- A table as a real table in an email. It's a picture there, as a chart is.
+- Tables on the phone's list of things to change. The phone shows them; it changes words.
+- A ready-made template with a table in it, and a design made from words that uses one.
 - A chart drawn from the business's own figures (jobs booked, money in, reviews), from a spreadsheet's link or
   from a file. The numbers are typed or pasted.
 - Two or more sets of numbers on one chart (this year beside last), stacked columns, and a line with a second

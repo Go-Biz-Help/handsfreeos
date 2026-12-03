@@ -24,7 +24,8 @@ import {
   type TextLayer,
 } from './doc';
 import { mixColors } from '../../look/colour';
-import { chartMarks, type ChartMeasure, type ChartSpec } from './charts';
+import { chartMarks, type ChartMark, type ChartMeasure, type ChartSpec } from './charts';
+import { tableMarks, type TableSpec } from './drawn-tables';
 import {
   bendMiddle,
   bendOf,
@@ -244,24 +245,49 @@ function roundBox(pen: Pen, x: number, y: number, width: number, height: number,
 /** The words `base` a chart asks for, as the canvas calls them. */
 const CHART_BASE = { top: 'top', middle: 'middle', bottom: 'bottom' } as const;
 
-/**
- * A chart (./charts.ts): laid out in its box as it's drawn, so its words are measured in the very font they're
- * drawn in, and then each mark is put on with the pen. Nothing of the layout is kept: a chart made wider is laid
- * out again for its new box.
- */
-const drawChart: Draw = (pen, shape) => {
-  const spec = shape.getAttr('spec') as ChartSpec | undefined;
-  if (!spec) return;
-  const family = `"${String(shape.getAttr('font') ?? 'Inter')}", sans-serif`;
-  const [regular, bold] = (shape.getAttr('weights') as readonly number[] | undefined) ?? [400, 700];
-  const fontOf = (size: number, strong: boolean) =>
-    `${strong ? bold : regular} ${Math.max(1, size)}px ${family}`;
-  const measure: ChartMeasure = (text, size, strong) => {
+/** A font at a size, as the canvas reads one: its regular weight, or its bold. */
+function fontAt(
+  font: string,
+  weights: readonly number[],
+): (size: number, strong: boolean) => string {
+  const family = `"${font}", sans-serif`;
+  const [regular, bold] = weights;
+  return (size, strong) => `${strong ? bold : regular} ${Math.max(1, size)}px ${family}`;
+}
+
+/** The font a chart's or a table's words are in at a size. */
+const marksFont = (
+  shape: Pick<DrawnNode, 'getAttr'>,
+): ((size: number, strong: boolean) => string) =>
+  fontAt(
+    String(shape.getAttr('font') ?? 'Inter'),
+    (shape.getAttr('weights') as readonly number[] | undefined) ?? [400, 700],
+  );
+
+/** How wide words come out in a chart's or a table's own font, asked of the pen that draws them. */
+function marksMeasure(
+  pen: Pick<Pen, 'setAttr' | 'measureText'>,
+  shape: Pick<DrawnNode, 'getAttr'>,
+): ChartMeasure {
+  const fontOf = marksFont(shape);
+  return (text, size, strong) => {
     pen.setAttr('font', fontOf(size, strong));
     return pen.measureText(text).width;
   };
+}
+
+/**
+ * The marks a chart or a table is made of (./charts.ts), each put on with the pen. `lay` lays the thing out with
+ * the pen's own measure, so its words are measured in the very font they're drawn in.
+ */
+function drawMarks(
+  pen: Pen,
+  shape: Pick<DrawnNode, 'getAttr'>,
+  lay: (measure: ChartMeasure) => ChartMark[],
+): void {
+  const fontOf = marksFont(shape);
   const shows = pen.globalAlpha ?? 1;
-  for (const m of chartMarks(spec, shape.width(), shape.height(), measure)) {
+  for (const m of lay(marksMeasure(pen, shape))) {
     pen.setAttr('globalAlpha', shows * (m.alpha ?? 1));
     if (m.is === 'box') {
       roundBox(pen, m.x, m.y, m.width, m.height, m.radius);
@@ -312,7 +338,46 @@ const drawChart: Draw = (pen, shape) => {
     }
   }
   pen.setAttr('globalAlpha', shows);
+}
+
+/**
+ * A chart (./charts.ts): laid out in its box as it's drawn, and then each mark is put on with the pen. Nothing of
+ * the layout is kept: a chart made wider is laid out again for its new box.
+ */
+const drawChart: Draw = (pen, shape) => {
+  const spec = shape.getAttr('spec') as ChartSpec | undefined;
+  if (!spec) return;
+  drawMarks(pen, shape, (measure) => chartMarks(spec, shape.width(), shape.height(), measure));
 };
+
+/**
+ * A table (./drawn-tables.ts): laid out in its box as it's drawn, like a chart. `typing` is the cell being typed in,
+ * in the editor: its words are left off, so the ones being typed aren't drawn twice.
+ */
+const drawTable: Draw = (pen, shape) => {
+  const spec = shape.getAttr('spec') as TableSpec | undefined;
+  if (!spec) return;
+  const typing = shape.getAttr('typing') as readonly [number, number] | null | undefined;
+  drawMarks(pen, shape, (measure) =>
+    tableMarks(spec, shape.width(), shape.height(), measure, typing),
+  );
+};
+
+/**
+ * How wide words come out in a font, asked of a plain canvas pen: the same sums a table and a chart are measured by
+ * as they're drawn. The editor lays a table out with it, to find the cell under the pointer, to put a box to type
+ * in over a cell, and to keep the table as tall as its words need (./drawn-tables.ts, `tableHeightAfter`).
+ */
+export function fontMeasure(
+  pen: { font: string; measureText(text: string): { width: number } },
+  font: string,
+): ChartMeasure {
+  const fontOf = fontAt(font, chartWeights(font));
+  return (text, size, strong) => {
+    pen.font = fontOf(size, strong);
+    return pen.measureText(text).width;
+  };
+}
 
 /**
  * A drawn shape: its outline stretched to the box, then filled and outlined like a box. Finished the engine's way,
@@ -1050,7 +1115,11 @@ export const classOf = (l: DesignLayer): NodeClass =>
     ? 'Text'
     : l.kind === 'image'
       ? 'Image'
-      : l.kind === 'icon' || l.kind === 'qr' || l.kind === 'graphic' || l.kind === 'chart'
+      : l.kind === 'icon' ||
+          l.kind === 'qr' ||
+          l.kind === 'graphic' ||
+          l.kind === 'chart' ||
+          l.kind === 'table'
         ? 'Rect'
         : l.shape === 'line'
           ? 'Line'
@@ -1072,6 +1141,7 @@ export function makeNode(kit: NodeKit, l: DesignLayer): DrawnNode {
   if (l.kind === 'graphic')
     return new kit.Rect({ ...base, sceneFunc: drawGraphic, hitFunc: hitBox });
   if (l.kind === 'chart') return new kit.Rect({ ...base, sceneFunc: drawChart, hitFunc: hitBox });
+  if (l.kind === 'table') return new kit.Rect({ ...base, sceneFunc: drawTable, hitFunc: hitBox });
   if (l.forPicture && l.shape !== 'line') return new kit.Rect(base);
   if (l.shape === 'ellipse') return new kit.Ellipse({ ...base, radiusX: 1, radiusY: 1 });
   if (l.shape === 'line') return new kit.Line({ ...base, lineCap: 'round' });
@@ -1192,6 +1262,21 @@ export function dressNode(
       font: l.font,
       weights: chartWeights(l.font),
       // As for a graphic: a see-through chart fades as one thing, its bars never showing through its lines.
+      fill: l.color,
+      stroke: l.color,
+      strokeWidth: HAIR,
+    });
+    return;
+  }
+  if (l.kind === 'table') {
+    node.setAttrs({
+      width: l.width,
+      height: l.height,
+      // The table itself is what's laid out, each time it's drawn.
+      spec: l,
+      font: l.font,
+      weights: chartWeights(l.font),
+      // As for a chart: see-through, it fades as one thing.
       fill: l.color,
       stroke: l.color,
       strokeWidth: HAIR,

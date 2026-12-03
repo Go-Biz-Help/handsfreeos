@@ -100,6 +100,7 @@ export function design(over: Partial<DesignGetOutput> = {}): DesignGetOutput {
     graphics: true,
     frames: true,
     charts: true,
+    tables: true,
   };
 }
 
