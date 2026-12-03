@@ -1112,7 +1112,7 @@
   "apps/web/src/components/admin/accept-support-invite.tsx": "715e026544a0",
   "apps/web/src/components/admin/addon-gifts-block.tsx": "87f16c314b98",
   "apps/web/src/components/admin/addon-picks-admin.tsx": "19134736fa09",
-  "apps/web/src/components/admin/admin-shell.tsx": "6d937011c4a5",
+  "apps/web/src/components/admin/admin-shell.tsx": "dc8b6ace837e",
   "apps/web/src/components/admin/affiliate-business-block.tsx": "a2483cdb0c8b",
   "apps/web/src/components/admin/affiliate-detail.tsx": "bb7d47aaa4e5",
   "apps/web/src/components/admin/affiliates-page.tsx": "1d832eef262f",
