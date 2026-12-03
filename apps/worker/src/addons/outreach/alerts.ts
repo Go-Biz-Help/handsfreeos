@@ -15,8 +15,8 @@
  *   armed when the add-on comes on, and whenever the extension sends something, so a business that had the add-on
  *   on before the push existed gets it too.
  *
- * Each goes to the person alone, on their add-ons switch, and opens Today, or Waiting for you for a reply handed over
- * (`pushAddonNotice`).
+ * Each goes to the person alone, on their add-ons switch, and opens what it's about (decision 202): Today's list on
+ * that network at the person, or Needs you's Replies at the reply handed over (`pushAddonNotice`).
  */
 import {
   acceptedPushWords,
@@ -32,6 +32,7 @@ import { today } from '@hfos/core/addons/outreach/ops/today';
 import { networksShown } from '@hfos/core/addons/outreach/network-words';
 import type { Platform } from '@hfos/core/addons/outreach/networks';
 import { doneOnItsOwn, type TodayOutput } from '@hfos/core/addons/outreach/today';
+import { needsYouHref, todayHref } from '@hfos/core/addons/outreach/push-links';
 import { executeQuery, localDateOf, workspaceMessaging } from '@hfos/core/server';
 import { asWorker, rows, sql } from '@hfos/db/client';
 import type { JobResult } from '../../jobs';
@@ -39,10 +40,8 @@ import { pushAddonNotice } from '../alerts';
 import { scheduleAddonJob } from '../queue';
 import type { AddonEventContext, AddonJobContext, AddonScopeContext } from '../types';
 import { mondayCallsPush } from './calls';
-import { WAITING_HREF } from './waiting';
 
 export const MORNING_JOB = 'outreach.morning';
-const TODAY_HREF = '/a/outreach?view=today';
 const HOUR = 3_600_000;
 /** A morning push that runs this late (the worker was down) waits for the next morning. */
 const MORNING_LATE_MS = 3 * HOUR;
@@ -127,7 +126,8 @@ export async function replySeen(ctx: AddonEventContext): Promise<void> {
           userIds: [userId],
           permission: 'outreach.use',
           ...replyPushWords(profile.name, profile.platform),
-          href: TODAY_HREF,
+          // "Your list for today has them": that list, at them.
+          href: todayHref({ net: profile.platform, part: 'list', item: profile.id }),
           collapseKey: `reply-${profile.id}`,
           personId: profile.person_id,
         });
@@ -164,7 +164,7 @@ export async function requestAccepted(ctx: AddonEventContext): Promise<void> {
         found.map((f) => f.name),
         platform,
       ),
-      href: TODAY_HREF,
+      href: todayHref({ net: platform, part: 'list', item: one?.id ?? null }),
       collapseKey: one ? `accepted-${one.id}` : null,
       personId: one?.person_id ?? null,
     });
@@ -177,6 +177,7 @@ export async function handOver(ctx: AddonEventContext): Promise<void> {
     handOver?: boolean;
     userId?: string;
     why?: string | null;
+    sendId?: string;
   };
   if (!p.handOver || !p.userId || !ctx.event.entityId) return;
   const userId = p.userId;
@@ -193,7 +194,7 @@ export async function handOver(ctx: AddonEventContext): Promise<void> {
       userIds: [userId],
       permission: 'outreach.use',
       ...handOverPushWords(profile.name, p.why ?? null, profile.platform),
-      href: WAITING_HREF,
+      href: needsYouHref('reply', typeof p.sendId === 'string' ? p.sendId : null),
       // The same chat's "wrote back" gives way to it.
       collapseKey: `reply-${profileId}`,
       personId: profile.person_id,
@@ -261,7 +262,7 @@ export async function morningJob(ctx: AddonJobContext): Promise<JobResult> {
         userIds: [userId],
         permission: 'outreach.use',
         ...words,
-        href: TODAY_HREF,
+        href: todayHref({ net: theirs[0]?.platform ?? null, part: 'list' }),
         collapseKey: `morning-${userId}`,
       }),
     );

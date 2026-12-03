@@ -20,6 +20,7 @@ import {
   CANONICAL_SCHEMA_VERSION,
   categoriesInOrder,
   isConsumerMailDomain,
+  isSourceRateLimit,
   migrationCategory,
   MIGRATION_OUR_REFUSALS,
   MIGRATION_PASSES,
@@ -137,6 +138,22 @@ export async function processMigrationJobs(deps: MigrationDeps): Promise<LoopSta
       if (outcome === 'again') stats.requeued += 1;
       else stats.done += 1;
     } catch (e) {
+      /**
+       * The old system said to wait (an hourly cap spent). Back in the queue for as long as it asked, between a
+       * half minute and an hour, and not a failed try: its six tries are gone in about twenty minutes, and an
+       * hour's cap would have stopped the move for nothing.
+       */
+      if (isSourceRateLimit(e)) {
+        deps.log.info({ jobId: job.id, category: job.category }, 'old system asked us to wait');
+        await requeueJob(
+          deps,
+          job,
+          job.input,
+          Math.min(Math.max(e.retryAfterMs, 30_000), 3_600_000),
+        );
+        stats.requeued += 1;
+        continue;
+      }
       stats.failed += 1;
       await failJob(deps, job, e as Error);
     }
@@ -2082,6 +2099,9 @@ const takeBackPlan = (migrationId: string): ReadonlyArray<readonly [string, Take
   ],
   // The work. A task and a note are the import's own rows, and nothing hangs off them.
   ['task', { table: 'tasks', away: 'delete' }],
+  // A file the move kept on a record (2026-12-03) is marked deleted, as removing one by hand does. One somebody
+  // has deleted since is already out of the way.
+  ['file', { table: 'files', away: sql`deleted_at = now()`, untouched: sql`t.deleted_at is null` }],
   ['activity', { table: 'activities', away: 'delete' }],
   // "Do not email" the old system kept. Only the import's own entries are in its journal; one the business
   // had already is not, and stays.

@@ -163,7 +163,14 @@ export async function showOutreach(
         workspaceId={workspaceId}
         businessName={got.workspace.name}
         canManage={got.workspace.permissions.includes('outreach.manage')}
-        shown={{ view: 'needs', waiting, autopilot, unsure, part: shown.needsPart }}
+        shown={{
+          view: 'needs',
+          waiting,
+          autopilot,
+          unsure,
+          part: shown.needsPart,
+          item: shown.item,
+        }}
       />
     );
   }
@@ -695,6 +702,7 @@ export async function showOutreach(
       shown={{
         view: 'today',
         part: todayPart,
+        item: shown.item,
         platform: net,
         nets,
         networks,

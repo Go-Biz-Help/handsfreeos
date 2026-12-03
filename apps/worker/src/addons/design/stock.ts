@@ -48,6 +48,7 @@ import {
   STOCK_MEDIA_PAGES_MOST,
   STOCK_MEDIA_URL,
   STOCK_REFUSALS,
+  stockCategoryFrom,
   stockFileName,
   stockSongCredit,
   stockSongFrom,
@@ -55,12 +56,16 @@ import {
   stockVideoFrom,
   type DesignMusicSearchOutput,
   type DesignStockKeepOutput,
+  type DesignVideoCategoriesOutput,
   type DesignVideosSearchOutput,
+  type StockCategory,
   type StockFilePlace,
   type StockKind,
   type StockSongFound,
   type StockVideoFound,
+  type StockSongSort,
   type StockVideoShape,
+  type StockVideoSort,
 } from '@hfos/core/addons/design/stock';
 import { executeCommand, fileStore, HfosError, storedFilePath } from '@hfos/core/server';
 import { asWorker, rows, sql } from '@hfos/db/client';
@@ -71,9 +76,10 @@ import { createSafeFetch, type SafeFetch } from '../../http/safe-fetch';
 import { platformKeyName } from '../connections';
 import type { AddonScopeContext, AddonWorkerAction } from '../types';
 import { mediaKindOf, readMedia, readVideo, toMp3 } from './media';
-import { STAND_IN_SONGS, STAND_IN_VIDEOS } from './stock-stand-ins';
+import { STAND_IN_CATEGORIES, STAND_IN_SONGS, STAND_IN_VIDEOS } from './stock-stand-ins';
 
 export const VIDEOS_ACTION = 'design.videos.search';
+export const VIDEO_CATEGORIES_ACTION = 'design.videos.categories';
 export const MUSIC_ACTION = 'design.music.search';
 export const STOCK_KEEP_ACTION = 'design.stock.keep';
 
@@ -104,8 +110,15 @@ const gone = () => HfosError.rule('stock_gone', 404, STOCK_REFUSALS.gone);
 /** What a search asks of the library. */
 interface Asked {
   readonly query: string;
-  readonly shape?: StockVideoShape;
   readonly page: number;
+  readonly sort: StockVideoSort | StockSongSort;
+  /** A video's. */
+  readonly shape?: StockVideoShape;
+  readonly category?: string;
+  readonly aiMade?: boolean;
+  /** A song's: the library's own words for a kind of music and an instrument, '' for any. */
+  readonly genre?: string;
+  readonly instrument?: string;
 }
 
 /** A library to ask: Coverr with HandsFreeOS's key, or the stand-in. */
@@ -114,6 +127,8 @@ interface Library {
   readonly standIn: boolean;
   /** A page of its videos or songs, each as its API answers it, and how many pages it has of them. */
   search(kind: StockKind, asked: Asked): Promise<{ hits: readonly unknown[]; pages: number }>;
+  /** Its categories of videos, each as its API answers one. */
+  categories(): Promise<readonly unknown[]>;
   /** One of them, asked for afresh. Null when the library has none by that id. */
   one(kind: StockKind, id: string): Promise<unknown>;
   /** A file at an address it answered: its bytes, `too_big` when it's over `most`, null when it couldn't be had. */
@@ -134,6 +149,12 @@ const Answer = z.object({
   pages: z.number().optional(),
   hits: z.array(z.unknown()).default([]),
 });
+/** A list it answers, as `hits` the way its searches do, or as the list itself. */
+const listIn = (body: unknown): unknown[] | null => {
+  if (Array.isArray(body)) return body;
+  const answer = Answer.safeParse(body);
+  return answer.success ? answer.data.hits : null;
+};
 
 const pathOf = (kind: StockKind): string => (kind === 'video' ? '/videos' : '/audios');
 
@@ -170,26 +191,46 @@ function coverr(key: string, log: Log): Library {
   return {
     standIn: false,
     async search(kind, asked) {
-      // Only what's free there, and for a video only the shape asked for.
+      const video = kind === 'video';
+      // Nothing said of its paid ones: it answers them only to a key with paid access (HandsFreeOS's Pro plan, from
+      // 3 Dec 2026), whose files then come without the mark across them, and only its free ones to any other key.
+      // For a video only the shape asked for, and none made with AI when that's asked; for a song only the kind of
+      // music and the instrument asked for, in the library's own words.
       const filter = [
-        'is_premium:false',
-        ...(kind === 'video' && asked.shape === 'tall' ? ['is_vertical:true'] : []),
-        ...(kind === 'video' && asked.shape === 'wide' ? ['is_vertical:false'] : []),
+        ...(video && asked.shape === 'tall' ? ['is_vertical:true'] : []),
+        ...(video && asked.shape === 'wide' ? ['is_vertical:false'] : []),
+        ...(video && asked.aiMade === false ? ['is_ai_generated:false'] : []),
+        ...(!video && asked.genre ? [`genres:${asked.genre}`] : []),
+        ...(!video && asked.instrument ? [`instruments:${asked.instrument}`] : []),
       ].join(',');
-      const got = await ask(pathOf(kind), {
-        // The library counts its pages from 0.
-        page: String(asked.page - 1),
-        page_size: String(STOCK_MEDIA_PAGE),
-        sort: 'popular',
-        // With the addresses of each one's files, which a list leaves out unless it's asked.
-        urls: 'true',
-        filter,
-        ...(asked.query ? { query: asked.query } : {}),
-      });
+      // A category's videos are its own list, which takes no order.
+      const inCategory = video && asked.category;
+      const got = await ask(
+        inCategory ? `/categories/${encodeURIComponent(inCategory)}/videos` : pathOf(kind),
+        {
+          // The library counts its pages from 0.
+          page: String(asked.page - 1),
+          page_size: String(STOCK_MEDIA_PAGE),
+          ...(inCategory ? {} : { sort: asked.sort }),
+          // With the addresses of each one's files, which a list leaves out unless it's asked.
+          urls: 'true',
+          ...(filter ? { filter } : {}),
+          ...(asked.query ? { query: asked.query } : {}),
+        },
+      );
       refused(got, 'a search');
-      const answer = Answer.safeParse(await got.json().catch(() => null));
-      if (!answer.success) throw failed();
-      return { hits: answer.data.hits, pages: answer.data.pages ?? 1 };
+      const body: unknown = await got.json().catch(() => null);
+      const hits = listIn(body);
+      if (!hits) throw failed();
+      const pages = (body as { pages?: unknown } | null)?.pages;
+      return { hits, pages: typeof pages === 'number' ? pages : 1 };
+    },
+    async categories() {
+      const got = await ask('/categories', { page_size: '100' });
+      refused(got, 'its categories');
+      const hits = listIn(await got.json().catch(() => null));
+      if (!hits) throw failed();
+      return hits;
     },
     async one(kind, id) {
       const got = await ask(`${pathOf(kind)}/${encodeURIComponent(id)}`, { urls: 'true' });
@@ -231,14 +272,27 @@ function standIn(): Library {
     standIn: true,
     async search(kind, asked) {
       if (asked.page > 1) return { hits: [], pages: 1 };
-      if (kind === 'song') return { hits: STAND_IN_SONGS.map((s) => s.raw), pages: 1 };
+      const has = (raw: Readonly<Record<string, unknown>>, name: string, word?: string) =>
+        !word || (raw[name] as readonly string[]).includes(word);
+      if (kind === 'song')
+        return {
+          hits: STAND_IN_SONGS.filter(
+            (s) => has(s.raw, 'genres', asked.genre) && has(s.raw, 'instruments', asked.instrument),
+          ).map((s) => s.raw),
+          pages: 1,
+        };
       const tall = asked.shape === 'tall';
       return {
         hits: STAND_IN_VIDEOS.filter(
-          (v) => !asked.shape || asked.shape === 'any' || v.raw['is_vertical'] === tall,
+          (v) =>
+            (!asked.shape || asked.shape === 'any' || v.raw['is_vertical'] === tall) &&
+            (!asked.category || v.category === asked.category),
         ).map((v) => v.raw),
         pages: 1,
       };
+    },
+    async categories() {
+      return STAND_IN_CATEGORIES;
     },
     async one(kind, id) {
       const all = kind === 'video' ? STAND_IN_VIDEOS : STAND_IN_SONGS;
@@ -299,10 +353,15 @@ const answers = new Map<string, { readonly at: number; readonly out: unknown }>(
 /** Each one a search found, as the library answered it, for the hour: what bringing it in is done from. */
 const found = new Map<string, { readonly at: number; readonly raw: unknown }>();
 
+/** The library's categories of videos, for a day: they hardly change, and every ask counts against the hour's. */
+let categoriesKept: { readonly at: number; readonly list: readonly StockCategory[] } | null = null;
+const CATEGORIES_KEEP_MS = 24 * 60 * 60_000;
+
 /** Tests start from nothing kept. */
 export const forgetStockSearches = (): void => {
   answers.clear();
   found.clear();
+  categoriesKept = null;
 };
 
 const idOf = (raw: unknown): string => {
@@ -317,7 +376,17 @@ async function searched(
   asked: Asked,
 ): Promise<{ hits: readonly unknown[]; pages: number }> {
   if (library.standIn) return library.search(kind, asked);
-  const key = `${kind}|${asked.query.toLowerCase()}|${asked.shape ?? ''}|${asked.page}`;
+  const key = [
+    kind,
+    asked.query.toLowerCase(),
+    asked.shape ?? '',
+    asked.category ?? '',
+    asked.sort,
+    asked.aiMade === false ? 'no-ai' : '',
+    asked.genre ?? '',
+    asked.instrument ?? '',
+    asked.page,
+  ].join('|');
   const now = Date.now();
   const had = answers.get(key);
   if (had && now - had.at < KEEP_MS) return had.out as { hits: readonly unknown[]; pages: number };
@@ -371,7 +440,7 @@ export const searchVideosNow: AddonWorkerAction<z.output<typeof DesignVideosSear
   ai: {
     tool: 'design_search_videos',
     description:
-      'Look for free stock videos for a design, from Coverr: a few words for what should be in the video (query; left empty, the ones picked most), a shape to keep to (any, wide or tall) and a page of results. Each answers its id, what it shows (title), how long it is in seconds and its size. To put one on a design, bring it in with design_bring_in_free_media (kind video, its id), then add the clip that answers with design_change_design. A business may use them free. It changes nothing.',
+      'Look for free stock videos for a design, from Coverr: a few words for what should be in the video (query; left empty, the ones picked most), a shape to keep to (any, wide or tall), one of its categories (category, an id from design_video_categories; left out, all of them), an order (sort: popular, date for the newest, or trending; not used inside a category), aiMade false to leave out videos made with AI, and a page of results. Each answers its id, what it shows (title), how long it is in seconds and its size. To put one on a design, bring it in with design_bring_in_free_media (kind video, its id), then add the clip that answers with design_change_design. A business may use them free. It changes nothing.',
     autonomy: 'auto',
     keywords: ['stock video', 'free video', 'coverr', 'b-roll', 'footage', 'background video'],
     answer: (output) => {
@@ -407,12 +476,44 @@ export const searchVideosNow: AddonWorkerAction<z.output<typeof DesignVideosSear
   },
 };
 
+export const videoCategoriesNow: AddonWorkerAction<Record<string, never>> = {
+  permission: 'design.use',
+  ai: {
+    tool: 'design_video_categories',
+    description:
+      'List Coverr’s categories of free stock videos (like Business or Food), each with its id and name, to look in one with design_search_videos (category). It changes nothing.',
+    autonomy: 'auto',
+    keywords: ['video categories', 'stock video', 'free video', 'coverr'],
+    answer: (output) => {
+      const out = output as DesignVideoCategoriesOutput;
+      return out.on ? { categories: out.categories } : offNote;
+    },
+  },
+  input: z.object({}),
+  async run(ctx): Promise<DesignVideoCategoriesOutput> {
+    const library = libraryOf(ctx);
+    if (!library) return { on: false, categories: [] };
+    const now = Date.now();
+    if (!library.standIn && categoriesKept && now - categoriesKept.at < CATEGORIES_KEEP_MS)
+      return { on: true, categories: [...categoriesKept.list] };
+    const seen = new Set<string>();
+    const categories = (await library.categories()).flatMap((raw): StockCategory[] => {
+      const category = stockCategoryFrom(raw);
+      if (!category || seen.has(category.id)) return [];
+      seen.add(category.id);
+      return [category];
+    });
+    if (!library.standIn) categoriesKept = { at: now, list: categories };
+    return { on: true, categories };
+  },
+};
+
 export const searchMusicNow: AddonWorkerAction<z.output<typeof DesignMusicSearchInput>> = {
   permission: 'design.use',
   ai: {
     tool: 'design_search_music',
     description:
-      'Look for free music to play under a design, from Coverr: a few words for the mood, the kind of music or an instrument (query; left empty, the ones picked most) and a page of results. Each answers its id, its name, how long it is in seconds, and its kinds, moods, instruments and tempo. To put one under a design, bring it in with design_bring_in_free_media (kind song, its id), then add the sound that answers with design_change_design. A business may use them free. It changes nothing.',
+      'Look for free music to play under a design, from Coverr: a few words for the mood, the kind of music or an instrument (query; left empty, the ones picked most), only one kind of music (genre) or instrument (instrument), each in Coverr’s own word for it as its songs answer in genres and instruments (like Acoustic or Piano), an order (sort: popular, or date for the newest) and a page of results. Each answers its id, its name, how long it is in seconds, and its kinds, moods, instruments and tempo. To put one under a design, bring it in with design_bring_in_free_media (kind song, its id), then add the sound that answers with design_change_design. A business may use them free. It changes nothing.',
     autonomy: 'auto',
     keywords: ['stock music', 'free music', 'coverr', 'song', 'soundtrack', 'background music'],
     answer: (output) => {
@@ -712,7 +813,7 @@ export const keepStockNow: AddonWorkerAction<z.output<typeof DesignStockKeepInpu
       const raw = await rawOf(library, input.kind, input.id);
       mark('found');
       if (input.kind === 'video') {
-        // One the library no longer has, or one of its paid ones.
+        // One the library no longer has.
         const video = stockVideoFrom(raw);
         if (!video) throw gone();
         const got = await videoFrom(library, raw, video, ctx.log, mark);

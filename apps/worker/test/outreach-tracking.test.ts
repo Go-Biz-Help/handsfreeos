@@ -341,7 +341,8 @@ describe('a new main offer', () => {
       {
         title: 'Your main offer changed',
         body: 'Look over your messages again under Get ready: they now use version 2.',
-        path: `/app/w/${ws}/a/outreach?view=today`,
+        // Set up, where each network's Get ready has the messages (decision 202).
+        path: `/app/w/${ws}/a/outreach?view=setup`,
       },
     ]);
     // Once they've OK'd version 2, version 2 again tells nobody.
