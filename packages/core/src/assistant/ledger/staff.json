@@ -96,7 +96,8 @@
     "apps/web/src/components/admin/learned-ways.tsx": "3d6e568f9656",
     "apps/web/src/components/admin/money/money-chart.tsx": "68bec6f57685",
     "apps/web/src/components/admin/money/money-log.tsx": "da80b8c12157",
-    "apps/web/src/components/admin/money/money-page.tsx": "11a3090a2dd1",
+    "apps/web/src/components/admin/money/money-page.tsx": "b00e4df8768f",
+    "apps/web/src/components/admin/money/platform-bills.tsx": "0bb5e9917fb2",
     "apps/web/src/components/admin/money/provider-balances.tsx": "819d3218e764",
     "apps/web/src/components/admin/own-business-block.tsx": "163229a079ed",
     "apps/web/src/components/admin/partner-payouts-block.tsx": "8998c2ca87eb",
@@ -3554,84 +3555,84 @@
       "kind": "do",
       "file": "apps/web/src/components/admin/admin-shell.tsx:148",
       "covered": "yes",
-      "by": "read_platform_money, read_platform_money_log and read_platform_provider_balances are offered to staff with platform.money.manage alone, as the menu asks"
+      "by": "read_platform_money, read_platform_money_log, read_platform_provider_balances and read_platform_bills are offered to staff with platform.money.manage alone, as the menu asks"
     },
     {
       "path": "Money → access: anyone without platform.money.manage gets a 404",
       "kind": "see",
       "file": "apps/web/src/app/admin/money/page.tsx:17",
       "covered": "yes",
-      "by": "no tool offers it to anyone else; all three reads need platform.money.manage"
+      "by": "no tool offers it to anyone else; every read and change here needs platform.money.manage"
     },
     {
       "path": "Money → intro",
       "kind": "see",
-      "file": "apps/web/src/components/admin/money/money-page.tsx:465",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:534",
       "covered": "yes",
       "by": "words only; read_platform_money says what money in and costs are"
     },
     {
       "path": "Money → dates: Today, Last 7 days, Last 30 days, This month, Last month, This year, All time",
       "kind": "do",
-      "file": "apps/web/src/components/admin/money/money-page.tsx:469",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:538",
       "covered": "yes",
       "by": "read_platform_money from, to and zone (any stretch up to three years)"
     },
     {
       "path": "Money → dates → Pick dates: From, To, Show",
       "kind": "do",
-      "file": "apps/web/src/components/admin/money/money-page.tsx:488",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:557",
       "covered": "yes",
       "by": "read_platform_money from, to and zone"
     },
     {
-      "path": "Money → tiles: Money in (refunds), Costs, Profit or Loss and its share of money in",
+      "path": "Money → tiles: Money in (refunds), Costs, Profit or Loss after Stripe fees and platform bills, and its share of money in",
       "kind": "see",
-      "file": "apps/web/src/components/admin/money/money-page.tsx:536",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:605",
       "covered": "yes",
       "by": "read_platform_money inCents, refundsCents, costCents, profitCents"
     },
     {
       "path": "Money → chart: money in above the line, costs below, by day or month; hover a column for its numbers; legend; Chart or Table",
       "kind": "see",
-      "file": "apps/web/src/components/admin/money/money-page.tsx:567",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:636",
       "covered": "yes",
       "by": "read_platform_money bucket, buckets"
     },
     {
       "path": "Money → Money in: plans, paid add-ons (each add-on), top-ups, texting fees, refunded",
       "kind": "see",
-      "file": "apps/web/src/components/admin/money/money-page.tsx:589",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:658",
       "covered": "yes",
       "by": "read_platform_money incoming, addons, refundsCents"
     },
     {
-      "path": "Money → Costs: providers, card fees (about), affiliate shares; monthly bills not counted",
+      "path": "Money → Costs: providers, Stripe’s fees (read from Stripe, or about where not read), affiliate shares, platform bills and each service’s share",
       "kind": "see",
-      "file": "apps/web/src/components/admin/money/money-page.tsx:180",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:165",
       "covered": "yes",
-      "by": "read_platform_money costs"
+      "by": "read_platform_money costs (platformCents), cardFeesFrom, platform"
     },
     {
       "path": "Money → What businesses used: charged to balances, what it cost us, kept; our own use; free credit",
       "kind": "see",
-      "file": "apps/web/src/components/admin/money/money-page.tsx:591",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:660",
       "covered": "yes",
       "by": "read_platform_money usage, credit"
     },
     {
       "path": "Money → What each provider cost: cost, charged, our own, uses; open one for each use",
       "kind": "do",
-      "file": "apps/web/src/components/admin/money/money-page.tsx:592",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:661",
       "covered": "yes",
       "by": "read_platform_money providers[].uses"
     },
     {
-      "path": "Money → Right now: paying, trial, behind and free plans, set to stop, paid and trial add-ons, unused balances, balances under zero, coming in each month",
+      "path": "Money → Right now: paying, trial, behind and free plans, set to stop, paid and trial add-ons, unused balances, balances under zero, coming in each month, platform bills each month, left each month after platform bills",
       "kind": "see",
-      "file": "apps/web/src/components/admin/money/money-page.tsx:594",
+      "file": "apps/web/src/components/admin/money/money-page.tsx:663",
       "covered": "yes",
-      "by": "read_platform_money now"
+      "by": "read_platform_money now (billsMonthlyCents)"
     },
     {
       "path": "Money → What’s left with each provider: left, runs out about, top up by, days left, a day’s spend and where it’s from",
@@ -3662,14 +3663,63 @@
       "by": "do_platform_provider_balance_set provider, balanceCents, note"
     },
     {
-      "path": "Money → Money log: Payments, API use, Free credit, Everything",
+      "path": "Money → Platform bills: each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, and any added), what it’s for, its bill a month, a year or one time (since, starts, stopped after, paid), its note, a month in all",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/money/platform-bills.tsx:395",
+      "covered": "yes",
+      "by": "read_platform_bills services, monthlyCents"
+    },
+    {
+      "path": "Money → Platform bills → Vercel: read from its billing every hour, over the last 30 days, read when, or what stopped the reading; not read yet",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/money/platform-bills.tsx:58",
+      "covered": "yes",
+      "by": "read_platform_bills services[].reads, read, last30Cents"
+    },
+    {
+      "path": "Money → Platform bills → a service → Set the bill / Change: amount, how often (Monthly, Yearly, One time), starting day, note, Save",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/money/platform-bills.tsx:145",
+      "covered": "yes",
+      "by": "do_platform_bill_set service, amountCents, every, startsOn, note"
+    },
+    {
+      "path": "Money → Platform bills → a service → Stop: last day paid for, Stop it",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/money/platform-bills.tsx:303",
+      "covered": "yes",
+      "by": "do_platform_bill_stop service, endsOn"
+    },
+    {
+      "path": "Money → Platform bills → a service → Open their billing page",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/money/platform-bills.tsx:131",
+      "covered": "yes",
+      "by": "read_platform_bills services[].billingUrl"
+    },
+    {
+      "path": "Money → Platform bills → Add another bill: what it’s for, amount, how often, starting day, note, Save",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/money/platform-bills.tsx:447",
+      "covered": "yes",
+      "by": "do_platform_bill_set name, amountCents, every, startsOn, note"
+    },
+    {
+      "path": "Money → Platform bills → Stripe’s fees: read from Stripe when, or what stopped the reading; not read yet",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/money/platform-bills.tsx:371",
+      "covered": "yes",
+      "by": "read_platform_bills stripe"
+    },
+    {
+      "path": "Money → Money log: Payments, API use, Free credit, Stripe and platform, Everything",
       "kind": "do",
       "file": "apps/web/src/components/admin/money/money-log.tsx:146",
       "covered": "yes",
       "by": "read_platform_money_log view"
     },
     {
-      "path": "Money → Money log → row: when, business (link, Our own), kind, what, in, charged, cost",
+      "path": "Money → Money log → row: when, business (link, Our own, HandsFreeOS for Stripe’s fees and platform charges), kind, what, in, charged, cost",
       "kind": "see",
       "file": "apps/web/src/components/admin/money/money-log.tsx:206",
       "covered": "yes",

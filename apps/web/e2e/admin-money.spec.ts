@@ -4,7 +4,8 @@ import { createBusiness, signUpAndConfirm } from './helpers';
 
 /**
  * Admin → Money (/admin/money, 20261027039800): HandsFreeOS's own books for staff admins. The menu opens it, the
- * dates change what it adds up, a provider's balance is typed in and counted from, and the log switches views.
+ * dates change what it adds up, a provider's balance is typed in and counted from, a platform bill is typed in and
+ * taken out of the profit (20261027040300), and the log switches views.
  */
 test('Admin → Money shows the books, takes a typed balance, and lists the money log', async ({
   page,
@@ -41,6 +42,30 @@ test('Admin → Money shows the books, takes a typed balance, and lists the mone
   await expect(anthropic).toContainText('$150.25');
   await expect(anthropic).toContainText('Typed in');
   await expect(anthropic).toContainText('Topped up today');
+
+  // A platform bill: typed in once, then counted in the costs from the first of the month.
+  await expect(page.getByTestId('money-tile-profit')).toContainText(
+    'After Stripe fees and platform bills',
+  );
+  await page.getByTestId('bill-set-supabase').click();
+  const bill = page.getByRole('dialog');
+  await bill.getByLabel('Amount', { exact: true }).fill('-5');
+  await page.getByTestId('bill-save').click();
+  await expect(bill.getByRole('alert')).toContainText('can’t be under zero');
+  await bill.getByLabel('Amount', { exact: true }).fill('35');
+  await page.getByTestId('bill-save').click();
+  await expect(bill).toBeHidden();
+  await expect(page.getByTestId('bill-supabase')).toContainText('$35.00 a month');
+  await expect(page.getByTestId('money-cost-platform')).toContainText('Supabase');
+
+  // Anything else is named.
+  await page.getByTestId('bill-add').click();
+  await bill.getByLabel('What it’s for').fill('Google Workspace');
+  await bill.getByLabel('Amount', { exact: true }).fill('14');
+  await page.getByTestId('bill-every-year').click();
+  await page.getByTestId('bill-save').click();
+  await expect(bill).toBeHidden();
+  await expect(page.getByTestId('bill-custom.google-workspace')).toContainText('$14.00 a year');
 
   // The log: payments by default, every kind on Everything.
   await expect(page.getByTestId('money-log-table')).toBeVisible();

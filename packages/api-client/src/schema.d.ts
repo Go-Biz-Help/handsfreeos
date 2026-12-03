@@ -12557,6 +12557,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/platform.bill.set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Money → Platform bills → Set the bill: what HandsFreeOS pays a service to run (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, or any other, named), a month, a year or one time, counted in the costs from startsOn. The bill before it ends the day before; one that started on or after startsOn is replaced. Leave service out and give name for a new one. It changes nothing at the service.
+         * @description Risk level 1. Requires platform.money.manage. Emits platform.bill_set.
+         */
+        post: operations["command_platform_bill_set"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/platform.bill.stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Money → Platform bills → Stop: stop counting a platform bill HandsFreeOS no longer pays, after endsOn (the last day paid for). What it cost before stays in the books. It changes nothing at the service.
+         * @description Risk level 1. Requires platform.money.manage. Emits platform.bill_stopped.
+         */
+        post: operations["command_platform_bill_stop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/platform.broadcast.cancel": {
         parameters: {
             query?: never;
@@ -26317,6 +26357,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/queries/platform.bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Money → Platform bills: what HandsFreeOS pays to run. Each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, and any other typed in) with its bill as typed (amount, a month, a year or one time, since when, by whom), whether it’s read from its own billing (Vercel) and how that went, what it came to over the last 30 days, and a month now. Also how far Stripe’s fees have been read from Stripe, and the month’s total.
+         * @description Requires platform.money.manage.
+         */
+        post: operations["query_platform_bills"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/queries/platform.broadcast": {
         parameters: {
             query?: never;
@@ -26567,7 +26627,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Admin → Money: HandsFreeOS’s own books between two moments. Money in (plans, paid add-ons, balance top-ups and texting fees that reached Stripe), refunds, costs (what each provider cost for what was used, texting fees passed on, Stripe’s card fees estimated at 2.9% + 30¢ a charge, affiliates’ shares) and profit; what businesses were charged from their balances against what it cost, and what our own businesses used; each provider’s cost with what it was for; a bar a day (a month past 92 days). Also, as things stand now: paying, trial and behind plans and add-ons with what they bring in a month, and what’s unused on businesses’ balances. Monthly bills that aren’t per use aren’t counted.
+         * Admin → Money: HandsFreeOS’s own books between two moments. Money in (plans, paid add-ons, balance top-ups and texting fees that reached Stripe), refunds, costs (what each provider cost for what was used, texting fees passed on, Stripe’s fees as Stripe says where they’ve been read and 2.9% + 30¢ a charge where not (cardFeesFrom), affiliates’ shares, and platform bills: Vercel, Supabase, Fly.io, Expo and the rest, as typed in or read, spread over the days they cover) and profit, with Stripe’s fees and platform bills taken out; what businesses were charged from their balances against what it cost, and what our own businesses used; each provider’s cost with what it was for; each platform bill; a bar a day (a month past 92 days). Also, as things stand now: paying, trial and behind plans and add-ons with what they bring in a month, platform bills a month, and what’s unused on businesses’ balances.
          * @description Requires platform.money.manage.
          */
         post: operations["query_platform_money"];
@@ -63070,6 +63130,82 @@ export interface operations {
                         planId: string;
                         /** @default [] */
                         updated: string[];
+                    };
+                };
+            };
+        };
+    };
+    command_platform_bill_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    amountCents: number;
+                    /** @enum {string} */
+                    every: "month" | "year" | "once";
+                    /** @default  */
+                    name?: string;
+                    /** @default  */
+                    note?: string;
+                    service?: string;
+                    /** Format: date */
+                    startsOn: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        amountCents: number;
+                        /** @enum {string} */
+                        every: "month" | "year" | "once";
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        service: string;
+                        startsOn: string;
+                    };
+                };
+            };
+        };
+    };
+    command_platform_bill_stop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    endsOn: string;
+                    service: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        endsOn: string;
+                        name: string;
+                        service: string;
                     };
                 };
             };
@@ -108827,6 +108963,68 @@ export interface operations {
             };
         };
     };
+    query_platform_bills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default America/Chicago */
+                    zone?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        monthlyCents: number;
+                        services: {
+                            bill: {
+                                amountCents: number;
+                                byName: string | null;
+                                endsOn: string | null;
+                                /** @enum {string} */
+                                every: "month" | "year" | "once";
+                                /** Format: uuid */
+                                id: string;
+                                note: string;
+                                startsOn: string;
+                                /** @enum {string} */
+                                state: "on" | "starts" | "stopped" | "once";
+                            } | null;
+                            billingUrl: string | null;
+                            custom: boolean;
+                            for: string;
+                            last30Cents: number;
+                            monthlyCents: number;
+                            name: string;
+                            read: {
+                                problem: string;
+                                through: string | null;
+                                triedAt: string | null;
+                            } | null;
+                            reads: boolean;
+                            service: string;
+                        }[];
+                        stripe: {
+                            problem: string;
+                            through: string | null;
+                            triedAt: string | null;
+                        } | null;
+                    };
+                };
+            };
+        };
+    };
     query_platform_broadcast: {
         parameters: {
             query?: never;
@@ -109715,10 +109913,13 @@ export interface operations {
                             inCents: number;
                             key: string;
                         }[];
+                        /** @enum {string} */
+                        cardFeesFrom: "stripe" | "estimate" | "both";
                         costCents: number;
                         costs: {
                             cardFeesCents: number;
                             commissionsCents: number;
+                            platformCents: number;
                             providersCents: number;
                         };
                         credit: {
@@ -109767,6 +109968,7 @@ export interface operations {
                                     count: number;
                                 };
                             };
+                            billsMonthlyCents: number;
                             monthlyCents: number;
                             plans: {
                                 free: {
@@ -109790,6 +109992,12 @@ export interface operations {
                                 };
                             };
                         };
+                        platform: {
+                            cents: number;
+                            name: string;
+                            read: boolean;
+                            service: string;
+                        }[];
                         profitCents: number;
                         providers: {
                             chargedCents: number;
@@ -109842,7 +110050,7 @@ export interface operations {
                      * @default payments
                      * @enum {string}
                      */
-                    view?: "payments" | "usage" | "credit" | "everything";
+                    view?: "payments" | "usage" | "fees" | "credit" | "everything";
                 };
             };
         };
@@ -109865,7 +110073,7 @@ export interface operations {
                             id: string;
                             inCents: number;
                             /** @enum {string} */
-                            kind: "plan" | "plan_refund" | "addon" | "topup" | "fee" | "commission" | "credit" | "usage";
+                            kind: "plan" | "plan_refund" | "addon" | "topup" | "fee" | "commission" | "credit" | "usage" | "stripe_fee" | "platform";
                             own: boolean;
                             status: string;
                             tag: string;

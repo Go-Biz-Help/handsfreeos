@@ -58,8 +58,11 @@ const API = 'https://api.stripe.com/v1';
  * platform account's own default, which Stripe can move and a dashboard upgrade can change — so response
  * shapes would shift under a running deploy that nobody made. Square is pinned the same way (`SQUARE_VERSION`).
  * Moving it is a deliberate commit: read the changelog between the two versions first.
+ *
+ * Admin → Money's fee reader asks for the same one (money/platform-charges.ts).
  */
-const API_VERSION = '2026-08-26.dahlia';
+export const STRIPE_API_VERSION = '2026-08-26.dahlia';
+const API_VERSION = STRIPE_API_VERSION;
 /** Stripe's own window for a signed webhook; anything older is a replay. */
 const TOLERANCE_MS = 5 * 60_000;
 /** Everything a platform needs to charge, refund and bill on the seller's behalf. */

@@ -4,9 +4,11 @@
 import { z } from 'zod';
 import {
   BALANCE_PROVIDERS,
+  BILL_EVERY,
   MONEY_LOG_KINDS,
   MONEY_LOG_VIEWS,
   MONEY_PROVIDERS,
+  isPlatformServiceKey,
 } from '../money/admin-money';
 import { canonicalTimeZone, isValidTimeZone } from '../intl/time-zones';
 import { isoDateTime, uuid } from './common';
@@ -53,11 +55,31 @@ export const AdminMoneyGetOutput = z.object({
   /** Plans, add-ons, top-ups and texting fees that reached Stripe, before refunds. */
   inCents: cents,
   refundsCents: cents,
-  /** Providers, texting fees passed on, card fees (estimated) and affiliates' shares. */
+  /** Providers, texting fees passed on, Stripe's fees, affiliates' shares and platform bills. */
   costCents: cents,
+  /** Money in, less refunds and every cost: Stripe's fees and platform bills taken out. */
   profitCents: cents,
   incoming: z.object({ plans: Count, addons: Count, topups: Count, fees: Count }),
-  costs: z.object({ providersCents: cents, cardFeesCents: cents, commissionsCents: cents }),
+  costs: z.object({
+    providersCents: cents,
+    /** Stripe's fees: as Stripe says where it was read, 2.9% + 30¢ a charge where it wasn't. */
+    cardFeesCents: cents,
+    commissionsCents: cents,
+    /** What HandsFreeOS paid to run: hosting, the database, email, the app stores. */
+    platformCents: cents,
+  }),
+  /** Where the Stripe fees came from: Stripe itself, the estimate, or both. */
+  cardFeesFrom: z.enum(['stripe', 'estimate', 'both']),
+  /** Each service's platform bill over these dates, dearest first. */
+  platform: z.array(
+    z.object({
+      service: z.string(),
+      name: z.string(),
+      cents,
+      /** Some or all of it is what the service itself said. */
+      read: z.boolean(),
+    }),
+  ),
   usage: z.object({
     chargedCents: cents,
     costCents: cents,
@@ -101,6 +123,8 @@ export const AdminMoneyGetOutput = z.object({
     }),
     /** Paying plans and add-ons, a month. */
     monthlyCents: cents,
+    /** Platform bills a month, as they stand today. */
+    billsMonthlyCents: cents,
     balances: z.object({ held: Count, owed: Count }),
   }),
 });
@@ -197,4 +221,102 @@ export const ProviderBalanceSetOutput = z.object({
   provider: z.enum(BALANCE_PROVIDERS),
   balanceCents: cents,
   at: isoDateTime,
+});
+
+/** A day, YYYY-MM-DD. */
+const day = z.iso.date({ message: 'Pick a date.' });
+
+const PlatformServiceKey = z
+  .string()
+  .trim()
+  .refine(
+    isPlatformServiceKey,
+    'That isn’t one of the platform bills. Reload the page and try again.',
+  );
+
+export const PlatformBillsInput = z.object({ zone: MoneyZone });
+
+const ReadState = z.object({
+  /** When its readings were last brought up to date; null before the first. */
+  through: isoDateTime.nullable(),
+  /** Why the last try failed, in the worker's words; empty when it worked. */
+  problem: z.string(),
+  triedAt: isoDateTime.nullable(),
+});
+
+export const PlatformBillsOutput = z.object({
+  services: z.array(
+    z.object({
+      service: z.string(),
+      name: z.string(),
+      /** What it's paid for; empty for a custom one. */
+      for: z.string(),
+      billingUrl: z.string().nullable(),
+      custom: z.boolean(),
+      /** The worker reads it from the service's own billing (where its key can see it). */
+      reads: z.boolean(),
+      read: ReadState.nullable(),
+      /** The bill in force today, or else the newest one. */
+      bill: z
+        .object({
+          id: uuid,
+          amountCents: cents,
+          every: z.enum(BILL_EVERY),
+          startsOn: z.string(),
+          endsOn: z.string().nullable(),
+          note: z.string(),
+          byName: z.string().nullable(),
+          state: z.enum(['on', 'starts', 'stopped', 'once']),
+        })
+        .nullable(),
+      /** What it came to over the last 30 days, read or typed. */
+      last30Cents: cents,
+      /** What it comes to a month now. */
+      monthlyCents: cents,
+    }),
+  ),
+  /** Stripe's fees: how far they've been read. */
+  stripe: ReadState.nullable(),
+  monthlyCents: cents,
+});
+
+export const PlatformBillSetInput = z
+  .object({
+    /** One of the services the page names, or a custom one's key. Left out for a new custom one, named by `name`. */
+    service: PlatformServiceKey.optional(),
+    /** What a custom one is for. */
+    name: z.string().trim().max(60).default(''),
+    amountCents: z
+      .int()
+      .min(0, 'A bill can’t be under zero. Type what you pay, like 35.00.')
+      .max(100_000_000, 'That’s more than any bill here. Check the amount.'),
+    every: z.enum(BILL_EVERY),
+    /** The first day this amount counts. */
+    startsOn: day,
+    note: z.string().trim().max(300).default(''),
+  })
+  .refine((v) => v.service || v.name, {
+    message: 'Type what the bill is for, like Google Workspace.',
+    path: ['name'],
+  });
+
+export const PlatformBillSetOutput = z.object({
+  id: uuid,
+  service: z.string(),
+  name: z.string(),
+  amountCents: cents,
+  every: z.enum(BILL_EVERY),
+  startsOn: z.string(),
+});
+
+export const PlatformBillStopInput = z.object({
+  service: PlatformServiceKey,
+  /** The last day it was paid for. */
+  endsOn: day,
+});
+
+export const PlatformBillStopOutput = z.object({
+  service: z.string(),
+  name: z.string(),
+  endsOn: z.string(),
 });

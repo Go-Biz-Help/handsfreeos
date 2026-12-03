@@ -6,6 +6,9 @@
  * - `platform.money_log`: every money event in those dates, newest first, a page at a time.
  * - `platform.provider_balances`: what's left with each provider HandsFreeOS pays ahead, its day's spend, and when it
  *   runs out.
+ * - `platform.bills` (20261027040300): what HandsFreeOS pays to run, each service's bill as typed in or read, and how
+ *   far Stripe's fees have been read. `platform.money` spreads the same bills over its days and takes them, with
+ *   Stripe's fees, out of the profit.
  *
  * None of it is a business's to see, so the database's readers are `security definer` and check the permission
  * themselves (`private.admin_money_*`); the provider balances' own policy does the same. Core sorts the rows into
@@ -25,23 +28,41 @@ import {
   MONEY_LOG_VIEWS,
   MONEY_PROVIDER_NAMES,
   MONEY_SOURCES,
+  MONEY_WORDS,
+  PLATFORM_SERVICE_FOR,
+  PLATFORM_SERVICE_PAGES,
+  PLATFORM_SERVICES,
   balanceRunOut,
   balanceSpendPerDay,
+  billMonthly,
+  billOn,
+  billOnDay,
+  isPlatformService,
   moneyBooks,
+  moneyDayAfter,
   moneyDays,
   moneyLogTag,
   moneyLogWhat,
   moneyProviderOf,
+  moneyToday,
+  platformServiceName,
+  platformServiceReads,
   type BalanceProvider,
+  type BillEvery,
   type MoneyBookLine,
   type MoneyLogKind,
   type MoneySource,
+  type PlatformBill,
+  type PlatformRead,
+  type PlatformReadCover,
 } from '../money/admin-money';
 import {
   AdminMoneyGetInput,
   AdminMoneyGetOutput,
   AdminMoneyLogInput,
   AdminMoneyLogOutput,
+  PlatformBillsInput,
+  PlatformBillsOutput,
   ProviderBalancesInput,
   ProviderBalancesOutput,
 } from '../schemas/admin-money';
@@ -95,23 +116,117 @@ async function booksLines(
     }));
 }
 
+type BillRow = PlatformBill & {
+  readonly id: string;
+  readonly note: string;
+  readonly byName: string | null;
+};
+
+type ReadRow = {
+  service: PlatformRead;
+  read_from: Date | string | null;
+  read_through: Date | string | null;
+  problem: string;
+  tried_at: Date | string | null;
+};
+
+const isoOrNull = (d: Date | string | null): string | null =>
+  d === null ? null : new Date(d).toISOString();
+
+/**
+ * Everything about the platform bills, as things stand: every bill typed in (oldest first, so a custom service's
+ * newest name wins), how far each service's readings reach (as days where the person is), and what each read service
+ * said over the last 30 days.
+ */
+async function platformState(ctx: QueryContext, zone: string, now: number) {
+  const [billRows, reads, last30] = await Promise.all([
+    rows<{
+      id: string;
+      service: string;
+      name: string;
+      amount_cents: string | number;
+      every: BillEvery;
+      starts_on: Date | string;
+      ends_on: Date | string | null;
+      note: string;
+      by_name: string | null;
+    }>(
+      ctx.tx,
+      sql`select b.id, b.service, b.name, b.amount_cents, b.every, b.starts_on, b.ends_on, b.note,
+            nullif(coalesce(nullif(s.display_name, ''), u.full_name, ''), '') as by_name
+          from platform.platform_bills b
+          left join platform.staff s on s.user_id = b.recorded_by
+          left join app.users u on u.id = b.recorded_by
+          order by b.starts_on, b.created_at`,
+    ),
+    rows<ReadRow>(
+      ctx.tx,
+      sql`select service, read_from, read_through, problem, tried_at from platform.platform_reads`,
+    ),
+    rows<{ service: string; cents: string | number }>(
+      ctx.tx,
+      sql`select service, sum(amount_cents) as cents from platform.platform_charges
+          where service <> 'stripe' and charged_at >= ${new Date(now - 30 * DAY).toISOString()}::timestamptz
+          group by service`,
+    ),
+  ]);
+  const bills: BillRow[] = billRows.map((r) => ({
+    id: r.id,
+    service: r.service,
+    name: r.name,
+    amountCents: Number(r.amount_cents),
+    every: r.every,
+    startsOn: dayOf(r.starts_on),
+    endsOn: r.ends_on === null ? null : dayOf(r.ends_on),
+    note: r.note,
+    byName: r.by_name,
+  }));
+  const covers: PlatformReadCover[] = reads.map((r) => ({
+    service: r.service,
+    fromDay: r.read_from === null ? null : moneyToday(new Date(r.read_from).getTime(), zone),
+    throughDay:
+      r.read_through === null ? null : moneyToday(new Date(r.read_through).getTime(), zone),
+  }));
+  const today = moneyToday(now, zone);
+  const readToday = (service: string) =>
+    platformServiceReads(service) &&
+    covers.some((c) => c.service === service && c.throughDay !== null && c.throughDay >= today);
+  const readLast30 = (service: string) =>
+    Number(last30.find((r) => r.service === service)?.cents ?? 0);
+  /** What a service comes to a month now: what it read the last 30 days, or its bill in force. */
+  const monthly = (service: string) => {
+    if (readToday(service)) return readLast30(service);
+    const bill = billOn(
+      bills.filter((b) => b.service === service),
+      today,
+    );
+    return bill ? billMonthly(bill) : 0;
+  };
+  const services = [...new Set([...PLATFORM_SERVICES, ...bills.map((b) => b.service)])] as string[];
+  return { bills, reads, covers, today, readToday, readLast30, monthly, services };
+}
+
 export const platformMoney = defineQuery({
   name: 'platform.money',
   description:
-    'Admin → Money: HandsFreeOS’s own books between two moments. Money in (plans, paid add-ons, balance top-ups and texting fees that reached Stripe), refunds, costs (what each provider cost for what was used, texting fees passed on, Stripe’s card fees estimated at 2.9% + 30¢ a charge, affiliates’ shares) and profit; what businesses were charged from their balances against what it cost, and what our own businesses used; each provider’s cost with what it was for; a bar a day (a month past 92 days). Also, as things stand now: paying, trial and behind plans and add-ons with what they bring in a month, and what’s unused on businesses’ balances. Monthly bills that aren’t per use aren’t counted.',
+    'Admin → Money: HandsFreeOS’s own books between two moments. Money in (plans, paid add-ons, balance top-ups and texting fees that reached Stripe), refunds, costs (what each provider cost for what was used, texting fees passed on, Stripe’s fees as Stripe says where they’ve been read and 2.9% + 30¢ a charge where not (cardFeesFrom), affiliates’ shares, and platform bills: Vercel, Supabase, Fly.io, Expo and the rest, as typed in or read, spread over the days they cover) and profit, with Stripe’s fees and platform bills taken out; what businesses were charged from their balances against what it cost, and what our own businesses used; each provider’s cost with what it was for; each platform bill; a bar a day (a month past 92 days). Also, as things stand now: paying, trial and behind plans and add-ons with what they bring in a month, platform bills a month, and what’s unused on businesses’ balances.',
   input: AdminMoneyGetInput,
   output: AdminMoneyGetOutput,
   permission: 'platform.money.manage',
   scope: onPlatform,
   async handler(ctx, input) {
-    const [lines, now] = await Promise.all([
+    const [lines, now, state] = await Promise.all([
       booksLines(ctx, input.from, input.to, input.zone),
       rows<{ key: string; count: string | number; cents: string | number }>(
         ctx.tx,
         sql`select * from private.admin_money_now()`,
       ),
+      platformState(ctx, input.zone, Date.now()),
     ]);
-    const books = moneyBooks(lines, moneyDays(input.from, input.to, input.zone));
+    const books = moneyBooks(lines, moneyDays(input.from, input.to, input.zone), {
+      bills: state.bills,
+      covers: state.covers,
+    });
     const at = (key: string) => {
       const r = now.find((n) => n.key === key);
       return { count: Number(r?.count ?? 0), cents: Number(r?.cents ?? 0) };
@@ -140,6 +255,8 @@ export const platformMoney = defineQuery({
       costs: books.costs,
       usage: books.usage,
       credit: books.credit,
+      cardFeesFrom: books.cardFeesFrom,
+      platform: [...books.platform],
       providers: books.providers.map((p) => ({
         ...p,
         name: MONEY_PROVIDER_NAMES[p.provider],
@@ -152,6 +269,7 @@ export const platformMoney = defineQuery({
         plans,
         addons,
         monthlyCents: plans.paying.monthlyCents + addons.paying.monthlyCents,
+        billsMonthlyCents: state.services.reduce((sum, s) => sum + state.monthly(s), 0),
         balances: { held: at('balances_held'), owed: at('balances_owed') },
       },
     };
@@ -224,7 +342,8 @@ export const platformMoneyLog = defineQuery({
           tag: moneyLogTag(row),
           what: moneyLogWhat(row, addonName),
           workspaceId: r.workspace_id,
-          business: r.business,
+          business:
+            r.kind === 'stripe_fee' || r.kind === 'platform' ? MONEY_WORDS.ourselves : r.business,
           own: r.own,
           status: r.status,
           inCents: Number(r.in_cents),
@@ -333,4 +452,76 @@ export const platformProviderBalances = defineQuery({
   },
 });
 
-export const adminMoneyQueries = [platformMoney, platformMoneyLog, platformProviderBalances];
+export const platformBills = defineQuery({
+  name: 'platform.bills',
+  description:
+    'Admin → Money → Platform bills: what HandsFreeOS pays to run. Each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, and any other typed in) with its bill as typed (amount, a month, a year or one time, since when, by whom), whether it’s read from its own billing (Vercel) and how that went, what it came to over the last 30 days, and a month now. Also how far Stripe’s fees have been read from Stripe, and the month’s total.',
+  input: PlatformBillsInput,
+  output: PlatformBillsOutput,
+  permission: 'platform.money.manage',
+  scope: onPlatform,
+  async handler(ctx, input) {
+    const now = Date.now();
+    const state = await platformState(ctx, input.zone, now);
+    const readState = (service: PlatformRead) => {
+      const r = state.reads.find((x) => x.service === service);
+      return r
+        ? { through: isoOrNull(r.read_through), problem: r.problem, triedAt: isoOrNull(r.tried_at) }
+        : null;
+    };
+    const last30Days = Array.from({ length: 30 }, (_, i) => moneyDayAfter(state.today, -i));
+    const services = state.services.map((service) => {
+      const mine = state.bills.filter((b) => b.service === service);
+      const inForce = billOn(mine, state.today);
+      const bill = inForce ?? mine[mine.length - 1] ?? null;
+      const named = isPlatformService(service);
+      const reads = platformServiceReads(service);
+      const typed30 = last30Days.reduce(
+        (sum, d) => sum + mine.reduce((s, b) => s + billOnDay(b, d), 0),
+        0,
+      );
+      return {
+        service,
+        name: platformServiceName(service, bill?.name),
+        for: named ? PLATFORM_SERVICE_FOR[service] : '',
+        billingUrl: named ? PLATFORM_SERVICE_PAGES[service] : null,
+        custom: !named,
+        reads,
+        read: reads ? readState(service as PlatformRead) : null,
+        bill: bill
+          ? {
+              id: bill.id,
+              amountCents: bill.amountCents,
+              every: bill.every,
+              startsOn: bill.startsOn,
+              endsOn: bill.endsOn,
+              note: bill.note,
+              byName: bill.byName,
+              state:
+                bill.every === 'once'
+                  ? ('once' as const)
+                  : bill.startsOn > state.today
+                    ? ('starts' as const)
+                    : bill.endsOn !== null && bill.endsOn < state.today
+                      ? ('stopped' as const)
+                      : ('on' as const),
+            }
+          : null,
+        last30Cents: state.readToday(service) ? state.readLast30(service) : Math.round(typed30),
+        monthlyCents: state.monthly(service),
+      };
+    });
+    return {
+      services,
+      stripe: readState('stripe'),
+      monthlyCents: services.reduce((sum, s) => sum + s.monthlyCents, 0),
+    };
+  },
+});
+
+export const adminMoneyQueries = [
+  platformMoney,
+  platformMoneyLog,
+  platformProviderBalances,
+  platformBills,
+];
