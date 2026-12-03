@@ -1,6 +1,6 @@
 {
   "area": "design",
-  "title": "The Design Studio add-on: Designs, Templates (ready-made and the business’s own), New design, the editor with its pages, icons, graphics, frames and photo grids, charts, tables, QR codes, free photos, AI pictures, cropping, groups, a box to pick with and a right-click menu, drawn shapes, locks, typed sizes and holds, word effects on tiles that show them, ready-made looks for words, curved and wavy words, 3D shapes and words, motion with exact times and ramps, a sound under the design with its start, end, fades and beat, video clips on a page, cut to the part that plays, free videos and free music brought in from a library, Play and the timeline that all of it is dragged along, Look and Motion as the two tabs of the panel on the right, AI words, the brand kit’s logos, colors and fonts and the Assistant beside it, Download, See it on a product (a page shown on a T-shirt, a mug, a sign and more), Earlier versions, Change size, Put on a customer, Make one for each customer and Make it an email; and on the phone, Designs and one design to see, share and reword",
+  "title": "The Design Studio add-on: Designs, Templates (ready-made and the business’s own), New design, the editor with its pages, icons, graphics, frames and photo grids, charts, tables, QR codes, free photos, AI pictures, cropping, groups, a box to pick with and a right-click menu, drawn shapes, locks, typed sizes and holds, word effects on tiles that show them, ready-made looks for words, curved and wavy words, 3D shapes and words, motion with exact times and ramps, Music on the left, where a design gets its sound, a sound under the design with its start, end, fades and beat, video clips on a page, cut to the part that plays, free videos and free music brought in from a library, Play and the timeline that all of it is dragged along, Look and Motion as the two tabs of the panel on the right, AI words, the brand kit’s logos, colors and fonts and the Assistant beside it, Download, See it on a product (a page shown on a T-shirt, a mug, a sign and more), Earlier versions, Change size, Put on a customer, Make one for each customer and Make it an email; and on the phone, Designs and one design to see, share and reword",
   "checkedOn": "2026-12-03",
   "files": {
     "apps/mobile/src/addons/design/design.tsx": "5016205bd4b0",
@@ -20,22 +20,23 @@
     "apps/web/src/addons/design/editor/color.tsx": "f2eb4708faff",
     "apps/web/src/addons/design/editor/crop-dialog.tsx": "15a51913ea48",
     "apps/web/src/addons/design/editor/download-dialog.tsx": "db33fe19285f",
-    "apps/web/src/addons/design/editor/editor.tsx": "31be8ef34ba5",
+    "apps/web/src/addons/design/editor/editor.tsx": "cf1a5f331974",
     "apps/web/src/addons/design/editor/font-pick.tsx": "3e85ea362592",
     "apps/web/src/addons/design/editor/many-dialog.tsx": "52c2faee5555",
     "apps/web/src/addons/design/editor/mockup-dialog.tsx": "b24deb9fa15c",
-    "apps/web/src/addons/design/editor/motion-panel.tsx": "a3c740c6ee05",
+    "apps/web/src/addons/design/editor/motion-panel.tsx": "21ebd2c5551b",
+    "apps/web/src/addons/design/editor/music-panel.tsx": "8d560bd5a517",
     "apps/web/src/addons/design/editor/open.tsx": "177cc1395b84",
     "apps/web/src/addons/design/editor/page-menu.tsx": "a934a9fd3628",
     "apps/web/src/addons/design/editor/pages-strip.tsx": "c815e07c043f",
     "apps/web/src/addons/design/editor/player.tsx": "d92da52ca719",
     "apps/web/src/addons/design/editor/props.tsx": "d60e8bc36243",
-    "apps/web/src/addons/design/editor/rail.tsx": "b1d3437b00d1",
+    "apps/web/src/addons/design/editor/rail.tsx": "63983fa058a3",
     "apps/web/src/addons/design/editor/resize-dialog.tsx": "856ce2285fb5",
     "apps/web/src/addons/design/editor/save-file.ts": "b1858c263463",
     "apps/web/src/addons/design/editor/side.tsx": "04d65d26fd09",
     "apps/web/src/addons/design/editor/stage.ts": "60494bcf4939",
-    "apps/web/src/addons/design/editor/stock.tsx": "65f312dfe41a",
+    "apps/web/src/addons/design/editor/stock.tsx": "2453d43ab9dd",
     "apps/web/src/addons/design/editor/timeline.tsx": "99bdec5f886e",
     "apps/web/src/addons/design/editor/versions-dialog.tsx": "2789029773d8",
     "apps/web/src/addons/design/email/campaign-email-slot.tsx": "6fc85455a2f9",
@@ -423,56 +424,56 @@
     {
       "path": "Editor → ‹ Designs (or ‹ Templates): saves what isn’t saved, then goes back",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2071",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2079",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
     {
       "path": "Editor → the design’s name (type over it; Enter saves, Escape puts it back)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2091",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2099",
       "covered": "yes",
       "by": "design_rename_design"
     },
     {
       "path": "Editor → Template badge, and “You’re changing a template. Designs already started from it stay as they are.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2328",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2336",
       "covered": "yes",
       "by": "design_get_design template: true; the Templates place says the same"
     },
     {
       "path": "Editor → Saving… / Saved / Not saved yet / Couldn’t save, with Try saving again",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2101",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2109",
       "covered": "person",
       "by": "the editor’s own saving as the person works; design.design.save is on the add-on’s notForTheAssistant"
     },
     {
       "path": "Editor → someone saved a newer one: “<name> changed this design 5 minutes ago… Reload the page”, with Reload the page",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2317",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2325",
       "covered": "person",
       "by": "the editor’s own save being refused (design_changed_elsewhere); the Assistant reads the newest with design_get_design"
     },
     {
       "path": "Editor → Undo, Redo (also Ctrl/⌘ Z, and Shift or Y to redo)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2124",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2132",
       "covered": "person",
       "by": "the steps the person took in this window, kept only there"
     },
     {
       "path": "Editor → zoom: −, the percent, +, Fit the page (also Ctrl/⌘ and the wheel)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2140",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2148",
       "covered": "person",
       "by": "the person’s own view of the page while they design"
     },
     {
       "path": "Editor → Play (plays the design on the page itself, with its sound, from the page that’s showing to the last; off, with “Nothing moves yet…”, while there’s one page, nothing on it moves, it holds no video clip and it has no sound; a clip plays in its place, and “A clip didn’t load, so this is playing with its still picture…” says when one couldn’t)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2188",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2196",
       "covered": "person",
       "by": "watching a design move is the person’s, in the editor. The Assistant reads how it plays (design_get_design: each thing’s motion, each page’s seconds and turn, its video clips and which part of each plays, and its sound), says how long it runs, and the editor place says where Play is"
     },
@@ -486,56 +487,56 @@
     {
       "path": "Editor → Download (opens the Download box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2239",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2247",
       "covered": "person",
       "by": "a file drawn in the person’s browser and saved to their computer; the Assistant says where the button is, and can put the PDF or PNG on a customer’s page instead (design_put_on_record)"
     },
     {
       "path": "Editor → ⋯ (More for this design): Earlier versions, Change size, See it on a product, and Put on a customer and Make one for each customer (not on a template)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2249",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2257",
       "covered": "yes",
       "by": "design_list_versions and design_bring_back_version; design_resize_design; design_keep_as_picture with onProduct; design_put_on_record and design_put_on_each, which refuse a template with design_attach_template; the editor place says where the menu is"
     },
     {
       "path": "Editor → ⋯ → Make one for each customer (opens the box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2302",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2310",
       "covered": "yes",
       "by": "design_put_on_each (Confirm card) puts a file on each one’s page; the editor place says where the box is and what it hands over"
     },
     {
       "path": "Editor → ⋯ → Change size (opens the box, on the design itself)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2267",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2275",
       "covered": "yes",
       "by": "design_resize_design (Confirm card): a copy, or with copy false the design itself; the editor place says where it is"
     },
     {
       "path": "Editor → ⋯ → See it on a product (opens the box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2277",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2285",
       "covered": "yes",
       "by": "design_keep_as_picture (Confirm card) with onProduct keeps the same picture in Your pictures without the box; the editor place says where the box is and what it shows"
     },
     {
       "path": "Editor → Ask HandsFreeOS (also Ctrl/⌘ J): the Assistant opens beside the editor, which moves over for it",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2210",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2218",
       "covered": "yes",
       "by": "the Assistant itself; the editor place says where the button is and what it can change from there"
     },
     {
       "path": "Editor → the Assistant changed this design: the page shows it at once (“The Assistant changed this design. Undo takes it back.”), a new name too",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2009",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2017",
       "covered": "yes",
       "by": "design_change_design and design_rename_design answer what was done; the editor place says Undo takes it back and Earlier versions keeps what it was"
     },
     {
       "path": "Editor → a screen too small: “The editor needs a bigger screen…”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2064",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2072",
       "covered": "yes",
       "by": "the editor place says it needs a computer or a tablet turned sideways"
     },
@@ -547,93 +548,93 @@
       "by": "the person’s own view of the page while they design"
     },
     {
-      "path": "Editor → left rail: Words, Pictures, Videos, Shapes, Icons, Graphics, Frames, Charts, Tables, QR code, Brand kit, Layers (each opens its panel; × closes it)",
+      "path": "Editor → left rail: Words, Pictures, Videos, Music, Shapes, Icons, Graphics, Frames, Charts, Tables, QR code, Brand kit, Layers (each opens its panel; × closes it)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:287",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:297",
       "covered": "yes",
       "by": "the editor place names each panel and what it adds"
     },
     {
       "path": "Editor → Words → Add a heading / Add a subheading / Add a line of body words",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:377",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:390",
       "covered": "yes",
       "by": "design_change_design add_words, style heading, subheading or body, with its text. design_change_design (Confirm card; after design_get_design, which names each thing by id and where it is). It places things by numbers, never by eye"
     },
     {
       "path": "Editor → Words → Ready-made looks: “A font, a color and an effect that go together. Click one, then type your own words over it.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:383",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:396",
       "covered": "yes",
       "by": "the editor place says where the looks are and what one is; design_change_design’s add_words says what each look is"
     },
     {
       "path": "Editor → Words → Ready-made looks → Poster, Neon sign, Sticker, Elegant, Retro, Pop, Open letters, Marker, Speed, Color split, Raised, Misprint: each a tile with its sample words drawn in the look; a click adds those words to the page, sized like a heading, under the words already there",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:461",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:474",
       "covered": "yes",
       "by": "design_change_design add_words with look: poster, neon, sticker, elegant, retro, pop, open, marker, speed, colorsplit, raised or misprint, and its own text (a headline unless style says smaller; a font, color or effect said in the same step wins). design_change_design (Confirm card; after design_get_design, which names each thing by id and where it is). It places things by numbers, never by eye. It never sees a tile’s picture; the tool says what each look is"
     },
     {
       "path": "Editor → Words → Your details: business name, phone, website, address, license number, each added with a click",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:394",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:407",
       "covered": "yes",
       "by": "design_change_design add_words with the detail itself, read with get_settings business and phone"
     },
     {
       "path": "Editor → Words → A customer’s details: First name, Last name, Full name, Email, Phone, Street address, City, State, ZIP code, Company, each added as a blank with a click",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:410",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:423",
       "covered": "yes",
       "by": "a blank typed in a thing’s text, like {{person.first_name}} (design_change_design names every one); the editor place says where the buttons are"
     },
     {
       "path": "Editor → Words → A customer’s details → Name and mailing address (three lines, for a postcard’s back)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:421",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:434",
       "covered": "yes",
       "by": "design_change_design add_words with the three lines typed: the full name, the street address, then city, state and ZIP code"
     },
     {
       "path": "Editor → Words → A customer’s details: “It’s filled in when you make one for each customer…”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:401",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:414",
       "covered": "yes",
       "by": "the editor place says a blank shows as typed until the design is made for somebody, and what fills it"
     },
     {
       "path": "Editor → Words → no details yet: where to add a website, an address and a phone number",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:386",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:399",
       "covered": "yes",
       "by": "get_settings business and phone say what is set; the words name the same settings"
     },
     {
       "path": "Editor → Pictures → Upload pictures (people who can change the business’s pages; “n pictures uploaded.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:804",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:817",
       "covered": "person",
       "by": "choosing files on the person’s own computer; picture.begin_upload is the upload box’s own"
     },
     {
       "path": "Editor → Pictures → each of Your pictures, added with a click (into the frame that’s picked, or the next empty frame of a photo grid that’s picked; otherwise as a new picture); “Getting it ready…” on one still being made",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:849",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:862",
       "covered": "yes",
       "by": "design_change_design add_picture with a pictureId from read_picture_list (ready ones only; one still being made is refused, saying so); change with pictureId (or photo) on a frame’s id puts it in that frame"
     },
     {
       "path": "Editor → Pictures → “Click a picture to put it in the frame that’s picked.” (in place of the usual hint, while a frame or a photo grid with an empty frame is picked; the logo, a free photo and a made picture go in it too)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:769",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:782",
       "covered": "yes",
       "by": "design_change_design change on the frame’s id with pictureId, or photo exactly as design_search_photos answered it; the editor place says how a frame is filled"
     },
     {
       "path": "Editor → Pictures → “No pictures yet…”, “Your pictures didn’t load…”, and where they’re kept",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:871",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:884",
       "covered": "yes",
       "by": "read_picture_list; the editor place says they are kept in Your pictures"
     },
@@ -675,217 +676,294 @@
     {
       "path": "Editor → Pictures → Your pictures / Free photos (the two only where free photos are set up)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:756",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:769",
       "covered": "yes",
       "by": "design_search_photos answers on: false, with what to use instead, where free photos aren’t set up; read_picture_list is Your pictures"
     },
     {
       "path": "Editor → Pictures → Free photos → Search free photos, with Search; “Search for a photo. They’re free to use on anything you make, with nothing owed.” before a search",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1689",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1702",
       "covered": "yes",
       "by": "design_search_photos query: a few words for what should be in the photo"
     },
     {
       "path": "Editor → Pictures → Free photos → Any shape, Wide, Tall, Square",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1713",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1726",
       "covered": "yes",
       "by": "design_search_photos shape: any, wide, tall or square"
     },
     {
       "path": "Editor → Pictures → Free photos → each photo found, added with a click, with who took it; “Nothing found for <words>. Try other words.”; Show more",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1750",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1763",
       "covered": "partly",
       "by": "design_search_photos photos[] (id, size, who took it, and what’s in it in words) and more, with page for the next ones; design_change_design add_photo puts one on, exactly as answered. The Assistant picks by a photo’s words, never by seeing it"
     },
     {
       "path": "Editor → Pictures → Free photos → why a search didn’t work: too many people looking just now, or the photos couldn’t be reached",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1665",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1678",
       "covered": "yes",
       "by": "design_search_photos refuses with photos_busy or photos_failed, each saying what to do"
     },
     {
       "path": "Editor → Pictures → Free photos → “Free photos come from Unsplash.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1776",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1789",
       "covered": "yes",
       "by": "design_search_photos’s own words say a business may use them free, with no credit on the design; the editor place says where they come from and that no credit is needed"
     },
     {
       "path": "Editor → Shapes → Box, Rounded box, Circle, Line, and 16 drawn shapes (Triangle, Right triangle, Diamond, Pentagon, Hexagon, Octagon, Star, Burst, Arrow, Two-way arrow, Chevron, Heart, Speech bubble, Plus, Slanted box, Trapezoid), each added with a click",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:646",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:659",
       "covered": "yes",
       "by": "design_change_design add_shape: rect, rounded, ellipse, line or a drawn shape by its key (star, arrow, heart, speech-bubble…), with fill, outline and where it goes; design_get_design reads a drawn shape back by that key"
     },
     {
       "path": "Editor → Icons → Find an icon; All and each kind (Contact, Marks and arrows, Business, Home and trades, Food and fun, Nature and weather, People and health)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1149",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1162",
       "covered": "yes",
       "by": "design_change_design add_icon with icon: what it shows, in a word or two; one it can’t find is refused, with a few to try"
     },
     {
       "path": "Editor → Icons → each icon, added with a click, in the brand color where there is one; “No icon matches <words>. Try a plainer word…”",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1183",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1196",
       "covered": "yes",
       "by": "design_change_design add_icon, with color (a color, or \"brand\") and where it goes. design_change_design (Confirm card; after design_get_design, which names each thing by id and where it is). It places things by numbers, never by eye"
     },
     {
       "path": "Editor → Graphics → “Click a graphic to add it to the page, in your brand color. Put words on top of a seal or a ribbon.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1226",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1239",
       "covered": "yes",
       "by": "the editor place says what Graphics adds and how to add one"
     },
     {
       "path": "Editor → Graphics → Find a graphic; All and each kind (Seals and labels, Ribbons and banners, Lines and dividers, Backdrops, Doodles, Borders and wreaths)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1236",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1249",
       "covered": "yes",
       "by": "design_change_design add_graphic with graphic: its key, or what it shows in a word or two (the step lists every key by kind); one it can’t find is refused, with a few to try"
     },
     {
       "path": "Editor → Graphics → each graphic, added with a click, in the brand color where there is one; “No graphic matches <words>. Try a plainer word, like ribbon, seal or arrow.”",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1274",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1287",
       "covered": "yes",
       "by": "design_change_design add_graphic, with color (a color, or \"brand\"), color2 and color3 where it has them, and where it goes and how wide. design_change_design (Confirm card; after design_get_design, which names each thing by id and says a graphic’s key and its colors). It places things by numbers, never by eye"
     },
     {
       "path": "Editor → Videos → Your videos / Free videos (the two only where free videos are set up, and for people who can change the business’s records; Your videos is everything Videos shows otherwise)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:540",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:553",
       "covered": "yes",
       "by": "design_search_videos answers on: false, with what to use instead, where free videos aren’t set up; design_get_design reads the clips a design holds, which is Your videos’ In this design"
     },
     {
       "path": "Editor → Videos (Your videos, where there are two lists) → “A clip is a picture that moves. It plays in Play and in a video of your design.”, and Add a video clip: a file from the computer (“An MP4, MOV or WebM file, up to 25 MB and 3 minutes.”, “Use a clip that’s yours to use…”; for people who can change the business’s records, and who to ask otherwise; why a file wasn’t taken: the wrong kind, over 25 MB, over 3 minutes, or one this browser can’t play). It goes on the page that’s showing, and a page that shows for less time is made as long as the clip (“Kitchen before.mp4 is on your page, and the page now shows for 12 s so all of it is seen. Press Play to watch it.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:597",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:610",
       "covered": "person",
       "by": "the file is picked from the person’s own computer, so only a person adds a clip of their own (a free video the Assistant can bring in: see Free videos); the editor place says where, which files a design takes, that a clip starts when its page does and that a shorter page is made as long as it. design_change_design reads a clip that’s there, says which part of it plays, and puts a clip the design holds on another page (add_clip with clipOf) or in a frame"
     },
     {
       "path": "Editor → Videos → “A frame is picked: the clip you add goes in it, cut to its shape.” (while a frame is picked, on both lists)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:551",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:564",
       "covered": "yes",
       "by": "design_change_design change on the frame’s id with clipOf, the id of a clip the design holds, or add_frame with clipOf; the editor place says a clip goes into a frame that’s picked. A clip of the person’s own is theirs to add; a free video goes in a frame the same way, with clip as design_bring_in_free_media answered it"
     },
     {
       "path": "Editor → Videos → In this design: each clip the design holds, with its still, its name and how long it is (“Kitchen before.mp4 · 12 s”); a click puts it on this page as well, whole, or in the frame that’s picked (a free video that was brought in is listed like any other; a clip whose file was deleted isn’t listed)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:491",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:504",
       "covered": "yes",
       "by": "design_change_design add_clip with clipOf: the id of a thing on the design that holds the clip, from design_get_design, and page for which page (the first when none is said); clipFrom, clipTo and clipAgain in the same step cut it. A page that shows for less time than the part that plays is made as long as it, and the card says so. Refused, saying a clip says is: video, when the id isn’t a clip’s. design_get_design (a video clip says is: video, with clip for its file’s name, clipSeconds, clipFrom, and clipTo, clipAgain and fileGone when they apply)"
     },
     {
-      "path": "Editor → Videos → “A picture or a PDF shows the clip’s first picture.” and “A clip plays without its own sound for now. For music or a voice, add a sound under Motion with nothing picked.”",
+      "path": "Editor → Videos → “A picture or a PDF shows the clip’s first picture.” and “A clip plays without its own sound for now. For music or a voice, add a sound under Music, on the left.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:620",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:633",
       "covered": "yes",
       "by": "the editor place says both: a still picture of a clip is its first picture, and a clip is silent, with music or a voice as the design’s sound (change_sound)"
     },
     {
       "path": "Editor → Videos → Free videos → Search free videos, with Search (“Like “coffee” or “city at night””); the ones picked most show before a search",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:326",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:325",
       "covered": "yes",
       "by": "design_search_videos query: a few words for what should be in the video; left empty, it answers the ones picked most"
     },
     {
       "path": "Editor → Videos → Free videos → Any shape, Wide, Tall",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:344",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:343",
       "covered": "yes",
       "by": "design_search_videos shape: any, wide or tall"
     },
     {
       "path": "Editor → Videos → Free videos → each video found, with its still and how long it is; it plays, without sound, while the pointer is on it. A click brings it in (the others dim until it’s there) and puts it on the page that’s showing, or in the frame that’s picked; a page that shows for less time is made as long as it (“Coffee.mp4 is on your page, and the page now shows for 12 s so all of it is seen…”). “Nothing found for <words>. Try other words.”, “Nothing to show right now. Search for something.”; Show more",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:204",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:203",
       "covered": "partly",
       "by": "design_search_videos videos[] (id, title, seconds, width and height) and more, with page for the next ones. design_bring_in_free_media (Confirm card; one at a time, and only one the person asked for or agreed to) with kind: video and its id keeps the design’s own copy and answers clip; design_change_design add_clip with clip, exactly as answered, puts it on a page (add_frame, or change on a frame, with clip puts it in a frame), and a page that shows for less time is made as long as it. The Assistant picks by a video’s title, never by seeing it"
     },
     {
       "path": "Editor → Videos → Free videos → why a search didn’t work (too many people looking just now, or the free videos couldn’t be reached), and why one wasn’t brought in (it isn’t in the library anymore, it’s over 25 MB or 3 minutes, it came in a kind of file a design can’t keep, the page is full, or the person can’t add files to the business’s records)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:351",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:350",
       "covered": "yes",
       "by": "design_search_videos refuses with stock_busy or stock_failed; design_bring_in_free_media with stock_gone, stock_too_big, stock_too_long, stock_unreadable, stock_design_gone or stock_not_yours; and add_clip on a full page is refused. Each says what to do"
     },
     {
       "path": "Editor → Videos → Free videos → “Free videos come from Coverr. Free to use on anything you make, with nothing owed.” (Coverr a link)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:388",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:387",
       "covered": "yes",
       "by": "design_search_videos’s own words say they’re from Coverr and that a business may use them free, and its answer says to say “Video from Coverr” when it offers one; the editor place says where they come from and that nothing is owed"
     },
     {
+      "path": "Editor → Music → Your sound and Free music, two lists (Free music only where free music is set up, and for people who can change the business’s records)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/music-panel.tsx:47",
+      "covered": "yes",
+      "by": "design_search_music answers on: false, with what to use instead, where free music isn’t set up; the editor place says where Free music is"
+    },
+    {
+      "path": "Editor → Music → Your sound → “One sound plays under the whole design: in Play, and in a video of it.”, and Add a sound: a file from the computer (“An MP3, M4A or AAC file, up to 25 MB and 10 minutes.”, “Use a sound that’s yours to use…”; for people who can change the business’s records, and who to ask otherwise; why a file wasn’t taken). A song’s beat is found as it’s added, and the message says so (“Jingle.mp3 plays under your design now, and its beat (120 a minute) is marked on the timeline. Press Play to hear it.”)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/music-panel.tsx:104",
+      "covered": "person",
+      "by": "the file is picked from the person’s own computer, so only a person adds a sound of their own or swaps it for one (a free song the Assistant can put under the design: see Free music); the editor place says where, which files a design takes, and that one sound plays under the whole design. change_sound and remove_sound on a design with no sound are refused, saying a free song can go under it and that a person adds one of their own under Music, on the left"
+    },
+    {
+      "path": "Editor → Music → Your sound → the sound the design has: its name and how long it is, “Music from Coverr” (a link) on one that came from the free music, and “This design’s sound isn’t there anymore: its file was deleted. Add it again, or remove it.”",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/music-panel.tsx:69",
+      "covered": "yes",
+      "by": "design_get_design sound: its name and seconds, freeFrom: Coverr on one that came from the free music, and fileGone when its file was deleted"
+    },
+    {
+      "path": "Editor → Music → Your sound → Use another (another file from the computer takes its place)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/music-panel.tsx:107",
+      "covered": "person",
+      "by": "the file is picked from the person’s own computer, so only a person adds a sound of their own or swaps it for one (a free song the Assistant can put under the design: see Free music); the editor place says where, which files a design takes, and that one sound plays under the whole design. change_sound and remove_sound on a design with no sound are refused, saying a free song can go under it and that a person adds one of their own under Music, on the left"
+    },
+    {
+      "path": "Editor → Music → Your sound → Change how it plays (“How loud it is, when it starts, which part plays, its fades and its beat. They open under Motion, on the right.”): opens Sound under Motion, with nothing picked",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/music-panel.tsx:123",
+      "covered": "yes",
+      "by": "design_change_design (Confirm card; after design_get_design, which reads the sound) change_sound sets each of them: volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, playAgain, and its beat as bpm and firstBeat; the editor place says they’re under Motion on the right, and that this button opens them"
+    },
+    {
+      "path": "Editor → Music → Your sound → Remove (“The sound is off your design.”; its file stays with the design’s files)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/music-panel.tsx:135",
+      "covered": "yes",
+      "by": "design_change_design remove_sound (Confirm card): the sound is off the design, and its file stays on the design’s record, so an earlier version still plays it"
+    },
+    {
+      "path": "Editor → Music → Free music → Search free music, with Search (“Like “calm” or “piano””); the ones picked most show before a search; “Nothing found for <words>. Try other words.”; Show more; and why a search didn’t work",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:478",
+      "covered": "yes",
+      "by": "design_search_music query: a mood, a kind of music or an instrument (left empty, the ones picked most), and page for the next ones while more says so. It refuses with stock_busy or stock_failed, each saying what to do"
+    },
+    {
+      "path": "Editor → Music → Free music → each song, with its name, its kinds and moods and how long it is (“Acoustic · Calm, Hopeful · 2 min 5 s”)",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:535",
+      "covered": "yes",
+      "by": "design_search_music songs[]: id, name, seconds, genres, moods, instruments and tempo"
+    },
+    {
+      "path": "Editor → Music → Free music → a song’s play button: Listen to <name>, then Stop <name> (one plays at a time, and it stops when the list is left; “<name> wouldn’t play just now. You can still use it, or try it again in a minute.”; “This one can’t be heard before it’s picked.” on one with no sample)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:553",
+      "covered": "person",
+      "by": "the Assistant can’t play a song or hear one: it says what each is like from its kinds, moods, instruments and tempo, and its answer says so. Listening is the person’s, here"
+    },
+    {
+      "path": "Editor → Music → Free music → Use, beside a song: it’s copied into the design (the others wait until it’s there, then Your sound shows it) and plays under all of it, in place of the sound it had; its beat is found as it’s added (“Morning Light.mp3 plays under your design now, and its beat (120 a minute) is marked on the timeline…”); and why one wasn’t brought in",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:586",
+      "covered": "partly",
+      "by": "design_bring_in_free_media (Confirm card; one at a time, and only one the person asked for or agreed to) with kind: song and its id keeps the design’s own copy and answers sound; design_change_design add_sound with sound, exactly as answered, puts it under the design, in place of the one it had, and change_sound then says how it’s played. It refuses with stock_gone, stock_too_big, stock_too_long or stock_unreadable, each saying what to do. The Assistant can’t hear the song, so it marks no beat: Find the beat does, or change_sound with bpm from what the person says"
+    },
+    {
+      "path": "Editor → Music → Free music → “Free music comes from Coverr. Free to use on anything you make, with nothing owed.” (Coverr a link)",
+      "kind": "see",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:607",
+      "covered": "yes",
+      "by": "design_search_music’s own words say it’s from Coverr and that a business may use it free, and its answer says to say “Music from Coverr” when it offers one; the editor place says where it comes from and that nothing is owed"
+    },
+    {
       "path": "Editor → Frames → “A frame holds a picture in a shape. Click one to add it, then choose its picture.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1324",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1337",
       "covered": "yes",
       "by": "the editor place says what a frame is and how one is filled"
     },
     {
       "path": "Editor → Frames → each frame, added with a click: Box, Rounded box, Circle and the 16 drawn shapes (Triangle to Trapezoid), every shape but a line",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1340",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1353",
       "covered": "yes",
       "by": "design_change_design add_frame with shape (rect, rounded, ellipse or a drawn shape’s key; a line is refused), empty, or with pictureId or photo to come filled, and where it goes and how big. design_change_design (Confirm card; after design_get_design, which says which things are frames, which are empty and what each is cut to). It places things by numbers, never by eye"
     },
     {
       "path": "Editor → Frames → Photo grids: “Several frames laid out together. Add one, then click pictures to fill it, one frame after the next.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1372",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1385",
       "covered": "yes",
       "by": "the editor place says what a photo grid is and how one is filled"
     },
     {
       "path": "Editor → Frames → Photo grids → each of 14 layouts, added with a click, its frames grouped: Two side by side; Two, one above the other; Three side by side; Three in a column; Four; One big, two beside it; Two, and one big beside them; One big, two under it; Two, and one big under them; One big, three under it; One big, three beside it; One beside two columns; Six; Nine",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1382",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1395",
       "covered": "yes",
       "by": "design_change_design add_grid with grid: its key (the step lists all 14), with pictureIds and photos to fill its frames in reading order (more than it has frames is refused, saying how many it holds), and x, y, width and height for where it goes; left out, it fills the page a little in from the edges. design_change_design (Confirm card; after design_get_design, which says which things are frames, which are empty and what each is cut to)"
     },
     {
       "path": "Editor → Charts → “Click a chart to add it to the page, then type your own names and numbers over ours.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1450",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1463",
       "covered": "yes",
       "by": "the editor place says what a chart is, its ten kinds and how its numbers are typed or pasted"
     },
     {
       "path": "Editor → Charts → For a few numbers: each kind, added with a click, with a few plain numbers to type over, in the brand color and font where there are any: Column chart, Bar chart, Line chart, Area chart, Pie chart, Donut chart, Funnel chart",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1431",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1444",
       "covered": "yes",
       "by": "design_change_design add_chart with chart (column, bar, line, area, pie, donut or funnel) and data: up to 12 labels and values, the person’s own. Without data it’s refused, saying to ask for the names and numbers: it never adds a chart with made-up ones. design_change_design (Confirm card; after design_get_design, which reads a chart as is: chart, with its kind, names and numbers, what it’s out of, its colors and what it hides). It places things by numbers, never by eye"
     },
     {
       "path": "Editor → Charts → For one number: Progress bar, Progress ring, Progress dots, each added with a click (“72%”, “9 of 10”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1457",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1470",
       "covered": "yes",
       "by": "design_change_design add_chart with chart (progress, ring or dots), data: one label and value, and of for what it’s out of (left out: 100, shown as a percent; ten for dots, a whole number up to 100). More than one number, or of on a list, is refused, saying why. design_change_design (Confirm card; after design_get_design, which reads a chart as is: chart, with its kind, names and numbers, what it’s out of, its colors and what it hides)"
     },
     {
       "path": "Editor → Tables → “Click a table to add it to the page. Then double-click a cell and type your own words over ours.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1472",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1485",
       "covered": "yes",
       "by": "the editor place says what a table is, its ten ready-made looks and how its words are typed or pasted"
     },
     {
       "path": "Editor → Tables → each of ten ready-made tables, added with a click, with plain words to type over, in the brand color and font where there are any: Colored heading; Colored heading, striped; Colored heading, boxed; Simple lines; Striped; Boxed cells; In a box; No lines; Names down the side; Heading and names",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1481",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1494",
       "covered": "yes",
       "by": "design_change_design add_table with cells: the table’s words, row by row, the person’s own (up to 20 rows of 8), and table: a look’s key (band, band-stripes, band-grid, lines, stripes, grid, box, bare, side or side-band; left out: band). Without cells it’s refused, saying to use the person’s own prices, hours and dates: it never adds a table with made-up words. design_change_design (Confirm card; after design_get_design, which reads a table as is: table, with its words row by row, its look, where each column’s words sit, its colors and its words’ size). It places things by numbers, never by eye"
     },
@@ -899,126 +977,126 @@
     {
       "path": "Editor → right panel → Motion, a video clip picked → Clip → its name and how long it is (“Kitchen before.mp4 · 12 s”), or “This clip isn’t there anymore: its file was deleted. Remove it from the page, or add the clip again.” in place of everything under it",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:837",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:808",
       "covered": "yes",
       "by": "design_get_design (a video clip says is: video, with clip for its file’s name, clipSeconds, clipFrom, and clipTo, clipAgain and fileGone when they apply). One whose file was deleted says fileGone: its place shows plain gray, and remove takes it off"
     },
     {
       "path": "Editor → right panel → Motion, a video clip picked → Clip → “Video from Coverr”, a link to it, under the name of a clip that came from the free videos",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:841",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:812",
       "covered": "yes",
       "by": "design_get_design: a video clip that came from the free videos says freeFrom: Coverr; bringing one in answers credit: “Video from Coverr” for the Assistant to say"
     },
     {
       "path": "Editor → right panel → Motion, a video clip picked → Clip → Which part plays → From: seconds into the clip where it starts playing (up to a fifth of a second before where it stops; “Counted from the start of the clip itself.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:857",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:828",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design (a video clip says is: video, with clip for its file’s name, clipSeconds, clipFrom, and clipTo, clipAgain and fileGone when they apply)): change on the clip’s id with clipFrom: seconds from the clip’s own start, kept to a hundredth. One past the clip’s end, or too near where it stops, is refused, saying how long the clip is and the latest it can start"
     },
     {
       "path": "Editor → right panel → Motion, a video clip picked → Clip → Which part plays → To: seconds into the clip where it stops (a round arrow, “Back to its own end”, once one is set)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:866",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:837",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design (a video clip says is: video, with clip for its file’s name, clipSeconds, clipFrom, and clipTo, clipAgain and fileGone when they apply)): change on the clip’s id with clipTo: seconds from the clip’s own start; 0 puts it back to the clip’s own end. One before where it starts, or past its end, is refused, saying where it can stop"
     },
     {
       "path": "Editor → right panel → Motion, a video clip picked → Clip → Start again when it runs out (shown while the part that plays is shorter than its page shows for)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:881",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:852",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design (a video clip says is: video, with clip for its file’s name, clipSeconds, clipFrom, and clipTo, clipAgain and fileGone when they apply)): change on the clip’s id with clipAgain: true, or false to hold its last picture until the page ends"
     },
     {
       "path": "Editor → right panel → Motion, a video clip picked → Clip → what will happen: “It starts when its page does.”, then “It plays for as long as its page shows.”, “Its page shows for 5 s, so the last 7 s of the clip isn’t seen.”, “It runs out 3 s in, then holds its last picture until the page ends.” or “It starts 3 times before its page ends.”; and “A clip plays without its own sound for now…”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:884",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:855",
       "covered": "yes",
       "by": "design_get_design (a video clip says is: video, with clip for its file’s name, clipSeconds, clipFrom, and clipTo, clipAgain and fileGone when they apply) beside its page’s seconds: the part that plays is clipTo, or clipSeconds when there’s none, less clipFrom. Shorter than the page shows for, it holds its last picture or starts again (clipAgain); longer, the page ends first"
     },
     {
       "path": "Editor → right panel → Motion, a video clip picked → Clip → Show the page for 12 s (where the page ends before the clip does, or the clip runs out first): the page shows for as long as the part that plays, a second at least",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:893",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:864",
       "covered": "yes",
       "by": "design_change_design change_page with seconds: how long the part that plays is (clipTo, or clipSeconds, less clipFrom), on the clip’s page, 1 to 180"
     },
     {
       "path": "Editor → right panel → Motion, something picked → Comes in: None, and a tile for each way that plays itself under the pointer (Fade, Rise, Drop, From the left, From the right, Grow, Settle, Pop, Bounce, Spin, Swing, Flip, Unfold, Fly in, Drift; and For words: Typed, Letter by letter, Word by word, Line by line, Hop). Picking one plays that part of the page once. The tab is headed by the name of what’s picked, or “3 things”; several things picked change together",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1063",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1034",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads how each thing moves, under motion, and each page’s seconds and turn): change on the thing’s id with comeIn: fade, rise, drop, left, right, grow, settle, pop, bounce, spin, swing, flip, unfold, fly or drift, and for words alone type, letters, words, lines or hop (on anything else one of those is kept as rise); none takes it off. An add step takes it too, so a thing can be added already moving"
     },
     {
       "path": "Editor → right panel → Motion, something picked → Comes in → Starts after: seconds after its page starts, 0 to 180 (shown once it has a way in)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1120",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1091",
       "covered": "yes",
       "by": "design_change_design change with startAt: seconds, 0 to 180, kept to a hundredth. Refused, saying to pick how it comes in first, on a thing with no way in"
     },
     {
       "path": "Editor → right panel → Motion, something picked → Comes in → Takes: how long coming in lasts, in seconds, 0.1 to 10 (the way’s own time until one is typed; a round arrow beside a typed time, “Back to its own time”, puts it back)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1129",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1100",
       "covered": "yes",
       "by": "design_change_design change with comeInFor: seconds, 0.1 to 10, kept to a hundredth; 0 puts the way’s own time back. Refused, saying to pick how it comes in first, on a thing with no way in. design_get_design reads it under the thing’s motion (inFor)"
     },
     {
       "path": "Editor → right panel → Motion, something picked → While it shows: None, Pulse, Float, Sway, Turn, Blink, Shake, Heartbeat, Wobble (each a tile that plays itself; it starts as the thing finishes coming in)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1156",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1127",
       "covered": "yes",
       "by": "design_change_design change with whileShown: pulse, float, sway, turn, blink, shake, beat or wobble; none takes it off"
     },
     {
       "path": "Editor → right panel → Motion, something picked → Goes out: None, and the same ways backwards under their own names (Fade, Sink, Lift, To the left, To the right, Shrink, Swell, Pop, Bounce, Spin, Swing, Flip, Fold up, Fly out, Drift; and For words: Rubbed out, Letter by letter, Word by word, Line by line, Hop). Left alone, it has just gone as its page ends",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1075",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1046",
       "covered": "yes",
       "by": "design_change_design change with goOut: fade, rise, drop, left, right, grow, settle, pop, bounce, spin, swing, flip, unfold, fly or drift, and for words alone type, letters, words, lines or hop (on anything else one of those is kept as rise); none takes it off"
     },
     {
       "path": "Editor → right panel → Motion, something picked → Goes out → Starts after: seconds after its page starts when it starts to leave (shown once it has a way out; until one is typed it shows when it would leave to be gone as the page ends, and a round arrow, “Back to leaving as the page ends”, puts that back). It’s gone from then until the page ends",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1174",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1145",
       "covered": "yes",
       "by": "design_change_design change with goOutAt: seconds, up to 180, kept to a hundredth; 0 puts it back to leaving just as the page ends. Refused, saying to pick how it goes out first, on a thing with no way out. design_get_design reads it under the thing’s motion (outAt)"
     },
     {
       "path": "Editor → right panel → Motion, something picked → Goes out → Takes: how long going out lasts, in seconds, 0.1 to 10 (the way’s own time until one is typed; a round arrow puts it back)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1188",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1159",
       "covered": "yes",
       "by": "design_change_design change with goOutFor: seconds, 0.1 to 10, kept to a hundredth; 0 puts the way’s own time back. Refused, saying to pick how it goes out first, on a thing with no way out. design_get_design reads it under the thing’s motion (outFor)"
     },
     {
       "path": "Editor → right panel → Motion, something picked → Ramp (“How its speed changes as it comes in and goes out.”): Its own, Steady, Speeds up, Slows down, Slow at both ends, each a tile that plays itself under the pointer (shown once it comes in or goes out). Picking one plays that part of the page once. It means the same going out as coming in",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1207",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1178",
       "covered": "yes",
       "by": "design_change_design change with ramp: steady, up (starts slowly and ends fast), down (starts fast and comes gently to rest) or both (slow at both ends); own puts each way’s own back. Refused, saying to pick how it comes in or goes out first, on a thing that does neither. design_get_design reads it under the thing’s motion (ramp)"
     },
     {
       "path": "Editor → right panel → Motion, something picked → Speed: Slow, Medium or Fast (shown once it moves; a time typed under Takes is used in its place for that part)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1238",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1209",
       "covered": "yes",
       "by": "design_change_design change with pace: slow, medium or fast. Refused, saying to pick a motion first, on a thing that doesn’t move"
     },
     {
       "path": "Editor → right panel → Motion → Play this page (the page that’s showing, on its own)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:937",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:908",
       "covered": "person",
       "by": "watching a design move is the person’s, in the editor. The Assistant reads how it plays (design_get_design: each thing’s motion, each page’s seconds and turn), says how long it runs, and the editor place says where Play is"
     },
     {
       "path": "Editor → Timeline, beside Play: shows the timeline under the page, or hides it (offered where a design can move; open or shut is remembered in the person’s own browser)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2173",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2181",
       "covered": "person",
       "by": "how one person lays their editor out, kept in their own browser: nothing in the design changes. The editor place says where the timeline is and what each drag on it does; every time it drags is a number the Assistant reads with design_get_design and sets with design_change_design"
     },
@@ -1093,11 +1171,11 @@
       "by": "design_get_design reads each page’s turn and seconds; the editor place says a thing’s Starts after is counted from when its page starts"
     },
     {
-      "path": "Editor → Timeline → Sound, on a design with none: “No sound yet.” and Add a sound, which opens Sound under Motion, on the right",
+      "path": "Editor → Timeline → Sound, on a design with none: “No sound yet.” and Add a sound, which opens Music on the left, where one is added, and Sound under Motion on the right",
       "kind": "do",
       "file": "apps/web/src/addons/design/editor/timeline.tsx:760",
       "covered": "person",
-      "by": "the file is picked from the person’s own computer, so only a person adds a sound of their own (a free song the Assistant can put under the design: see Find free music); the editor place says where. change_sound and remove_sound on a design with no sound are refused, saying a free song can go under it and that a person adds one of their own under Motion"
+      "by": "the file is picked from the person’s own computer, so only a person adds a sound of their own (a free song the Assistant can put under the design: see Free music); the editor place says where. change_sound and remove_sound on a design with no sound are refused, saying a free song can go under it and that a person adds one of their own under Music, on the left"
     },
     {
       "path": "Editor → Timeline → Sound → the sound’s block, with its name and the shape of its loudness: drag it to change when in the design it starts (in focus, the arrow keys move it a tenth of a second and Shift a whole one); a click opens Sound under Motion, on the right",
@@ -1135,7 +1213,7 @@
       "by": "design_get_design sound: bpm and firstBeat when a beat is marked, beside soundAt and soundFrom. A beat falls soundAt + firstBeat − soundFrom + n × 60 ÷ bpm seconds into the design, for each whole n from the first one heard; the Assistant can’t hear the sound, so it can’t say whether the marks sit on the music"
     },
     {
-      "path": "Editor → Timeline → Sound → a sound that starts again: a mark at each start (“It starts again here”). One that starts after the design ends: a stub at the end to drag back (“Jingle.mp3 starts after the design ends, so it’s never heard. Drag it earlier.”). One whose file was deleted: a dashed block with no shape (“Its file isn’t there anymore. Add it again under Motion.”)",
+      "path": "Editor → Timeline → Sound → a sound that starts again: a mark at each start (“It starts again here”). One that starts after the design ends: a stub at the end to drag back (“Jingle.mp3 starts after the design ends, so it’s never heard. Drag it earlier.”). One whose file was deleted: a dashed block with no shape (“Its file isn’t there anymore. Add it again under Music, on the left.”)",
       "kind": "see",
       "file": "apps/web/src/addons/design/editor/timeline.tsx:1130",
       "covered": "yes",
@@ -1179,308 +1257,266 @@
     {
       "path": "Editor → right panel → Motion, nothing picked → “Nothing picked”, and “Pick something on the page to choose how it moves. With nothing picked, this is the whole page.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:949",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:920",
       "covered": "yes",
       "by": "the editor place says what Motion sets for a thing and for a page"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → This page → Shows for: seconds, 1 to 180, which is three minutes (5 unless it says)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:959",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:930",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads how each thing moves, under motion, and each page’s seconds and turn): change_page with seconds: 1 to 180, on the page named (the first when none is)"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Everything comes in: None, and a tile for each way (“One after another, from the top of the page down.”; grouped things come in together; “There’s nothing on this page yet.” on an empty page)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:982",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:953",
       "covered": "yes",
       "by": "design_change_design change_page with comeIn: a way, which sets every thing on the page to come in that way one after another from the top down, or none to take that off them all. Refused on a page with nothing on it"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Then, to the next page: None, Fade, Slide over, Push, Push up, Zoom, Wipe (each a tile that plays itself; picking one plays the turn once; “This is the last page, so there’s no next page to go to.” on the last)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1013",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:984",
       "covered": "yes",
       "by": "design_change_design change_page with turn: fade, slide, push, up, zoom or wipe; none takes it off. Refused on the last page, saying there’s no next page"
     },
     {
-      "path": "Editor → right panel → Motion, nothing picked → Sound → “One sound plays under the whole design: in Play, and in a video of it.”, and Add a sound: a file from the computer (“An MP3, M4A or AAC file, up to 25 MB and 10 minutes.”, “Use a sound that’s yours to use…”; for people who can change the business’s records, and who to ask otherwise; why a file wasn’t taken). A song’s beat is found as it’s added, and the message says so (“Jingle.mp3 plays under your design now, and its beat (120 a minute) is marked on the timeline. Press Play to hear it.”)",
+      "path": "Editor → right panel → Motion, nothing picked → Sound → on a design with none: “One sound plays under the whole design: in Play, and in a video of it.”, and Add music or a sound, which opens Music on the left (for people who can change the business’s records, and who to ask otherwise)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:530",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:516",
       "covered": "person",
-      "by": "the file is picked from the person’s own computer, so only a person adds a sound of their own or swaps it for one (a free song the Assistant can put under the design: see Find free music); the editor place says where, which files a design takes, and that one sound plays under the whole design. change_sound and remove_sound on a design with no sound are refused, saying a free song can go under it and that a person adds one of their own under Motion"
+      "by": "the file is picked from the person’s own computer, so only a person adds a sound of their own or swaps it for one (a free song the Assistant can put under the design: see Free music); the editor place says where, which files a design takes, and that one sound plays under the whole design. change_sound and remove_sound on a design with no sound are refused, saying a free song can go under it and that a person adds one of their own under Music, on the left"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → the sound it has (“Jingle.mp3 · 12 s”), or “This design’s sound isn’t there anymore: its file was deleted. Add it again, or remove it.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:562",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:539",
       "covered": "yes",
       "by": "design_get_design sound: its name and seconds, and fileGone when its file was deleted"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → “Music from Coverr”, a link to it, under the name of a sound that came from the free music",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:566",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:543",
       "covered": "yes",
       "by": "design_get_design sound: freeFrom: Coverr on one that came from the free music; bringing one in answers credit: “Music from Coverr” for the Assistant to say"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → How loud: 0 to 100%",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:589",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:566",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads the sound: its name, seconds, volume, soundAt, soundFrom, soundTo, fadeOut, fadeInSeconds, fadeOutSeconds and playAgain): change_sound with volume: 0 to 100"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → Starts at: seconds into the design when the sound starts (“Counted from the start of the design.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:600",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:577",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads the sound: its name, seconds, volume, soundAt, soundFrom, soundTo, fadeOut, fadeInSeconds, fadeOutSeconds and playAgain): change_sound with soundAt, in seconds from the design’s start; 0 is with the design"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → Which part plays → From: seconds into the sound where it begins (up to half a second before where it stops; “Counted from the start of the sound itself.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:613",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:590",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads the sound: its name, seconds, volume, soundAt, soundFrom, soundTo, fadeOut, fadeInSeconds, fadeOutSeconds and playAgain): change_sound with soundFrom, in seconds; one past the sound’s end is refused, saying how long the sound is"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → Which part plays → To: seconds into the sound where it stops (its own end until one is typed; a round arrow, “Back to its own end”, puts it back)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:622",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:599",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads the sound: its name, seconds, volume, soundAt, soundFrom, soundTo, fadeOut, fadeInSeconds, fadeOutSeconds and playAgain): change_sound with soundTo, in seconds from the sound’s own start; 0 puts its own end back. One past the sound’s end, or less than half a second after where it starts, is refused, saying where it can stop"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → Fades → Fades in over: seconds, 0 to 30 (0 is no fade in)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:640",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:617",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads the sound: its name, seconds, volume, soundAt, soundFrom, soundTo, fadeOut, fadeInSeconds, fadeOutSeconds and playAgain): change_sound with fadeInSeconds: seconds, 0 to 30, where 0 is no fade in"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → Fades → Fades out over: seconds, 0 to 30 (0 is no fade out; until one is typed it shows what will happen: 1 where the sound is cut short, 0 where it plays to its own end)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:649",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:626",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads the sound: its name, seconds, volume, soundAt, soundFrom, soundTo, fadeOut, fadeInSeconds, fadeOutSeconds and playAgain): change_sound with fadeOutSeconds: seconds, 0 to 30, where 0 is no fade out; or fadeOut: true or false for whether it fades at all. The two saying different things are refused, saying to say one"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → Start again when it runs out (offered when the sound is shorter than the design)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:658",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:635",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads the sound: its name, seconds, volume, soundAt, soundFrom, soundTo, fadeOut, fadeInSeconds, fadeOutSeconds and playAgain): change_sound with playAgain: true or false"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → what will happen: “It runs out 3 s in. After that the design plays in silence.”, “The design plays for 10 s, so the sound stops there.”, or “The design plays for 10 s, so a sound that starts after that is never heard. Pick an earlier start.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:662",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:639",
       "covered": "yes",
       "by": "design_get_design: the sound’s seconds, soundAt, soundFrom, soundTo and playAgain beside every page’s seconds (5 where it says none) say whether it runs out or is cut where the design ends"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → Beat, on a sound with none marked: “Mark a song’s beat on the timeline, and what you drag there lines up with it.”, and Find the beat, which listens to the sound (“Listening…”, then “Found 120 beats a minute. They’re marked on the timeline.”, “No steady beat was found in Jingle.mp3. If it has one, press Set it myself and type its beats a minute.” or “Jingle.mp3 couldn’t be listened to. Check your connection and try again.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:715",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:686",
       "covered": "person",
       "by": "the editor finds a beat by listening to the sound in the person’s own browser, and the Assistant can’t hear a sound; the editor place says so, and where Find the beat is. The Assistant sets a beat from how many beats a minute the person says: change_sound with bpm, and firstBeat for where the first one falls"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → Beat, on a sound with none marked → Set it myself: marks 120 beats a minute from the sound’s start, to type over",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:722",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:693",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads the sound with its beat, as bpm and firstBeat, when one is marked): change_sound with bpm: the beats a minute the person says, 40 to 240, and firstBeat: where the first one falls, in seconds from the sound’s own start (the start when it’s left out)"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → Beat → Beats a minute: 40 to 240",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:740",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:711",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads the sound with its beat, as bpm and firstBeat, when one is marked): change_sound with bpm: 40 to 240. One under 40 is refused, saying what a beat can be"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → Beat → Half as many, Twice as many (for a song heard at twice or half its beat; each is off where it would pass 40 or 240)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:750",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:721",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads the sound with its beat, as bpm and firstBeat, when one is marked): change_sound with bpm: half, or twice, the bpm it read"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → Beat → First beat at: seconds into the sound where its first beat falls (“Counted from the start of the sound itself. Move it a little if the marks on the timeline are just off the music.”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:771",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:742",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads the sound with its beat, as bpm and firstBeat, when one is marked): change_sound with firstBeat, in seconds from the sound’s own start, kept to a hundredth. One past the sound’s end is refused, saying how long the sound is; one for a sound with no beat is refused, saying to give its bpm in the same step"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → Beat → Find it again: listens to the sound again and puts back what it finds",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:775",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:746",
       "covered": "person",
       "by": "the editor finds a beat by listening to the sound in the person’s own browser, and the Assistant can’t hear a sound; the editor place says so, and where Find the beat is. The Assistant sets a beat from how many beats a minute the person says: change_sound with bpm, and firstBeat for where the first one falls"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → Beat → Take the beat off (the marks leave the timeline; nothing about how the sound is heard changes)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:781",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:752",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads the sound with its beat, as bpm and firstBeat, when one is marked): change_sound with bpm: 0. On a sound with no beat it’s refused, saying there’s none to take off"
     },
     {
-      "path": "Editor → right panel → Motion, nothing picked → Sound → Use another (another file from the computer takes its place)",
+      "path": "Editor → right panel → Motion, nothing picked → Sound → Change the sound, which opens Music on the left, where another takes its place",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:673",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:647",
       "covered": "person",
-      "by": "the file is picked from the person’s own computer, so only a person adds a sound of their own or swaps it for one (a free song the Assistant can put under the design: see Find free music); the editor place says where, which files a design takes, and that one sound plays under the whole design. change_sound and remove_sound on a design with no sound are refused, saying a free song can go under it and that a person adds one of their own under Motion"
-    },
-    {
-      "path": "Editor → right panel → Motion, nothing picked → Sound → Find free music (beside Add a sound, and beside Use another; only where free music is set up, and for people who can change the business’s records): opens Free music, “Pick a song to play under your design. Free to use on anything you make, with nothing owed.”",
-      "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:419",
-      "covered": "yes",
-      "by": "design_search_music answers on: false, with what to use instead, where free music isn’t set up; the editor place says where Find free music is"
-    },
-    {
-      "path": "Editor → right panel → Motion, nothing picked → Sound → Find free music → Search free music, with Search (“Like “upbeat”, “piano” or “calm””); the ones picked most show before a search; “Nothing found for <words>. Try other words.”; Show more; and why a search didn’t work",
-      "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:515",
-      "covered": "yes",
-      "by": "design_search_music query: a mood, a kind of music or an instrument (left empty, the ones picked most), and page for the next ones while more says so. It refuses with stock_busy or stock_failed, each saying what to do"
-    },
-    {
-      "path": "Editor → right panel → Motion, nothing picked → Sound → Find free music → each song, with its name, its kinds and moods and how long it is (“Acoustic · Calm, Hopeful · 2 min 5 s”)",
-      "kind": "see",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:564",
-      "covered": "yes",
-      "by": "design_search_music songs[]: id, name, seconds, genres, moods, instruments and tempo"
-    },
-    {
-      "path": "Editor → right panel → Motion, nothing picked → Sound → Find free music → a song’s play button: Listen to <name>, then Stop <name> (one plays at a time; “<name> wouldn’t play just now. You can still use it, or try it again in a minute.”; “This one can’t be heard before it’s picked.” on one with no sample)",
-      "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:582",
-      "covered": "person",
-      "by": "the Assistant can’t play a song or hear one: it says what each is like from its kinds, moods, instruments and tempo, and its answer says so. Listening is the person’s, here"
-    },
-    {
-      "path": "Editor → right panel → Motion, nothing picked → Sound → Find free music → Use this song: it’s copied into the design (the window stays until it’s there) and plays under all of it, in place of the sound it had; its beat is found as it’s added (“Morning Light.mp3 plays under your design now, and its beat (120 a minute) is marked on the timeline…”); and why one wasn’t brought in",
-      "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:608",
-      "covered": "partly",
-      "by": "design_bring_in_free_media (Confirm card; one at a time, and only one the person asked for or agreed to) with kind: song and its id keeps the design’s own copy and answers sound; design_change_design add_sound with sound, exactly as answered, puts it under the design, in place of the one it had, and change_sound then says how it’s played. It refuses with stock_gone, stock_too_big, stock_too_long or stock_unreadable, each saying what to do. The Assistant can’t hear the song, so it marks no beat: Find the beat does, or change_sound with bpm from what the person says"
-    },
-    {
-      "path": "Editor → right panel → Motion, nothing picked → Sound → Find free music → “Free music comes from Coverr.” (Coverr a link)",
-      "kind": "see",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:630",
-      "covered": "yes",
-      "by": "design_search_music’s own words say it’s from Coverr and that a business may use it free, and its answer says to say “Music from Coverr” when it offers one; the editor place says where it comes from and that nothing is owed"
+      "by": "the file is picked from the person’s own computer, so only a person adds a sound of their own or swaps it for one (a free song the Assistant can put under the design: see Free music); the editor place says where, which files a design takes, and that one sound plays under the whole design. change_sound and remove_sound on a design with no sound are refused, saying a free song can go under it and that a person adds one of their own under Music, on the left"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → Sound → Remove (“The sound is off your design.”; its file stays with the design’s files)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:682",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:653",
       "covered": "yes",
       "by": "design_change_design remove_sound (Confirm card): the sound is off the design, and its file stays on the design’s record, so an earlier version still plays it"
     },
     {
       "path": "Editor → right panel → Motion, nothing picked → “The whole design plays for 15 s.”, and “A picture or a PDF shows everything in its place.”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:1027",
+      "file": "apps/web/src/addons/design/editor/motion-panel.tsx:998",
       "covered": "yes",
       "by": "design_get_design: every page’s seconds (5 where it says none) add up to how long it plays; the editor place says a file is a still picture"
     },
     {
       "path": "Editor → QR code → Where it goes, with Add the QR code (“Type or paste the link the code should open.”, “Keep the link under 300 letters…”)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1583",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1596",
       "covered": "yes",
       "by": "design_change_design add_qr with link: a bare web address gets https:// put on it; a missing or too long link is refused, saying so"
     },
     {
       "path": "Editor → QR code → Your links: Your website, Call your number, each added with a click",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1597",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1610",
       "covered": "yes",
       "by": "design_change_design add_qr with the website or tel: and the number, read with get_settings business and phone"
     },
     {
       "path": "Editor → QR code → “For a booking page, a form or a review page, copy its link where you share it and paste it here.” and “Before you print, point your phone’s camera at the code…”",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1605",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1618",
       "covered": "yes",
       "by": "the editor place says the same: copy the link where it’s shared, keep it short, and test it with a phone before printing"
     },
     {
       "path": "Editor → Brand kit → Logo: Add your logo, or “No logo yet…” with where to add one",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:901",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:914",
       "covered": "yes",
       "by": "design_change_design add_logo; refused with where to add one when the brand kit has none"
     },
     {
       "path": "Editor → Brand kit → Color: the brand color, Use on what’s picked, or “No brand color yet…”",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:957",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:970",
       "covered": "yes",
       "by": "design_change_design change with color, fill or outline \"brand\": it follows the brand kit from then on"
     },
     {
       "path": "Editor → Brand kit → Font: the brand font, Use on the words picked, or HandsFreeOS’s own until one is picked",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1001",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1014",
       "covered": "yes",
       "by": "design_change_design change with font \"brand\": it follows the brand kit from then on"
     },
     {
       "path": "Editor → Brand kit → More logos: the brand kit’s other logos, each added with a click (it stays as it is: only the main logo follows the kit)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:927",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:940",
       "covered": "yes",
       "by": "design_change_design add_logo with logo 2 and up, in the order get_settings lists look.moreLogos; refused with how many the kit has when there is no such one"
     },
     {
       "path": "Editor → Brand kit → More colors: the brand kit’s other colors, “Click one to use it on what’s picked.”",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:980",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:993",
       "covered": "yes",
       "by": "design_change_design change with color, fill or outline as that color’s #rrggbb, read from get_settings look.moreColors; it stays as picked"
     },
     {
       "path": "Editor → Brand kit → Heading font: the kit’s font for headings, Use on the words picked, or “Headings use your font, until you pick a heading font…”",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1020",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1033",
       "covered": "yes",
       "by": "design_change_design change with font \"heading\": it follows the brand kit’s heading font from then on; add_words with style heading or subheading starts in it"
     },
     {
       "path": "Editor → Brand kit → Change your brand kit (opens Settings → Workspace → Brand kit)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1032",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1045",
       "covered": "yes",
       "by": "the brand kit’s own settings tools change the logo, the more logos, the colors and the fonts"
     },
     {
       "path": "Editor → Layers: everything on the page, the front first, each by its words or kind, a lock on a locked one, a mark on one in a group; a click picks it alone",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1080",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1093",
       "covered": "yes",
       "by": "design_get_design pages[].things: each thing back to front, with its id, what it is (words, picture, video for a video clip, logo, photo, icon, QR code, box, circle, line or a drawn shape by its key), where it sits, locked, and group for things grouped together"
     },
     {
       "path": "Editor → Layers → the lock on a row: locks that thing, or unlocks it, without picking it (a closed lock always shows; an open one as the pointer reaches the row)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1102",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1115",
       "covered": "yes",
       "by": "design_change_design change with locked: true or false, by the thing’s id; design_get_design says which things are locked"
     },
     {
       "path": "Editor → the page: the design itself, drawn",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2367",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2376",
       "covered": "partly",
       "by": "design_get_design says its words, size and how many things are on it; how it looks is a picture"
     },
@@ -1578,21 +1614,21 @@
     {
       "path": "Editor → the page: double-click words, or press Enter, to type over them (emptied words are removed)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2385",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2394",
       "covered": "yes",
       "by": "design_change_design change with text; remove takes a box of words away"
     },
     {
       "path": "Editor → the page: double-click a table’s cell, or press Enter with the table picked, to type in it (a box over the cell with its words picked; the row grows as the words wrap). Tab goes to the next cell and Shift+Tab back, Tab past the last cell adds a row, Enter goes down a row, Esc is done, and a click on another cell moves there",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2440",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2449",
       "covered": "yes",
       "by": "design_change_design (Confirm card; after design_get_design, which reads a table as is: table, with its words row by row, its look, where each column’s words sit, its colors and its words’ size): change on the table’s id with cells: the whole table as it should be, row by row (it reads the table first, changes the cell that’s asked, and sends them all). The table is made as tall as its words need"
     },
     {
       "path": "Editor → the page: rows copied from a spreadsheet, pasted into the cell being typed in, fill the cells from that one on, and the table grows to hold them (up to 20 rows of 8)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2407",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2416",
       "covered": "yes",
       "by": "design_change_design change with cells, from rows the person pastes or says in the chat. A row shorter or longer than the first is refused, saying which row and to use \"\" for an empty cell"
     },
@@ -1606,7 +1642,7 @@
     {
       "path": "Editor → keys: arrows nudge (Shift for 10; not the way a thing is held), Delete removes, Ctrl/⌘ C, V and D copy, Ctrl/⌘ A picks everything, Ctrl/⌘ G groups (with Shift, ungroups), Escape lets go",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:1755",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:1763",
       "covered": "yes",
       "by": "design_change_design: change x and y to nudge, remove, copy, group and ungroup"
     },
@@ -2082,7 +2118,7 @@
     {
       "path": "Editor → right panel → Photo: “Photo by <name> on Unsplash”, each a link",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/rail.tsx:1785",
+      "file": "apps/web/src/addons/design/editor/rail.tsx:1798",
       "covered": "yes",
       "by": "design_get_design by on a free photo, and design_search_photos credit on each photo found: the Assistant says who took a photo when it offers it"
     },
@@ -2768,7 +2804,7 @@
     {
       "path": "Editor → Make it an email (opens the Make it an email box)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/editor.tsx:2226",
+      "file": "apps/web/src/addons/design/editor/editor.tsx:2234",
       "covered": "no",
       "by": "no tool yet: a design becomes an email only in the person’s browser, which measures its words and draws the parts that become pictures (gap design-3). The Assistant can read a design’s words (design_get_design) and write an email in blocks itself (edit_campaign change_email)"
     },

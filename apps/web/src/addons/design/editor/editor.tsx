@@ -1342,6 +1342,18 @@ export default function DesignEditor({
   const [addingSound, setAddingSound] = useState(false);
   const [findingBeat, setFindingBeat] = useState(false);
   const mayAddFiles = useCan('records.write');
+  /** How the sound plays: under Motion on the right, with nothing picked. */
+  const showSoundPlays = () => {
+    setEditingId(null);
+    setPickedIds(NONE);
+    setSide('motion');
+    // Sound is at the foot of a long panel, so it's brought into view once the panel has drawn.
+    window.setTimeout(() => {
+      document
+        .querySelector('[data-testid="design-sound-name"], [data-testid="design-sound-open"]')
+        ?.scrollIntoView({ block: 'center' });
+    }, 0);
+  };
   const sound: SoundPanel = {
     now: doc.sound,
     gone: !!soundId && soundMet && !soundSrc,
@@ -1432,6 +1444,8 @@ export default function DesignEditor({
           },
         }
       : undefined,
+    open: () => setPanel('music'),
+    plays: showSoundPlays,
   };
   // ---------------------------------------------------------------- video clips
 
@@ -1615,15 +1629,9 @@ export default function DesignEditor({
       setPlaying(held);
     },
     sound: () => {
-      setEditingId(null);
-      setPickedIds(NONE);
-      setSide('motion');
-      // Sound is at the foot of a long panel, so it's brought into view once the panel has drawn.
-      window.setTimeout(() => {
-        document
-          .querySelector('[data-testid="design-sound-add"], [data-testid="design-sound-name"]')
-          ?.scrollIntoView({ block: 'center' });
-      }, 0);
+      showSoundPlays();
+      // With none yet, Music on the left is where one is added.
+      if (!docNow.current.sound) setPanel('music');
     },
     close: () => setTimePrefs({ open: false }),
   };
@@ -2338,6 +2346,7 @@ export default function DesignEditor({
           canTables={design.tables === true}
           clips={design.clips === true ? clipAdding : undefined}
           clipsHere={clipsHere}
+          sound={design.sound === true ? sound : undefined}
           intoFrame={frameToFill(pickedAll) !== null}
           kit={kit}
           layers={first.layers}
