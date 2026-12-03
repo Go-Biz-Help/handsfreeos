@@ -41,7 +41,21 @@ export function connectionWords(c: MigrationList['connections'][number]): string
 
 export type MigrationStep = 'map' | 'review' | 'importing' | 'done';
 
-export function stepOf(status: string, mapped: boolean): MigrationStep {
+export function stepOf(
+  status: string,
+  mapped: boolean,
+  times: { readonly startedAt?: string | null; readonly importedAt?: string | null } = {},
+): MigrationStep {
+  /**
+   * A move whose checks didn't all pass, or that stopped, is somewhere real: past the import if it got there,
+   * in the middle of it if it started. Until 2026-12-03 both went back to "What to bring", so a move that had
+   * brought everything but one slow photo showed the plan and Bring it across again, and nothing about what
+   * was wrong or a way to try it again.
+   */
+  if (status === 'needs_attention' || status === 'failed') {
+    if (times.importedAt) return 'done';
+    if (times.startedAt) return 'importing';
+  }
   if (
     status === 'importing' ||
     status === 'verifying' ||

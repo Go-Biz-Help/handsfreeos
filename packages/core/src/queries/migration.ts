@@ -7,7 +7,7 @@
  * the screen shows that rather than the number.
  */
 import { rows, sql, type Tx } from '@hfos/db/client';
-import { uuidArray } from '../calendar/load';
+import { textArray as textList, uuidArray } from '../calendar/load';
 import { HfosError } from '../errors';
 import { defineQuery } from '../kernel/define';
 import type { QueryContext } from '../kernel/types';
@@ -18,9 +18,13 @@ import {
   MIGRATION_NOT_YOURS,
   MIGRATION_ROLLBACK_LEAVES,
   type MigrationAccess,
+  FILE_FAILED,
+  FILE_MISSING,
   FINDING_GROUPS,
   findingGroupOf,
   migrationCategory,
+  migrationProblemWords,
+  MIGRATION_OUR_REFUSALS,
   type CountQuality,
   type MigrationCapability,
 } from '../migrations/index';
@@ -375,8 +379,13 @@ export const migrationGet = defineQuery({
       sql`select
             (select count(*)::int from app.migration_merge_candidates
              where migration_id = ${m.id} and resolution = 'pending') as needs_review,
-            (select count(*)::int from app.migration_errors
-             where migration_id = ${m.id} and resolved_at is null and retryable) as retryable,
+            -- What "Try again" can do something about: failures marked worth another go, refusals of ours a
+            -- fix may have cured, and files that broke on every try (retry.ts).
+            ((select count(*)::int from app.migration_errors
+              where migration_id = ${m.id} and resolved_at is null
+                and (retryable or code = any(${textList(MIGRATION_OUR_REFUSALS)})))
+             + (select count(*)::int from app.migration_media
+                where migration_id = ${m.id} and state = 'failed')) as retryable,
             -- The journal is what a rollback reads to put records back, so its being empty is exactly what
             -- "this move has changed nothing here" means. An existence test rather than a count: the screen
             -- asks whether, never how many, and the journal of a finished move is long (0088).
@@ -386,7 +395,36 @@ export const migrationGet = defineQuery({
             case when ${m.status} = 'rolled_back' then (${leftBehindSql(m.id)}) else 0 end as left_behind`,
     );
 
+    /**
+     * What didn't come across, one line per reason and kind of record, with how many. The screen after the
+     * move used to say nothing about them: the only word on them was "need another go" while it ran.
+     */
+    const failures = await rows<{ category: string; code: string; n: number; tryable: boolean }>(
+      ctx.tx,
+      sql`select coalesce(category, 'other') as category, code, count(*)::int as n,
+            bool_or(retryable or code = any(${textList(MIGRATION_OUR_REFUSALS)})) as tryable
+          from app.migration_errors
+          where migration_id = ${m.id} and resolved_at is null and source_object_id is not null
+          group by 1, 2
+          union all
+          select 'media', case state when 'failed' then ${FILE_FAILED} else ${FILE_MISSING} end,
+            count(*)::int, state = 'failed'
+          from app.migration_media
+          where migration_id = ${m.id} and state in ('failed', 'missing')
+          group by state
+          order by 3 desc
+          limit 40`,
+    );
+
     return {
+      problems: failures.map((f) => ({
+        category: f.category,
+        categoryLabel: migrationCategory(f.category)?.label ?? 'Other records',
+        code: f.code,
+        count: Number(f.n),
+        words: migrationProblemWords(f.code),
+        tryable: f.tryable,
+      })),
       migration: {
         id: m.id,
         name: m.name,

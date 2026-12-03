@@ -528,8 +528,24 @@ export const MigrationGetOutput = z.object({
   ),
   /** How many customers are waiting on somebody to say whether they are the same person. */
   needsReview: z.number().int().min(0),
-  /** Failures that can be tried again without duplicating anything. */
+  /**
+   * What "Try again" can do something about: failures worth another go, refusals of ours a fix may have
+   * cured, and files that broke on every try. Trying again never duplicates anything.
+   */
   retryable: z.number().int().min(0),
+  /** What didn't come across: a line per kind of record and reason, with how many. */
+  problems: z.array(
+    z.object({
+      category: z.string(),
+      categoryLabel: z.string(),
+      code: z.string(),
+      count: z.number().int().min(0),
+      /** The reason, worded to follow the count: "45 belong to a customer who didn’t come across." */
+      words: z.string(),
+      /** Whether "Try again" goes back to these. */
+      tryable: z.boolean(),
+    }),
+  ),
 });
 
 export const MigrationReviewQueueInput = z.object({

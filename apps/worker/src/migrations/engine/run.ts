@@ -21,6 +21,7 @@ import {
   categoriesInOrder,
   isConsumerMailDomain,
   migrationCategory,
+  MIGRATION_OUR_REFUSALS,
   MIGRATION_PASSES,
   parseCanonical,
   releaseCapability,
@@ -154,7 +155,9 @@ async function runJob(deps: MigrationDeps, job: JobRow, passEndsAt: number): Pro
     case 'fetch':
       return fetchCategory(deps, job, passEndsAt);
     case 'import':
-      return importDecided(deps, job);
+      return job.input['retryRecords'] === true
+        ? retryRecords(deps, job)
+        : importDecided(deps, job);
     case 'media':
       return copyFiles(deps, job);
     case 'verify':
@@ -989,7 +992,177 @@ async function importDecided(deps: MigrationDeps, job: JobRow): Promise<Outcome>
       return { ...totals };
     },
   );
-  if (await finishJob(deps, job, outcome)) await afterCategory(deps, job);
+  if (await finishJob(deps, job, outcome)) {
+    // What was set aside for want of this customer (their leads, notes, bills) comes now they are here.
+    // Queued before the checks are, so the checks wait for it.
+    await queueRecordRetry(deps, job);
+    await afterCategory(deps, job);
+  }
+  return 'done';
+}
+
+/**
+ * One batch that tries again what a business's move set aside, unless one is already waiting to.
+ *
+ * Until 2026-12-03 nothing did: a lead whose customer was waiting on a "same person?" answer failed as "no
+ * customer behind it", and answering brought the customer and left the lead where it was. On ATM TaxPro
+ * Solutions that was 45 leads, 5 notes, a task and a form's answers behind 41 answers nobody had given yet.
+ */
+async function queueRecordRetry(deps: MigrationDeps, job: JobRow): Promise<void> {
+  if (!job.scope_id || !job.workspace_id) return;
+  await asWorker(
+    deps.db,
+    { workspaceId: job.workspace_id, organizationId: job.organization_id },
+    (tx) =>
+      tx.execute(sql`
+        insert into app.migration_jobs
+          (migration_id, organization_id, scope_id, workspace_id, kind, category, pass, input)
+        select ${job.migration_id}, ${job.organization_id}, ${job.scope_id}, ${job.workspace_id},
+          'import', 'retry', ${MIGRATION_PASSES.children}, '{"retryRecords": true}'::jsonb
+        where exists (select 1 from app.migration_errors e
+                where e.migration_id = ${job.migration_id} and e.scope_id = ${job.scope_id}
+                  and e.resolved_at is null and e.retryable and e.kind = 'dependency')
+          and not exists (select 1 from app.migration_jobs j
+                where j.scope_id = ${job.scope_id} and j.kind = 'import'
+                  and j.input ->> 'retryRecords' = 'true'
+                  and j.state in ('pending', 'retry', 'leased'))`),
+  );
+}
+
+/** Records tried again per batch. Each is its own small transaction; the batch is put back for the rest. */
+const RETRY_PAGE = 200;
+
+/**
+ * Trying again what a business's move set aside: "Try again" on the move, or a "same person?" answer that
+ * brought the customer something was waiting for.
+ *
+ * Nothing is read from the old system. Each record is brought from the copy staged when it was first read,
+ * exactly as the first go would have brought it (`importRecord`), so whatever is here now — the customer
+ * somebody decided about, the field a fix let through — is found, and the source identity keeps anything that
+ * already came from coming twice. Its failure is closed first, and opened again with one more try on it if
+ * it fails again (`quarantine`). The counts move with it, so "689 of 734" becomes "734 of 734".
+ *
+ * The files that broke on every try go back in the list on the first batch, and so do any a batch that died
+ * left marked as being copied; the files job that follows the last batch copies them.
+ */
+async function retryRecords(deps: MigrationDeps, job: JobRow): Promise<Outcome> {
+  if (!job.scope_id || !job.workspace_id) {
+    await finishJob(deps, job, { skipped: 'nowhere to put it' });
+    return 'done';
+  }
+  const scopeId = job.scope_id;
+  const holding = { workspaceId: job.workspace_id, organizationId: job.organization_id };
+  const after = Number(job.input['after'] ?? 0) || 0;
+  const onlyCategory =
+    typeof job.input['category'] === 'string' ? (job.input['category'] as string) : null;
+  const migration = await loadMigration(deps, job.migration_id, job.organization_id);
+  const scopeRow = await loadScope(deps, scopeId, job.organization_id);
+  // The adapter for its mapping only: nothing here asks the old system.
+  const adapter = deps.adapters.get(migration.source_system);
+  if (!adapter) {
+    await finishJob(deps, job, { skipped: `nothing here knows ${migration.source_system}` });
+    return 'done';
+  }
+  const importScope: ImportScope = {
+    migrationId: job.migration_id,
+    organizationId: job.organization_id,
+    scopeId,
+    workspaceId: job.workspace_id,
+    installationId: migration.connection_id,
+    sourceSystem: migration.source_system,
+    sourceLocationId: scopeRow.external_scope_id,
+    timezone: scopeRow.timezone ?? 'America/Chicago',
+    defaultCountry: 'US',
+    log: deps.log,
+  };
+
+  if (after === 0 && (!onlyCategory || onlyCategory === 'media'))
+    await asWorker(deps.db, holding, (tx) =>
+      tx.execute(sql`
+        update app.migration_media set state = 'pending', attempts = 0, last_error = null
+         where migration_id = ${job.migration_id} and scope_id = ${scopeId}
+           and (state = 'failed'
+                or (state = 'copying' and updated_at < now() - interval '10 minutes'))`),
+    );
+
+  const failures = await asWorker(deps.db, holding, (tx) =>
+    rows<{ id: string; source_object_type: string; source_object_id: string }>(
+      tx,
+      sql`select id::text as id, source_object_type, source_object_id
+            from app.migration_errors
+           where migration_id = ${job.migration_id} and scope_id = ${scopeId}
+             and resolved_at is null and source_object_type is not null and source_object_id is not null
+             and (retryable or code = any(${textArray(MIGRATION_OUR_REFUSALS)}))
+             and (${onlyCategory}::text is null or category = ${onlyCategory})
+             and id > ${after}
+           order by id
+           limit ${RETRY_PAGE}`,
+    ),
+  );
+  const context = await asWorker(deps.db, holding, (tx) =>
+    mappingContext(tx, importScope, adapter),
+  );
+  type Staged = {
+    category: string;
+    source_parent_object_id: string | null;
+    source_created_at: string | Date | null;
+    source_updated_at: string | Date | null;
+    source_deleted_at: string | Date | null;
+    payload: Record<string, unknown>;
+  };
+  const asAt = (v: string | Date | null) => (v ? new Date(v) : null);
+  // What others hang off first: a customer or a product before the lead or the bill that names it.
+  const passOf = (category: string) => migrationCategory(category)?.pass ?? MIGRATION_PASSES.links;
+  const loaded: { failure: (typeof failures)[number]; staged: Staged }[] = [];
+  for (const failure of failures) {
+    const [staged] = await asWorker(deps.db, holding, (tx) =>
+      rows<Staged>(
+        tx,
+        sql`select category, source_parent_object_id, source_created_at, source_updated_at,
+              source_deleted_at, payload
+            from app.migration_source_objects
+            where scope_id = ${scopeId} and source_object_type = ${failure.source_object_type}
+              and source_object_id = ${failure.source_object_id}`,
+      ),
+    );
+    // No copy of it here (it never got as far as being staged): there is nothing to bring it from.
+    if (staged) loaded.push({ failure, staged });
+  }
+  loaded.sort((a, b) => passOf(a.staged.category) - passOf(b.staged.category));
+
+  let brought = 0;
+  let again = 0;
+  for (const { failure, staged } of loaded) {
+    const outcome = await asWorker(deps.db, holding, async (tx) => {
+      if (!(await stillMine(tx, job))) return 'stopped' as const;
+      await tx.execute(
+        sql`update app.migration_errors set resolved_at = now() where id = ${failure.id}::bigint`,
+      );
+      const counts = await importRecord(tx, importScope, staged.category, adapter, context, {
+        objectType: failure.source_object_type,
+        objectId: failure.source_object_id,
+        parentObjectId: staged.source_parent_object_id,
+        sourceCreatedAt: asAt(staged.source_created_at),
+        sourceUpdatedAt: asAt(staged.source_updated_at),
+        sourceDeletedAt: asAt(staged.source_deleted_at),
+        payload: staged.payload,
+      });
+      // It was counted as failed when it first failed; now it is counted as what it became.
+      await adjustCounts(tx, importScope, staged.category, addCounts(counts, { failed: -1 }));
+      return counts.failed > 0 ? ('again' as const) : ('brought' as const);
+    });
+    if (outcome === 'stopped') return 'done';
+    if (outcome === 'brought') brought += 1;
+    else again += 1;
+  }
+
+  const last = failures.at(-1);
+  if (failures.length === RETRY_PAGE && last) {
+    await requeueJob(deps, job, { ...job.input, after: Number(last.id) });
+    return 'again';
+  }
+  if (await finishJob(deps, job, { tried: brought + again, brought, again }))
+    await afterCategory(deps, job);
   return 'done';
 }
 
@@ -1031,12 +1204,17 @@ async function copyFiles(deps: MigrationDeps, job: JobRow): Promise<Outcome> {
   );
   if (!result.done) {
     await recovered(deps, job);
-    await requeueJob(deps, job, job.input);
+    // Nothing waiting, but files still being copied: another batch has them, or a dead one left them and they
+    // come back once stale. Asked again in a minute, not straight away, and never called done while they wait.
+    await requeueJob(deps, job, job.input, result.pending === 0 ? HELD_FILES_WAIT_MS : 0);
     return 'again';
   }
   if (await finishJob(deps, job, { ...result })) await afterCategory(deps, job);
   return 'done';
 }
+
+/** How long the files job waits before looking again when every file left is in another batch's hands. */
+const HELD_FILES_WAIT_MS = 60_000;
 
 /** The payload as it came, kept so a mapping can be corrected later without asking the old system again. */
 async function stage(

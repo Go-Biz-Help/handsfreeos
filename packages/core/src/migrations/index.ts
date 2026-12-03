@@ -15,3 +15,4 @@ export * from './adapter';
 export * from './findings';
 export * from './access';
 export * from './words';
+export * from './retry';

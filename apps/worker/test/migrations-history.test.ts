@@ -26,6 +26,8 @@ import {
   migrationCreate,
   migrationGet,
   migrationMapScopes,
+  migrationResolveMerge,
+  migrationRetry,
   migrationRollback,
   migrationScan,
   migrationSelect,
@@ -643,6 +645,22 @@ describe('the history arrives as history', () => {
     );
     expect(products.map((p) => p.name)).toEqual(['Service call', 'Replacement coil']);
     expect(Number(products[0]!.unit_price_cents)).toBe(12_900);
+    // Dallas sells a Service call too. In the one business it is Austin's, kept at Austin's price, rather
+    // than a second product the price list refuses (ATM TaxPro Solutions, 2026-12-01).
+    const [dallasService] = await rows<{ name: string; created_here: boolean }>(
+      admin(),
+      sql`select p.name, m.created_here from app.migration_source_mappings m
+          join app.products p on p.id = m.target_id
+          where m.workspace_id = ${workspaceId}::uuid and m.source_object_type = 'product'
+            and m.source_object_id = 'prd_service_d'`,
+    );
+    expect(dallasService).toEqual({ name: 'Service call', created_here: false });
+    const refused = await rows<{ code: string }>(
+      admin(),
+      sql`select code from app.migration_errors
+          where migration_id = ${migrationId}::uuid and category = 'products'`,
+    );
+    expect(refused).toEqual([]);
     // Two prices over there: one product, with a choice for each at the difference (2026-11-23).
     const [coil] = await rows<{
       unit_price_cents: string;
@@ -1058,6 +1076,204 @@ describe('the files come too, and they are ours', () => {
       sql`select media from app.messages where id = ${thread!.id}::uuid`,
     );
     expect(message!.media).toEqual([]);
+  }, 60_000);
+
+  it('never calls the files done while another batch still has one, and finishes what a dead one left', async () => {
+    // Until 2026-12-03 a batch that outlived its lease had its job taken by a second worker, which found no
+    // file waiting (the first still had them) and called the files done; the checks then said "not copied
+    // yet" about files nobody would look at again (Pretty Paid Bosses, ATM TaxPro Solutions).
+    const [where] = await rows<{ scope_id: string }>(
+      admin(),
+      sql`select scope_id::text as scope_id from app.migration_media
+          where migration_id = ${migrationId}::uuid and source_object_id = 'msg_a3' limit 1`,
+    );
+    await asWorker(worker(), { workspaceId, organizationId }, (tx) =>
+      tx.execute(sql`
+        insert into app.migration_media (migration_id, organization_id, scope_id, workspace_id,
+          source_object_type, source_object_id, source_locator, declared_mime, state, attempts, updated_at)
+        values
+          -- Left marked as being copied by a batch that died eleven minutes ago.
+          (${migrationId}::uuid, ${organizationId}::uuid, ${where!.scope_id}::uuid, ${workspaceId}::uuid,
+           'message', 'msg_a3', 'https://fake.invalid/media/msg_a1-unit.jpg', 'image/jpeg', 'copying', 1,
+           now() - interval '11 minutes'),
+          -- Being copied right now by another batch.
+          (${migrationId}::uuid, ${organizationId}::uuid, ${where!.scope_id}::uuid, ${workspaceId}::uuid,
+           'message', 'msg_a3', 'https://fake.invalid/media/msg_a4-unit.jpg', 'image/jpeg', 'copying', 1,
+           now())`),
+    );
+    await asWorker(worker(), { organizationId }, (tx) =>
+      tx.execute(sql`
+        insert into app.migration_jobs (migration_id, organization_id, scope_id, workspace_id, kind,
+          category, pass, input)
+        values (${migrationId}::uuid, ${organizationId}::uuid, ${where!.scope_id}::uuid,
+          ${workspaceId}::uuid, 'media', 'media', 7, '{}'::jsonb)`),
+    );
+    await processMigrationJobs(deps);
+
+    const states = await rows<{ locator: string; state: string }>(
+      admin(),
+      sql`select source_locator as locator, state::text as state from app.migration_media
+          where migration_id = ${migrationId}::uuid and source_object_id = 'msg_a3'
+            and source_locator like '%-unit.jpg' order by source_locator`,
+    );
+    expect(states).toEqual([
+      // The dead batch's file is picked up again and copied.
+      { locator: 'https://fake.invalid/media/msg_a1-unit.jpg', state: 'stored' },
+      // The other batch's file is still its own.
+      { locator: 'https://fake.invalid/media/msg_a4-unit.jpg', state: 'copying' },
+    ]);
+    // And the files job waits for it, a minute at a time, rather than calling the files done.
+    const [waiting] = await rows<{ state: string; later: boolean }>(
+      admin(),
+      sql`select state::text as state, run_at > now() + interval '30 seconds' as later
+          from app.migration_jobs
+          where migration_id = ${migrationId}::uuid and kind = 'media' order by created_at desc limit 1`,
+    );
+    expect(waiting).toEqual({ state: 'pending', later: true });
+    const [checks] = await rows<{ count: number }>(
+      admin(),
+      sql`select count(*)::int as count from app.migration_jobs
+          where migration_id = ${migrationId}::uuid and kind = 'verify'
+            and state in ('pending', 'retry', 'leased')`,
+    );
+    expect(checks!.count).toBe(0);
+
+    // The other batch settles its file; the job then finishes, and only then do the checks run.
+    await admin().execute(sql`
+      update app.migration_media set state = 'skipped', last_error = 'Settled by the other batch.'
+       where migration_id = ${migrationId}::uuid and source_object_id = 'msg_a3'
+         and source_locator = 'https://fake.invalid/media/msg_a4-unit.jpg'`);
+    await drain();
+    const [finished] = await rows<{ state: string }>(
+      admin(),
+      sql`select state::text as state from app.migration_jobs
+          where migration_id = ${migrationId}::uuid and kind = 'media' order by created_at desc limit 1`,
+    );
+    expect(finished!.state).toBe('done');
+  }, 60_000);
+
+  it('sets a note aside while its customer waits on a person, and brings it when they answer', async () => {
+    // Chris Doyle waits on "same person?" (his email is Maria's, his phone is Dave's), so the note about him
+    // has nobody to go on. Until 2026-12-03 answering brought Chris and left the note where it was: 45 leads
+    // on ATM TaxPro Solutions waited like this behind 41 answers.
+    const [aside] = await rows<{ code: string; retryable: boolean; resolved_at: Date | null }>(
+      admin(),
+      sql`select code, retryable, resolved_at from app.migration_errors
+          where migration_id = ${migrationId}::uuid and source_object_id = 'not_d1'`,
+    );
+    expect(aside).toEqual({ code: 'note_without_customer', retryable: true, resolved_at: null });
+    type Detail = {
+      retryable: number;
+      problems: {
+        category: string;
+        code: string;
+        count: number;
+        words: string;
+        tryable: boolean;
+      }[];
+    };
+    const before = await ask<Detail>(migrationGet, { organizationId, migrationId });
+    expect(before.problems).toContainEqual(
+      expect.objectContaining({
+        category: 'tasks',
+        code: 'note_without_customer',
+        count: 1,
+        tryable: true,
+      }),
+    );
+    expect(before.problems.find((p) => p.code === 'note_without_customer')!.words).toContain(
+      'customer who didn’t come across',
+    );
+
+    const [candidate] = await rows<{ id: string }>(
+      admin(),
+      sql`select id::text as id from app.migration_merge_candidates
+          where migration_id = ${migrationId}::uuid and resolution = 'pending' and match_rule = 'conflict'`,
+    );
+    await run(migrationResolveMerge, {
+      organizationId,
+      migrationId,
+      candidateId: candidate!.id,
+      decision: 'separate',
+    });
+    await drain();
+
+    const notes = await rows<{ body: string }>(
+      admin(),
+      sql`select a.body from app.activities a join app.people p on p.id = a.person_id
+          where a.workspace_id = ${workspaceId}::uuid and a.kind = 'note' and p.first_name = 'Chris'`,
+    );
+    expect(notes.map((n) => n.body)).toEqual(['Wants the quote by email, not a call.']);
+    const [closed] = await rows<{ resolved: boolean }>(
+      admin(),
+      sql`select resolved_at is not null as resolved from app.migration_errors
+          where migration_id = ${migrationId}::uuid and source_object_id = 'not_d1'`,
+    );
+    expect(closed!.resolved).toBe(true);
+    const after = await ask<Detail>(migrationGet, { organizationId, migrationId });
+    expect(after.problems.some((p) => p.code === 'note_without_customer')).toBe(false);
+    // Counted as brought now, not as failed.
+    const [dallas] = await rows<{ failed: number; imported: number }>(
+      admin(),
+      sql`select (c.counts ->> 'failed')::int as failed, (c.counts ->> 'imported')::int as imported
+          from app.migration_checkpoints c join app.migration_scopes s on s.id = c.scope_id
+          where c.migration_id = ${migrationId}::uuid and c.category = 'tasks'
+            and s.external_scope_id = 'loc_dallas'`,
+    );
+    expect(dallas).toEqual({ failed: 0, imported: 1 });
+  }, 60_000);
+
+  it('tries a file that broke on every try again when somebody presses Try again, once', async () => {
+    const [where] = await rows<{ scope_id: string }>(
+      admin(),
+      sql`select scope_id::text as scope_id from app.migration_media
+          where migration_id = ${migrationId}::uuid and source_object_id = 'msg_a4' limit 1`,
+    );
+    await asWorker(worker(), { workspaceId, organizationId }, (tx) =>
+      tx.execute(sql`
+        insert into app.migration_media (migration_id, organization_id, scope_id, workspace_id,
+          source_object_type, source_object_id, source_locator, declared_mime, state, attempts,
+          last_error)
+        values (${migrationId}::uuid, ${organizationId}::uuid, ${where!.scope_id}::uuid,
+          ${workspaceId}::uuid, 'message', 'msg_a4', 'https://fake.invalid/media/msg_a1-unit.jpg',
+          'image/jpeg', 'failed', 4, 'The site took too long to answer.')`),
+    );
+    const before = await ask<{ retryable: number; problems: { code: string; tryable: boolean }[] }>(
+      migrationGet,
+      { organizationId, migrationId },
+    );
+    expect(before.problems).toContainEqual(
+      expect.objectContaining({ code: 'file_failed', tryable: true }),
+    );
+    expect(before.retryable).toBeGreaterThanOrEqual(1);
+    const people = await rows<{ n: number }>(
+      admin(),
+      sql`select count(*)::int as n from app.people where workspace_id = ${workspaceId}::uuid`,
+    );
+
+    const tried = await run<{ requeued: number }>(migrationRetry, { organizationId, migrationId });
+    expect(tried.requeued).toBeGreaterThanOrEqual(1);
+    await drain();
+
+    const [file] = await rows<{ state: string }>(
+      admin(),
+      sql`select state::text as state from app.migration_media
+          where migration_id = ${migrationId}::uuid and source_object_id = 'msg_a4'
+            and source_locator = 'https://fake.invalid/media/msg_a1-unit.jpg'`,
+    );
+    expect(file!.state).toBe('stored');
+    // Nothing that had already come across came again.
+    const again = await rows<{ n: number }>(
+      admin(),
+      sql`select count(*)::int as n from app.people where workspace_id = ${workspaceId}::uuid`,
+    );
+    expect(again[0]!.n).toBe(people[0]!.n);
+    // The checks ran again and the move is back where it was, keeping up with the old system.
+    const [m] = await rows<{ status: string }>(
+      admin(),
+      sql`select status::text as status from app.migrations where id = ${migrationId}::uuid`,
+    );
+    expect(m!.status).toBe('transition');
   }, 60_000);
 
   it('takes the history back out again, files and all', async () => {

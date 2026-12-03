@@ -8707,7 +8707,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Try the failures again. Records that already came across are not brought twice — the source identity sees to that.
+         * Try again what didn’t come across: failed batches, the records that were set aside (from the copy the move kept, so the old system is not asked again), and files that broke on every try. Nothing comes twice — the source identity sees to that.
          * @description Risk level 2. Emits migration.retry_requested.
          */
         post: operations["command_migration_retry"];
@@ -98495,6 +98495,14 @@ export interface operations {
                             transitionEndsAt: string | null;
                         };
                         needsReview: number;
+                        problems: {
+                            category: string;
+                            categoryLabel: string;
+                            code: string;
+                            count: number;
+                            tryable: boolean;
+                            words: string;
+                        }[];
                         progress: {
                             category: string;
                             categoryLabel: string;

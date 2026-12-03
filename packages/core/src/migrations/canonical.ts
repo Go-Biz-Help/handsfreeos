@@ -164,10 +164,18 @@ export const CanonicalTag = z.object({
   color: z.string().max(20).nullish(),
 });
 
-/** The shape of an extra field, brought before any value that uses it. */
+/**
+ * The shape of an extra field, brought before any value that uses it.
+ *
+ * Its name and key are as long as the old system made them. A field over there is often the whole question a
+ * form asked, and GoHighLevel builds the key from it: until 2026-12-03 anything past 120 characters was
+ * refused here as a shape we did not understand, and 23 fields on three tax businesses never came across. The
+ * importer makes a label (60 characters, cut at a word, the rest kept as help) and a key (40, with a
+ * fingerprint) of its own, so the length is the importer's to handle, not a reason to refuse the field.
+ */
 export const CanonicalCustomField = z.object({
-  name: z.string().min(1).max(120),
-  key: z.string().min(1).max(120),
+  name: z.string().min(1).max(1000),
+  key: z.string().min(1).max(1000),
   /** The canonical types. Anything else becomes a finding rather than a silently stringified value. */
   type: z.enum([
     'text',

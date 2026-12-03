@@ -15,6 +15,9 @@ import {
   MIGRATION_CATEGORIES,
   migrationCategory,
   mergeScalarFields,
+  FILE_FAILED,
+  migrationProblemWords,
+  migrationTryable,
   parseCanonical,
   readyToRun,
   resolveSelection,
@@ -321,6 +324,44 @@ describe('the canonical envelope', () => {
 
   it('refuses a company with no name', () => {
     expect(parseCanonical(envelope({ canonicalType: 'company', data: {} })).ok).toBe(false);
+  });
+
+  it('takes a custom field whose name is the whole question a form asked', () => {
+    // GoHighLevel builds the key from the question. Past 120 characters these were refused as a shape we
+    // didn't understand, and 23 fields on three tax businesses never came (2026-12-01); the importer makes
+    // its own short label and key.
+    const question = `${'Which of these best describes the tax situation you need help with this year '.repeat(4)}?`;
+    const r = parseCanonical(
+      envelope({
+        canonicalType: 'custom_field',
+        category: 'custom_fields',
+        data: {
+          name: question,
+          key: `contact.${question.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+          type: 'text',
+        },
+      }),
+    );
+    expect(question.length).toBeGreaterThan(300);
+    expect(r.ok).toBe(true);
+  });
+});
+
+describe('what didn’t come across', () => {
+  it('tries again what was marked worth it, and refusals of ours a fix may have cured', () => {
+    expect(migrationTryable('lead_without_customer', true)).toBe(true);
+    expect(migrationTryable('shape_not_understood', false)).toBe(true);
+    expect(migrationTryable('import_refused', false)).toBe(true);
+    // The old system's own data reads the same on another go.
+    expect(migrationTryable('person_without_name', false)).toBe(false);
+  });
+
+  it('says why in plain words, with no codes or ids', () => {
+    expect(migrationProblemWords('lead_without_customer')).toContain(
+      'customer who didn’t come across',
+    );
+    expect(migrationProblemWords(FILE_FAILED)).toContain('too slow');
+    expect(migrationProblemWords('something_new')).toBe('couldn’t come across.');
   });
 });
 
