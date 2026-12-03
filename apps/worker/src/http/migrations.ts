@@ -32,8 +32,10 @@ import { escapeHtml } from '../emails/templates';
 import { recordSystemEvent } from '../system-event';
 import type { MigrationAdapters } from '../migrations/adapters/registry';
 import { activateConnection, sealTokens } from '../migrations/engine/connection';
+import { pkcePair } from '../mailbox/provider';
 import { authenticate, parseBody, type HttpDeps } from './common';
 import {
+  callbackExtras,
   finishUrl,
   HandoffBody,
   NOT_YOURS,
@@ -59,8 +61,12 @@ type StateRow = {
 const TokenBody = z.object({
   state: z.string().trim().min(16).max(200),
   token: z.string().trim().min(8, 'Paste the token.').max(4000),
-  /** The sub-account the token belongs to — GoHighLevel calls it the Location ID. */
-  accountId: z.string().trim().min(1, 'Paste the Location ID.').max(200),
+  /**
+   * The account the token belongs to, for a source whose token needs one beside it: GoHighLevel's Location ID, a
+   * Copper user's email, a Freshsales domain. Empty for a source whose token is the whole story (Pipedrive); the
+   * adapter refuses an empty one itself when it needs it (2026-12-03).
+   */
+  accountId: z.string().trim().max(200).default(''),
 });
 
 const sha256Hex = (v: string) => createHash('sha256').update(v).digest('hex');
@@ -182,11 +188,19 @@ export function registerMigrationRoutes(
         'Not set up on this server',
         `Nothing here knows how to read ${row.source_system} yet.`,
       );
+    /**
+     * PKCE on every sign-in (2026-12-03): Salesforce refuses a new app's sign-in without it, and it costs a source
+     * that does not use it nothing — the adapter leaves the challenge out of its address and the verifier out of
+     * its exchange. The verifier is sealed on the connection, like a mailbox's, and goes when the sign-in finishes.
+     * A second visit to this address makes a new pair, and the last one is the one kept.
+     */
+    const { verifier, challenge } = pkcePair();
     let url: string;
     try {
       url = adapter.authorizeUrl({
         state: req.query.state!,
         redirectUri: callbackUrl(),
+        codeChallenge: challenge,
       });
     } catch {
       return deadEnd(
@@ -196,6 +210,11 @@ export function registerMigrationRoutes(
         'The app for that system has not been configured here yet.',
       );
     }
+    await asWorker(deps.httpDb, { organizationId: row.organization_id }, (tx) =>
+      tx.execute(sql`
+        update app.migration_connections set pkce_verifier_enc = ${deps.sealer.seal(verifier)}
+         where id = ${row.connection_id}`),
+    );
     return reply.header('cache-control', 'no-store').redirect(url, 302);
   };
 
@@ -211,7 +230,7 @@ export function registerMigrationRoutes(
    */
   const handleCallback = async (
     req: {
-      query: { state?: string; code?: string; error?: string };
+      query: { state?: string; code?: string; error?: string } & Record<string, unknown>;
     },
     reply: FastifyReply,
   ) => {
@@ -230,6 +249,8 @@ export function registerMigrationRoutes(
       code: req.query.code?.slice(0, 4000) ?? null,
       error: req.query.error?.slice(0, 200) ?? null,
       errorDescription: null,
+      // What else the source said, for an adapter that needs it (Zoho's data center). Bounded and plain.
+      extra: callbackExtras(req.query),
     });
     return reply
       .header('referrer-policy', 'no-referrer')
@@ -294,9 +315,18 @@ export function registerMigrationRoutes(
       };
 
     try {
+      const [pkce] = await asWorker(deps.httpDb, { organizationId: row.organization_id }, (tx) =>
+        rows<{ verifier: string | null }>(
+          tx,
+          sql`select pkce_verifier_enc as verifier from app.migration_connections
+              where id = ${row.connection_id}`,
+        ),
+      );
       const connection = await adapter.exchangeCode({
         code: h.code,
         redirectUri: callbackUrl(),
+        codeVerifier: pkce?.verifier ? deps.sealer.open(pkce.verifier) : undefined,
+        callbackParams: h.extra ?? {},
       });
       // Sealed before it touches the database, exactly like a mailbox or a payment account.
       await asWorker(deps.httpDb, { organizationId: row.organization_id }, (tx) =>
@@ -319,7 +349,8 @@ export function registerMigrationRoutes(
           organizationId: row.organization_id,
           sourceSystem: row.source_system,
           externalAccountId: connection.externalAccountId ?? 'unknown',
-          displayName: null,
+          // What the source calls the account, when the adapter learned it while signing in.
+          displayName: connection.displayName?.trim().slice(0, 200) || null,
           installKind: connection.installKind,
           scopes: [...granted],
           missingScopes: missing,
@@ -446,7 +477,9 @@ export function registerMigrationRoutes(
         connectionId: row.connection_id,
         organizationId: row.organization_id,
         sourceSystem: row.source_system,
-        externalAccountId: connection.externalAccountId ?? body.accountId,
+        // The source's own id for the account, or the one pasted, or (for a token that names neither) this
+        // connection itself, so two such tokens never count as the same account.
+        externalAccountId: connection.externalAccountId || body.accountId || row.connection_id,
         displayName: connection.displayName ?? null,
         installKind: 'location',
         // A private token never says what it may read, so there is nothing honest to write here. The scan

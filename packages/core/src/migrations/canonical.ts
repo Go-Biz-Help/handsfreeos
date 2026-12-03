@@ -593,6 +593,26 @@ export const CanonicalTemplate = z.object({
 });
 export type CanonicalTemplate = z.infer<typeof CanonicalTemplate>;
 
+/**
+ * A file somebody kept on a customer, a company or a lead: a signed contract, a photo of the job, a quote as a PDF
+ * (2026-12-03, for every CRM that keeps files on its records).
+ *
+ * Which record it is on comes from its relationships — `contact`, `lead` or `company`, the first that is here wins —
+ * and the bytes are copied by the engine afterwards, exactly like a photo on a text: the importer only makes the file
+ * waiting on the record, and the copier fetches it (asking the adapter's `mediaAuth` for the headers) and makes it
+ * ready. A file of a kind HandsFreeOS cannot keep, or over 25 MB, stays where it was and the report says so.
+ */
+export const CanonicalFile = z.object({
+  /** Where the file can be fetched from: the source's download address, with `mediaAuth` adding its sign-in. */
+  url: z.string().min(1).max(4000),
+  name: z.string().min(1).max(300),
+  mime: z.string().max(200).nullish(),
+  sizeBytes: z.number().int().min(0).nullish(),
+  /** When it was put on the record over there. */
+  addedAt: z.iso.datetime({ offset: true }).nullish(),
+});
+export type CanonicalFile = z.infer<typeof CanonicalFile>;
+
 export const CANONICAL_TYPES = {
   contact: CanonicalContact,
   company: CanonicalCompany,
@@ -615,6 +635,7 @@ export const CANONICAL_TYPES = {
   form: CanonicalForm,
   form_response: CanonicalFormResponse,
   template: CanonicalTemplate,
+  file: CanonicalFile,
 } as const;
 export type CanonicalTypeName = keyof typeof CANONICAL_TYPES;
 
