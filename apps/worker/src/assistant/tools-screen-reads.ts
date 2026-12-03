@@ -9,6 +9,7 @@ import {
   addonSettingsShapes,
   addonGiftRows,
   type AddonGiftRecord,
+  type AddonSellingFacts,
   type AddonSubscriptionRecord,
   addonToolArguments,
   AUDIT_CATEGORY_LABEL,
@@ -363,14 +364,17 @@ function withAddonGifts(got: unknown): unknown {
   const detail = got as {
     addonGrants?: AddonGiftRecord[];
     addonSubscriptions?: AddonSubscriptionRecord[];
+    addonSelling?: AddonSellingFacts;
   } | null;
   if (!Array.isArray(detail?.addonGrants)) return got;
-  // First, so an answer cut short for length still has it.
+  // First, so an answer cut short for length still has it. Prices and who can add one as staff set them.
   return {
     addonsToGive: addonGiftRows(
       ADDON_CATALOG,
       detail.addonGrants,
       detail.addonSubscriptions ?? [],
+      new Date(),
+      detail.addonSelling ?? {},
     ).map((r) => ({
       addonId: r.addonId,
       name: r.name,

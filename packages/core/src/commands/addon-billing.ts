@@ -8,11 +8,13 @@
  * database that checks the person's permission itself (or that the worker is the one asking), because nobody in a
  * business writes what it pays.
  *
- * Made by a factory over a catalogue, as the lifecycle commands are: the price is in each manifest.
+ * Made by a factory over a catalogue, as the lifecycle commands are: the price is what staff set on Admin → Add-on
+ * prices, else each manifest's (20261027040200).
  */
 import { rows, sql } from '@hfos/db/client';
 import { addonPriceOf } from '../addons/billing';
 import { findAddon, type Catalog } from '../addons/graph';
+import { loadAddonOffers } from '../addons/load';
 import { nextPlanRetryAt } from '../billing/rules';
 import { HfosError } from '../errors';
 import { defineCommand } from '../kernel/define';
@@ -39,7 +41,7 @@ const iso = (d: Date | string | null | undefined): string | null =>
 
 /** The add-on billing commands, over a catalogue. */
 export function addonBillingCommands(catalog: Catalog) {
-  const paidAddon = (addonId: string) => {
+  const paidAddon = async (tx: Parameters<typeof loadAddonOffers>[0], addonId: string) => {
     const m = findAddon(catalog, addonId);
     if (!m)
       throw HfosError.rule(
@@ -47,7 +49,7 @@ export function addonBillingCommands(catalog: Catalog) {
         404,
         'HandsFreeOS doesn’t have that add-on. Refresh Add-ons (at the bottom of the side menu) and pick one from the list.',
       );
-    const price = addonPriceOf(m);
+    const price = addonPriceOf(m, await loadAddonOffers(tx));
     if (!price)
       throw HfosError.rule(
         'addon_free',
@@ -68,7 +70,7 @@ export function addonBillingCommands(catalog: Catalog) {
     scope: inWorkspace,
     emits: ['addon_billing.stopping'],
     async handler(ctx, input) {
-      const { m } = paidAddon(input.addonId);
+      const { m } = await paidAddon(ctx.tx, input.addonId);
       const [row] = await rows<{ at: Date | string }>(
         ctx.tx,
         sql`select private.addon_billing_schedule_stop(${input.workspaceId}::uuid, ${m.id}) as at`,
@@ -87,7 +89,7 @@ export function addonBillingCommands(catalog: Catalog) {
   const keep = defineCommand({
     name: 'addon_billing.keep',
     description:
-      'Keep a paid add-on: undo turning it off at the end of what was paid, so it renews each month; or, when HandsFreeOS gave it free until a date, keep it after that, with its first charge on that date. Charged to the default card.',
+      'Keep a paid add-on: undo turning it off at the end of what was paid, so it renews; or, when HandsFreeOS gave it free until a date, keep it after that at its monthly price, with its first charge on that date. Charged to the default card.',
     risk: 2,
     input: AddonBillingKeepInput,
     output: AddonBillingKeepOutput,
@@ -95,7 +97,7 @@ export function addonBillingCommands(catalog: Catalog) {
     scope: inWorkspace,
     emits: ['addon_billing.kept'],
     async handler(ctx, input) {
-      const { m, price } = paidAddon(input.addonId);
+      const { m, price } = await paidAddon(ctx.tx, input.addonId);
       const [row] = await rows<{ next: Date | string | null }>(
         ctx.tx,
         sql`select private.addon_billing_keep(${input.workspaceId}::uuid, ${m.id}, ${price.monthlyCents}::integer) as next`,
@@ -114,7 +116,7 @@ export function addonBillingCommands(catalog: Catalog) {
   const recordCharge = defineCommand({
     name: 'addon_billing.record_charge',
     description:
-      'Worker: what a paid add-on’s monthly charge did, through every card in turn. Paid moves the month on and keeps the payment; refused is written down and tried again once a day, and after the last try the add-on turns off.',
+      'Worker: what a paid add-on’s monthly (or yearly) charge did, through every card in turn. Paid moves the month (or year) on and keeps the payment; refused is written down and tried again once a day, and after the last try the add-on turns off.',
     risk: 3,
     input: AddonBillingRecordChargeInput,
     output: AddonBillingRecordChargeOutput,
@@ -134,9 +136,12 @@ export function addonBillingCommands(catalog: Catalog) {
         retry_count: number;
         retry_from: Date | string | null;
         failed_at: Date | string | null;
+        charge_cents: number;
+        period: string;
       }>(
         ctx.tx,
-        sql`select status, price_cents, next_charge_at, stop_at, retry_count, retry_from, failed_at
+        sql`select status, price_cents, next_charge_at, stop_at, retry_count, retry_from, failed_at, period,
+              private.addon_charge_cents(price_cents, special_cents, special_payments_left) as charge_cents
             from app.addon_subscriptions
             where workspace_id = ${workspaceId}::uuid and addon_id = ${input.addonId}
             for update`,
@@ -158,13 +163,20 @@ export function addonBillingCommands(catalog: Catalog) {
         const [moved] = await rows<{ paid_through: Date | string }>(
           ctx.tx,
           sql`update app.addon_subscriptions
-                 set status = 'active', paid_through = next_charge_at + interval '1 month',
-                     next_charge_at = next_charge_at + interval '1 month', charge_count = charge_count + 1,
+                 set status = 'active',
+                     paid_through = next_charge_at
+                       + case when period = 'year' then interval '1 year' else interval '1 month' end,
+                     next_charge_at = next_charge_at
+                       + case when period = 'year' then interval '1 year' else interval '1 month' end,
+                     charge_count = charge_count + 1,
+                     -- One sale payment spent (20261027040200); the regular price comes back after the last.
+                     special_payments_left = case when special_payments_left > 0 then special_payments_left - 1
+                                                  else special_payments_left end,
                      failed_at = null, problem = null, retry_count = 0, retry_from = null, next_retry_at = null
                where workspace_id = ${workspaceId}::uuid and addon_id = ${input.addonId}
               returning paid_through`,
         );
-        const amount = input.paidCents ?? sub.price_cents;
+        const amount = input.paidCents ?? sub.charge_cents;
         await ctx.tx.execute(
           sql`insert into app.addon_charges (workspace_id, organization_id, addon_id, amount_cents, period_from,
                 period_to, payment_ref, card_id)
@@ -235,7 +247,8 @@ export function addonBillingCommands(catalog: Catalog) {
           addonId: input.addonId,
           name,
           problem,
-          amountCents: sub.price_cents,
+          amountCents: sub.charge_cents,
+          period: sub.period === 'year' ? 'year' : 'month',
           failedAt: failedAt.toISOString(),
         },
         after: { charge: 'refused', reason: problem.slice(0, 200) },

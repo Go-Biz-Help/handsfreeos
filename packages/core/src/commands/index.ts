@@ -598,6 +598,17 @@ export const { give: addonGrantGive, takeBack: addonGrantTakeBack } =
   addonGrantCommands(ADDON_CATALOG);
 export { addonGrantCommands } from './addon-grant';
 
+import { addonOfferCommands } from './addon-offer';
+
+/** Admin → Add-on prices: what each add-on costs, whether it's on sale, and the Add-ons page's order (20261027040200). */
+export const {
+  save: addonOfferSave,
+  setSelling: addonOfferSetSelling,
+  arrange: addonOfferArrange,
+  promote: addonOfferPromote,
+} = addonOfferCommands(ADDON_CATALOG);
+export { addonOfferCommands } from './addon-offer';
+
 import { addonConnectionCommands } from './addon-connection';
 
 /** An add-on's accounts at other services: kept by the worker, let go by a person, HandsFreeOS's own by staff. */
@@ -1399,6 +1410,11 @@ export const commands: readonly CommandDef[] = [
   // Staff handing a business an add-on to try (Real Estate, step 2).
   addonGrantGive,
   addonGrantTakeBack,
+  // Admin → Add-on prices (20261027040200).
+  addonOfferSave,
+  addonOfferSetSelling,
+  addonOfferArrange,
+  addonOfferPromote,
   // An add-on's accounts at other services (round five).
   addonConnectionSave,
   addonConnectionDisconnect,

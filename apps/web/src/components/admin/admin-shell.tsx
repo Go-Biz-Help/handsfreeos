@@ -1,5 +1,6 @@
 'use client';
 import {
+  ADDON_OFFER_WORDS,
   BROADCAST_WORDS,
   deskSectionsFor,
   MONEY_WORDS,
@@ -22,6 +23,7 @@ import {
   ListChecks,
   Megaphone,
   Menu,
+  Package,
   MessageSquareQuote,
   Rocket,
   Tag,
@@ -141,6 +143,18 @@ function AdminNav({
       {permissions.includes('platform.practice.use') ? (
         <WebOnlyLink href="/admin/try" icon={Rocket} testId="admin-nav-try" onNavigate={onNavigate}>
           {PRACTICE_WORDS.title}
+        </WebOnlyLink>
+      ) : null}
+      {/* Admin → Add-on prices (20261027040200): what each add-on costs and who can add it, on the web only, like
+          Money. Staff who manage add-ons. */}
+      {permissions.includes('platform.addons.manage') ? (
+        <WebOnlyLink
+          href="/admin/addon-prices"
+          icon={Package}
+          testId="admin-nav-addon-prices"
+          onNavigate={onNavigate}
+        >
+          {ADDON_OFFER_WORDS.title}
         </WebOnlyLink>
       ) : null}
       {/* Admin → Money (20261027039800): HandsFreeOS's own books, on the web only. Staff admins only. */}

@@ -11,6 +11,8 @@
  * - **Straight away:** an add-on added with no trial left is charged at once; a card added while a payment is owed
  *   tries it again at once; a gift taken back is looked at by the sweep at once.
  * - **The emails:** a payment that failed, an add-on turned off, and a few days before a trial or a gift ends.
+ * - **What costs** is what staff set in Admin → Add-on prices (20261027040200), else the add-on's own price. Each
+ *   business pays what it started at, once a month or once a year, with a sale's lower price for its first payments.
  */
 import {
   ADDON_CATALOG,
@@ -22,8 +24,10 @@ import {
   executeCommand,
   findAddon,
   foundingLongDay,
+  loadAddonOffers,
   money,
   scheduleJob,
+  type AddonOffers,
   type Catalog,
 } from '@hfos/core/server';
 import { asWorker, rows, sql } from '@hfos/db/client';
@@ -61,9 +65,17 @@ export const addonChargeJobKey = (
 const iso = (d: Date | string | null | undefined): string | null =>
   d ? new Date(d).toISOString() : null;
 
-/** The paid add-ons' ids: only the code knows what costs. */
-export const paidAddonIds = (catalog: Catalog = ADDON_CATALOG): string[] =>
-  catalog.filter((m) => addonPriceOf(m)).map((m) => m.id);
+/** The paid add-ons' ids: those staff gave a price in Admin → Add-on prices, else whose code says one. */
+export const paidAddonIds = (
+  catalog: Catalog = ADDON_CATALOG,
+  offers: AddonOffers = {},
+): string[] => catalog.filter((m) => addonPriceOf(m, offers)).map((m) => m.id);
+
+/** What staff set for every add-on, read as the worker. */
+const offersNow = (ctx: Pick<JobContext, 'db'>): Promise<AddonOffers> =>
+  asWorker(ctx.db, {}, (tx) => loadAddonOffers(tx));
+
+const periodOf = (p: unknown): 'month' | 'year' => (p === 'year' ? 'year' : 'month');
 
 const addonsLink = (ctx: { webUrl: string }, workspaceId: string) =>
   `${ctx.webUrl}/app/w/${workspaceId}/add-ons`;
@@ -151,7 +163,8 @@ export const sweepAddonBilling: JobHandler = async (ctx) => {
   }
   if (due.length) ctx.log.info({ due: due.length }, 'add-on charges and retries queued');
 
-  const paid = paidAddonIds();
+  // A business that had an add-on before it had a price was given it free then, so nobody's turns off here.
+  const paid = paidAddonIds(ADDON_CATALOG, await offersNow(ctx));
   if (paid.length) {
     const unpaid = await asWorker(ctx.db, {}, (tx) =>
       rows<{ workspace_id: string; organization_id: string; addon_id: string; reason: string }>(
@@ -181,7 +194,8 @@ export const chargeAddon: JobHandler = async (ctx) => {
   const [s] = await asWorker(ctx.db, scope, (tx) =>
     rows<{
       status: string;
-      price_cents: number;
+      charge_cents: number;
+      period: string;
       next_charge_at: string | Date | null;
       stop_at: string | Date | null;
       retry_count: number;
@@ -190,7 +204,8 @@ export const chargeAddon: JobHandler = async (ctx) => {
       business: string;
     }>(
       tx,
-      sql`select s.status, s.price_cents, s.next_charge_at, s.stop_at, s.retry_count,
+      sql`select s.status, s.period, s.next_charge_at, s.stop_at, s.retry_count,
+            private.addon_charge_cents(s.price_cents, s.special_cents, s.special_payments_left) as charge_cents,
             private.addon_gifted(s.workspace_id, s.addon_id) as gifted,
             exists (select 1 from app.addon_installations i where i.workspace_id = s.workspace_id
                       and i.addon_id = s.addon_id and i.state in ('installing', 'enabled')) as running,
@@ -242,7 +257,9 @@ export const chargeAddon: JobHandler = async (ctx) => {
       workerMeta(),
     );
 
-  const amount = Number(s.price_cents);
+  // What it started at, or a sale's lower price while its sale payments last.
+  const amount = Number(s.charge_cents);
+  const period = periodOf(s.period);
   if (amount < STRIPE_LEAST_CENTS) return void (await record({ outcome: 'paid', paidCents: 0 }));
   const name = findAddon(ADDON_CATALOG, addonId)?.name ?? addonId;
   const cards = await planCards(ctx.db, scope);
@@ -250,9 +267,9 @@ export const chargeAddon: JobHandler = async (ctx) => {
     const charged = await chargePlanCards(ctx, {
       cards,
       amountCents: amount,
-      description: `HandsFreeOS — ${name}: a month for ${s.business}`,
-      metadata: { workspace_id: scope.workspaceId, addon_id: addonId, period_from: dueAt },
-      // The business, the add-on, the month, the try and the card: however often this runs, each is charged once.
+      description: `HandsFreeOS — ${name}: a ${period} for ${s.business}`,
+      metadata: { workspace_id: scope.workspaceId, addon_id: addonId, period_from: dueAt, period },
+      // The business, the add-on, the period, the try and the card: however often this runs, each is charged once.
       keyFor: (i) => `addon-${scope.workspaceId}-${addonId}-${keyDay(dueAt)}-r${attempt}-${i}`,
     });
     if (charged.status === 'succeeded')
@@ -400,8 +417,9 @@ export const sendAddonEnding: JobHandler = async (ctx) => {
   const addonId = String(ctx.job.payload['addonId'] ?? '');
   const kind = ctx.job.payload['kind'] === 'gift' ? 'gift' : 'trial';
   const endsAt = String(ctx.job.payload['endsAt'] ?? '');
-  const price = addonPriceOf(findAddon(ADDON_CATALOG, addonId));
-  if (!addonId || !endsAt || !price || Date.parse(endsAt) <= Date.now()) return;
+  if (!addonId || !endsAt || Date.parse(endsAt) <= Date.now()) return;
+  const price = addonPriceOf(findAddon(ADDON_CATALOG, addonId), await offersNow(ctx));
+  if (!price) return;
   const [s] = await asWorker(ctx.db, scope, (tx) =>
     rows<{
       running: boolean;
@@ -410,6 +428,8 @@ export const sendAddonEnding: JobHandler = async (ctx) => {
       trial_ends_at: string | Date | null;
       next_charge_at: string | Date | null;
       stop_at: string | Date | null;
+      charge_cents: number | null;
+      period: string | null;
       business: string;
     }>(
       tx,
@@ -417,7 +437,9 @@ export const sendAddonEnding: JobHandler = async (ctx) => {
                            and i.addon_id = ${addonId} and i.state = 'enabled') as running,
             (select g.free_until from platform.addon_grants g
               where g.workspace_id = w.id and g.addon_id = ${addonId}) as free_until,
-            s.status, s.trial_ends_at, s.next_charge_at, s.stop_at, w.name as business
+            s.status, s.trial_ends_at, s.next_charge_at, s.stop_at, s.period,
+            private.addon_charge_cents(s.price_cents, s.special_cents, s.special_payments_left) as charge_cents,
+            w.name as business
           from app.workspaces w
           left join app.addon_subscriptions s on s.workspace_id = w.id and s.addon_id = ${addonId}
           where w.id = ${scope.workspaceId}::uuid`,
@@ -437,6 +459,8 @@ export const sendAddonEnding: JobHandler = async (ctx) => {
     keeps = s.status === 'active' && !s.stop_at && s.next_charge_at !== null;
   }
   const name = findAddon(ADDON_CATALOG, addonId)?.name ?? addonId;
+  // What this business will pay, as it started; or, to keep it after a gift, today's monthly price.
+  const theirs = (kind === 'trial' || keeps) && s.charge_cents !== null;
   await mailManagers(
     ctx,
     scope,
@@ -445,7 +469,8 @@ export const sendAddonEnding: JobHandler = async (ctx) => {
       addon: name,
       kind,
       ends: foundingLongDay(endsAt),
-      price: money(price.monthlyCents),
+      price: money(theirs ? Number(s.charge_cents) : price.monthlyCents),
+      period: theirs ? periodOf(s.period) : 'month',
       keeps,
       link: addonsLink(ctx, scope.workspaceId),
     }),
@@ -460,19 +485,24 @@ export const onAddonBillingNews: EventHandler = async (ctx) => {
     name?: string;
     problem?: string;
     amountCents?: number;
+    period?: 'month' | 'year';
     failedAt?: string;
     reason?: 'stopped' | 'unpaid' | 'gift';
   };
   if (!scope.workspaceId || !p.addonId) return;
   const name = p.name ?? findAddon(ADDON_CATALOG, p.addonId)?.name ?? p.addonId;
   const business = await businessName(ctx, scope);
-  const price = addonPriceOf(findAddon(ADDON_CATALOG, p.addonId));
+  const price = addonPriceOf(
+    findAddon(ADDON_CATALOG, p.addonId),
+    await asWorker(ctx.db, {}, (tx) => loadAddonOffers(tx)),
+  );
   const mail =
     ctx.event.eventType === 'addon_billing.charge_failed'
       ? addonChargeFailedEmail({
           business,
           addon: name,
           amount: money(Number(p.amountCents ?? price?.monthlyCents ?? 0)),
+          period: periodOf(p.period),
           reason: p.problem ?? 'The card was declined.',
           offOn: foundingLongDay(addonOffAfterFailure(p.failedAt ?? new Date().toISOString())),
           link: billingLink(ctx, scope.workspaceId),

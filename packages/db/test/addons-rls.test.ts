@@ -324,6 +324,36 @@ describe('an add-on’s permissions exist only while it runs', () => {
     await setOverride(staffAdmin, null);
     expect(await permissionsOf(member, wsA)).toContain(`${addon}.use`);
   });
+
+  it('only staff who manage add-ons set what an add-on costs; everyone signed in reads it', async () => {
+    const addon = freshId();
+    const price = (u: TestUser, cents: number) =>
+      as(u)((tx) =>
+        rows(
+          tx,
+          sql`insert into platform.addon_offers (addon_id, monthly_cents, updated_by)
+              values (${addon}, ${cents}, ${u.id}::uuid)
+              on conflict (addon_id) do update set monthly_cents = excluded.monthly_cents`,
+        ),
+      );
+    await failure(() => price(owner, 100));
+    await price(staffAdmin, 4700);
+    const [seen] = await as(member)((tx) =>
+      rows<{ monthly_cents: number }>(
+        tx,
+        sql`select monthly_cents from platform.addon_offers where addon_id = ${addon}`,
+      ),
+    );
+    expect(seen?.monthly_cents).toBe(4700);
+    // What every business pays and who's in a trial is staff's to count.
+    expect(
+      (
+        await failure(() =>
+          as(owner)((tx) => rows(tx, sql`select * from private.addon_offer_counts()`)),
+        )
+      ).detail,
+    ).toBe('addon_offer_forbidden');
+  });
 });
 
 describe('the kinds of records an add-on manages', () => {

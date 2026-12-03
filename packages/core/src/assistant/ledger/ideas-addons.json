@@ -1,7 +1,7 @@
 {
   "area": "ideas-addons",
   "title": "Ideas, roadmap, what's new, the Add-ons page and add-on connections",
-  "checkedOn": "2026-11-24",
+  "checkedOn": "2026-12-03",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/add-ons/[addonId].tsx": "c65103257c6e",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/add-ons/index.tsx": "a777b575cb27",
@@ -38,10 +38,10 @@
     "apps/web/src/components/ideas/vote-button.tsx": "018f8dc863de",
     "apps/web/src/components/ideas/whats-new-list.tsx": "4e91ea511c9b",
     "apps/web/src/components/ideas/whats-new-signal.tsx": "e3e99fd33ded",
-    "apps/web/src/components/settings/add-ons/add-ons-page.tsx": "f161a58cd0b6",
-    "apps/web/src/components/settings/add-ons/addon-card.tsx": "06aafac12d94",
+    "apps/web/src/components/settings/add-ons/add-ons-page.tsx": "aaad57f6247a",
+    "apps/web/src/components/settings/add-ons/addon-card.tsx": "dbd8fd343ade",
     "apps/web/src/components/settings/add-ons/addon-settings-sheet.tsx": "7a99799c9faa",
-    "apps/web/src/components/settings/add-ons/move-dialogs.tsx": "d67699742c69",
+    "apps/web/src/components/settings/add-ons/move-dialogs.tsx": "de417b354c03",
     "apps/web/src/components/settings/add-ons/planned-list.tsx": "e15cd3a24854",
     "apps/web/src/components/shell/nav-links.tsx": "fd509f8ebb5b"
   },
@@ -1316,7 +1316,7 @@
     {
       "path": "Add-ons → adding or turning on a paid add-on: Add …? with its price and trial, Start free trial / Add for $… a month",
       "kind": "do",
-      "file": "apps/web/src/components/settings/add-ons/move-dialogs.tsx:337",
+      "file": "apps/web/src/components/settings/add-ons/move-dialogs.tsx:416",
       "covered": "yes",
       "by": "manage_add_on install / enable, after get_settings add_ons price; the Confirm card asks first"
     },
@@ -1347,6 +1347,20 @@
       "file": "apps/mobile/src/add-ons/rules.ts:215",
       "covered": "yes",
       "by": "get_settings add_ons: price, and manage_add_on install / enable on the web’s terms"
+    },
+    {
+      "path": "Add-ons → adding a paid add-on with a yearly price: How do you want to pay? Monthly / Yearly (with what a year saves)",
+      "kind": "do",
+      "file": "apps/web/src/components/settings/add-ons/move-dialogs.tsx:390",
+      "covered": "yes",
+      "by": "manage_add_on install / turn_on with period month or year, after get_settings add_ons says the yearly price"
+    },
+    {
+      "path": "Add-ons → Available to add: a badge staff set beside an add-on's name, promoted ones first",
+      "kind": "see",
+      "file": "apps/web/src/components/settings/add-ons/addon-card.tsx:194",
+      "covered": "yes",
+      "by": "get_settings add_ons availableToAdd in the page's order, with badge"
     }
   ],
   "gaps": [

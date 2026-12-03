@@ -5,7 +5,8 @@
  * packages/core/src/addons/<id>/manifest.ts): HandsFreeOS staff hand one to a business from Admin → Businesses
  * (docs/addon-architecture.md, "Handing one out to try"). So the page offers early access that a person asks for,
  * never a button that installs one, and never says an add-on is included in the plan. Each card says what it costs a
- * month once it's out of early access (`addonPrices` in ./site.ts, the owner's picks of 2026-11-17).
+ * month once it's out of early access: what staff set in Admin → Add-on prices, read live (`lib/addon-prices.ts`),
+ * else `addonPrices` in ./site.ts (the owner's picks of 2026-11-17).
  *
  * Every line is something the add-on does today. Keep them to what its doc says is built (docs/outreach.md,
  * docs/socialcontent.md, docs/salescoach.md, docs/realestate.md), and when one becomes `available`, change how it's
@@ -90,14 +91,85 @@ export const addonCards: readonly AddonCard[] = [
   },
 ];
 
-/** What one add-on costs once it's out of early access, as its card says it. */
-export const addonPriceLine = (id: AddonCard['id']): string =>
-  `$${addonPrices[id]} a month after early access`;
+/** What staff set for each add-on in Admin → Add-on prices, by its id, as the worker says it. */
+export type LiveAddonPrices = Readonly<
+  Record<
+    string,
+    {
+      /** Null: free. */
+      readonly monthlyCents: number | null;
+      /** Null: monthly only. */
+      readonly yearlyCents: number | null;
+      readonly trialDays: number;
+      /** Every business can add it now (staff put it on sale). */
+      readonly onSale: boolean;
+    }
+  >
+>;
+
+/** $47, or $47.50. */
+const dollars = (cents: number): string =>
+  `$${cents % 100 === 0 ? (cents / 100).toLocaleString('en-US') : (cents / 100).toFixed(2)}`;
+
+/** "$97 a month", or "$97 a month or $970 a year"; null when it's free. */
+function priceWords(id: AddonCard['id'], live: LiveAddonPrices | null): string | null {
+  const set = live?.[id];
+  if (!set) return `$${addonPrices[id]} a month`;
+  if (set.monthlyCents === null) return null;
+  return set.yearlyCents === null
+    ? `${dollars(set.monthlyCents)} a month`
+    : `${dollars(set.monthlyCents)} a month or ${dollars(set.yearlyCents)} a year`;
+}
+
+/**
+ * What one add-on costs, as its card says it: after early access, or with its free trial once staff put it on sale.
+ * Prices as staff set them when the worker answers, else the owner's picks.
+ */
+export function addonPriceLine(id: AddonCard['id'], live: LiveAddonPrices | null = null): string {
+  const price = priceWords(id, live);
+  const set = live?.[id];
+  if (!price) return 'Free for your whole business';
+  if (set?.onSale) return set.trialDays > 0 ? `${price}, with ${set.trialDays} days free` : price;
+  return `${price} after early access`;
+}
+
+/** "A", "A and B", "A, B and C". */
+const listed = (names: readonly string[]): string =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
+/**
+ * The prices in one sentence, for the FAQ: "Social Outreach is $97 a month, and the AI Social Media Content Creator,
+ * the AI Sales Coach and Real Estate Agent are $47 a month each, with 14 days free the first time you add one."
+ */
+export function addonPricesSentence(live: LiveAddonPrices | null = null): string {
+  const groups = new Map<string, string[]>();
+  for (const c of addonCards) {
+    const key = priceWords(c.id, live) ?? 'free';
+    groups.set(key, [...(groups.get(key) ?? []), c.name]);
+  }
+  const parts = [...groups.entries()].map(([price, names], i) => {
+    const who = `${i > 0 && !names[0]!.startsWith('the ') ? 'the ' : ''}${listed(names)}`;
+    if (price === 'free') return `${who} ${names.length > 1 ? 'are' : 'is'} free`;
+    return names.length > 1 ? `${who} are ${price} each` : `${who} is ${price}`;
+  });
+  const trials = [...new Set(addonCards.map((c) => live?.[c.id]?.trialDays ?? addonTrialDays))];
+  const trial =
+    trials.length > 1
+      ? ', with a free trial the first time you add one'
+      : trials[0]! > 0
+        ? `, with ${trials[0]} days free the first time you add one`
+        : '';
+  const said =
+    parts.length < 3
+      ? parts.join(', and ')
+      : `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`;
+  return `${said}${trial}.`;
+}
 
 /** How early access works, said once for every card. */
 export const earlyAccess = {
   who: 'Founding members',
   price: 'Free while it’s in early access',
-  later: `Once one is out of early access, it’s the monthly price on its card, for your whole business, with ${addonTrialDays} days free the first time you add it. We’ll tell you before anything changes.`,
+  later: `Once one is out of early access, it’s the price on its card, for your whole business, with ${addonTrialDays} days free the first time you add it. We’ll tell you before anything changes.`,
   usage: 'The AI and texts they use come out of your usage balance, like everything else.',
 } as const;

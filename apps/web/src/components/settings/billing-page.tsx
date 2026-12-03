@@ -551,7 +551,7 @@ export function AddonsBillingSection({
       {list.addons.length ? (
         <ul className="mt-4 flex flex-col divide-y divide-border">
           {list.addons.map((a) => {
-            const line = addonStandingLine(a.standing, a.price?.trialDays ?? 0);
+            const line = addonStandingLine(a.standing, a.price ?? null);
             return (
               <li
                 key={a.addonId}

@@ -368,6 +368,8 @@ export type AddonRoadmap = Ok<'/v1/queries/addon.roadmap'>;
 export type ComingSoonAddon = AddonRoadmap['comingSoon'][number];
 export type AddonNews = NonNullable<Ok<'/v1/queries/addon.news'>['news']>;
 export type AddonPickOverview = Ok<'/v1/queries/addon_pick.overview'>;
+/** Admin → Add-on prices (20261027040200): every built add-on with its prices, who can add it and its counts. */
+export type AddonOfferList = Ok<'/v1/queries/addon_offer.list'>;
 export type AddonMoved = Ok<'/v1/commands/addon.install'>['moved'][number];
 export type AddonConnectionList = Ok<'/v1/queries/addon_connection.list'>;
 export type AddonConnector = AddonConnectionList['connectors'][number];

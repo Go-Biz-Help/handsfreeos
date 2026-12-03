@@ -18,6 +18,10 @@ import {
   workspaceMemberships,
   workspaces,
 } from '@hfos/db/schema';
+import { BUILT_ADDONS } from '../addons/catalog';
+import { addonPriceOf } from '../addons/billing';
+import { effectiveStatus } from '../addons/capabilities';
+import { loadAddonOffers, loadOverrides } from '../addons/load';
 import { PHONE_LISTENERS, PHONE_MODELS } from '../ai-team/config';
 import { HfosError } from '../errors';
 import {
@@ -244,12 +248,14 @@ export const platformBusinessGet = defineQuery({
       paid_through: string | null;
       next_charge_at: string | null;
       stop_at: string | null;
+      period: 'month' | 'year';
     }>(
       ctx.tx,
       sql`select addon_id, status, price_cents, trial_ends_at::text, paid_through::text, next_charge_at::text,
-            stop_at::text
+            stop_at::text, period
           from app.addon_subscriptions where workspace_id = ${input.workspaceId}::uuid order by addon_id`,
     );
+    const [overrides, offers] = await Promise.all([loadOverrides(ctx.tx), loadAddonOffers(ctx.tx)]);
     const at = (v: string | null) => (v ? new Date(v).toISOString() : null);
     return {
       phoneModel: PHONE_MODELS.find((m) => m === row.w.phoneModel) ?? null,
@@ -270,7 +276,17 @@ export const platformBusinessGet = defineQuery({
         paidThrough: at(p.paid_through),
         nextChargeAt: at(p.next_charge_at),
         stopAt: at(p.stop_at),
+        period: p.period,
       })),
+      addonSelling: Object.fromEntries(
+        BUILT_ADDONS.map((m) => [
+          m.id,
+          {
+            status: effectiveStatus(m, overrides),
+            monthlyCents: addonPriceOf(m, offers)?.monthlyCents ?? null,
+          },
+        ]),
+      ),
       business: {
         workspaceId: row.w.id,
         name: row.w.name,

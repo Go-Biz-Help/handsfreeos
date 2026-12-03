@@ -60,8 +60,12 @@ export const CATALOG_STATUSES = [
 ] as const;
 export type CatalogStatus = (typeof CATALOG_STATUSES)[number];
 
-/** Statuses a staff override may set in the database (`platform.addon_overrides`): only ever downwards. */
-export const OVERRIDE_STATUSES = ['deprecated', 'unavailable'] as const;
+/**
+ * Statuses a staff override may set in the database (`platform.addon_overrides`), whatever the code says: since
+ * Admin → Add-on prices (20261027040200) it can put an add-on on sale (`available`) or hide one (`built`: offered only
+ * to businesses given it), as well as stop selling it (`deprecated`) or switch it off everywhere (`unavailable`).
+ */
+export const OVERRIDE_STATUSES = ['built', 'available', 'deprecated', 'unavailable'] as const;
 export type OverrideStatus = (typeof OVERRIDE_STATUSES)[number];
 
 /** In the order the planned list's filters show them. */

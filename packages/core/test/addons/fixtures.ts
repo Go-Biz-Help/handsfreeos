@@ -126,7 +126,8 @@ export const fxrent = defineAddon({
   resources: ['fxrent.bank_feed'],
 });
 
-const simple = (
+/** A plain available add-on with one capability and its permission: a test's own, beside the fixtures. */
+export const simple = (
   id: string,
   name: string,
   keywords: string[],

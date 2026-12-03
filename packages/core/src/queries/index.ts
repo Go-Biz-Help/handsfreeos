@@ -300,6 +300,12 @@ export const {
 } = addonQueryDefs;
 export { addonQueries } from './addon';
 
+import { addonOfferQueries } from './addon-offer';
+
+/** Admin → Add-on prices: every built add-on's prices, selling and numbers (20261027040200). */
+export const { list: addonOfferList } = addonOfferQueries(ADDON_CATALOG);
+export { addonOfferQueries } from './addon-offer';
+
 import { addonConnectionQueries } from './addon-connection';
 
 /** What an add-on connects to, and the business's accounts there (round five). */
@@ -533,6 +539,8 @@ export const queries: readonly QueryDef[] = [
   addonRoadmap,
   addonNews,
   addonPickOverview,
+  // Admin → Add-on prices (20261027040200).
+  addonOfferList,
   // Getting started.
   onboardingStatus,
   onboardingClients,

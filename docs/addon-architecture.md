@@ -64,8 +64,10 @@ Each is registered by one line in an explicit list (`ADDON_CATALOG`, `ADDON_SERV
   names what it uses.
 - **Catalogue status**: `planned` (a promise: never installable, never offered, voted on), `development` (offered nowhere),
   `beta` and `built` (staff hand it out), `available` (anyone who manages add-ons installs it), `deprecated` (runs
-  where installed, offered to nobody), `unavailable` (runs nowhere). HandsFreeOS staff can push an add-on down to
-  `deprecated` or `unavailable` everywhere at once (`platform.addon_overrides`), never up.
+  where installed, offered to nobody), `unavailable` (runs nowhere). HandsFreeOS staff override it everywhere at once
+  (`platform.addon_overrides`): down to `deprecated` or `unavailable`, and since Admin → Add-on prices
+  (20261027040200) also up to `available` (on sale) or across to `built` (hidden). Every check reads the status with
+  the override applied (`effectiveStatus`). A planned add-on can't be overridden: there's no code to run.
 - **An installation** (`app.addon_installations`): its state, the code version, the shape its data and settings
   are at, its settings and switches, and a generation that goes up on every reinstall. States: `installing`,
   `enabled`, `disabled`, `uninstalling`, `uninstalled`, `purging`, `purged`. Only `enabled` runs.
@@ -434,21 +436,46 @@ own).
 
 ## Paying for an add-on
 
-A paid add-on has a monthly price for the whole business (the owner's picks of 2026-11-17, migration
-20261027028500). Its manifest says it: `billing: { model: 'paid', monthlyCents, trialDays: ADDON_TRIAL_DAYS }`.
-Social Outreach is $97 a month; the AI Social Media Content Creator, the AI Sales Coach and Real Estate Agent are $47;
-Contractor Operations is $67 once it's offered. `packages/core/src/addons/billing.ts` holds the rules and every word
-the screens, Admin, the Assistant and the emails say about it (`addonStandingOf`, `addonStandingLine`,
-`ADDON_BILLING_WORDS`). The website's copy of the prices is `addonPrices` in `apps/site/src/content/site.ts`: change
-both.
+A paid add-on has a price for the whole business (the owner's picks of 2026-11-17, migration 20261027028500).
+Its manifest gives the starting price: `billing: { model: 'paid', monthlyCents, trialDays: ADDON_TRIAL_DAYS }`
+(Social Outreach $97 a month; the AI Social Media Content Creator, the AI Sales Coach and Real Estate Agent $47;
+Contractor Operations $67 once it's offered). `packages/core/src/addons/billing.ts` holds the rules and every word
+the screens, Admin, the Assistant and the emails say about it (`addonPriceOf`, `addonStandingOf`,
+`addonStandingLine`, `ADDON_BILLING_WORDS`).
 
-- **On sale only when the owner says.** Its catalogue status says so: `available` puts it on sale to every business.
-  Until then only a gift from staff reaches a business. Each add-on is flipped when the owner asks.
+**Admin → Add-on prices** (`/admin/addon-prices`, the owner's ask of 2026-12-03, migration 20261027040200) is where
+staff who manage add-ons (`platform.addons.manage`) set the rest, and what they save wins over the manifest
+(`platform.addon_offers`, read with `loadAddonOffers`; words and order in `addons/offers.ts`):
+
+- **Who can add it:** Hidden (only businesses given it), On sale (every business's owners and admins) or Stopped
+  selling (those who have it keep it, and keep paying). Saved as the override (`addon_offer.set_selling`), so the
+  Add-ons page, installing, the Assistant, gifts and the vote's "it's here" email all follow it. On sale is confirmed
+  first, and putting one on sale runs the ship check at once.
+- **Prices** (`addon_offer.save`): monthly (empty: free), yearly (empty: monthly only), the free trial in days, a
+  badge, and a sale: lower prices for businesses that add it while it runs, for their first so many payments or for
+  as long as they keep it, until a last day or until staff end it.
+- **Businesses already paying keep the price they started at** (the owner's pick of 2026-12-03): a new price is for
+  new sign-ups. Each subscription keeps its own `price_cents`, `period`, and a sale's `special_cents` with
+  `special_payments_left`; `private.addon_charge_cents` says what a payment charges.
+- **Monthly or yearly is the business's pick** (the owner's pick of 2026-12-03): with a yearly price, the web's Add
+  dialog asks, and `addon.install` / `addon.enable` take `period`. A yearly one is charged once a year from that day.
+- **Giving a free add-on a price** gives every business that has it now a gift ("Had it before it had a price"), so
+  nothing of theirs turns off; **making a paid one free** ends what anyone pays for it (`made_free`), with no refund
+  (`private.addon_offer_price_moved`).
+- **The order:** promoted ones stay at the top of every business's Add-ons list, then the rest, each in the order
+  staff drag them to (`addon_offer.promote`, `addon_offer.arrange`, `addonListOrder`).
+- **Counts:** using, in a trial, paying (and yearly), behind on a payment, given free, and what the payers bring in a
+  month (`private.addon_offer_counts`, leaving out HandsFreeOS's own businesses).
+- **The website reads them live** (`GET /public/addons/prices` on the worker, `apps/site/src/lib/addon-prices.ts`);
+  `addonPrices` in `apps/site/src/content/site.ts` is only its fallback.
+
+- **On sale only when the owner says.** Until it's on sale only a gift from staff reaches a business. Claude never
+  puts an add-on on sale: that's the owner's (or staff's) press on Admin → Add-on prices.
 - **14 days free the first time** a business adds a paid add-on, once per business and add-on. Adding one needs a
   card on Settings → Billing & Usage (`addon_needs_card`), even for the trial, and someone who manages money
   (`money.manage`, `addon_billing_not_yours`).
-- **Charged monthly from the day it's added**, to the plan's cards in turn (the default, then each backup), on yearly
-  plans too. These are not Stripe subscriptions: the worker's hourly sweep (`apps/worker/src/founding/addon-billing.ts`)
+- **Charged monthly (or yearly, when the business picked it) from the day it's added**, to the plan's cards in turn
+  (the default, then each backup), whatever the plan's own period. These are not Stripe subscriptions: the worker's hourly sweep (`apps/worker/src/founding/addon-billing.ts`)
   queues each charge that's due, as the plan's own billing does. `app.addon_subscriptions` keeps where each business
   stands, `app.addon_charges` each month paid.
 - **A refused charge** marks it past due, emails the owners and admins, and is tried again once a day for 14 days (the
@@ -511,6 +538,11 @@ them, and each week's winner becomes Coming soon. Real Estate Agent was already 
   hear by email and on Home when it's picked and when it ships. Only planned add-ons that nothing in core already
   does are on the list.
 - A turned-off add-on's **records are hidden until it's back on**.
+
+**Prices and selling (the owner's decisions, 2026-12-03).** A price change reaches new sign-ups only: a business
+already paying keeps what it started at, its period and its sale. A business picks monthly or yearly when an add-on
+has a yearly price. Who can add an add-on, and what it costs, is set on Admin → Add-on prices, never by flipping
+`catalog.status` in code; nobody but the owner or staff on that page puts one on sale.
 
 **One row per add-on in the side menu (the owner's decision, 2026-10-09).** However many add-ons a business turns on,
 each adds one row, named after it with its icon, and its pages (`ui.nav`, each for the people who may open it) open

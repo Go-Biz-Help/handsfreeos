@@ -86,9 +86,9 @@ export const plan = {
 
 /**
  * What each add-on costs a month, for the whole business, once it's out of early access (the owner's picks of
- * 2026-11-17). The product charges the price in each add-on's manifest (`billing.monthlyCents` in
- * packages/core/src/addons/<id>/manifest.ts), so change both. The first time a business adds one, it gets
- * `addonTrialDays` days free.
+ * 2026-11-17). Only what the pages show when the worker doesn't answer: staff set the real prices in Admin → Add-on
+ * prices (20261027040200), which the pages read live (`lib/addon-prices.ts`). The first time a business adds one, it
+ * gets `addonTrialDays` days free unless staff set another trial.
  */
 export const addonPrices = {
   outreach: 97,

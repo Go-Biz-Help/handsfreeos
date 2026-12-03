@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { FoundingCounter } from '@/components/founding-counter';
 import { FaqJsonLd } from '@/components/json-ld';
 import { Button, Card, Check, Container, Section, SectionHeading } from '@/components/ui';
-import { pricingFaqs } from '@/content/faqs';
+import { pricingFaqsWith } from '@/content/faqs';
 import {
   freeTrial,
   moneyBack,
@@ -13,6 +13,7 @@ import {
   urls,
   usageNote,
 } from '@/content/site';
+import { addonPricesLive } from '@/lib/addon-prices';
 import { foundingCounts, foundingSpotsOnSale, hasRoom } from '@/lib/founding';
 
 /**
@@ -34,8 +35,11 @@ export const revalidate = 60;
  * the database has stopped selling, or room it doesn't have.
  */
 export default async function PricingPage() {
-  const spots = foundingSpotsOnSale(await foundingCounts());
+  const [counts, addonPrices] = await Promise.all([foundingCounts(), addonPricesLive()]);
+  const spots = foundingSpotsOnSale(counts);
   const open = spots.filter(hasRoom);
+  // The add-ons' prices as staff set them in Admin → Add-on prices; the owner's picks when the worker doesn't answer.
+  const pricingFaqs = pricingFaqsWith(addonPrices);
 
   return (
     <>

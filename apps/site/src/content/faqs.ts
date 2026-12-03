@@ -5,7 +5,8 @@
  * what a search engine or an assistant is told can never drift from what a reader sees.
  */
 
-import { addonPrices, addonTrialDays, freeTrial, moneyBack, typicalUsage } from './site';
+import { addonPricesSentence, type LiveAddonPrices } from './addons';
+import { freeTrial, moneyBack, typicalUsage } from './site';
 
 export type Faq = { readonly q: string; readonly a: string };
 
@@ -66,6 +67,10 @@ export const homeFaqs: readonly Faq[] = [
   },
 ];
 
+/** "Are the add-ons included?", with the prices staff set when the worker answers (lib/addon-prices.ts). */
+const addonsAnswer = (live: LiveAddonPrices | null): string =>
+  `Not in the plan. Each add-on has its own price for your whole business: ${addonPricesSentence(live)} Founding members can ask for early access on our Add-ons page, and an add-on is free while it is in early access. We will tell you before anything changes.`;
+
 /** The "What people ask about the price" block on the pricing page. */
 export const pricingFaqs: readonly Faq[] = [
   {
@@ -102,7 +107,7 @@ export const pricingFaqs: readonly Faq[] = [
   },
   {
     q: 'Are the add-ons included?',
-    a: `Not in the plan. Each add-on has its own monthly price for your whole business: Social Outreach is $${addonPrices.outreach} a month, and the AI Social Media Content Creator, the AI Sales Coach and Real Estate Agent are $${addonPrices.salescoach} a month each, with ${addonTrialDays} days free the first time you add one. Founding members can ask for early access on our Add-ons page, and an add-on is free while it is in early access. We will tell you before anything changes.`,
+    a: addonsAnswer(null),
   },
   {
     q: 'What happens when the founding spots run out?',
@@ -121,3 +126,9 @@ export const pricingFaqs: readonly Faq[] = [
     a: 'Each one gets its own workspace with its own number, calendar and books, and each needs a founding spot of its own.',
   },
 ];
+
+/** The pricing page's questions, with the add-ons' prices as staff set them (null: the owner's picks). */
+export const pricingFaqsWith = (live: LiveAddonPrices | null): readonly Faq[] =>
+  pricingFaqs.map((f) =>
+    f.q === 'Are the add-ons included?' ? { ...f, a: addonsAnswer(live) } : f,
+  );

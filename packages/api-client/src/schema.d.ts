@@ -147,7 +147,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Keep a paid add-on: undo turning it off at the end of what was paid, so it renews each month; or, when HandsFreeOS gave it free until a date, keep it after that, with its first charge on that date. Charged to the default card.
+         * Keep a paid add-on: undo turning it off at the end of what was paid, so it renews; or, when HandsFreeOS gave it free until a date, keep it after that at its monthly price, with its first charge on that date. Charged to the default card.
          * @description Risk level 2. Requires money.manage. Emits addon_billing.kept.
          */
         post: operations["command_addon_billing_keep"];
@@ -257,6 +257,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/addon_offer.arrange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: the order every business’s Add-ons page lists add-ons in, given as the whole list of add-on ids, first to last. Promoted ones still stay at the top, in this order among themselves.
+         * @description Risk level 2. Requires platform.addons.manage. Emits platform.addon_offers_arranged.
+         */
+        post: operations["command_addon_offer_arrange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/addon_offer.promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: keep one add-on at the top of every business’s Add-ons list (promoted true), above the rest, or let it take its place again (false). Its prices, trial, sale and badge stay as they are.
+         * @description Risk level 2. Requires platform.addons.manage. Emits platform.addon_offer_promoted.
+         */
+        post: operations["command_addon_offer_promote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/addon_offer.save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: set one add-on’s prices for every business: monthly (null makes it free), yearly (null: monthly only), the free trial in days, a sale (lower prices for sign-ups while it runs, for their first so many payments or for good, until a day) and a short badge beside its name. Businesses already paying keep the price they started at.
+         * @description Risk level 3. Requires platform.addons.manage. Emits platform.addon_offer_saved.
+         */
+        post: operations["command_addon_offer_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/addon_offer.set_selling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: who can add one add-on, for every business. on_sale: every business’s owners and admins can add it from their Add-ons page (a paid one at its price, after its free trial). hidden: only businesses given it free. stopped: businesses that have it keep it (and keep paying), nobody new can add it.
+         * @description Risk level 3. Requires platform.addons.manage. Emits platform.addon_selling_changed.
+         */
+        post: operations["command_addon_offer_set_selling"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/addon_pick.choose": {
         parameters: {
             query?: never;
@@ -327,7 +407,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Turn an installed add-on back on, with its data and settings as they were. A paid one HandsFreeOS didn’t give free starts paying again (nothing more until a month already paid runs out).
+         * Turn an installed add-on back on, with its data and settings as they were. A paid one HandsFreeOS didn’t give free starts paying again, monthly or (`period: year`) yearly when it has a yearly price; nothing more until what’s already paid runs out.
          * @description Risk level 2. Requires addons.manage. Emits addon.enabled, addon.install_started, addon_billing.started.
          */
         post: operations["command_addon_enable"];
@@ -347,7 +427,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Install an add-on in this business (and, with `include`, what it needs). It turns on once the worker has set it up. A paid one HandsFreeOS didn’t give free starts its 14-day free trial the first time, or is charged to the default card each month from today; it needs a card on Billing & Usage.
+         * Install an add-on in this business (and, with `include`, what it needs). It turns on once the worker has set it up. A paid one HandsFreeOS didn’t give free starts its free trial the first time (if it has one), or is charged to the default card from today, each month, or each year with `period: year` when it has a yearly price (the Add-ons page says its prices); it needs a card on Billing & Usage.
          * @description Risk level 3. Requires addons.manage. Emits addon.install_started, addon.enabled, addon_billing.started.
          */
         post: operations["command_addon_install"];
@@ -21037,6 +21117,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/queries/addon_offer.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff: every built add-on in the order the Add-ons page lists them (promoted first), with who can add it (hidden, on sale, stopped selling), its monthly and yearly price, free trial, sale, badge, its price as businesses see it, and how many businesses use it, are in a trial, pay (and yearly), owe a payment or have it free, with what the payers bring in a month.
+         * @description Requires platform.addons.manage.
+         */
+        post: operations["query_addon_offer_list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/queries/addon_pick.overview": {
         parameters: {
             query?: never;
@@ -29965,6 +30065,139 @@ export interface operations {
             };
         };
     };
+    command_addon_offer_arrange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    order: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        order: string[];
+                    };
+                };
+            };
+        };
+    };
+    command_addon_offer_promote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    addonId: string;
+                    promoted: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        addonId: string;
+                        changed: boolean;
+                        promoted: boolean;
+                    };
+                };
+            };
+        };
+    };
+    command_addon_offer_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    addonId: string;
+                    badge: string | null;
+                    monthlyCents: number | null;
+                    promoted?: boolean;
+                    sale: {
+                        endsOn: string | null;
+                        monthlyCents: number | null;
+                        payments: number | null;
+                        yearlyCents: number | null;
+                    } | null;
+                    trialDays: number;
+                    yearlyCents: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        addonId: string;
+                        businesses: number;
+                        priceMoved: ("paid" | "free") | null;
+                    };
+                };
+            };
+        };
+    };
+    command_addon_offer_set_selling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    addonId: string;
+                    /** @enum {string} */
+                    selling: "hidden" | "on_sale" | "stopped";
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        addonId: string;
+                        changed: boolean;
+                        /** @enum {string} */
+                        selling: "hidden" | "on_sale" | "stopped";
+                    };
+                };
+            };
+        };
+    };
     command_addon_pick_choose: {
         parameters: {
             query?: never;
@@ -30010,6 +30243,8 @@ export interface operations {
                     addonId: string;
                     /** @default [] */
                     include?: string[];
+                    /** @enum {string} */
+                    period?: "month" | "year";
                     /** Format: uuid */
                     workspaceId: string;
                 };
@@ -30084,6 +30319,8 @@ export interface operations {
                     addonId: string;
                     /** @default [] */
                     include?: string[];
+                    /** @enum {string} */
+                    period?: "month" | "year";
                     /** Format: uuid */
                     workspaceId: string;
                 };
@@ -30124,6 +30361,8 @@ export interface operations {
                     addonId: string;
                     /** @default [] */
                     include?: string[];
+                    /** @enum {string} */
+                    period?: "month" | "year";
                     /** Format: uuid */
                     workspaceId: string;
                 };
@@ -30351,6 +30590,8 @@ export interface operations {
                     addonId: string;
                     /** @default [] */
                     include?: string[];
+                    /** @enum {string} */
+                    period?: "month" | "year";
                     /** Format: uuid */
                     workspaceId: string;
                 };
@@ -82040,7 +82281,14 @@ export interface operations {
                             name: string;
                             price: {
                                 monthlyCents: number;
+                                sale: {
+                                    endsAt: string | null;
+                                    monthlyCents: number | null;
+                                    payments: number | null;
+                                    yearlyCents: number | null;
+                                } | null;
                                 trialDays: number;
+                                yearlyCents: number | null;
                             } | null;
                             running: boolean;
                             standing: {
@@ -82055,7 +82303,13 @@ export interface operations {
                             } | {
                                 /** @enum {string} */
                                 kind: "trial";
+                                /** @enum {string} */
+                                period?: "month" | "year";
                                 priceCents: number;
+                                special?: {
+                                    cents: number;
+                                    paymentsLeft: number;
+                                } | null;
                                 stopAt: string | null;
                                 /** Format: date-time */
                                 trialEndsAt: string;
@@ -82064,7 +82318,13 @@ export interface operations {
                                 kind: "paid";
                                 nextChargeAt: string | null;
                                 paidThrough: string | null;
+                                /** @enum {string} */
+                                period?: "month" | "year";
                                 priceCents: number;
+                                special?: {
+                                    cents: number;
+                                    paymentsLeft: number;
+                                } | null;
                                 stopAt: string | null;
                             } | {
                                 /** Format: date-time */
@@ -82074,6 +82334,8 @@ export interface operations {
                                 nextRetryAt: string | null;
                                 /** Format: date-time */
                                 offAt: string;
+                                /** @enum {string} */
+                                period?: "month" | "year";
                                 priceCents: number;
                                 problem: string | null;
                             } | {
@@ -82162,6 +82424,69 @@ export interface operations {
                                 id: string;
                                 label: string;
                             }[];
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    query_addon_offer_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        addons: {
+                            addonId: string;
+                            badge: string | null;
+                            changedAt: string | null;
+                            changedBy: string | null;
+                            /** @enum {string} */
+                            codeStatus: "planned" | "development" | "beta" | "built" | "available" | "deprecated" | "unavailable";
+                            counts: {
+                                gifts: number;
+                                monthlyCents: number;
+                                pastDue: number;
+                                paying: number;
+                                running: number;
+                                trial: number;
+                                yearly: number;
+                            };
+                            monthlyCents: number | null;
+                            name: string;
+                            position: number;
+                            promoted: boolean;
+                            sale: {
+                                endsAt: string | null;
+                                monthlyCents: number | null;
+                                payments: number | null;
+                                yearlyCents: number | null;
+                            } | null;
+                            saleRunning: boolean;
+                            saved: boolean;
+                            /** @enum {string} */
+                            selling: "hidden" | "on_sale" | "stopped" | "off";
+                            shownAs: string;
+                            /** @enum {string} */
+                            status: "planned" | "development" | "beta" | "built" | "available" | "deprecated" | "unavailable";
+                            stillBuilding: boolean;
+                            summary: string;
+                            trialDays: number;
+                            yearlyCents: number | null;
                         }[];
                     };
                 };
@@ -82367,12 +82692,21 @@ export interface operations {
                         };
                         catalog: {
                             addonId: string;
+                            badge: string | null;
                             category: string;
                             name: string;
                             price: {
                                 monthlyCents: number;
+                                sale: {
+                                    endsAt: string | null;
+                                    monthlyCents: number | null;
+                                    payments: number | null;
+                                    yearlyCents: number | null;
+                                } | null;
                                 trialDays: number;
+                                yearlyCents: number | null;
                             } | null;
+                            promoted: boolean;
                             standing: {
                                 /** @enum {string} */
                                 kind: "free";
@@ -82385,7 +82719,13 @@ export interface operations {
                             } | {
                                 /** @enum {string} */
                                 kind: "trial";
+                                /** @enum {string} */
+                                period?: "month" | "year";
                                 priceCents: number;
+                                special?: {
+                                    cents: number;
+                                    paymentsLeft: number;
+                                } | null;
                                 stopAt: string | null;
                                 /** Format: date-time */
                                 trialEndsAt: string;
@@ -82394,7 +82734,13 @@ export interface operations {
                                 kind: "paid";
                                 nextChargeAt: string | null;
                                 paidThrough: string | null;
+                                /** @enum {string} */
+                                period?: "month" | "year";
                                 priceCents: number;
+                                special?: {
+                                    cents: number;
+                                    paymentsLeft: number;
+                                } | null;
                                 stopAt: string | null;
                             } | {
                                 /** Format: date-time */
@@ -82404,6 +82750,8 @@ export interface operations {
                                 nextRetryAt: string | null;
                                 /** Format: date-time */
                                 offAt: string;
+                                /** @enum {string} */
+                                period?: "month" | "year";
                                 priceCents: number;
                                 problem: string | null;
                             } | {
@@ -82430,7 +82778,14 @@ export interface operations {
                             name: string;
                             price: {
                                 monthlyCents: number;
+                                sale: {
+                                    endsAt: string | null;
+                                    monthlyCents: number | null;
+                                    payments: number | null;
+                                    yearlyCents: number | null;
+                                } | null;
                                 trialDays: number;
+                                yearlyCents: number | null;
                             } | null;
                             retired: boolean;
                             running: boolean;
@@ -82446,7 +82801,13 @@ export interface operations {
                             } | {
                                 /** @enum {string} */
                                 kind: "trial";
+                                /** @enum {string} */
+                                period?: "month" | "year";
                                 priceCents: number;
+                                special?: {
+                                    cents: number;
+                                    paymentsLeft: number;
+                                } | null;
                                 stopAt: string | null;
                                 /** Format: date-time */
                                 trialEndsAt: string;
@@ -82455,7 +82816,13 @@ export interface operations {
                                 kind: "paid";
                                 nextChargeAt: string | null;
                                 paidThrough: string | null;
+                                /** @enum {string} */
+                                period?: "month" | "year";
                                 priceCents: number;
+                                special?: {
+                                    cents: number;
+                                    paymentsLeft: number;
+                                } | null;
                                 stopAt: string | null;
                             } | {
                                 /** Format: date-time */
@@ -82465,6 +82832,8 @@ export interface operations {
                                 nextRetryAt: string | null;
                                 /** Format: date-time */
                                 offAt: string;
+                                /** @enum {string} */
+                                period?: "month" | "year";
                                 priceCents: number;
                                 problem: string | null;
                             } | {
@@ -109284,10 +109653,18 @@ export interface operations {
                             grantedAt: string;
                             note: string | null;
                         }[];
+                        addonSelling?: {
+                            [key: string]: {
+                                monthlyCents: number | null;
+                                status: string;
+                            };
+                        };
                         addonSubscriptions: {
                             addonId: string;
                             nextChargeAt: string | null;
                             paidThrough: string | null;
+                            /** @enum {string} */
+                            period?: "month" | "year";
                             priceCents: number;
                             /** @enum {string} */
                             status: "trial" | "active" | "past_due" | "ended";

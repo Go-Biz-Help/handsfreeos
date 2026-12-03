@@ -795,13 +795,15 @@ export function addonChargeFailedEmail(input: {
   business: string;
   addon: string;
   amount: string;
+  /** Paid once a month (the default) or once a year. */
+  period?: 'month' | 'year';
   reason: string;
   offOn: string;
   link: string;
 }): EmailContent {
   const subject = `Your ${input.addon} payment for ${input.business} didn’t go through`;
   const lines = [
-    `We couldn’t take the monthly ${input.amount} for ${input.addon}: ${input.reason}`,
+    `We couldn’t take the ${input.period === 'year' ? 'yearly' : 'monthly'} ${input.amount} for ${input.addon}: ${input.reason}`,
     'We tried your default card and every backup card. We’ll try them again once a day on our own, and it keeps working meanwhile.',
     `If none goes through by ${input.offOn}, ${input.addon} turns off. Nothing is deleted. Add or change a card in Settings → Billing & Usage.`,
   ];
@@ -820,6 +822,8 @@ export function addonTurnedOffEmail(input: {
   addon: string;
   reason: 'stopped' | 'unpaid' | 'gift';
   price: string | null;
+  /** The price is a month's (the default) or a year's. */
+  period?: 'month' | 'year';
   link: string;
 }): EmailContent {
   const subject = `${input.addon} is off for ${input.business}`;
@@ -833,7 +837,7 @@ export function addonTurnedOffEmail(input: {
     why,
     'Its data and settings are kept, hidden, for when it’s back on.',
     input.price
-      ? `To turn it back on, open Add-ons, at the bottom of the side menu. It’s ${input.price} a month on your default card.`
+      ? `To turn it back on, open Add-ons, at the bottom of the side menu. It’s ${input.price} a ${input.period ?? 'month'} on your default card.`
       : 'To turn it back on, ask HandsFreeOS support.',
   ];
   const text = `${lines.join('\n\n')}\n\nOpen Add-ons: ${input.link}`;
@@ -852,6 +856,8 @@ export function addonEndingEmail(input: {
   kind: 'trial' | 'gift';
   ends: string;
   price: string;
+  /** The price is a month's (the default) or a year's. */
+  period?: 'month' | 'year';
   /** After a gift: the business chose to keep it paying. */
   keeps: boolean;
   link: string;
@@ -862,12 +868,12 @@ export function addonEndingEmail(input: {
     input.kind === 'trial' || input.keeps
       ? [
           `Your ${what} of ${input.addon} for ${input.business} ends on ${input.ends}.`,
-          `After that it’s ${input.price} a month, charged to your default card. You don’t need to do anything to keep it.`,
+          `After that it’s ${input.price} a ${input.period ?? 'month'}, charged to your default card. You don’t need to do anything to keep it.`,
           'If you don’t want it, turn it off in Add-ons, at the bottom of the side menu before then and you won’t be charged.',
         ]
       : [
           `Your ${what} of ${input.addon} for ${input.business} ends on ${input.ends}.`,
-          `${input.addon} turns off then. To keep it, open Add-ons, at the bottom of the side menu and press Keep it after that. It’s ${input.price} a month on your default card.`,
+          `${input.addon} turns off then. To keep it, open Add-ons, at the bottom of the side menu and press Keep it after that. It’s ${input.price} a ${input.period ?? 'month'} on your default card.`,
         ];
   const text = `${lines.join('\n\n')}\n\nOpen Add-ons: ${input.link}`;
   const html = shell(

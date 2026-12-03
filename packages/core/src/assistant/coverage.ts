@@ -622,6 +622,22 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
   'addon_grant.give': {},
   'addon_grant.take_back': {},
   'addon_pick.choose': {},
+  // Admin → Add-on prices (20261027040200): what an add-on costs and who can add it, for every business.
+  'addon_offer.save': {
+    about:
+      'Send every price, not only the one that changes: read_addon_offer_list gives each add-on’s monthlyCents, yearlyCents, trialDays, sale and badge as saved. Cents, so $47 is 4700. A sale’s endsOn is its last day as a date.',
+    warning:
+      'New sign-ups pay the new price; businesses already paying keep theirs. Made free, what everyone pays for it stops.',
+  },
+  'addon_offer.set_selling': {
+    warning:
+      'This changes who can add it, for every business at once. On sale, their owners and admins see it on the Add-ons page.',
+  },
+  'addon_offer.arrange': {
+    about:
+      'order is every add-on id, first to last, as read_addon_offer_list lists them; promoted ones stay at the top whatever their place.',
+  },
+  'addon_offer.promote': {},
   'ai_provider.set_mode': {},
   'own_business.set': {},
   'phone_listener.set': {},

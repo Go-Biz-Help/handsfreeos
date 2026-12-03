@@ -65,7 +65,7 @@ export * from './assistant/screen-reads';
 export * from './assistant/screen-actions';
 export * from './addons/teammate';
 export * from './addons/roadmap-load';
-export { loadActiveAddons, loadOverrides } from './addons/load';
+export { loadActiveAddons, loadAddonOffers, loadOverrides } from './addons/load';
 // Search everything, server side: running a search, its budgets, the searchers' shape, and an error's SQLSTATE alone
 // (search/server).
 export {

@@ -12,11 +12,13 @@ import {
 } from '@hfos/db/schema';
 import { addonRuns, capabilitySets, grantedHere } from '../addons/capabilities';
 import { findAddon, type Catalog } from '../addons/graph';
-import { addonPriceOf, addonStandingOf } from '../addons/billing';
+import { addonPriceOf, addonStandingOf, type AddonOffers } from '../addons/billing';
+import { addonListOrder } from '../addons/offers';
 import {
   capabilityContextOf,
   giftOf,
   loadAddonBilling,
+  loadAddonOffers,
   loadGrants,
   loadInstallations,
   loadKept,
@@ -52,9 +54,18 @@ function failedChecks(verification: Record<string, unknown> | null): string[] {
     : [];
 }
 
-/** What an add-on costs and where the business stands paying for it (20261027028500), for `addon.list`'s rows. */
-function moneyOf(catalog: Catalog, billing: AddonBillingFacts, addonId: string, now: Date) {
-  const price = addonPriceOf(findAddon(catalog, addonId));
+/**
+ * What an add-on costs (what staff set, else its manifest's) and where the business stands paying for it
+ * (20261027028500), for `addon.list`'s rows.
+ */
+function moneyOf(
+  catalog: Catalog,
+  offers: AddonOffers,
+  billing: AddonBillingFacts,
+  addonId: string,
+  now: Date,
+) {
+  const price = addonPriceOf(findAddon(catalog, addonId), offers, now);
   return {
     price,
     standing: addonStandingOf(
@@ -82,11 +93,12 @@ export function addonQueries(catalog: Catalog) {
     permission: 'workspace.read',
     scope,
     async handler(ctx, input) {
-      const [installations, overrides, grants, billing] = await Promise.all([
+      const [installations, overrides, grants, billing, offers] = await Promise.all([
         loadInstallations(ctx.tx, input.workspaceId),
         loadOverrides(ctx.tx),
         loadGrants(ctx.tx, input.workspaceId),
         loadAddonBilling(ctx.tx, input.workspaceId),
+        loadAddonOffers(ctx.tx),
       ]);
       const permissions = ctx.scope.workspacePermissions ?? [];
       const cctx = capabilityContextOf(catalog, installations, overrides, permissions, grants);
@@ -113,7 +125,7 @@ export function addonQueries(catalog: Catalog) {
             retired: !m,
             status: m ? (overrides[m.id] ?? m.catalog.status) : null,
             running: addonRuns(cctx, i.addonId),
-            ...moneyOf(catalog, billing, i.addonId, now),
+            ...moneyOf(catalog, offers, billing, i.addonId, now),
           };
         }),
         capabilities: {
@@ -123,21 +135,29 @@ export function addonQueries(catalog: Catalog) {
           installable: manages ? [...sets.installable] : [],
           planned: manages ? [...sets.planned] : [],
         },
+        // In HandsFreeOS's order (Admin → Add-on prices, 20261027040200): promoted ones first, then the rest.
         catalog: manages
-          ? catalog
-              .filter(
-                (m) =>
-                  (overrides[m.id] ?? m.catalog.status) === 'available' || grantedHere(cctx, m.id),
-              )
-              .map((m) => ({
-                addonId: m.id,
-                name: m.name,
-                summary: m.summary,
-                category: m.category,
-                status: overrides[m.id] ?? m.catalog.status,
-                testing: grantedHere(cctx, m.id),
-                ...moneyOf(catalog, billing, m.id, now),
-              }))
+          ? addonListOrder(
+              catalog
+                .filter(
+                  (m) =>
+                    (overrides[m.id] ?? m.catalog.status) === 'available' ||
+                    grantedHere(cctx, m.id),
+                )
+                .map((m) => ({
+                  addonId: m.id,
+                  name: m.name,
+                  summary: m.summary,
+                  category: m.category,
+                  status: overrides[m.id] ?? m.catalog.status,
+                  testing: grantedHere(cctx, m.id),
+                  ...moneyOf(catalog, offers, billing, m.id, now),
+                  promoted: offers[m.id]?.promoted ?? false,
+                  badge: offers[m.id]?.badge ?? null,
+                })),
+              offers,
+              catalog.map((m) => m.id),
+            )
           : [],
       };
     },
@@ -152,10 +172,11 @@ export function addonQueries(catalog: Catalog) {
     permission: 'money.manage',
     scope,
     async handler(ctx, input) {
-      const [installations, overrides, billing, charges] = await Promise.all([
+      const [installations, overrides, billing, offers, charges] = await Promise.all([
         loadInstallations(ctx.tx, input.workspaceId),
         loadOverrides(ctx.tx),
         loadAddonBilling(ctx.tx, input.workspaceId),
+        loadAddonOffers(ctx.tx),
         rows<{
           addon_id: string;
           amount_cents: number;
@@ -184,10 +205,10 @@ export function addonQueries(catalog: Catalog) {
             addonId: id,
             name: nameOf(id),
             running: addonRuns(cctx, id),
-            ...moneyOf(catalog, billing, id, now),
+            ...moneyOf(catalog, offers, billing, id, now),
           }))
           // Only what costs or was given: a free add-on has nothing to say here.
-          .filter((a) => a.price !== null || a.standing.kind === 'gift')
+          .filter((a) => a.price !== null || a.standing.kind !== 'free')
           // Nothing to say either for one that's gone and has nothing paid left.
           .filter(
             (a) => a.running || a.standing.kind !== 'unpaid' || a.standing.paidThrough !== null,

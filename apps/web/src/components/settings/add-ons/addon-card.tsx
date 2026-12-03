@@ -99,6 +99,7 @@ export function AddonCard({
   note,
   testing = false,
   billing = null,
+  badge = null,
 }: {
   addonId: string;
   name: string;
@@ -129,6 +130,8 @@ export function AddonCard({
    * payment that didn't go through (with where to fix it), and Keep it when it's set to turn off or a gift ends.
    */
   billing?: CardBilling | null;
+  /** A few words staff put beside its name in Admin → Add-on prices, like “New” (20261027040200). */
+  badge?: string | null;
 }) {
   const Icon = ADDON_UI[addonId]?.icon ?? Blocks;
   const state = installed?.state ?? null;
@@ -185,6 +188,11 @@ export function AddonCard({
               {testing ? (
                 <Badge variant="pending" data-testid="addon-testing" title={W.testingDetail}>
                   {W.testing}
+                </Badge>
+              ) : null}
+              {badge && !state ? (
+                <Badge variant="accent" data-testid="addon-badge">
+                  {badge}
                 </Badge>
               ) : null}
             </div>

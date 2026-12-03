@@ -32,6 +32,12 @@ export const moreSettingsTools: readonly AssistantTool[] = [
     input: z.object({
       action: z.enum(['install', 'turn_on', 'turn_off', 'uninstall']),
       addonId: z.string().trim().min(2).max(16),
+      period: z
+        .enum(['month', 'year'])
+        .optional()
+        .describe(
+          'Adding or turning on a paid add-on with a yearly price (get_settings add_ons says it): ask whether they pay monthly or yearly, as the page does. Monthly when left out',
+        ),
     }),
     autonomy: 'confirm',
     permission: 'addons.manage',

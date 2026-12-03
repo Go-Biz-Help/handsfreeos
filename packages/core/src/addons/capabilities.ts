@@ -218,7 +218,7 @@ export interface CapabilityContext {
   readonly catalog: Catalog;
   /** Each add-on's state in this business; absent means never installed. */
   readonly installations: Readonly<Record<AddonId, InstallationState>>;
-  /** Staff overrides from `platform.addon_overrides`, which only ever take an add-on down. */
+  /** Staff overrides from `platform.addon_overrides`: on sale, hidden, stopped selling or switched off. */
   readonly overrides?: Readonly<Record<AddonId, OverrideStatus>>;
   /**
    * Add-ons still being built that HandsFreeOS handed this business to try (`platform.addon_grants`): installable
@@ -232,7 +232,7 @@ export interface CapabilityContext {
   readonly permissions: readonly string[] | null;
 }
 
-/** An add-on's status once any staff override is applied: an override can only take it down. */
+/** An add-on's status once any staff override is applied (Admin → Add-on prices, 20261027040200). */
 export function effectiveStatus(
   m: AddonManifest,
   overrides?: Readonly<Record<AddonId, OverrideStatus>>,

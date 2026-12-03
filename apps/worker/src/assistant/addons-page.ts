@@ -66,6 +66,7 @@ interface AddonList {
     testing: boolean;
     price?: AddonPrice | null;
     standing?: AddonStanding;
+    badge?: string | null;
   }[];
 }
 
@@ -74,7 +75,7 @@ interface AddonList {
  * before it's added, a free trial or gift and when it ends, the next payment, or a payment that didn't go through.
  */
 function priceOf(row: { price?: AddonPrice | null; standing?: AddonStanding }) {
-  const line = row.standing ? addonStandingLine(row.standing, row.price?.trialDays ?? 0) : null;
+  const line = row.standing ? addonStandingLine(row.standing, row.price ?? null) : null;
   return line ? { price: line } : {};
 }
 
@@ -170,6 +171,9 @@ export function addOnsRead(v: unknown): unknown {
           canInstall,
           ...(note ? { inPlaceOfInstall: note } : {}),
           ...(c.testing ? { testing: W.testingDetail } : {}),
+          // HandsFreeOS's badge beside its name, as the card shows it (Admin → Add-on prices, 20261027040200).
+          ...(c.badge ? { badge: c.badge } : {}),
+          ...(c.price?.yearlyCents ? { yearly: 'Add it monthly or yearly (period: year).' } : {}),
           ...priceOf(c),
           ...aboutAddon(m),
         };
