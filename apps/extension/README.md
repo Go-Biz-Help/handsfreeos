@@ -900,9 +900,9 @@ to 33 in docs/outreach.md). Your choices are your own, set on Social Outreach's 
 - **Helpful posts** (after your OK, to start): once a day the AI writes a post that helps the people in one of your
   groups. You copy it and post it yourself, the extension posts it after your OK on Today, or on its own in your
   hours (decision 50); your business may allow only some of these.
-- **Look for new posts asking for what I offer, every hour or two** (on to start): in your hours, it looks at the
-  newest posts in your best groups; one asking for what you offer pushes to your phone and tops your list (decision
-  49).
+- **Look for new posts asking for what I offer, every hour** (on to start): in your hours, it looks at the newest
+  posts in your best groups, and from 0.161.0 searches Facebook's posts for a few of your keywords (decision 198); one
+  asking for what you offer pushes to your phone and tops your list (decision 49).
 - **Once a day, first** (on to start): checking your friend requests, saving your groups' members, Find posts, Read
   my chats and checking your friends for good fits, which fill your list, and checking your groups and joining good ones
   when they run low (decisions 32, 46 and 48). From 0.97.0, right after the friend requests, it tidies up as you chose
@@ -1306,6 +1306,22 @@ was reported. From 0.126.2:
   Before, it was read and never kept, as Instagram shows no times on its messages.
 - When that chat ends with the person's own message, the step ends there: no draft, nothing reported, and the read
   takes them off Today's replies (`yoursLast` in `src/hfos/saves.ts`).
+
+### Facebook searches your keywords every hour (0.161.0)
+
+The owner, 3 Dec 2026: people ask for CRM recommendations every day, and outreach should find them "within the hour
+they are posted". Threads and X already search every hour; Facebook's post search ran only in the morning's Find posts.
+The owner picked "Yes, hourly on Facebook too" (decision 198 in docs/outreach.md). From 0.161.0:
+
+- The look at the newest posts in your best groups (decision 49) goes about every hour, 50 to 70 minutes apart
+  (`WATCH_EVERY_MINUTES` in core's `posts.ts`), where it was every hour or two.
+- After the groups, even with no group to look at, it asks HandsFreeOS for the hour's keywords
+  (`outreach.posts.words` with `watch`: 6 of the playbooks' keywords an hour, in turn) and searches Facebook's posts
+  with each, Recent posts first, two screens of each (`watchKeywords` in `src/auto/daily.ts`). The posts go to
+  HandsFreeOS as found by Facebook's search, with the keyword: one asking for what you offer, or weighing tools, goes
+  to the AI's check, and a strong one pushes to your phone.
+- A warning stops it as any job's does, and Stop for today stops it between searches. The morning's Find posts still
+  searches your phrases and a few keywords.
 
 ### LinkedIn people "wrote back" as their conversation opened (0.160.6)
 

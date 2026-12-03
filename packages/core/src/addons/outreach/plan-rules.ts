@@ -14,7 +14,7 @@
  * ones when people left to reach run low (decision 48), saves their groups' members, finds posts, reads their chats
  * (decision 32) and checks their friends for good fits (decision 46), which fill that list; that reading and the list
  * take turns at a person's pace till the reading's done (decision 123, `listTurn`), so nothing on the list waits for
- * all of it. In the working hours, every hour or two, it looks at the newest posts in their best groups (decision 49),
+ * all of it. In the working hours, every hour or so, it looks at the newest posts in their best groups (decision 49),
  * so one asking for what they offer is answered fast.
  */
 import {
@@ -363,7 +363,7 @@ export function nextRound(
 /** Facebook's jobs that find people, done again in a round (`nextRound`): groups, their members, and the checks. */
 export const FINDING_JOBS: readonly DailyJob[] = ['group_checks', 'join', 'members', 'checks'];
 
-/** When it next looks at the newest posts after one at `now`: an hour or two later, at random (`random` 0 to 1). */
+/** When it next looks at the newest posts after one at `now`: about an hour later, at random (`random` 0 to 1). */
 export function nextWatch(now: number, random: number): number {
   const [least, most] = WATCH_EVERY_MINUTES;
   return now + Math.round((least + random * (most - least)) * 60_000);

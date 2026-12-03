@@ -776,7 +776,7 @@ describe('the rest of the day, worked out', () => {
     expect(moves.filter((m) => m.move.do === 'work')).toHaveLength(3);
     const jobs = moves.flatMap((m) => (m.move.do === 'daily' ? [m.move.job] : []));
     expect(jobs).toEqual(RUNNERS.facebook.daily.filter((job) => job !== 'comment_research'));
-    // Then the newest posts, every hour or two, till the hours end.
+    // Then the newest posts, every hour or so, till the hours end.
     expect(moves.filter((m) => m.move.do === 'watch').length).toBeGreaterThan(1);
   });
 

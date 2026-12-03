@@ -314,7 +314,7 @@ export interface RunnerKit {
   readonly paced: boolean;
   /** It writes in people's messages there: on X only its steps and comments go. */
   readonly messages: boolean;
-  /** In the hours, every hour or two, it looks at the newest posts in the person's groups (decision 49): Facebook. */
+  /** In the hours, every hour or so, it looks at the newest posts in the person's groups (decision 49): Facebook. */
   readonly watches: boolean;
   /** It searches for posts every hour (decision 163): Threads and X. */
   readonly searches: boolean;

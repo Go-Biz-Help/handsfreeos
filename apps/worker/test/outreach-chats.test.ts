@@ -60,10 +60,11 @@ async function drain(s: TestServices, ws: string) {
 async function broughtIn(name: string, chats: readonly Record<string, unknown>[]) {
   const ws = await outreachBusiness(owner, name);
   const crm = PLAYBOOK_TEMPLATES.crm_demos;
+  // With its own keywords too (decision 198), so the AI has no words to write: its asks are the chats'.
   await runAs(owner, ws, 'outreach.playbook.save', {
     name: crm.name,
     template: 'crm_demos',
-    details: crm.details,
+    details: { ...crm.details, keywords: ['CRM', 'HubSpot'] },
   });
   await runAs(owner, ws, 'outreach.download.save', { madeAt: daysAgo(1), last: true, chats });
   return ws;

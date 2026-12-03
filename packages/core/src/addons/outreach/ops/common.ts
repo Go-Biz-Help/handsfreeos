@@ -767,6 +767,18 @@ export function countryLetsSql(rule: CountryRule, p: string) {
   return sql`(${countryFateSql(rule, p)} = 'reach')`;
 }
 
+/**
+ * A profile the country setting can't place yet (decision 198, the owner's "Yes, for comments only"): it waits for a
+ * look at where they live, or the look couldn't tell and the setting asks the person. A comment under their post
+ * asking for what the business offers goes anyway, when the post is in English (`looksEnglish`, ./posts.ts, the
+ * owner's "make sure they are speaking english"); nothing else does. Never where the setting skips anyone it can't
+ * place, or the profile is known to live where it doesn't reach. `p` is its alias.
+ */
+export function countryUnsureSql(rule: CountryRule, p: string) {
+  if (!countryRuleOn(rule) || rule.unsure === 'skip') return sql`false`;
+  return sql`(${countryFateSql(rule, p)} in ('look', 'ask'))`;
+}
+
 export const inWorkspace = (i: { workspaceId: string }) => ({
   kind: 'workspace' as const,
   workspaceId: i.workspaceId,

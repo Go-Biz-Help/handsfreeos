@@ -148,15 +148,15 @@ describe('what it does next', () => {
     ]);
   });
 
-  it('looks at the newest posts every hour or two, at random', () => {
+  it('looks at the newest posts about every hour, at random (decision 198)', () => {
     const now = Date.parse('2026-10-12T15:00:00Z');
-    expect(nextWatch(now, 0) - now).toBe(60 * 60_000);
-    expect(nextWatch(now, 1) - now).toBe(120 * 60_000);
+    expect(nextWatch(now, 0) - now).toBe(50 * 60_000);
+    expect(nextWatch(now, 1) - now).toBe(70 * 60_000);
     // A new day, or a state kept by 0.22, looks now; then not until it's due.
     expect(watchDue({ watchAt: null }, now)).toBe(true);
     expect(watchDue({}, now)).toBe(true);
-    expect(watchDue({ watchAt: nextWatch(now, 0.5) }, now + 60 * 60_000)).toBe(false);
-    expect(watchDue({ watchAt: nextWatch(now, 0.5) }, now + 90 * 60_000)).toBe(true);
+    expect(watchDue({ watchAt: nextWatch(now, 0.5) }, now + 55 * 60_000)).toBe(false);
+    expect(watchDue({ watchAt: nextWatch(now, 0.5) }, now + 60 * 60_000)).toBe(true);
   });
 
   it('looks for referrals to do for the person at once, then every half hour', () => {

@@ -25,7 +25,7 @@ const { checkRequests, saveMembers, ADMIN_SCROLLS, FRIEND_REQUESTS, MEMBER_SCROL
 const { findPosts, groupsToWork, newestUrl, recentPostSearch, watchPosts } =
   await import('../src/jobs/posts');
 const { postSender } = await import('../src/auto/daily');
-const { runDaily } = await import('../src/auto/daily');
+const { runDaily, watchKeywords } = await import('../src/auto/daily');
 
 const FB = 'https://www.facebook.com';
 const BUSINESS = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
@@ -582,6 +582,42 @@ describe('finding posts', () => {
       line: 'You’re not in any group marked Work these or Maybe yet.',
       warned: false,
     });
+    expect(quiet.opened).toEqual([]);
+  });
+
+  it('after the hourly look at the groups, searches Facebook’s posts with the hour’s keywords, two screens each (decision 198)', async () => {
+    const { tab, opened, asked } = fakeTab(() => 'feed-2026.html', {
+      'hfos-scroll-page': [true, true, true, true],
+    });
+    const { hfos, sent } = fakeHfos([], ['CRM', 'HubSpot']);
+    const { job } = jobWith(tab, hfos);
+    const groups = { line: 'Looked at the newest posts in 1 group: 0 posts sent.', warned: false };
+    const end = await watchKeywords(job, groups);
+    // HandsFreeOS is asked for the hour's keywords alone.
+    expect(sent.find((a) => a.type === 'hfos-post-words')).toEqual({
+      type: 'hfos-post-words',
+      workspaceId: BUSINESS,
+      platform: 'facebook',
+      watch: true,
+    });
+    expect(opened).toEqual([recentPostSearch('CRM'), recentPostSearch('HubSpot')]);
+    // Two screens of each: one scroll a search, never three screens as the day's search reads.
+    expect(asked.filter((a) => a === 'hfos-scroll-page')).toHaveLength(2);
+    const saves = sent.filter((a) => a.type === 'hfos-save-posts') as Extract<
+      HfosAsk,
+      { type: 'hfos-save-posts' }
+    >[];
+    expect(saves[0]!.input).toMatchObject({ found: 'search', words: 'CRM', group: null });
+    expect(end.line).toMatch(
+      /^Looked at the newest posts in 1 group: 0 posts sent\. Searched Facebook’s posts for 2 keywords: \d+ posts? sent for the AI to check\.$/,
+    );
+  });
+
+  it('searches nothing on the hourly look without keywords', async () => {
+    const quiet = fakeTab(() => 'feed-2026.html');
+    const groups = { line: 'Looked at the newest posts in 1 group.', warned: false };
+    const end = await watchKeywords(jobWith(quiet.tab, fakeHfos([], []).hfos).job, groups);
+    expect(end).toBe(groups);
     expect(quiet.opened).toEqual([]);
   });
 

@@ -484,6 +484,7 @@ async function value(ask: SessionAsk): Promise<HfosValues[SessionAsk['type']]> {
             workspaceId: ask.workspaceId,
             platform: ask.platform,
             ...(ask.round ? { round: ask.round } : {}),
+            ...(ask.watch ? { watch: true } : {}),
           },
         }),
         ask.workspaceId,

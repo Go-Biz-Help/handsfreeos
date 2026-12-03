@@ -1,8 +1,9 @@
 /**
  * The AI's words for finding people by topic (docs/outreach.md, decision 92): for each customers' playbook, the
  * hashtags Instagram looks at, the phrases LinkedIn's post search goes with and the kinds of business Alignable's
- * search looks for, written once while a list is empty and the AI hasn't written it, with whether the business works
- * with those clients online. Core holds what the model is asked and checks what it answers
+ * search looks for, and the keywords for what the business offers and who it competes with, searched on every network
+ * with a post search (decision 198), written once while a list is empty and the AI hasn't written it, with whether the
+ * business works with those clients online. Core holds what the model is asked and checks what it answers
  * (packages/core/src/addons/outreach/topics.ts), and `outreach.playbook.words` keeps it, never over the person's own
  * words and never again once they emptied a list. Partner playbooks get none.
  *
@@ -26,6 +27,7 @@ import {
   type WordsPlatform,
 } from '@hfos/core/addons/outreach/playbooks';
 import {
+  anyWordsDue,
   checkedFindWords,
   FIND_WORDS_SCHEMA,
   FIND_WORDS_SYSTEM,
@@ -133,7 +135,7 @@ export async function writeWordsJob(ctx: AddonJobContext): Promise<JobResult> {
     const read = PlaybookDetails.safeParse(upgradePlaybookDetails(p.details));
     if (!read.success) return [];
     const needs: FindWordsDue = wordsDue(read.data, worked);
-    return needs.networks.length ? [{ id: p.id, name: p.name, details: read.data, needs }] : [];
+    return anyWordsDue(needs) ? [{ id: p.id, name: p.name, details: read.data, needs }] : [];
   });
   if (!due.length) return;
   const business = found.business?.name ?? 'the business';
@@ -197,7 +199,7 @@ export async function writeWordsJob(ctx: AddonJobContext): Promise<JobResult> {
         ctx.actor,
         ctx.meta,
       );
-      if (output.written.length) wrote++;
+      if (output.written.length || output.keywords) wrote++;
     } catch (e) {
       // Made a partner playbook, or gone, since it was read: nothing to write.
       if (

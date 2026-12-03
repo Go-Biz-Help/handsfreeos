@@ -132,7 +132,7 @@ import {
   type LookingRunner,
 } from './comments';
 import { lookAtPost } from './post-look';
-import { DAILY_DOING, DAILY_NAMES, postSender, runDaily } from './daily';
+import { DAILY_DOING, DAILY_NAMES, postSender, runDaily, watchKeywords } from './daily';
 import {
   beforeDay,
   beforeDayDoing,
@@ -1428,7 +1428,7 @@ async function collect(kind: DailyJob, businessId: string): Promise<JobEnd> {
   await setState({
     // A batch of checks with more of today's room left: the next later on (decision 126).
     ...afterDaily(state, kind, end, Date.now(), Math.random()),
-    // Find posts just read the groups: the newest posts wait an hour or two.
+    // Find posts just read the groups: the newest posts wait an hour or so.
     ...(kind === 'posts' ? { watchAt: nextWatch(Date.now(), Math.random()) } : {}),
   });
   return end;
@@ -1470,17 +1470,21 @@ async function beforeTheDay(step: BeforeDay, businessId: string): Promise<JobEnd
   return end;
 }
 
-/** The look at the newest posts in the best groups (decision 49), and when the next is. */
+/**
+ * The look at the newest posts in the best groups (decision 49), then Facebook's post search with the hour's keywords
+ * (decision 198), even with no group to look at; and when the next is.
+ */
 async function watch(businessId: string): Promise<JobEnd> {
   await say('Looking at the newest posts in your groups…', { working: true });
   let end: JobEnd;
   try {
     const job = jobFor(businessId);
     const groups = await groupsToWork(job, WATCH_GROUPS);
-    end =
+    const inGroups =
       typeof groups === 'string'
         ? { line: groups, warned: false }
         : await watchPosts(job, groups, postSender(job, 'watch'));
+    end = inGroups.warned || job.stopped() ? inGroups : await watchKeywords(job, inGroups);
   } catch (error) {
     if (error instanceof Refused) throw error;
     end = { line: error instanceof Error ? error.message : String(error), warned: false };
@@ -2037,7 +2041,8 @@ async function go(): Promise<void> {
   )
     return;
 
-  // In the working hours, every hour or two, the newest posts at the top of the best groups (decision 49).
+  // In the working hours, every hour or so, the newest posts at the top of the best groups (decision 49), then the
+  // hour's keywords on Facebook's post search (decision 198).
   if (settings.watchPosts && inHours && watchDue(state, at)) return watchGo(g);
 
   const { list, left } = await listNow(to.businessId, state.tried, state.replied);

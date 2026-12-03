@@ -1147,7 +1147,8 @@ These are settled too:
 49. **Posts asking for what the business offers, fast.** In the person's working hours, the extension looks at the
     top of their best groups every hour or two; a post the AI calls a strong fit pushes to their phone at once and
     goes to the top of Today. Growth part 4. Built: the look at the newest posts while the extension works on its
-    own, strong posts with a push when they're fresh, first on Today, and the setting, on to start.
+    own, strong posts with a push when they're fresh, first on Today, and the setting, on to start. From decision
+    198 (extension 0.161.0) it looks about every hour and searches Facebook's posts with the hour's keywords too.
 50. **Helpful posts in the groups, and the people who engage.** The AI drafts posts that help, from the playbook and
     what people in each group ask about, after reading the group's rules: at most 1 a day (the plan's starting
     limit), and never the same group twice in a week. Who posts it is a setting, per person, inside the business's
@@ -5571,6 +5572,46 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
         the checks to Haiku is a later step, only if its answers match, and needs its own price line first: every
         model but Opus is priced on the Sonnet line today (`aiRateKeys`, `private.ai_spend_today`), so the trial's
         Haiku calls count against the daily limit at Sonnet's price.
+198.  **Keywords for what you offer and your competitors, searched first, every hour on Threads, X and Facebook** (Chris, 3 Dec
+      2026: "every day sometimes multiple times a day i see someone asking for crm recommendations on threads and i
+      dont have a comment under it ... it should be looking for multiple keywords and phrases", then "search keywords
+      like crm, hubspot, highlevel, invoice, email, ai chat, ai voice, sms provider, basically all the things we
+      provide and our competitors ... it should be finding new ones within the hour they are posted"). Seven days of
+      the owner's own business showed why: Threads read 316 posts with 9 phrases about the problem ("leads slipping
+      through"), only one of them "CRM" and none the way people ask, and 10 were worth a comment; Facebook's one
+      asking phrase, "anyone use a CRM", found all three of its posts asking for a CRM. No migration; Facebook's
+      hourly search is extension 0.161.0.
+      - **A playbook's keywords** (`keywords`, up to 40): short words for each thing the business offers, the way
+        people name it when they ask for one, and the names of its best-known competitors. The AI writes 8 to 12 once
+        (`outreach.write_words`, beside each network's own words; `keywordsWritten` marks it, the server's alone, as
+        `wordsWritten` is), never over the person's own and never again once they empty the list. Shown on a
+        customers' playbook that runs on a network with a post search (`KEYWORD_PLATFORMS`: Facebook, LinkedIn,
+        Threads, X), under Where to look on the web and as its own part on the phone; the Assistant writes and
+        suggests them too. The AI is told not to write a word so common it's about anything ("email"): the person can
+        add one.
+      - **Searched first, newest first** (`postSearchWords`, `KEYWORD_SEARCHES`): every hour on Threads and X, all of
+        them (12 a look), before the hour's 2 phrases, so a new post is found within the hour; on Facebook 8 a day
+        on top of its 5 phrases; on LinkedIn 2 within its 5, as LinkedIn watches how much one person does. Every
+        search is still newest first, reads at most three screens and stops on any warning.
+      - **A post a keyword found is kept only when it asks or weighs something** (`asksOrWeighs`: asks for help, a
+        question, an alternative, a switch, the best one for something), so the AI isn't paid to read every post that
+        names HubSpot. The AI's check then decides as ever, and one asking for exactly what the business offers is
+        strong: first on the list, pushed to the phone, and its comment ends with the playbook's offer ("I can show
+        you a demo if you're interested."). The no-pitch introduction (decision 190) is for first messages, not these.
+      - **Where they live, for these comments only** (the owner's "Yes, for comments only", then "make sure they are
+        speaking english though"): a strong post's writer the country setting can't place yet (waiting for a look, or
+        the look couldn't tell and it asks the person: `countryUnsureSql`) still gets the comment when the post reads
+        as English (`looksEnglish`). Someone known to live where the setting doesn't reach is still skipped, a
+        setting that skips anyone it can't place still does, and follows and messages still wait for the setting.
+      - **Facebook every hour too** (the owner's "Yes, hourly on Facebook too", on the card "Change the extension so
+        Facebook searches the keywords every hour?"; extension 0.161.0). The look at the newest posts in the best
+        groups (decision 49) goes about every hour (`WATCH_EVERY_MINUTES`, 50 to 70 minutes, where it was 60 to 120),
+        and after the groups, with or without any, it searches Facebook's posts, Recent posts first, with 6 of the
+        keywords an hour in turn (`watchSearchWords`, `WATCH_KEYWORDS`, asked with `outreach.posts.words`'s
+        `watch`), two screens of each. Six, not all of them as on Threads: Facebook's search used all day is what a
+        person rarely does, so the list goes round every hour or two. The setting is **Look for new posts asking for
+        what I offer, every hour**; off, the morning's Find posts still searches 8 keywords a day. An older
+        extension doesn't ask with `watch`, and its hourly look is the groups alone, as before.
 
 ## Rules worth knowing before changing anything
 

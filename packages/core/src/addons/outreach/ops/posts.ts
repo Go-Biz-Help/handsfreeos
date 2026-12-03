@@ -27,6 +27,7 @@ import {
   PostsSaveInput,
   PostsSaveOutput,
   postSearchWords,
+  watchSearchWords,
   PostWordsInput,
   PostWordsOutput,
 } from '../posts';
@@ -260,7 +261,7 @@ export const postSkip = defineAddonCommand(outreachAddon, {
 export const postWords = defineAddonQuery(outreachAddon, {
   name: 'outreach.posts.words',
   description:
-    'The words the person’s computer searches a network’s posts with today, from the playbooks in use: their own phrases for the network’s post search first, a few a day in turn, else (off Facebook) the quoted words in their signs, then their words for groups. With them, the hashtags a day’s look on Instagram opens (the playbooks’ own first, else ones made from their area and words), and the playbooks’ places, to tell a post tagged in the area.',
+    'The words the person’s computer searches a network’s posts with today, from the playbooks in use: their keywords for what the business offers and its competitors first, then their own phrases for the network’s post search, a few a day in turn, else (off Facebook) the quoted words in their signs, then their words for groups; or, for Facebook’s hourly look at the newest posts, the hour’s few keywords alone. With them, the hashtags a day’s look on Instagram opens (the playbooks’ own first, else ones made from their area and words), and the playbooks’ places, to tell a post tagged in the area.',
   input: PostWordsInput,
   output: PostWordsOutput,
   permission: 'outreach.use',
@@ -271,6 +272,9 @@ export const postWords = defineAddonQuery(outreachAddon, {
   scope: inWorkspace,
   async handler(ctx, input) {
     const playbooks = await playbooksInUse(ctx, input.platform);
+    // Facebook's hourly look (decision 198): the hour's keywords alone.
+    if (input.watch)
+      return { words: watchSearchWords(playbooks, input.platform), tags: [], places: [] };
     // Each day the next in turn, by the day's number; a search again later in the day the next after (decision 126).
     // On a network that searches every hour (Threads and X, decision 163), each hour's the next.
     const day = searchTurn(input.platform) ?? dayNumber() + input.round;

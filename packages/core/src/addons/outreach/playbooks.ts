@@ -244,6 +244,11 @@ export const PLAYBOOK_LIMITS = {
   threadsSearches: { line: 60, most: 12 },
   /** Words the hourly X search goes with (decision 163): "missed calls". */
   xSearches: { line: 60, most: 12 },
+  /**
+   * Keywords for what the business offers and who it competes with (decision 198): "CRM", "HubSpot", "AI voice".
+   * Searched first, every time, on every network with a post search, so many of them.
+   */
+  keywords: { line: 60, most: 40 },
 } as const;
 
 const line = (max: number, empty = 'Leave out empty lines.') =>
@@ -360,6 +365,19 @@ export const PlaybookDetails = z
       .refine(distinct, 'Each search once.')
       .optional(),
     xSearches: lines(PLAYBOOK_LIMITS.xSearches).refine(distinct, 'Each search once.').optional(),
+    /**
+     * Keywords for what the business offers and who it competes with (decision 198, the owner's "search keywords like
+     * crm, hubspot, highlevel, invoice, email, ai chat, ai voice, sms provider, basically all the things we provide and
+     * our competitors"): one list for every network with a post search (`KEYWORD_PLATFORMS`), searched newest first
+     * before the network's own phrases each time. Written by the AI once, kept like the others: left out of a save, it
+     * keeps what's saved; an empty list, once the AI wrote it, means no keyword is searched.
+     */
+    keywords: lines(PLAYBOOK_LIMITS.keywords).refine(distinct, 'Each keyword once.').optional(),
+    /**
+     * That the AI has written the keywords (decision 198), so it writes them once and never over the person's. The
+     * server's alone, as `wordsWritten` is: a save always keeps what's saved (./ops/playbooks.ts).
+     */
+    keywordsWritten: z.boolean().optional(),
     /**
      * That the business works with this playbook's clients online (decision 92): Alignable then searches anywhere,
      * not only the person's own town. Null till the AI or the person says; null reads as local.
@@ -550,6 +568,7 @@ export const blankPlaybook = (): PlaybookDetails => ({
   businessKinds: [],
   threadsSearches: [],
   xSearches: [],
+  keywords: [],
   worksOnline: null,
   wordsWritten: [],
   audience: null,
@@ -1095,6 +1114,11 @@ export const PLAYBOOK_CHAT_KEYS = ['chat'] as const;
  * and refers.
  */
 export const PLAYBOOK_REFER_KEYS = ['refer'] as const;
+/**
+ * Keywords for what the business offers and who it competes with (decision 198). No new data version: a playbook
+ * saved before has none, and the AI writes them once a network with a post search is on it.
+ */
+export const PLAYBOOK_KEYWORD_KEYS = ['keywords'] as const;
 /** What a save that leaves a part out keeps. */
 export const PLAYBOOK_KEPT_KEYS = [
   ...PLAYBOOK_V3_KEYS,
@@ -1111,6 +1135,7 @@ export const PLAYBOOK_KEPT_KEYS = [
   ...PLAYBOOK_NETWORKING_KEYS,
   ...PLAYBOOK_CHAT_KEYS,
   ...PLAYBOOK_REFER_KEYS,
+  ...PLAYBOOK_KEYWORD_KEYS,
 ] as const;
 
 /**
@@ -1151,6 +1176,37 @@ export function ownWordsOn(
   const list = details[part] ?? [];
   if (list.length) return list;
   return details.wordsWritten?.includes(platform as WordsPlatform) ? [] : null;
+}
+
+/**
+ * The networks that search posts with words, where the keywords are searched too (decision 198): Facebook's and
+ * LinkedIn's post search, and the hourly searches on Threads and X.
+ */
+export const KEYWORD_PLATFORMS = [
+  'facebook',
+  'linkedin',
+  'threads',
+  'x',
+] as const satisfies readonly WordsPlatform[];
+export type KeywordPlatform = (typeof KEYWORD_PLATFORMS)[number];
+
+/**
+ * Whether a playbook has keywords (decision 198): a customers' playbook that runs on a network with a post search. The
+ * builder shows the list only then, and only then does the AI write it or a search read it.
+ */
+export const hasKeywordsOn = (details: Pick<PlaybookDetails, 'goal' | 'platforms'>): boolean =>
+  !forPartners(details) && KEYWORD_PLATFORMS.some((p) => runsOn(details, p));
+
+/**
+ * A playbook's keywords (decision 198), for the searches that read them: its list when it has one; none when the AI
+ * wrote it and the person emptied it; or null while the AI hasn't written it.
+ */
+export function ownKeywords(
+  details: Partial<Pick<PlaybookDetails, 'keywords' | 'keywordsWritten'>>,
+): readonly string[] | null {
+  const list = details.keywords ?? [];
+  if (list.length) return list;
+  return details.keywordsWritten ? [] : null;
 }
 
 /** The days before follow-ups when they were one number (before data version 4) and the business changed it. */

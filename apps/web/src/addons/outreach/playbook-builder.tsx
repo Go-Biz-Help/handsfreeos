@@ -28,6 +28,7 @@ import {
   PLAYBOOK_SAVE_WORDS as SAVE,
   FIND_WORDS_PARTS,
   forPartners,
+  hasKeywordsOn,
   hasWordsOn,
   nextQuestionId,
   followUpGapsFor,
@@ -105,6 +106,7 @@ import {
 import { VIDEO_LIBRARY_WORDS as VL } from '@hfos/core/addons/outreach/video-library';
 import {
   findWordsHint,
+  keywordsHint,
   OUTREACH_WORDS as W,
   playbookSectionTitle,
 } from '@hfos/core/addons/outreach/words';
@@ -185,6 +187,8 @@ interface Draft {
   /** Threads' and X's hourly searches (decision 163). */
   threadsSearches: string[];
   xSearches: string[];
+  /** Keywords for what the business offers and who it competes with (decision 198), searched on every network. */
+  keywords: string[];
   worksOnline: boolean | null;
   steps: PlaybookStep[];
   pace: PlaybookDetails['pace'];
@@ -233,6 +237,7 @@ const fromDetails = (name: string, d: PlaybookDetails): Draft => ({
   businessKinds: d.businessKinds ?? [],
   threadsSearches: d.threadsSearches ?? [],
   xSearches: d.xSearches ?? [],
+  keywords: d.keywords ?? [],
   worksOnline: d.worksOnline ?? null,
   steps: d.steps,
   pace: d.pace,
@@ -263,6 +268,7 @@ const LIST_KEYS = [
   'businessKinds',
   'threadsSearches',
   'xSearches',
+  'keywords',
   'tags',
   'avoid',
 ] as const;
@@ -298,10 +304,14 @@ const FIND_PARTS = [
   'worksOnline',
   'threadsSearches',
   'xSearches',
+  'keywords',
 ] as const;
 type FindPart = (typeof FIND_PARTS)[number];
-/** The network whose part it is: the works-online switch is Alignable's, as its search goes by it. */
-const FIND_PART_ON: Readonly<Record<FindPart, WordsPlatform>> = {
+/**
+ * The network whose part it is: the works-online switch is Alignable's, as its search goes by it. The keywords are
+ * every network's with a post search (decision 198, `hasKeywordsOn`).
+ */
+const FIND_PART_ON: Readonly<Record<Exclude<FindPart, 'keywords'>, WordsPlatform>> = {
   facebookSearches: 'facebook',
   hashtags: 'instagram',
   postSearches: 'linkedin',
@@ -311,10 +321,14 @@ const FIND_PART_ON: Readonly<Record<FindPart, WordsPlatform>> = {
   xSearches: 'x',
 };
 
+/** Whether a part of `FIND_PARTS` shows: its network ticked, on a customers' playbook. */
+const findPartShows = (d: Draft, k: FindPart): boolean =>
+  k === 'keywords' ? hasKeywordsOn(d) : hasWordsOn(d, FIND_PART_ON[k]);
+
 /** The parts of `FIND_PARTS` the person changed from where the builder started, on a network that shows them. */
 const changedFindParts = (d: Draft, start: Draft): FindPart[] =>
   FIND_PARTS.filter(
-    (k) => hasWordsOn(d, FIND_PART_ON[k]) && JSON.stringify(d[k]) !== JSON.stringify(start[k]),
+    (k) => findPartShows(d, k) && JSON.stringify(d[k]) !== JSON.stringify(start[k]),
   );
 
 /**
@@ -345,6 +359,7 @@ const toDetails = (d: Draft, sent: readonly FindPart[] = FIND_PARTS): PlaybookDe
   ...(sent.includes('worksOnline') ? { worksOnline: d.worksOnline } : {}),
   ...(sent.includes('threadsSearches') ? { threadsSearches: d.threadsSearches } : {}),
   ...(sent.includes('xSearches') ? { xSearches: d.xSearches } : {}),
+  ...(sent.includes('keywords') ? { keywords: d.keywords } : {}),
   steps: PLAYBOOK_STEP_KEYS.filter((s) => d.steps.includes(s)),
   pace: d.pace,
   tone: orNull(d.tone),
@@ -629,6 +644,9 @@ export function PlaybookBuilder({
   const [draft, setDraft] = useState(start);
   /** The networks whose words the AI has written, as saved: the server's alone, and never sent back. */
   const written = (playbook?.details as PlaybookDetails | undefined)?.wordsWritten ?? [];
+  // Whether the AI wrote the keywords (decision 198).
+  const keywordsWritten =
+    (playbook?.details as PlaybookDetails | undefined)?.keywordsWritten === true;
   const opened = playbook && openAt ? STEPS.findIndex((s) => s.key === openAt) : -1;
   const [at, setAt] = useState(opened >= 0 ? opened : playbook ? REVIEW : 0);
   /** Reached from the last step's Change: carrying on goes back there. */
@@ -682,7 +700,7 @@ export function PlaybookBuilder({
       hashtagOf(t) === t ? [] : [{ path: `hashtags.${i}`, message: W.findWords.hashtagBad(t) }],
     );
     // A network's own words that don't show (its network unticked, or a partner playbook) aren't sent: nothing to fix.
-    const hidden = FIND_PARTS.filter((k) => !hasWordsOn(kept, FIND_PART_ON[k]));
+    const hidden = FIND_PARTS.filter((k) => !findPartShows(kept, k));
     // At least one way to start a chat (decision 183): it won't carry on, or save, without one.
     const none = waysIssue(kept.ways);
     return [...found, ...tags, ...(none ? [{ path: 'ways', message: none }] : [])].filter(
@@ -737,6 +755,7 @@ export function PlaybookBuilder({
       businessKinds: d.businessKinds,
       threadsSearches: d.threadsSearches,
       xSearches: d.xSearches,
+      keywords: d.keywords,
       worksOnline: d.worksOnline,
       tags: d.tags,
       samples: d.samples.filter((m) => m.trim()),
@@ -1327,6 +1346,23 @@ export function PlaybookBuilder({
             error={issueIn('groupWords')}
           />
           {listHelp('groupWords')}
+          {/* Keywords for what the business offers and who it competes with, searched on every network (decision 198). */}
+          {hasKeywordsOn(draft) ? (
+            <div data-testid="playbook-words-keywords">
+              <ListField
+                id="pb-keywords"
+                {...typed('keywords')}
+                label={playbookSectionTitle('keywords', draft)}
+                hint={keywordsHint({ keywords: draft.keywords, keywordsWritten })}
+                items={draft.keywords}
+                onChange={(v) => set('keywords', v)}
+                limits={PLAYBOOK_LIMITS.keywords}
+                error={issueIn('keywords')}
+                testId="playbook-keywords"
+              />
+              {listHelp('keywords')}
+            </div>
+          ) : null}
           {/* Each network's own words, while it's ticked, on a customers' playbook (decision 92). */}
           {WORDS_PLATFORM_KEYS.filter((p) => hasWordsOn(draft, p)).map((p) => {
             const part = FIND_WORDS_PARTS[p];
@@ -1679,7 +1715,12 @@ export function PlaybookBuilder({
                       {s.part}
                     </h3>
                     <div className="mt-1 text-[14px]">
-                      <Summary part={s.key} draft={draft} written={written} />
+                      <Summary
+                        part={s.key}
+                        draft={draft}
+                        written={written}
+                        keywordsWritten={keywordsWritten}
+                      />
                     </div>
                     {wrong ? (
                       <p className="mt-1.5 text-[13px] text-danger-text" role="alert">
@@ -2584,11 +2625,14 @@ function Summary({
   part,
   draft: d,
   written,
+  keywordsWritten,
 }: {
   part: StepKey;
   draft: Draft;
   /** The networks whose words the AI has written: an empty list of theirs looks at nothing. */
   written: readonly WordsPlatform[];
+  /** Whether the AI wrote the keywords (decision 198): an empty list then searches none. */
+  keywordsWritten: boolean;
 }): ReactNode {
   const listed = (items: readonly string[], none: string) =>
     items.length ? items.join(' · ') : <Missing>{none}</Missing>;
@@ -2643,6 +2687,13 @@ function Summary({
           )}
           {d.groupWords.length ? (
             <div className="text-[13px] text-text-2">Groups about {d.groupWords.join(' · ')}</div>
+          ) : null}
+          {hasKeywordsOn(d) && (d.keywords.length || keywordsWritten) ? (
+            <div className="text-[13px] text-text-2" data-testid="review-words-keywords">
+              {d.keywords.length
+                ? `${playbookSectionTitle('keywords', d)}: ${d.keywords.join(' · ')}`
+                : W.keywords.none}
+            </div>
           ) : null}
           {WORDS_PLATFORM_KEYS.filter((p) => hasWordsOn(d, p)).map((p) => {
             const part = FIND_WORDS_PARTS[p];

@@ -2715,8 +2715,8 @@ function scriptedLikeYoursPick(message: string) {
 }
 
 /**
- * Social Outreach's words for finding people by topic (decisions 92 and 141), from the playbook's niche and area: every
- * list, asked for or not, so the check can drop what wasn't asked; with a hashtag everyone uses, the business's own
+ * Social Outreach's words for finding people by topic (decisions 92, 141 and 198), from the playbook's niche and area:
+ * every list, asked for or not, so the check can drop what wasn't asked; with a hashtag everyone uses, the business's own
  * name, a hashtag and a Facebook phrase twice and a phrase too long, for the check to drop too. Works online only when asked: yes when the niche
  * or the area says online, else no.
  */
@@ -2753,6 +2753,16 @@ function scriptedFindWords(message: string) {
       '“hiring help”',
     ],
     businessKinds: [kind, 'Property Management', kind],
+    // Keywords (decision 198): a hashtag, one twice whatever its capitals, one too long and the business's own name,
+    // for the check to drop or clean.
+    keywords: [
+      `${first} software`,
+      '#CRM',
+      'HubSpot',
+      'crm',
+      'the best software for you',
+      ...(business ? [business] : []),
+    ],
     worksOnline: write.includes('worksOnline:') ? /\bonline\b/i.test(`${niche} ${area}`) : null,
   };
 }

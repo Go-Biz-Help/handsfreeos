@@ -713,6 +713,8 @@ export const OUTREACH_WORDS = {
     // Threads' and X's hourly searches (decision 163).
     threadsSearches: 'Words to search Threads with',
     xSearches: 'Words to search X with',
+    // What the business offers and who it competes with, searched on every network with a post search (decision 198).
+    keywords: 'Keywords for what you offer and your competitors',
   },
   /**
    * Each network's own words on a customers' playbook (decisions 92 and 141): written by the AI once, around the
@@ -741,6 +743,18 @@ export const OUTREACH_WORDS = {
     /** A line typed that makes no hashtag: too short, too long, or no letter in it. */
     hashtagBad: (line: string) =>
       `“${line}” isn’t a hashtag anyone tags. Write one as people tag it, like austinroofing.`,
+  },
+  /**
+   * The keywords for what the business offers and who it competes with (decision 198): searched newest first on every
+   * network with a post search, before its own words. Which one shows under the list is `keywordsHint`'s.
+   */
+  keywords: {
+    written:
+      'The AI wrote these from what you offer and who you compete with. Change any. Threads and X search every one each hour, newest first; Facebook and LinkedIn search some each day. A post that names one gets a closer look when it asks something.',
+    notYet:
+      'Like CRM, HubSpot or AI voice: what you offer and the names of your competitors. While this list is empty, the AI writes it once. Any words you add are used instead.',
+    own: 'These are your own keywords, so the AI won’t add to them. Threads and X search every one each hour, newest first. Empty the list and the AI writes its own.',
+    none: 'No keywords are searched for this playbook.',
   },
   /** Whether the business works with a playbook's clients online (decision 92): where Alignable searches. */
   worksOnline: {
@@ -834,8 +848,8 @@ export const OUTREACH_WORDS = {
       'These fill the list it works from. It checks your friends and groups for good fits too.',
     ],
     watchPosts: [
-      'Look for new posts asking for what I offer, every hour or two',
-      'In your working hours, it looks at the newest posts in your best groups. When one asks for what you offer, your phone hears at once and it goes to the top of your list.',
+      'Look for new posts asking for what I offer, every hour',
+      'In your working hours, it looks at the newest posts in your best groups and searches Facebook for a few of your keywords. When one asks for what you offer, your phone hears at once and it goes to the top of your list.',
     ],
     noting: [
       'Note my steps on Facebook',
@@ -917,6 +931,16 @@ export function findWordsHint(
         : OUTREACH_WORDS.findWords.written(FIND_WORDS_PER_DAY[platform])
       : OUTREACH_WORDS.findWords.none[platform];
   return has ? OUTREACH_WORDS.findWords.own : OUTREACH_WORDS.findWords.notYet;
+}
+
+/** What shows under a playbook's keywords (decision 198): who wrote them, or that none are searched. */
+export function keywordsHint(
+  details: Partial<Pick<PlaybookDetails, 'keywords' | 'keywordsWritten'>>,
+): string {
+  const has = (details.keywords ?? []).length > 0;
+  if (details.keywordsWritten)
+    return has ? OUTREACH_WORDS.keywords.written : OUTREACH_WORDS.keywords.none;
+  return has ? OUTREACH_WORDS.keywords.own : OUTREACH_WORDS.keywords.notYet;
 }
 
 /** A customer Add to Contacts offers first, from `outreach.lookup`'s `sameName`. */
