@@ -83,6 +83,8 @@ final class WidgetPictures: XCTestCase {
     // ran together here before they took two lines.
     try save(AnyView(MyDayView(entry: named)), .systemLarge, dark: true, as: "myday-large-dark-largertext",
              text: .xxLarge)
+    try save(AnyView(MyDayView(entry: named)), .systemLarge, dark: true, as: "myday-large-dark-largesttext",
+             text: .accessibility2)
     try save(AnyView(QuickView(entry: named)), .systemMedium, dark: true, as: "quick-medium-dark-largertext",
              text: .xxLarge)
     // Before anyone has signed in.

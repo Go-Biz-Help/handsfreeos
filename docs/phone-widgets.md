@@ -131,7 +131,9 @@ actions at a larger text size, drawn as PNGs by the widgets' own SwiftUI views. 
 - **A button's label sits on two short lines** ("Add" over "contact"), broken at the space nearest the middle by
   `twoLines` (in `Views.swift`, and in `android.tsx` for Android). Owner's ask, 3 December 2026: on one line, four
   labels side by side ran into each other at larger text sizes, and shrinking them to fit made "Ask" look bigger than
-  the rest. Keep new labels to two short words where you can.
+  the rest. Keep new labels to two short words where you can. On an iPhone, My day shows 3 of today's appointments at
+  the usual text sizes, 2 at the next size up and 1 beyond, so its buttons keep their room; My day and Quick actions
+  stop growing their text at the largest size before the accessibility sizes.
 - **Keep it small** (`WIDGET_LIMITS`: 8 rows, 40 moments, 3 figures for an add-on). WidgetKit gives a widget little
   memory and closes one that takes more.
 - **An add-on's widget goes through the registry,** never into core: its own facts, its own words, its `WidgetFacts`

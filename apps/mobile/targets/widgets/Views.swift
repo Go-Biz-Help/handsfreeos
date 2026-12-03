@@ -395,6 +395,7 @@ struct QuickView: View {
       QuickContent(data: data, face: face, palette: palette)
     }
     .widgetURL(URL(string: appUrl))
+    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
   }
 }
 
@@ -637,6 +638,8 @@ struct MyDayView: View {
       MyDayContent(data: data, face: face, palette: palette)
     }
     .widgetURL(tapUrl(entry) { data, _ in data.url })
+    // Past this, a large widget can't hold its sections and buttons at all.
+    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
   }
 }
 
@@ -644,6 +647,12 @@ struct MyDayContent: View {
   let data: WidgetsData
   let face: WFace
   let palette: WPalette
+  @Environment(\.dynamicTypeSize) private var textSize
+
+  /// Today's rows: 3 at the usual text sizes, fewer as the person's text grows, so the buttons keep their room.
+  private var todayShown: Int {
+    textSize <= .large ? 3 : textSize <= .xLarge ? 2 : 1
+  }
 
   var body: some View {
     let names = !data.hideNames
@@ -652,7 +661,7 @@ struct MyDayContent: View {
       Tap(url: face.today.url) {
         Header(title: face.today.title, trailing: "\(face.today.date) · \(face.today.countWords)", palette: palette)
       }
-      Rows(list: face.today, shown: 3, names: names, palette: palette)
+      Rows(list: face.today, shown: todayShown, names: names, palette: palette)
       Divider()
       Tap(url: face.needs.url) {
         Header(title: face.needs.title, trailing: face.needs.count > 0 ? face.needs.countWords : nil, palette: palette)
