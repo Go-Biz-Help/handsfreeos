@@ -130,6 +130,22 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
         'A token reaches one sub-account. Moving several? Connect each one with its own token, then choose where each one lands — several can share one business.',
     },
   },
+  /**
+   * A key only (2026-12-03): Keap's Personal Access Tokens and Service Account Keys read the whole app they were
+   * made in, need no developer app of ours, and do not expire. The key is the account, so nothing else is asked.
+   */
+  keap: {
+    blurb:
+      'Once called Infusionsoft. Customers, deals, appointments, orders and the rest, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'Keap key',
+      placeholder: 'KeapAK-…',
+      hint: 'In Keap: **Settings** → **API**. An admin can make a **Service Account Key**, which reads everything; or make a **Personal Access Token** while signed in as an admin. Copy it: it is shown once.',
+      account: null,
+      reach: 'A key reaches one Keap account. Moving several? Connect each one with its own key.',
+    },
+  },
 };
 
 /** The adapters that actually work today: the ones with a way in. The rest are named so the seam is the same. */

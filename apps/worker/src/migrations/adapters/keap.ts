@@ -40,7 +40,12 @@ import type {
   SourcePage,
   SourceRecord,
 } from '@hfos/core/server';
-import { CANONICAL_SCHEMA_VERSION, migrationCategory, releaseCapability } from '@hfos/core/server';
+import {
+  CANONICAL_SCHEMA_VERSION,
+  migrationCategory,
+  releaseCapability,
+  SourceRateLimitError,
+} from '@hfos/core/server';
 
 export const KEAP_ADAPTER_VERSION = '1.0.0';
 
@@ -51,6 +56,12 @@ const SERVICES = `${API_BASE}/services`;
 
 /** How many times one request is asked again after a 429 before the batch is left to its own backoff. */
 const RATE_LIMIT_TRIES = 6;
+/**
+ * The longest wait for Keap that is waited here. Its per-second and per-minute limits ask for a few seconds; a longer
+ * ask is the day's 30,000 requests spent, and that goes back to the engine, which puts the batch back in the queue for
+ * as long as Keap said rather than holding the loop that also sends a business's texts.
+ */
+const SHORT_WAIT_MS = 10_000;
 /** How many times a request that timed out or dropped is asked, in all, before the page fails. */
 const NETWORK_TRIES = 3;
 /**
@@ -68,6 +79,29 @@ const CLASSIC_PIPELINE_ID = 'opportunities';
 const CALENDAR_ID = 'appointments';
 /** A key Keap only accepted in its `X-Keap-API-Key` header carries this in front of it, and only here. */
 const HEADER_KEY_PREFIX = 'x-keap-api-key:';
+/** The Keap models whose custom fields come across, and what each is called here. */
+const FIELD_MODELS = [
+  ['contacts', 'contact'],
+  ['companies', 'company'],
+  ['opportunities', 'lead'],
+] as const;
+/** Before a field's Keap id, by what it is on, so ids from two models never meet. A customer's stay as they are. */
+/** Keap's own files, in its file list beside the ones kept on contacts: on nobody, and never brought. */
+const KEAP_OWN_FILES = new Set([
+  'HIDDEN',
+  'RESAMPLED_IMAGE',
+  'TEMPLATE_THUMBNAIL',
+  'LOGO_THUMBNAIL',
+  'UNLAYER',
+  'BRANDING_CENTER_LOGO',
+  'STYLED_CART',
+  'IMPORT',
+]);
+const FIELD_ID_PREFIX: Readonly<Record<'contact' | 'company' | 'lead', string>> = {
+  contact: '',
+  company: 'company-',
+  lead: 'opportunity-',
+};
 
 export interface KeapConfig {
   /** Milliseconds between two requests with one key. Tests set 0. */
@@ -132,6 +166,13 @@ const currencyOf = (...vs: unknown[]): string => {
     if (c && /^[A-Za-z]{3}$/.test(c)) return c.toUpperCase();
   }
   return 'USD';
+};
+
+/** How long a wait is, the way a person says it: "1 minute", "25 minutes", "3 hours". */
+const waitWords = (ms: number): string => {
+  const minutes = Math.max(1, Math.ceil(ms / 60_000));
+  if (minutes < 90) return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+  return `${Math.round(minutes / 60)} hours`;
 };
 
 /** A name typed all in lowercase, capitalised the way a name is written; anything with a capital is left as typed. */
@@ -290,15 +331,13 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
                 : res.status === 404
                   ? 'not_found'
                   : 'http_error';
-        // Seconds, as HTTP says it; capped so one answer cannot park a batch past its lease.
+        // Seconds, as HTTP says it. A long one is handed to the engine rather than waited here (`call`).
         const retryAfter = Number(res.headers.get('retry-after'));
         throw new KeapError(
           `Keap answered ${res.status}${body ? `: ${body.slice(0, 200)}` : ''}`,
           res.status,
           code,
-          Number.isFinite(retryAfter) && retryAfter > 0
-            ? Math.min(retryAfter * 1000, 30_000)
-            : undefined,
+          Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : undefined,
         );
       }
       return (await res.json()) as T;
@@ -323,8 +362,16 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
           await sleep(2_000 * attempt);
           continue;
         }
-        if (err.code !== 'rate_limited' || attempt >= RATE_LIMIT_TRIES) throw e;
-        await sleep(err.retryAfterMs ?? 3_000 * attempt);
+        if (err.code !== 'rate_limited') throw e;
+        const wait = err.retryAfterMs ?? 3_000 * attempt;
+        if (wait > SHORT_WAIT_MS || attempt >= RATE_LIMIT_TRIES) {
+          const after = Math.max(wait, 60_000);
+          throw new SourceRateLimitError(
+            `Keap says this key has used its requests for now. The move carries on by itself once Keap allows it, in about ${waitWords(after)}.`,
+            after,
+          );
+        }
+        await sleep(wait);
       }
     }
   };
@@ -597,21 +644,37 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
   };
 
   /**
-   * Keap's custom fields on a customer, from its contact model: one answer with every field. Each is given the key
-   * the engine looks values up by (`fieldKey`), which is Keap's own `field_name`.
+   * Keap's custom fields, from the models of the three records that carry them here: customers, companies and
+   * opportunities, one answer each with every field. Each is given the key the engine looks values up by
+   * (`fieldKey`, Keap's own `field_name`). Keap numbers each model's fields on their own, so a company's and an
+   * opportunity's are kept under ids of their own (`FIELD_ID_PREFIX`) and never taken for a customer's.
    */
   const customFieldPage = async (secret: string): Promise<SourcePage> => {
-    const model = await call<Record<string, unknown>>(secret, `${CRM}/v2/contacts/model`);
-    const records = asList(model['custom_fields'])
-      .map((f, i) =>
-        toRecord('custom_field', {
+    const records: SourceRecord[] = [];
+    for (const [model, appliesTo] of FIELD_MODELS) {
+      let body: Record<string, unknown>;
+      try {
+        body = await call<Record<string, unknown>>(secret, `${CRM}/v2/${model}/model`);
+      } catch (e) {
+        // A customer's fields are the ones a move is mostly about; a key that may not read the others still brings them.
+        if (appliesTo !== 'contact' && e instanceof KeapError && [403, 404].includes(e.status))
+          continue;
+        throw e;
+      }
+      asList(body['custom_fields']).forEach((f, i) => {
+        const id = asString(f['id']);
+        if (!id) return;
+        const r = toRecord('custom_field', {
           ...f,
-          fieldKey: asString(f['field_name']) ?? asString(f['label']) ?? asString(f['id']),
+          id: `${FIELD_ID_PREFIX[appliesTo]}${id}`,
+          fieldKey: asString(f['field_name']) ?? asString(f['label']) ?? id,
           dataType: asString(f['field_type']),
+          __appliesTo: appliesTo,
           __position: i,
-        }),
-      )
-      .filter((r): r is SourceRecord => !!r);
+        });
+        if (r) records.push(r);
+      });
+    }
     return { records, cursor: null, highWaterAt: null, done: true };
   };
 
@@ -714,10 +777,21 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
     const cursor = asObject(options.cursor);
     if (cursor['phase'] !== 'deals') {
       let page: SourcePage;
+      const inner = { ...options, cursor: cursor['phase'] === 'classic' ? cursor : null };
+      const read = (fields?: string) =>
+        simplePage(
+          secret,
+          join(`${CRM}/v2/opportunities`, { fields }),
+          'opportunities',
+          'opportunity',
+          inner,
+        );
       try {
-        page = await simplePage(secret, `${CRM}/v2/opportunities`, 'opportunities', 'opportunity', {
-          ...options,
-          cursor: cursor['phase'] === 'classic' ? cursor : null,
+        // With their custom values, which the list leaves off unless asked. An account on Keap's legacy
+        // opportunities may refuse the question; then they come without.
+        page = await read('custom_fields').catch((e: unknown) => {
+          if (e instanceof KeapError && e.status === 400) return read();
+          throw e;
         });
       } catch (e) {
         if (!(e instanceof KeapError) || !['forbidden', 'not_found'].includes(e.code)) throw e;
@@ -887,8 +961,9 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
   };
 
   /**
-   * Tasks, then notes: both hang off a customer, and both come across under "Tasks and notes". A task with no
-   * customer is somebody's own to-do, which has nowhere to go here, so it is left in Keap and the scan says so.
+   * Tasks, then notes: both hang off a customer (a task may instead hang off an opportunity), and both come across
+   * under "Tasks and notes". A task on neither is somebody's own to-do, which has nowhere to go here, so it is left
+   * in Keap and the scan says so.
    */
   const taskPage = async (secret: string, options: ListOptions): Promise<SourcePage> => {
     const cursor = asObject(options.cursor);
@@ -910,7 +985,8 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
     const records = page.records.flatMap((r): SourceRecord[] => {
       const contactId =
         asString(r.payload['contact_id']) ?? asString(asObject(r.payload['contact'])['id']);
-      return contactId ? [{ ...r, parentObjectId: contactId }] : [];
+      if (contactId) return [{ ...r, parentObjectId: contactId }];
+      return asString(r.payload['opportunity_id']) ? [{ ...r, parentObjectId: null }] : [];
     });
     if (!page.done)
       return {
@@ -1004,6 +1080,27 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
     };
   };
 
+  /**
+   * Files kept on a customer: the contracts, photos and documents in a contact's file box. Keap's file list also holds
+   * its own images, templates and thumbnails, which are on nobody and stay where they are. The bytes are fetched
+   * later by the engine's copier, from `fileEnvelope`'s address with `mediaAuth`'s key.
+   */
+  const filePage = async (secret: string, options: ListOptions): Promise<SourcePage> => {
+    const page = await simplePage(secret, `${CRM}/v2/files`, 'files', 'file', options, (raw) => {
+      const box = (asString(raw['file_box_type']) ?? '').toUpperCase();
+      const kind = (asString(raw['category']) ?? '').toUpperCase();
+      if (!asString(raw['contact_id']) || KEAP_OWN_FILES.has(box) || kind === 'HIDDEN') return null;
+      return raw;
+    });
+    return {
+      ...page,
+      records: page.records.map((r) => ({
+        ...r,
+        parentObjectId: asString(r.payload['contact_id']),
+      })),
+    };
+  };
+
   /** Subscriptions, each with the name of what it is for, which Keap keeps on the product. */
   const subscriptionPage = async (secret: string, options: ListOptions): Promise<SourcePage> => {
     const page = await simplePage(
@@ -1075,6 +1172,7 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
       },
     ],
     appointments: [{ v2: { url: `${CRM}/v2/taskAppointments`, key: 'taskAppointments' } }],
+    files: [{ v2: { url: `${CRM}/v2/files`, key: 'files' } }],
   };
 
   /** One counter's number, and how far it can be trusted. A refusal is thrown for the caller to read. */
@@ -1127,16 +1225,8 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
   }> => {
     try {
       if (category === 'custom_fields') {
-        const model = await call<Record<string, unknown>>(
-          secret,
-          `${CRM}/v2/contacts/model`,
-          15_000,
-        );
-        return {
-          capability: null,
-          count: asList(model['custom_fields']).length,
-          quality: 'complete',
-        };
+        const page = await customFieldPage(secret);
+        return { capability: null, count: page.records.length, quality: 'complete' };
       }
       if (category === 'calendars') {
         const any = (await appointmentsFirst(secret)).length > 0;
@@ -1201,6 +1291,7 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
     'products',
     'invoices',
     'subscriptions',
+    'files',
   ] as const;
 
   /** Said under a category's count when there is more to it than the number. */
@@ -1208,12 +1299,14 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
     calendars:
       'Keap keeps one calendar per person. Its appointments come across on one calendar here, each with who it was with; set its hours here once it arrives.',
     tasks:
-      'Tasks and notes on a customer come across. A to-do with no customer stays in Keap: there is nowhere here for it.',
+      'Tasks and notes on a customer or an opportunity come across. A to-do on neither stays in Keap: there is nowhere here for it.',
     custom_fields:
-      'The extra fields on your Keap contacts. Fields on companies, opportunities and orders stay with those records in the move report.',
+      'The extra fields on your Keap contacts, companies and opportunities. Fields on orders and subscriptions stay with those records in the move report.',
     invoices: 'Keap’s orders, as invoices: what was billed, what was paid, and when.',
     subscriptions:
       'Each comes in as a plan, not started: Keap keeps billing it until you switch it over here.',
+    files:
+      'Files kept on your Keap contacts, copied onto each customer here. Keap’s count also takes in its own images and templates, which stay.',
   };
 
   const supportOf = (
@@ -1233,6 +1326,98 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
     mediaUrlTtlSeconds: null,
     limitations: ['Keap cannot be asked what changed, so this category is re-read and compared.'],
   });
+
+  /** The pasted key, proved by reading with it (`connectWithToken`). */
+  const connectWithKey = async (token: string): Promise<SourceConnection> => {
+    const pasted = token.trim().replace(/^Bearer\s+/i, '');
+    if (!pasted)
+      throw new KeapError('Paste the key from Keap: Settings → API.', 400, 'token_missing');
+    if (/\s/.test(pasted))
+      throw new KeapError(
+        'That looks like more than one value. Paste just the key.',
+        400,
+        'token_malformed',
+      );
+
+    /** Who the key is, asked the documented way first and Keap's other header second. */
+    const whoAmI = async (secret: string) =>
+      call<Record<string, unknown>>(secret, `${CRM}/v2/oauth/connect/userinfo`, 15_000);
+    let secret = pasted;
+    let me: Record<string, unknown> | null = null;
+    try {
+      me = await whoAmI(secret);
+    } catch (e) {
+      const err = e as KeapError;
+      if (err.code === 'unauthorized') {
+        try {
+          me = await whoAmI(`${HEADER_KEY_PREFIX}${pasted}`);
+          secret = `${HEADER_KEY_PREFIX}${pasted}`;
+        } catch (e2) {
+          if ((e2 as KeapError).code === 'unauthorized')
+            throw new KeapError(
+              'Keap did not accept that key. Copy it again from Settings → API in Keap — it is shown once, when it is made — and check it has not been revoked.',
+              401,
+              'token_rejected',
+            );
+          // Some other answer: the key may be fine and this one question not allowed. One contact decides.
+        }
+      } else if (!(e instanceof KeapError) || ![403, 404].includes(err.status)) throw e;
+    }
+
+    // Can it read customers? That is what a move is mostly made of.
+    try {
+      await call(secret, join(`${CRM}/v2/contacts`, { page_size: 1 }), 15_000);
+    } catch (e) {
+      const err = e as KeapError;
+      if (err.code === 'unauthorized')
+        throw new KeapError(
+          'Keap did not accept that key. Copy it again from Settings → API in Keap and paste it here.',
+          401,
+          'token_rejected',
+        );
+      if (err.code === 'forbidden')
+        throw new KeapError(
+          'That key can’t read your Keap contacts. Make a Service Account Key (an admin can, under Settings → API), or a Personal Access Token as a user who can see every contact, and paste that.',
+          403,
+          'token_rejected',
+        );
+      throw e;
+    }
+
+    let displayName: string | null = null;
+    try {
+      const profile = await call<Record<string, unknown>>(
+        secret,
+        `${CRM}/v2/businessProfile`,
+        15_000,
+      );
+      displayName = asString(profile['name']);
+    } catch {
+      // The business's name is a nicety: "Keap" says enough on every screen until the scan names it.
+    }
+
+    /**
+     * The account's own id: the app (tenant) the key was made in, which is what one connection is. A key that
+     * may not ask is given a fingerprint of itself instead — stable for that key, and saying nothing about it.
+     */
+    const tenant =
+      asString(me?.['tenant_id']) ?? asString(me?.['app_name']) ?? asString(me?.['keap_id']);
+    const accountId = tenant ?? `key-${checksum(pasted).slice(0, 16)}`;
+
+    return {
+      id: '',
+      system: 'keap',
+      installKind: 'location',
+      authKind: 'private_token',
+      externalAccountId: accountId,
+      displayName,
+      // A key never says what it may read. Empty is the honest answer; the scan finds out by asking.
+      scopes: [],
+      accessToken: secret,
+      refreshToken: null,
+      expiresAt: null,
+    } satisfies SourceConnection;
+  };
 
   /** The key as stored, and a plain refusal for a key Keap would not take. */
   const keyOf = (connection: SourceConnection) => connection.accessToken;
@@ -1263,95 +1448,19 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
      * the account it belongs to (which also says what Keap calls the business), then one contact, because a key
      * that cannot read customers is not worth connecting. `accountId` is not asked for — the key is the account.
      */
-    async connectWithToken({ token }) {
-      const pasted = token.trim().replace(/^Bearer\s+/i, '');
-      if (!pasted)
-        throw new KeapError('Paste the key from Keap: Settings → API.', 400, 'token_missing');
-      if (/\s/.test(pasted))
-        throw new KeapError(
-          'That looks like more than one value. Paste just the key.',
-          400,
-          'token_malformed',
-        );
-
-      /** Who the key is, asked the documented way first and Keap's other header second. */
-      const whoAmI = async (secret: string) =>
-        call<Record<string, unknown>>(secret, `${CRM}/v2/oauth/connect/userinfo`, 15_000);
-      let secret = pasted;
-      let me: Record<string, unknown> | null = null;
+    async connectWithToken(input) {
       try {
-        me = await whoAmI(secret);
+        return await connectWithKey(input.token);
       } catch (e) {
-        const err = e as KeapError;
-        if (err.code === 'unauthorized') {
-          try {
-            me = await whoAmI(`${HEADER_KEY_PREFIX}${pasted}`);
-            secret = `${HEADER_KEY_PREFIX}${pasted}`;
-          } catch (e2) {
-            if ((e2 as KeapError).code === 'unauthorized')
-              throw new KeapError(
-                'Keap did not accept that key. Copy it again from Settings → API in Keap — it is shown once, when it is made — and check it has not been revoked.',
-                401,
-                'token_rejected',
-              );
-            // Some other answer: the key may be fine and this one question not allowed. One contact decides.
-          }
-        } else if (!(e instanceof KeapError) || ![403, 404].includes(err.status)) throw e;
-      }
-
-      // Can it read customers? That is what a move is mostly made of.
-      try {
-        await call(secret, join(`${CRM}/v2/contacts`, { page_size: 1 }), 15_000);
-      } catch (e) {
-        const err = e as KeapError;
-        if (err.code === 'unauthorized')
+        // Out of requests while connecting: nothing is running yet to carry on by itself, so it says when to try.
+        if (e instanceof SourceRateLimitError)
           throw new KeapError(
-            'Keap did not accept that key. Copy it again from Settings → API in Keap and paste it here.',
-            401,
-            'token_rejected',
-          );
-        if (err.code === 'forbidden')
-          throw new KeapError(
-            'That key can’t read your Keap contacts. Make a Service Account Key (an admin can, under Settings → API), or a Personal Access Token as a user who can see every contact, and paste that.',
-            403,
-            'token_rejected',
+            `Keap says this key has used its requests for now. Try again in about ${waitWords(e.retryAfterMs)}.`,
+            429,
+            'rate_limited',
           );
         throw e;
       }
-
-      let displayName: string | null = null;
-      try {
-        const profile = await call<Record<string, unknown>>(
-          secret,
-          `${CRM}/v2/businessProfile`,
-          15_000,
-        );
-        displayName = asString(profile['name']);
-      } catch {
-        // The business's name is a nicety: "Keap" says enough on every screen until the scan names it.
-      }
-
-      /**
-       * The account's own id: the app (tenant) the key was made in, which is what one connection is. A key that
-       * may not ask is given a fingerprint of itself instead — stable for that key, and saying nothing about it.
-       */
-      const tenant =
-        asString(me?.['tenant_id']) ?? asString(me?.['app_name']) ?? asString(me?.['keap_id']);
-      const accountId = tenant ?? `key-${checksum(pasted).slice(0, 16)}`;
-
-      return {
-        id: '',
-        system: 'keap',
-        installKind: 'location',
-        authKind: 'private_token',
-        externalAccountId: accountId,
-        displayName,
-        // A key never says what it may read. Empty is the honest answer; the scan finds out by asking.
-        scopes: [],
-        accessToken: secret,
-        refreshToken: null,
-        expiresAt: null,
-      } satisfies SourceConnection;
     },
 
     async refresh() {
@@ -1494,6 +1603,8 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
           return orderPage(secret, options);
         case 'subscriptions':
           return subscriptionPage(secret, options);
+        case 'files':
+          return filePage(secret, options);
         default:
           return { records: [], cursor: null, done: true };
       }
@@ -1516,6 +1627,17 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
         if ((e as KeapError).code === 'not_found') return null;
         throw e;
       }
+    },
+
+    /** The key, for a file's download from Keap, and for nowhere else. */
+    mediaAuth(connection, _scope, locator) {
+      let host = '';
+      try {
+        host = new URL(locator).host;
+      } catch {
+        return {};
+      }
+      return host === new URL(API_BASE).host ? authHeaders(keyOf(connection)) : {};
     },
 
     repeatBillStopSteps(bill) {
@@ -1555,6 +1677,8 @@ export function createKeapAdapter(config: KeapConfig = {}): CrmSourceAdapter {
           return [orderEnvelope(record, context)];
         case 'subscription':
           return [subscriptionEnvelope(record, context)];
+        case 'file':
+          return [fileEnvelope(record, context)];
         default:
           return [];
       }
@@ -1651,6 +1775,36 @@ function emailConsent(e: Record<string, unknown> | undefined) {
   };
 }
 
+/**
+ * A record's custom values, by the key its field came across with. Keap names each value's field by the field's id
+ * within one model (`FIELD_ID_PREFIX` keeps the models apart). A value whose field did not come across is left out
+ * and said once: custom info comes only with Custom fields (the owner, 2026-11-23).
+ */
+function customValues(
+  p: Record<string, unknown>,
+  context: MappingContext,
+  on: 'contact' | 'company' | 'lead',
+  warnings: Warning[],
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  let missing = false;
+  for (const f of asList(p['custom_fields'])) {
+    const id = asString(f['id']);
+    const value = f['content'] ?? f['value'];
+    if (!id || value === null || value === undefined || value === '') continue;
+    const known = context.customFields.get(`${FIELD_ID_PREFIX[on]}${id}`);
+    if (known) out[known.key] = value;
+    else missing = true;
+  }
+  if (missing)
+    warnings.push({
+      code: 'mapping.unknown_custom_field',
+      field: 'customFields',
+      message: `${on === 'contact' ? 'Customers’' : on === 'company' ? 'Companies’' : 'Leads’'} custom info was left out, because Custom fields wasn’t ticked. Tick it on your next move to bring it.`,
+    });
+  return out;
+}
+
 const CONTACT_USED = [
   'id',
   'given_name',
@@ -1712,24 +1866,7 @@ function contactEnvelope(record: SourceRecord, context: MappingContext): Canonic
   const addresses = asList(p['addresses']);
   const mainAddress = mainOf(addresses, 'BILLING');
 
-  // Custom-field values, by the field's own id. A field that did not come across leaves its value out, once said.
-  const customFields: Record<string, unknown> = {};
-  for (const f of asList(p['custom_fields'])) {
-    const id = asString(f['id']);
-    const value = f['content'] ?? f['value'];
-    if (!id || value === null || value === undefined || value === '') continue;
-    const known = context.customFields.get(id);
-    if (!known) {
-      warnings.push({
-        code: 'mapping.unknown_custom_field',
-        field: 'customFields',
-        message:
-          'Customers’ custom info was left out, because Custom fields wasn’t ticked. Tick it on your next move to bring it.',
-      });
-      continue;
-    }
-    customFields[known.key] = value;
-  }
+  const customFields = customValues(p, context, 'contact', warnings);
   /**
    * Keap's "Person notes" box is a standard field people write a lot in, and a customer here has no box like it.
    * Given under a name no field here has, it lands in the customer's notes as "Notes in Keap: …", which is where
@@ -1790,6 +1927,7 @@ function contactEnvelope(record: SourceRecord, context: MappingContext): Canonic
 const COMPANY_USED = [
   'id',
   'company_name',
+  'custom_fields',
   'email_address',
   'phone_number',
   'website',
@@ -1802,6 +1940,16 @@ function companyEnvelope(record: SourceRecord, context: MappingContext): Canonic
   const p = record.payload;
   const name = asString(p['company_name']) ?? asString(p['name']);
   const address = asObject(p['address']);
+  const warnings: Warning[] = name
+    ? []
+    : [
+        {
+          code: 'mapping.company_without_name',
+          field: 'company_name',
+          message: 'This company had no name in Keap.',
+        },
+      ];
+  const customFields = customValues(p, context, 'company', warnings);
   return envelopeOf(
     record,
     context,
@@ -1814,18 +1962,10 @@ function companyEnvelope(record: SourceRecord, context: MappingContext): Canonic
       website: asString(p['website'])?.slice(0, 400) ?? null,
       address: Object.keys(address).length ? addressOf(address) : null,
       tags: [],
-      customFields: {},
+      customFields,
     },
     leftovers(p, COMPANY_USED),
-    name
-      ? []
-      : [
-          {
-            code: 'mapping.company_without_name',
-            field: 'company_name',
-            message: 'This company had no name in Keap.',
-          },
-        ],
+    warnings,
   );
 }
 
@@ -1932,7 +2072,7 @@ function customFieldEnvelope(record: SourceRecord, context: MappingContext): Can
         options,
         required: false,
         position: Math.min(10_000, Math.max(0, Number(p['__position'] ?? 0) || 0)),
-        appliesTo: 'contact',
+        appliesTo: (['company', 'lead'] as const).find((t) => t === p['__appliesTo']) ?? 'contact',
       },
       leftovers(p, ['id', 'label', 'field_name', 'field_type', 'options', 'fieldKey', 'dataType']),
       type
@@ -2010,6 +2150,8 @@ function opportunityEnvelope(record: SourceRecord, context: MappingContext): Can
   const notes = [asString(p['opportunity_notes']), asString(p['next_action_notes'])]
     .filter(Boolean)
     .join('\n');
+  const warnings: Warning[] = [];
+  const customFields = customValues(p, context, 'lead', warnings);
   return envelopeOf(
     record,
     context,
@@ -2029,10 +2171,12 @@ function opportunityEnvelope(record: SourceRecord, context: MappingContext): Can
         status === 'lost'
           ? ((asString(reasons['lost']) ?? asString(p['objection']))?.slice(0, 300) ?? null)
           : null,
+      customFields,
     },
     {
       ...leftovers(p, [
         'id',
+        'custom_fields',
         'opportunity_title',
         'title',
         'stage',
@@ -2054,7 +2198,7 @@ function opportunityEnvelope(record: SourceRecord, context: MappingContext): Can
       ]),
       ...(notes ? { notes } : {}),
     },
-    [],
+    warnings,
     [
       ...ref('contacts', 'contact', contactId, 'contact', true),
       ...ref('pipelines', 'pipeline', CLASSIC_PIPELINE_ID, 'pipeline', true),
@@ -2249,12 +2393,14 @@ function taskEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
       'completion_date',
       'assigned_to_user_id',
       'contact_id',
+      'opportunity_id',
       'create_time',
       'modification_time',
     ]),
     [],
     [
-      ...ref('contacts', 'contact', record.parentObjectId ?? null, 'contact', true),
+      ...ref('contacts', 'contact', record.parentObjectId ?? null, 'contact', !p['opportunity_id']),
+      ...ref('opportunities', 'opportunity', asString(p['opportunity_id']), 'lead'),
       ...ref('users', 'user', asString(p['assigned_to_user_id']), 'owner'),
     ],
   );
@@ -2603,5 +2749,30 @@ function subscriptionEnvelope(record: SourceRecord, context: MappingContext): Ca
       ...ref('contacts', 'contact', asString(p['contact_id']), 'contact', true),
       ...ref('products', 'product', asString(p['product_id']), 'product'),
     ],
+  );
+}
+
+/**
+ * A file kept on a contact, as the engine's file record: where its bytes are (Keap's download, which `mediaAuth`
+ * signs), its name, and when it was put there. The copier works out what kind of file it is from what comes back.
+ */
+function fileEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
+  const p = record.payload;
+  const size = Number(p['file_size']);
+  return envelopeOf(
+    record,
+    context,
+    'file',
+    'files',
+    {
+      url: `${CRM}/v2/files/${encodeURIComponent(record.objectId)}:data`,
+      name: (asString(p['file_name']) ?? `Keap file ${record.objectId}`).slice(0, 300),
+      mime: null,
+      sizeBytes: Number.isFinite(size) && size >= 0 ? Math.round(size) : null,
+      addedAt: iso(p['created_time'] ?? p['create_time']),
+    },
+    leftovers(p, ['id', 'file_name', 'file_size', 'contact_id', 'created_time', 'updated_time']),
+    [],
+    ref('contacts', 'contact', asString(p['contact_id']), 'contact', true),
   );
 }

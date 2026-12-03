@@ -14,7 +14,7 @@ import type {
   SourceRecord,
   SourceScope,
 } from '@hfos/core/server';
-import { parseCanonical } from '@hfos/core/server';
+import { parseCanonical, SourceRateLimitError } from '@hfos/core/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createKeapAdapter } from '../src/migrations/adapters/keap';
 
@@ -699,6 +699,177 @@ describe('appointments', () => {
     });
     expect(second.done).toBe(true);
     expect([...first.records, ...second.records].map((r) => r.objectId)).toEqual(['1', '2']);
+  });
+});
+
+describe('fitting the shared groundwork', () => {
+  it('hands a long wait back to the engine instead of holding the loop', async () => {
+    serve(() => refused(429, { 'retry-after': '3600' }));
+    const err = await newAdapter()
+      .list(connection(), scope, 'tags', {})
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SourceRateLimitError);
+    expect((err as SourceRateLimitError).retryAfterMs).toBe(3_600_000);
+    expect((err as Error).message).toMatch(/carries on by itself/);
+  });
+
+  it('says when to try again if Keap is out of requests while connecting', async () => {
+    serve(() => refused(429, { 'retry-after': '1800' }));
+    await expect(
+      newAdapter().connectWithToken!({ token: 'KeapAK-busy', accountId: '' }),
+    ).rejects.toMatchObject({ code: 'rate_limited', message: /Try again in about 30 minutes/ });
+  });
+
+  it('brings custom fields from customers, companies and opportunities, each kept apart', async () => {
+    serve((url) => {
+      const p = url.pathname;
+      if (p.endsWith('/v2/contacts/model'))
+        return {
+          custom_fields: [
+            { id: 5, label: 'Pool size', field_name: 'Poolsize', field_type: 'Text' },
+          ],
+        };
+      if (p.endsWith('/v2/companies/model'))
+        return {
+          custom_fields: [
+            { id: 5, label: 'Fleet size', field_name: 'Fleet', field_type: 'WholeNumber' },
+          ],
+        };
+      if (p.endsWith('/v2/opportunities/model')) return refused(403);
+      return refused(404);
+    });
+    const adapter = newAdapter();
+    const page = await adapter.list(connection(), scope, 'custom_fields', {});
+    expect(
+      page.records.map((r) => [r.objectId, r.payload['fieldKey'], r.payload['__appliesTo']]),
+    ).toEqual([
+      ['5', 'Poolsize', 'contact'],
+      ['company-5', 'Fleet', 'company'],
+    ]);
+    const [company] = adapter.normalize(page.records[1]!, context());
+    expect(parseCanonical(company!).issues).toEqual([]);
+    expect(company!.data).toMatchObject({ appliesTo: 'company', key: 'Fleet' });
+  });
+
+  it('puts custom values on companies and leads by the key their field came with', () => {
+    const adapter = newAdapter();
+    const ctx = context([
+      ['company-5', 'Fleet'],
+      ['opportunity-7', 'Budget'],
+      ['5', 'Poolsize'],
+    ]);
+    const [company] = adapter.normalize(
+      {
+        objectType: 'company',
+        objectId: '9',
+        payload: { id: 9, company_name: 'Smith Pools', custom_fields: [{ id: 5, content: 12 }] },
+      },
+      ctx,
+    );
+    const [lead] = adapter.normalize(
+      {
+        objectType: 'opportunity',
+        objectId: '3',
+        payload: {
+          id: 3,
+          opportunity_title: 'Pool build',
+          contact: { id: 42 },
+          custom_fields: [
+            { id: 7, content: '5000' },
+            { id: 8, content: 'not brought' },
+          ],
+        },
+      },
+      ctx,
+    );
+    expect(parseCanonical(company!).issues).toEqual([]);
+    expect(parseCanonical(lead!).issues).toEqual([]);
+    expect(company!.data['customFields']).toEqual({ Fleet: 12 });
+    expect(lead!.data['customFields']).toEqual({ Budget: '5000' });
+    expect(lead!.warnings.map((w) => w.code)).toEqual(['mapping.unknown_custom_field']);
+  });
+
+  it('asks for opportunities’ custom values, and reads them without where Keap refuses the question', async () => {
+    const calls = serve((url) => {
+      if (url.pathname.endsWith('/v2/opportunities')) {
+        if (url.searchParams.get('fields')) return refused(400);
+        return { opportunities: [{ id: 5, opportunity_title: 'Pool build' }], next_page_token: '' };
+      }
+      return refused(404);
+    });
+    const page = await newAdapter().list(connection(), scope, 'opportunities', {});
+    expect(page.records.map((r) => r.objectId)).toEqual(['5']);
+    const asked = calls.filter((c) => c.url.pathname.endsWith('/v2/opportunities'));
+    expect(asked.map((c) => c.url.searchParams.get('fields'))).toEqual(['custom_fields', null]);
+  });
+
+  it('keeps a task on an opportunity with no customer, and hangs it on the lead', async () => {
+    serve((url) => {
+      if (url.pathname.endsWith('/v2/tasks'))
+        return {
+          tasks: [
+            { id: 1, title: 'Send quote', opportunity_id: 5 },
+            { id: 2, title: 'Buy stamps' },
+          ],
+          next_page_token: '',
+        };
+      return refused(404);
+    });
+    const adapter = newAdapter();
+    const page = await adapter.list(connection(), scope, 'tasks', {});
+    expect(page.records.map((r) => r.objectId)).toEqual(['1']);
+    const [task] = adapter.normalize(page.records[0]!, context());
+    expect(parseCanonical(task!).issues).toEqual([]);
+    expect(task!.relationships).toEqual([
+      expect.objectContaining({ role: 'lead', objectType: 'opportunity', objectId: '5' }),
+    ]);
+  });
+
+  it('brings the files kept on contacts, not Keap’s own, and signs only Keap’s downloads', async () => {
+    serve((url) => {
+      if (url.pathname.endsWith('/v2/files'))
+        return {
+          files: [
+            {
+              id: 31,
+              file_name: 'Contract.pdf',
+              file_size: 2048,
+              contact_id: 42,
+              category: 'DOCUMENTS',
+              file_box_type: 'CONTACT',
+              created_time: '2024-02-01T10:00:00Z',
+            },
+            { id: 32, file_name: 'logo.png', category: 'LOGO', file_box_type: 'LOGO_THUMBNAIL' },
+            { id: 33, file_name: 'thumb.png', contact_id: 42, file_box_type: 'RESAMPLED_IMAGE' },
+          ],
+          next_page_token: '',
+        };
+      return refused(404);
+    });
+    const adapter = newAdapter();
+    const page = await adapter.list(connection(), scope, 'files', {});
+    expect(page.records.map((r) => [r.objectId, r.parentObjectId])).toEqual([['31', '42']]);
+    const [file] = adapter.normalize(page.records[0]!, context());
+    expect(parseCanonical(file!).issues).toEqual([]);
+    expect(file!).toMatchObject({
+      canonicalType: 'file',
+      category: 'files',
+      data: {
+        url: 'https://api.infusionsoft.com/crm/rest/v2/files/31:data',
+        name: 'Contract.pdf',
+        sizeBytes: 2048,
+        addedAt: '2024-02-01T10:00:00.000Z',
+      },
+    });
+    expect(file!.relationships).toEqual([
+      expect.objectContaining({ role: 'contact', objectId: '42' }),
+    ]);
+    expect(adapter.mediaAuth!(connection('KeapAK-k'), scope, String(file!.data['url']))).toEqual({
+      authorization: 'Bearer KeapAK-k',
+    });
+    expect(
+      adapter.mediaAuth!(connection('KeapAK-k'), scope, 'https://elsewhere.test/a.pdf'),
+    ).toEqual({});
   });
 });
 
