@@ -9,8 +9,11 @@
  *   That's the number Stripe's own statement can be checked against. What a business then uses its balance on is
  *   shown beside it (charged, against what it cost us), and what's still unused sits on their balances.
  * - **Costs are what we paid out for it:** every use's cost as the rate card measured it (`app.usage_ledger`), the
- *   texting fees Twilio passes on, affiliates' shares, and Stripe's card fees, estimated at its standard 2.9% + 30¢
- *   a charge. Monthly bills that aren't per use (hosting, Fly, Supabase) aren't here.
+ *   texting fees Twilio passes on, affiliates' shares, Stripe's fees, and what HandsFreeOS pays to run (20261027040300:
+ *   Vercel, Supabase, Fly.io, Expo and the rest). Stripe's fees are the ones Stripe says, read by the worker; for days
+ *   it hasn't read they're estimated at its standard 2.9% + 30¢ a charge. A platform bill is what staff typed in, a
+ *   month, a year or once, spread over the days it covers, or what the service itself says where the worker can read
+ *   it (Vercel).
  * - **Our own businesses** (an agency-paid balance, or a practice business) cost money and bring none in. Their use is
  *   counted in the costs and named apart, so it's clear how much of the AI bill is our own outreach.
  *
@@ -132,6 +135,179 @@ export const stripeFeesCents = (cents: number, charges: number): number =>
     ? 0
     : Math.round((cents * CARD_FEE_BP) / 10_000) + CARD_FEE_FIXED_CENTS * charges;
 
+// ---------- what HandsFreeOS pays to run ----------
+
+/** The services Admin → Money names; anything else is a custom one (`custom.<name>`). */
+export const PLATFORM_SERVICES = [
+  'vercel',
+  'supabase',
+  'fly',
+  'expo',
+  'postmark',
+  'github',
+  'apple',
+  'google_play',
+  'cloudflare',
+] as const;
+export type PlatformService = (typeof PLATFORM_SERVICES)[number];
+
+export const PLATFORM_SERVICE_NAMES: Readonly<Record<PlatformService, string>> = {
+  vercel: 'Vercel',
+  supabase: 'Supabase',
+  fly: 'Fly.io',
+  expo: 'Expo',
+  postmark: 'Postmark',
+  github: 'GitHub',
+  apple: 'Apple Developer',
+  google_play: 'Google Play',
+  cloudflare: 'Cloudflare',
+};
+
+/** What each is paid for, in a few words. */
+export const PLATFORM_SERVICE_FOR: Readonly<Record<PlatformService, string>> = {
+  vercel: 'The web app and the website',
+  supabase: 'The database, sign-in and files',
+  fly: 'The API, the worker and phone sync',
+  expo: 'Phone app builds and updates',
+  postmark: 'Email',
+  github: 'The code, its checks and deploys',
+  apple: 'The iPhone app in the App Store',
+  google_play: 'The Android app in Google Play',
+  cloudflare: 'The web address and robot checks',
+};
+
+/** Where to see the bill, for the page's link. */
+export const PLATFORM_SERVICE_PAGES: Readonly<Record<PlatformService, string>> = {
+  vercel: 'https://vercel.com/dashboard',
+  supabase: 'https://supabase.com/dashboard/org/_/billing',
+  fly: 'https://fly.io/dashboard',
+  expo: 'https://expo.dev/',
+  postmark: 'https://account.postmarkapp.com/',
+  github: 'https://github.com/settings/billing',
+  apple: 'https://developer.apple.com/account',
+  google_play: 'https://play.google.com/console',
+  cloudflare: 'https://dash.cloudflare.com/?to=/:account/billing',
+};
+
+/** The services the worker reads from their own billing (where its key can see it), and Stripe for its fees. */
+export const PLATFORM_READ = ['vercel', 'stripe'] as const;
+export type PlatformRead = (typeof PLATFORM_READ)[number];
+const READS_BILL: ReadonlySet<string> = new Set<string>(['vercel']);
+
+/** Whether the worker can read a service's bill (so a typed one counts only where it hasn't). */
+export const platformServiceReads = (service: string): boolean => READS_BILL.has(service);
+
+export const BILL_EVERY = ['month', 'year', 'once'] as const;
+export type BillEvery = (typeof BILL_EVERY)[number];
+
+const CUSTOM_SERVICE = /^custom\.[a-z0-9][a-z0-9-]{0,39}$/;
+
+export const isPlatformService = (s: string): s is PlatformService =>
+  (PLATFORM_SERVICES as readonly string[]).includes(s);
+
+/** A service key the database takes: one Admin → Money names, or `custom.<name>`. */
+export const isPlatformServiceKey = (s: string): boolean =>
+  isPlatformService(s) || CUSTOM_SERVICE.test(s);
+
+/** A custom service's key from the name typed: "Google Workspace" is `custom.google-workspace`. Null with no letters. */
+export function customServiceKey(name: string): string | null {
+  // Each run of other characters becomes one dash, so an end holds one dash at most: trimmed by hand, not by pattern.
+  const dashless = (s: string) =>
+    s.slice(s.startsWith('-') ? 1 : 0, s.endsWith('-') ? -1 : undefined);
+  const slug = dashless(
+    dashless(
+      (name ?? '')
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[̀-ͯ]/g, '')
+        .replace(/[^a-z0-9]+/g, '-'),
+    ).slice(0, 40),
+  );
+  return slug ? `custom.${slug}` : null;
+}
+
+/** A service's name: the one Admin → Money gives it, or the one typed for a custom one. */
+export function platformServiceName(service: string, typed: string | null | undefined): string {
+  if (isPlatformService(service)) return PLATFORM_SERVICE_NAMES[service];
+  const name = (typed ?? '').trim();
+  return name || service.replace(/^custom\./, '').replace(/-/g, ' ');
+}
+
+/** One bill as staff typed it. Days are YYYY-MM-DD; `endsOn` is the last day paid for, null while it still is. */
+export interface PlatformBill {
+  readonly service: string;
+  readonly name: string;
+  readonly amountCents: number;
+  readonly every: BillEvery;
+  readonly startsOn: string;
+  readonly endsOn: string | null;
+}
+
+const daysInMonth = (day: string): number => {
+  const [y, m] = day.split('-').map(Number) as [number, number];
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+};
+const daysInYear = (day: string): number => {
+  const y = Number(day.slice(0, 4));
+  return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365;
+};
+
+/**
+ * What a bill comes to on one day, in cents and parts of one: a month's over that month's days, a year's over the
+ * year's, a one-off all on its day. Nothing outside the days it covers.
+ */
+export function billOnDay(bill: PlatformBill, day: string): number {
+  if (day < bill.startsOn || (bill.endsOn !== null && day > bill.endsOn)) return 0;
+  switch (bill.every) {
+    case 'once':
+      return day === bill.startsOn ? bill.amountCents : 0;
+    case 'month':
+      return bill.amountCents / daysInMonth(day);
+    case 'year':
+      return bill.amountCents / daysInYear(day);
+  }
+}
+
+/** What a bill comes to a month: a year's over twelve, a one-off nothing. */
+export const billMonthly = (bill: Pick<PlatformBill, 'amountCents' | 'every'>): number =>
+  bill.every === 'month'
+    ? bill.amountCents
+    : bill.every === 'year'
+      ? Math.round(bill.amountCents / 12)
+      : 0;
+
+/** The bill in force on `day`: the one that covers it, newest first. */
+export function billOn<T extends PlatformBill>(bills: readonly T[], day: string): T | null {
+  let best: T | null = null;
+  for (const b of bills) {
+    if (b.startsOn > day || (b.endsOn !== null && b.endsOn < day)) continue;
+    if (b.every === 'once' && b.startsOn !== day) continue;
+    if (!best || b.startsOn > best.startsOn) best = b;
+  }
+  return best;
+}
+
+/** The stretch of days, where the person is, a service's readings cover: null ends when nothing was read. */
+export interface PlatformReadCover {
+  readonly service: PlatformRead;
+  readonly fromDay: string | null;
+  readonly throughDay: string | null;
+}
+
+const covers = (
+  list: readonly PlatformReadCover[] | undefined,
+  service: string,
+  day: string,
+): boolean =>
+  !!list?.some(
+    (c) =>
+      c.service === service &&
+      c.fromDay !== null &&
+      c.throughDay !== null &&
+      day >= c.fromDay &&
+      day <= c.throughDay,
+  );
+
 // ---------- the lines the database adds up ----------
 
 export const MONEY_SOURCES = [
@@ -145,6 +321,8 @@ export const MONEY_SOURCES = [
   'credit',
   'wallet_refund',
   'commission',
+  'platform',
+  'stripe_fee',
 ] as const;
 export type MoneySource = (typeof MONEY_SOURCES)[number];
 
@@ -202,14 +380,26 @@ export interface MoneyBucket {
   readonly costCents: number;
 }
 
+/** Where the Stripe fees came from: Stripe's own word, the 2.9% + 30¢ estimate, or some of each. */
+export type CardFeesFrom = 'stripe' | 'estimate' | 'both';
+
+/** One service's platform bill over a stretch. */
+export interface MoneyPlatformCost {
+  readonly service: string;
+  readonly name: string;
+  readonly cents: number;
+  /** Some or all of it is what the service itself said (read by the worker). */
+  readonly read: boolean;
+}
+
 export interface MoneyBooks {
   /** Plans, add-ons, top-ups and texting fees that came in, before refunds. */
   readonly inCents: number;
   /** What went back out: plan refunds and balance refunds, as a positive amount. */
   readonly refundsCents: number;
-  /** Everything it cost: providers, texting fees passed on, card fees and affiliates' shares. */
+  /** Everything it cost: providers, texting fees passed on, Stripe's fees, affiliates' shares and platform bills. */
   readonly costCents: number;
-  /** In, less refunds, less costs. */
+  /** In, less refunds, less costs: Stripe's fees and platform bills taken out. */
   readonly profitCents: number;
   readonly incoming: {
     readonly plans: MoneyCount;
@@ -220,9 +410,15 @@ export interface MoneyBooks {
   readonly costs: {
     /** What the providers were paid, as the rate card measured it, texting fees passed on included. */
     readonly providersCents: number;
+    /** Stripe's fees: what Stripe said where it was read, estimated where it wasn't. */
     readonly cardFeesCents: number;
     readonly commissionsCents: number;
+    /** What HandsFreeOS paid to run: hosting, the database, email, the app stores. */
+    readonly platformCents: number;
   };
+  readonly cardFeesFrom: CardFeesFrom;
+  /** Each service's platform bill, dearest first. */
+  readonly platform: readonly MoneyPlatformCost[];
   /** What businesses used from their balances, against what it cost; and what our own businesses cost. */
   readonly usage: {
     readonly chargedCents: number;
@@ -266,8 +462,22 @@ const add = (a: MoneyCount, cents: number, count: number): MoneyCount => ({
 });
 const NONE: MoneyCount = { cents: 0, count: 0 };
 
-/** The totals, the providers and the chart, from the database's lines over `days`. */
-export function moneyBooks(lines: readonly MoneyBookLine[], days: readonly string[]): MoneyBooks {
+/** What the books add to the database's lines: the typed platform bills, and how far each reading reaches. */
+export interface MoneyBooksExtra {
+  readonly bills?: readonly PlatformBill[];
+  readonly covers?: readonly PlatformReadCover[];
+}
+
+/**
+ * The totals, the providers and the chart, from the database's lines over `days`, with the platform bills spread over
+ * them. A service's read charges count instead of its typed bill on the days its readings cover, and Stripe's own
+ * fees instead of the estimate.
+ */
+export function moneyBooks(
+  lines: readonly MoneyBookLine[],
+  days: readonly string[],
+  extra: MoneyBooksExtra = {},
+): MoneyBooks {
   let plans = NONE;
   let addons = NONE;
   let topups = NONE;
@@ -325,13 +535,31 @@ export function moneyBooks(lines: readonly MoneyBookLine[], days: readonly strin
     p.uses.set(label, u);
   };
 
+  const { bills = [], covers: read = [] } = extra;
+  /** Each service's platform cost, in cents and parts of one until the end. */
+  const byService = new Map<string, { cents: number; read: boolean; name: string }>();
+  const platformCost = (service: string, name: string, cents: number, wasRead: boolean) => {
+    const s = byService.get(service) ?? { cents: 0, read: false, name };
+    s.cents += cents;
+    s.read ||= wasRead;
+    if (name) s.name = name;
+    byService.set(service, s);
+  };
+  let feesRead = false;
+  let feesGuessed = false;
+
   for (const line of lines) {
     const b = bucket(line.day);
     let cost = 0;
-    if (BY_CARD.has(line.source)) {
-      const fee = stripeFeesCents(line.inCents, line.events);
-      cardFees += fee;
-      cost += fee;
+    if (BY_CARD.has(line.source) && line.inCents > 0) {
+      // Stripe's own fees for this day are among the lines where it was read; the estimate stands in where it wasn't.
+      if (covers(read, 'stripe', line.day)) feesRead = true;
+      else {
+        const fee = stripeFeesCents(line.inCents, line.events);
+        cardFees += fee;
+        cost += fee;
+        feesGuessed = true;
+      }
     }
     switch (line.source) {
       case 'plan':
@@ -371,6 +599,15 @@ export function moneyBooks(lines: readonly MoneyBookLine[], days: readonly strin
         commissions += line.costCents;
         cost += line.costCents;
         break;
+      case 'stripe_fee':
+        cardFees += line.costCents;
+        cost += line.costCents;
+        feesRead = true;
+        break;
+      case 'platform':
+        platformCost(line.item, platformServiceName(line.item, null), line.costCents, true);
+        cost += line.costCents;
+        break;
       case 'usage': {
         providersCents += line.costCents;
         cost += line.costCents;
@@ -395,15 +632,44 @@ export function moneyBooks(lines: readonly MoneyBookLine[], days: readonly strin
     b.cost += cost;
   }
 
+  // The typed bills, a day at a time: a service the worker reads counts its readings instead where they reach.
+  for (const day of days) {
+    for (const bill of bills) {
+      if (platformServiceReads(bill.service) && covers(read, bill.service, day)) continue;
+      const cents = billOnDay(bill, day);
+      if (!cents) continue;
+      platformCost(bill.service, platformServiceName(bill.service, bill.name), cents, false);
+      bucket(day).cost += cents;
+    }
+  }
+  const platform = [...byService.entries()]
+    .map(([service, s]) => ({
+      service,
+      name: s.name,
+      cents: Math.round(s.cents),
+      read: s.read,
+    }))
+    .filter((p) => p.cents !== 0 || p.read)
+    .sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name));
+  const platformCents = platform.reduce((sum, p) => sum + p.cents, 0);
+  if (!feesRead && !feesGuessed && days.some((d) => covers(read, 'stripe', d))) feesRead = true;
+
   const inCents = plans.cents + addons.cents + topups.cents + fees.cents;
-  const costCents = providersCents + cardFees + commissions;
+  const costCents = providersCents + cardFees + commissions + platformCents;
   return {
     inCents,
     refundsCents: refunds,
     costCents,
     profitCents: inCents - refunds - costCents,
     incoming: { plans, addons, topups, fees },
-    costs: { providersCents, cardFeesCents: cardFees, commissionsCents: commissions },
+    costs: {
+      providersCents,
+      cardFeesCents: cardFees,
+      commissionsCents: commissions,
+      platformCents,
+    },
+    cardFeesFrom: feesRead ? (feesGuessed ? 'both' : 'stripe') : 'estimate',
+    platform,
     usage,
     credit,
     providers: [...byProvider.entries()]
@@ -428,7 +694,7 @@ export function moneyBooks(lines: readonly MoneyBookLine[], days: readonly strin
       .sort((a, b) => b.cents - a.cents),
     bucket: monthly ? 'month' : 'day',
     buckets: [...buckets.entries()]
-      .map(([key, v]) => ({ key, inCents: v.in, costCents: v.cost }))
+      .map(([key, v]) => ({ key, inCents: v.in, costCents: Math.round(v.cost) }))
       .sort((a, b) => a.key.localeCompare(b.key)),
   };
 }
@@ -614,6 +880,8 @@ export const MONEY_LOG_KINDS = [
   'commission',
   'credit',
   'usage',
+  'stripe_fee',
+  'platform',
 ] as const;
 export type MoneyLogKind = (typeof MONEY_LOG_KINDS)[number];
 
@@ -621,6 +889,7 @@ export type MoneyLogKind = (typeof MONEY_LOG_KINDS)[number];
 export const MONEY_LOG_VIEWS = {
   payments: ['plan', 'plan_refund', 'addon', 'topup', 'fee', 'commission'],
   usage: ['usage'],
+  fees: ['stripe_fee', 'platform'],
   credit: ['credit'],
   everything: [...MONEY_LOG_KINDS],
 } as const satisfies Record<string, readonly MoneyLogKind[]>;
@@ -629,9 +898,31 @@ export type MoneyLogView = keyof typeof MONEY_LOG_VIEWS;
 export const MONEY_LOG_VIEW_WORDS: Readonly<Record<MoneyLogView, string>> = {
   payments: 'Payments',
   usage: 'API use',
+  fees: 'Stripe and platform',
   credit: 'Free credit',
   everything: 'Everything',
 };
+
+/** What Stripe calls a balance transaction's kind, as the log says it. */
+const STRIPE_FEE_WORDS: Readonly<Record<string, string>> = {
+  charge: 'Card fee',
+  payment: 'Card fee',
+  refund: 'Card fee given back',
+  payment_refund: 'Card fee given back',
+  stripe_fee: 'Stripe’s own fee',
+  stripe_fx_fee: 'Currency exchange fee',
+  tax_fee: 'Tax on Stripe’s fees',
+  payout: 'Payout fee',
+  transfer: 'Transfer fee',
+  adjustment: 'Fee adjustment',
+};
+
+/** A Stripe fee row's words: what Stripe called it, with its own description after a pipe ("stripe_fee|Billing"). */
+function stripeFeeWords(detail: string): string {
+  const [type = '', description = ''] = detail.split('|');
+  const what = STRIPE_FEE_WORDS[type] ?? 'Stripe fee';
+  return description.trim() ? `${what}: ${description.trim()}` : what;
+}
 
 /** One row of the log, as the query gives it. */
 export interface MoneyLogRow {
@@ -666,6 +957,10 @@ export function moneyLogTag(row: Pick<MoneyLogRow, 'kind' | 'item' | 'model'>): 
       return 'Free credit';
     case 'usage':
       return MONEY_PROVIDER_NAMES[moneyProviderOf(row.item, row.model)];
+    case 'stripe_fee':
+      return 'Stripe';
+    case 'platform':
+      return platformServiceName(row.item, null);
   }
 }
 
@@ -698,6 +993,10 @@ export function moneyLogWhat(row: MoneyLogRow, addonName: (id: string) => string
       return row.detail || 'Free credit';
     case 'usage':
       return row.detail || moneyUseWords(row.item, row.model);
+    case 'stripe_fee':
+      return stripeFeeWords(row.detail);
+    case 'platform':
+      return row.detail ? `${row.detail}, a day` : 'Charges for a day';
   }
 }
 
@@ -710,7 +1009,7 @@ const count = (n: number, one: string, many: string) =>
 export const MONEY_WORDS = {
   title: 'Money',
   intro:
-    'What came in, what it cost, and what’s left, for HandsFreeOS itself. Money in is what reached Stripe; costs are what we paid the providers for it.',
+    'What came in, what it cost, and what’s left, for HandsFreeOS itself. Money in is what reached Stripe; costs are what we paid the providers, Stripe and the platforms we run on.',
   moneyIn: 'Money in',
   costs: 'Costs',
   profit: 'Profit',
@@ -719,6 +1018,7 @@ export const MONEY_WORDS = {
   refundsLine: 'Refunded',
   margin: (profit: number, inCents: number) =>
     inCents > 0 ? `${Math.round((profit / inCents) * 100)}% of money in` : 'Nothing came in yet',
+  afterFees: 'After Stripe fees and platform bills',
   // Money in
   plans: 'Plans',
   addons: 'Paid add-ons',
@@ -729,11 +1029,18 @@ export const MONEY_WORDS = {
   // Costs
   providers: 'API and phone providers',
   providersNote: 'What businesses used, and our own businesses too, at each provider’s price.',
-  cardFees: 'Card fees (about)',
-  cardFeesNote: 'Stripe’s standard 2.9% + 30¢ a charge. Stripe’s statement has the exact amount.',
+  cardFees: (from: CardFeesFrom) => (from === 'stripe' ? 'Stripe fees' : 'Stripe fees (about)'),
+  cardFeesNote: (from: CardFeesFrom) =>
+    from === 'stripe'
+      ? 'What Stripe kept, as Stripe says: card fees and its own monthly fees.'
+      : from === 'both'
+        ? 'As Stripe says where it’s been read; 2.9% + 30¢ a charge for the rest.'
+        : 'Stripe’s standard 2.9% + 30¢ a charge, until Stripe’s own fees are read.',
   commissions: 'Affiliate shares',
-  notCounted:
-    'Monthly bills that aren’t per use (hosting, the database, email) aren’t counted here.',
+  platform: 'Platform bills',
+  platformNote: 'Hosting, the database, email and the app stores, spread over the days they cover.',
+  platformNone: 'No platform bills typed in yet. Add them under Platform bills below.',
+  platformRead: 'from their billing',
   // Usage
   usageTitle: 'What businesses used from their balances',
   usageCharged: 'Charged to balances',
@@ -784,6 +1091,11 @@ export const MONEY_WORDS = {
   afterTrial: (cents: number) => `${money(cents)} a month after`,
   monthly: 'Coming in each month',
   monthlyNote: 'Plans and add-ons that are paying now, a yearly plan counted as a twelfth a month.',
+  billsMonthly: 'Platform bills each month',
+  billsMonthlyNote:
+    'As typed in now, a yearly bill as a twelfth; Vercel as it read the last 30 days.',
+  leftMonthly: 'Left each month after platform bills',
+  leftMonthlyNote: 'Before what businesses use, Stripe’s fees and affiliate shares.',
   held: 'Unused on businesses’ balances',
   heldNote: (n: number) =>
     `Paid to us ahead by ${count(n, 'business', 'businesses')}, not used yet.`,
@@ -824,6 +1136,58 @@ export const MONEY_WORDS = {
   cancel: 'Cancel',
   save: 'Save',
   openBilling: 'Open their billing page',
+  // Platform bills
+  billsTitle: 'Platform bills',
+  billsNote:
+    'What HandsFreeOS pays to run. Type each bill in once, a month, a year or one time, and it’s counted in the costs from the day it starts. Vercel is read from its own billing when it can be; Stripe’s fees are read from Stripe.',
+  billNotSet: 'Not typed in yet',
+  billEvery: { month: 'a month', year: 'a year', once: 'one time' } as Record<BillEvery, string>,
+  billEveryLabel: { month: 'Monthly', year: 'Yearly', once: 'One time' } as Record<
+    BillEvery,
+    string
+  >,
+  billAmount: (cents: number, every: BillEvery) =>
+    every === 'once'
+      ? `${money(cents)} one time`
+      : `${money(cents)} ${every === 'month' ? 'a month' : 'a year'}`,
+  billSince: (day: string) => `Since ${day}`,
+  billStarts: (day: string) => `Starts ${day}`,
+  billStopped: (day: string) => `Stopped after ${day}`,
+  billOnce: (day: string) => `Paid ${day}`,
+  billLast30: (cents: number) => `${money(cents)} over the last 30 days`,
+  billReads: 'Read from its billing every hour',
+  billReadAt: (when: string) => `Read ${when}`,
+  billReadProblem: (problem: string) =>
+    `Couldn’t read it: ${problem}. The amount typed in counts until it can be.`,
+  billNotReadYet: 'Not read yet. Until it is, the amount typed in counts.',
+  billTypeIt: 'You type it in',
+  setBill: 'Set the bill',
+  changeBill: 'Change',
+  stopBill: 'Stop',
+  addBill: 'Add another bill',
+  setBillTitle: (name: string) => `${name}: what it costs`,
+  addBillTitle: 'Another platform bill',
+  setBillHelp:
+    'Type what their bill says. A new amount counts from the day you pick; before that, the old one still does.',
+  billName: 'What it’s for',
+  billNamePlaceholder: 'Google Workspace',
+  billAmountLabel: 'Amount',
+  billEveryField: 'How often',
+  billStartsField: 'Starting',
+  billStartsHint: 'The first day this amount counts. Pick an earlier day to count it back then.',
+  stopBillTitle: (name: string) => `Stop counting ${name}`,
+  stopBillHelp:
+    'For a service you no longer pay. It stops counting after the day you pick; what it cost before stays.',
+  stopLastDay: 'Last day paid for',
+  stopSave: 'Stop it',
+  billsTotal: (cents: number) => `${money(cents)} a month in all`,
+  stripeFeesTitle: 'Stripe’s fees',
+  stripeFeesRead: (when: string) =>
+    `Read from Stripe ${when}. Profit takes out what Stripe really kept.`,
+  stripeFeesProblem: (problem: string) =>
+    `Couldn’t read Stripe’s fees: ${problem}. Until it can, they’re estimated at 2.9% + 30¢ a charge.`,
+  stripeFeesNotRead:
+    'Not read from Stripe yet. Until they are, they’re estimated at 2.9% + 30¢ a charge.',
   // Log
   logTitle: 'Money log',
   logNote: 'Every money event in these dates, newest first.',
@@ -839,6 +1203,7 @@ export const MONEY_WORDS = {
   downloading: 'Getting every row…',
   ownTag: 'Our own',
   goneBusiness: 'A business since deleted',
+  ourselves: 'HandsFreeOS',
   // Dates
   from: 'From',
   to: 'To',
@@ -846,6 +1211,21 @@ export const MONEY_WORDS = {
   datesLabel: 'Which dates',
   apply: 'Show',
 } as const;
+
+/** A bill as typed on Set the bill: "$35", "1,250.00". Cents, or what to fix. */
+export function parseBillAmount(
+  text: string,
+): { readonly cents: number } | { readonly problem: string } {
+  const t = (text ?? '').trim();
+  if (!t) return { problem: 'Type what the bill is, like 35.00.' };
+  if (/^[-−]/.test(t))
+    return { problem: 'A bill can’t be under zero. Type what you pay, like 35.00.' };
+  const cents = parseMoney(t);
+  if (cents === null)
+    return { problem: 'That isn’t an amount. Type it in dollars and cents, like 35.00.' };
+  if (cents > 100_000_000) return { problem: 'That’s more than any bill here. Check the amount.' };
+  return { cents };
+}
 
 /**
  * A balance as typed on Set the balance: "$125.40", "1,250" or, for Twilio, which lets a balance go under zero,

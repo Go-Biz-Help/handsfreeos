@@ -10,6 +10,8 @@
  * - **Right now:** plans and add-ons paying, in a trial or behind, what comes in each month, and what's sitting on
  *   businesses' balances.
  * - **What's left with each provider**, and when it runs out (provider-balances.tsx).
+ * - **Platform bills**: what HandsFreeOS pays to run, typed in or read, and Stripe's fees as read (platform-bills.tsx).
+ *   Both are taken out of the profit.
  * - **The money log** (money-log.tsx).
  *
  * Every number is worked out once in core (`platform.money`, money/admin-money.ts); this page only lays it out.
@@ -38,6 +40,7 @@ import type { Ok } from '@/lib/api/types';
 import { cn } from '@/lib/utils';
 import { MoneyChart, MoneyChartLegend, MoneyChartTable } from './money-chart';
 import { MoneyLog } from './money-log';
+import { PlatformBills, type Bills } from './platform-bills';
 import { ProviderBalances, type Balances } from './provider-balances';
 
 type Books = Ok<'/v1/queries/platform.money'>;
@@ -168,8 +171,8 @@ function Breakdowns({ books }: { books: Books }) {
             testId="money-cost-providers"
           />
           <Line
-            label={MONEY_WORDS.cardFees}
-            note={MONEY_WORDS.cardFeesNote}
+            label={MONEY_WORDS.cardFees(books.cardFeesFrom)}
+            note={MONEY_WORDS.cardFeesNote(books.cardFeesFrom)}
             cents={costs.cardFeesCents}
             testId="money-cost-cards"
           />
@@ -178,8 +181,28 @@ function Breakdowns({ books }: { books: Books }) {
             cents={costs.commissionsCents}
             testId="money-cost-commissions"
           />
+          <div>
+            <Line
+              label={MONEY_WORDS.platform}
+              note={books.platform.length ? MONEY_WORDS.platformNote : MONEY_WORDS.platformNone}
+              cents={costs.platformCents}
+              testId="money-cost-platform"
+            />
+            {books.platform.length ? (
+              <ul className="-mt-1 mb-2 flex flex-col gap-0.5 pl-3 text-[12.5px] text-text-2">
+                {books.platform.map((p) => (
+                  <li key={p.service} className="flex justify-between gap-3">
+                    <span className="truncate">
+                      {p.name}
+                      {p.read ? ` · ${MONEY_WORDS.platformRead}` : ''}
+                    </span>
+                    <span className="font-mono">{money(p.cents)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
         </div>
-        <p className="mt-2 text-[12.5px] text-text-3">{MONEY_WORDS.notCounted}</p>
       </Card>
     </div>
   );
@@ -308,7 +331,7 @@ function ProviderRows({
 }
 
 function RightNow({ books }: { books: Books }) {
-  const { plans, addons, monthlyCents, balances } = books.now;
+  const { plans, addons, monthlyCents, billsMonthlyCents, balances } = books.now;
   const stopping = MONEY_WORDS.stoppingPlans(plans.stopping.count);
   const row = (label: string, n: number, note: string | null, testId: string) => (
     <div className="flex items-baseline justify-between gap-3 py-2" data-testid={testId}>
@@ -374,15 +397,44 @@ function RightNow({ books }: { books: Books }) {
           />
         </div>
       </div>
-      <div
-        className="mt-3 flex items-baseline justify-between gap-3 rounded-[10px] bg-card-2 px-3 py-2.5"
-        data-testid="money-now-monthly"
-      >
-        <div>
-          <p className="text-[14px] font-medium">{MONEY_WORDS.monthly}</p>
-          <p className="text-[12.5px] text-text-3">{MONEY_WORDS.monthlyNote}</p>
+      <div className="mt-3 flex flex-col divide-y divide-border rounded-[10px] bg-card-2 px-3">
+        <div
+          className="flex items-baseline justify-between gap-3 py-2.5"
+          data-testid="money-now-monthly"
+        >
+          <div>
+            <p className="text-[14px] font-medium">{MONEY_WORDS.monthly}</p>
+            <p className="text-[12.5px] text-text-3">{MONEY_WORDS.monthlyNote}</p>
+          </div>
+          <span className="font-mono text-[18px] font-semibold">{money(monthlyCents)}</span>
         </div>
-        <span className="font-mono text-[18px] font-semibold">{money(monthlyCents)}</span>
+        <div
+          className="flex items-baseline justify-between gap-3 py-2.5"
+          data-testid="money-now-bills"
+        >
+          <div>
+            <p className="text-[14px] font-medium">{MONEY_WORDS.billsMonthly}</p>
+            <p className="text-[12.5px] text-text-3">{MONEY_WORDS.billsMonthlyNote}</p>
+          </div>
+          <span className="font-mono text-[18px] font-semibold">{money(billsMonthlyCents)}</span>
+        </div>
+        <div
+          className="flex items-baseline justify-between gap-3 py-2.5"
+          data-testid="money-now-left"
+        >
+          <div>
+            <p className="text-[14px] font-medium">{MONEY_WORDS.leftMonthly}</p>
+            <p className="text-[12.5px] text-text-3">{MONEY_WORDS.leftMonthlyNote}</p>
+          </div>
+          <span
+            className={cn(
+              'font-mono text-[18px] font-semibold',
+              monthlyCents - billsMonthlyCents < 0 && 'text-danger-text',
+            )}
+          >
+            {money(monthlyCents - billsMonthlyCents)}
+          </span>
+        </div>
       </div>
     </Card>
   );
@@ -397,6 +449,9 @@ export function MoneyPage() {
   const [custom, setCustom] = useState<{ fromDay: string; toDay: string } | null>(null);
   const [books, setBooks] = useState<Books | null>(null);
   const [balances, setBalances] = useState<Balances | null>(null);
+  const [bills, setBills] = useState<Bills | null>(null);
+  /** Bumped when a bill changes, so the books add it up again. */
+  const [rev, setRev] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<'chart' | 'table'>('chart');
   const [loading, setLoading] = useState(true);
@@ -423,7 +478,7 @@ export function MoneyPage() {
     return () => {
       live = false;
     };
-  }, [range, zone]);
+  }, [range, zone, rev]);
 
   const loadBalances = useCallback(() => {
     if (!zone) return;
@@ -434,6 +489,16 @@ export function MoneyPage() {
       .catch((e: unknown) => setError(errorMessage(e)));
   }, [zone]);
   useEffect(() => loadBalances(), [loadBalances]);
+
+  const loadBills = useCallback(() => {
+    if (!zone) return;
+    apiBrowser()
+      .POST('/v1/queries/platform.bills', { body: { zone } })
+      .then(unwrap)
+      .then(setBills)
+      .catch((e: unknown) => setError(errorMessage(e)));
+  }, [zone]);
+  useEffect(() => loadBills(), [loadBills]);
 
   const choose = (p: RangePick) => {
     if (p === 'custom' && !draft.fromDay && zone) {
@@ -550,7 +615,7 @@ export function MoneyPage() {
             <Tile
               label={profit < 0 ? MONEY_WORDS.loss : MONEY_WORDS.profit}
               value={money(Math.abs(profit))}
-              sub={MONEY_WORDS.margin(profit, books.inCents)}
+              sub={`${MONEY_WORDS.afterFees} · ${MONEY_WORDS.margin(profit, books.inCents)}`}
               tone={profit < 0 ? 'loss' : undefined}
               testId="money-tile-profit"
             />
@@ -611,6 +676,15 @@ export function MoneyPage() {
         balances={balances}
         zone={zone ?? 'America/Chicago'}
         onChanged={loadBalances}
+      />
+
+      <PlatformBills
+        bills={bills}
+        zone={zone ?? 'America/Chicago'}
+        onChanged={() => {
+          loadBills();
+          setRev((r) => r + 1);
+        }}
       />
 
       {range && zone ? <MoneyLog from={range.from} to={range.to} zone={zone} /> : null}

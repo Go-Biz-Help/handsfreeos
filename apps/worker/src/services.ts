@@ -26,6 +26,7 @@ import type { SiteHost } from './hosting';
 import type { Opinly } from './opinly';
 import type { PracticeKit } from './practice/kit';
 import type { ProviderBalanceReader } from './money/provider-balances';
+import type { PlatformChargeReader } from './money/platform-charges';
 import type { PictureMaker } from './pictures';
 import type { MigrationAdapters } from './migrations/adapters/registry';
 import type { TelephonyProvider } from './telephony/provider';
@@ -199,6 +200,11 @@ export interface WorkerServices {
    * Deepgram and fal.ai, where the worker holds their keys. Missing reads as none.
    */
   readonly providerBalances?: readonly ProviderBalanceReader[];
+  /**
+   * The services whose charges are read every hour (Admin → Money, money/platform-charges.ts): Stripe's fees and
+   * Vercel's charges, where the worker holds keys that can see them. Missing reads as none.
+   */
+  readonly platformCharges?: readonly PlatformChargeReader[];
 }
 
 export interface AddonConnect {
