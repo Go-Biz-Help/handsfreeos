@@ -17,6 +17,8 @@
  *   (`ui.phone`): its screen once this build has it (./addon-screens.ts), the web until then and for the rest.
  * - **An extension sign-in** (`/app/extension-sign-in/<id>`, its push) opens the screen that asks for the number the
  *   extension shows. It belongs to no business.
+ * - **A message from HandsFreeOS** (`/app/announcements/<id>`, a broadcast under the bell, and an important notice's
+ *   push) opens the message. It belongs to no business either.
  * - **Search everything** (`/search#q=…&kind=…`): the web keeps what's typed after `#` (decision 37), and only a rule
  *   that names a pair after `#` reads it; the phone's search keeps it on its own address. A result opens through this
  *   map too: a business's own kinds of records, and a file on a record, have no screen here, so they open the web.
@@ -402,6 +404,15 @@ export function routeFor(pathAndQuery: string): LinkTarget {
       businessId: null,
       later: null,
       params: { ...query, requestId: parts[2]! },
+    };
+  // A message from HandsFreeOS (Admin → Broadcasts, 20261027039900): under the bell, and an important notice's push.
+  if (parts[1] === 'announcements' && parts.length === 3 && UUID.test(parts[2]!))
+    return {
+      kind: 'screen',
+      href: `/app/announcements/${parts[2]!}`,
+      businessId: null,
+      later: null,
+      params: { ...query, broadcastId: parts[2]! },
     };
   // An email about an idea (`/app/ideas/<id>`) names no business, since the board is every business's: it opens in
   // the one the phone had open last (app/ideas/[ideaId].tsx), as the web's own page does.

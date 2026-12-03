@@ -167,6 +167,8 @@ export * from './look/index';
 // The AI keeps customers' tags and details up to date (0107).
 export * from './contact-ai/index';
 export * from './money/index';
+// Admin → Broadcasts (20261027039900): emails and notifications from HandsFreeOS to the people who use it.
+export * from './broadcasts/index';
 export * from './billing/index';
 export * from './inbox/index';
 export * from './migrations/index';

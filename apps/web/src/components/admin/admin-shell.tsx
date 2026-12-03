@@ -1,5 +1,6 @@
 'use client';
 import {
+  BROADCAST_WORDS,
   deskSectionsFor,
   MONEY_WORDS,
   PRACTICE_WORDS,
@@ -19,6 +20,7 @@ import {
   Inbox,
   Lightbulb,
   ListChecks,
+  Megaphone,
   Menu,
   MessageSquareQuote,
   Rocket,
@@ -150,6 +152,18 @@ function AdminNav({
           onNavigate={onNavigate}
         >
           {MONEY_WORDS.title}
+        </WebOnlyLink>
+      ) : null}
+      {/* Admin → Broadcasts (20261027039900): HandsFreeOS writing to the people who use it, on the web only. Staff
+          admins only. */}
+      {permissions.includes('platform.broadcasts.manage') ? (
+        <WebOnlyLink
+          href="/admin/broadcasts"
+          icon={Megaphone}
+          testId="admin-nav-broadcasts"
+          onNavigate={onNavigate}
+        >
+          {BROADCAST_WORDS.title}
         </WebOnlyLink>
       ) : null}
     </nav>

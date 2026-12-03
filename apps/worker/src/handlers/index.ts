@@ -185,6 +185,7 @@ import { onCallReferral, onMessageReferral } from '../automations/referrals';
 import { onCompletedThankYou } from '../automations/thank-you';
 import { supportHandlers } from './support';
 import { ideaHandlers } from './ideas';
+import { broadcastHandlers } from '../broadcasts/send';
 import { affiliateHandlers } from './affiliates';
 import { onBusinessNeedsContactForm } from './contact-form';
 import { roadmapHandlers } from '../addons/roadmap';
@@ -590,4 +591,7 @@ export const handlers: HandlerMap = {
   // Staff giving an add-on free or taking it back (20261027028500): its end told ahead, and a paid one nobody pays
   // for any more turned off (founding/addon-billing.ts).
   ...addonGiftHandlers,
+  // Admin → Broadcasts (20261027039900): HandsFreeOS's own emails and notifications to the people who use it, sent at
+  // their time, and a staff member's test.
+  ...broadcastHandlers,
 };

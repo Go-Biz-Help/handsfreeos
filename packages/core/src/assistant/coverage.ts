@@ -669,6 +669,22 @@ export const SCREEN_ACTIONS: Readonly<Record<string, ScreenAction>> = {
     about:
       'balanceCents is what their billing page says is left now, in cents (Twilio’s can be under zero). Admin → Money counts down from it by what we measure, until a newer one is typed or read.',
   },
+  // Admin → Broadcasts (20261027039900): HandsFreeOS writing to the people who use it. Saving and a test send nothing
+  // to anyone else; Send does, and can't be taken back once it starts.
+  'platform.broadcast.save': {
+    about:
+      'Leave broadcastId out for a new draft. audience.workspaceIds only counts with businesses "picked" (ids from read_platform_broadcast_businesses). kind "notice" is for something everyone must know (an outage, a change to prices or terms), never an offer.',
+  },
+  'platform.broadcast.test': {
+    about: 'The test goes to the person asking alone: their own email, and their own bell.',
+  },
+  'platform.broadcast.send': {
+    warning:
+      'It goes to everyone it names, as it says: an email, a notification under the bell, or both. Once it starts, it can’t be taken back.',
+    about:
+      'Leave sendAt out to send now. Check how many people it names first (read_platform_broadcast_audience) and say so on the card.',
+  },
+  'platform.broadcast.cancel': {},
   'partner.set_payouts_open': {
     warning: 'Open, HandsFreeOS charges their card each month and pays their partners.',
   },
@@ -725,6 +741,8 @@ export const NEVER_FOR_THE_ASSISTANT: Readonly<Record<string, string>> = {
   'expense.delete':
     'removing an expense for good: its receipt is erased and it can’t be brought back, which stays the person’s (the owner, 2026-10-26)',
   'addon.purge': 'deleting an add-on’s data for good (the owner, 2026-10-26)',
+  'platform.broadcast.delete':
+    'deleting a broadcast’s draft for good: it skips the Deleted bin, which stays the person’s (the owner, 2026-10-26)',
   'addon.start_fresh': 'deleting an add-on’s data for good (the owner, 2026-10-26)',
   'migration.rollback':
     'taking back a whole move from another CRM at once, which puts away what it brought (Delete this move finishes them off); the person presses Take it back on the move’s page (the owner, 2026-10-26)',
