@@ -58174,7 +58174,14 @@
                       "jobber",
                       "housecall_pro",
                       "servicetitan",
-                      "follow_up_boss"
+                      "follow_up_boss",
+                      "pipedrive",
+                      "zoho",
+                      "keap",
+                      "activecampaign",
+                      "close",
+                      "freshsales",
+                      "copper"
                     ]
                   },
                   "installKind": {
@@ -157062,7 +157069,14 @@
                               "jobber",
                               "housecall_pro",
                               "servicetitan",
-                              "follow_up_boss"
+                              "follow_up_boss",
+                              "pipedrive",
+                              "zoho",
+                              "keap",
+                              "activecampaign",
+                              "close",
+                              "freshsales",
+                              "copper"
                             ]
                           },
                           "sourceLabel": {
@@ -157172,7 +157186,14 @@
                               "jobber",
                               "housecall_pro",
                               "servicetitan",
-                              "follow_up_boss"
+                              "follow_up_boss",
+                              "pipedrive",
+                              "zoho",
+                              "keap",
+                              "activecampaign",
+                              "close",
+                              "freshsales",
+                              "copper"
                             ]
                           },
                           "sourceLabel": {
@@ -157328,7 +157349,14 @@
                             "jobber",
                             "housecall_pro",
                             "servicetitan",
-                            "follow_up_boss"
+                            "follow_up_boss",
+                            "pipedrive",
+                            "zoho",
+                            "keap",
+                            "activecampaign",
+                            "close",
+                            "freshsales",
+                            "copper"
                           ]
                         },
                         "sourceLabel": {
@@ -225655,7 +225683,14 @@
                                   "jobber",
                                   "housecall_pro",
                                   "servicetitan",
-                                  "follow_up_boss"
+                                  "follow_up_boss",
+                                  "pipedrive",
+                                  "zoho",
+                                  "keap",
+                                  "activecampaign",
+                                  "close",
+                                  "freshsales",
+                                  "copper"
                                 ]
                               },
                               {
@@ -226127,7 +226162,14 @@
                                 "jobber",
                                 "housecall_pro",
                                 "servicetitan",
-                                "follow_up_boss"
+                                "follow_up_boss",
+                                "pipedrive",
+                                "zoho",
+                                "keap",
+                                "activecampaign",
+                                "close",
+                                "freshsales",
+                                "copper"
                               ]
                             },
                             {
@@ -227432,7 +227474,14 @@
                                   "jobber",
                                   "housecall_pro",
                                   "servicetitan",
-                                  "follow_up_boss"
+                                  "follow_up_boss",
+                                  "pipedrive",
+                                  "zoho",
+                                  "keap",
+                                  "activecampaign",
+                                  "close",
+                                  "freshsales",
+                                  "copper"
                                 ]
                               },
                               {

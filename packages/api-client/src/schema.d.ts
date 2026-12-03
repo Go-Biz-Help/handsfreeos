@@ -50623,7 +50623,7 @@ export interface operations {
                     /** Format: uuid */
                     organizationId: string;
                     /** @enum {string} */
-                    source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss";
+                    source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss" | "pipedrive" | "zoho" | "keap" | "activecampaign" | "close" | "freshsales" | "copper";
                     workspaceId?: string | null;
                 };
             };
@@ -98483,7 +98483,7 @@ export interface operations {
                             name: string;
                             putRecordsHere: boolean;
                             /** @enum {string} */
-                            source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss";
+                            source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss" | "pipedrive" | "zoho" | "keap" | "activecampaign" | "close" | "freshsales" | "copper";
                             sourceLabel: string;
                             startedAt: string | null;
                             /** @enum {string} */
@@ -98586,7 +98586,7 @@ export interface operations {
                             installKind: "agency" | "location";
                             missingScopes: string[];
                             /** @enum {string} */
-                            source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss";
+                            source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss" | "pipedrive" | "zoho" | "keap" | "activecampaign" | "close" | "freshsales" | "copper";
                             sourceLabel: string;
                             /** @enum {string} */
                             status: "pending" | "active" | "reauth_required" | "error" | "disconnected";
@@ -98600,7 +98600,7 @@ export interface operations {
                             name: string;
                             scopes: number;
                             /** @enum {string} */
-                            source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss";
+                            source: "gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss" | "pipedrive" | "zoho" | "keap" | "activecampaign" | "close" | "freshsales" | "copper";
                             sourceLabel: string;
                             startedAt: string | null;
                             /** @enum {string} */
@@ -98946,7 +98946,7 @@ export interface operations {
                             intervalCount: number;
                             lastError: string | null;
                             leadId: string | null;
-                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss") | null;
+                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss" | "pipedrive" | "zoho" | "keap" | "activecampaign" | "close" | "freshsales" | "copper") | null;
                             nextBillingOn: string | null;
                             oldBillSteps: string | null;
                             oldBillStoppedAt: string | null;
@@ -118884,7 +118884,7 @@ export interface operations {
                             intervalCount: number;
                             lastError: string | null;
                             leadId: string | null;
-                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss") | null;
+                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss" | "pipedrive" | "zoho" | "keap" | "activecampaign" | "close" | "freshsales" | "copper") | null;
                             nextBillingOn: string | null;
                             oldBillSteps: string | null;
                             oldBillStoppedAt: string | null;
@@ -118976,7 +118976,7 @@ export interface operations {
                             intervalCount: number;
                             lastError: string | null;
                             leadId: string | null;
-                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss") | null;
+                            movedFrom: ("gohighlevel" | "hubspot" | "salesforce" | "jobber" | "housecall_pro" | "servicetitan" | "follow_up_boss" | "pipedrive" | "zoho" | "keap" | "activecampaign" | "close" | "freshsales" | "copper") | null;
                             nextBillingOn: string | null;
                             oldBillSteps: string | null;
                             oldBillStoppedAt: string | null;

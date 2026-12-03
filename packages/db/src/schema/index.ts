@@ -5257,6 +5257,14 @@ export const migrationSource = app.enum('migration_source', [
   'housecall_pro',
   'servicetitan',
   'follow_up_boss',
+  // 20261027040600: the owner's 3 Dec 2026 list of CRMs with an API.
+  'pipedrive',
+  'zoho',
+  'keap',
+  'activecampaign',
+  'close',
+  'freshsales',
+  'copper',
 ]);
 
 /**
