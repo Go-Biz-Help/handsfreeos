@@ -2025,6 +2025,19 @@ const takeBackPlan = (migrationId: string): ReadonlyArray<readonly [string, Take
   // The calendar. Imported bookings are never pushed out to anybody's Google calendar — nothing gives them
   // staff, and that is what the sync follows — so deleting one leaves nothing behind it.
   ['appointment', { table: 'appointments', away: 'delete' }],
+  // A job goes after its visits, unless somebody has since booked a visit of their own onto it: then it is the
+  // business's job, with work on it, and it stays.
+  [
+    'job',
+    {
+      table: 'jobs',
+      away: 'delete',
+      keepWhen: (ws) => sql`
+        exists (select 1 from app.appointments a
+                 where a.job_id = t.id and a.workspace_id = ${ws}
+                   and not ${madeHere(migrationId, 'appointment', sql`a.id`)})`,
+    },
+  ],
   // A calendar is archived rather than deleted: recurring bookings and a waitlist hold it in place, and
   // `status` is where a calendar goes to be out of the way.
   [
