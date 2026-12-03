@@ -77,6 +77,7 @@ business.
 | Free videos and Find free music in the editor                   | the web's `editor/stock.tsx`                                                         |
 | On a product: the products, where a design goes, drawing one    | `mockups.ts` (pure; whoever draws hands the canvas in)                               |
 | See it on a product in the editor                               | the web's `editor/mockup-dialog.tsx`                                                 |
+| 3D: a turned face, where its back is, its sides and its shadow  | `threed.ts` (pure; `nodes.ts` draws from it)                                         |
 | Where the Assistant finds each page                             | `ai-places.ts`                                                                       |
 | The phone: how a page is drawn for it, and its words as a list  | `phone.ts` (pure; the phone's screens and the worker share it)                       |
 | The worker's half: the kit's catch-up, drawing, and AI words    | `apps/worker/src/addons/design/` (`draw.ts`, `files.ts`, `words.ts`)                 |
@@ -938,6 +939,56 @@ its sample words are on the page, sized like a heading, ready to type over.
 - **A key is said to the Assistant.** Add to the end of `WORD_LOOK_KEYS`; never rename or reuse one. A test holds
   the list.
 
+## 3D
+
+A shape or a box of words given depth: turned and tipped so a side of it shows, over a soft shadow. **Make it 3D**
+is in the panel on the right, for words and for any shape but a line or a frame.
+
+- **A thing says its 3D as `threeD`:** `{ depth, turn, tilt, color?, shadow }` (`ThreeD` in `doc.ts`). `depth`
+  and `shadow` go from 0 to 1. `turn` and `tilt` are degrees, 60 at most either way (`THREE_D_TURN_MOST`): past
+  that there'd be little face left. Left out, the thing is flat.
+- **Turn above 0 is to the right, so its left side shows. Tilt above 0 is up, so its underside shows.** It
+  starts as `THREE_D_NEW`: a little depth, showing below and to the right, over a soft shadow.
+- **It's drawn the way a plan is: nothing gets smaller further away** (`threed.ts`, pure). A turned face is the
+  same face made narrower and slanted (`threeDFace`), and its back sits a step away from its face
+  (`threeDBack`). There's no camera, no 3D library and nothing for the worker to load: the browser and the
+  worker draw it with the same few lines in `nodes.ts`.
+- **Depth is the thing's outline again and again,** a copy for every pixel of the way from its back to its face,
+  in its sides' color, then the face on top (`drawSolidShape`, `drawSolidWords`). It's counted in the pixels
+  it's drawn in, as Block's is, so it's one solid depth on the screen and in a file four times the size. Never
+  more than 200 copies.
+- **How deep is a share of the thing's own size** (`threeDDeep`): its words' size, or a shape's shorter side
+  (`threeDBase`). So a thing made bigger is as deep as it looked before.
+- **Its sides are a shade of its own color until one is picked** (`threeDSide`): darker, as a side out of the
+  light is, or paler where the thing is nearly black. A shape with no fill goes by its outline's color. A side
+  color that's picked is kept as picked: it doesn't follow the brand kit. **Use a shade of its own color** hands
+  it back.
+- **The face stays in the thing's own box,** turned about its middle. The box, its handles, snapping, lining up,
+  a typed size and what a click picks are the flat thing's. Depth and shadow hang outside the box, as an effect's
+  shadow does.
+- **The shadow is the engine's own,** straight below whichever way the thing faces (`threeDShadow`), so it reads
+  as lifted off the page. 0 is none.
+- **Seen straight on, no depth shows:** with no turn and no tilt, the back is right behind the face. The panel
+  says so, and to turn or tilt it a little.
+- **Words in 3D show without an effect.** Ticking Make it 3D takes the words' effect off, and picking an effect
+  makes them flat again. A drawing that says both is drawn in 3D. Curved and wavy words can be 3D: their letters
+  are still the engine's own, moved onto the arc.
+- **A shape's outline is its face's edge,** in its own color. Each copy behind carries an edge as wide in the
+  sides' color, so the sides are as wide as the face with its edge.
+- **See-through 3D things fade as one thing.** They carry the edge too thin to see ("Word effects"), so no copy
+  shows through the face.
+- **Not for a line, a frame, a picture, an icon, a graphic, a chart or a table** (`takesThreeD`). A line has no
+  face to turn, and the others aren't one outline in one color. `threeD` on one of them is never read.
+- **An editor newer than its API doesn't offer it.** An API from before part 22 would drop `threeD` from a save
+  without a word. `design.design.get` says `threeD: true` when it keeps it, and Make it 3D shows only then, or on
+  a thing that's 3D already.
+- **The Assistant makes a thing 3D by a step:** `change` with `threeD: true`, and with `threeDDepth`,
+  `threeDTurn`, `threeDTilt`, `threeDColor` and `threeDShadow` for any of them. `threeD: false` makes it flat. It
+  refuses 3D for a thing that can't be, `threeD: false` with anything to set, and 3D with an effect in one step.
+  3D takes words' effect off and an effect takes their 3D off, as in the editor. It reads a thing's 3D back with
+  the rest (`threeD` in `design_get_design`).
+- **A 3D thing is a picture in an email.** An email's own words, buttons and bands are flat.
+
 ## Free photos
 
 Photos from Unsplash, searched inside the editor: Pictures → Free photos. A business may use them free, on anything
@@ -1580,6 +1631,7 @@ words are words, whose buttons are buttons and whose links work.
     too, when it isn't white); the room a band has above and below its words is kept as spaces in its colour;
   - a frame, filled or empty, is never a band, a button or a picture used as it is: it's part of a picture of the
     page, like a circle;
+  - words or a box in 3D ("3D") are never words, a button or a band: they're part of a picture of the page too;
   - anything else (words over a photo, a turned thing, the logo, a circle) becomes a picture of that part of the
     page: drawn at twice its email size, kept in Your pictures with its words as the words read out for it.
     Gaps between rows become spaces, less the 12 pixels blocks leave under them. Past the 40-block limit, spaces go
@@ -1635,7 +1687,7 @@ dragging things about the page.
   (`add_grid`, by its layout's key, with up to nine pictures said in reading order), a chart (`add_chart`, by
   its kind, with its names and numbers) or a table (`add_table`, with its words, in a ready-made look); change a thing (its words, font, size, bold, italic, underline, lining up, spacing, color, fill,
   outline, corners, place, size, turn, how see-through, lock, which ways it's held (left to right, up and down,
-  its angle, its shape), what it's in front of, where it lines up on the page; an effect on words; a picture's crop, to a square, tall, wide or story shape around its middle, and its
+  its angle, its shape), what it's in front of, where it lines up on the page; an effect on words; 3D for words and for a shape ("3D"); a picture's crop, to a square, tall, wide or story shape around its middle, and its
   cut, a box, an oval or a drawn shape; a frame's picture, put in, swapped or taken out (`takeOut`); a chart's kind, names and numbers, colors and
   what shows; a table's words, its look, where each column's words sit and their size; which icon; a
   QR code's link); group things or take their group apart; copy or remove a
@@ -1873,7 +1925,7 @@ link to Templates opens the web.
   (`design_can_make_pictures`), and reading how the ones asked for came out (`design_read_ai_pictures`).
 - **Waits on a Confirm card:** starting a blank design, starting from a ready-made template or one of the
   business's own, making a whole design from words, changing one in steps (words in a ready-made look, every
-  word effect, curved and wavy words and every graphic among them), renaming, copying, saving as a
+  word effect, curved and wavy words, 3D shapes and words and every graphic among them), renaming, copying, saving as a
   template, bringing an earlier version back, putting a design on a customer as a PDF or a PNG, putting one on
   each of up to 100 customers, companies, leads or records with their own details filled in
   (`design_put_on_each`), keeping one in Your pictures (as it is, or shown on a product), changing a design's size or making a copy in another size, removing one,
@@ -2173,6 +2225,17 @@ link to Templates opens the web.
   that can be drawn, and `doc.ts` can change without it.
 - **A product's picture is something to show, never a proof.** Its words say so. Don't call it a preview of
   what a printer will make, and don't offer to order one.
+- **3D is drawn by `nodes.ts` from `threed.ts`'s numbers, for the browser and the worker both.** Don't bring in a
+  3D library or a camera, and don't draw depth a second way: a file must match the screen.
+- **`threed.ts` never reads a drawing.** It's handed numbers and a color. `doc.ts` says which things take 3D
+  (`takesThreeD`) and what their depth is a share of (`threeDBase`).
+- **`threeD` and its parts (`depth`, `turn`, `tilt`, `color`, `shadow`) are kept in drawings, and the step's
+  `threeD`, `threeDDepth`, `threeDTurn`, `threeDTilt`, `threeDColor` and `threeDShadow` are said to the
+  Assistant.** Never rename or reuse one, and never change which way a turn or a tilt goes: saved designs would
+  face the other way.
+- **A 3D thing's box is its flat one.** Don't grow a box to hold its depth or its shadow: picking, snapping,
+  groups, Change size and Make it an email all read the box.
+- **Words are 3D or have an effect, never both.** Each takes the other off, in the editor and in a step.
 - **A step never takes a file's word for itself.** `add_clip` with `clip` and `add_sound` with `sound` are
   checked against `designFilesThere`. Don't let a file's id from a step reach a drawing unchecked.
 - **Bringing one in is a person's yes, each time.** It keeps files and tells the library, so the Assistant's
@@ -2597,8 +2660,31 @@ link to Templates opens the web.
   new command and no new job.
 - **No migration.**
 
+## Where part 22 differs from the plan
+
+- **It's the plan's step 22** ("3D shapes and words. Depth, a turn and a shadow, drawn by us"), the last of the
+  four the owner picked on 3 Dec 2026. It's the add-on's `0.22.0`.
+- **A tilt came with the turn.** Turned alone, a thing shows only a side; tipped too, it shows its top or its
+  underside, which is what makes it read as solid.
+- **Drawn flat-on, with no perspective.** Nothing gets smaller further away. That keeps one drawing for the
+  browser and the worker with nothing new to load, and it's how lettering on a sign or a logo is usually drawn.
+- **A setting on a thing, not a new kind of thing.** Words and shapes stay words and shapes, so everything else
+  about them works as before.
+- **The Assistant's way is one it had.** `change` took six more parts; there's no new tool and no new command.
+- **No migration.**
+
 ## Not yet
 
+- 3D with perspective (a far edge drawn smaller), a light that can be moved, and sides that shade from light to
+  dark. A thing's sides are one color.
+- 3D for a picture, an icon, a graphic, a chart, a table, a frame or a line, and for several things as one
+  solid.
+- An effect on 3D words, a bevel or rounded edges, and a face with a picture or a pattern on it.
+- A side color that follows the brand kit, and a shadow that falls to one side or has a color of its own.
+- A 3D thing turned by dragging it on the page, and a turn past 60 degrees. The sliders turn it.
+- A thing that spins in 3D as it plays. It moves as it would flat, keeping its turn.
+- 3D on the phone's list of things to change, and a ready-made template or a design made from words that uses
+  it. The phone shows it.
 - A product's picture on the phone, more products (a hat, a hoodie, a banner, a van's side, a window sign), the
   back of a shirt, a person wearing or holding one, and a choice of rooms.
 - A design placed by hand on a product: moved, turned, or put on a sleeve or a pocket. It's in the middle of the

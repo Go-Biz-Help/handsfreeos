@@ -106,6 +106,7 @@ export function design(over: Partial<DesignGetOutput> = {}): DesignGetOutput {
     soundFile: null,
     clips: true,
     clipFiles: [],
+    threeD: true,
   };
 }
 

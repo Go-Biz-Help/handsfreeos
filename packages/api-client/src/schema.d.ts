@@ -40270,6 +40270,18 @@ export interface operations {
                         thingId?: string;
                         /** @description For group and ungroup: the things, by their ids. */
                         thingIds?: string[];
+                        /** @description For a shape (not a line or a frame) or words: true makes it 3D, which gives it depth, turned a little so a side shows, over a soft shadow; false makes it flat again. Words in 3D show without an effect, so making them 3D takes their effect off, and an effect makes them flat again. A picture of the design, a PDF and a video all show it. */
+                        threeD?: boolean;
+                        /** @description The color of a 3D thing’s sides. Left out, or none: a darker shade of its own color (a paler one where it’s nearly black), which changes with it. */
+                        threeDColor?: string;
+                        /** @description How deep a 3D thing is: 0 is thin, 1 as deep as it goes. Left out: about a third. Said on a flat thing, it makes it 3D. */
+                        threeDDepth?: number;
+                        /** @description The soft shadow under a 3D thing: 0 is none, 1 a lot. Left out: 0.4. */
+                        threeDShadow?: number;
+                        /** @description How far a 3D thing’s face is tipped, in degrees, up to 60 either way: above 0 up, so its depth shows below it; below 0 down, so it shows above. Left out: 15. */
+                        threeDTilt?: number;
+                        /** @description How far a 3D thing’s face is turned to the side, in degrees, up to 60 either way: below 0 to the left, so its depth shows on its right; above 0 to the right, so it shows on its left. Left out: -20. At 0 with no tilt it’s seen straight on and no depth shows. */
+                        threeDTurn?: number;
                         /**
                          * @description For move_page: one place earlier or later.
                          * @enum {string}
@@ -40791,6 +40803,18 @@ export interface operations {
                                 /** @default 0 */
                                 spacing?: number;
                                 text: string;
+                                threeD?: {
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color?: string;
+                                    /** @default 0.35 */
+                                    depth?: number;
+                                    /** @default 0.4 */
+                                    shadow?: number;
+                                    /** @default 15 */
+                                    tilt?: number;
+                                    /** @default -20 */
+                                    turn?: number;
+                                };
                                 /** @default false */
                                 underline?: boolean;
                                 wave?: number;
@@ -40932,6 +40956,18 @@ export interface operations {
                                 strokeFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                 /** @default 0 */
                                 strokeWidth?: number;
+                                threeD?: {
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color?: string;
+                                    /** @default 0.35 */
+                                    depth?: number;
+                                    /** @default 0.4 */
+                                    shadow?: number;
+                                    /** @default 15 */
+                                    tilt?: number;
+                                    /** @default -20 */
+                                    turn?: number;
+                                };
                                 width: number;
                                 x: number;
                                 y: number;
@@ -41525,6 +41561,18 @@ export interface operations {
                                     /** @default 0 */
                                     spacing: number;
                                     text: string;
+                                    threeD?: {
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color?: string;
+                                        /** @default 0.35 */
+                                        depth: number;
+                                        /** @default 0.4 */
+                                        shadow: number;
+                                        /** @default 15 */
+                                        tilt: number;
+                                        /** @default -20 */
+                                        turn: number;
+                                    };
                                     /** @default false */
                                     underline: boolean;
                                     wave?: number;
@@ -41666,6 +41714,18 @@ export interface operations {
                                     strokeFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                     /** @default 0 */
                                     strokeWidth: number;
+                                    threeD?: {
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color?: string;
+                                        /** @default 0.35 */
+                                        depth: number;
+                                        /** @default 0.4 */
+                                        shadow: number;
+                                        /** @default 15 */
+                                        tilt: number;
+                                        /** @default -20 */
+                                        turn: number;
+                                    };
                                     width: number;
                                     x: number;
                                     y: number;
@@ -89644,6 +89704,18 @@ export interface operations {
                                     /** @default 0 */
                                     spacing: number;
                                     text: string;
+                                    threeD?: {
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color?: string;
+                                        /** @default 0.35 */
+                                        depth: number;
+                                        /** @default 0.4 */
+                                        shadow: number;
+                                        /** @default 15 */
+                                        tilt: number;
+                                        /** @default -20 */
+                                        turn: number;
+                                    };
                                     /** @default false */
                                     underline: boolean;
                                     wave?: number;
@@ -89785,6 +89857,18 @@ export interface operations {
                                     strokeFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                     /** @default 0 */
                                     strokeWidth: number;
+                                    threeD?: {
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color?: string;
+                                        /** @default 0.35 */
+                                        depth: number;
+                                        /** @default 0.4 */
+                                        shadow: number;
+                                        /** @default 15 */
+                                        tilt: number;
+                                        /** @default -20 */
+                                        turn: number;
+                                    };
                                     width: number;
                                     x: number;
                                     y: number;
@@ -90096,6 +90180,8 @@ export interface operations {
                         /** @enum {boolean} */
                         tables: true;
                         template: boolean;
+                        /** @enum {boolean} */
+                        threeD: true;
                         /** @enum {string} */
                         unit: "px" | "in";
                         updatedAt: string;
@@ -90443,6 +90529,18 @@ export interface operations {
                                         /** @default 0 */
                                         spacing: number;
                                         text: string;
+                                        threeD?: {
+                                            /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                            color?: string;
+                                            /** @default 0.35 */
+                                            depth: number;
+                                            /** @default 0.4 */
+                                            shadow: number;
+                                            /** @default 15 */
+                                            tilt: number;
+                                            /** @default -20 */
+                                            turn: number;
+                                        };
                                         /** @default false */
                                         underline: boolean;
                                         wave?: number;
@@ -90584,6 +90682,18 @@ export interface operations {
                                         strokeFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                         /** @default 0 */
                                         strokeWidth: number;
+                                        threeD?: {
+                                            /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                            color?: string;
+                                            /** @default 0.35 */
+                                            depth: number;
+                                            /** @default 0.4 */
+                                            shadow: number;
+                                            /** @default 15 */
+                                            tilt: number;
+                                            /** @default -20 */
+                                            turn: number;
+                                        };
                                         width: number;
                                         x: number;
                                         y: number;
@@ -90987,6 +91097,18 @@ export interface operations {
                                     /** @default 0 */
                                     spacing: number;
                                     text: string;
+                                    threeD?: {
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color?: string;
+                                        /** @default 0.35 */
+                                        depth: number;
+                                        /** @default 0.4 */
+                                        shadow: number;
+                                        /** @default 15 */
+                                        tilt: number;
+                                        /** @default -20 */
+                                        turn: number;
+                                    };
                                     /** @default false */
                                     underline: boolean;
                                     wave?: number;
@@ -91128,6 +91250,18 @@ export interface operations {
                                     strokeFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
                                     /** @default 0 */
                                     strokeWidth: number;
+                                    threeD?: {
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color?: string;
+                                        /** @default 0.35 */
+                                        depth: number;
+                                        /** @default 0.4 */
+                                        shadow: number;
+                                        /** @default 15 */
+                                        tilt: number;
+                                        /** @default -20 */
+                                        turn: number;
+                                    };
                                     width: number;
                                     x: number;
                                     y: number;

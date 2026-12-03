@@ -40,12 +40,14 @@ import {
   SHAPE_NAMES,
   TEXT_EFFECTS,
   TEXT_WEIGHT_NAMES,
+  threeDBase,
   type ChartLayer,
   type DesignLayer,
   type TableLayer,
   type TextAlign,
   type TextEffectKind,
   type TextLayer,
+  type ThreeD,
 } from '@hfos/core/addons/design/doc';
 import {
   TABLE_ALIGNS,
@@ -95,11 +97,13 @@ import {
   MIN_SIDE,
   MIN_TEXT_WIDTH,
   newEffect,
+  newThreeD,
   ORDERS,
   qrLinkOf,
   TEXT_EFFECT_NAMES,
   type Order,
 } from '@hfos/core/addons/design/things';
+import { THREE_D_TURN_MOST, threeDSide } from '@hfos/core/addons/design/threed';
 import { DESIGN_WORDS, PAGE_ALIGN_WORDS } from '@hfos/core/addons/design/words';
 import {
   AlignCenterHorizontal,
@@ -276,6 +280,7 @@ export function PropsPanel({
   cutOut,
   canCurve,
   canFrames,
+  canThreeD,
   cell,
   actions,
 }: {
@@ -312,6 +317,8 @@ export function PropsPanel({
   canCurve: boolean;
   /** Whether a picture can be cut to a drawn shape here: the API reached keeps one (see `frames` on `design.design.get`). */
   canFrames: boolean;
+  /** Whether a shape or words can be made 3D here: the API reached keeps it (see `threeD` on `design.design.get`). */
+  canThreeD: boolean;
   /** The cell being typed in, when the table that's picked is being typed in on the page. */
   cell: { readonly row: number; readonly col: number } | null;
   actions: PropsActions;
@@ -483,7 +490,8 @@ export function PropsPanel({
                       : line
                         ? P.line
                         : P.shape;
-  const effect = layer.kind === 'text' ? layer.effect : undefined;
+  // Words in 3D show without an effect: where a box says both, it's in 3D.
+  const effect = layer.kind === 'text' && !layer.threeD ? layer.effect : undefined;
   // Curved words aren't wavy as well: a box that says both is curved.
   const wavy = layer.kind === 'text' && !curveOf(layer.curve) ? waveOf(layer.wave) : 0;
   const seeThrough = Math.round((1 - layer.opacity) * 100);
@@ -677,7 +685,11 @@ export function PropsPanel({
                 layer={layer}
                 paper={background}
                 onPick={(kind) =>
-                  actions.patch({ effect: kind ? newEffect(kind, layer.color) : undefined })
+                  actions.patch({
+                    effect: kind ? newEffect(kind, layer.color) : undefined,
+                    // An effect makes words in 3D flat again: one or the other shows.
+                    ...(kind && layer.threeD ? { threeD: undefined } : {}),
+                  })
                 }
               />
             </fieldset>
@@ -723,6 +735,14 @@ export function PropsPanel({
               </>
             ) : null}
           </Section>
+          {canThreeD || layer.threeD ? (
+            <ThreeDSection
+              layer={layer}
+              actions={actions}
+              brandColor={brandColor}
+              moreColors={moreColors}
+            />
+          ) : null}
           {canCurve || isBent(layer) ? (
             <Section>
               <Labeled
@@ -928,6 +948,14 @@ export function PropsPanel({
             ) : null}
           </div>
         </Section>
+      ) : null}
+      {layer.kind === 'shape' && !line && !emptyFrame && (canThreeD || layer.threeD) ? (
+        <ThreeDSection
+          layer={layer}
+          actions={actions}
+          brandColor={brandColor}
+          moreColors={moreColors}
+        />
       ) : null}
 
       {layer.kind === 'shape' && line ? (
@@ -1290,6 +1318,163 @@ export function PropsPanel({
 
 const selectClass =
   'h-8 w-full min-w-0 rounded-control border border-border-strong bg-card px-2 text-[13px] text-text focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-ring';
+
+/** A slider of the 3D section: its name, what it's at said beside it, and the slider itself. */
+function ThreeDSlide({
+  label,
+  says,
+  title,
+  min,
+  max,
+  value,
+  onChange,
+  testId,
+}: {
+  label: string;
+  says: string;
+  title?: string;
+  min: number;
+  max: number;
+  value: number;
+  onChange(value: number): void;
+  testId: string;
+}) {
+  return (
+    <Labeled label={label} hint={says} title={title}>
+      {(id) => (
+        <input
+          id={id}
+          type="range"
+          min={min}
+          max={max}
+          step={5}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="w-full accent-[var(--accent)]"
+          data-testid={testId}
+        />
+      )}
+    </Labeled>
+  );
+}
+
+/**
+ * 3D for a shape or a box of words (docs/designstudio.md, "3D"): a switch, then how deep it is, how far it's turned
+ * and tipped, its sides' color and the shadow under it. Words in 3D show without an effect, so making them 3D takes
+ * their effect off.
+ */
+function ThreeDSection({
+  layer,
+  actions,
+  brandColor,
+  moreColors,
+}: {
+  layer: Extract<DesignLayer, { kind: 'text' | 'shape' }>;
+  actions: PropsActions;
+  brandColor: string | null;
+  moreColors: readonly string[];
+}) {
+  const threeD = layer.threeD;
+  const words = layer.kind === 'text';
+  const set = (next: Partial<ThreeD>, key?: string) =>
+    threeD && actions.patch({ threeD: { ...threeD, ...next } }, key);
+  const depth = Math.round((threeD?.depth ?? 0) * 100);
+  const shadow = Math.round((threeD?.shadow ?? 0) * 100);
+  const shade = threeDSide(threeDBase(layer).own);
+  return (
+    <Section title={P.threeD}>
+      <Checkbox
+        label={P.threeDOn}
+        checked={!!threeD}
+        disabled={layer.locked}
+        onChange={(e) =>
+          actions.patch(
+            e.target.checked
+              ? { threeD: newThreeD(), ...(words ? { effect: undefined } : {}) }
+              : { threeD: undefined },
+          )
+        }
+        data-testid="design-3d"
+      />
+      {threeD ? (
+        <>
+          <ThreeDSlide
+            label={P.threeDDepth}
+            says={P.threeDDepthValue(depth)}
+            min={0}
+            max={100}
+            value={depth}
+            onChange={(v) => set({ depth: v / 100 }, '3d-depth')}
+            testId="design-3d-depth"
+          />
+          <ThreeDSlide
+            label={P.threeDTurn}
+            says={P.threeDTurnValue(Math.round(threeD.turn))}
+            title={P.threeDTurnHint}
+            min={-THREE_D_TURN_MOST}
+            max={THREE_D_TURN_MOST}
+            value={Math.round(threeD.turn)}
+            onChange={(turn) => set({ turn }, '3d-turn')}
+            testId="design-3d-turn"
+          />
+          <ThreeDSlide
+            label={P.threeDTilt}
+            says={P.threeDTiltValue(Math.round(threeD.tilt))}
+            title={P.threeDTiltHint}
+            min={-THREE_D_TURN_MOST}
+            max={THREE_D_TURN_MOST}
+            value={Math.round(threeD.tilt)}
+            onChange={(tilt) => set({ tilt }, '3d-tilt')}
+            testId="design-3d-tilt"
+          />
+          {threeD.turn === 0 && threeD.tilt === 0 ? (
+            <p className="text-[12px] leading-snug text-text-3" data-testid="design-3d-straight">
+              {P.threeDStraight}
+            </p>
+          ) : null}
+          <ColorPick
+            label={P.threeDColor}
+            value={threeD.color ?? shade}
+            // The shade it already has, typed or tabbed past, isn't a pick: its sides go on following its own color.
+            onChange={(color, key) =>
+              color && (threeD.color || color !== shade) && set({ color }, key)
+            }
+            brand={brandColor}
+            more={moreColors}
+            testId="design-3d-color"
+          />
+          {threeD.color ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const { color: _picked, ...own } = threeD;
+                actions.patch({ threeD: own });
+              }}
+              data-testid="design-3d-own-color"
+            >
+              {P.threeDUseOwn}
+            </Button>
+          ) : (
+            <p className="text-[12px] leading-snug text-text-3">{P.threeDOwnColor}</p>
+          )}
+          <ThreeDSlide
+            label={P.threeDShadow}
+            says={P.threeDShadowValue(shadow)}
+            min={0}
+            max={100}
+            value={shadow}
+            onChange={(v) => set({ shadow: v / 100 }, '3d-shadow')}
+            testId="design-3d-shadow"
+          />
+          {words ? <p className="text-[12px] leading-snug text-text-3">{P.threeDWords}</p> : null}
+        </>
+      ) : (
+        <p className="text-[12px] leading-snug text-text-3">{P.threeDHint}</p>
+      )}
+    </Section>
+  );
+}
 
 /** An effect's tile: as wide as a third of the panel, and its small picture's own shape. */
 const FX_TILE = { width: 76, height: 46 } as const;

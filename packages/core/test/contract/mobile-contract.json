@@ -4124,6 +4124,39 @@
                   "minimum": 0,
                   "maximum": 1
                 },
+                "threeD": {
+                  "description": "For a shape (not a line or a frame) or words: true makes it 3D, which gives it depth, turned a little so a side shows, over a soft shadow; false makes it flat again. Words in 3D show without an effect, so making them 3D takes their effect off, and an effect makes them flat again. A picture of the design, a PDF and a video all show it.",
+                  "type": "boolean"
+                },
+                "threeDDepth": {
+                  "description": "How deep a 3D thing is: 0 is thin, 1 as deep as it goes. Left out: about a third. Said on a flat thing, it makes it 3D.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "threeDTurn": {
+                  "description": "How far a 3D thing’s face is turned to the side, in degrees, up to 60 either way: below 0 to the left, so its depth shows on its right; above 0 to the right, so it shows on its left. Left out: -20. At 0 with no tilt it’s seen straight on and no depth shows.",
+                  "type": "number",
+                  "minimum": -60,
+                  "maximum": 60
+                },
+                "threeDTilt": {
+                  "description": "How far a 3D thing’s face is tipped, in degrees, up to 60 either way: above 0 up, so its depth shows below it; below 0 down, so it shows above. Left out: 15.",
+                  "type": "number",
+                  "minimum": -60,
+                  "maximum": 60
+                },
+                "threeDColor": {
+                  "description": "The color of a 3D thing’s sides. Left out, or none: a darker shade of its own color (a paler one where it’s nearly black), which changes with it.",
+                  "type": "string",
+                  "maxLength": 30
+                },
+                "threeDShadow": {
+                  "description": "The soft shadow under a 3D thing: 0 is none, 1 a lot. Left out: 0.4.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
                 "frame": {
                   "description": "The shape a picture is cut to: oval (a circle when it’s square), a drawn shape’s key (star, heart, hexagon…), or box for none. On an empty frame, the shape the frame is.",
                   "type": "string",

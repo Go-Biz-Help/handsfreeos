@@ -12,7 +12,9 @@
  * drawn shapes (a triangle, a star, an arrow: ./shapes.ts) are drawn by hand here, with the engine's pen (`Pen`): each is one of the engine's five shapes given
  * its own drawing, so the worker still loads only those five. Words drawn more than once (a solid shadow, depth,
  * a trail, a color split, a shifted fill) are the engine's own drawing of them, asked for once for each copy
- * (`drawWords`). Curved and wavy words (./curve.ts) are the engine's own drawing too: it draws them a letter at a
+ * (`drawWords`). A shape or words in 3D (./threed.ts) are drawn more than once too: the face again and again in its
+ * sides' color, from where its back is to where it is, then the face itself, each one turned as the face is
+ * (`drawSolidShape`, `drawSolidWords`). Curved and wavy words (./curve.ts) are the engine's own drawing too: it draws them a letter at a
  * time, and each letter is moved onto the arc or the wave and turned as it goes (`bendLetters`).
  *
  * A design that plays (./motion.ts) is the same drawing at each moment: a page laid out once, and its things put
@@ -21,11 +23,14 @@
  */
 import {
   chartWeights,
+  threeDBase,
+  threeDOf,
   type DesignLayer,
   type DesignPage,
   type DesignPicture,
   type PictureCrop,
   type TextLayer,
+  type ThreeD,
 } from './doc';
 import { mixColors } from '../../look/colour';
 import { chartMarks, type ChartMark, type ChartMeasure, type ChartSpec } from './charts';
@@ -60,6 +65,7 @@ import {
 } from './motion';
 import { drawnShape } from './shapes';
 import { pageSizeOn } from './sizes';
+import { threeDBack, threeDFace, threeDShadow, threeDSide } from './threed';
 
 /** A shape of the drawing engine's, as far as this file needs to know one. */
 export interface DrawnNode {
@@ -164,6 +170,8 @@ interface Pen {
   restore(): void;
   translate(x: number, y: number): void;
   rotate(angle: number): void;
+  /** Draws from here on slanted and squeezed: `x` across is `a * x + c * y + e`, `y` down is `b * x + d * y + f`. */
+  transform(a: number, b: number, c: number, d: number, e: number, f: number): void;
   arc(x: number, y: number, radius: number, from: number, to: number, back?: boolean): void;
   /** Words, in the font, lining up and baseline the pen is set to. */
   fillText(text: string, x: number, y: number): void;
@@ -1007,6 +1015,15 @@ const oppositeOf = (color: string): string =>
 const BLOCK_MOST = 200;
 
 /**
+ * How many copies a depth `reach` long is made of: one for every pixel of the way, however big the page is drawn,
+ * so they read as one solid side.
+ */
+function depthSteps(pen: Pen, shape: DrawnNode, reach: number): number {
+  const fine = (shape.getAbsoluteScale?.().x ?? 1) * (pen.getCanvas?.()?.getPixelRatio?.() ?? 1);
+  return Math.min(BLOCK_MOST, Math.max(2, Math.ceil(reach * Math.abs(fine))));
+}
+
+/**
  * Words drawn more than once (`fxKind`): copies behind in the effect's color (`fxColor`), as far off as `fxReach`,
  * then the words themselves in their own.
  *
@@ -1025,8 +1042,7 @@ const drawEffect: Draw = (pen, shape) => {
   const reach = num(shape, 'fxReach');
   const words: WordsPass = { fill: ink };
   if (kind === 'block') {
-    const fine = (shape.getAbsoluteScale?.().x ?? 1) * (pen.getCanvas?.()?.getPixelRatio?.() ?? 1);
-    const steps = Math.min(BLOCK_MOST, Math.max(2, Math.ceil(reach * Math.abs(fine))));
+    const steps = depthSteps(pen, shape, reach);
     const depth = Array.from({ length: steps }, (_, i): WordsPass => {
       const off = (reach * (steps - i)) / steps;
       return { dx: off, dy: off, fill: color };
@@ -1068,6 +1084,150 @@ const drawPlain: Draw = (pen, shape) => {
   const edge: WordsPass[] = edgeInk && wide > 0 ? [{ edge: edgeInk, edgeWidth: wide }] : [];
   const fill: WordsPass[] = fillInk ? [{ fill: fillInk }] : [];
   drawWords(pen, shape, shape.getAttr('edgeFirst') ? [...edge, ...fill] : [...fill, ...edge]);
+};
+
+// ------------------------------------------------------------------------------------------------ 3D
+
+/**
+ * A thing's 3D as its shape carries it (`solid`): its face as it's turned (./threed.ts), where its back sits from
+ * its face, and its sides' color.
+ */
+interface Solid {
+  readonly a: number;
+  readonly b: number;
+  readonly d: number;
+  readonly dx: number;
+  readonly dy: number;
+  readonly side: string;
+}
+
+/**
+ * What 3D puts on a shape or on words, as the engine's settings: `solid`, and the soft shadow under it, which is the
+ * engine's own and falls from the whole of it, sides and all. Every one of them is named when there's no 3D, so a
+ * thing made flat again keeps nothing of it.
+ */
+function solidAttrs(said: ThreeD | undefined, base: number, own: string): Record<string, unknown> {
+  const flat = {
+    solid: undefined,
+    shadowEnabled: false,
+    shadowColor: undefined,
+    shadowBlur: 0,
+    shadowOffsetX: 0,
+    shadowOffsetY: 0,
+    shadowOpacity: 1,
+  };
+  if (!said) return flat;
+  const back = threeDBack(said, base);
+  const solid: Solid = {
+    ...threeDFace(said.turn, said.tilt),
+    dx: back.x,
+    dy: back.y,
+    side: said.color ?? threeDSide(own),
+  };
+  const shadow = threeDShadow(said.shadow, base);
+  if (!shadow) return { ...flat, solid };
+  return {
+    ...flat,
+    solid,
+    shadowEnabled: true,
+    shadowColor: '#000000',
+    shadowBlur: shadow.blur,
+    shadowOffsetY: shadow.down,
+    shadowOpacity: shadow.shows,
+  };
+}
+
+/** Turns the pen as a face is turned, about the face's middle, with the middle moved `dx` and `dy` from its place. */
+function turnPen(pen: Pen, solid: Solid, mx: number, my: number, dx = 0, dy = 0): void {
+  pen.translate(mx + dx, my + dy);
+  pen.transform(solid.a, solid.b, 0, solid.d, 0, 0);
+  pen.translate(-mx, -my);
+}
+
+/** A shape's own outline as a path, from its box's corner: a box and its corners, an oval, or a drawn shape. */
+const outlineOf = (pen: Pen, shape: DrawnNode, width: number, height: number): void =>
+  cutPath(
+    pen,
+    shape.getClassName() === 'Ellipse' ? 'oval' : shape.getAttr('drawn'),
+    width,
+    height,
+    num(shape, 'cornerRadius'),
+  );
+
+/**
+ * A shape in 3D: its outline in its sides' color, once for every pixel of the way from its back to its face, then
+ * the face itself in its own fill and edge (`faceFill`, `faceEdge`). Each is the same outline, turned as the face is.
+ * The shape's own fill and edge are never drawn: they're there so the engine draws all of this off to one side
+ * first, and its shadow and its fading are the whole thing's.
+ */
+const drawSolidShape: Draw = (pen, shape) => {
+  const solid = shape.getAttr('solid') as Solid | undefined;
+  if (!solid) return;
+  const width = shape.width();
+  const height = shape.height();
+  const fill = shape.getAttr('faceFill') as string | undefined;
+  const edge = shape.getAttr('faceEdge') as string | undefined;
+  const wide = edge ? num(shape, 'faceEdgeWide') : 0;
+  const copy = (dx: number, dy: number, fillInk?: string, edgeInk?: string): void => {
+    pen.save();
+    turnPen(pen, solid, width / 2, height / 2, dx, dy);
+    outlineOf(pen, shape, width, height);
+    if (fillInk) {
+      pen.setAttr('fillStyle', fillInk);
+      pen.fill();
+    }
+    if (edgeInk && wide > 0) {
+      pen.setAttr('strokeStyle', edgeInk);
+      pen.setAttr('lineWidth', wide);
+      pen.stroke();
+    }
+    pen.restore();
+  };
+  pen.save();
+  // The engine draws an oval from its middle; everything here is from its box's corner.
+  if (shape.getClassName() === 'Ellipse') pen.translate(-width / 2, -height / 2);
+  const steps = depthSteps(pen, shape, Math.hypot(solid.dx, solid.dy));
+  for (let i = steps; i >= 1; i--)
+    copy((solid.dx * i) / steps, (solid.dy * i) / steps, fill && solid.side, edge && solid.side);
+  copy(0, 0, fill, edge);
+  pen.restore();
+};
+
+/** A 3D shape is picked on its face as it lies flat: the box its handles are on. */
+const hitFlat: Draw = (pen, shape) => {
+  const width = shape.width();
+  const height = shape.height();
+  pen.save();
+  if (shape.getClassName() === 'Ellipse') pen.translate(-width / 2, -height / 2);
+  outlineOf(pen, shape, width, height);
+  pen.restore();
+  pen.fillStrokeShape(shape);
+};
+
+/**
+ * Words in 3D: the words in their sides' color, once for every pixel of the way from their back to their face, then
+ * the words themselves (`drawWords`). The pen is turned once for all of them, so each copy's place is said as the
+ * turned pen reads it.
+ */
+const drawSolidWords: Draw = (pen, shape) => {
+  const solid = shape.getAttr('solid') as Solid | undefined;
+  const words: WordsPass = { fill: String(shape.getAttr('ink') ?? '#000000') };
+  if (!solid) return drawWords(pen, shape, [words]);
+  const frame = bentFrame(shape);
+  const steps = depthSteps(pen, shape, Math.hypot(solid.dx, solid.dy));
+  const ux = solid.dx / solid.a;
+  const uy = (solid.dy - solid.b * ux) / solid.d;
+  pen.save();
+  turnPen(pen, solid, frame.width / 2, frame.height / 2);
+  drawWords(pen, shape, [
+    ...Array.from({ length: steps }, (_, i): WordsPass => ({
+      dx: (ux * (steps - i)) / steps,
+      dy: (uy * (steps - i)) / steps,
+      fill: solid.side,
+    })),
+    words,
+  ]);
+  pen.restore();
 };
 
 /** The part of a picture that shows, in the picture's own pixels as it came: every part of it when it isn't cropped. */
@@ -1147,7 +1307,19 @@ function straightEffectAttrs(l: TextLayer): Record<string, unknown> {
     edgeWide: 0,
     edgeFirst: false,
     fillInk: undefined,
+    solid: undefined,
   };
+  // Words in 3D show without an effect. They carry the edge too thin to see (see `again`), so the shadow under them
+  // is the whole thing's, and see-through 3D words fade as one.
+  if (l.threeD)
+    return {
+      ...off,
+      ...solidAttrs(l.threeD, threeDBase(l).base, threeDBase(l).own),
+      sceneFunc: drawSolidWords,
+      ink: l.color,
+      stroke: l.color,
+      strokeWidth: HAIR,
+    };
   if (!fx) return off;
   /**
    * Words drawn more than once. They carry an edge too thin to see, which is never drawn (each copy is inked its
@@ -1444,6 +1616,11 @@ export function dressNode(
       marks: pictures.marks === true,
       sceneFunc: drawEmptyFrame,
       hitFunc: hitBox,
+      // An empty frame is never 3D: nothing of a 3D shape it was made from is left on it.
+      faceFill: undefined,
+      faceEdge: undefined,
+      faceEdgeWide: 0,
+      ...solidAttrs(undefined, 0, '#000000'),
     });
     return;
   }
@@ -1457,12 +1634,33 @@ export function dressNode(
     });
     return;
   }
-  const common = {
-    fill: l.fill ?? undefined,
-    stroke,
-    // An outline with nothing inside is still picked by clicking inside it: the engine's hit test fills every shape.
-    strokeWidth: stroke ? l.strokeWidth : 0,
-  };
+  const threeD = threeDOf(l);
+  const side = threeD ? threeDBase(l) : null;
+  const solid = solidAttrs(threeD, side?.base ?? 0, side?.own ?? '#000000');
+  const sides = (solid['solid'] as Solid | undefined)?.side;
+  const common = sides
+    ? {
+        // In 3D the shape draws itself (`drawSolidShape`), from the fill and edge kept beside its own. Its own are a
+        // fill and an edge whatever it has, the edge too thin to see when it has none: with both, the engine draws
+        // it off to one side first, so its shadow is the whole thing's and a see-through one fades as one.
+        fill: l.fill ?? sides,
+        stroke: stroke ?? sides,
+        strokeWidth: stroke ? l.strokeWidth : HAIR,
+        faceFill: l.fill ?? undefined,
+        faceEdge: stroke,
+        faceEdgeWide: stroke ? l.strokeWidth : 0,
+        ...solid,
+      }
+    : {
+        fill: l.fill ?? undefined,
+        stroke,
+        // An outline with nothing inside is still picked by clicking inside it: the engine's hit test fills every shape.
+        strokeWidth: stroke ? l.strokeWidth : 0,
+        faceFill: undefined,
+        faceEdge: undefined,
+        faceEdgeWide: 0,
+        ...solid,
+      };
   if (l.shape !== 'ellipse') {
     // A box, or a drawn shape: the same box with its own outline. Every setting named either way, so a box that
     // becomes a star (or back) keeps nothing of what it was.
@@ -1473,8 +1671,8 @@ export function dressNode(
       height: l.height,
       cornerRadius: drawn ? 0 : Math.min(l.radius, l.width / 2, l.height / 2),
       drawn,
-      sceneFunc: drawn ? drawShape : undefined,
-      hitFunc: undefined,
+      sceneFunc: sides ? drawSolidShape : drawn ? drawShape : undefined,
+      hitFunc: sides ? hitFlat : undefined,
       lineJoin: drawn ? 'round' : undefined,
     });
     return;
@@ -1486,6 +1684,8 @@ export function dressNode(
     radiusY: l.height / 2,
     offsetX: -l.width / 2,
     offsetY: -l.height / 2,
+    sceneFunc: sides ? drawSolidShape : undefined,
+    hitFunc: sides ? hitFlat : undefined,
   });
 }
 

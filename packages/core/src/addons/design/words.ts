@@ -998,6 +998,29 @@ export const DESIGN_WORDS = {
       waves: 'How many waves',
       wavesValue: (count: number) => (count === 1 ? '1 wave' : `${count} waves`),
       curveStraight: 'Straighten',
+      /** A shape's and words' own: depth, a turn and a shadow (./threed.ts). */
+      threeD: '3D',
+      threeDOn: 'Make it 3D',
+      threeDHint: 'Gives it depth, turned a little so a side shows, over a soft shadow.',
+      threeDWords: 'Words in 3D show without an effect.',
+      threeDDepth: 'Depth',
+      threeDDepthValue: (percent: number) => `${percent}%`,
+      threeDTurn: 'Turn',
+      /** How far a face is turned, said beside the slider: `degrees` below 0 is to the left. */
+      threeDTurnValue: (degrees: number) =>
+        degrees === 0 ? 'Straight on' : `${Math.abs(degrees)}° ${degrees < 0 ? 'left' : 'right'}`,
+      threeDTurnHint: 'Slide left to turn it to the left and right to turn it to the right.',
+      threeDTilt: 'Tilt',
+      /** How far a face is tipped, said beside the slider: `degrees` below 0 is down. */
+      threeDTiltValue: (degrees: number) =>
+        degrees === 0 ? 'Level' : `${Math.abs(degrees)}° ${degrees < 0 ? 'down' : 'up'}`,
+      threeDTiltHint: 'Slide right to tip it up and left to tip it down.',
+      threeDStraight: 'Seen straight on, no depth shows. Turn it or tilt it a little.',
+      threeDColor: 'Side color',
+      threeDOwnColor: 'A shade of its own color. Pick another here.',
+      threeDUseOwn: 'Use a shade of its own color',
+      threeDShadow: 'Shadow under it',
+      threeDShadowValue: (percent: number) => (percent === 0 ? 'None' : `${percent}%`),
       /** A QR code's own. */
       link: 'Where it goes',
       linkBad: 'A QR code needs a link to open.',
@@ -1690,6 +1713,7 @@ export const DESIGN_STEP_WORDS = {
     cells: 'its words',
     tableLook: 'how it looks',
     effect: 'its effect',
+    threeD: 'its 3D',
     frame: 'the shape it’s cut to',
     crop: 'the part of it that shows',
     icon: 'which icon it is',
@@ -1730,6 +1754,10 @@ export const DESIGN_STEP_WORDS = {
   notAFont: (said: string, some: readonly string[]) =>
     `“${said}” isn’t one of the fonts here. Say brand for the brand font, or pick one like ${some.join(', ')}.`,
   nothingToChange: 'Say what to change about it: its words, its color, its size or where it sits.',
+  threeDOff:
+    'threeD: false makes it flat again, so there’s no depth, turn, tilt, side color or shadow to set with it. Leave threeD out to change its 3D, or leave the rest out to take it off.',
+  threeDOrEffect:
+    'Words in 3D show without an effect, so a step can’t ask for both. Say the effect, which makes them flat again, or the 3D, which takes their effect off.',
   notForWords: (what: string) =>
     `That’s a box of words, so it has no ${what}. Its words, font, size, color and place can change.`,
   notForShape: (what: string) =>

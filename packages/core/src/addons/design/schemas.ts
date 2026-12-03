@@ -74,6 +74,7 @@ import {
 import { STARTER_KINDS } from './starters/def';
 import { WORD_LOOK_KEYS } from './looks';
 import { ORDERS, SHAPE_STARTERS, TEXT_STARTERS } from './things';
+import { THREE_D_TURN_MOST } from './threed';
 
 const uuid = z.uuid();
 
@@ -179,6 +180,10 @@ export const DesignGetOutput = DesignRow.extend({
    * one that's there. A clip whose file was deleted isn't among them, and the editor says so.
    */
   clipFiles: ClipFiles,
+  /**
+   * The same for 3D (docs/designstudio.md, "3D"): this API keeps a shape's and a box of words' `threeD`.
+   */
+  threeD: z.literal(true),
 });
 export type DesignGetOutput = z.infer<typeof DesignGetOutput>;
 
@@ -983,6 +988,45 @@ export const DesignStep = z.object({
     .max(1)
     .optional()
     .describe('How much of the effect: 0 is barely there, 1 is a lot. Left out: about half.'),
+  threeD: z
+    .boolean()
+    .optional()
+    .describe(
+      'For a shape (not a line or a frame) or words: true makes it 3D, which gives it depth, turned a little so a side shows, over a soft shadow; false makes it flat again. Words in 3D show without an effect, so making them 3D takes their effect off, and an effect makes them flat again. A picture of the design, a PDF and a video all show it.',
+    ),
+  threeDDepth: z
+    .number()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe(
+      'How deep a 3D thing is: 0 is thin, 1 as deep as it goes. Left out: about a third. Said on a flat thing, it makes it 3D.',
+    ),
+  threeDTurn: z
+    .number()
+    .min(-THREE_D_TURN_MOST)
+    .max(THREE_D_TURN_MOST)
+    .optional()
+    .describe(
+      `How far a 3D thing’s face is turned to the side, in degrees, up to ${THREE_D_TURN_MOST} either way: below 0 to the left, so its depth shows on its right; above 0 to the right, so it shows on its left. Left out: -20. At 0 with no tilt it’s seen straight on and no depth shows.`,
+    ),
+  threeDTilt: z
+    .number()
+    .min(-THREE_D_TURN_MOST)
+    .max(THREE_D_TURN_MOST)
+    .optional()
+    .describe(
+      `How far a 3D thing’s face is tipped, in degrees, up to ${THREE_D_TURN_MOST} either way: above 0 up, so its depth shows below it; below 0 down, so it shows above. Left out: 15.`,
+    ),
+  threeDColor: ColorSaid.optional().describe(
+    'The color of a 3D thing’s sides. Left out, or none: a darker shade of its own color (a paler one where it’s nearly black), which changes with it.',
+  ),
+  threeDShadow: z
+    .number()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe('The soft shadow under a 3D thing: 0 is none, 1 a lot. Left out: 0.4.'),
   frame: z
     .enum(PICTURE_FRAMES)
     .optional()

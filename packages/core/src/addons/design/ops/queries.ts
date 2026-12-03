@@ -209,6 +209,7 @@ export const designGet = defineAddonQuery(designAddon, {
       soundFile: await soundFileOf(ctx, doc),
       clips: true as const,
       clipFiles: await clipFilesOf(ctx, doc),
+      threeD: true as const,
     };
   },
 });

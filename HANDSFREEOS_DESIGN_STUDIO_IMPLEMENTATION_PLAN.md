@@ -708,6 +708,22 @@ missing from what the Assistant makes and changes today).
 - **Where it differs from the ask.** Seven products where four were named. It's a picture of a design, not a
   thing on a page. Nothing on the phone yet, and no placing by hand. No migration.
 
+## Part 22 as built
+
+- **Make it 3D** is in the panel on the right, for a box of words and for any shape but a line or a frame. It
+  gives the thing depth, turns and tips it so a side shows, and puts a soft shadow under it.
+- **Five things to set:** Depth, Turn, Tilt, Side color and Shadow under it. The sides start as a shade of the
+  thing's own color.
+- **Drawn by our own code,** with no 3D library: a turned face, then its outline again and again back to where
+  its back is. The browser and the worker draw it the same, so a file, a video and a product's picture match
+  the page.
+- **Words in 3D show without an effect.** Making words 3D takes their effect off, and picking an effect makes
+  them flat again. Curved and wavy words can be 3D.
+- **The Assistant** makes a thing 3D with a step on a Confirm card: `change` with `threeD`, and `threeDDepth`,
+  `threeDTurn`, `threeDTilt`, `threeDColor` and `threeDShadow`.
+- **Where it differs from the ask.** A tilt came with the turn. There's no perspective, so nothing gets smaller
+  further away. Not for pictures, icons, graphics, charts or tables. No migration.
+
 ## Staying clear of Canva
 
 The add-on takes the idea of an easy design tool, which nobody owns, and nothing of Canva's own. This is care, not

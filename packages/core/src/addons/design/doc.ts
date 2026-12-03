@@ -22,6 +22,7 @@
  * it gives way to the next (`turn`). An older drawing has none, and plays as a row of still pages. Part 16c added a
  * sound (./sound.ts): one under the whole design (`sound`), heard when it plays, which an older drawing lacks too.
  * Part 19 added video clips (./clips.ts): one more place a picture may be from (`clip`), which no older drawing has.
+ * Part 22 added 3D (./threed.ts): a shape or a box of words may carry `threeD`, which an older drawing lacks too.
  */
 import { z } from 'zod';
 import { FORM_DEFAULT_FONT, FORM_FONTS, isFontName } from '../../look/fonts';
@@ -44,6 +45,7 @@ import { Motion, PAGE_SECONDS_LEAST, PAGE_SECONDS_MOST, PAGE_TURNS } from './mot
 import { STOCK_PHOTO_BY_LINK, STOCK_PHOTO_ID, STOCK_PHOTO_URL } from './photos';
 import { DRAWN_SHAPE_KEYS, DRAWN_SHAPES, type DrawnShapeKey } from './shapes';
 import { DESIGN_UNITS, designSizeOf, ownSizeProblem, sameMeasure } from './sizes';
+import { THREE_D_NEW, THREE_D_TURN_MOST } from './threed';
 import { DesignSound } from './sound';
 import {
   TABLE_ALIGNS,
@@ -179,6 +181,27 @@ const base = {
   motion: Motion.optional(),
 };
 
+/**
+ * A shape or words in 3D (./threed.ts): given depth, turned and tipped so a side of it shows, with a soft shadow
+ * under it. Its depth is a share of its own size, so it looks the same on a business card and a banner.
+ */
+export const ThreeD = z.object({
+  /** How deep it is: 0 is thin, 1 as deep as it goes. */
+  depth: z.number().min(0).max(1).default(THREE_D_NEW.depth),
+  /** Degrees its face is turned: above 0 to the right, so its left side shows; below 0 to the left. */
+  turn: z.number().min(-THREE_D_TURN_MOST).max(THREE_D_TURN_MOST).default(THREE_D_NEW.turn),
+  /** Degrees its face is tipped: above 0 up, so its underside shows; below 0 down. */
+  tilt: z.number().min(-THREE_D_TURN_MOST).max(THREE_D_TURN_MOST).default(THREE_D_NEW.tilt),
+  /**
+   * Its sides' color, kept as picked: it doesn't follow the brand kit. Left out: its own color, darker, which
+   * changes with it.
+   */
+  color: DesignColor.optional(),
+  /** The soft shadow under it: 0 is none, 1 a lot. */
+  shadow: z.number().min(0).max(1).default(THREE_D_NEW.shadow),
+});
+export type ThreeD = z.infer<typeof ThreeD>;
+
 export const TEXT_WEIGHTS = [400, 500, 600, 700] as const;
 export type TextWeight = (typeof TEXT_WEIGHTS)[number];
 export const TEXT_WEIGHT_NAMES: Readonly<Record<TextWeight, string>> = {
@@ -268,6 +291,8 @@ export const TextLayer = z.object({
   wave: z.number().min(-1).max(1).optional(),
   /** How many waves cross a wavy box, 1 to 8. Left out: two. */
   waves: z.number().int().min(1).max(8).optional(),
+  /** Left out: flat. Words in 3D show without an effect: where a box says both, this wins. */
+  threeD: ThreeD.optional(),
 });
 export type TextLayer = z.infer<typeof TextLayer>;
 
@@ -389,6 +414,8 @@ export const ShapeLayer = z.object({
   lockRatio: z.boolean().optional(),
   /** Set on an empty frame (./frames.ts): a shape that waits for a picture, and becomes one cut to it. */
   forPicture: z.boolean().optional(),
+  /** Left out: flat. A line and an empty frame are never 3D: on them it isn't read. */
+  threeD: ThreeD.optional(),
 });
 export type ShapeLayer = z.infer<typeof ShapeLayer>;
 
@@ -570,6 +597,23 @@ export const DesignLayer = z.discriminatedUnion('kind', [
 ]);
 export type DesignLayer = z.infer<typeof DesignLayer>;
 export type DesignLayerKind = DesignLayer['kind'];
+
+/** Whether a thing can be 3D: words, and any shape but a line or an empty frame. */
+export const takesThreeD = (l: DesignLayer): l is TextLayer | ShapeLayer =>
+  l.kind === 'text' || (l.kind === 'shape' && l.shape !== 'line' && !l.forPicture);
+
+/** A thing's 3D as it's drawn: none on a thing that can't be 3D, whatever it carries. */
+export const threeDOf = (l: DesignLayer): ThreeD | undefined =>
+  takesThreeD(l) ? l.threeD : undefined;
+
+/**
+ * What a thing's depth is a share of (./threed.ts), and the color its sides are a darker one of: its words' size
+ * and color, or a shape's shorter side and its fill (its outline, with no fill).
+ */
+export const threeDBase = (l: TextLayer | ShapeLayer): { base: number; own: string } =>
+  l.kind === 'text'
+    ? { base: l.size, own: l.color }
+    : { base: Math.min(l.width, l.height), own: l.fill ?? l.stroke ?? '#000000' };
 
 /**
  * A page's own size (docs/designstudio.md, "Pages of different sizes"): a ready one by its key, or one typed in,
