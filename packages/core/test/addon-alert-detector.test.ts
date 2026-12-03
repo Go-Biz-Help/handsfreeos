@@ -120,7 +120,7 @@ describe('addon_alert', () => {
     expect(d.detect(facts({ assigneeUserId: uid(31) }), settings, NOW)!.assignee).toBe(uid(31));
   });
 
-  it('opens the add-on’s own page, and is never handed off, assigned or dismissed from Home', () => {
+  it('opens the add-on’s own page, and is never handed off or assigned from Home, though a person may clear it', () => {
     const item = {
       kind: 'addon_alert' as const,
       subject: { type: 'addon_alert', id: uid(7) },
@@ -154,6 +154,7 @@ describe('addon_alert', () => {
     expect(mayTakeAttentionAction(owner, 'addon_alert', 'handle')).toBe(true);
     expect(mayTakeAttentionAction(owner, 'addon_alert', 'snooze')).toBe(true);
     expect(mayTakeAttentionAction(owner, 'addon_alert', 'assign')).toBe(false);
-    expect(mayTakeAttentionAction(owner, 'addon_alert', 'dismiss')).toBe(false);
+    // Every card can be dismissed or marked done (the owner, 2026-12-03).
+    expect(mayTakeAttentionAction(owner, 'addon_alert', 'dismiss')).toBe(true);
   });
 });
