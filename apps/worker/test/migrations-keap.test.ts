@@ -701,3 +701,22 @@ describe('appointments', () => {
     expect([...first.records, ...second.records].map((r) => r.objectId)).toEqual(['1', '2']);
   });
 });
+
+describe('words that came as HTML', () => {
+  it('takes every tag off, even one split around another, and reads each entity once', () => {
+    const [note] = newAdapter().normalize(
+      {
+        objectType: 'note',
+        objectId: '9',
+        parentObjectId: '42',
+        sourceCreatedAt: new Date('2024-01-01T00:00:00Z'),
+        payload: {
+          id: 9,
+          text: '<p>Gate &amp;lt;b&amp;gt; 1234 &#8212; ok</p><scr<i>ipt>alert(1)</script>',
+        },
+      },
+      context(),
+    );
+    expect(note!.data['body']).toBe('Gate &lt;b&gt; 1234 — ok\nalert(1)');
+  });
+});
