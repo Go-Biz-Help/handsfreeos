@@ -141,7 +141,8 @@ export const taskDueJob: JobHandler = async (ctx) => {
       title: atTime ? 'Reminder' : `Due ${whenFrom(due, ctx.now, t.tz || 'UTC')}`,
       about: 'Task',
       body: t.customer ? `${t.title} · ${t.customer}` : t.title,
-      path: `/app/w/${scope.workspaceId}/tasks`,
+      // The task itself, opened on Tasks (`?task=`), not the list.
+      path: `/app/w/${scope.workspaceId}/tasks?task=${taskId}`,
       refs: {
         taskId,
         ...(t.person_id ? { personId: t.person_id } : {}),

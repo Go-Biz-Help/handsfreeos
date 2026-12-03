@@ -155,7 +155,8 @@ export const ROUTES: readonly Rule[] = [
   { web: 'money/expenses', phone: 'money/expenses', query: ['add'] },
   // Raising a document (`…/new`) and one plan's own page have no rule, so the map's own fallback opens the web:
   // making and editing documents, and managing a plan, are the web's in M10.
-  { web: 'workflows/approvals', phone: 'approvals', query: ['filter'] },
+  // A notification opens at its own approval (`?approval=`) or the teammate's draft (`?draft=`), edged for a moment.
+  { web: 'workflows/approvals', phone: 'approvals', query: ['filter', 'approval', 'draft'] },
   // Ask HandsFreeOS. On the web it's a panel over whatever page you're on, which `/assistant` opens; on the phone
   // `handsfreeos://app/w/<business>/assistant` opens the Assistant full screen. A scheduled question's answer
   // (`?chat=<id>`, its push and email) opens in its own chat. The Ask HandsFreeOS widget's `?talk=1` starts talking

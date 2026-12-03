@@ -241,7 +241,8 @@ describe('given a task', () => {
     const mail = await waitForMail(w.member.email, 'Task for you: Measure the Burroughs roof');
     expect(mail.text).toContain('gave you a task at');
     expect(mail.text).toContain('Notes: Bring the long ladder.');
-    expect(mail.text).toContain(`/app/w/${w.workspaceId}/tasks`);
+    // The task itself, as its push opens it.
+    expect(mail.text).toContain(`/app/w/${w.workspaceId}/tasks?task=${taskId}`);
 
     // Marco gives it back to Dale himself... and takes another for himself: only Dale's is emailed.
     await as(w.member, taskUpdate, {
