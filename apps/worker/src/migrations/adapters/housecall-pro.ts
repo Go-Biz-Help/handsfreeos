@@ -53,7 +53,13 @@ import type {
   SourceRecord,
   SourceScope,
 } from '@hfos/core/server';
-import { CANONICAL_SCHEMA_VERSION, migrationCategory, releaseCapability } from '@hfos/core/server';
+import {
+  CANONICAL_SCHEMA_VERSION,
+  isSourceRateLimit,
+  migrationCategory,
+  releaseCapability,
+  SourceRateLimitError,
+} from '@hfos/core/server';
 
 export const HCP_ADAPTER_VERSION = '1.0.0';
 const SYSTEM = 'housecall_pro';
@@ -65,8 +71,19 @@ const PAGE_SIZE = 100;
 /** How many of one page's records are asked about at once, when the list leaves something off. */
 const DETAIL_CONCURRENCY = 4;
 
-/** How many times one request is asked again after a 429 before the batch is left to its own backoff. */
-const RATE_LIMIT_TRIES = 6;
+/**
+ * How many times one request is asked, in all, when Housecall Pro says to slow down for a few seconds. A longer
+ * wait, or one more 429, goes back to the engine as a `SourceRateLimitError`, which puts the batch back in the
+ * queue for as long as was asked: an adapter never sits on a long wait itself, because the loop running its batch
+ * also sends a business's texts and emails.
+ */
+const RATE_LIMIT_TRIES = 3;
+
+/** The longest wait sat out here, in place. Anything longer is the engine's to wait. */
+const SHORT_WAIT_MS = 10_000;
+
+/** How long the engine is asked to wait when Housecall Pro said to slow down without saying for how long. */
+const DEFAULT_RATE_WAIT_MS = 60_000;
 
 /** How many times a request that timed out, dropped, or met a busy server is asked, in all. */
 const NETWORK_TRIES = 3;
@@ -371,9 +388,7 @@ export function createHousecallProAdapter(
           `Housecall Pro answered ${res.status}${body ? `: ${body.slice(0, 200)}` : ''}`,
           res.status,
           code,
-          Number.isFinite(retryAfter) && retryAfter > 0
-            ? Math.min(retryAfter * 1000, 30_000)
-            : undefined,
+          Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : undefined,
         );
       }
       return (await res.json()) as T;
@@ -383,8 +398,8 @@ export function createHousecallProAdapter(
   };
 
   /**
-   * One GET, waiting out a rate limit and a dropped connection rather than failing on either. Every call here is
-   * a read, so asking twice changes nothing over there.
+   * One GET, waiting out a short rate limit and a dropped connection rather than failing on either. Every call
+   * here is a read, so asking twice changes nothing over there.
    */
   const call = async <T>(headers: Record<string, string>, path: string): Promise<T> => {
     for (let attempt = 1; ; attempt++) {
@@ -397,8 +412,14 @@ export function createHousecallProAdapter(
           await sleep(2_000 * attempt);
           continue;
         }
-        if (err.code !== 'rate_limited' || attempt >= RATE_LIMIT_TRIES) throw e;
-        await sleep(err.retryAfterMs ?? 2_000 * attempt);
+        if (err.code !== 'rate_limited') throw e;
+        const wait = err.retryAfterMs ?? 2_000 * attempt;
+        if (attempt >= RATE_LIMIT_TRIES || wait > SHORT_WAIT_MS)
+          throw new SourceRateLimitError(
+            'Housecall Pro asked us to slow down. The move carries on by itself once it lets us.',
+            err.retryAfterMs ?? DEFAULT_RATE_WAIT_MS,
+          );
+        await sleep(wait);
       }
     }
   };
@@ -716,6 +737,8 @@ export function createHousecallProAdapter(
       for (const w of plan.walks) count += await countOf(headers, WALKS[w]);
       return { category, count, countQuality: plan.countQuality, capability, notes, findings: [] };
     } catch (e) {
+      // Busy, not broken: the scan's batch goes back in the queue and counts this category when it may.
+      if (isSourceRateLimit(e)) throw e;
       const err = e as HcpError;
       const label = migrationCategory(category)?.label.toLowerCase() ?? category;
       if (err.code === 'unauthorized' || err.code === 'forbidden') {
@@ -830,7 +853,18 @@ export function createHousecallProAdapter(
             403,
             'token_rejected',
           );
-        throw e;
+        if (isSourceRateLimit(e))
+          throw new HcpError(
+            'Housecall Pro asked us to slow down. Wait a minute, then paste the key again.',
+            429,
+            'rate_limited',
+          );
+        // Never Housecall Pro's own answer: it can echo what was sent, and that was a live key.
+        throw new HcpError(
+          'Housecall Pro didn’t answer properly just now. Wait a minute, then paste the key again.',
+          502,
+          'source_unavailable',
+        );
       }
       const id = asString(company['id']);
       if (!id)

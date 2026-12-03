@@ -130,6 +130,23 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
         'A token reaches one sub-account. Moving several? Connect each one with its own token, then choose where each one lands — several can share one business.',
     },
   },
+  /**
+   * The key only: Housecall Pro offers a sign-in to its own partners alone. Its API is on the MAX plan only, and
+   * only an admin can make a key, so both are said before anyone goes looking (2026-12-03).
+   */
+  housecall_pro: {
+    blurb: 'Customers, jobs and visits, estimates, invoices and notes. Needs the MAX plan.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      hint: 'In Housecall Pro: **My Apps** → **All Apps** → **API Key Management** → **Generate API Key**, choose **Read-only**, and copy the key. Only an admin can make one, and Housecall Pro’s API works only on its **MAX plan**.',
+      blurb:
+        'You make a read-only API key in Housecall Pro and paste it here. Housecall Pro offers its API only on the MAX plan, so check your plan first.',
+      account: null,
+      reach:
+        'One key reaches the company it was made in and every location under it. Choose where each location lands — several can share one business.',
+    },
+  },
 };
 
 /** The adapters that actually work today: the ones with a way in. The rest are named so the seam is the same. */

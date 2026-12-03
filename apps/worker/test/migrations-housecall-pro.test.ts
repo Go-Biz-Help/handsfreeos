@@ -6,7 +6,12 @@
  */
 import {
   CANONICAL_TYPES,
+  isSourceRateLimit,
+  LIVE_SOURCES,
+  MIGRATION_SOURCE_DOORS,
   parseCanonical,
+  PRIVATE_TOKEN_SOURCES,
+  SIGN_IN_SOURCES,
   type CanonicalEnvelope,
   type MappingContext,
   type SourceConnection,
@@ -138,6 +143,25 @@ describe('connecting Housecall Pro with an API key', () => {
     );
   });
 
+  it('is offered on the screen as a pasted key only, with the MAX plan said up front', () => {
+    expect(LIVE_SOURCES).toContain('housecall_pro');
+    expect(PRIVATE_TOKEN_SOURCES).toContain('housecall_pro');
+    expect(SIGN_IN_SOURCES).not.toContain('housecall_pro');
+    const door = MIGRATION_SOURCE_DOORS.housecall_pro!;
+    expect(door.token?.account).toBeNull();
+    expect(door.blurb).toMatch(/MAX plan/);
+    expect(door.token?.hint).toMatch(/API Key Management.*admin.*MAX plan/);
+  });
+
+  it('never repeats Housecall Pro’s own answer when the key could not be tried', async () => {
+    serve(() => new Response('internal error echoing Token abc123', { status: 500 }));
+    const err = (await adapter.connectWithToken!({ token: 'abc123', accountId: '' }).catch(
+      (e: unknown) => e,
+    )) as Error;
+    expect(err.message).toMatch(/Wait a minute/);
+    expect(err.message).not.toMatch(/abc123/);
+  });
+
   it('refuses two values pasted as one before asking anyone', async () => {
     const calls = serve(() => ({}));
     await expect(adapter.connectWithToken!({ token: 'abc def', accountId: '' })).rejects.toThrow(
@@ -208,6 +232,33 @@ describe('reading page by page', () => {
     });
     const { records } = await readAll('contacts');
     expect(records).toHaveLength(5);
+  });
+
+  it('hands a long wait back to the engine rather than sitting on it', async () => {
+    const calls = serve(
+      () => new Response('slow down', { status: 429, headers: { 'retry-after': '120' } }),
+    );
+    const err = await adapter
+      .list(connection, scope, 'contacts', { limit: 100 })
+      .catch((e: unknown) => e);
+    expect(isSourceRateLimit(err)).toBe(true);
+    expect((err as { retryAfterMs: number }).retryAfterMs).toBe(120_000);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('gives up waiting in place after a few short tries', async () => {
+    const calls = serve(() => new Response('slow down', { status: 429 }));
+    const err = await adapter
+      .list(connection, scope, 'contacts', { limit: 100 })
+      .catch((e: unknown) => e);
+    expect(isSourceRateLimit(err)).toBe(true);
+    expect(calls).toHaveLength(3);
+  });
+
+  it('lets a scan wait when Housecall Pro is busy, rather than calling the count unknown', async () => {
+    serve(() => new Response('slow down', { status: 429, headers: { 'retry-after': '90' } }));
+    const err = await adapter.inspectCapabilities(connection, scope).catch((e: unknown) => e);
+    expect(isSourceRateLimit(err)).toBe(true);
   });
 
   it('reads the price book’s services and then its materials', async () => {
