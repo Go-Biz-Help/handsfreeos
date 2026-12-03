@@ -12,6 +12,7 @@ import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { publicEnv } from '@/lib/env';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
 import type { ReviewConnectionRow, ReviewRow } from '@/lib/api/types';
+import { useRingItem } from '@/lib/ring-item';
 
 const PROVIDER_LABEL = { google: 'Google', facebook: 'Facebook' } as const;
 
@@ -41,6 +42,7 @@ export function ReviewsBoard({
   connections,
   summary,
   canManage,
+  opened = null,
 }: {
   workspaceId: string;
   reviews: ReviewRow[];
@@ -53,8 +55,11 @@ export function ReviewsBoard({
     unanswered: number;
   };
   canManage: boolean;
+  /** The review a notification is about (`?review=`): brought into view and ringed. Null for none. */
+  opened?: string | null;
 }) {
   const router = useRouter();
+  useRingItem(opened);
   // An answer posted from another screen (a teammate's, or the Assistant's) shows here without a reload.
   useLiveRefresh(['review', 'review_connection']);
   const [busy, setBusy] = useState<string | null>(null);
@@ -245,7 +250,12 @@ export function ReviewsBoard({
       )}
 
       {shown.map((review) => (
-        <Card key={review.id} className="space-y-2 p-3" data-testid={`review-${review.id}`}>
+        <Card
+          key={review.id}
+          className="space-y-2 p-3"
+          data-item={review.id}
+          data-testid={`review-${review.id}`}
+        >
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{review.authorName ?? 'Someone'}</span>
             {review.rating !== null && <Stars rating={review.rating} />}

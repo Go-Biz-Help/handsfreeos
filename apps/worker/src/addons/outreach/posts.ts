@@ -40,6 +40,7 @@ import type { Platform } from '@hfos/core/addons/outreach/networks';
 import { asWorker, rows, sql, type Tx } from '@hfos/db/client';
 import type { JobResult } from '../../jobs';
 import { AiAskError, askStructured } from '../../ai/ask';
+import { todayHref } from '@hfos/core/addons/outreach/push-links';
 import { pushAddonNotice } from '../alerts';
 import { scheduleAddonJob } from '../queue';
 import type {
@@ -52,7 +53,6 @@ import { businessKnows } from './knows';
 import { queueReferral } from './referrals';
 
 export const CHECK_POSTS_JOB = 'outreach.check_posts';
-const TODAY_HREF = '/a/outreach?view=today';
 /** How many posts one check takes. */
 export const CHECK_POSTS_BATCH = 20;
 const HOUR = 3_600_000;
@@ -276,8 +276,8 @@ export async function postChecked(ctx: AddonEventContext): Promise<void> {
       userIds: [post.user_id],
       permission: 'outreach.use',
       ...strongPostPushWords(post.name, post.group, post.check_why, post.platform),
-      // Today on the post's own network: each network's list is its own.
-      href: post.platform === 'facebook' ? TODAY_HREF : `${TODAY_HREF}&net=${post.platform}`,
+      // "At the top of your list for today": that list on the post's own network, at the post (decision 202).
+      href: todayHref({ net: post.platform, part: 'list', item: postId }),
       collapseKey: `post-${postId}`,
       personId: post.person_id,
     });
@@ -312,7 +312,8 @@ export async function commentReplied(ctx: AddonEventContext): Promise<void> {
       userIds: [post.user_id],
       permission: 'outreach.use',
       ...demoYesPushWords(post.name, post.platform),
-      href: `${TODAY_HREF}&net=${post.platform}`,
+      // Their answer is on Today's list till its reply is drafted: there, at it (decision 202).
+      href: todayHref({ net: post.platform, part: 'list', item: postId }),
       collapseKey: `reply-${postId}`,
       personId: post.person_id,
     });

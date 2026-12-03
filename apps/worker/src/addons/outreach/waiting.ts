@@ -14,8 +14,8 @@
  *
  * A reply handed over pushes at once whatever the setting (./alerts.ts), and friend requests they got never push:
  * Facebook tells people of those itself. Someone accepting theirs pushes only when they switched that on (./alerts.ts,
- * decision 101). Every push goes to the person alone, on their add-ons switch, and opens Waiting for
- * you. What they choose and their hours are read as their Waiting for you reads them (`outreach.waiting`, asked on
+ * decision 101). Every push goes to the person alone, on their add-ons switch, and opens Needs you at what it's about
+ * (decision 202): one for each at its part and the thing itself, the bundle at the part of what it counts first. What they choose and their hours are read as their Waiting for you reads them (`outreach.waiting`, asked on
  * their behalf), so the phone and the extension's pop-ups follow one rule.
  */
 import { underAPost } from '@hfos/core/addons/outreach/automation';
@@ -35,6 +35,8 @@ import {
 } from '@hfos/core/addons/outreach/waiting-words';
 import { HfosError } from '@hfos/core';
 import { executeQuery } from '@hfos/core/server';
+import { bundlePart, needsYouHref } from '@hfos/core/addons/outreach/push-links';
+import type { NeedsPart } from '@hfos/core/addons/outreach/page-parts';
 import { asWorker, rows, sql } from '@hfos/db/client';
 import type { JobResult } from '../../jobs';
 import { pushAddonNotice } from '../alerts';
@@ -42,7 +44,6 @@ import { scheduleAddonJob } from '../queue';
 import type { AddonEventContext, AddonJobContext, AddonScopeContext } from '../types';
 
 export const WAITING_PUSH_JOB = 'outreach.waiting_push';
-export const WAITING_HREF = '/a/outreach?view=waiting';
 
 /** Refused because the person may not use Social Outreach here, or it's turned off (`addon_inactive`, a 403). */
 export const refusedForGood = (e: unknown): e is HfosError =>
@@ -111,11 +112,18 @@ async function armBundle(
   );
 }
 
-/** What began to wait, for a push of its own: its words' part (`eachPushWords`), and whose it is. */
+/**
+ * What began to wait, for a push of its own: its words' part (`eachPushWords`), whose it is, and the thing itself for
+ * the push to open at (its send, or its need): null when it isn't known.
+ */
 type Nudge = EachPush & {
   readonly profileId: string;
   readonly personId: string | null;
+  readonly item: string | null;
 };
+
+/** The part of Needs you a thing waits in (decision 196: comments have their own). */
+const partOf = (kind: EachPush['kind']): NeedsPart => kind;
 
 /** Something began to wait for the person: a push now, or the bundled one armed, as they chose. */
 async function nudge(ctx: AddonEventContext, userId: string, what: Nudge): Promise<void> {
@@ -128,7 +136,7 @@ async function nudge(ctx: AddonEventContext, userId: string, what: Nudge): Promi
       userIds: [userId],
       permission: 'outreach.use',
       ...eachPushWords(what),
-      href: WAITING_HREF,
+      href: needsYouHref(partOf(what.kind), what.item),
       // The same person's newer one replaces it on the phone.
       collapseKey: `waiting-${what.profileId}`,
       personId: what.personId,
@@ -146,6 +154,7 @@ export async function sendWaits(ctx: AddonEventContext): Promise<void> {
     handOver?: boolean;
     userId?: string;
     kind?: string;
+    sendId?: string;
   };
   if (!p.waits || p.handOver || !p.userId || !ctx.event.entityId) return;
   const userId = p.userId;
@@ -153,9 +162,9 @@ export async function sendWaits(ctx: AddonEventContext): Promise<void> {
   // A reply in a group goes under its post as a comment does (decision 114).
   const comment = p.kind !== undefined && underAPost(p.kind);
   const [still] = await asWorker(ctx.db, ctx.scope, (tx) =>
-    rows<{ name: string; person_id: string | null; platform: Platform }>(
+    rows<{ id: string; name: string; person_id: string | null; platform: Platform }>(
       tx,
-      sql`select p.name, p.person_id, p.platform from addon_outreach.sends s
+      sql`select s.id, p.name, p.person_id, p.platform from addon_outreach.sends s
           join addon_outreach.profiles p on p.workspace_id = s.workspace_id and p.id = s.profile_id
           where s.workspace_id = ${ctx.scope.workspaceId} and s.user_id = ${userId}
             and s.profile_id = ${profileId} and s.state = 'waiting'
@@ -171,6 +180,8 @@ export async function sendWaits(ctx: AddonEventContext): Promise<void> {
     name: still.name,
     personId: still.person_id,
     platform: still.platform,
+    // The one drafted (events from before it said: the one still waiting).
+    item: typeof p.sendId === 'string' ? p.sendId : still.id,
   });
 }
 
@@ -203,6 +214,7 @@ export async function needNoted(ctx: AddonEventContext): Promise<void> {
     personId: need.person_id,
     step: need.step,
     platform: need.platform,
+    item: ctx.event.entityId,
   });
 }
 
@@ -230,7 +242,7 @@ export async function waitingPushJob(ctx: AddonJobContext): Promise<JobResult> {
       userIds: [userId],
       permission: 'outreach.use',
       ...words,
-      href: WAITING_HREF,
+      href: needsYouHref(bundlePart(list.kinds, list.comments)),
       // A newer one replaces the older on the phone.
       collapseKey: `waiting-${userId}`,
     });

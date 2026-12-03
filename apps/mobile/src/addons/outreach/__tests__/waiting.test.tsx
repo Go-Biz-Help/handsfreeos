@@ -24,6 +24,8 @@ import {
   SEND_STATE_SQL,
   skipSend,
 } from '../actions';
+import { SettingFlashContext } from '@/settings/use-setting-flash';
+
 import { pendingSendIds } from '../copy';
 import { PersonMenuScope } from '../person-menu';
 import { unheardOf, WaitingBody, type WaitingFromServer } from '../waiting';
@@ -200,6 +202,29 @@ describe('Needs you’s parts on the phone (decision 193)', () => {
     expect(
       within(screen.getByTestId('waiting-part-empty')).getByText(PAGE_PART_WORDS.needsPartEmpty),
     ).toBeTruthy();
+  });
+
+  it('edges the thing a push opened it at, in its part (decision 202)', async () => {
+    const reveal = jest.fn();
+    await render(
+      <SettingFlashContext.Provider value={{ flashing: { key: id(50), at: NOW }, reveal }}>
+        <WaitingBody
+          phone={waitingOfCopy([], ME)}
+          server={SERVER}
+          serverError={null}
+          online
+          timeZone={TZ}
+          now={NOW}
+          parts={{ asked: 'need', onPick: jest.fn() }}
+          {...handlers()}
+        />
+      </SettingFlashContext.Provider>,
+    );
+    // The step the push was about: its part open, and the card edged; nothing else is.
+    expect(screen.getByTestId('waiting-need')).toBeTruthy();
+    expect(screen.getByTestId(`flash-${id(50)}`)).toBeTruthy();
+    expect(screen.queryByTestId(`flash-${id(60)}`)).toBeNull();
+    expect(reveal).toHaveBeenCalled();
   });
 
   it('has no row while nothing waits', async () => {
