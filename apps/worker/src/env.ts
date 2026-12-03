@@ -765,9 +765,12 @@ export function readEnv(env: NodeJS.ProcessEnv = process.env): WorkerEnv {
     throw new Error('ADDON_CONNECTORS must be real or fake');
   if (production && addonConnectors === 'fake')
     throw new Error('ADDON_CONNECTORS=fake is for development and tests only');
-  const addonPlatformKeys = withFalKey(
-    withUnsplashKey(readAddonPlatformKeys(env.ADDON_PLATFORM_KEYS), env.UNSPLASH_ACCESS_KEY),
-    env.FAL_KEY,
+  const addonPlatformKeys = withCoverrKey(
+    withFalKey(
+      withUnsplashKey(readAddonPlatformKeys(env.ADDON_PLATFORM_KEYS), env.UNSPLASH_ACCESS_KEY),
+      env.FAL_KEY,
+    ),
+    env.COVERR_API_KEY,
   );
 
   const reminder = env.UNANSWERED_ALERT_MS ? Number(env.UNANSWERED_ALERT_MS) : null;
@@ -948,6 +951,19 @@ function withFalKey(
   const key = (falKey ?? '').trim();
   if (!key || keys['design.fal']) return keys;
   return { ...keys, 'design.fal': { key } };
+}
+
+/**
+ * COVERR_API_KEY: HandsFreeOS's key at Coverr, for Design Studio's free videos and music (addons/design/stock.ts). One
+ * secret of its own, like Unsplash's; read as ADDON_PLATFORM_KEYS' `design.coverr`, which wins when both are set.
+ */
+function withCoverrKey(
+  keys: Readonly<Record<string, Readonly<Record<string, string>>>>,
+  apiKey: string | undefined,
+): Readonly<Record<string, Readonly<Record<string, string>>>> {
+  const key = (apiKey ?? '').trim();
+  if (!key || keys['design.coverr']) return keys;
+  return { ...keys, 'design.coverr': { apiKey: key } };
 }
 
 /**

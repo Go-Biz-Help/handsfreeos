@@ -40002,6 +40002,24 @@ export interface operations {
                          * @enum {string}
                          */
                         chart?: "column" | "bar" | "line" | "area" | "pie" | "donut" | "funnel" | "progress" | "ring" | "dots";
+                        /** @description A free video that design_bring_in_free_media brought into this design: its `clip`, exactly as it answered it. For add_clip, it goes on the page named; for add_frame, or change on a frame, it goes in the frame. A page that shows for less time than the clip is made as long as it. */
+                        clip?: {
+                            /** @enum {boolean} */
+                            again?: true;
+                            end?: number;
+                            /** Format: uuid */
+                            file: string;
+                            /** @enum {string} */
+                            from: "clip";
+                            height: number;
+                            name: string;
+                            /** Format: uuid */
+                            poster: string;
+                            seconds: number;
+                            start?: number;
+                            stock?: string;
+                            width: number;
+                        };
                         /** @description For change on a video clip: true, a clip that runs out before its page does starts again; false, it holds its last picture until the page ends. */
                         clipAgain?: boolean;
                         /** @description For change on a video clip (`is: video`), or add_clip: where in the clip it starts playing, in seconds from the clip’s own start. 0 is its beginning. */
@@ -40037,10 +40055,10 @@ export interface operations {
                             value: number;
                         }[];
                         /**
-                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut; startAt, comeInFor, goOutAt and goOutFor for exact times, and ramp). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, fadeOut, playAgain) and its beat, which is marked on the editor’s timeline (bpm, firstBeat), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one. A video clip (`is: video`) is added by a person too, under Videos in the editor: you can’t add a new one. add_clip puts a clip the design already holds on a page as well (clipOf: that clip’s id), and clipOf on add_frame or on change of a frame puts it in the frame. change says which part of a clip plays (clipFrom, clipTo) and whether it starts again (clipAgain), and moves, sizes, crops, copies and removes it like a picture.
+                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut; startAt, comeInFor, goOutAt and goOutFor for exact times, and ramp). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, fadeOut, playAgain) and its beat, which is marked on the editor’s timeline (bpm, firstBeat), for a design that has one; remove_sound takes it off. add_sound puts a free song under the design (sound: one that design_bring_in_free_media answered), in place of any sound it has. A sound of the person’s own is added by a person, under Motion in the editor: you can’t add one of those. A video clip (`is: video`) of the person’s own is added by a person too, under Videos in the editor. add_clip puts a free video on a page (clip: one that design_bring_in_free_media answered), or a clip the design already holds on a page as well (clipOf: that clip’s id); clip or clipOf on add_frame or on change of a frame puts it in the frame. change says which part of a clip plays (clipFrom, clipTo) and whether it starts again (clipAgain), and moves, sizes, crops, copies and removes it like a picture.
                          * @enum {string}
                          */
-                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_graphic" | "add_chart" | "add_table" | "add_qr" | "add_photo" | "add_frame" | "add_grid" | "add_clip" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page" | "change_sound" | "remove_sound";
+                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_graphic" | "add_chart" | "add_table" | "add_qr" | "add_photo" | "add_frame" | "add_grid" | "add_clip" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page" | "add_sound" | "change_sound" | "remove_sound";
                         /**
                          * @description An effect on words: shadow, glow, outline, hollow (the letters’ outline alone), highlight (a band of color behind them), soft (a wide soft shadow below), solid (a shadow with a hard edge), block (letters with depth), trail (fainter copies behind), split (a copy in two opposite colors either side), neon (pale letters glowing in their own color), sticker (a thick edge all round and a little shadow) or shifted (the letters’ outline with their fill a step away); none takes it off.
                          * @enum {string}
@@ -40200,6 +40218,28 @@ export interface operations {
                         side?: boolean;
                         /** @description The words’ size, in the page’s units. For a table too: the size of all its words; it grows taller or shorter to fit them. */
                         size?: number;
+                        /** @description For add_sound: a free song that design_bring_in_free_media brought into this design: its `sound`, exactly as it answered it. It plays under the whole design from the start, in place of any sound the design had; change_sound in a later step says how it’s played. */
+                        sound?: {
+                            /** @enum {boolean} */
+                            again?: true;
+                            at?: number;
+                            beat?: {
+                                bpm: number;
+                                first: number;
+                            };
+                            /** @enum {boolean} */
+                            fade?: false;
+                            fadeIn?: number;
+                            fadeOut?: number;
+                            /** Format: uuid */
+                            file: string;
+                            from?: number;
+                            name: string;
+                            seconds: number;
+                            stock?: string;
+                            to?: number;
+                            volume?: number;
+                        };
                         /** @description For change_sound: when in the design the sound starts, in seconds from the design’s start. 0 is with the design. */
                         soundAt?: number;
                         /** @description For change_sound: where in the sound it starts, in seconds from the sound’s own start. 0 is its beginning. */
@@ -40824,6 +40864,7 @@ export interface operations {
                                     poster: string;
                                     seconds: number;
                                     start?: number;
+                                    stock?: string;
                                     width: number;
                                 };
                                 /** @enum {string} */
@@ -41156,6 +41197,7 @@ export interface operations {
                             from?: number;
                             name: string;
                             seconds: number;
+                            stock?: string;
                             to?: number;
                             volume?: number;
                         };
@@ -41556,6 +41598,7 @@ export interface operations {
                                         poster: string;
                                         seconds: number;
                                         start?: number;
+                                        stock?: string;
                                         width: number;
                                     };
                                     /** @enum {string} */
@@ -41888,6 +41931,7 @@ export interface operations {
                                 from?: number;
                                 name: string;
                                 seconds: number;
+                                stock?: string;
                                 to?: number;
                                 volume?: number;
                             };
@@ -89673,6 +89717,7 @@ export interface operations {
                                         poster: string;
                                         seconds: number;
                                         start?: number;
+                                        stock?: string;
                                         width: number;
                                     };
                                     /** @enum {string} */
@@ -90005,6 +90050,7 @@ export interface operations {
                                 from?: number;
                                 name: string;
                                 seconds: number;
+                                stock?: string;
                                 to?: number;
                                 volume?: number;
                             };
@@ -90470,6 +90516,7 @@ export interface operations {
                                             poster: string;
                                             seconds: number;
                                             start?: number;
+                                            stock?: string;
                                             width: number;
                                         };
                                         /** @enum {string} */
@@ -90802,6 +90849,7 @@ export interface operations {
                                     from?: number;
                                     name: string;
                                     seconds: number;
+                                    stock?: string;
                                     to?: number;
                                     volume?: number;
                                 };
@@ -91012,6 +91060,7 @@ export interface operations {
                                         poster: string;
                                         seconds: number;
                                         start?: number;
+                                        stock?: string;
                                         width: number;
                                     };
                                     /** @enum {string} */
@@ -91344,6 +91393,7 @@ export interface operations {
                                 from?: number;
                                 name: string;
                                 seconds: number;
+                                stock?: string;
                                 to?: number;
                                 volume?: number;
                             };

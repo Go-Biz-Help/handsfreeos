@@ -73,10 +73,13 @@ business.
 | The sound's file: adding one, getting one back, and its beat    | the web's `editor/sound.ts` (core's files, on the design's record)                   |
 | A video clip: its kinds, which part plays, what shows when      | `clips.ts` (pure; the player and a video both ask it)                                |
 | A clip's file: adding one, its still, and playing it            | the web's `editor/clip.ts`, `editor/clip-files.ts` (core's files, on the design)     |
+| Free videos and music: the library's rules, searches, one kept  | `stock.ts` (pure)                                                                    |
+| Free videos and Find free music in the editor                   | the web's `editor/stock.tsx`                                                         |
 | Where the Assistant finds each page                             | `ai-places.ts`                                                                       |
 | The phone: how a page is drawn for it, and its words as a list  | `phone.ts` (pure; the phone's screens and the worker share it)                       |
 | The worker's half: the kit's catch-up, drawing, and AI words    | `apps/worker/src/addons/design/` (`draw.ts`, `files.ts`, `words.ts`)                 |
 | The worker's free photo search, and telling the library         | `apps/worker/src/addons/design/photos.ts`                                            |
+| The worker's free video and music search, and bringing one in   | `apps/worker/src/addons/design/stock.ts`, `media.ts`, `stock-stand-ins.ts`           |
 | The worker's AI picture job, and the cut-out service            | `apps/worker/src/addons/design/aipictures.ts`, `cutouts.ts`                          |
 | The worker drawing a page for a phone                           | `apps/worker/src/addons/design/phone.ts`                                             |
 | The phone's screens: Designs, and one design                    | `apps/mobile/src/addons/design/`, routes under `(more)/a/design/`                    |
@@ -1341,10 +1344,81 @@ the design, and everywhere else it's a still picture.
   and `clipTo`, `clipAgain` and `fileGone` when they apply; `clipFrom`, `clipTo` and `clipAgain` on `change`,
   where `clipTo: 0` is back to its own end). `add_clip` with `clipOf` puts a clip the design holds on a page as
   well, whole, and makes a shorter page as long as it, as In this design does; `clipOf` on `add_frame`, or on
-  `change` of a frame, puts it in the frame. It moves, sizes, crops, copies and removes one like a picture. It
-  can't add a new one, swap one or watch one.
+  `change` of a frame, puts it in the frame. It moves, sizes, crops, copies and removes one like a picture. A
+  new one it adds only from the free library ("Free videos and music"); it can't take one from the person's
+  computer, or watch one.
 - **An editor newer than its API never offers a clip:** Videos shows only when `design.design.get` says
   `clips: true`. An older API would drop the picture and leave a thing with nothing in it.
+
+## Free videos and music
+
+Stock videos and music from Coverr, searched inside the editor: Videos → Free videos, and Find free music under
+Motion → Sound. It's the second of the four the owner asked for on 3 Dec 2026, on the library the owner picked
+that night ("Coverr, on its free plan first"). A business may use them free, on anything it makes, with no
+credit needed on the design.
+
+- **Off until HandsFreeOS has a key.** The worker reads HandsFreeOS's own Coverr key from `ADDON_PLATFORM_KEYS`
+  under `design.coverr` (`apiKey`); setting `COVERR_API_KEY` alone fills it. Without it a search answers
+  `on: false`, the editor shows neither Free videos nor Find free music, and bringing one in is refused
+  (`stock_off`). The API refuses to start with the key in its environment.
+- **Coverr's word in writing comes before the key.** Its license page (4 Nov 2026) allows a paid app on every
+  tier; its older Terms speak of "non-commercial use of the Website". The owner asks Coverr to confirm its API
+  may be used in a paid app like ours, and the key goes in after. Don't turn it on for businesses before that.
+- **The worker asks Coverr** (`design.videos.search` and `design.music.search`, both actions; the Assistant's
+  `design_search_videos` and `design_search_music`): a few words, a shape for a video (any, wide, tall) and a
+  page of 24, up to ten pages. Only when the person presses Search, never as they type. With nothing to look
+  for it answers the ones picked most, which is what Free videos opens on. Only what's free at Coverr is asked
+  for (`is_premium:false`), and a paid one that comes back anyway is dropped. So is a video over three minutes
+  and a song over ten: a design couldn't keep them.
+- **An answer is kept for an hour** in the worker's memory, and asked for once. Each video or song it found is
+  remembered for the hour too, so bringing one in asks Coverr nothing more. A new key (Coverr's Demo tier) may
+  ask 50 times an hour for everyone together; a Production key, 2,000.
+- **One brought in is a copy, kept as the design's own** (`design.stock.keep`, an action; the Assistant's
+  `design_bring_in_free_media`). Coverr's file addresses stop working within a day, so a design never holds
+  one. The worker fetches the file, checks it, and keeps it with core's `file.store` on the design's own
+  record, exactly as a clip or a sound from the person's computer is kept. From there on it is a clip ("Video
+  clips") or the design's sound ("Sound"), with nothing of its own but one mark: `stock`, Coverr's id for it.
+- **A video** is fetched from the address that counts it as chosen at Coverr (`mp4_download`, as its rules ask;
+  its plain address and a ping otherwise), 25 MB at most, and told to be an MP4 or a WebM by its own first bytes
+  (`mediaKindOf`). ffmpeg reads how long and how big it really is and takes the still of its first picture
+  (`readVideo` in `media.ts`), the way the editor does for a person's own clip. Where ffmpeg isn't there (a
+  laptop, the browser tests) Coverr's own numbers and its own still stand in.
+- **A song** is the copy Coverr plays first, when that's the whole song; otherwise its best copy, a WAV, turned
+  into an MP3 (`toMp3`), since core's files keep no WAV. An MP3 or an M4A is kept as it is. The editor then
+  listens for its beat before the song lands ("The music's beat"), so adding it is one step to undo.
+- **Two at once, for everyone together** (`AT_ONCE`): each file is held whole in the worker's memory for a
+  moment, and the worker's machine has 512 MB. A third is told to try again in a few minutes (`stock_busy`).
+- **Free videos, in Videos** (`FreeVideos` in `stock.tsx`): where it's set up and the person may add files,
+  Videos has two lists, Your videos and Free videos. Each tile is a still shown from Coverr's own address, how
+  long it is, and a small copy that plays under the pointer. A click brings it in, onto the page that's showing
+  or into a frame that's picked, and a shorter page is made as long as it, as with a person's own clip. One at
+  a time; a full page is said before anything is copied in.
+- **Find free music, under Motion → Sound** (`FindFreeMusic`): a window with a search and a list. Each song
+  says its kinds, how it feels and how long it is, and plays from Coverr's own address before it's picked. Use
+  this song brings it in as the design's sound, in place of any it has. The window stays until it's here.
+- **Where it came from is said, with a link,** wherever one is offered ("Free videos come from Coverr.") and on
+  one that's picked ("Video from Coverr", "Music from Coverr", under Motion), linked with
+  `utm_source=handsfreeos&utm_medium=referral`. The Assistant is told to say it when it offers one.
+- **A browser asks Coverr only for a still and a sample,** a still with no referrer sent. One that won't load
+  leaves a plain tile, or says the song wouldn't play; it can still be brought in.
+- **Files are fetched safely** (`createSafeFetch`): https only, public addresses only, each redirect checked, a
+  size limit and 45 seconds. An address Coverr answers is still an address from outside.
+- **Refusals a person reads:** `stock_off` (409); `stock_busy` (429: Coverr's asks for the hour are used up, or
+  two are being brought in); `stock_failed` (502); `stock_gone` and `stock_design_gone` (404); `stock_not_yours`
+  (403: the person may not add files to a record); and `stock_too_big`, `stock_too_long` and `stock_unreadable`
+  (422), each naming the video or the song.
+- **The Assistant brings one in on a Confirm card, then adds it with a step.** `design_bring_in_free_media`
+  answers `clip` or `sound`. `add_clip` with `clip`, or `add_sound` with `sound`, puts it in the design exactly
+  as answered; `clip` on `add_frame`, or on `change` of a frame, puts it in the frame. The step is refused
+  unless every file it names is a ready video, still or sound on one of this business's own designs
+  (`designFilesThere`), so a made-up file never reaches a drawing. It reads `freeFrom: Coverr` on a clip or a
+  sound that came from there. It can't watch a video or hear a song: titles, kinds and moods are what it goes
+  by.
+- **Development and the browser tests use a stand-in library** (`stock-stand-ins.ts`): three videos and two
+  songs whatever is asked for, each a real two-second file, at addresses that lead nowhere
+  (`free-media.invalid`).
+- **Nothing is fetched in bulk, and no file is handed on by itself.** One at a time, as a person picks, into a
+  design. Coverr's license forbids a library made of its files.
 
 ## A design on a customer
 
@@ -1756,14 +1830,16 @@ link to Templates opens the web.
 - **Runs on its own:** listing designs and templates, listing the ready-made templates (their keys, names, kinds
   and sizes, not the drawings), reading one design (its size, its pages, and everything on each page by id),
   listing its earlier versions, writing a box's words a few ways (`design_write_words`), looking for free
-  photos (`design_search_photos`), which changes nothing, asking what AI pictures are set up
+  photos (`design_search_photos`), free videos (`design_search_videos`) and free music
+  (`design_search_music`), which change nothing, asking what AI pictures are set up
   (`design_can_make_pictures`), and reading how the ones asked for came out (`design_read_ai_pictures`).
 - **Waits on a Confirm card:** starting a blank design, starting from a ready-made template or one of the
   business's own, making a whole design from words, changing one in steps (words in a ready-made look, every
   word effect, curved and wavy words and every graphic among them), renaming, copying, saving as a
   template, bringing an earlier version back, putting a design on a customer as a PDF or a PNG, putting one on
   each of up to 100 customers, companies, leads or records with their own details filled in
-  (`design_put_on_each`), keeping one in Your pictures, changing a design's size or making a copy in another size, removing one, and the two
+  (`design_put_on_each`), keeping one in Your pictures, changing a design's size or making a copy in another size, removing one,
+  bringing a free video or song into a design as its own copy (`design_bring_in_free_media`), and the two
   that spend money: making a picture with AI and removing a picture's background, each on a card that says the
   cost.
 - **It writes a blank as words.** A step's text may hold `{{person.first_name}}`; the change and put-on-each
@@ -1780,7 +1856,8 @@ link to Templates opens the web.
   ended ("nothing on this design can stay as words", say). See "Not yet".
 - **It can't download to the person's computer.** Putting the PDF or PNG on a customer's page is its way to hand
   a file over.
-- **It can't add a sound to a design.** The file is picked from the person's own computer. It reads a design's
+- **It can't add a sound or a clip from the person's computer.** The file is picked there. A free song or
+  video it brings in, then adds with `add_sound` or `add_clip` ("Free videos and music"). It reads a design's
   sound, changes how it's played and takes it off, in steps on the same card.
 - **`design.brand.follow` is the add-on's own work,** run by the worker as the system. No person and no Assistant
   runs it.
@@ -2033,6 +2110,22 @@ link to Templates opens the web.
 - **A clip's parts as a drawing keeps them (`file`, `poster`, `name`, `seconds`, `width`, `height`, `start`,
   `end`, `again`) and as the Assistant says them (`clip`, `clipSeconds`, `clipFrom`, `clipTo`, `clipAgain`,
   `fileGone`, and `add_clip` with `clipOf`) are never renamed or reused.**
+- **Coverr's rules are the price of free videos and music.** Bring one in as a copy on the design's record, one
+  at a time, as a person picks. Never keep one of its file addresses, fetch in bulk, or hand a file on by
+  itself. Ask only for what's free there. Tell it when a video is chosen. Say where it came from, with the
+  link. Search only when asked, and keep answers. Keep "Coverr" out of any name of ours. Its key lives in the
+  worker alone. `stock.ts` in core has them all.
+- **Free videos and music stay off until Coverr has said in writing that a paid app may use its API.** Its
+  license page allows it and its older Terms read otherwise (found 3 Dec 2026). The owner sends the note; the key
+  follows the answer.
+- **A free video is a clip, and a free song is the sound.** Don't give either a kind of its own, a table or a
+  bucket. One mark (`stock`) says where it came from; everything else is "Video clips" and "Sound".
+- **A step never takes a file's word for itself.** `add_clip` with `clip` and `add_sound` with `sound` are
+  checked against `designFilesThere`. Don't let a file's id from a step reach a drawing unchecked.
+- **Bringing one in is a person's yes, each time.** It keeps files and tells the library, so the Assistant's
+  `design_bring_in_free_media` stays on a Confirm card, and nothing brings one in by itself.
+- **`stock` on a clip and on a sound, `clip` and `sound` on a step, `add_sound`, `freeFrom`, and the names of the
+  three tools are never renamed or reused.**
 - **A page shows for up to three minutes, and never less in a later release.** Saved designs hold pages that
   long.
 - **A locked thing is picked alone.** Nothing can be done to it with other things, so it never joins them: not by
@@ -2416,16 +2509,42 @@ link to Templates opens the web.
 - **A page can show for three minutes now,** up from 30 seconds, so a long clip is seen whole.
 - **No migration.** The clip and its still are core's files on the design's record, as the sound is.
 
+## Where part 20 differs from the plan
+
+- **Not in the plan.** It's the second of the four the owner picked on 3 Dec 2026, on the library the owner
+  picked the same night: Coverr, on its free plan first. Paying for more is the owner's call, on its own ask.
+  It's the add-on's `0.20.0`.
+- **A copy, where a free photo is an address.** Unsplash asks that a photo is shown from its own address.
+  Coverr's addresses stop working within a day, and its license allows a copy in what a person makes.
+- **Brought in by the worker, not the browser.** The key and the fetch stay in the worker, and ffmpeg there
+  reads the file, so the editor never downloads and uploads 25 MB to do it.
+- **One library for both.** Videos and music come from the same key, switch on together, and share the worker's
+  code.
+- **25 MB and three minutes at most for a video, and ten minutes for a song,** as for a person's own. A bigger
+  one is refused by name; nothing is made smaller for the person.
+- **A free video is silent,** like every clip for now.
+- **The Assistant can add a video and a sound now,** from the free library. It could add neither before.
+- **No migration.** The files are core's, on the design's record.
+- **Not tried against Coverr itself yet.** There was no key when it was built: the worker's tests stand in for
+  the library by the answers its documents describe. What its real answers hold (the kinds of file, how big
+  they are, whether a song's first copy is whole, whether a browser may show its stills, what it says past its
+  limit) is checked with the key before it's turned on.
+
 ## Not yet
 
+- Free videos and music on the phone, and a video the Assistant can watch or a song it can hear.
+- A free video over 25 MB made smaller to fit, a part of one picked before it's brought in, and a song cut to
+  length on the way in.
+- Coverr's paid videos and songs, which need its paid plan (the owner's call), and a second library.
+- Free music found by a list of kinds, moods or tempos to tick, and a list sorted any way but by most picked.
+- One copy of a free video shared by two designs: brought into each, it's kept twice.
 - A clip's own sound, and a clip that starts partway through its page.
 - A row for a clip on the timeline, to drag its start and its end, and a clip's part picked by watching it.
 - A still of a clip taken from where it starts playing, or picked by the person. It's the clip's first picture.
 - A clip over 25 MB or three minutes, a clip from a link, and a clip recorded in the editor.
 - A clip played faster or slower, backward, or with a see-through background.
-- A new clip added, swapped or watched by the Assistant, and a clip playing on the phone. The phone shows its
-  still.
-- A library of videos to pick from (waits on the owner's pick of a source).
+- A clip from the person's computer added by the Assistant, a clip swapped or watched by it, and a clip playing
+  on the phone. The phone shows its still.
 - A WAV or an OGG as a design's sound: core's files don't keep them.
 - A sound for one page, and more than one sound at once.
 - A beat that speeds up or slows down through a song, bars (which beat is the first of four), and a beat found

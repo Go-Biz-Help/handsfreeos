@@ -65,6 +65,7 @@ import {
 } from '@hfos/core/addons/design/doc';
 import { clipChanged, clipPlays, type DesignClip } from '@hfos/core/addons/design/clips';
 import { PAGE_SECONDS_MOST } from '@hfos/core/addons/design/motion';
+import { soundKindOf, type DesignSound, type SoundBeat } from '@hfos/core/addons/design/sound';
 import {
   alignOnPage,
   turnedAbout,
@@ -215,7 +216,8 @@ import { MotionPanel, type ClipPanel, type MotionActions, type SoundPanel } from
 import { PageMenu, type PageMenuActions } from './page-menu';
 import { PagesStrip, type PagesActions } from './pages-strip';
 import { FilmPlayer, type Playing } from './player';
-import { addSoundFile, soundBeat, SoundRefused, type SoundSrc } from './sound';
+import { addSoundFile, soundBeat, soundBytes, SoundRefused, type SoundSrc } from './sound';
+import { keepStock, stockRefusal } from './stock';
 import { PropsPanel, type BlockOf, type PropsActions } from './props';
 import { SidePanel, type SideTab } from './side';
 import { Rail, type ClipAdding, type RailActions, type RailKey } from './rail';
@@ -1391,12 +1393,49 @@ export default function DesignEditor({
       change((d) => withSound(d, null));
       toast.success(W.sound.removed);
     },
+    // Free music (./stock.tsx): the worker keeps the song on the design, and it lands like one of the person's own.
+    free: mayAddFiles
+      ? {
+          workspaceId,
+          use: async (song) => {
+            try {
+              const out = await keepStock(workspaceId, designId, 'song', song.id);
+              if (out.kind !== 'song') return false;
+              let src: SoundSrc = { bucket: out.file.bucket, objectPath: out.file.objectPath };
+              let beat: SoundBeat | null = null;
+              try {
+                // Its bytes, got once: it plays at once, and it's listened to for its beat before it lands, so
+                // adding it is one step to undo.
+                const type = soundKindOf(out.sound.name);
+                src = { blob: new Blob([await soundBytes(src)], type ? { type } : {}) };
+                beat = await soundBeat(src);
+              } catch {
+                // It's kept all the same: it plays from where it's kept, and Motion can find its beat later.
+              }
+              const sound: DesignSound = { ...out.sound, ...(beat ? { beat } : {}) };
+              setSoundSrcs((was) => new Map(was).set(sound.file, src));
+              change((d) => withSound(d, sound));
+              toast.success(
+                beat
+                  ? W.sound.addedWithBeat(sound.name, String(beat.bpm))
+                  : W.sound.added(sound.name),
+              );
+              return true;
+            } catch (e) {
+              toast.error(stockRefusal(e, W.stock.failed));
+              return false;
+            }
+          },
+        }
+      : undefined,
   };
   // ---------------------------------------------------------------- video clips
 
   // Where this design's clips and their stills are kept, said before the page first draws them (./clip-files.ts).
   useState(() => noteClipFiles(design.clipFiles ?? []));
   const [addingClip, setAddingClip] = useState(false);
+  /** The free video being brought in (./stock.tsx), by the library's id. */
+  const [bringingClip, setBringingClip] = useState<string | null>(null);
   /** The clips this design holds, once each: what Videos offers to put on the page again. */
   // The clips to put on another page: never one whose file is gone, which would only add a gray box.
   const clipsHere = useMemo(() => clipsIn(doc).filter((c) => clipFileSrc(c.file)), [doc]);
@@ -1405,14 +1444,20 @@ export default function DesignEditor({
    * part of it that plays is made as long, in the same step. Answers how long the page shows now when it was made
    * longer, null when it wasn't, and false when the page is full.
    */
+  /** Whether a clip has somewhere to go: a frame that's picked, or a page that isn't full. Says so when it hasn't. */
+  const roomForClip = (): boolean => {
+    const now = docNow.current;
+    const at = pageAt(now, pageIdNow.current);
+    if (frameToFill(pickedNow.current)) return true;
+    if ((now.pages[at]?.layers.length ?? 0) < DESIGN_LIMITS.layers) return true;
+    toast.error(W.full(DESIGN_LIMITS.layers));
+    return false;
+  };
   const putClip = (clip: DesignClip): number | null | false => {
+    if (!roomForClip()) return false;
     const now = docNow.current;
     const at = pageAt(now, pageIdNow.current);
     const into = frameToFill(pickedNow.current);
-    if (!into && (now.pages[at]?.layers.length ?? 0) >= DESIGN_LIMITS.layers) {
-      toast.error(W.full(DESIGN_LIMITS.layers));
-      return false;
-    }
     const own = pagePlays(now, at);
     const part = clipPlays(clip).seconds;
     const longer =
@@ -1460,6 +1505,27 @@ export default function DesignEditor({
       // Whole again: which part of it plays is each thing's own.
       const { start: _start, end: _end, again: _again, ...whole } = clip;
       putClip(whole);
+    },
+    bringing: bringingClip,
+    bring: (video) => {
+      // One at a time, and nothing is copied in with nowhere to put it.
+      if (bringingClip || !roomForClip()) return;
+      setBringingClip(video.id);
+      keepStock(workspaceId, designId, 'video', video.id)
+        .then((out) => {
+          if (out.kind !== 'video') return;
+          // Where the worker kept it and its still, said before the page draws it.
+          noteClipFiles(out.files);
+          const longer = putClip(out.clip);
+          if (longer === false) return;
+          toast.success(
+            longer === null
+              ? W.clip.added(out.clip.name)
+              : W.clip.addedLonger(out.clip.name, secondsShown(longer)),
+          );
+        })
+        .catch((err: unknown) => toast.error(stockRefusal(err, W.stock.failed)))
+        .finally(() => setBringingClip(null));
     },
   };
   const clipPanel: ClipPanel = {

@@ -175,6 +175,8 @@ describe('readEnv', () => {
       'UNSPLASH_ACCESS_KEY',
       // HandsFreeOS's key at fal.ai, for Design Studio's Remove background: the worker asks fal itself.
       'FAL_KEY',
+      // Design Studio's free videos and music ask Coverr from the worker, never from here.
+      'COVERR_API_KEY',
       // LiveKit, which carries HandsFreeOS video calls: the worker signs every ticket.
       'LIVEKIT_API_KEY',
       'LIVEKIT_API_SECRET',

@@ -20,6 +20,14 @@ import {
 import { DRAW_JOB, drawFileJob, fileAsked, pictureAsked } from './files';
 import { drawPageNow, PAGE_DRAW_ACTION } from './phone';
 import { PHOTOS_ACTION, photoUsed, searchPhotosNow } from './photos';
+import {
+  keepStockNow,
+  MUSIC_ACTION,
+  searchMusicNow,
+  searchVideosNow,
+  STOCK_KEEP_ACTION,
+  VIDEOS_ACTION,
+} from './stock';
 import { WORDS_ACTION, writeWordsNow } from './words';
 
 /**
@@ -55,11 +63,15 @@ export const designAddonWorker: AddonWorkerModule = {
   heavyJobs: [DRAW_JOB],
   // Nothing is heard while it's off, so the kit may have changed since: catch up as it comes back on.
   onEnable: followBrand,
-  // What a person asks for from the editor, answered while they wait: AI words, free photos, and what AI pictures
-  // are set up here. And what a phone asks for, since it can't draw a design itself: a page as a picture.
+  // What a person asks for from the editor, answered while they wait: AI words, free photos, free videos and music
+  // (a search, and one brought in as the design's own copy), and what AI pictures are set up here. And what a phone
+  // asks for, since it can't draw a design itself: a page as a picture.
   actions: {
     [WORDS_ACTION]: writeWordsNow,
     [PHOTOS_ACTION]: searchPhotosNow,
+    [VIDEOS_ACTION]: searchVideosNow,
+    [MUSIC_ACTION]: searchMusicNow,
+    [STOCK_KEEP_ACTION]: keepStockNow,
     [PICTURES_CAN_ACTION]: picturesCanNow,
     [PAGE_DRAW_ACTION]: drawPageNow,
   },

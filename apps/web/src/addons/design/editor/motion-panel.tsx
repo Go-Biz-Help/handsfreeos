@@ -91,6 +91,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Segmented } from '@/components/ui/segmented';
 import { cn } from '@/lib/utils';
 import { SOUND_ACCEPT } from './sound';
+import { FindFreeMusic, StockCredit, type FreeMusic } from './stock';
 
 const M = DESIGN_WORDS.editor.motion;
 const P = DESIGN_WORDS.editor.panel;
@@ -127,6 +128,8 @@ export interface SoundPanel {
   /** Listens to the sound for its beat, and marks the one it finds in place of any it has. */
   findBeat(): void;
   remove(): void;
+  /** Free music (./stock.tsx), for someone who may add a file: offered where it's set up. */
+  readonly free?: FreeMusic | undefined;
 }
 
 /** A video clip that's picked, as the panel shows it, and what can be done with it. */
@@ -523,7 +526,10 @@ function Sound({ sound, total }: { sound: SoundPanel; total: number }) {
         {sound.may ? (
           <>
             {pick}
-            {add(S.add, 'design-sound-add')}
+            <div className="flex flex-wrap items-center gap-2">
+              {add(S.add, 'design-sound-add')}
+              {sound.free ? <FindFreeMusic free={sound.free} disabled={sound.adding} /> : null}
+            </div>
             <Hint>
               {S.kinds} {S.rights}
             </Hint>
@@ -557,6 +563,7 @@ function Sound({ sound, total }: { sound: SoundPanel; total: number }) {
       >
         {S.file(now.name, secondsShown(now.seconds))}
       </p>
+      {now.stock ? <StockCredit kind="song" /> : null}
       {sound.gone ? (
         <p className="text-[12.5px] leading-snug text-danger-text" data-testid="design-sound-gone">
           {S.gone}
@@ -664,6 +671,7 @@ function Sound({ sound, total }: { sound: SoundPanel; total: number }) {
           <>
             {pick}
             {add(S.another, 'design-sound-another')}
+            {sound.free ? <FindFreeMusic free={sound.free} disabled={sound.adding} /> : null}
           </>
         ) : null}
         <Button
@@ -830,6 +838,7 @@ function Clip({
       >
         {C.file(clip.name, secondsShown(clip.seconds))}
       </p>
+      {clip.stock ? <StockCredit kind="video" /> : null}
       {panel.gone(clip) ? (
         <p className="text-[12.5px] leading-snug text-danger-text" data-testid="design-clip-gone">
           {C.gone}

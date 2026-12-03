@@ -15,7 +15,7 @@ export const designAddon = defineAddon({
   description:
     'Design your own flyers, social posts, newsletters, business cards and signs, with your logo, color and font already there. Start from a ready-made template or a blank page, change the words, pictures and shapes, add free photos, icons and QR codes, make a picture with AI, take a photo’s background away, add pages, make any design another size, and download a picture to post or a PDF to print. Save any design as a template and start the next one from it. In the phone app, see a design, share it and change its words.',
   category: 'marketing',
-  version: '0.19.0',
+  version: '0.20.0',
   // One more whenever its data changes shape; the worker brings each business's data up a step at a time
   // (apps/worker/src/addons/design/index.ts, `dataMigrations`).
   dataVersion: 1,

@@ -9,9 +9,11 @@ import type { CommandContext, QueryContext } from '../../../kernel/types';
 import { lookKitOf, lookOf } from '../../../look/look';
 import { businessAddressOf } from '../../../onboarding-setup/address';
 import type { BrandKit } from '../brand';
+import { CLIP_STILL_TYPE, CLIP_TYPES } from '../clips';
 import { DESIGN_LIMITS, designColorOf, picturesIn, type DesignDoc } from '../doc';
 import { withSizesSaid } from '../resize';
 import type { DesignRow } from '../schemas';
+import { SOUND_TYPES } from '../sound';
 import {
   groupOf,
   sameSizeKept,
@@ -179,6 +181,26 @@ export function checkDoc(ctx: Ctx, doc: DesignDoc): void {
         400,
         DESIGN_REFUSALS.notYourPicture(p.from === 'logo' ? 'logo' : 'picture'),
       );
+}
+
+/**
+ * Which of these files are there for a design to play: each a ready video, still or sound on one of this business's
+ * designs (docs/designstudio.md, "Free videos and music"). What a step that brings one in by its file is checked
+ * against: a file on a customer's record, another business's, or one that was never kept, isn't among them.
+ */
+export async function designFilesThere(ctx: Ctx, ids: readonly string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const kinds = [...CLIP_TYPES, CLIP_STILL_TYPE, ...SOUND_TYPES];
+  const found = await rows<{ id: string }>(
+    ctx.tx,
+    sql`select f.id
+        from app.files f
+        join addon_design.designs d on d.record_id = f.record_id and d.workspace_id = f.workspace_id
+        where f.id = any(${`{${ids.join(',')}}`}::uuid[]) and f.workspace_id = ${ctx.scope.workspaceId!}
+          and f.record_type = 'custom_record' and f.status = 'ready' and f.deleted_at is null
+          and f.mime_type = any(${`{${kinds.join(',')}}`}::text[])`,
+  );
+  return new Set(found.map((f) => f.id));
 }
 
 // ------------------------------------------------------------------------------------------------ the brand kit

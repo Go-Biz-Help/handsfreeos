@@ -94,6 +94,14 @@ export const DesignSound = z.object({
   fadeOut: z.number().min(0).max(SOUND_FADE_MOST).optional(),
   /** Its beat, for a sound that has one. Left out: nothing is marked. */
   beat: SoundBeat.optional(),
+  /**
+   * Set on a song brought in from the free music (./stock.ts): what the library knows it by, so where it came from
+   * is said on it. Left out: the person's own.
+   */
+  stock: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{4,40}$/)
+    .optional(),
 });
 export type DesignSound = z.infer<typeof DesignSound>;
 
@@ -157,6 +165,7 @@ export function tidySound(sound: DesignSound): DesignSound {
     // wherever the sound ends.
     ...(fades && sound.fadeOut !== undefined ? { fadeOut } : {}),
     ...(beat ? { beat } : {}),
+    ...(sound.stock ? { stock: sound.stock } : {}),
   };
 }
 

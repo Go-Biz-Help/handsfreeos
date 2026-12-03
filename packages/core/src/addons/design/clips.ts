@@ -66,6 +66,14 @@ export const DesignClip = z.object({
   end: z.number().min(0).max(CLIP_SECONDS_MOST).optional(),
   /** It starts again when it runs out before its page does. Left out: it holds its last picture. */
   again: z.literal(true).optional(),
+  /**
+   * Set on one brought in from the free videos (./stock.ts): what the library knows it by, so where it came from is
+   * said on it. Left out: the person's own.
+   */
+  stock: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{4,40}$/)
+    .optional(),
 });
 export type DesignClip = z.infer<typeof DesignClip>;
 
@@ -100,6 +108,7 @@ export function tidyClip(clip: DesignClip): DesignClip {
     ...(start > 0 ? { start } : {}),
     ...(end < seconds ? { end } : {}),
     ...(clip.again ? { again: true as const } : {}),
+    ...(clip.stock ? { stock: clip.stock } : {}),
   };
 }
 
