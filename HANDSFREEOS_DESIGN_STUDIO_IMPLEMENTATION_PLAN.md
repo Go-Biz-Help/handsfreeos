@@ -159,7 +159,8 @@ from the first batch, the order is:
     17b. **The timeline itself (built).** The pages, each thing's coming in and going out, and the sound as
     blocks to drag along it.
 
-    17c. **The music's beats.** Found in a song, marked on the timeline, and something a drag lines up with.
+    17c. **The music's beats (built).** Found in a song, marked on the timeline, and something a drag lines up
+    with.
 
 18. **Motion on the right (built).** From the owner's note of 3 Dec 2026: Motion isn't a column on the left. It's
     the second of two tabs along the top of the panel on the right, where a thing's colors and size are. Built
@@ -619,6 +620,20 @@ what the Assistant makes and changes today).
 - **One drag is one step to undo.** Arrow keys nudge a block a tenth of a second.
 - **Where it differs from the note.** The beat marks are 17c. It shows one page's things at a time, with every
   page in the Pages row. The Assistant doesn't drag: it sets the same numbers by its steps. No migration.
+
+## Part 17c as built
+
+- **A song's beat is found as it's added,** by the browser listening to it, and the message says how many beats
+  a minute it heard. A sound with no steady beat gets none.
+- **The beats are thin lines down the timeline,** over the sound's own shape, so it's plain when they're on the
+  music.
+- **A drag lands on a beat that's near, and says "on the beat":** a thing's block or an end of it, a page's
+  right edge, and the sound's own edges and fades. Alt held puts it anywhere.
+- **Under Sound, a part called Beat:** Beats a minute, First beat at, Half as many, Twice as many, Find it
+  again and Take the beat off. With none marked: Find the beat, and Set it myself.
+- **The Assistant** reads a beat and sets one the person tells it. It can't hear a song, so it can't find one.
+- **Where it differs from the note.** One steady beat for the whole song: a song that changes speed drifts off
+  its marks. Every mark is alike, with none for the first of a bar. Built after part 18. No migration.
 
 ## Part 18 as built
 

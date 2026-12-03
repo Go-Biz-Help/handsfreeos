@@ -76,7 +76,13 @@ import type { Motion, PageTurn } from './motion';
 import type { DesignStep } from './schemas';
 import type { DrawnShapeKey } from './shapes';
 import { pageSizeOf, pageSizeOn, sizeWords } from './sizes';
-import { SOUND_START_ROOM, type DesignSound, type SoundChange } from './sound';
+import {
+  BEAT_BPM_LEAST,
+  BEAT_BPM_MOST,
+  SOUND_START_ROOM,
+  type DesignSound,
+  type SoundChange,
+} from './sound';
 import { wordsLines } from './starters/sketch';
 import {
   canGroup,
@@ -1296,7 +1302,29 @@ export function applySteps(
           ...(s.fadeInSeconds !== undefined ? { fadeIn: s.fadeInSeconds } : {}),
           ...(s.fadeOutSeconds !== undefined ? { fadeOut: s.fadeOutSeconds } : {}),
           ...(s.playAgain !== undefined ? { again: s.playAgain } : {}),
+          // Its beat: how many a minute (0 takes it off), and where the first falls, each kept when left out.
+          ...(s.bpm === 0
+            ? { beat: null }
+            : s.bpm !== undefined || s.firstBeat !== undefined
+              ? {
+                  beat: {
+                    bpm: s.bpm ?? sound.beat?.bpm ?? 0,
+                    first: s.firstBeat ?? sound.beat?.first ?? 0,
+                  },
+                }
+              : {}),
         };
+        if (s.bpm === 0) {
+          if (s.firstBeat !== undefined) refuse(W.firstBeatOff);
+          if (!sound.beat) refuse(W.beatAlreadyOff);
+        } else if (s.bpm !== undefined && s.bpm < BEAT_BPM_LEAST) {
+          refuse(W.bpmOut(BEAT_BPM_LEAST, BEAT_BPM_MOST));
+        }
+        if (s.firstBeat !== undefined) {
+          if (s.bpm === undefined && !sound.beat) refuse(W.firstBeatNoBeat);
+          if (s.firstBeat > sound.seconds + 1e-9)
+            refuse(W.firstBeatPast(secondsShown(sound.seconds), secondsShown(s.firstBeat)));
+        }
         const what = [
           ...new Set((Object.keys(change) as (keyof SoundChange)[]).map((k) => W.soundParts[k])),
         ];
@@ -1660,6 +1688,9 @@ export interface SoundRead {
   /** How long it takes to fade out, when someone said: left out, a second where it's cut short. */
   readonly fadeOutSeconds?: number;
   readonly playAgain: boolean;
+  /** Its beat, when one is marked: how many a minute, and where in the sound the first falls, in seconds. */
+  readonly bpm?: number;
+  readonly firstBeat?: number;
   /** Its file was deleted: nothing is heard until a person adds it again, or it's taken off. */
   readonly fileGone?: true;
 }
@@ -1675,6 +1706,7 @@ export const soundToRead = (sound: DesignSound, fileGone = false): SoundRead => 
   fadeInSeconds: sound.fadeIn ?? 0,
   ...(sound.fade !== false && sound.fadeOut !== undefined ? { fadeOutSeconds: sound.fadeOut } : {}),
   playAgain: sound.again === true,
+  ...(sound.beat ? { bpm: sound.beat.bpm, firstBeat: sound.beat.first } : {}),
   ...(fileGone ? { fileGone: true as const } : {}),
 });
 

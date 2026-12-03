@@ -10,7 +10,8 @@
  *
  * With nothing picked it's also where the design's sound is (docs/designstudio.md, "Sound"): one under the whole
  * design, added from a file, with how loud it is, when in the design it starts, which part of it plays, how long it
- * fades in and out, and what happens at its end and the design's.
+ * fades in and out, what happens at its end and the design's, and its beat ("The music's beat"), found by listening
+ * or typed, for the timeline to mark.
  */
 import { layerName, type DesignLayer, type DesignPage } from '@hfos/core/addons/design/doc';
 import {
@@ -63,6 +64,8 @@ import {
   type WordMotion,
 } from '@hfos/core/addons/design/motion';
 import {
+  BEAT_BPM_LEAST,
+  BEAT_BPM_MOST,
   SOUND_AT_MOST,
   SOUND_FADE_MOST,
   SOUND_FADE_SECONDS,
@@ -111,6 +114,10 @@ export interface SoundPanel {
   add(file: File): void;
   /** How the sound is played. */
   change(change: SoundChange): void;
+  /** The sound is being listened to for its beat. */
+  readonly finding: boolean;
+  /** Listens to the sound for its beat, and marks the one it finds in place of any it has. */
+  findBeat(): void;
   remove(): void;
 }
 
@@ -376,7 +383,8 @@ const Hint = ({ children }: { children: ReactNode }) => (
 
 /**
  * A number of seconds someone types or steps: sent on once it's a number inside its limits. With `back`, the number
- * showing is one someone gave in place of the usual, and a small button beside it puts the usual back.
+ * showing is one someone gave in place of the usual, and a small button beside it puts the usual back. `unit` is
+ * what's written after it, for a number that isn't seconds: null for nothing.
  */
 function Seconds({
   label,
@@ -387,6 +395,7 @@ function Seconds({
   onChange,
   testId,
   back,
+  unit = M.seconds,
 }: {
   label: string;
   value: number;
@@ -396,6 +405,7 @@ function Seconds({
   onChange: (value: number) => void;
   testId: string;
   back?: { readonly label: string; readonly onBack: () => void } | undefined;
+  unit?: string | null;
 }) {
   const id = useId();
   const shown = String(Math.round(value * 100) / 100);
@@ -446,7 +456,7 @@ function Seconds({
           className="h-8 w-[72px] rounded-control border border-border-strong bg-card px-2 text-[13px] text-text focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-ring"
           data-testid={testId}
         />
-        {M.seconds}
+        {unit}
       </span>
     </div>
   );
@@ -630,6 +640,7 @@ function Sound({ sound, total }: { sound: SoundPanel; total: number }) {
               {note}
             </p>
           ) : null}
+          <Beat sound={sound} now={now} />
         </>
       )}
       <div className="flex flex-wrap items-center gap-2">
@@ -650,6 +661,105 @@ function Sound({ sound, total }: { sound: SoundPanel; total: number }) {
         </Button>
       </div>
     </Section>
+  );
+}
+
+/**
+ * The sound's beat (docs/designstudio.md, "The music's beat"): none marked and how to find one, or how many a
+ * minute and where the first falls, each a number to put right when the marks are off the music.
+ */
+function Beat({ sound, now }: { sound: SoundPanel; now: DesignSound }) {
+  const beat = now.beat;
+  const find = (words: string, testId: string) => (
+    <Button
+      variant="secondary"
+      size="sm"
+      loading={sound.finding}
+      disabled={sound.finding}
+      onClick={sound.findBeat}
+      data-testid={testId}
+    >
+      {sound.finding ? S.beatFinding : words}
+    </Button>
+  );
+  if (!beat)
+    return (
+      <div className="mt-2 flex flex-col gap-2" data-testid="design-sound-beat">
+        <h4 className="text-[12.5px] font-medium text-text">{S.beat}</h4>
+        <Hint>{S.beatHint}</Hint>
+        <div className="flex flex-wrap items-center gap-2">
+          {find(S.beatFind, 'design-sound-beat-find')}
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={sound.finding}
+            // A beat to start from: the one most songs are near, from the sound's own start.
+            onClick={() => sound.change({ beat: { bpm: 120, first: 0 } })}
+            data-testid="design-sound-beat-mine"
+          >
+            {S.beatMine}
+          </Button>
+        </div>
+      </div>
+    );
+  const to = (bpm: number) => sound.change({ beat: { bpm, first: beat.first } });
+  return (
+    <div className="mt-2 flex flex-col gap-2" data-testid="design-sound-beat">
+      <h4 className="text-[12.5px] font-medium text-text">{S.beat}</h4>
+      <Seconds
+        label={S.bpm}
+        value={beat.bpm}
+        min={BEAT_BPM_LEAST}
+        max={BEAT_BPM_MOST}
+        step={1}
+        onChange={to}
+        testId="design-sound-bpm"
+        unit={null}
+      />
+      {/* A song is often heard at half its beat, or twice it: one press puts that right. */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={beat.bpm / 2 < BEAT_BPM_LEAST}
+          onClick={() => to(beat.bpm / 2)}
+          data-testid="design-sound-beat-half"
+        >
+          {S.beatHalf}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={beat.bpm * 2 > BEAT_BPM_MOST}
+          onClick={() => to(beat.bpm * 2)}
+          data-testid="design-sound-beat-double"
+        >
+          {S.beatDouble}
+        </Button>
+      </div>
+      <Seconds
+        label={S.beatFirst}
+        value={beat.first}
+        min={0}
+        max={now.seconds}
+        step={0.01}
+        onChange={(first) => sound.change({ beat: { bpm: beat.bpm, first } })}
+        testId="design-sound-beat-first"
+      />
+      <Hint>{S.beatFirstHint}</Hint>
+      <div className="flex flex-wrap items-center gap-2">
+        {find(S.beatAgain, 'design-sound-beat-find')}
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={sound.finding}
+          onClick={() => sound.change({ beat: null })}
+          data-testid="design-sound-beat-off"
+        >
+          {S.beatOff}
+        </Button>
+      </div>
+    </div>
   );
 }
 

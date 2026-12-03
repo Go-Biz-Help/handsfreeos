@@ -39993,6 +39993,8 @@ export interface operations {
                         /** @description For a chart: written before each number, like "$". "" takes it off. */
                         before?: string;
                         bold?: boolean;
+                        /** @description For change_sound: the sound’s beat, in beats a minute, from 40 to 240, as the person tells you (you can’t hear the sound). It only marks the beat on the editor’s timeline, for a person to line things up with: nothing about how the sound is heard changes. 0 takes the beat off. */
+                        bpm?: number;
                         /** @description For add_table, or a table’s new words: its rows, top to bottom, each a list of its cells, left to right; up to 20 rows of up to 8 cells, every row the same length ("" for an empty cell). The first row is its heading unless header is none. Use the person’s own prices, hours and dates: never make them up. New cells replace all of the old, so to change one cell send every row back with that cell changed. */
                         cells?: string[][];
                         /**
@@ -40027,7 +40029,7 @@ export interface operations {
                             value: number;
                         }[];
                         /**
-                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut; startAt, comeInFor, goOutAt and goOutFor for exact times, and ramp). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, fadeOut, playAgain), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one.
+                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut; startAt, comeInFor, goOutAt and goOutFor for exact times, and ramp). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, fadeOut, playAgain) and its beat, which is marked on the editor’s timeline (bpm, firstBeat), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one.
                          * @enum {string}
                          */
                         do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_graphic" | "add_chart" | "add_table" | "add_qr" | "add_photo" | "add_frame" | "add_grid" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page" | "change_sound" | "remove_sound";
@@ -40048,6 +40050,8 @@ export interface operations {
                         fadeOutSeconds?: number;
                         /** @description A shape’s fill: a color, or "none" for an outline only. For a QR code, the color behind its squares, or "none". */
                         fill?: string;
+                        /** @description For change_sound: where the sound’s first beat falls, in seconds from the sound’s own start. For a sound that has a beat, or with bpm in the same step. */
+                        firstBeat?: number;
                         /** @description "brand" for the brand kit’s font, "heading" for its heading font, or a font’s name. Either of the kit’s follows it from then on. For words, a chart’s names and numbers, or a table’s words. */
                         font?: string;
                         /**
@@ -41116,6 +41120,10 @@ export interface operations {
                             /** @enum {boolean} */
                             again?: true;
                             at?: number;
+                            beat?: {
+                                bpm: number;
+                                first: number;
+                            };
                             /** @enum {boolean} */
                             fade?: false;
                             fadeIn?: number;
@@ -41829,6 +41837,10 @@ export interface operations {
                                 /** @enum {boolean} */
                                 again?: true;
                                 at?: number;
+                                beat?: {
+                                    bpm: number;
+                                    first: number;
+                                };
                                 /** @enum {boolean} */
                                 fade?: false;
                                 fadeIn?: number;
@@ -89919,6 +89931,10 @@ export interface operations {
                                 /** @enum {boolean} */
                                 again?: true;
                                 at?: number;
+                                beat?: {
+                                    bpm: number;
+                                    first: number;
+                                };
                                 /** @enum {boolean} */
                                 fade?: false;
                                 fadeIn?: number;
@@ -90697,6 +90713,10 @@ export interface operations {
                                     /** @enum {boolean} */
                                     again?: true;
                                     at?: number;
+                                    beat?: {
+                                        bpm: number;
+                                        first: number;
+                                    };
                                     /** @enum {boolean} */
                                     fade?: false;
                                     fadeIn?: number;
@@ -91214,6 +91234,10 @@ export interface operations {
                                 /** @enum {boolean} */
                                 again?: true;
                                 at?: number;
+                                beat?: {
+                                    bpm: number;
+                                    first: number;
+                                };
                                 /** @enum {boolean} */
                                 fade?: false;
                                 fadeIn?: number;
