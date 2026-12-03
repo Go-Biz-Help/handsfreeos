@@ -8,10 +8,17 @@ import type { ScrollView, View } from 'react-native';
  * jump rings one. The screen gives `scrollRef` to its `Screen` and `value` to `SettingFlashContext`; each row that is a
  * setting names its key (`ListRow`'s `settingKey`, or `useFlashRow`), and finds out from the context when it's the one.
  * Settings search on the same screen calls `flash` itself.
+ *
+ * Any screen a notification opens at one thing does the same with its own address's word (`useSettingFlash('item')`,
+ * docs/outreach.md decision 202: "every notification should take you directly to what it’s referencing"): Social
+ * Outreach's Needs you and Today, and Approvals. A row that comes only once HandsFreeOS answers is looked for a while,
+ * and lights for its full time from when it shows.
  */
 
-/** How long a row stays lit. */
+/** How long a row stays lit, from when it's scrolled to. */
 const FLASH_MS = 2500;
+/** How long a row asked for is waited on before it's let go: a list that comes from HandsFreeOS can take a moment. */
+const WAIT_MS = 10_000;
 /** Room left above the row once it's scrolled to, under the top bar. */
 const ABOVE = 96;
 
@@ -35,25 +42,31 @@ export const SettingFlashContext = React.createContext<FlashContext>({
   reveal: () => undefined,
 });
 
-export function useSettingFlash(): {
+/** The address's word that names the row: `setting` for a setting, `item` for what a notification is about. */
+export function useSettingFlash(param: 'setting' | 'item' = 'setting'): {
   readonly scrollRef: React.RefObject<ScrollView | null>;
   readonly value: FlashContext;
   readonly flash: (key: string) => void;
 } {
-  const { setting } = useLocalSearchParams<{ setting?: string }>();
+  const asked = useLocalSearchParams<{ setting?: string; item?: string }>()[param];
   const scrollRef = React.useRef<ScrollView>(null);
   const [flashing, setFlashing] = React.useState<Flashing | null>(null);
-  const flash = React.useCallback((key: string) => setFlashing({ key, at: Date.now() }), []);
+  // When the row asked for was first scrolled to: its light's time counts from then.
+  const [shownAt, setShownAt] = React.useState<number | null>(null);
+  const flash = React.useCallback((key: string) => {
+    setShownAt(null);
+    setFlashing({ key, at: Date.now() });
+  }, []);
 
   React.useEffect(() => {
-    if (typeof setting === 'string' && setting) flash(setting);
-  }, [setting, flash]);
+    if (typeof asked === 'string' && asked) flash(asked);
+  }, [asked, flash]);
 
   React.useEffect(() => {
     if (!flashing) return;
-    const timer = setTimeout(() => setFlashing(null), FLASH_MS);
+    const timer = setTimeout(() => setFlashing(null), shownAt === null ? WAIT_MS : FLASH_MS);
     return () => clearTimeout(timer);
-  }, [flashing]);
+  }, [flashing, shownAt]);
 
   const reveal = React.useCallback((row: View) => {
     const scroll = scrollRef.current;
@@ -61,7 +74,10 @@ export function useSettingFlash(): {
     if (!scroll || !content) return;
     row.measureLayout(
       content,
-      (_x, y) => scroll.scrollTo({ y: Math.max(0, y - ABOVE), animated: true }),
+      (_x, y) => {
+        scroll.scrollTo({ y: Math.max(0, y - ABOVE), animated: true });
+        setShownAt((was) => was ?? Date.now());
+      },
       () => undefined,
     );
   }, []);

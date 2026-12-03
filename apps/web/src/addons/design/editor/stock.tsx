@@ -21,23 +21,35 @@ import { secondsShown } from '@hfos/core/addons/design/film';
 import {
   STOCK_MEDIA,
   STOCK_MEDIA_HREF,
+  STOCK_SONG_SORT_NAMES,
+  STOCK_SONG_SORTS,
   STOCK_VIDEO_SHAPE_NAMES,
   STOCK_VIDEO_SHAPES,
+  STOCK_VIDEO_SORT_NAMES,
+  STOCK_VIDEO_SORTS,
   stockSongCredit,
   stockSongSays,
+  stockSongWords,
   stockVideoCredit,
+  type DesignMusicSearchAsk,
   type DesignMusicSearchOutput,
   type DesignStockKeepOutput,
+  type DesignVideoCategoriesOutput,
+  type DesignVideosSearchAsk,
   type DesignVideosSearchOutput,
+  type StockCategory,
   type StockKind,
   type StockSongFound,
+  type StockSongSort,
   type StockVideoFound,
   type StockVideoShape,
+  type StockVideoSort,
 } from '@hfos/core/addons/design/stock';
 import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
 import { Loader2, Play, Square, Video } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { ApiError, errorMessage } from '@/lib/api/client';
 import { workerPost } from '@/lib/api/worker';
@@ -50,24 +62,43 @@ const F = DESIGN_WORDS.editor.stock;
 
 export const searchVideos = (
   workspaceId: string,
-  query: string,
-  shape: StockVideoShape,
-  page: number,
+  input: DesignVideosSearchAsk,
 ): Promise<DesignVideosSearchOutput> =>
   workerPost<DesignVideosSearchOutput>('/v1/addons/design/actions/design.videos.search', {
     workspaceId,
-    input: { query, shape, page },
+    input,
   });
 
 export const searchMusic = (
   workspaceId: string,
-  query: string,
-  page: number,
+  input: DesignMusicSearchAsk,
 ): Promise<DesignMusicSearchOutput> =>
   workerPost<DesignMusicSearchOutput>('/v1/addons/design/actions/design.music.search', {
     workspaceId,
-    input: { query, page },
+    input,
   });
+
+/** Coverr's categories of videos, asked once for each business for as long as the page is open. */
+const categoryLists = new Map<string, Promise<readonly StockCategory[]>>();
+
+function videoCategories(workspaceId: string): Promise<readonly StockCategory[]> {
+  let got = categoryLists.get(workspaceId);
+  if (!got) {
+    got = workerPost<DesignVideoCategoriesOutput>(
+      '/v1/addons/design/actions/design.videos.categories',
+      { workspaceId, input: {} },
+    ).then(
+      (out) => out.categories,
+      // Without them the list is all of Coverr's, as before; asked again the next time Free videos opens.
+      () => {
+        categoryLists.delete(workspaceId);
+        return [];
+      },
+    );
+    categoryLists.set(workspaceId, got);
+  }
+  return got;
+}
 
 /** Brings one in as the design's own copy. A big one takes a moment. */
 export const keepStock = (
@@ -122,7 +153,7 @@ const starts = new Map<string, Promise<DesignVideosSearchOutput>>();
 function freeStart(workspaceId: string): Promise<DesignVideosSearchOutput> {
   let got = starts.get(workspaceId);
   if (!got) {
-    got = searchVideos(workspaceId, '', 'any', 1).catch((e: unknown) => {
+    got = searchVideos(workspaceId, {}).catch((e: unknown) => {
       // Set up, but the library is busy or away just now: still offered, with nothing listed until a search works.
       if (e instanceof ApiError && (e.rule === 'stock_busy' || e.rule === 'stock_failed'))
         return { on: true, videos: [], more: false };
@@ -186,6 +217,41 @@ const Hint = ({ children }: { children: ReactNode }) => (
   <p className="text-[12.5px] leading-snug text-text-3">{children}</p>
 );
 const link = 'underline decoration-border-strong underline-offset-2 hover:text-text';
+/** A choice in a narrow list: its label above it, the choice across the list. */
+const selectClass =
+  'h-8 w-full min-w-0 rounded-control border border-border-strong bg-card px-1.5 text-[13px] text-text focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-ring disabled:opacity-60';
+
+/** A labelled choice in a free list: Category, Order, Kind of music, Instrument. */
+function Choice({
+  label,
+  value,
+  onChange,
+  disabled,
+  testId,
+  children,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  testId: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="flex min-w-0 flex-1 flex-col gap-1 text-[12px] font-medium text-text-2">
+      {label}
+      <select
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        className={selectClass}
+        data-testid={testId}
+      >
+        {children}
+      </select>
+    </label>
+  );
+}
 const boxClass =
   'h-8 w-full min-w-0 rounded-control border border-border-strong bg-card px-2 text-[13px] text-text placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-ring';
 const chip = (on: boolean) =>
@@ -440,9 +506,27 @@ function WatchVideo({
   );
 }
 
+/** What Free videos asks for: the words, and each choice beside them. */
+interface VideoAsk {
+  readonly query: string;
+  readonly shape: StockVideoShape;
+  /** One of Coverr's categories, by its id; '' for all of them. */
+  readonly category: string;
+  readonly sort: StockVideoSort;
+  readonly aiMade: boolean;
+}
+const VIDEOS_AT_FIRST: VideoAsk = {
+  query: '',
+  shape: 'any',
+  category: '',
+  sort: 'popular',
+  aiMade: true,
+};
+
 /**
- * Free videos: the ones picked most to start on, and a search. A click brings one in as the design's own clip, onto
- * the page that's showing or into a frame that's picked.
+ * Free videos: the ones picked most to start on, a search, and choices to narrow it: a shape, one of Coverr's
+ * categories, an order, and whether videos made with AI are in it. A click brings one in as the design's own clip,
+ * onto the page that's showing or into a frame that's picked.
  */
 export function FreeVideos({
   workspaceId,
@@ -459,7 +543,16 @@ export function FreeVideos({
   onBring: (video: StockVideoFound) => Promise<string | null>;
 }) {
   const [typed, setTyped] = useState('');
-  const [shape, setShape] = useState<StockVideoShape>('any');
+  /** The choices as they're set now: each change asks again, with the words last searched for. */
+  const [how, setHow] = useState<VideoAsk>(VIDEOS_AT_FIRST);
+  const [categories, setCategories] = useState<readonly StockCategory[]>([]);
+  useEffect(() => {
+    let on = true;
+    void videoCategories(workspaceId).then((list) => on && setCategories(list));
+    return () => {
+      on = false;
+    };
+  }, [workspaceId]);
   /** Why the last one picked couldn't be brought in, said in the list until another is picked or searched for. */
   const [refused, setRefused] = useState<string | null>(null);
   /** The one being watched larger, before it's added. */
@@ -480,11 +573,7 @@ export function FreeVideos({
     setRefused(null);
     void onBring(video).then((why) => here.current && setRefused(why));
   };
-  const [asked, setAsked] = useState<{ query: string; shape: StockVideoShape; page: number }>({
-    query: '',
-    shape: 'any',
-    page: 1,
-  });
+  const [asked, setAsked] = useState<VideoAsk & { page: number }>({ ...VIDEOS_AT_FIRST, page: 1 });
   const [videos, setVideos] = useState<readonly StockVideoFound[]>(start.videos);
   const [more, setMore] = useState(start.more);
   const [going, setGoing] = useState(false);
@@ -494,13 +583,18 @@ export function FreeVideos({
   const box = useRef<HTMLInputElement>(null);
   useFocusOnOpen(box);
 
-  const search = async (query: string, of: StockVideoShape, page: number) => {
+  const search = async (ask: VideoAsk, page: number) => {
     const mine = ++newest.current;
     setGoing(true);
     setWrong(null);
     setRefused(null);
     try {
-      const out = await searchVideos(workspaceId, query, of, page);
+      const { category, ...rest } = ask;
+      const out = await searchVideos(workspaceId, {
+        ...rest,
+        ...(category ? { category } : {}),
+        page,
+      });
       if (newest.current !== mine) return;
       setVideos((was) => {
         if (page === 1) return out.videos;
@@ -508,7 +602,7 @@ export function FreeVideos({
         return [...was, ...out.videos.filter((v) => !have.has(v.id))];
       });
       setMore(out.more);
-      setAsked({ query, shape: of, page });
+      setAsked({ ...ask, page });
     } catch (e) {
       if (newest.current !== mine) return;
       setWrong(stockRefusal(e, F.videosFailed));
@@ -517,13 +611,22 @@ export function FreeVideos({
     }
   };
 
+  /** A choice changed: it's kept, and asked for at once with the words last searched for. */
+  const choose = (change: Partial<VideoAsk>) => {
+    const next = { ...how, ...change };
+    setHow(next);
+    void search({ ...next, query: asked.query }, 1);
+  };
+  /** Anything but the words narrows what's found: said when nothing is. */
+  const narrowed = asked.shape !== 'any' || asked.category !== '' || !asked.aiMade;
+
   return (
     <div className="flex flex-col gap-2.5" data-testid="design-free-videos">
       <form
         className="flex gap-1.5"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!going) void search(typed.trim(), shape, 1);
+          if (!going) void search({ ...how, query: typed.trim() }, 1);
         }}
       >
         <input
@@ -546,19 +649,57 @@ export function FreeVideos({
           <button
             key={s}
             type="button"
-            aria-pressed={shape === s}
+            aria-pressed={how.shape === s}
             disabled={going}
-            onClick={() => {
-              setShape(s);
-              void search(asked.query, s, 1);
-            }}
-            className={chip(shape === s)}
+            onClick={() => choose({ shape: s })}
+            className={chip(how.shape === s)}
             data-testid={`design-video-shape-${s}`}
           >
             {STOCK_VIDEO_SHAPE_NAMES[s]}
           </button>
         ))}
       </div>
+      <div className="flex gap-1.5">
+        {categories.length ? (
+          <Choice
+            label={F.category}
+            value={how.category}
+            disabled={going}
+            onChange={(category) => choose({ category })}
+            testId="design-video-category"
+          >
+            <option value="">{F.allCategories}</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Choice>
+        ) : null}
+        <Choice
+          label={F.sort}
+          value={how.category ? 'popular' : how.sort}
+          // A category's videos come in Coverr's own order: there's no other to pick there.
+          disabled={going || how.category !== ''}
+          onChange={(sort) => choose({ sort: sort as StockVideoSort })}
+          testId="design-video-sort"
+        >
+          {STOCK_VIDEO_SORTS.map((o) => (
+            <option key={o} value={o}>
+              {STOCK_VIDEO_SORT_NAMES[o]}
+            </option>
+          ))}
+        </Choice>
+      </div>
+      {how.category ? <Hint>{F.sortInCategory}</Hint> : null}
+      <Checkbox
+        label={F.noAi}
+        checked={!how.aiMade}
+        disabled={going}
+        onChange={(e) => choose({ aiMade: !e.target.checked })}
+        className="gap-2 text-[12.5px] text-text-2"
+        data-testid="design-video-no-ai"
+      />
       {wrong ? (
         <p className="text-[12.5px] leading-snug text-danger-text" role="alert">
           {wrong}
@@ -566,7 +707,9 @@ export function FreeVideos({
       ) : going && !videos.length ? (
         <Hint>{F.going}</Hint>
       ) : videos.length === 0 ? (
-        <Hint>{asked.query ? F.none(asked.query) : F.noneYet}</Hint>
+        <Hint>
+          {narrowed ? F.noneChosen(asked.query) : asked.query ? F.none(asked.query) : F.noneYet}
+        </Hint>
       ) : null}
       {/* Said aloud; on screen the tile itself shows it, so the list doesn't jump under the pointer. */}
       <p className="sr-only" role="status" data-testid="design-video-bringing">
@@ -604,7 +747,7 @@ export function FreeVideos({
           size="sm"
           loading={going}
           disabled={going}
-          onClick={() => void search(asked.query, asked.shape, asked.page + 1)}
+          onClick={() => void search(asked, asked.page + 1)}
           data-testid="design-video-more"
         >
           {F.more}
@@ -635,9 +778,25 @@ export interface FreeMusic {
   use(song: StockSongFound): Promise<string | null>;
 }
 
+/** What Free music asks for: the words, and each choice beside them, in Coverr's own words ('' for any). */
+interface SongAsk {
+  readonly query: string;
+  readonly genre: string;
+  readonly instrument: string;
+  readonly sort: StockSongSort;
+}
+const SONGS_AT_FIRST: SongAsk = { query: '', genre: '', instrument: '', sort: 'popular' };
+/** How many songs' kinds and instruments are kept to offer as choices. */
+const SONGS_HEARD_OF_MOST = 240;
+
+/** The choices to offer: the songs' own words, the most common first, and the one picked even when it's not among them. */
+const offered = (words: readonly string[], picked: string): readonly string[] =>
+  picked && !words.includes(picked) ? [picked, ...words] : words;
+
 /**
- * Free music: the songs picked most to start on, and a search. A song is listened to from the library before it's
- * picked, and Use brings it in as the design's sound. It's there only while its list is the one showing, so it starts
+ * Free music: the songs picked most to start on, a search, and choices to narrow it: a kind of music, an instrument
+ * (each from the songs listed so far, since Coverr has no list of its own) and an order. A song is listened to from
+ * the library before it's picked, and Use brings it in as the design's sound. It's there only while its list is the one showing, so it starts
  * afresh each time and stops playing as it's left.
  */
 export function FreeSongs({
@@ -650,8 +809,20 @@ export function FreeSongs({
 }) {
   const { workspaceId } = free;
   const [typed, setTyped] = useState('');
-  const [asked, setAsked] = useState<{ query: string; page: number } | null>(null);
+  /** The choices as they're set now: each change asks again, with the words last searched for. */
+  const [how, setHow] = useState<SongAsk>(SONGS_AT_FIRST);
+  const [asked, setAsked] = useState<(SongAsk & { page: number }) | null>(null);
   const [songs, setSongs] = useState<readonly StockSongFound[]>([]);
+  /** Every song listed since the list opened: what the kinds of music and instruments to choose from come from. */
+  const [heardOf, setHeardOf] = useState<readonly StockSongFound[]>([]);
+  const genres = useMemo(
+    () => offered(stockSongWords(heardOf, 'genres'), how.genre),
+    [heardOf, how.genre],
+  );
+  const instruments = useMemo(
+    () => offered(stockSongWords(heardOf, 'instruments'), how.instrument),
+    [heardOf, how.instrument],
+  );
   const [more, setMore] = useState(false);
   const [going, setGoing] = useState(true);
   const [wrong, setWrong] = useState<string | null>(null);
@@ -668,21 +839,25 @@ export function FreeSongs({
   useFocusOnOpen(box);
 
   const search = useCallback(
-    async (query: string, page: number) => {
+    async (ask: SongAsk, page: number) => {
       const mine = ++newest.current;
       setGoing(true);
       setWrong(null);
       setRefused(null);
       try {
-        const out = await searchMusic(workspaceId, query, page);
+        const out = await searchMusic(workspaceId, { ...ask, page });
         if (newest.current !== mine) return;
         setSongs((was) => {
           if (page === 1) return out.songs;
           const have = new Set(was.map((s) => s.id));
           return [...was, ...out.songs.filter((s) => !have.has(s.id))];
         });
+        setHeardOf((was) => {
+          const have = new Set(was.map((s) => s.id));
+          return [...was, ...out.songs.filter((s) => !have.has(s.id))].slice(-SONGS_HEARD_OF_MOST);
+        });
         setMore(out.more);
-        setAsked({ query, page });
+        setAsked({ ...ask, page });
       } catch (e) {
         if (newest.current !== mine) return;
         setWrong(stockRefusal(e, F.musicFailed));
@@ -694,17 +869,24 @@ export function FreeSongs({
   );
   // The ones picked most, to start on.
   useEffect(() => {
-    void search('', 1);
+    void search(SONGS_AT_FIRST, 1);
   }, [search]);
 
   const busy = using !== null;
+  /** A choice changed: it's kept, and asked for at once with the words last searched for. */
+  const choose = (change: Partial<SongAsk>) => {
+    const next = { ...how, ...change };
+    setHow(next);
+    void search({ ...next, query: asked?.query ?? '' }, 1);
+  };
+  const narrowed = !!asked && (asked.genre !== '' || asked.instrument !== '');
   return (
     <div className="flex flex-col gap-2.5" data-testid="design-free-songs">
       <form
         className="flex gap-1.5"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!going && !busy) void search(typed.trim(), 1);
+          if (!going && !busy) void search({ ...how, query: typed.trim() }, 1);
         }}
       >
         <input
@@ -722,6 +904,49 @@ export function FreeSongs({
           {F.go}
         </Button>
       </form>
+      <div className="flex gap-1.5">
+        <Choice
+          label={F.genre}
+          value={how.genre}
+          disabled={going || busy}
+          onChange={(genre) => choose({ genre })}
+          testId="design-music-genre"
+        >
+          <option value="">{F.anyGenre}</option>
+          {genres.map((g) => (
+            <option key={g} value={g}>
+              {g}
+            </option>
+          ))}
+        </Choice>
+        <Choice
+          label={F.instrument}
+          value={how.instrument}
+          disabled={going || busy}
+          onChange={(instrument) => choose({ instrument })}
+          testId="design-music-instrument"
+        >
+          <option value="">{F.anyInstrument}</option>
+          {instruments.map((i) => (
+            <option key={i} value={i}>
+              {i}
+            </option>
+          ))}
+        </Choice>
+      </div>
+      <Choice
+        label={F.sort}
+        value={how.sort}
+        disabled={going || busy}
+        onChange={(sort) => choose({ sort: sort as StockSongSort })}
+        testId="design-music-sort"
+      >
+        {STOCK_SONG_SORTS.map((o) => (
+          <option key={o} value={o}>
+            {STOCK_SONG_SORT_NAMES[o]}
+          </option>
+        ))}
+      </Choice>
       {wrong ? (
         <p className="text-[12.5px] leading-snug text-danger-text" role="alert">
           {wrong}
@@ -729,7 +954,13 @@ export function FreeSongs({
       ) : going && !songs.length ? (
         <Hint>{F.going}</Hint>
       ) : songs.length === 0 ? (
-        <Hint>{asked?.query ? F.none(asked.query) : F.noneYet}</Hint>
+        <Hint>
+          {narrowed
+            ? F.noneChosen(asked?.query ?? '')
+            : asked?.query
+              ? F.none(asked.query)
+              : F.noneYet}
+        </Hint>
       ) : null}
       {silent ? (
         <p
@@ -863,7 +1094,7 @@ export function FreeSongs({
           size="sm"
           loading={going}
           disabled={going || busy}
-          onClick={() => void search(asked.query, asked.page + 1)}
+          onClick={() => void search(asked, asked.page + 1)}
           data-testid="design-music-more"
         >
           {F.more}

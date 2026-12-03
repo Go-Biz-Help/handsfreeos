@@ -2770,6 +2770,15 @@ test('an owner brings a free video onto a post, and puts free music under it', a
   await expect(found.first()).toHaveAccessibleName('Add this video: Pouring a cup of coffee, 2 s');
   await editor.getByTestId('design-video-shape-any').click();
   await expect(found).toHaveCount(3);
+  // A category keeps it to the library's own, where the order is the library's too.
+  const category = editor.getByTestId('design-video-category');
+  await category.selectOption({ label: 'Food' });
+  await expect(found).toHaveCount(1);
+  await expect(found.first()).toHaveAccessibleName('Add this video: Pouring a cup of coffee, 2 s');
+  await expect(editor.getByTestId('design-video-sort')).toBeDisabled();
+  await category.selectOption({ label: 'All categories' });
+  await expect(found).toHaveCount(3);
+  await expect(editor.getByTestId('design-video-sort')).toBeEnabled();
   await editor.getByTestId('design-video-search').fill('plumber');
   await editor.getByTestId('design-video-go').click();
   await expect(found).toHaveCount(3);
@@ -2828,6 +2837,14 @@ test('an owner brings a free video onto a post, and puts free music under it', a
   await expect(editor.getByTestId('design-free-songs')).toContainText(
     'Free music comes from Coverr.',
   );
+  // Kind of music keeps it to one kind, from the songs found so far.
+  const genre = editor.getByTestId('design-music-genre');
+  await genre.selectOption({ label: 'Pop' });
+  await expect(songs).toHaveCount(1);
+  await expect(songs.first()).toContainText('Open Road');
+  await genre.selectOption({ label: 'Any' });
+  await expect(songs).toHaveCount(2);
+  await expect(songs.first()).toContainText('Morning Light');
   // Use brings it in as the design's sound, and Your sound shows it, with where it came from.
   await songs.first().getByTestId('design-song-use').click();
   await expect(page.getByText(/^Morning Light\.mp3 plays under your design now/)).toBeVisible({

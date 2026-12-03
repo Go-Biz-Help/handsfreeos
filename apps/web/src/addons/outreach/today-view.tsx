@@ -113,6 +113,7 @@ import { copyText } from '@/components/ui/copy-field';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
 import { workerPost } from '@/lib/api/worker';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
+import { itemIds, useRingItem } from '@/lib/ring-item';
 import { cn } from '@/lib/utils';
 import { outreachHref } from './address';
 import { AskButton, AskLine, latestAskOn, targetOf } from './asks';
@@ -195,10 +196,16 @@ export function TodayView({
   waiting,
   readiness,
   canManage = false,
+  item: ringed = null,
 }: {
   workspaceId: string;
   /** The part shown (decision 193): Overview, Your list, Posts and events, Done today, or Your team. */
   part?: TodayPart;
+  /**
+   * The row a push is about (decision 202): a person on the list, their post or chat, or a referral. Brought into view
+   * and ringed; null for none.
+   */
+  item?: string | null;
   /** An owner or admin: a refused Start my day may point them to the business's part to fix. */
   canManage?: boolean;
   /** The network whose list it is. */
@@ -233,6 +240,7 @@ export function TodayView({
   /** Everything that needs the person: its count, and what stays off the list. Null when it couldn't be had. */
   waiting: Waiting | null;
 }) {
+  useRingItem(ringed);
   // A look-up's drafts, and a group's members saved, show once its ask ends.
   useLiveRefresh(['outreach_ask'], 800);
   // Anything else the list shows changing draws it again, at most once a minute; the cards keep their own time.
@@ -807,6 +815,7 @@ function TodayRow({
   return (
     <li
       className={cn('px-5 py-4', !first && 'border-t border-border', GONE_ROW)}
+      data-item={itemIds(item.profileId, item.postId, item.chatId)}
       data-testid="today-item"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

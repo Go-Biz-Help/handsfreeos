@@ -89,6 +89,7 @@ import { Card } from '@/components/ui/card';
 import { copyText } from '@/components/ui/copy-field';
 import { apiBrowser, unwrap } from '@/lib/api/client';
 import { useLiveRefresh } from '@/lib/realtime/live-provider';
+import { useRingItem } from '@/lib/ring-item';
 import { cn } from '@/lib/utils';
 import { outreachHref } from './address';
 import { AskLine } from './asks';
@@ -129,6 +130,7 @@ export function NeedsYou({
   autopilot = null,
   part,
   counts = {},
+  item = null,
 }: {
   workspaceId: string;
   waiting: Waiting;
@@ -141,7 +143,13 @@ export function NeedsYou({
   part?: NeedsPart | null;
   /** How many wait in each part, for a part that's emptied now. */
   counts?: NeedsCounts;
+  /**
+   * The thing a push is about (decision 202): its send, need, ask, or the person in the person's hands. Brought into
+   * view and ringed; null for none.
+   */
+  item?: string | null;
 }) {
+  useRingItem(item);
   useLiveRefresh(
     [
       'outreach_profile',
@@ -254,6 +262,7 @@ function HandsAsks({ workspaceId, asks }: { workspaceId: string; asks: readonly 
             key={a.profileId}
             className="space-y-2 px-5 py-3.5"
             hidden={answered(a)}
+            data-item={a.profileId}
             data-testid="waiting-hands-ask"
           >
             <p className="text-[14px] font-medium">
@@ -315,6 +324,16 @@ export function commentsWaitingOf(waiting: Waiting): number {
     waiting.items.filter((i) => i.kind === 'message' && underAPost(i.send.kind)).length
   );
 }
+
+/** The thing a row is, for a push to open at (decision 202): its ask, need, request's person or send. */
+const itemOf = (item: WaitingItem): string =>
+  item.kind === 'ask'
+    ? item.ask.askId
+    : item.kind === 'need'
+      ? item.need.needId
+      : item.kind === 'request'
+        ? item.request.profileId
+        : item.send.sendId;
 
 /**
  * One part's list (decision 193): a kind that waits, the messages to OK in two (decision 196), the messages and the
@@ -381,16 +400,9 @@ function Group({
       <ul className="mt-2">
         {items.map((item) => (
           <li
-            key={
-              item.kind === 'ask'
-                ? item.ask.askId
-                : item.kind === 'need'
-                  ? item.need.needId
-                  : item.kind === 'request'
-                    ? item.request.profileId
-                    : item.send.sendId
-            }
+            key={itemOf(item)}
             className={cn('border-t border-border px-5 py-3.5', GONE_ROW)}
+            data-item={itemOf(item)}
             data-testid="waiting-item"
           >
             {item.kind === 'ask' ? (

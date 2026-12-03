@@ -10,12 +10,15 @@
  * - **Chrome's pop-ups** follow the person's pushes setting, as their phone does: one bundled pop-up at most every 2
  *   hours in their working hours, or one for each (more than 3 at once go as one); a reply handed over pops up at once
  *   either way; friend requests never do. They show only on the computer that works (./live.ts), and the first look
- *   after a sign-in tells of what was there in one pop-up at most. A click opens Needs you in HandsFreeOS in a tab.
+ *   after a sign-in tells of what was there in one pop-up at most. A click opens Needs you in HandsFreeOS in a tab, at
+ *   the part the thing waits in and the thing itself (decision 202); a bundled one at the part of what it counts first.
  *
  * What's kept says whose it is (the person and the business), so one person's never shows for another.
  */
 import { inWorkingHours, underAPost } from '@hfos/core/addons/outreach/automation';
 import { networkOfLink } from '@hfos/core/addons/outreach/networks';
+import type { NeedsPart } from '@hfos/core/addons/outreach/page-parts';
+import { bundlePart, readItem } from '@hfos/core/addons/outreach/push-links';
 import {
   badgeText,
   bundleDue,
@@ -40,12 +43,15 @@ import {
   type Waiting,
   type WaitingItem,
 } from './messages';
-import { needsYouUrl } from './needs-you';
+import { needsYouAt, needsYouUrl } from './needs-you';
 import { answerWith, api, call, Refused, savingTo, type Place } from './session';
 
 /** What a pop-up told of already, and when the last bundled one went. */
 export const WAITING_TOLD_KEY = 'hfos.waitingFor.told';
-/** The bundled pop-up: one at a time, replaced. Each one of its own is this and the item's id. */
+/**
+ * The bundled pop-up: one at a time, replaced. Each one of its own is this, the part of Needs you it waits in and the
+ * item's id (`hfos-waiting-comment-<sendId>`, an ask's `hfos-waiting-ask-<askId>`), so a click opens it there.
+ */
 export const POPUP_ID = 'hfos-waiting';
 /** The most ids remembered as told. */
 export const TOLD_MOST = 300;
@@ -96,12 +102,22 @@ const isNudge = (item: WaitingItem): item is Nudge =>
 export const itemId = (item: Nudge): string =>
   item.kind === 'need' ? item.need.needId : item.send.sendId;
 
+/** The part of Needs you a message or a need waits in (decision 196: comments have their own). */
+const partOf = (item: Nudge): NeedsPart =>
+  item.kind === 'need'
+    ? 'need'
+    : item.kind === 'reply'
+      ? 'reply'
+      : underAPost(item.send.kind)
+        ? 'comment'
+        : 'message';
+
 /** The network a message goes out on, from their page's address: null without one the add-on knows. */
 const networkOf = (url: string | null) => (url ? networkOfLink(url) : null);
 
 /** Each pop-up says its network and what happened, as the phone's push does (decision 146), with "Click to…". */
 function popUpOf(item: Nudge): PopUp {
-  const id = `${POPUP_ID}-${itemId(item)}`;
+  const id = `${POPUP_ID}-${partOf(item)}-${itemId(item)}`;
   const words =
     item.kind === 'need'
       ? eachPushWords(
@@ -372,23 +388,58 @@ export async function heardWaiting(payload: Record<string, unknown>): Promise<vo
 
 // ------------------------------------------------------------------------------------------------- a click
 
-/** Needs you in HandsFreeOS, for the business the person works for, in a new tab; HandsFreeOS itself, signed out. */
-async function openNeedsYou(): Promise<void> {
+const PARTED = /^(reply|message|comment|need|ask)-(.+)$/;
+
+/**
+ * Where a pop-up opens, from its id (decision 202): the part of Needs you and the thing. A bundled one opens at the
+ * part of what waits first, from the last look (`list`); one from an older build of the extension (no part in its id),
+ * Needs you as it is. Null for a pop-up that isn't one of these.
+ */
+export function popUpTarget(
+  notificationId: string,
+  list: Pick<Waiting, 'kinds' | 'comments'> | null,
+): { readonly part: NeedsPart | null; readonly item: string | null } | null {
+  if (notificationId === POPUP_ID) {
+    if (!list) return { part: null, item: null };
+    // A first look's bundle tells of replies handed over too: only those, it opens at Replies.
+    const part = bundlePart(list.kinds, list.comments) ?? (list.kinds.reply.count ? 'reply' : null);
+    return { part, item: null };
+  }
+  if (!notificationId.startsWith(`${POPUP_ID}-`)) return null;
+  const parted = PARTED.exec(notificationId.slice(POPUP_ID.length + 1));
+  if (!parted) return { part: null, item: null };
+  return { part: parted[1] as NeedsPart, item: readItem(parted[2]) };
+}
+
+/**
+ * Needs you in HandsFreeOS, for the business the person works for, in a new tab, at the pop-up's part and thing;
+ * HandsFreeOS itself, signed out.
+ */
+async function openNeedsYou(notificationId: string): Promise<void> {
   if (!config.webUrl) return;
   const place = await savingTo().catch(() => null);
-  const url = place ? needsYouUrl(config.webUrl, place.businessId) : config.webUrl;
+  if (!place) {
+    await chrome.tabs.create({ url: config.webUrl }).catch(() => undefined);
+    return;
+  }
+  const kept = notificationId === POPUP_ID ? await waitingKept(place) : null;
+  const at = popUpTarget(notificationId, kept?.list ?? null);
+  const url =
+    at?.part || at?.item
+      ? needsYouAt(config.webUrl, place.businessId, at.part, at.item)
+      : needsYouUrl(config.webUrl, place.businessId);
   await chrome.tabs.create({ url }).catch(() => undefined);
 }
 
 /**
- * One of its pop-ups was clicked, or its Open in HandsFreeOS: Needs you opens in HandsFreeOS, where the person acts on
- * what waits (decision 72). Never the side panel, which shows progress only. A step an ask handed over pops up the
+ * One of its pop-ups was clicked, or its Open in HandsFreeOS: Needs you opens in HandsFreeOS at what it told of, where
+ * the person acts on what waits (decisions 72 and 202). Never the side panel, which shows progress only. A step an ask handed over pops up the
  * same way (../asks/run.ts), and its Carry on is there too.
  */
 export function openWaiting(notificationId: string): void {
   if (!notificationId.startsWith(POPUP_ID)) return;
   void chrome.notifications.clear(notificationId).catch(() => undefined);
-  void openNeedsYou();
+  void openNeedsYou(notificationId);
 }
 
 // ------------------------------------------------------------------------------------------------- the panel's ask

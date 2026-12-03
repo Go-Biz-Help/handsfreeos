@@ -240,6 +240,7 @@ export const timesSettle = defineAddonCommand(outreachAddon, {
           kind: send.kind,
           waits: true,
           userId: send.userId,
+          sendId: send.id,
           handOver: true,
           why: needsYou,
         },
