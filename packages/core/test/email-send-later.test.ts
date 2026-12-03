@@ -10,7 +10,7 @@
  * - Reply on one email answers it in its thread; an email still waiting is never the one a reply threads under.
  */
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { rows, sql } from '@hfos/db/client';
 import { activities, conversations, events, messages } from '@hfos/db/schema';
 import { closeTestDbs, createTestUser, testDbs, uniq, type TestUser } from '@hfos/db/testing';
@@ -90,8 +90,15 @@ let mikeEmail: string;
 
 const messageRow = async (id: string) =>
   (await admin().select().from(messages).where(eq(messages.id, id)))[0]!;
+/** The message's events in the order they were written (a select without an order may come back in any order). */
 const eventTypes = async (id: string) =>
-  (await admin().select().from(events).where(eq(events.entityId, id))).map((e) => e.eventType);
+  (
+    await admin()
+      .select()
+      .from(events)
+      .where(eq(events.entityId, id))
+      .orderBy(asc(events.createdAt), asc(events.id))
+  ).map((e) => e.eventType);
 const entriesOf = (messageId: string) =>
   admin()
     .select()
