@@ -70,8 +70,8 @@
     "apps/web/src/components/admin/accept-support-invite.tsx": "715e026544a0",
     "apps/web/src/components/admin/addon-gifts-block.tsx": "0c3811beb002",
     "apps/web/src/components/admin/addon-picks-admin.tsx": "cfbc4b7b5b98",
-    "apps/web/src/components/admin/addon-prices-admin.tsx": "fc70842beda2",
-    "apps/web/src/components/admin/admin-shell.tsx": "88ea9573f1b4",
+    "apps/web/src/components/admin/addon-prices-admin.tsx": "c591ec4225b8",
+    "apps/web/src/components/admin/admin-shell.tsx": "b69fa367583a",
     "apps/web/src/components/admin/affiliate-business-block.tsx": "a2483cdb0c8b",
     "apps/web/src/components/admin/affiliate-detail.tsx": "bb7d47aaa4e5",
     "apps/web/src/components/admin/affiliates-page.tsx": "1d832eef262f",
@@ -165,7 +165,7 @@
     {
       "path": "Admin area → menu → Back to the app",
       "kind": "do",
-      "file": "apps/web/src/components/admin/admin-shell.tsx:138",
+      "file": "apps/web/src/components/admin/admin-shell.tsx:169",
       "covered": "yes",
       "by": "the staff line says the way in (business name, then Admin area; phone More, then Support desk) and back (Back to the app)"
     },

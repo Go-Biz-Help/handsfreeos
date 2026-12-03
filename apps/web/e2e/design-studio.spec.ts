@@ -92,11 +92,12 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   goes to the next. Play plays it from the page that's showing, with pause, a bar to drag through it and how far
  *   in it is; Esc is back to changing it. It's all kept after a reload. Download makes a video of it, as long as
  *   it plays: every page one after another, or the page that's showing alone.
- * - Sound: under Motion with nothing picked. A WAV is refused, saying what a design takes. An MP3 from the computer
- *   is kept with the design, and the panel says its name, how long it is and that it runs out before the design
- *   does, until it's set to start again. A still page with a sound can be played: the bar has a button that turns
- *   the sound off and on. It's kept after a reload, played from where it's kept. Download's video says it comes
- *   with its sound. Remove takes it off, and there's nothing to play again.
+ * - Sound: added under Music on the left. A WAV is refused, saying what a design takes. An MP3 from the computer
+ *   is kept with the design, and Music says which sound it has. Change how it plays opens Motion on the right,
+ *   which says its name, how long it is and that it runs out before the design does, until it's set to start
+ *   again. A still page with a sound can be played: the bar has a button that turns the sound off and on. It's
+ *   kept after a reload, played from where it's kept. Download's video says it comes with its sound. Remove takes
+ *   it off, there's nothing to play again, and Motion's button opens Music to add one.
  * - The music's beat: a song's beat is found as it's added, and the message says how many a minute. The timeline
  *   marks every beat; Half as many and Twice as many change the marks. A heading's block and the page's right edge
  *   dragged near a beat land on it, and the timeline says "on the beat". Take the beat off clears the marks, Find
@@ -109,8 +110,9 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  * - Free videos and music (the worker's stand-in library, whose files are real ones): Videos has a second list, Free
  *   videos, that opens on a few with a search and a shape to keep to, and says where they come from. One clicked is
  *   brought in as the design's own clip, says "Video from Coverr" when it's picked, and is among the design's clips
- *   to use again. Under Motion → Sound, Find free music opens a list of songs; Use this song puts one under the
- *   design, which says "Music from Coverr". Both are kept after a reload, played from where they're kept.
+ *   to use again. Music on the left has a second list too, Free music, with a search; Use puts a song under the
+ *   design, and Your sound and Motion both say "Music from Coverr". Both are kept after a reload, played from where
+ *   they're kept.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -2141,8 +2143,8 @@ test('an owner puts a sound under a post, hears it in Play, and gets a video wit
   // One still page: there's nothing to play yet.
   await expect(play).toBeDisabled();
 
-  // Sound is under Motion, on the right, with nothing picked on the page.
-  await editor.getByTestId('design-side-motion').click();
+  // A sound is added under Music, on the left.
+  await editor.getByTestId('design-rail-music').click();
   const add = editor.getByTestId('design-sound-add');
   await expect(add).toBeVisible();
   const file = editor.getByTestId('design-sound-file');
@@ -2157,11 +2159,15 @@ test('an owner puts a sound under a post, hears it in Play, and gets a video wit
   ).toBeVisible();
   await expect(add).toBeVisible();
 
-  // Two seconds of a chime: kept with the design, and the panel says what it is.
+  // Two seconds of a chime: kept with the design, and Music says which sound it has.
   await file.setInputFiles(fileURLToPath(new URL('./fixtures/chime.mp3', import.meta.url)));
   await expect(
     page.getByText('chime.mp3 plays under your design now. Press Play to hear it.'),
   ).toBeVisible({ timeout: 30_000 });
+  await expect(editor.getByTestId('design-music-now')).toContainText('chime.mp3');
+  await expect(editor.getByTestId('design-sound-another')).toBeVisible();
+  // How it plays is under Motion, on the right: the button opens it, and the panel says what the sound is.
+  await editor.getByTestId('design-music-plays').click();
   const name = editor.getByTestId('design-sound-name');
   await expect(name).toHaveText(/^chime\.mp3 · 2(\.\d)? s$/);
   // It's shorter than the page shows for, and the panel says so until it's set to start again.
@@ -2216,9 +2222,11 @@ test('an owner puts a sound under a post, hears it in Play, and gets a video wit
   await expect(page.getByTestId('design-video-progress')).toHaveCount(0);
   await expect(go).toHaveCount(0);
 
-  // Remove takes it off the design, and one still page has nothing to play again.
+  // Remove takes it off the design, and one still page has nothing to play again. Motion's button opens Music,
+  // where another is added.
   await editor.getByTestId('design-sound-remove').click();
   await expect(page.getByText('The sound is off your design.')).toBeVisible();
+  await editor.getByTestId('design-sound-open').click();
   await expect(add).toBeVisible();
   await expect(play).toBeDisabled();
   await saved(page);
@@ -2312,9 +2320,11 @@ test('an owner sets exactly when a heading comes in and leaves, its ramp, and wh
   await expect(leavesAt).toHaveValue('4');
   await expect(leavesAtBack).toHaveCount(0);
 
-  // The sound, with nothing picked: two seconds of a chime under a page that shows for five.
+  // The sound: two seconds of a chime, added under Music, under a page that shows for five. With nothing picked,
+  // Motion says how it plays.
   await paper.click({ position: { x: 12, y: 12 } });
   await expect(editor.getByTestId('design-motion-page')).toBeVisible();
+  await editor.getByTestId('design-rail-music').click();
   await editor
     .getByTestId('design-sound-file')
     .setInputFiles(fileURLToPath(new URL('./fixtures/chime.mp3', import.meta.url)));
@@ -2432,8 +2442,8 @@ test('an owner opens the timeline, drags when a heading comes in and how long it
   await page.keyboard.press('Delete');
   await expect(editor.getByTestId('design-timeline-thing')).toHaveCount(1);
 
-  // The sound has a row of its own. With none yet, it offers to add one; then its block is dragged later, clear of
-  // anything it would line up with.
+  // The sound has a row of its own. With none yet, it offers to add one, which opens Music on the left and how the
+  // sound plays on the right; then its block is dragged later, clear of anything it would line up with.
   await editor.getByTestId('design-timeline-add-sound').click();
   await editor
     .getByTestId('design-sound-file')
@@ -2529,6 +2539,7 @@ test('an owner adds a song, sees its beat marked on the timeline, and puts a hea
   // message says so.
   await paper.click({ position: { x: 12, y: 12 } });
   await expect(editor.getByTestId('design-motion-page')).toBeVisible();
+  await editor.getByTestId('design-rail-music').click();
   await editor
     .getByTestId('design-sound-file')
     .setInputFiles(fileURLToPath(new URL('./fixtures/beat.mp3', import.meta.url)));
@@ -2785,31 +2796,40 @@ test('an owner brings a free video onto a post, and puts free music under it', a
   await saved(page);
   await expect(play).toBeEnabled();
 
-  // Free music is under Motion → Sound, with nothing picked.
+  // Music, on the left, has two lists as well: the person's own sound, and the free music.
   await paper.click({ position: { x: 6, y: 6 } });
   await expect(editor.getByTestId('design-motion-page')).toBeVisible();
+  await editor.getByTestId('design-rail-music').click();
   await expect(editor.getByTestId('design-sound-add')).toBeVisible();
-  await editor.getByTestId('design-free-music').click();
-  const songs = page.getByTestId('design-song');
+  const freeMusic = editor.getByTestId('design-music-free');
+  await expect(freeMusic).toHaveText('Free music');
+  await freeMusic.click();
+  // It opens on a few, with the cursor in the search box, and says where they come from.
+  const songs = editor.getByTestId('design-song');
   await expect(songs).toHaveCount(2);
-  await expect(page.getByTestId('design-music-search')).toBeFocused();
+  await expect(editor.getByTestId('design-music-search')).toBeFocused();
   await expect(songs.first()).toContainText('Morning Light');
   await expect(songs.first()).toContainText('Acoustic · Calm, Hopeful · 2.1 s');
-  await expect(page.getByTestId('design-free-songs')).toContainText(
+  await expect(editor.getByTestId('design-free-songs')).toContainText(
     'Free music comes from Coverr.',
   );
-  // Use this song brings it in as the design's sound, and the window shuts.
+  // Use brings it in as the design's sound, and Your sound shows it, with where it came from.
   await songs.first().getByTestId('design-song-use').click();
   await expect(page.getByText(/^Morning Light\.mp3 plays under your design now/)).toBeVisible({
     timeout: 45_000,
   });
-  await expect(page.getByTestId('design-free-songs')).toHaveCount(0);
+  await expect(editor.getByTestId('design-free-songs')).toHaveCount(0);
+  const musicNow = editor.getByTestId('design-music-now');
+  await expect(musicNow).toContainText('Morning Light.mp3');
+  await expect(musicNow).toContainText('Music from Coverr');
+  // How it plays is under Motion on the right, which says what it is too.
+  const motion = editor.getByTestId('design-side-panel-motion');
   const soundName = editor.getByTestId('design-sound-name');
   await expect(soundName).toHaveText(/^Morning Light\.mp3 · 2(\.\d+)? s$/);
-  await expect(editor.getByTestId('design-stock-credit-song')).toHaveText('Music from Coverr');
+  await expect(motion.getByTestId('design-stock-credit-song')).toHaveText('Music from Coverr');
   await expect(editor.getByTestId('design-sound-gone')).toHaveCount(0);
-  // Another can take its place from the same button.
-  await expect(editor.getByTestId('design-free-music')).toBeVisible();
+  // Another can take its place from the same list.
+  await expect(freeMusic).toBeVisible();
   await saved(page);
 
   // Both are kept: after a reload the clip and the song are there, played from where they're kept.

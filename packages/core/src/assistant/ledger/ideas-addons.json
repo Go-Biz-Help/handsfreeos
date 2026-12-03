@@ -38,10 +38,10 @@
     "apps/web/src/components/ideas/vote-button.tsx": "018f8dc863de",
     "apps/web/src/components/ideas/whats-new-list.tsx": "4e91ea511c9b",
     "apps/web/src/components/ideas/whats-new-signal.tsx": "e3e99fd33ded",
-    "apps/web/src/components/settings/add-ons/add-ons-page.tsx": "70de5a2da05e",
+    "apps/web/src/components/settings/add-ons/add-ons-page.tsx": "aaad57f6247a",
     "apps/web/src/components/settings/add-ons/addon-card.tsx": "dbd8fd343ade",
     "apps/web/src/components/settings/add-ons/addon-settings-sheet.tsx": "7a99799c9faa",
-    "apps/web/src/components/settings/add-ons/move-dialogs.tsx": "853cb5f3f9eb",
+    "apps/web/src/components/settings/add-ons/move-dialogs.tsx": "de417b354c03",
     "apps/web/src/components/settings/add-ons/planned-list.tsx": "e15cd3a24854",
     "apps/web/src/components/shell/nav-links.tsx": "fd509f8ebb5b"
   },
