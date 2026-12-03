@@ -8,7 +8,11 @@
  */
 import {
   isSourceRateLimit,
+  LIVE_SOURCES,
+  MIGRATION_SOURCE_DOORS,
   parseCanonical,
+  PRIVATE_TOKEN_SOURCES,
+  SIGN_IN_SOURCES,
   type CanonicalEnvelope,
   type MappingContext,
   type SourceConnection,
@@ -97,8 +101,16 @@ function paged<T>(key: string, all: T[], url: URL) {
 function account(opts: { contacts?: number; refuseCompleted?: boolean } = {}) {
   const contacts = Array.from({ length: opts.contacts ?? 3 }, (_, k) => contact(k + 1));
   const deals = [
-    { id: 1, name: 'New roof', amount: '12000.50', deal_stage_id: 100, owner_id: 900 },
-    { id: 2, name: 'Gutters', amount: 800, deal_stage_id: 100 },
+    {
+      id: 1,
+      name: 'New roof',
+      amount: '12000.50',
+      deal_stage_id: 100,
+      owner_id: 900,
+      custom_field: { cf_product: 'Metal roof' },
+    },
+    // On an account, with nobody named on it.
+    { id: 2, name: 'Gutters', amount: 800, deal_stage_id: 100, sales_account_id: 502 },
     { id: 4, name: 'Siding', amount: '5000', deal_stage_id: 101, closed_date: '2024-03-01' },
     {
       id: 5,
@@ -146,7 +158,13 @@ function account(opts: { contacts?: number; refuseCompleted?: boolean } = {}) {
       return paged(
         'sales_accounts',
         [
-          { id: 501, name: 'Acme Roofing', country: 'United States', city: 'Austin' },
+          {
+            id: 501,
+            name: 'Acme Roofing',
+            country: 'United States',
+            city: 'Austin',
+            custom_field: { cf_region: 'North' },
+          },
           { id: 502, name: 'Bolt Supply', country: 'Narnia' },
         ],
         url,
@@ -154,6 +172,7 @@ function account(opts: { contacts?: number; refuseCompleted?: boolean } = {}) {
     if (p === '/deals/view/11') return paged('deals', deals.slice(0, 2), url);
     if (p === '/deals/view/16') return paged('deals', [deals[2]], url);
     if (p === '/deals/view/15') return paged('deals', [deals[3]], url);
+    if (p === '/sales_accounts/502') return { sales_account: { id: 502, name: 'Bolt Supply' } };
     const oneDeal = /^\/deals\/(\d+)$/.exec(p);
     if (oneDeal) {
       const id = Number(oneDeal[1]);
@@ -193,7 +212,13 @@ function account(opts: { contacts?: number; refuseCompleted?: boolean } = {}) {
           },
         ],
       };
-    if (p === '/settings/sales_accounts/fields') return { fields: [] };
+    if (p === '/settings/sales_accounts/fields')
+      return {
+        fields: [
+          { id: 1, name: 'name', label: 'Name', type: 'text', default: true },
+          { id: 70, name: 'cf_region', label: 'Region', type: 'dropdown', default: false },
+        ],
+      };
     if (p === '/settings/deals/fields')
       return {
         fields: [{ id: 60, name: 'cf_product', label: 'Product', type: 'text', default: false }],
@@ -227,7 +252,16 @@ function account(opts: { contacts?: number; refuseCompleted?: boolean } = {}) {
     if (p === '/tasks' && (filter === 'complete' || filter === 'completed'))
       return paged(
         'tasks',
-        [{ id: 3, title: 'Site visit', targetable_type: 'Contact', targetable_id: 2, status: 1 }],
+        [
+          { id: 3, title: 'Site visit', targetable_type: 'Contact', targetable_id: 2, status: 1 },
+          {
+            id: 4,
+            title: 'Renew terms',
+            targetable_type: 'SalesAccount',
+            targetable_id: 502,
+            status: 1,
+          },
+        ],
         url,
       );
     if (p === '/appointments' && filter === 'upcoming')
@@ -336,6 +370,15 @@ describe('the Freshsales address', () => {
 });
 
 describe('connecting with an API key', () => {
+  it('is offered on the connect screen as a key and an address, with no sign-in', () => {
+    expect(LIVE_SOURCES).toContain('freshsales');
+    expect(PRIVATE_TOKEN_SOURCES).toContain('freshsales');
+    expect(SIGN_IN_SOURCES).not.toContain('freshsales');
+    expect(MIGRATION_SOURCE_DOORS.freshsales?.token?.account?.placeholder).toBe(
+      'yourcompany.myfreshworks.com',
+    );
+  });
+
   it('proves the key against the account before keeping it, and sends it only as Freshsales asks', async () => {
     const calls = serve(account());
     const c = await adapter().connectWithToken!({ token: ' key-123 ', accountId: 'acme' });
@@ -500,8 +543,20 @@ describe('what comes across, and how', () => {
     serve(account());
     const a = adapter();
     const { records } = await readAll(a, 'custom_fields');
-    // Freshsales' own fields are not custom; the two contact fields and the deal field are.
-    expect(records.map((r) => r.objectId)).toEqual(['contacts:50', 'contacts:51', 'deals:60']);
+    // Freshsales' own fields are not custom; the contact, account and deal fields are.
+    expect(records.map((r) => r.objectId)).toEqual([
+      'contacts:50',
+      'contacts:51',
+      'sales_accounts:70',
+      'deals:60',
+    ]);
+    // The engine reads each field's key and shape from these when it maps a value.
+    expect(records.map((r) => [r.payload['fieldKey'], r.payload['dataType']])).toEqual([
+      ['budget', 'number'],
+      ['plan', 'choice'],
+      ['region', 'choice'],
+      ['product', 'text'],
+    ]);
     const fields = envelopes(a, records);
     expect(fields.map((f) => f.data)).toEqual([
       expect.objectContaining({
@@ -516,6 +571,7 @@ describe('what comes across, and how', () => {
         type: 'choice',
         options: ['Gold', 'Silver'],
       }),
+      expect.objectContaining({ name: 'Region', key: 'region', appliesTo: 'company' }),
       expect.objectContaining({ name: 'Product', key: 'product', appliesTo: 'lead' }),
     ]);
 
@@ -545,14 +601,25 @@ describe('what comes across, and how', () => {
     serve(account());
     const a = adapter();
     const { records } = await readAll(a, 'companies');
-    const out = envelopes(a, records);
+    const out = envelopes(
+      a,
+      records,
+      context([['sales_accounts:70', { key: 'region', type: 'choice' }]]),
+    );
     expect(out.map((e) => e.data['name'])).toEqual(['Acme Roofing', 'Bolt Supply']);
+    // Its custom values, for the account fields that came across.
+    expect(out[0]!.data['customFields']).toEqual({ region: 'North' });
+    expect(out[1]!.data['customFields']).toEqual({});
+    // Custom fields not ticked: left out, and said.
+    const [unticked] = envelopes(a, records.slice(0, 1));
+    expect(unticked!.data['customFields']).toEqual({});
+    expect(unticked!.warnings.map((w) => w.code)).toEqual(['mapping.unknown_custom_field']);
     expect(out[0]!.data['address']).toMatchObject({ city: 'Austin', country: 'US' });
     expect(out[1]!.data['address']).toMatchObject({ country: null });
     expect(out[1]!.extensions).toEqual({ freshsales: { country: 'Narnia' } });
   });
 
-  it('brings pipelines with what each stage means, and deals on their first contact, won and lost where they belong', async () => {
+  it('brings pipelines with what each stage means, and deals on their first contact and account, won and lost where they belong', async () => {
     const calls = serve(account());
     const a = adapter();
     const pipes = envelopes(a, (await readAll(a, 'pipelines')).records);
@@ -568,23 +635,29 @@ describe('what comes across, and how', () => {
     expect(records.map((r) => r.objectId)).toEqual(['1', '2', '4', '5']);
     // The views said nothing about contacts, so each deal was asked on its own.
     expect(calls.filter((c) => /\/deals\/\d+$/.test(c.url.pathname))).toHaveLength(4);
-    const leads = envelopes(a, records);
+    const leads = envelopes(a, records, context([['deals:60', { key: 'product', type: 'text' }]]));
     const byId = new Map(leads.map((l) => [l.source.objectId, l]));
     expect(byId.get('1')!.data).toMatchObject({
       title: 'New roof',
       valueCents: 1_200_050,
       status: 'open',
       sourceStageId: '100',
+      customFields: { product: 'Metal roof' },
     });
     expect(byId.get('1')!.relationships).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ role: 'contact', objectId: '1', required: true }),
+        expect.objectContaining({ role: 'contact', objectId: '1', required: false }),
         expect.objectContaining({ role: 'pipeline', objectId: '10', required: true }),
         expect.objectContaining({ role: 'owner', objectId: '900' }),
       ]),
     );
-    // A deal with no contact names none, and the importer says why it could not come.
+    // A deal on an account with nobody named on it comes on the account.
     expect(byId.get('2')!.relationships.some((r) => r.role === 'contact')).toBe(false);
+    expect(byId.get('2')!.relationships).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ role: 'company', objectType: 'company', objectId: '502' }),
+      ]),
+    );
     expect(byId.get('4')!.data).toMatchObject({
       status: 'won',
       closedAt: '2024-03-01T00:00:00.000Z',
@@ -593,7 +666,7 @@ describe('what comes across, and how', () => {
     expect(byId.get('5')!.data).toMatchObject({ status: 'lost', lostReason: 'Price is too high' });
   });
 
-  it('brings tasks from both lists, a deal’s task on the deal’s contact, then every contact’s notes', async () => {
+  it('brings tasks from both lists, a deal’s task on the deal and its contact, then every contact’s notes', async () => {
     const calls = serve(account());
     const a = adapter();
     const { records } = await readAll(a, 'tasks');
@@ -601,6 +674,7 @@ describe('what comes across, and how', () => {
       'task:1',
       'task:2',
       'task:3',
+      'task:4',
       'note:1001',
       'note:1003',
     ]);
@@ -611,10 +685,10 @@ describe('what comes across, and how', () => {
         .map((c) => c.url.searchParams.get('filter')),
     ).toEqual(['open', 'completed', 'completed', 'complete']);
     const out = envelopes(a, records);
-    const [call, quote, visit, note] = out;
+    const [call, quote, visit, renew, note] = out;
     expect(call!.relationships).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ role: 'contact', objectId: '1', required: true }),
+        expect.objectContaining({ role: 'contact', objectId: '1' }),
         expect.objectContaining({ role: 'owner', objectId: '900' }),
       ]),
     );
@@ -623,11 +697,18 @@ describe('what comes across, and how', () => {
       dueAt: '2026-12-10T15:00:00.000Z',
       doneAt: null,
     });
+    // On the deal itself, and on its first contact too.
     expect(quote!.relationships).toEqual([
-      expect.objectContaining({ role: 'contact', objectId: '1', required: true }),
+      expect.objectContaining({ role: 'contact', objectId: '1' }),
+      expect.objectContaining({ role: 'lead', objectType: 'deal', objectId: '1' }),
     ]);
     expect(quote!.data['notes']).toBe('From the Freshsales deal “New roof”.');
     expect(visit!.data['doneAt']).not.toBeNull();
+    // An account with nobody on it: the task is the company's.
+    expect(renew!.relationships).toEqual([
+      expect.objectContaining({ role: 'company', objectType: 'company', objectId: '502' }),
+    ]);
+    expect(renew!.data['notes']).toBe('From the Freshsales account “Bolt Supply”.');
     expect(note!.canonicalType).toBe('note');
     expect(note!.data).toMatchObject({
       body: 'Called them about the roof',
@@ -704,8 +785,8 @@ describe('the scan', () => {
     expect(byCategory.get('pipelines')!.count).toBe(1);
     expect(byCategory.get('calendars')!.count).toBe(1);
     expect(byCategory.get('appointments')!.count).toBe(2);
-    expect(byCategory.get('tasks')!.count).toBe(3);
-    expect(byCategory.get('custom_fields')!.count).toBe(3);
+    expect(byCategory.get('tasks')!.count).toBe(4);
+    expect(byCategory.get('custom_fields')!.count).toBe(4);
     expect(byCategory.get('users')!.count).toBe(1);
     expect(byCategory.get('tasks')!.findings!.map((f) => f.code)).toContain(
       'freshsales.notes_one_at_a_time',

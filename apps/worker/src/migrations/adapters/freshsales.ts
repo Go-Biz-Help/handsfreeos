@@ -22,12 +22,13 @@
  *
  * **Where things land.**
  *   - Accounts are companies; contacts are customers, joined to their main account.
- *   - Deal pipelines and their stages are pipelines; deals are leads, on the deal's first contact.
+ *   - Deal pipelines and their stages are pipelines; deals are leads, on the deal's first contact and its
+ *     account (either is enough).
  *   - Appointments land on one calendar, "Freshsales appointments", because Freshsales has no calendars.
- *   - Tasks and notes go on the contact they were for. A task or appointment on a deal or an account goes on
- *     that deal's or account's first contact, with the deal or account named.
- *   - Custom fields on contacts come across as fields with their values. Fields on accounts and deals come
- *     across as fields; their values do not yet, the same as from GoHighLevel.
+ *   - Tasks and notes go on the contact they were for. A task on a deal or an account goes on that lead or
+ *     company, and on its first contact too; an appointment on one goes on its first contact. Either way the
+ *     deal or account is named.
+ *   - Custom fields on contacts, accounts and deals come across as fields, with their values.
  */
 import { createHash } from 'node:crypto';
 import type {
@@ -704,8 +705,9 @@ export function createFreshsalesAdapter(): CrmSourceAdapter {
   });
 
   /**
-   * The first contact of a deal or an account, for a task or an appointment that was on one: a task here
-   * belongs to a customer. Asked once per deal or account a page, and only for those.
+   * The first contact of a deal or an account, for a task or an appointment that was on one: an appointment here
+   * belongs to a customer, and a task shows on the customer as well as on the deal. Asked once per deal or account
+   * a page, and only for those.
    */
   const firstContactOf = async (
     host: string,
@@ -782,8 +784,15 @@ export function createFreshsalesAdapter(): CrmSourceAdapter {
           objectId: `${model}:${id}`,
           sourceCreatedAt: asDate(f['created_at']),
           sourceUpdatedAt: asDate(f['updated_at']),
-          // `fieldKey` is what the engine reads a custom field's key from when it maps a value.
-          payload: { ...f, model, appliesTo, fieldKey: fieldKeyOf(name) },
+          // `fieldKey` and `dataType` are what the engine reads a custom field's key and shape from when it
+          // maps a value.
+          payload: {
+            ...f,
+            model,
+            appliesTo,
+            fieldKey: fieldKeyOf(name),
+            dataType: FIELD_TYPES[(asString(f['type']) ?? '').toLowerCase()] ?? 'text',
+          },
         });
       }
     }
@@ -893,7 +902,7 @@ export function createFreshsalesAdapter(): CrmSourceAdapter {
 
   /**
    * Tasks and appointments: one global list per filter, each page given the contact it belongs on. A row on
-   * a deal or an account is put on that record's first contact, and the record's name rides along.
+   * a deal or an account also gets that record's first contact, and the record's id and name ride along.
    */
   const phasedPage = async (
     host: string,
@@ -958,7 +967,7 @@ export function createFreshsalesAdapter(): CrmSourceAdapter {
       }
       const rec = recordOf(resource === 'tasks' ? 'task' : 'appointment', r, {
         ...r,
-        _hfos: { contactId, targetType, about, phase: got.word },
+        _hfos: { contactId, targetType, targetId, about, phase: got.word },
       });
       if (rec) records.push(rec);
     }
@@ -1677,6 +1686,39 @@ function customFieldEnvelope(record: SourceRecord, context: MappingContext): Can
   );
 }
 
+/**
+ * A record's custom values (`custom_field`, keyed `cf_…`), only for the fields of its kind that came across: the
+ * owner's rule (2026-11-23) is that custom info comes only when Custom fields is ticked. `left` says some were
+ * left out, for a warning.
+ */
+function customValues(
+  p: Record<string, unknown>,
+  context: MappingContext,
+  model: (typeof FIELD_MODELS)[number]['model'],
+): { values: Record<string, unknown>; left: boolean } {
+  const known = new Set(
+    [...context.customFields.entries()]
+      .filter(([id]) => id.startsWith(`${model}:`))
+      .map(([, f]) => f.key),
+  );
+  const values: Record<string, unknown> = {};
+  let left = false;
+  for (const [name, value] of Object.entries(asRecord(p['custom_field']))) {
+    if (value === null || value === undefined || value === '') continue;
+    const key = fieldKeyOf(name);
+    if (known.has(key)) values[key] = value;
+    else left = true;
+  }
+  return { values, left };
+}
+
+/** The warning for custom info a mapper left out, in the words for whose it was. */
+const customLeftOut = (whose: string): Warning => ({
+  code: 'mapping.unknown_custom_field',
+  field: 'custom_field',
+  message: `${whose} custom info was left out, because Custom fields wasn’t ticked. Tick it on your next move to bring it.`,
+});
+
 function addressOf(p: Record<string, unknown>) {
   return {
     line1: asString(p['address'])?.slice(0, 200) ?? null,
@@ -1690,6 +1732,14 @@ function addressOf(p: Record<string, unknown>) {
 function companyEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
   const p = record.payload;
   const name = asString(p['name']);
+  const { values: customFields, left } = customValues(p, context, 'sales_accounts');
+  const warnings: Warning[] = left ? [customLeftOut('Accounts’')] : [];
+  if (!name)
+    warnings.push({
+      code: 'mapping.company_without_name',
+      field: 'name',
+      message: 'This account had no name in Freshsales.',
+    });
   return envelopeOf(
     record,
     context,
@@ -1702,7 +1752,7 @@ function companyEnvelope(record: SourceRecord, context: MappingContext): Canonic
       website: asString(p['website'])?.slice(0, 400) ?? null,
       address: addressOf(p),
       tags: [],
-      customFields: {},
+      customFields,
     },
     leftovers(p, [
       'id',
@@ -1714,18 +1764,11 @@ function companyEnvelope(record: SourceRecord, context: MappingContext): Canonic
       'state',
       'zipcode',
       ...(countryCode(p['country']) ? ['country'] : []),
+      'custom_field',
       'created_at',
       'updated_at',
     ]),
-    name
-      ? []
-      : [
-          {
-            code: 'mapping.company_without_name',
-            field: 'name',
-            message: 'This account had no name in Freshsales.',
-          },
-        ],
+    warnings,
   );
 }
 
@@ -1821,28 +1864,8 @@ function contactEnvelope(record: SourceRecord, context: MappingContext): Canonic
     consent.push({ channel, state: no ? 'opted_out' : 'unknown' });
   }
 
-  // Custom-field values, only for fields that came across: the owner's rule (2026-11-23) is that custom info
-  // comes only when Custom fields is ticked.
-  const known = new Set(
-    [...context.customFields.entries()]
-      .filter(([id]) => id.startsWith('contacts:'))
-      .map(([, f]) => f.key),
-  );
-  const customFields: Record<string, unknown> = {};
-  let left = false;
-  for (const [name, value] of Object.entries(asRecord(p['custom_field']))) {
-    if (value === null || value === undefined || value === '') continue;
-    const key = fieldKeyOf(name);
-    if (known.has(key)) customFields[key] = value;
-    else left = true;
-  }
-  if (left)
-    warnings.push({
-      code: 'mapping.unknown_custom_field',
-      field: 'custom_field',
-      message:
-        'Customers’ custom info was left out, because Custom fields wasn’t ticked. Tick it on your next move to bring it.',
-    });
+  const { values: customFields, left } = customValues(p, context, 'contacts');
+  if (left) warnings.push(customLeftOut('Customers’'));
 
   // Their main account: the one Freshsales marks main, else the first, else the older single account.
   const accounts = asRows(p['sales_accounts']);
@@ -1945,21 +1968,23 @@ function dealEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
   const contactIds = (Array.isArray(h['contactIds']) ? (h['contactIds'] as unknown[]) : [])
     .map(idOf)
     .filter((x): x is string => !!x);
+  // Its first contact and its account. Either is enough here (a deal on an account with nobody named on it is
+  // common in Freshsales), and both are kept when it has both.
+  const companyId = idOf(p['sales_account_id']) ?? idOf(asRecord(p['sales_account'])['id']);
   const relationships: Relationships = [...ownerRef(p['owner_id'])];
-  if (contactIds[0]) relationships.push(ref('contacts', 'contact', contactIds[0], 'contact', true));
+  if (contactIds[0]) relationships.push(ref('contacts', 'contact', contactIds[0], 'contact'));
+  if (companyId) relationships.push(ref('companies', 'company', companyId, 'company'));
   const pipelineId = idOf(h['pipelineId']);
   if (pipelineId) relationships.push(ref('pipelines', 'pipeline', pipelineId, 'pipeline', true));
-  const warnings: Warning[] =
-    contactIds.length > 1
-      ? [
-          {
-            code: 'mapping.deal_more_contacts',
-            field: 'contacts',
-            message:
-              'Some deals had more than one contact. Each comes across on its first contact; the others are kept with the deal’s record.',
-          },
-        ]
-      : [];
+  const { values: customFields, left } = customValues(p, context, 'deals');
+  const warnings: Warning[] = left ? [customLeftOut('Deals’')] : [];
+  if (contactIds.length > 1)
+    warnings.push({
+      code: 'mapping.deal_more_contacts',
+      field: 'contacts',
+      message:
+        'Some deals had more than one contact. Each comes across on its first contact; the others are kept with the deal’s record.',
+    });
   const closed = asDate(p['closed_date']);
   return envelopeOf(
     record,
@@ -1980,6 +2005,7 @@ function dealEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
       closedAt:
         status === 'open' ? null : ((closed ?? record.sourceUpdatedAt)?.toISOString() ?? null),
       lostReason: status === 'lost' ? (asString(h['reasonName'])?.slice(0, 300) ?? null) : null,
+      customFields,
     },
     {
       ...leftovers(p, [
@@ -1999,6 +2025,8 @@ function dealEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
         'updated_at',
         'contact_ids',
         'contacts',
+        'sales_account_id',
+        'custom_field',
       ]),
       ...(contactIds.length > 1 ? { contact_ids: contactIds } : {}),
     },
@@ -2011,6 +2039,18 @@ function dealEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
 const onContact = (record: SourceRecord, required: boolean): Relationships => {
   const contactId = idOf(ours(record)['contactId']);
   return contactId ? [ref('contacts', 'contact', contactId, 'contact', required)] : [];
+};
+
+/**
+ * The deal or account a task or note was on, as itself (2026-12-03): it shows on that lead or company here, and on
+ * the contact too when there is one.
+ */
+const onRecord = (targetType: unknown, targetId: unknown): Relationships => {
+  const id = idOf(targetId);
+  if (!id) return [];
+  if (targetType === 'Deal') return [ref('opportunities', 'deal', id, 'lead')];
+  if (targetType === 'SalesAccount') return [ref('companies', 'company', id, 'company')];
+  return [];
 };
 
 /** "From the Freshsales deal “Roof for Smith”", when a task or appointment was on a deal or an account. */
@@ -2116,7 +2156,11 @@ function taskEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
       'updated_at',
     ]),
     [],
-    [...onContact(record, true), ...ownerRef(p['owner_id'])],
+    [
+      ...onContact(record, false),
+      ...onRecord(ours(record)['targetType'], ours(record)['targetId']),
+      ...ownerRef(p['owner_id']),
+    ],
   );
 }
 
