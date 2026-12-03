@@ -2980,7 +2980,7 @@
       "gap": "get_conversation named a message’s files and said a call was recorded, but the Assistant couldn’t open any of them: a photo a customer texted, an email’s attachment or a voicemail stayed on the screen only.",
       "fix": "open_conversation_file (messageId and file, or callId) reads the message or call as the person and gives the same five-minute link open_file does, shown in the browser for a picture, recording, video or PDF and saved under its name otherwise. A message they took back, or one they can’t see, is refused in plain words.",
       "status": "fixed",
-      "pr": null
+      "pr": 892
     },
     {
       "id": "inbox-30",
@@ -2990,7 +2990,7 @@
       "gap": "send_text’s card named the buttons but not what a phone without RCS gets, which the composer shows under Add buttons or a card.",
       "fix": "send_text’s card has Without RCS: the words with the choices written out, as core writes them (plainFaceOf).",
       "status": "fixed",
-      "pr": null
+      "pr": 892
     }
   ]
 }
