@@ -55,7 +55,7 @@ describe('the add-ons’ worker actions as Assistant tools', () => {
     expect([...NOT_TOOLS].filter((n) => !actions.some((a) => a.name === n))).toEqual([]);
   });
 
-  it('ask first only for what reaches people', () => {
+  it('ask first only for what reaches people or changes something kept', () => {
     expect(
       allAddonActionTools(ADDON_WORKER_MODULES)
         .filter((t) => t.autonomy === 'confirm')
@@ -64,6 +64,9 @@ describe('the add-ons’ worker actions as Assistant tools', () => {
       'realestate.esign.remind',
       // Booking the time a reply confirms sends them the invite (decision 149).
       'outreach.times.book',
+      // Bringing in a free video or song keeps a copy among the business's files, and counts against what the
+      // library lets us fetch: one at a time, and only one the person agreed to (docs/designstudio.md).
+      'design.stock.keep',
     ]);
   });
 });
