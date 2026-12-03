@@ -10707,8 +10707,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * The browser extension couldn’t do a step on the person’s list for today on one of their networks (a button or box it couldn’t find, a different page, the network not taking it): it’s handed to the person in Needs you, to do themselves or let go, with a link to their page (or the post) on that network. The same step again is the same one; one let go lately keeps nothing.
-         * @description Risk level 0. Requires outreach.use. Emits outreach.need.noted. Can wait on a phone with no signal.
+         * The browser extension couldn’t do a step on the person’s list for today on one of their networks (a button or box it couldn’t find, a different page, the network not taking it). A request, a confirm, a like before a request or a comment on a post kept goes back on the list on its own the next day, tried each day for 5 days and then let go with a line in the feed, never handed over. Anything else is handed to the person in Needs you, to do themselves or let go, with a link to their page (or the post) on that network. The same step again is the same one; one let go lately keeps nothing.
+         * @description Risk level 0. Requires outreach.use. Emits outreach.need.noted, outreach.need.cleared. Can wait on a phone with no signal.
          */
         post: operations["command_outreach_need_note"];
         delete?: never;
@@ -11368,7 +11368,7 @@ export interface paths {
         put?: never;
         /**
          * The extension sent an OK’d message in Messenger, or posted an OK’d comment, or couldn’t, and why. The message or comment itself is noted as a step, as any other. One that couldn’t go waits for the person in Needs you, with its words, to send themselves; a comment’s post is then set aside, so it isn’t drafted again.
-         * @description Risk level 0. Requires outreach.use. Emits outreach.send.done, outreach.need.noted.
+         * @description Risk level 0. Requires outreach.use. Emits outreach.send.done, outreach.need.noted, outreach.send.approved.
          */
         post: operations["command_outreach_send_done"];
         delete?: never;

@@ -129,11 +129,7 @@ export const liveChangedWanted = (payload: Readonly<Record<string, unknown>>): b
  * and Steps it needs you for shows it after; past `NEED_AUTO_RETRY_DAYS` from the first time it didn't go, it's let go
  * as core lets one go, with its line in the person's feed. Never handed to the person.
  */
-async function keepRetrying(
-  tx: Tx,
-  ws: string,
-  now: number,
-): Promise<void> {
+async function keepRetrying(tx: Tx, ws: string, now: number): Promise<void> {
   const at = new Date(now).toISOString();
   const listStep = sql`n.state = 'open' and n.send_id is null and n.retry_at is not null
     and (n.step in ('confirm', 'friend_request', 'warm_up') or (n.step = 'comment' and n.post_id is not null))`;

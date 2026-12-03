@@ -1234,7 +1234,13 @@ async function goesAgainOnItsOwn(
           and ${underAPost(row.kind) && row.postId ? sql`s.post_id = ${row.postId}` : sql`s.profile_id = ${row.profileId}`}`,
   );
   if ((tried?.n ?? 0) < NEED_AUTO_RETRY_DAYS) {
-    await sendOnceMore(ctx, me, row, new Date(at.getTime() + NEED_AUTO_RETRY_HOURS * 3_600_000), at);
+    await sendOnceMore(
+      ctx,
+      me,
+      row,
+      new Date(at.getTime() + NEED_AUTO_RETRY_HOURS * 3_600_000),
+      at,
+    );
     return true;
   }
   await writeLine(ctx, me, at, 'passed', letGoLine(step, to.name, to.platform, why ?? ''));

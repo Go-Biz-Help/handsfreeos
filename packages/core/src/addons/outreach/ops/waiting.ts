@@ -473,7 +473,7 @@ const notWaiting = () =>
 export const needNote = defineAddonCommand(outreachAddon, {
   name: 'outreach.need.note',
   description:
-    'The browser extension couldn’t do a step on the person’s list for today on one of their networks (a button or box it couldn’t find, a different page, the network not taking it): it’s handed to the person in Needs you, to do themselves or let go, with a link to their page (or the post) on that network. The same step again is the same one; one let go lately keeps nothing.',
+    'The browser extension couldn’t do a step on the person’s list for today on one of their networks (a button or box it couldn’t find, a different page, the network not taking it). A request, a confirm, a like before a request or a comment on a post kept goes back on the list on its own the next day, tried each day for 5 days and then let go with a line in the feed, never handed over. Anything else is handed to the person in Needs you, to do themselves or let go, with a link to their page (or the post) on that network. The same step again is the same one; one let go lately keeps nothing.',
   risk: 0,
   input: NeedNoteInput,
   output: NeedNoteOutput,
