@@ -11952,13 +11952,13 @@ What comes across, and where it lands:
 - **Activities** that are a meeting or lunch at a time of day → appointments on one calendar, "Meetings from Pipedrive", which arrives as a draft like any moved calendar. Every other activity (calls, tasks, deadlines, emails to send) → tasks. **Notes** → notes on the customer's timeline.
 - **Custom fields** on people, organizations and deals → fields on customers, companies and leads, with their values. Fields that pick another Pipedrive record (a person, an organization, a user) stay behind, because their value is Pipedrive's own number for that record; the scan counts them.
 - **Products** → products, at their first price.
-- **Files** on a person, organization, deal or lead → files on that record, once core has the shared "files" category.
+- **Files** on a person, organization, deal or lead → files on that record (the person first, then the deal or lead, then the company). Files that came in with an email stay with it in Pipedrive.
 
-Everything that has to belong to a customer here and hangs off a deal or an organization in Pipedrive goes to the deal's person, or else the organization's first person. One with nobody behind it is set aside with the reason, never given to somebody made up.
+A deal on an organization with nobody named becomes a lead on that company. An activity or a note keeps every record it hangs off in Pipedrive: its person, its deal or lead, its organization. One on a deal or lead with nobody named also goes on that deal's person. Nobody is ever guessed from an organization's people, and one with nothing behind it is set aside with the reason.
 
 What stays behind: emails synced into Pipedrive (its API shares only the token owner's mailbox), call logs, projects, and anything only a Pipedrive automation knew about.
 
-Pipedrive retired its v1 lists of people, organizations, deals, activities, products, pipelines and stages in 2026, so those are read from **v2** (cursor paging, 500 a page). Notes, files, users and the Leads Inbox have no v2 list and are read from v1. A token gets about 20 requests every two seconds on the smallest plan and a company shares one daily budget; the reader waits out a 429 and asks again, and the scan pages at most 40 pages per list before it says "about".
+Pipedrive retired its v1 lists of people, organizations, deals, activities, products, pipelines and stages in 2026, so those are read from **v2** (cursor paging, 500 a page). Notes, files, users and the Leads Inbox have no v2 list and are read from v1. A token gets about 20 requests every two seconds on the smallest plan and a company shares one daily budget. The reader waits out a short 429 and asks again. A longer one, or a day's budget spent, goes back to the engine, which puts the batch back in the queue and asks again within the hour, so a move never stops because Pipedrive was busy. The scan pages at most 40 pages per list before it says "about".
 
 ### Before the first real migration
 

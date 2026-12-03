@@ -3,10 +3,16 @@
  *
  * No database: the adapter is the only thing under test, and `fetch` is the stand-in. What matters most is
  * covered here: the token goes in a header and never in the address, both kinds of paging carry on to the end
- * and stop on a repeated page, every task, note and deal finds its customer even when Pipedrive hangs it off a
- * deal or an organization, and what comes out is the canonical shape the importers read.
+ * and stop on a repeated page, every task, note, deal and file keeps each record it hangs off (its person, deal,
+ * lead or organization) without a customer made up for it, and what comes out is the canonical shape the
+ * importers read.
  */
-import { parseCanonical, type SourceConnection, type SourceScope } from '@hfos/core/server';
+import {
+  isSourceRateLimit,
+  parseCanonical,
+  type SourceConnection,
+  type SourceScope,
+} from '@hfos/core/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asDate,
@@ -210,11 +216,42 @@ describe('paging', () => {
     expect(tries).toBe(2);
     expect(got.records).toHaveLength(1);
   });
+
+  it('hands a long wait back to the engine rather than holding the loop', async () => {
+    const calls = serve(
+      () => new Response('{"success":false}', { status: 429, headers: { 'retry-after': '120' } }),
+    );
+    const adapter = createPipedriveAdapter();
+    const err = await adapter
+      .list(connection, scope, 'products', { cursor: null })
+      .catch((e: unknown) => e);
+    expect(isSourceRateLimit(err)).toBe(true);
+    expect((err as { retryAfterMs: number }).retryAfterMs).toBe(120_000);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('says plainly when the company’s day of API is spent, and waits for the next day', async () => {
+    const calls = serve(
+      () =>
+        new Response('{"success":false}', {
+          status: 429,
+          headers: { 'x-daily-ratelimit-token-remaining': '0', 'x-ratelimit-reset': '1' },
+        }),
+    );
+    const adapter = createPipedriveAdapter();
+    const err = await adapter
+      .list(connection, scope, 'products', { cursor: null })
+      .catch((e: unknown) => e);
+    expect(isSourceRateLimit(err)).toBe(true);
+    expect((err as Error).message).toMatch(/today’s share/);
+    expect((err as { retryAfterMs: number }).retryAfterMs).toBeGreaterThan(0);
+    expect(calls).toHaveLength(1);
+  });
 });
 
 describe('deals and the Leads Inbox', () => {
-  it('walks deals, archived deals, leads and archived leads in turn, finding a customer for each', async () => {
-    serve((url) => {
+  it('walks deals, archived deals, leads and archived leads in turn, never guessing a customer', async () => {
+    const calls = serve((url) => {
       switch (url.pathname) {
         case '/api/v2/deals':
           return v2([
@@ -227,7 +264,7 @@ describe('deals and the Leads Inbox', () => {
               status: 'open',
               value: 12000,
             },
-            // Nobody on it, only an organization: its first person stands in.
+            // Nobody on it, only an organization: it belongs to that company.
             {
               id: 11,
               title: 'Gutters',
@@ -252,10 +289,6 @@ describe('deals and the Leads Inbox', () => {
               lost_reason: 'Price',
             },
           ]);
-        case '/api/v2/persons':
-          return url.searchParams.get('org_id') === '50'
-            ? v2([{ id: 7, name: 'Org Person' }])
-            : v2([]);
         case '/v1/leads':
           return v1([
             {
@@ -273,7 +306,7 @@ describe('deals and the Leads Inbox', () => {
       }
     });
     const adapter = createPipedriveAdapter();
-    const seen: { type: string; id: string; person: unknown }[] = [];
+    const seen: { type: string; id: string; person: unknown; org: unknown }[] = [];
     let cursor: Record<string, unknown> | null = null;
     for (let i = 0; i < 10; i++) {
       const got = await adapter.list(connection, scope, 'opportunities', { cursor });
@@ -281,19 +314,22 @@ describe('deals and the Leads Inbox', () => {
         ...got.records.map((r) => ({
           type: r.objectType,
           id: r.objectId,
-          person: r.payload['__personId'],
+          person: r.payload['person_id'] ?? null,
+          org: r.payload['org_id'] ?? null,
         })),
       );
       if (got.done) break;
       cursor = got.cursor;
     }
     expect(seen).toEqual([
-      { type: 'deal', id: '10', person: '1' },
-      { type: 'deal', id: '11', person: '7' },
-      { type: 'deal', id: '12', person: '2' },
-      { type: 'lead', id: 'aaaa-bbbb', person: '3' },
-      { type: 'lead', id: 'cccc-dddd', person: '4' },
+      { type: 'deal', id: '10', person: 1, org: null },
+      { type: 'deal', id: '11', person: null, org: 50 },
+      { type: 'deal', id: '12', person: 2, org: null },
+      { type: 'lead', id: 'aaaa-bbbb', person: 3, org: null },
+      { type: 'lead', id: 'cccc-dddd', person: 4, org: null },
     ]);
+    // Nobody was looked up: a deal carries its own person and organization.
+    expect(calls.filter((c) => c.url.pathname === '/api/v2/persons')).toHaveLength(0);
   });
 
   it('maps a won deal into its stage with its value in cents, and an inbox lead onto the Leads Inbox board', () => {
@@ -307,7 +343,6 @@ describe('deals and the Leads Inbox', () => {
           id: 11,
           title: 'Gutters',
           org_id: 50,
-          __personId: '7',
           pipeline_id: 1,
           stage_id: 3,
           status: 'won',
@@ -328,14 +363,11 @@ describe('deals and the Leads Inbox', () => {
       closedAt: '2025-03-01T10:00:00.000Z',
       source: 'Web Forms',
     });
+    // On a company with nobody named: the company, and no customer made up for it.
+    expect(deal!.relationships.some((r) => r.role === 'contact')).toBe(false);
     expect(deal!.relationships).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({
-          role: 'contact',
-          objectType: 'person',
-          objectId: '7',
-          required: true,
-        }),
+        expect.objectContaining({ role: 'company', objectType: 'organization', objectId: '50' }),
         expect.objectContaining({ role: 'pipeline', objectId: '1', required: true }),
         expect.objectContaining({ role: 'owner', objectType: 'user', objectId: '99' }),
       ]),
@@ -345,7 +377,13 @@ describe('deals and the Leads Inbox', () => {
       {
         objectType: 'lead',
         objectId: 'cccc-dddd',
-        payload: { id: 'cccc-dddd', title: 'Cold lead', person_id: 4, is_archived: true },
+        payload: {
+          id: 'cccc-dddd',
+          title: 'Cold lead',
+          person_id: 4,
+          organization_id: 51,
+          is_archived: true,
+        },
       },
       context,
     );
@@ -353,6 +391,8 @@ describe('deals and the Leads Inbox', () => {
     expect(lead!.data).toMatchObject({ status: 'abandoned', sourceStageId: LEADS_INBOX_STAGE });
     expect(lead!.relationships).toEqual(
       expect.arrayContaining([
+        expect.objectContaining({ role: 'contact', objectType: 'person', objectId: '4' }),
+        expect.objectContaining({ role: 'company', objectType: 'organization', objectId: '51' }),
         expect.objectContaining({ role: 'pipeline', objectId: LEADS_INBOX_PIPELINE }),
       ]),
     );
@@ -429,8 +469,6 @@ describe('activities, meetings and notes', () => {
           : v2([]);
       case '/api/v2/deals/archived':
         return v2([]);
-      case '/api/v2/persons':
-        return url.searchParams.get('org_id') === '50' ? v2([{ id: 7 }]) : v2([]);
       case '/v1/notes':
         return v1([
           {
@@ -461,9 +499,10 @@ describe('activities, meetings and notes', () => {
     ).toEqual([['meeting', '101', '5', MEETINGS_CALENDAR]]);
 
     const todo = await adapter.list(connection, scope, 'tasks', { cursor: null });
+    // The one on an organization alone names nobody, and comes on that company.
     expect(todo.records.map((r) => [r.objectType, r.objectId, r.payload['__personId']])).toEqual([
       ['activity', '100', '1'],
-      ['activity', '102', '7'],
+      ['activity', '102', null],
     ]);
     expect(todo.done).toBe(false);
     const notes = await adapter.list(connection, scope, 'tasks', { cursor: todo.cursor });
@@ -510,11 +549,14 @@ describe('activities, meetings and notes', () => {
     });
 
     const [allDay] = adapter.normalize(
-      { objectType: 'activity', objectId: '102', payload: { ...activities[2], __personId: '7' } },
+      { objectType: 'activity', objectId: '102', payload: { ...activities[2], __personId: null } },
       context,
     );
     // No time of day: nine in the morning, business time (Chicago is UTC-5 in May).
     expect(allDay!.data['dueAt']).toBe('2025-05-09T14:00:00.000Z');
+    expect(allDay!.relationships).toEqual([
+      expect.objectContaining({ role: 'company', objectType: 'organization', objectId: '50' }),
+    ]);
 
     const [note] = adapter.normalize(
       {
@@ -536,7 +578,8 @@ describe('activities, meetings and notes', () => {
     expect(note!.data['body']).toBe('About the deal “New roof”:\nCalled about the quote');
     expect(note!.relationships).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ role: 'contact', objectId: '5', required: true }),
+        expect.objectContaining({ role: 'contact', objectId: '5' }),
+        expect.objectContaining({ role: 'lead', objectType: 'deal', objectId: '10' }),
         expect.objectContaining({ role: 'owner', objectId: '99' }),
       ]),
     );
@@ -680,6 +723,50 @@ describe('people, companies and custom fields', () => {
       cursor = got.cursor;
     }
     expect(ids).toEqual(['person:aaa', 'organization:ccc', 'deal:ddd']);
+  });
+});
+
+describe('files', () => {
+  it('lists the files kept on records, leaving out email attachments, and keeps each on what it hangs off', async () => {
+    serve((url) =>
+      url.pathname === '/v1/files'
+        ? v1([
+            {
+              id: 300,
+              file_name: 'contract.pdf',
+              file_type: 'application/pdf',
+              file_size: 2048,
+              deal_id: 10,
+              person_id: 1,
+              org_id: 50,
+              add_time: '2025-04-01 08:00:00',
+            },
+            // Came in with an email: it stays with that email over there.
+            { id: 301, file_name: 'sig.png', mail_message_id: 'm1', person_id: 1 },
+            // On nothing at all.
+            { id: 302, file_name: 'loose.txt' },
+          ])
+        : undefined,
+    );
+    const adapter = createPipedriveAdapter();
+    const got = await adapter.list(connection, scope, 'files', { cursor: null });
+    expect(got.records.map((r) => r.objectId)).toEqual(['300']);
+    const [file] = adapter.normalize(got.records[0]!, context);
+    expect(parseCanonical(file!).ok).toBe(true);
+    expect(file!.canonicalType).toBe('file');
+    expect(file!.category).toBe('files');
+    expect(file!.data).toMatchObject({
+      url: 'https://api.pipedrive.com/v1/files/300/download',
+      name: 'contract.pdf',
+      mime: 'application/pdf',
+      sizeBytes: 2048,
+      addedAt: '2025-04-01T08:00:00.000Z',
+    });
+    expect(file!.relationships).toEqual([
+      expect.objectContaining({ role: 'contact', objectType: 'person', objectId: '1' }),
+      expect.objectContaining({ role: 'lead', objectType: 'deal', objectId: '10' }),
+      expect.objectContaining({ role: 'company', objectType: 'organization', objectId: '50' }),
+    ]);
   });
 });
 

@@ -25,12 +25,13 @@
  *   - Activities that are meetings at a time of day → appointments, on one calendar made for them. Every
  *     other activity (calls, tasks, deadlines, emails to send) → a task. Notes → notes on the timeline.
  *   - Products → products, at their first price.
- *   - Files on a person, organization, deal or lead → files on that record, once core has the "files"
- *     category to put them in.
+ *   - Files on a person, organization, deal or lead → files on that record.
  *
- * Every task, note, meeting and deal here has to belong to a customer, and in Pipedrive many hang off a deal
- * or an organization instead. The walk finds the customer while it reads (the deal's person, or the first
- * person of the organization) and hands it over on the payload, so the mappers stay pure.
+ * In Pipedrive a deal can sit on an organization with nobody named, and an activity or a note can hang off a
+ * deal, a lead or an organization alone. Here a lead may belong to a company, and a task or a note to a lead
+ * or a company, so each keeps every link it has. The walk adds the one thing Pipedrive leaves out: the person
+ * on the deal or lead an activity or note hangs off, so it shows on that customer too. It never guesses a
+ * customer from an organization's people.
  *
  * Nothing here writes to Pipedrive. Every call is a GET.
  */
@@ -49,7 +50,13 @@ import type {
   SourcePage,
   SourceRecord,
 } from '@hfos/core/server';
-import { CANONICAL_SCHEMA_VERSION, migrationCategory, releaseCapability } from '@hfos/core/server';
+import {
+  CANONICAL_SCHEMA_VERSION,
+  isSourceRateLimit,
+  migrationCategory,
+  releaseCapability,
+  SourceRateLimitError,
+} from '@hfos/core/server';
 import { htmlToText, nameCase } from './gohighlevel';
 
 export const PIPEDRIVE_ADAPTER_VERSION = '1.0.0';
@@ -68,11 +75,14 @@ const COUNT_PAGES = 40;
 
 /**
  * A token gets 20 requests every two seconds on Pipedrive's smallest plan, and a company shares one daily
- * budget. A 429 is waited out (as long as Pipedrive says, or a couple of seconds) and asked again a few times;
- * a request that timed out or met a busy server is asked again too. Every call is a read, so asking twice
- * changes nothing over there.
+ * budget. A short 429 is waited out here (as long as Pipedrive says, or a couple of seconds) and asked again a
+ * few times; a long one, or a day's budget spent, goes back to the engine as a `SourceRateLimitError`, which
+ * puts the batch back in the queue for later instead of holding the loop. A request that timed out or met a
+ * busy server is asked again too. Every call is a read, so asking twice changes nothing over there.
  */
 const RATE_LIMIT_TRIES = 6;
+/** The longest 429 waited out in place. Anything longer is the engine's to wait. */
+const LONGEST_WAIT_HERE_MS = 30_000;
 const NETWORK_TRIES = 3;
 const LOOKUP_CONCURRENCY = 4;
 /** How long a company's list of labels is trusted before it is read again. */
@@ -303,6 +313,15 @@ function activityStart(p: Record<string, unknown>, timeZone: string): string | n
   return zonedIso(day, 9, timeZone);
 }
 
+/**
+ * How long until midnight UTC, taken as when Pipedrive's day starts again. Pipedrive doesn't say which midnight,
+ * and it needn't be exact: the engine asks again within the hour whatever this says.
+ */
+const untilMidnightUtc = (now = new Date()): number => {
+  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  return Math.max(60_000, next - now.getTime());
+};
+
 /** "01:30" as minutes. */
 const durationMinutes = (v: unknown): number | null => {
   const s = asString(v);
@@ -345,13 +364,22 @@ export function createPipedriveAdapter(): CrmSourceAdapter {
                   : res.status === 410
                     ? 'gone'
                     : 'http_error';
-        // Pipedrive says how long to wait as `retry-after` or `x-ratelimit-reset`, in seconds.
+        // Pipedrive says how long to wait as `retry-after` or `x-ratelimit-reset`, in seconds. A company
+        // whose day's budget is spent says so in its daily headers, and waits until Pipedrive's midnight.
         const wait = Number(res.headers.get('retry-after') ?? res.headers.get('x-ratelimit-reset'));
+        const dayLeft = ['x-daily-ratelimit-token-remaining', 'x-daily-requests-left']
+          .map((h) => res.headers.get(h))
+          .find((v) => v !== null);
+        const daySpent = res.status === 429 && dayLeft !== undefined && Number(dayLeft) <= 0;
         throw new PipedriveError(
           `Pipedrive answered ${res.status}${body ? `: ${body.slice(0, 200)}` : ''}`,
           res.status,
-          code,
-          Number.isFinite(wait) && wait > 0 ? Math.min(wait * 1000, 30_000) : undefined,
+          daySpent ? 'day_spent' : code,
+          daySpent
+            ? untilMidnightUtc()
+            : Number.isFinite(wait) && wait > 0
+              ? wait * 1000
+              : undefined,
         );
       }
       return (await res.json()) as T;
@@ -371,8 +399,19 @@ export function createPipedriveAdapter(): CrmSourceAdapter {
           await new Promise((r) => setTimeout(r, 2_000 * attempt));
           continue;
         }
-        if (err.code !== 'rate_limited' || attempt >= RATE_LIMIT_TRIES) throw e;
-        await new Promise((r) => setTimeout(r, err.retryAfterMs ?? 2_000 * attempt));
+        if (err.code === 'day_spent')
+          throw new SourceRateLimitError(
+            'Pipedrive says this company has used today’s share of its API. The move carries on by itself once Pipedrive allows more, usually after midnight.',
+            err.retryAfterMs ?? 3_600_000,
+          );
+        if (err.code !== 'rate_limited') throw e;
+        const wait = err.retryAfterMs ?? 2_000 * attempt;
+        if (wait > LONGEST_WAIT_HERE_MS || attempt >= RATE_LIMIT_TRIES)
+          throw new SourceRateLimitError(
+            'Pipedrive asked us to slow down for a while. The move carries on by itself in a few minutes.',
+            Math.max(wait, 60_000),
+          );
+        await new Promise((r) => setTimeout(r, wait));
       }
     }
   };
@@ -481,22 +520,7 @@ export function createPipedriveAdapter(): CrmSourceAdapter {
   };
   const tokenKey = (token: string) => checksum(token).slice(0, 12);
 
-  /** The first person in an organization, or null when it has none. */
-  const firstPersonOf = async (token: string, orgId: string): Promise<string | null> => {
-    const key = `${tokenKey(token)}:org:${orgId}`;
-    if (memo.has(key)) return memo.get(key) ?? null;
-    let person: string | null = null;
-    try {
-      const got = await v2Page(token, '/persons', null, { org_id: orgId, sort_by: 'id' }, 1);
-      person = asId(got.rows[0]?.['id']);
-    } catch (e) {
-      if (!(e instanceof PipedriveError) || ![400, 403, 404].includes(e.status)) throw e;
-    }
-    remember(key, person);
-    return person;
-  };
-
-  /** The person on each deal (or, failing that, its organization's first person), a hundred at a time. */
+  /** The person on each deal, a hundred deals a request. */
   const learnDeals = async (token: string, ids: readonly string[]): Promise<void> => {
     const unknown = [...new Set(ids)].filter((id) => !memo.has(`${tokenKey(token)}:deal:${id}`));
     for (let i = 0; i < unknown.length; i += 100) {
@@ -515,17 +539,12 @@ export function createPipedriveAdapter(): CrmSourceAdapter {
           if (!(e instanceof PipedriveError) || ![400, 403, 404].includes(e.status)) throw e;
         }
       }
-      for (const id of batch) {
-        const deal = found.get(id);
-        let person = asId(deal?.['person_id']);
-        const org = asId(deal?.['org_id']);
-        if (!person && org) person = await firstPersonOf(token, org);
-        remember(`${tokenKey(token)}:deal:${id}`, person);
-      }
+      for (const id of batch)
+        remember(`${tokenKey(token)}:deal:${id}`, asId(found.get(id)?.['person_id']));
     }
   };
 
-  /** The person on a Leads Inbox lead, or its organization's first person. */
+  /** The person on a Leads Inbox lead. */
   const personOfLead = async (token: string, leadId: string): Promise<string | null> => {
     const key = `${tokenKey(token)}:lead:${leadId}`;
     if (memo.has(key)) return memo.get(key) ?? null;
@@ -536,8 +555,6 @@ export function createPipedriveAdapter(): CrmSourceAdapter {
         `${V1}/leads/${encodeURIComponent(leadId)}`,
       );
       person = asId(body.data?.['person_id']);
-      const org = asId(body.data?.['organization_id']);
-      if (!person && org) person = await firstPersonOf(token, org);
     } catch (e) {
       if (!(e instanceof PipedriveError) || ![400, 403, 404].includes(e.status)) throw e;
     }
@@ -546,9 +563,9 @@ export function createPipedriveAdapter(): CrmSourceAdapter {
   };
 
   /**
-   * The customer a row belongs to. Its own person first; then the main participant of an activity; then the
-   * person on its deal or lead; then the first person of its organization. Null when Pipedrive has nobody,
-   * and the importer then sets it aside with a reason rather than inventing somebody.
+   * The customer an activity or a note is about. Its own person first; then the main participant of an
+   * activity; then the person on its deal or lead. Null when Pipedrive names nobody: the row still comes, on
+   * its deal, lead or organization.
    */
   const customerOf = async (
     token: string,
@@ -569,12 +586,7 @@ export function createPipedriveAdapter(): CrmSourceAdapter {
       if (person) return person;
     }
     const lead = asString(row['lead_id']);
-    if (lead) {
-      const person = await personOfLead(token, lead);
-      if (person) return person;
-    }
-    const org = asId(row['org_id'] ?? row['organization_id']);
-    return org ? firstPersonOf(token, org) : null;
+    return lead ? personOfLead(token, lead) : null;
   };
 
   /** Every row on a page with its customer found, a few lookups at once and deals asked for in batches. */
@@ -857,16 +869,9 @@ export function createPipedriveAdapter(): CrmSourceAdapter {
     }
     next ??= index + 1 < DEAL_PHASES.length ? { phase: index + 1 } : null;
     const objectType = which.v === 2 ? 'deal' : 'lead';
-    const kept = rows.filter((r) => r['is_deleted'] !== true);
-    // A deal with nobody on it, only an organization, belongs to that organization's first person here.
-    const found = await withCustomers(
-      token,
-      kept.map((r) => ({ ...r, deal_id: null, lead_id: null })),
-    );
+    // A deal carries its own person and organization, so nothing more is looked up for it.
     return page(
-      found.map((raw, i) =>
-        record(objectType, { ...kept[i]!, __personId: raw['__personId'] }, options),
-      ),
+      rows.filter((r) => r['is_deleted'] !== true).map((raw) => record(objectType, raw, options)),
       next,
     );
   };
@@ -1326,6 +1331,8 @@ export function createPipedriveAdapter(): CrmSourceAdapter {
               break;
           }
         } catch (e) {
+          // Pipedrive asking us to wait is not a count that failed: the engine runs the scan again later.
+          if (isSourceRateLimit(e)) throw e;
           const err = e as PipedriveError;
           quality =
             err.code === 'forbidden' || err.code === 'unauthorized'
@@ -1534,15 +1541,75 @@ const ownerRef = (id: unknown): CanonicalEnvelope['relationships'] => {
     : [];
 };
 
-const customerRef = (
-  p: Record<string, unknown>,
-  required: boolean,
-): CanonicalEnvelope['relationships'] => {
+const customerRef = (p: Record<string, unknown>): CanonicalEnvelope['relationships'] => {
   const person = asId(p['__personId']) ?? asId(p['person_id']);
   return person
-    ? [{ category: 'contacts', objectType: 'person', objectId: person, role: 'contact', required }]
+    ? [
+        {
+          category: 'contacts',
+          objectType: 'person',
+          objectId: person,
+          role: 'contact',
+          required: false,
+        },
+      ]
     : [];
 };
+
+const companyRef = (id: unknown): CanonicalEnvelope['relationships'] => {
+  const org = asId(id);
+  return org
+    ? [
+        {
+          category: 'companies',
+          objectType: 'organization',
+          objectId: org,
+          role: 'company',
+          required: false,
+        },
+      ]
+    : [];
+};
+
+/** The deal or Leads Inbox lead a row hangs off. Both are leads here. */
+const leadRef = (p: Record<string, unknown>): CanonicalEnvelope['relationships'] => {
+  const deal = asId(p['deal_id']);
+  const lead = asString(p['lead_id']);
+  return [
+    ...(deal
+      ? [
+          {
+            category: 'opportunities',
+            objectType: 'deal',
+            objectId: deal,
+            role: 'lead',
+            required: false,
+          },
+        ]
+      : []),
+    ...(lead
+      ? [
+          {
+            category: 'opportunities',
+            objectType: 'lead',
+            objectId: lead,
+            role: 'lead',
+            required: false,
+          },
+        ]
+      : []),
+  ];
+};
+
+/**
+ * Everything a task, a note or a file is on: its customer, its deal or lead, and its organization. The
+ * importer keeps each one that came across, so a note on a deal shows on the deal and on its person.
+ */
+const onRefs = (p: Record<string, unknown>): CanonicalEnvelope['relationships'] => [
+  ...customerRef(p),
+  ...leadRef(p),
+  ...companyRef(p['org_id'] ?? p['organization_id']),
+];
 
 /**
  * Custom values, keyed the way the custom-field importer keyed their fields. A value whose field did not come
@@ -1870,7 +1937,11 @@ function dealEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
       field: 'status',
       message: `"${rawStatus}" is not a state HandsFreeOS keeps for a lead, so it comes across as still open and the original is kept.`,
     });
-  const relationships: CanonicalEnvelope['relationships'] = [...customerRef(p, true)];
+  // A deal on an organization with nobody named belongs to that company here.
+  const relationships: CanonicalEnvelope['relationships'] = [
+    ...customerRef(p),
+    ...companyRef(p['org_id']),
+  ];
   const pipeline = asId(p['pipeline_id']);
   if (pipeline)
     relationships.push({
@@ -1942,7 +2013,8 @@ function inboxLeadEnvelope(record: SourceRecord, context: MappingContext): Canon
   const warnings: Warning[] = [];
   const value = (p['value'] ?? {}) as Record<string, unknown>;
   const relationships: CanonicalEnvelope['relationships'] = [
-    ...customerRef(p, true),
+    ...customerRef(p),
+    ...companyRef(p['organization_id']),
     {
       category: 'pipelines',
       objectType: 'pipeline',
@@ -2063,7 +2135,7 @@ function meetingEnvelope(record: SourceRecord, context: MappingContext): Canonic
       role: 'calendar',
       required: true,
     },
-    ...customerRef(p, false),
+    ...customerRef(p),
     ...ownerRef(p['owner_id']),
   ];
   return envelopeOf(
@@ -2112,7 +2184,7 @@ function activityEnvelope(record: SourceRecord, context: MappingContext): Canoni
     },
     leftovers(p, [...MEETING_USED, 'public_description']),
     [],
-    [...customerRef(p, true), ...ownerRef(p['owner_id'])],
+    [...onRefs(p), ...ownerRef(p['owner_id'])],
   );
 }
 
@@ -2155,7 +2227,7 @@ function noteEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
       'last_update_user_id',
     ]),
     [],
-    [...customerRef(p, true), ...ownerRef(p['user_id'])],
+    [...onRefs(p), ...ownerRef(p['user_id'])],
   );
 }
 
@@ -2202,47 +2274,11 @@ function productEnvelope(record: SourceRecord, context: MappingContext): Canonic
 
 /**
  * A file on a record. The engine copies it here with the token (`mediaAuth`) and keeps it on the record it
- * points at: the deal first, then the lead, the person and the organization, the first that came across.
+ * points at: the person first, then the deal or lead, then the organization, the first that came across.
  */
 function fileEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
   const p = record.payload;
-  const relationships: CanonicalEnvelope['relationships'] = [];
-  const deal = asId(p['deal_id']);
-  if (deal)
-    relationships.push({
-      category: 'opportunities',
-      objectType: 'deal',
-      objectId: deal,
-      role: 'lead',
-      required: false,
-    });
-  const lead = asString(p['lead_id']);
-  if (lead)
-    relationships.push({
-      category: 'opportunities',
-      objectType: 'lead',
-      objectId: lead,
-      role: 'lead',
-      required: false,
-    });
-  const person = asId(p['person_id']);
-  if (person)
-    relationships.push({
-      category: 'contacts',
-      objectType: 'person',
-      objectId: person,
-      role: 'contact',
-      required: false,
-    });
-  const org = asId(p['org_id']);
-  if (org)
-    relationships.push({
-      category: 'companies',
-      objectType: 'organization',
-      objectId: org,
-      role: 'company',
-      required: false,
-    });
+  const relationships = onRefs(p);
   const size = Number(p['file_size']);
   return envelopeOf(
     record,
