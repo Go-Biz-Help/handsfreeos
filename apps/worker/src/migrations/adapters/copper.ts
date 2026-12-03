@@ -585,9 +585,12 @@ export function createCopperAdapter(options: CopperAdapterOptions = {}): CrmSour
     };
   };
 
-  /** The lookups for one account, read once and kept for a few minutes. A failed read is not kept. */
+  /**
+   * The lookups for one account, read once and kept for a few minutes. A failed read is not kept. Keyed by the
+   * pair itself, in this process's memory only: hashing the key would only dress it up as something stored.
+   */
   const lookups = (key: CopperKey): Promise<Lookups> => {
-    const cacheKey = `${key.email.toLowerCase()}|${checksum(key.apiKey)}`;
+    const cacheKey = `${key.email.toLowerCase()}\n${key.apiKey}`;
     const hit = lookupCache.get(cacheKey);
     if (hit && Date.now() - hit.at < LOOKUP_TTL_MS) return hit.value;
     const value = loadLookups(key);
