@@ -620,6 +620,19 @@ describe('the scan', () => {
   });
 });
 
+describe('Copper’s rate limit', () => {
+  it('hands a long wait back to the engine instead of holding the loop', async () => {
+    const calls = serve(
+      () => new Response('{}', { status: 429, headers: { 'retry-after': '60' } }),
+    );
+    await expect(adapter.list(connection, scope, 'users', { cursor: null })).rejects.toMatchObject({
+      name: 'SourceRateLimitError',
+      retryAfterMs: 60_000,
+    });
+    expect(calls).toHaveLength(1);
+  });
+});
+
 describe('small readers', () => {
   it('reads Copper’s close date, countries and custom values the way they are written', () => {
     expect(closeDay('1/6/2017')).toBe('2017-01-06');

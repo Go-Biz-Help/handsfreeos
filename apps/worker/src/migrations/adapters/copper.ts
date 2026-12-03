@@ -50,7 +50,12 @@ import type {
   SourceRecord,
   SourceScope,
 } from '@hfos/core/server';
-import { CANONICAL_SCHEMA_VERSION, migrationCategory, releaseCapability } from '@hfos/core/server';
+import {
+  CANONICAL_SCHEMA_VERSION,
+  migrationCategory,
+  releaseCapability,
+  SourceRateLimitError,
+} from '@hfos/core/server';
 
 export const COPPER_ADAPTER_VERSION = '1.0.0';
 const SYSTEM = 'copper';
@@ -65,7 +70,15 @@ const SEARCH_CAP = 100_000;
  * business's whole allowance, and a 429 is waited out anyway.
  */
 const MIN_GAP_MS = 350;
-const RATE_LIMIT_TRIES = 6;
+/**
+ * A 429 is waited out here only when Copper asks for a few seconds. A longer wait goes back to the engine as a
+ * `SourceRateLimitError`, which puts the batch back in the queue rather than holding the loop that also sends a
+ * business's texts and emails.
+ */
+const SHORT_WAIT_MS = 5_000;
+const RATE_LIMIT_TRIES = 3;
+/** Copper's window is a minute; when it doesn't say how long, the batch waits that long. */
+const RATE_LIMIT_WINDOW_MS = 60_000;
 const NETWORK_TRIES = 3;
 /** Field shapes, customer sources and the rest are read once every few minutes, not once a page. */
 const LOOKUP_TTL_MS = 10 * 60_000;
@@ -495,9 +508,8 @@ export function createCopperAdapter(options: CopperAdapterOptions = {}): CrmSour
           `Copper answered ${res.status}${text ? `: ${text.slice(0, 200)}` : ''}`,
           res.status,
           code,
-          Number.isFinite(retryAfter) && retryAfter > 0
-            ? Math.min(retryAfter * 1000, 30_000)
-            : undefined,
+          // Seconds, as Copper sends it. A long one is the engine's to wait out, not this loop's.
+          Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : undefined,
         );
       }
       const total = Number(res.headers.get('x-pw-total'));
@@ -526,8 +538,14 @@ export function createCopperAdapter(options: CopperAdapterOptions = {}): CrmSour
           await new Promise((r) => setTimeout(r, 2_000 * attempt));
           continue;
         }
-        if (err.code !== 'rate_limited' || attempt >= RATE_LIMIT_TRIES) throw e;
-        await new Promise((r) => setTimeout(r, err.retryAfterMs ?? 5_000 * attempt));
+        if (err.code !== 'rate_limited') throw e;
+        const wait = err.retryAfterMs ?? 2_000 * attempt;
+        if (attempt >= RATE_LIMIT_TRIES || wait > SHORT_WAIT_MS)
+          throw new SourceRateLimitError(
+            'Copper asked us to slow down. The move carries on by itself in a minute.',
+            err.retryAfterMs ?? RATE_LIMIT_WINDOW_MS,
+          );
+        await new Promise((r) => setTimeout(r, wait));
       }
     }
   };

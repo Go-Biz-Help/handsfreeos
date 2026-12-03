@@ -130,6 +130,25 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
         'A token reaches one sub-account. Moving several? Connect each one with its own token, then choose where each one lands — several can share one business.',
     },
   },
+  /**
+   * An API key and the email of the Copper user it belongs to: Copper wants both on every request, and has no
+   * sign-in for an app like ours. One Copper account is one business.
+   */
+  copper: {
+    blurb:
+      'People, leads, companies, opportunities, tasks and notes, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'API key',
+      hint: 'In Copper: **Settings** → **Integrations** → **API Keys** → **Generate API Key**, and copy it. Make it as a Copper admin, so it can read everything you want brought across.',
+      account: {
+        label: 'Your Copper email',
+        hint: 'The email address of the Copper user who made the key. Copper needs it with every API key.',
+        placeholder: 'you@yourbusiness.com',
+        type: 'email',
+      },
+    },
+  },
 };
 
 /** The adapters that actually work today: the ones with a way in. The rest are named so the seam is the same. */
