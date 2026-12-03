@@ -3,6 +3,7 @@
  * GoHighLevel's plus one line here — and a change anywhere else would mean the seam has leaked.
  */
 import type { CrmSourceAdapter } from '@hfos/core/server';
+import { createCopperAdapter } from './copper';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
 
@@ -31,6 +32,8 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
   }
   const byName = new Map<string, CrmSourceAdapter>([
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
+    // An API key and its user's email, pasted; nothing to configure on this side.
+    ['copper', createCopperAdapter()],
   ]);
   return { get: (s) => byName.get(s), systems: [...byName.keys()], fake: null };
 }
