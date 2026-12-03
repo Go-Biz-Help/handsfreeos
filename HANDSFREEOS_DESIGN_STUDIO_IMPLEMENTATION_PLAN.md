@@ -156,8 +156,10 @@ from the first batch, the order is:
     17a. **Exact timing (built).** Every one of those times as a number in a box under Motion, a ramp for each
     thing, and the sound's start, end and fades.
 
-    17b. **The timeline itself.** Animations and the sound as bars to drag along it, and the music's beats to
-    snap to.
+    17b. **The timeline itself (built).** The pages, each thing's coming in and going out, and the sound as
+    blocks to drag along it.
+
+    17c. **The music's beats.** Found in a song, marked on the timeline, and something a drag lines up with.
 
 Then, each after the owner's picks, since they cost money or are big builds: stock videos and music (never Pexels
 or Pixabay), mockups, 3D, whether forms and sheets belong in a design at all, and AI designs (what's missing from
@@ -596,8 +598,23 @@ what the Assistant makes and changes today).
 - **Play and the video agree,** fades included: both ask core for how loud the sound is at each moment.
 - **The Assistant** sets and reads every one of them.
 - **Where it differs from the note.** The note asked for "some form of an editor" for timing. This is the
-  numbers and their boxes; the timeline to drag them on, and the beat marks, are 17b. One ramp for a thing, not
-  one each way. No migration.
+  numbers and their boxes; the timeline to drag them on is 17b, and the beat marks 17c. One ramp for a thing,
+  not one each way. No migration.
+
+## Part 17b as built
+
+- **Timeline, beside Play,** opens it under the page: a ruler, a row for the pages, a row for the sound, and a
+  row for each thing on the page that's showing.
+- **Drag a block to change when it happens, or an end of it to change how long it takes.** A thing's coming in
+  and going out are a block each. A page's right edge is how long it shows.
+- **The sound** is a block with its own shape drawn in it: drag it to change when it starts, its edges to cut
+  its start or its end, and the two round handles to set how long it fades in and out.
+- **Things line up.** A drag lands exactly on the start or end of anything near, with a line to show it. Alt
+  held puts it anywhere. Times are kept to a hundredth of a second now, so what lines up is exactly together.
+- **Click or drag along the ruler** to see the design at any moment. A line shows the moment, and follows Play.
+- **One drag is one step to undo.** Arrow keys nudge a block a tenth of a second.
+- **Where it differs from the note.** The beat marks are 17c. It shows one page's things at a time, with every
+  page in the Pages row. The Assistant doesn't drag: it sets the same numbers by its steps. No migration.
 
 ## Staying clear of Canva
 

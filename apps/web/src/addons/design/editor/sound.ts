@@ -147,3 +147,58 @@ export async function soundBytes(src: SoundSrc): Promise<ArrayBuffer> {
   if (!got.ok) throw new Error('The sound couldn’t be loaded.');
   return got.arrayBuffer();
 }
+
+// ------------------------------------------------------------------------------------------------ its shape
+
+/** How many of a sound's peaks are kept for each second of it. */
+const PEAKS_A_SECOND = 100;
+/** The rate a sound is read out at for its shape: low, so ten minutes of it is small. */
+const SHAPE_RATE = 8000;
+
+/** A sound's shape, for drawing it along the timeline: how loud it gets in each stretch of it, from 0 to 1. */
+export interface SoundShape {
+  readonly peaks: Float32Array;
+  /** How many of them there are for each second of the sound. */
+  readonly each: number;
+  /** The loudest it gets anywhere: a quiet recording is drawn as tall as a loud one, so its shape can be seen. */
+  readonly most: number;
+}
+
+/** Each sound's shape, worked out once for as long as the page is open. */
+const shapes = new Map<string, Promise<SoundShape>>();
+
+/** The shape of a sound (by its file's id), read from its bytes. Rejects when this browser can't read it out. */
+export function soundShape(fileId: string, src: SoundSrc): Promise<SoundShape> {
+  let made = shapes.get(fileId);
+  if (!made) {
+    made = shapeOf(src);
+    shapes.set(fileId, made);
+    // One that failed is tried again the next time it's asked for.
+    made.catch(() => shapes.delete(fileId));
+  }
+  return made;
+}
+
+async function shapeOf(src: SoundSrc): Promise<SoundShape> {
+  if (typeof OfflineAudioContext === 'undefined')
+    throw new Error('No way to read a sound out here.');
+  const bytes = await soundBytes(src);
+  const heard = await new OfflineAudioContext(1, 1, SHAPE_RATE).decodeAudioData(bytes);
+  const per = heard.sampleRate / PEAKS_A_SECOND;
+  const peaks = new Float32Array(Math.ceil(heard.length / per));
+  let loudest = 0;
+  for (let c = 0; c < heard.numberOfChannels; c++) {
+    const data = heard.getChannelData(c);
+    for (let i = 0; i < peaks.length; i++) {
+      const end = Math.min(data.length, Math.floor((i + 1) * per));
+      let most = peaks[i]!;
+      for (let j = Math.floor(i * per); j < end; j++) {
+        const v = Math.abs(data[j]!);
+        if (v > most) most = v;
+      }
+      peaks[i] = Math.min(1, most);
+      if (peaks[i]! > loudest) loudest = peaks[i]!;
+    }
+  }
+  return { peaks, each: PEAKS_A_SECOND, most: loudest };
+}

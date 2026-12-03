@@ -1,6 +1,6 @@
 /**
  * Design Studio's part 17a (docs/designstudio.md, "Exact timing"), with no database and no browser: when things
- * move, to the tenth of a second, and when the sound is heard. What's checked is what a person would notice: a way in
+ * move, to the hundredth of a second, and when the sound is heard. What's checked is what a person would notice: a way in
  * takes as long as it's told and a way out starts when it's told; a time nobody gave is the way's own, as it always
  * was; a ramp changes how the speed goes and never where a thing starts or lands; a sound starts when it's told to in
  * the design, plays the part of itself it's told to, and fades in and out over the seconds it's given; a sound that
@@ -166,18 +166,18 @@ describe('how long a thing takes to come in and go out', () => {
 });
 
 describe('what a drawing keeps of a thing’s timing', () => {
-  it('is to a tenth of a second, inside its limits, and only with something to time', () => {
+  it('is to a hundredth of a second, inside its limits, and only with something to time', () => {
     expect(MOTION_FOR_LEAST).toBe(0.1);
     expect(MOTION_FOR_MOST).toBe(10);
-    expect(tidyMotion({ in: 'fade', inFor: 1.26, out: 'fade', outAt: 3.14, outFor: 0.04 })).toEqual(
-      {
-        in: 'fade',
-        out: 'fade',
-        inFor: 1.3,
-        outAt: 3.1,
-        outFor: 0.1,
-      },
-    );
+    expect(
+      tidyMotion({ in: 'fade', inFor: 1.264, out: 'fade', outAt: 3.146, outFor: 0.04 }),
+    ).toEqual({
+      in: 'fade',
+      out: 'fade',
+      inFor: 1.26,
+      outAt: 3.15,
+      outFor: 0.1,
+    });
     expect(tidyMotion({ in: 'fade', inFor: 99 })).toEqual({ in: 'fade', inFor: 10 });
     // A time for a way that isn't there is dropped with it.
     expect(tidyMotion({ in: 'fade', outAt: 2, outFor: 1 })).toEqual({ in: 'fade' });
@@ -458,12 +458,12 @@ describe('a sound’s fades', () => {
 });
 
 describe('a sound’s timing as a drawing keeps it', () => {
-  it('is kept only where it says something, to a tenth of a second', () => {
+  it('is kept only where it says something, to a hundredth of a second', () => {
     expect(SOUND_FADE_MOST).toBe(30);
     expect(SOUND_AT_MOST).toBe(900);
     expect(tidySound(jingle({ at: 0, to: 12, fadeIn: 0 }))).toEqual(jingle());
-    expect(tidySound(jingle({ at: 2.26, to: 9.94, fadeIn: 1.55, fadeOut: 2.44 }))).toEqual(
-      jingle({ at: 2.3, to: 9.9, fadeIn: 1.6, fadeOut: 2.4 }),
+    expect(tidySound(jingle({ at: 2.264, to: 9.946, fadeIn: 1.555, fadeOut: 2.444 }))).toEqual(
+      jingle({ at: 2.26, to: 9.95, fadeIn: 1.56, fadeOut: 2.44 }),
     );
     expect(DesignSound.safeParse(jingle({ fadeIn: 31 })).success).toBe(false);
     expect(DesignSound.safeParse(jingle({ at: 901 })).success).toBe(false);

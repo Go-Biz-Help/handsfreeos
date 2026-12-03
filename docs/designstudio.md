@@ -1122,13 +1122,14 @@ video, and nowhere else: a picture, a PDF and a print are what they were.
 
 ## Exact timing
 
-When a thing moves and when the sound is heard can be set to the tenth of a second, in boxes under Motion.
+When a thing moves and when the sound is heard can be set to the hundredth of a second, in boxes under Motion.
 Nothing here changes a design that was made before: a time nobody gave is what it always was.
 
 - **Four more parts of a thing's motion** (`Motion` in `motion.ts`): how long coming in takes (`inFor`), when it
   starts going out in seconds after its page starts (`outAt`), how long going out takes (`outFor`), and its
-  ramp (`ramp`). Times are 0.1 to 10 seconds, kept to a tenth. Each is kept only with the way it times, and
-  dropped with it (`tidyMotion`).
+  ramp (`ramp`). Times are 0.1 to 10 seconds, kept to a hundredth: fine enough to land on a beat of any song,
+  and where a drag along the timeline lines up with something else. Each is kept only with the way it times,
+  and dropped with it (`tidyMotion`).
 - **A time left out is the way's own** (`comesInFor`, `goesOutFor`): the way's time at its pace, as before.
   Speed still sets what a thing does while it shows.
 - **Left alone, a thing goes out just in time to be gone as its page ends. Told when (`outAt`), it's gone from
@@ -1171,6 +1172,59 @@ Nothing here changes a design that was made before: a time nobody gave is what i
   what to say as well; so is a stop outside the sound or before its start, and two different answers about
   the fade out. It reads a thing's `motion` as kept, and a sound's `soundAt`, `soundTo`, `fadeInSeconds` and
   `fadeOutSeconds`.
+
+## The timeline
+
+The whole design laid out along time, under the page: its pages one after another, each thing on the page with a
+block for when it comes in and one for when it goes out, and the sound with its shape. Everything "Exact timing"
+has a box for can be dragged here instead.
+
+- **It's opened with Timeline, beside Play,** and only where a design can move (`motion` on `design.design.get`).
+  Open or shut, and lining up on or off, are remembered for the person in their browser (`useTimelinePrefs`,
+  `@/lib/device-store`), not in the design.
+- **Nothing in it is new to a drawing.** Every block and edge is a number the Motion panel has a box for, so a
+  drag makes the change that box would (`MotionChange`, `SoundChange`, a page's seconds) and a drawing can't
+  tell which of the two made it. What's shown and what each drag means are worked out once, in core's
+  `timeline.ts` (`timelineOf`, `thingGripTo`, `soundGripTo`, `pageEndTo`); `timeline.tsx` only draws it and
+  takes the hand.
+- **The top three rows stay in view:** the ruler, Pages and Sound. Under them is a row for each thing on the
+  page that's showing, the one in front first, as Layers lists them. A click on a row picks its thing and opens
+  Motion.
+- **A thing's blocks:** the blue block is its coming in, the grey bar after it is while it shows (with what it
+  does then written on it), and the block at the bar's end is its going out. A thing that doesn't move has an
+  empty row that says so.
+- **A drag on a block moves when it happens. A drag on either end changes how long it takes:** the end by
+  itself, the start with its other end left where it was.
+- **A way out dragged to its page's end follows the page again** (`outAt` put back to nothing), so making the
+  page longer later still has it leave at the end. Dragged anywhere sooner, it's gone from then on.
+- **The sound's row:** a drag on the block moves when it starts; its left edge cuts the start of the sound off
+  (the block's start and the part that plays move together, so what's heard later doesn't shift); its right
+  edge is where it stops; the two round handles on top are how long it fades in and out. The shape drawn in it
+  is the sound's own loudness (`soundShape` in the editor's `sound.ts`, a hundred peaks a second, drawn against
+  its loudest moment and as tall as the sound is set loud), and a sound that starts again shows a mark at each
+  start. A click on the block opens Sound under Motion.
+- **A page's right edge in the Pages row is how long it shows,** 1 to 30 seconds. The striped start of a page is
+  the time the page before takes to give way to it; a thing's times are counted from after that.
+- **Lining up.** A drag lands on what's near (`timelineSnaps`): the start and end of every other block on the
+  page, where each page starts and its own time begins, the design's end, and the sound's start, its end and
+  where its fades meet full loudness. Within 7 pixels it lands on it exactly, and a line shows which. Anywhere
+  else it lands on a tenth of a second (`TIMELINE_STEP`), and so does every drag with the lining-up button
+  off. Alt held while dragging puts it anywhere, to the hundredth. What's dragged never lines up with itself.
+- **One drag is one step to undo,** however long it took (`whole` on the editor's `change`).
+- **Keys:** with a block or an edge in focus, the arrows move it a tenth of a second, Shift a whole one, and Alt
+  changes its end. Keys pressed in the timeline are the timeline's: Delete and the arrows never reach the
+  page.
+- **The ruler goes to a moment.** A click or a drag along it shows the design held at that moment, in the
+  player, paused. The page that moment is on becomes the page that's showing, so the rows under the line are
+  its things. The line and the clock follow Play too.
+- **The player and the timeline share one clock** (`clock.ts`): the player says where it is and the timeline
+  moves its line, without the editor drawing itself again for every picture.
+- **A change made on the timeline stops whatever is playing:** it's to the design as it is.
+- **Zoom:** in, out and Fit the whole design. A zoom keeps the middle of what's in view where it was. The scale
+  doesn't change under a hand that's dragging.
+- **Said as finely as it's kept:** the clock reads to a hundredth (`clockTime`), and what a drag is doing is
+  said beside it in words (`secondsExact`).
+- **The Assistant doesn't use the timeline.** It sets the same numbers by the steps in "Exact timing".
 
 ## A design on a customer
 
@@ -2146,8 +2200,8 @@ link to Templates opens the web.
 ## Where part 17a differs from the plan
 
 - **Not in the plan.** It's the owner's note of 3 Dec 2026: when animations start, how long they last, a speed
-  ramp or a slow ramp, and the same for a sound's start, end and fades. The timeline and the beat marks from
-  the same note are part 17b.
+  ramp or a slow ramp, and the same for a sound's start, end and fades. The timeline from the same note is
+  part 17b, and the beat marks part 17c.
 - **Boxes first, the timeline after.** Every time the timeline will drag is a number in the drawing, so the
   numbers and their boxes came first.
 - **One ramp for a thing, for its way in and its way out.** A ramp for each is one more pick for something few
@@ -2156,11 +2210,29 @@ link to Templates opens the web.
   the same for a sound that starts again: each time round stops there.
 - **Part 16c's Fade out at the end tick is now a number of seconds.** 0 is what unticked was.
 
+## Where part 17b differs from the plan
+
+- **Not in the plan.** It's the "some form of an editor" in the owner's note of 3 Dec 2026: when animations and
+  the sound start and end, on a timeline.
+- **Two parts, not one.** The timeline is this part. Finding a song's beats and marking them on it is part 17c.
+- **Times are kept to a hundredth of a second now, not a tenth.** A drag that lines up with another block lands
+  on it exactly, and a beat is rarely on a tenth. A design made before reads the same: a tenth is a hundredth
+  too.
+- **It shows one page's things at a time,** with every page in the Pages row. A row for every thing on every
+  page would be a list too long to find anything in.
+- **A going out that ends with the page isn't given a time.** It keeps following the page, as one nobody timed
+  does.
+- **The ruler holds the design at a moment in the player,** which opens paused. There's no second way of
+  drawing a still moment on the page being worked on.
+- **One height, whatever the page holds,** so the page above doesn't jump when the page shown changes.
+
 ## Not yet
 
 - A WAV or an OGG as a design's sound: core's files don't keep them.
 - A sound for one page, and more than one sound at once.
-- A timeline to drag animations and the sound along, and a song's beats marked on it (part 17b).
+- A song's beats found and marked on the timeline, to line things up with (part 17c).
+- On the timeline: a row for every page's things at once, several sounds, a sound for one page, dragging
+  several blocks together, and making the timeline taller or shorter by hand.
 - A ramp for the way in and another for the way out, a ramp drawn by hand, and a ramp for what a thing does
   while it shows.
 - A sound that gets louder and quieter partway through, and a fade that isn't a straight line.

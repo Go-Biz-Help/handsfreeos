@@ -151,9 +151,11 @@ import {
   type ShapeStarter,
   type TextStarter,
 } from '@hfos/core/addons/design/things';
+import { pageAtTime, timelineOf } from '@hfos/core/addons/design/timeline';
 import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
 import { wordsAround, wordsKindOf } from '@hfos/core/addons/design/write';
 import {
+  ChartNoAxesGantt,
   ChevronLeft,
   Download,
   History as HistoryIcon,
@@ -198,6 +200,7 @@ import type { DesignDetail, DesignKit } from '../types';
 import { MakeEmailDialog } from '../email/make-email-dialog';
 import { useAiPictures } from './ai-pictures';
 import { AttachDialog } from './attach-dialog';
+import { playClock } from './clock';
 import { CropDialog } from './crop-dialog';
 import { DownloadDialog } from './download-dialog';
 import { fontsReady } from './fonts';
@@ -212,6 +215,7 @@ import { Rail, type RailActions, type RailKey } from './rail';
 import { ResizeDialog } from './resize-dialog';
 import { srcOf } from './src';
 import { DesignStage, drawFile, measureIn, tableLaid } from './stage';
+import { Timeline, useTimelinePrefs, type TimelineActions } from './timeline';
 import { useShownUnit } from './units';
 import { VersionsDialog } from './versions-dialog';
 
@@ -220,7 +224,11 @@ const W = DESIGN_WORDS.editor;
 /** How soon after the last change a save goes, and the least time between two saves. */
 const SAVE_AFTER_MS = 1500;
 const SAVE_EVERY_MS = 5000;
-/** Changes with the same key this close together are one undo step (a dragged slider, a typed number). */
+/**
+ * Changes with the same key this close together are one undo step (a dragged slider, a typed number). A change
+ * marked `whole` is one step with the others of its key however long between them: a drag along the timeline, which
+ * may rest a while under the hand.
+ */
 const ONE_STEP_MS = 1200;
 const UNDO_STEPS = 100;
 
@@ -234,7 +242,13 @@ interface History {
   readonly at: number;
 }
 type Step =
-  | { type: 'change'; fn: (doc: DesignDoc) => DesignDoc; key?: string | undefined; at: number }
+  | {
+      type: 'change';
+      fn: (doc: DesignDoc) => DesignDoc;
+      key?: string | undefined;
+      whole?: boolean | undefined;
+      at: number;
+    }
   | { type: 'undo' }
   | { type: 'redo' }
   /** The drawing was replaced whole from outside (an earlier version came back): nothing before it to undo to. */
@@ -264,7 +278,8 @@ function history(s: History, a: Step): History {
   }
   const doc = a.fn(s.doc);
   if (doc === s.doc) return s;
-  if (a.key && a.key === s.key && a.at - s.at < ONE_STEP_MS) return { ...s, doc, at: a.at };
+  if (a.key && a.key === s.key && (a.whole || a.at - s.at < ONE_STEP_MS))
+    return { ...s, doc, at: a.at };
   return {
     doc,
     past: [...s.past, s.doc].slice(-UNDO_STEPS),
@@ -446,8 +461,8 @@ export default function DesignEditor({
     first.layers.find((l): l is TextLayer => l.id === editingId && l.kind === 'text') ?? null;
 
   const change = useCallback(
-    (fn: (doc: DesignDoc) => DesignDoc, key?: string) =>
-      step({ type: 'change', fn: (d) => withTablesTall(d, fn(d)), key, at: Date.now() }),
+    (fn: (doc: DesignDoc) => DesignDoc, key?: string, whole?: boolean) =>
+      step({ type: 'change', fn: (d) => withTablesTall(d, fn(d)), key, whole, at: Date.now() }),
     [],
   );
   /** The cell of a table being typed in, on the page itself. */
@@ -1349,6 +1364,75 @@ export default function DesignEditor({
   // Where the page is on screen just now, for the player laid over it: asked each time the page says it moved.
   const onScreen = playing ? (stage.current?.pageOnScreen() ?? null) : null;
 
+  // ---------------------------------------------------------------- the timeline
+
+  const [timePrefs, setTimePrefs] = useTimelinePrefs(userId, workspaceId);
+  /** The moment that's playing, shared by the player and the timeline (./clock.ts). */
+  const [clock] = useState(playClock);
+  const playingNow = useRef(playing);
+  playingNow.current = playing;
+  const timeline: TimelineActions = {
+    // As from Layers, a thing is picked on its own; and how it moves is what the timeline is about.
+    pick: (id) => {
+      setEditingId(null);
+      setPickedIds([id]);
+      setPanel('motion');
+    },
+    showPage,
+    // A change made along the timeline is to the design as it is, so whatever was playing is over.
+    timeThing: (id, to, key, whole) => {
+      setPlaying(null);
+      change((d) => withMotion(d, [id], to), key, whole);
+    },
+    timeSound: (to, key, whole) => {
+      setPlaying(null);
+      change((d) => withSoundChanged(d, to), key, whole);
+    },
+    timePage: (id, seconds, key, whole) => {
+      setPlaying(null);
+      change((d) => withPageTimed(d, id, { seconds }), key, whole);
+    },
+    goTo: (t) => {
+      const d = docNow.current;
+      const along = timelineOf(d, 0);
+      const index = pageAtTime(along, t);
+      const now = playingNow.current;
+      // The page that moment is on is the one shown, so the rows under the line are its things.
+      const on = along.pages[index]!;
+      if (on.id !== pageIdNow.current) {
+        setEditingId(null);
+        setPickedIds(NONE);
+        setPageId(on.id);
+      }
+      // What's playing already has that moment in it: it goes there, and holds.
+      if (now && !now.span && (now.only ? now.from === index : now.from <= index)) {
+        clock.go(t - along.pages[now.from]!.from);
+        return;
+      }
+      // Else the whole design is held at it, so the player's bar and the ruler say the same time.
+      setEditingId(null);
+      setCell(null);
+      setMenu(null);
+      plays.current += 1;
+      const held = { from: 0, at: t, held: true, key: plays.current };
+      // Known at once: the next move of a drag along the ruler comes before this is drawn.
+      playingNow.current = held;
+      setPlaying(held);
+    },
+    sound: () => {
+      setEditingId(null);
+      setPickedIds(NONE);
+      setPanel('motion');
+      // Sound is at the foot of a long panel, so it's brought into view once the panel has drawn.
+      window.setTimeout(() => {
+        document
+          .querySelector('[data-testid="design-sound-add"], [data-testid="design-sound-name"]')
+          ?.scrollIntoView({ block: 'center' });
+      }, 0);
+    },
+    close: () => setTimePrefs({ open: false }),
+  };
+
   // ---------------------------------------------------------------- keys
 
   const root = useRef<HTMLDivElement>(null);
@@ -1381,6 +1465,8 @@ export default function DesignEditor({
         step({ type: 'redo' });
         return;
       }
+      // Past undo and redo, a key pressed in the timeline is the timeline's: Delete there never removes a thing.
+      if (from instanceof Element && from.closest('[data-testid="design-timeline"]')) return;
       if (mod && key === 'v' && clipboard.current.length) {
         e.preventDefault();
         addAll(copiesOfLayers(clipboard.current, page));
@@ -1877,6 +1963,21 @@ export default function DesignEditor({
           {design.motion === true ? (
             <Button
               size="sm"
+              variant="ghost"
+              aria-label={W.timeline.open}
+              aria-pressed={timePrefs.open}
+              title={timePrefs.open ? W.timeline.hide : W.timeline.openTitle}
+              className={cn(timePrefs.open && 'bg-card-2 text-text')}
+              onClick={() => setTimePrefs({ open: !timePrefs.open })}
+              data-testid="design-timeline-toggle"
+            >
+              <ChartNoAxesGantt className="h-3.5 w-3.5" aria-hidden />
+              <span className="hidden @[1040px]:inline">{W.timeline.open}</span>
+            </Button>
+          ) : null}
+          {design.motion === true ? (
+            <Button
+              size="sm"
               variant="secondary"
               className="mr-1.5"
               aria-label={W.motion.playTitle}
@@ -2152,6 +2253,7 @@ export default function DesignEditor({
                     ? { sound: doc.sound, src: soundSrc, before: secondsBefore(doc, playing.from) }
                     : null
                 }
+                clock={clock}
                 onDone={stopPlaying}
               />
             ) : null}
@@ -2161,6 +2263,20 @@ export default function DesignEditor({
               </span>
             ) : null}
           </div>
+          {timePrefs.open && design.motion === true ? (
+            <Timeline
+              doc={doc}
+              pageNo={pageNo}
+              pickedIds={pickedIds}
+              playing={playing ? { before: secondsBefore(doc, playing.from) } : null}
+              clock={clock}
+              canSound={design.sound === true}
+              soundSrc={soundSrc}
+              snap={timePrefs.snap}
+              onSnap={(snap) => setTimePrefs({ snap })}
+              actions={timeline}
+            />
+          ) : null}
           <PagesStrip
             doc={doc}
             page={page}

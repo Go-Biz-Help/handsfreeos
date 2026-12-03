@@ -397,7 +397,7 @@ function Seconds({
   back?: { readonly label: string; readonly onBack: () => void } | undefined;
 }) {
   const id = useId();
-  const shown = String(Math.round(value * 10) / 10);
+  const shown = String(Math.round(value * 100) / 100);
   const [typed, setTyped] = useState(shown);
   useEffect(() => setTyped(shown), [shown]);
   return (
@@ -430,15 +430,15 @@ function Seconds({
             setTyped(e.target.value);
             const n = Number(e.target.value);
             if (e.target.value.trim() !== '' && Number.isFinite(n) && n >= min && n <= max)
-              onChange(Math.round(n * 10) / 10);
+              onChange(Math.round(n * 100) / 100);
           }}
           onBlur={() => {
             const n = Number(typed);
             if (typed.trim() === '' || !Number.isFinite(n)) setTyped(shown);
             else {
-              const kept = Math.round(Math.min(max, Math.max(min, n)) * 10) / 10;
+              const kept = Math.round(Math.min(max, Math.max(min, n)) * 100) / 100;
               setTyped(String(kept));
-              // Against what's showing: a usual time that isn't a round tenth isn't changed by a look at it.
+              // Against what's showing, so a look at a time never changes it.
               if (kept !== Number(shown)) onChange(kept);
             }
           }}
@@ -520,7 +520,7 @@ function Sound({ sound, total }: { sound: SoundPanel; total: number }) {
       : at + span > total + 0.05 && !now.again
         ? S.cutShort(secondsShown(total))
         : null;
-  const tenth = (n: number) => Math.round(n * 10) / 10;
+  const hundredth = (n: number) => Math.round(n * 100) / 100;
   return (
     <Section title={S.title}>
       <p
@@ -573,7 +573,7 @@ function Sound({ sound, total }: { sound: SoundPanel; total: number }) {
               label={S.from}
               value={from}
               min={0}
-              max={Math.max(0, tenth(soundEnd(now) - SOUND_START_ROOM))}
+              max={Math.max(0, hundredth(soundEnd(now) - SOUND_START_ROOM))}
               step={0.5}
               onChange={(to) => sound.change({ from: to })}
               testId="design-sound-from"
@@ -581,7 +581,7 @@ function Sound({ sound, total }: { sound: SoundPanel; total: number }) {
             <Seconds
               label={S.to}
               value={soundEnd(now)}
-              min={tenth(from + SOUND_START_ROOM)}
+              min={hundredth(from + SOUND_START_ROOM)}
               max={now.seconds}
               step={0.5}
               onChange={(to) => sound.change({ to: to >= now.seconds - 0.05 ? null : to })}
