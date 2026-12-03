@@ -107,7 +107,7 @@ export const designGet = defineAddonQuery(designAddon, {
   ai: {
     tool: 'design_get_design',
     description:
-      'Read one design or template: its name, size, when it was last changed, the link to open it in the editor, and what’s on each page, back to front: every box of words, picture and shape with its id, its place and its size, in the page’s own units from its top left corner. `page` is the design’s page in those units; a page that is another size says its own size, width and height. Read it before design_change_design, which names things by these ids.',
+      'Read one design or template: its name, size, when it was last changed, the link to open it in the editor, and what’s on each page, back to front: every box of words, picture and shape with its id, its place and its size, in the page’s own units from its top left corner. `page` is the design’s page in those units; a page that is another size says its own size, width and height. A thing that moves when the design plays says its motion, and a page how long it shows (seconds) and how it gives way to the next (turn), when they say. Read it before design_change_design, which names things by these ids.',
     // The model reads what's on each page as a list it can name things from, not the drawing as it's kept.
     answer: (output, input) => {
       const d = output as DesignGetOutput;
@@ -145,6 +145,7 @@ export const designGet = defineAddonQuery(designAddon, {
       frames: true as const,
       charts: true as const,
       tables: true as const,
+      motion: true as const,
     };
   },
 });

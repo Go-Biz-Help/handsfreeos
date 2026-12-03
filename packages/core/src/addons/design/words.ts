@@ -320,8 +320,51 @@ export const DESIGN_WORDS = {
       charts: 'Charts',
       tables: 'Tables',
       qr: 'QR code',
+      motion: 'Motion',
       kit: 'Brand kit',
       layers: 'Layers',
+    },
+    /**
+     * Motion (docs/designstudio.md, "Motion"): how things move when a design plays, and the player. The ways
+     * themselves are named in ./motion.ts.
+     */
+    motion: {
+      play: 'Play',
+      playTitle: 'Play from this page',
+      playNothing:
+        'Nothing moves yet. Pick something on the page, then choose how it comes in under Motion.',
+      player: 'Your design, playing',
+      getting: 'Getting it ready…',
+      failed:
+        'This design couldn’t be played: one of its pictures didn’t load. Check your connection and press Play again.',
+      pause: 'Pause',
+      resume: 'Play',
+      again: 'Play again',
+      stop: 'Stop',
+      upTo: 'How far through',
+      time: (at: string, of: string) => `${at} of ${of}`,
+      hint: 'Pick something on the page to choose how it moves. With nothing picked, this is the whole page.',
+      several: (n: number) => `${n} things`,
+      comesIn: 'Comes in',
+      whileShown: 'While it shows',
+      goesOut: 'Goes out',
+      none: 'None',
+      forWords: 'For words',
+      startsAfter: 'Starts after',
+      seconds: 'seconds',
+      pace: 'Speed',
+      page: 'This page',
+      pageShows: 'Shows for',
+      pageAll: 'Everything comes in',
+      pageAllHint: 'One after another, from the top of the page down.',
+      pageEmpty: 'There’s nothing on this page yet.',
+      turn: 'Then, to the next page',
+      turnLast: 'This is the last page, so there’s no next page to go to.',
+      whole: (time: string) => `The whole design plays for ${time}.`,
+      playPage: 'Play this page',
+      stills: 'A picture or a PDF shows everything in its place.',
+      /** Read out for a tile: "Rise: comes up from a little below". */
+      tile: (name: string, says: string) => `${name}: ${says}`,
     },
     words: {
       hint: 'Click one to add it to the page.',
@@ -1243,6 +1286,15 @@ export const DESIGN_STEP_WORDS = {
   copyPage: (page: number) => `Copy page ${page}`,
   pageColor: (page: number, of: number) =>
     of > 1 ? `Change page ${page}’s color` : 'Change the page’s color',
+  /** "Change page 2: how long it shows and how it gives way to the next page". */
+  pageChange: (page: number, of: number, what: readonly string[]) =>
+    `Change ${of > 1 ? `page ${page}` : 'the page'}: ${what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what[what.length - 1]}` : (what[0] ?? 'it')}`,
+  pageParts: {
+    color: 'its color',
+    seconds: 'how long it shows',
+    turn: 'how it gives way to the next page',
+    comeIn: 'how everything on it comes in',
+  },
   movePage: (page: number, to: 'earlier' | 'later') => `Move page ${page} ${to}`,
   removePage: (page: number) => `Remove page ${page} and everything on it`,
   /** What a change is called, for "Change “…”: its words and color". */
@@ -1277,6 +1329,7 @@ export const DESIGN_STEP_WORDS = {
     graphic: 'which graphic it is',
     colors: 'its other colors',
     link: 'the link it opens',
+    motion: 'how it moves',
   },
 
   // A design read with a great deal on it.
@@ -1372,7 +1425,16 @@ export const DESIGN_STEP_WORDS = {
   curveOrWave:
     'Words curve or they’re wavy, never both. Say how far they curve, or how wavy they are, not the two together.',
   notWavy: 'Those words aren’t wavy yet. Say how wavy to make them as well as how many waves.',
-  colorNeeded: 'Say the page’s new color.',
+  pageChangeNeeded:
+    'Say what to change about the page: its color (background), how long it shows (seconds), how it gives way to the next page (turn), or how everything on it comes in (comeIn).',
+  lastPageTurn: (page: number) =>
+    `Page ${page} is the last page, so there’s no page after it to give way to. Say turn on the page before it.`,
+  pageEmpty: (page: number, of: number) =>
+    `${of > 1 ? `Page ${page} has` : 'The page has'} nothing on it to come in. Add something first.`,
+  startNeedsIn:
+    'startAt is when a thing starts coming in, and this one doesn’t come in any way. Say comeIn too.',
+  paceNeedsMotion:
+    'pace is how fast a thing’s motion is, and this one doesn’t move. Say comeIn, whileShown or goOut too.',
   toNeeded: 'Say which way to move the page: earlier or later.',
   cantMove: (page: number, to: 'earlier' | 'later') =>
     `Page ${page} is already the ${to === 'earlier' ? 'first' : 'last'}, so it can’t move ${to}.`,

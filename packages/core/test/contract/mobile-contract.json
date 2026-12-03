@@ -3638,7 +3638,7 @@
                     "move_page",
                     "remove_page"
                   ],
-                  "description": "add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page."
+                  "description": "add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page."
                 },
                 "thingId": {
                   "description": "The thing to change, copy or remove: its id from design_get_design.",
@@ -4214,6 +4214,97 @@
                   "description": "For move_page: one place earlier or later.",
                   "type": "string",
                   "enum": ["earlier", "later"]
+                },
+                "comeIn": {
+                  "description": "How a thing comes in when the design plays (the editor’s Play, and a video of it): fade (fades in where it is), rise (comes up from a little below), drop (comes down from a little above), left (slides in from the left), right (slides in from the right), grow (grows from small), settle (comes down to size from big), pop (springs out past its size and back), bounce (drops in and bounces), spin (turns as it grows), swing (swings like a sign and comes to rest), flip (turns over like a card), unfold (opens downward from its top edge), fly (flies in from off the page), drift (glides in slowly), type (a letter at a time, as if typed), letters (each letter fades up after the last), words (a word at a time), lines (a line at a time), hop (each letter hops in after the last). type, letters, words, lines, hop are for words; none takes it off. A picture of the design, a PDF and a print show everything at rest. On change_page: everything on that page comes in this way, one after another from the top down.",
+                  "type": "string",
+                  "enum": [
+                    "fade",
+                    "rise",
+                    "drop",
+                    "left",
+                    "right",
+                    "grow",
+                    "settle",
+                    "pop",
+                    "bounce",
+                    "spin",
+                    "swing",
+                    "flip",
+                    "unfold",
+                    "fly",
+                    "drift",
+                    "type",
+                    "letters",
+                    "words",
+                    "lines",
+                    "hop",
+                    "none"
+                  ]
+                },
+                "startAt": {
+                  "description": "With comeIn: when it starts coming in, in seconds after its page starts. Left out, at once. Later ones build a page up: a heading at 0, what’s under it at 0.4.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30
+                },
+                "whileShown": {
+                  "description": "What a thing keeps doing for as long as it shows: pulse (grows and shrinks a little), float (bobs up and down), sway (tilts from side to side), turn (keeps turning round), blink (fades out and back), shake (gives a quick shake, then rests), beat (two quick beats, then a rest), wobble (squashes and stretches like jelly). none takes it off. Use it sparingly: one thing on a page, like a button or a badge.",
+                  "type": "string",
+                  "enum": [
+                    "pulse",
+                    "float",
+                    "sway",
+                    "turn",
+                    "blink",
+                    "shake",
+                    "beat",
+                    "wobble",
+                    "none"
+                  ]
+                },
+                "goOut": {
+                  "description": "How a thing goes out before its page ends: any way in, played backwards (fade fades out, rise sinks, grow shrinks). none takes it off, and it stays to the end.",
+                  "type": "string",
+                  "enum": [
+                    "fade",
+                    "rise",
+                    "drop",
+                    "left",
+                    "right",
+                    "grow",
+                    "settle",
+                    "pop",
+                    "bounce",
+                    "spin",
+                    "swing",
+                    "flip",
+                    "unfold",
+                    "fly",
+                    "drift",
+                    "type",
+                    "letters",
+                    "words",
+                    "lines",
+                    "hop",
+                    "none"
+                  ]
+                },
+                "pace": {
+                  "description": "How fast a thing’s motion is: slow, medium or fast. Left out, medium.",
+                  "type": "string",
+                  "enum": ["slow", "medium", "fast"]
+                },
+                "seconds": {
+                  "description": "For change_page: how long the page shows when the design plays, in seconds. A page that says none shows for 5.",
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 30
+                },
+                "turn": {
+                  "description": "For change_page: how the page gives way to the one after it. fade (this page fades into the next), slide (the next page slides in over this one), push (the next page pushes this one off to the left), up (the next page pushes this one up and away), zoom (this page grows and fades off the next), wipe (the next page is uncovered from left to right). none: the next page is simply there.",
+                  "type": "string",
+                  "enum": ["fade", "slide", "push", "up", "zoom", "wipe", "none"]
                 }
               },
               "required": ["do"]

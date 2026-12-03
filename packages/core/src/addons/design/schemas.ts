@@ -32,6 +32,20 @@ import {
 import { PHOTO_GRID_KEYS, PHOTO_GRIDS } from './frames';
 import { DESIGN_GRAPHIC_GROUP_NAMES, DESIGN_GRAPHIC_GROUPS, DESIGN_GRAPHICS } from './graphics';
 import { PAGE_ALIGNS } from './layout';
+import {
+  MOTION_AT_MOST,
+  MOTION_IN_SAYS,
+  MOTION_INS,
+  MOTION_LOOP_SAYS,
+  MOTION_LOOPS,
+  MOTION_PACES,
+  PAGE_SECONDS,
+  PAGE_SECONDS_LEAST,
+  PAGE_SECONDS_MOST,
+  PAGE_TURN_SAYS,
+  PAGE_TURNS,
+  WORD_MOTIONS,
+} from './motion';
 import { StockPhotoFound } from './photos';
 import { DESIGN_GROUPS, DESIGN_SIZE_KEYS, DESIGN_UNITS } from './sizes';
 import {
@@ -127,6 +141,11 @@ export const DesignGetOutput = DesignRow.extend({
   charts: z.literal(true),
   /** The same for tables (docs/designstudio.md, "Tables"): this API keeps a table on a page. */
   tables: z.literal(true),
+  /**
+   * The same for motion (docs/designstudio.md, "Motion"): this API keeps how a thing moves, how long a page shows
+   * and how it gives way to the next.
+   */
+  motion: z.literal(true),
 });
 export type DesignGetOutput = z.infer<typeof DesignGetOutput>;
 
@@ -601,6 +620,9 @@ const CHART_SAID = `For add_chart, or to make a chart another kind. ${CHART_KIND
   ', ',
 )}. progress, ring and dots show one number out of another; the rest show a list of them. A chart made another kind keeps its names and numbers as far as the new kind holds them.`;
 
+/** Every way a thing comes in, and what each does, as the Assistant is told them. */
+const MOTION_IN_SAID = MOTION_INS.map((k) => `${k} (${MOTION_IN_SAYS[k]})`).join(', ');
+
 /** Every photo grid by its key, as the Assistant is told them. */
 const GRID_SAID = `For add_grid: which layout. ${PHOTO_GRIDS.map(
   (g) => `${g.key} (${g.name.toLowerCase()}, ${g.cells.length} frames)`,
@@ -617,7 +639,7 @@ export const DesignStep = z.object({
   do: z
     .enum(DESIGN_STEP_KINDS)
     .describe(
-      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.',
+      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page.',
     ),
   thingId: z
     .string()
@@ -960,6 +982,50 @@ export const DesignStep = z.object({
     .enum(['earlier', 'later'])
     .optional()
     .describe('For move_page: one place earlier or later.'),
+  comeIn: z
+    .enum([...MOTION_INS, 'none'])
+    .optional()
+    .describe(
+      `How a thing comes in when the design plays (the editor’s Play, and a video of it): ${MOTION_IN_SAID}. ${WORD_MOTIONS.join(', ')} are for words; none takes it off. A picture of the design, a PDF and a print show everything at rest. On change_page: everything on that page comes in this way, one after another from the top down.`,
+    ),
+  startAt: z
+    .number()
+    .min(0)
+    .max(MOTION_AT_MOST)
+    .optional()
+    .describe(
+      'With comeIn: when it starts coming in, in seconds after its page starts. Left out, at once. Later ones build a page up: a heading at 0, what’s under it at 0.4.',
+    ),
+  whileShown: z
+    .enum([...MOTION_LOOPS, 'none'])
+    .optional()
+    .describe(
+      `What a thing keeps doing for as long as it shows: ${MOTION_LOOPS.map((k) => `${k} (${MOTION_LOOP_SAYS[k]})`).join(', ')}. none takes it off. Use it sparingly: one thing on a page, like a button or a badge.`,
+    ),
+  goOut: z
+    .enum([...MOTION_INS, 'none'])
+    .optional()
+    .describe(
+      'How a thing goes out before its page ends: any way in, played backwards (fade fades out, rise sinks, grow shrinks). none takes it off, and it stays to the end.',
+    ),
+  pace: z
+    .enum(MOTION_PACES)
+    .optional()
+    .describe('How fast a thing’s motion is: slow, medium or fast. Left out, medium.'),
+  seconds: z
+    .number()
+    .min(PAGE_SECONDS_LEAST)
+    .max(PAGE_SECONDS_MOST)
+    .optional()
+    .describe(
+      `For change_page: how long the page shows when the design plays, in seconds. A page that says none shows for ${PAGE_SECONDS}.`,
+    ),
+  turn: z
+    .enum([...PAGE_TURNS, 'none'])
+    .optional()
+    .describe(
+      `For change_page: how the page gives way to the one after it. ${PAGE_TURNS.map((k) => `${k} (${PAGE_TURN_SAYS[k]})`).join(', ')}. none: the next page is simply there.`,
+    ),
 });
 export type DesignStep = z.infer<typeof DesignStep>;
 

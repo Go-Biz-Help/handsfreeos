@@ -61,8 +61,10 @@ import {
   graphicInks,
 } from './graphics';
 import { designIcon, designIconName, findDesignIcons } from './icons';
+import { motionChanged, withPageAnimated, withPageTimed, type MotionChange } from './film';
 import { alignOnPage, turnedAboutMiddle, turnedBox, type PageSize } from './layout';
 import { newLookText, wordLook } from './looks';
+import type { Motion, PageTurn } from './motion';
 import type { DesignStep } from './schemas';
 import type { DrawnShapeKey } from './shapes';
 import { pageSizeOf, pageSizeOn, sizeWords } from './sizes';
@@ -738,6 +740,29 @@ function patchFor(
   if (s.x !== undefined) patch.x = tidy(s.x);
   if (s.y !== undefined) patch.y = tidy(s.y);
   if (s.x !== undefined || s.y !== undefined || s.lineUp !== undefined) parts.push(W.parts.place);
+  if (
+    s.comeIn !== undefined ||
+    s.startAt !== undefined ||
+    s.whileShown !== undefined ||
+    s.goOut !== undefined ||
+    s.pace !== undefined
+  ) {
+    const change: MotionChange = {
+      ...(s.comeIn !== undefined ? { in: s.comeIn === 'none' ? null : s.comeIn } : {}),
+      ...(s.startAt !== undefined ? { at: s.startAt } : {}),
+      ...(s.whileShown !== undefined
+        ? { loop: s.whileShown === 'none' ? null : s.whileShown }
+        : {}),
+      ...(s.goOut !== undefined ? { out: s.goOut === 'none' ? null : s.goOut } : {}),
+      ...(s.pace !== undefined ? { pace: s.pace } : {}),
+    };
+    const motion = motionChanged(l, change);
+    // A time or a pace with nothing to time says nothing, and would be dropped without a word.
+    if (s.startAt !== undefined && !motion?.in) refuse(W.startNeedsIn);
+    if (s.pace !== undefined && !motion) refuse(W.paceNeedsMotion);
+    patch.motion = motion;
+    parts.push(W.parts.motion);
+  }
   return { patch, parts };
 }
 
@@ -1186,11 +1211,36 @@ export function applySteps(
       }
       case 'change_page': {
         const said1 = s.background ?? s.color;
-        if (said1 === undefined) refuse(W.colorNeeded);
+        const timed = s.seconds !== undefined || s.turn !== undefined;
+        if (said1 === undefined && !timed && s.comeIn === undefined) refuse(W.pageChangeNeeded);
         const { index, no } = pageAtStep();
-        const c = colorOf(said1!, ctx.kit, refuse);
-        doc = withBackground(doc, c.color, !!c.from, doc.pages[index]!.id);
-        said.push(W.pageColor(no, many()));
+        const id = doc.pages[index]!.id;
+        const what: string[] = [];
+        if (said1 !== undefined) {
+          const c = colorOf(said1, ctx.kit, refuse);
+          doc = withBackground(doc, c.color, !!c.from, id);
+          what.push(W.pageParts.color);
+        }
+        if (timed) {
+          if (s.turn !== undefined && s.turn !== 'none' && index === many() - 1)
+            refuse(W.lastPageTurn(no));
+          doc = withPageTimed(doc, id, {
+            ...(s.seconds !== undefined ? { seconds: s.seconds } : {}),
+            ...(s.turn !== undefined ? { turn: s.turn === 'none' ? null : s.turn } : {}),
+          });
+          if (s.seconds !== undefined) what.push(W.pageParts.seconds);
+          if (s.turn !== undefined) what.push(W.pageParts.turn);
+        }
+        if (s.comeIn !== undefined) {
+          if (!doc.pages[index]!.layers.length) refuse(W.pageEmpty(no, many()));
+          doc = withPageAnimated(doc, id, s.comeIn === 'none' ? null : s.comeIn, on(index).page);
+          what.push(W.pageParts.comeIn);
+        }
+        said.push(
+          what.length === 1 && said1 !== undefined
+            ? W.pageColor(no, many())
+            : W.pageChange(no, many(), what),
+        );
         break;
       }
       case 'move_page': {
@@ -1309,6 +1359,11 @@ export interface OutlineThing {
   readonly cropped?: true;
   /** Things with the same one are grouped: the editor picks and moves them as one. */
   readonly group?: string;
+  /**
+   * How it moves when the design plays: how it comes in (`in`) and when (`at`, in seconds after its page starts),
+   * what it does while it shows (`loop`), how it goes out (`out`) and how fast (`pace`). Left out: it's simply there.
+   */
+  readonly motion?: Motion;
 }
 
 export interface OutlinePage {
@@ -1318,6 +1373,10 @@ export interface OutlinePage {
   readonly width?: number;
   readonly height?: number;
   readonly color: string;
+  /** How long it shows when the design plays, in seconds, when it says: a page that doesn't shows for the usual. */
+  readonly seconds?: number;
+  /** How it gives way to the page after it when the design plays, when it says. */
+  readonly turn?: PageTurn;
   /** Back to front: the last is on top. */
   readonly things: OutlineThing[];
 }
@@ -1333,6 +1392,8 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
     page: i + 1,
     ...(p.size ? { size: sizeWords(p.size), ...pageSizeOf(p.size) } : {}),
     color: p.background,
+    ...(p.seconds ? { seconds: p.seconds } : {}),
+    ...(p.turn ? { turn: p.turn } : {}),
     things: p.layers.map((l): OutlineThing => {
       const held = [
         ...(l.lockX ? (['x'] as const) : []),
@@ -1353,6 +1414,7 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
         ...(l.locked ? { locked: true as const } : {}),
         ...(held.length ? { held } : {}),
         ...(l.group ? { group: l.group } : {}),
+        ...(l.motion ? { motion: l.motion } : {}),
       };
       const at = { id: l.id, x: whole(l.x), y: whole(l.y), width: whole(l.width) };
       if (l.kind === 'text')

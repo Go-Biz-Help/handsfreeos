@@ -17,7 +17,9 @@
  * `wave` and `waves`, on a box of words: ./curve.ts), which an older drawing lacks too. Part 14 added graphics
  * (./graphics.ts): one more kind of thing a page may hold, which no older drawing has. Part 14b added frames
  * (./frames.ts): a shape may be `forPicture`, a picture may be `inFrame`, and a picture may be cut to any drawn
- * shape. An older drawing has none of them. Part 15 added charts (./charts.ts): another kind of thing.
+ * shape. An older drawing has none of them. Part 15 added charts (./charts.ts): another kind of thing. Part 16 added
+ * motion (./motion.ts): how a thing moves when the design plays (`motion`), how long a page shows (`seconds`) and how
+ * it gives way to the next (`turn`). An older drawing has none, and plays as a row of still pages.
  */
 import { z } from 'zod';
 import { FORM_DEFAULT_FONT, FORM_FONTS, isFontName } from '../../look/fonts';
@@ -35,6 +37,7 @@ import {
 } from './charts';
 import { designGraphicName, isDesignGraphic } from './graphics';
 import { designIconName, isDesignIcon } from './icons';
+import { Motion, PAGE_SECONDS_LEAST, PAGE_SECONDS_MOST, PAGE_TURNS } from './motion';
 import { STOCK_PHOTO_BY_LINK, STOCK_PHOTO_ID, STOCK_PHOTO_URL } from './photos';
 import { DRAWN_SHAPE_KEYS, DRAWN_SHAPES, type DrawnShapeKey } from './shapes';
 import { DESIGN_UNITS, designSizeOf, ownSizeProblem, sameMeasure } from './sizes';
@@ -168,6 +171,8 @@ const base = {
   lockX: z.boolean().optional(),
   lockY: z.boolean().optional(),
   lockTurn: z.boolean().optional(),
+  /** How it moves when the design plays (./motion.ts). Left out: it's simply there. A picture of the design shows it at rest. */
+  motion: Motion.optional(),
 };
 
 export const TEXT_WEIGHTS = [400, 500, 600, 700] as const;
@@ -590,6 +595,10 @@ export const DesignPage = z.object({
   /** The paper's own color. */
   background: DesignColor.default('#ffffff'),
   backgroundFrom: ColorFrom,
+  /** How long it shows when the design plays, in seconds. Left out: `PAGE_SECONDS`. */
+  seconds: z.number().min(PAGE_SECONDS_LEAST).max(PAGE_SECONDS_MOST).optional(),
+  /** How it gives way to the page after it when the design plays. Left out: the next page is simply there. */
+  turn: z.enum(PAGE_TURNS).optional(),
   /** Bottom to top: the last is in front. */
   layers: z.array(DesignLayer).max(DESIGN_LIMITS.layers, {
     error: `A page holds up to ${DESIGN_LIMITS.layers} things. Remove some to add more.`,

@@ -1,0 +1,596 @@
+'use client';
+/**
+ * Motion, on the editor's left side (docs/designstudio.md, "Motion"): how what's picked comes in, what it does while
+ * it shows, how it goes out, when it starts and how fast. With nothing picked it's the page: how long it shows,
+ * everything on it coming in one after another, and how it gives way to the next page.
+ *
+ * Every way is a tile that plays itself while the pointer is on it (or it has the keyboard), worked out by the same
+ * sums the page plays by (core's ./motion.ts), so a tile never shows a motion the page wouldn't make.
+ */
+import { layerName, type DesignLayer, type DesignPage } from '@hfos/core/addons/design/doc';
+import {
+  pageComesIn,
+  pageSeconds,
+  secondsShown,
+  type MotionChange,
+} from '@hfos/core/addons/design/film';
+import {
+  inSeconds,
+  isWordMotion,
+  letterPose,
+  lettersAt,
+  MOTION_AT_MOST,
+  MOTION_IN_NAMES,
+  MOTION_IN_SAYS,
+  MOTION_INS,
+  MOTION_LOOP_NAMES,
+  MOTION_LOOP_SAYS,
+  MOTION_LOOPS,
+  MOTION_OUT_NAMES,
+  MOTION_PACE_NAMES,
+  MOTION_PACES,
+  PAGE_SECONDS_LEAST,
+  PAGE_SECONDS_MOST,
+  PAGE_TURN_NAMES,
+  PAGE_TURN_SAYS,
+  PAGE_TURNS,
+  poseAt,
+  THING_MOTIONS,
+  turnPlan,
+  WORD_MOTIONS,
+  type Motion,
+  type MotionIn,
+  type MotionLoop,
+  type MotionPace,
+  type MotionStage,
+  type PagePlaced,
+  type PageTurn,
+  type WordMotion,
+} from '@hfos/core/addons/design/motion';
+import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
+import { Ban, Play } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { Segmented } from '@/components/ui/segmented';
+import { cn } from '@/lib/utils';
+
+const M = DESIGN_WORDS.editor.motion;
+
+export interface MotionActions {
+  /** How what's picked moves: a part given replaces that part, null takes it off. */
+  change(change: MotionChange): void;
+  /** Everything on the page comes in this way, one after another; null takes that off them all. */
+  animatePage(kind: MotionIn | null): void;
+  /** How long the page shows, or how it gives way to the next. */
+  timePage(change: { readonly seconds?: number; readonly turn?: PageTurn | null }): void;
+  /** Plays the page that's showing, on its own. */
+  playPage(): void;
+}
+
+// ------------------------------------------------------------------------------------------------ a tile that plays
+
+type Part = 'in' | 'loop' | 'out';
+
+/** The small page a tile's sample moves on: big enough that a short move can be seen in a tile. */
+const TILE_PAGE = { width: 150, height: 150 };
+/** What does something while it shows moves less far, so its small page is bigger. */
+const LOOP_PAGE = { width: 400, height: 400 };
+const SAMPLE = 22;
+const REST_BEFORE = 0.25;
+const REST_AFTER = 0.9;
+
+/** What a way for words shows in its tile: the pieces it brings in one after another. */
+const PIECES: Readonly<Record<WordMotion, readonly string[]>> = {
+  type: ['A', 'b', 'c'],
+  letters: ['A', 'b', 'c'],
+  hop: ['A', 'b', 'c'],
+  words: ['one', 'two'],
+  lines: ['one', 'two'],
+};
+
+/** One way's sample: a small square, or a few letters for a way that's for words, played over and over while `live`. */
+function Sample({ part, kind, live }: { part: Part; kind: MotionIn | MotionLoop; live: boolean }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const words = part !== 'loop' && isWordMotion(kind) ? kind : null;
+  const pieces = words ? PIECES[words] : null;
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const letters = [...el.querySelectorAll<HTMLElement>('[data-piece]')];
+    const rest = () => {
+      el.style.transform = '';
+      el.style.opacity = '';
+      for (const l of letters) {
+        l.style.transform = '';
+        l.style.opacity = '';
+      }
+    };
+    if (!live) {
+      rest();
+      return;
+    }
+    const n = letters.length;
+    const units = n ? { letters: n, words: n, lines: n } : undefined;
+    const motion: Motion =
+      part === 'loop'
+        ? { loop: kind as MotionLoop }
+        : part === 'in'
+          ? { in: kind as MotionIn, at: REST_BEFORE }
+          : { out: kind as MotionIn };
+    const takes = part === 'loop' ? 0 : inSeconds(kind as MotionIn, 'medium', units);
+    // Its small page shows just long enough: it comes in and rests, or rests and goes out.
+    const seconds =
+      part === 'loop' ? 1e6 : part === 'in' ? REST_BEFORE + takes + REST_AFTER : 0.6 + takes;
+    const round = part === 'loop' ? Infinity : part === 'in' ? seconds : seconds + 0.5;
+    const page = part === 'loop' ? LOOP_PAGE : TILE_PAGE;
+    const on: MotionStage = {
+      page,
+      seconds,
+      width: SAMPLE,
+      height: SAMPLE,
+      ...(units ? { units } : {}),
+    };
+    const thing = {
+      x: page.width * 0.2,
+      y: (page.height - SAMPLE) / 2,
+      rotation: 0,
+      kind: n ? 'text' : 'shape',
+      motion,
+    };
+    let frame = 0;
+    const began = performance.now();
+    const tick = (time: number) => {
+      const t = ((time - began) / 1000) % round;
+      const pose = poseAt(thing, t, on);
+      el.style.transform = `translate(${pose.dx + pose.lx}px, ${pose.dy + pose.ly}px) rotate(${pose.turn}deg) scale(${pose.sx}, ${pose.sy})`;
+      el.style.opacity = String(pose.alpha);
+      const play = n ? lettersAt(thing, t, on) : null;
+      letters.forEach((l, i) => {
+        const at = play ? letterPose(play, i, n, 16) : null;
+        l.style.transform = at ? `translateY(${at.dy}px)` : '';
+        l.style.opacity = at ? String(at.alpha) : '';
+      });
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      rest();
+    };
+  }, [live, part, kind]);
+  return (
+    <span className="flex h-10 items-center justify-center overflow-hidden rounded-[5px] border border-border bg-card-2">
+      {pieces ? (
+        <span
+          ref={box}
+          className={cn(
+            'flex font-bold leading-none text-accent',
+            words === 'lines' ? 'flex-col items-center gap-0.5 text-[11px]' : 'items-baseline',
+            words === 'words' ? 'gap-1 text-[12px]' : words === 'lines' ? '' : 'text-[17px]',
+          )}
+          aria-hidden
+        >
+          {pieces.map((piece, i) => (
+            <span key={i} data-piece className="inline-block">
+              {piece}
+            </span>
+          ))}
+        </span>
+      ) : (
+        <span
+          ref={box}
+          className="block rounded-[5px] bg-accent"
+          style={{ width: SAMPLE, height: SAMPLE }}
+          aria-hidden
+        />
+      )}
+    </span>
+  );
+}
+
+const TURN_FRAME = { width: 46, height: 30 };
+
+/** One way of going to the next page: two small pages, one giving way to the other, over and over while `live`. */
+function TurnSample({ kind, live }: { kind: PageTurn; live: boolean }) {
+  const from = useRef<HTMLSpanElement>(null);
+  const to = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const a = from.current;
+    const b = to.current;
+    if (!a || !b) return;
+    const put = (el: HTMLElement, how: PagePlaced | null, top: boolean) => {
+      el.style.transform = how ? `translate(${how.x}px, ${how.y}px) scale(${how.scale})` : '';
+      el.style.opacity = how ? String(how.alpha) : '';
+      el.style.clipPath = how?.clip ? `inset(0 ${TURN_FRAME.width - how.clip.width}px 0 0)` : '';
+      el.style.zIndex = top ? '1' : '0';
+    };
+    const rest = () => {
+      put(a, null, true);
+      put(b, null, false);
+    };
+    if (!live) {
+      rest();
+      return;
+    }
+    let frame = 0;
+    const began = performance.now();
+    const tick = (time: number) => {
+      // A moment on this page, the turn, a moment on the next.
+      const t = ((time - began) / 1000) % 2.1;
+      const plan = turnPlan(kind, (t - 0.4) / 0.9, TURN_FRAME);
+      put(a, plan.from, plan.top === 'from');
+      put(b, plan.to, plan.top === 'to');
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      rest();
+    };
+  }, [live, kind]);
+  const sheet = 'absolute inset-0 origin-top-left rounded-[3px]';
+  return (
+    <span className="flex h-10 items-center justify-center rounded-[5px] border border-border bg-card-2">
+      <span className="relative block overflow-hidden rounded-[3px]" style={TURN_FRAME} aria-hidden>
+        <span ref={to} className={cn(sheet, 'bg-accent')} />
+        <span ref={from} className={cn(sheet, 'bg-border-strong')} style={{ zIndex: 1 }} />
+      </span>
+    </span>
+  );
+}
+
+/** A tile for one way: its sample, playing while the pointer is on it or it has the keyboard, and its name. */
+function Tile({
+  on,
+  name,
+  says,
+  onPick,
+  testId,
+  children,
+}: {
+  on: boolean;
+  name: string;
+  /** What it does, in a few words: said on hover and read out. */
+  says?: string;
+  onPick: () => void;
+  testId: string;
+  children: (live: boolean) => ReactNode;
+}) {
+  const [live, setLive] = useState(false);
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={says ? M.tile(name, says) : name}
+      title={says ? M.tile(name, says) : name}
+      onClick={onPick}
+      onPointerEnter={() => setLive(true)}
+      onPointerLeave={() => setLive(false)}
+      onFocus={() => setLive(true)}
+      onBlur={() => setLive(false)}
+      className={cn(
+        'flex flex-col items-stretch gap-1 rounded-control border p-1 text-center text-[11.5px] leading-tight focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+        on
+          ? 'border-accent bg-accent-soft font-medium text-accent-text'
+          : 'border-border-strong bg-card text-text-2 hover:border-accent hover:bg-card-2 hover:text-text',
+      )}
+      data-testid={testId}
+    >
+      {children(live)}
+      <span className="flex min-h-[26px] items-center justify-center">{name}</span>
+    </button>
+  );
+}
+
+const NoneSample = () => (
+  <span className="flex h-10 items-center justify-center rounded-[5px] border border-border bg-card-2 text-text-3">
+    <Ban className="h-4 w-4" aria-hidden />
+  </span>
+);
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-[12.5px] font-medium text-text">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+const Hint = ({ children }: { children: ReactNode }) => (
+  <p className="text-[12.5px] leading-snug text-text-3">{children}</p>
+);
+
+/** A number of seconds someone types or steps: sent on once it's a number inside its limits. */
+function Seconds({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+  testId,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (value: number) => void;
+  testId: string;
+}) {
+  const id = useId();
+  const shown = String(Math.round(value * 10) / 10);
+  const [typed, setTyped] = useState(shown);
+  useEffect(() => setTyped(shown), [shown]);
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <label htmlFor={id} className="text-[12.5px] text-text-2">
+        {label}
+      </label>
+      <span className="flex items-center gap-1.5 text-[12.5px] text-text-3">
+        <input
+          id={id}
+          type="number"
+          inputMode="decimal"
+          min={min}
+          max={max}
+          step={step}
+          value={typed}
+          onChange={(e) => {
+            setTyped(e.target.value);
+            const n = Number(e.target.value);
+            if (e.target.value.trim() !== '' && Number.isFinite(n) && n >= min && n <= max)
+              onChange(Math.round(n * 10) / 10);
+          }}
+          onBlur={() => {
+            const n = Number(typed);
+            if (typed.trim() === '' || !Number.isFinite(n)) setTyped(shown);
+            else {
+              const kept = Math.round(Math.min(max, Math.max(min, n)) * 10) / 10;
+              setTyped(String(kept));
+              if (kept !== value) onChange(kept);
+            }
+          }}
+          className="h-8 w-[72px] rounded-control border border-border-strong bg-card px-2 text-[13px] text-text focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-ring"
+          data-testid={testId}
+        />
+        {M.seconds}
+      </span>
+    </div>
+  );
+}
+
+/** What they all say, when they all say the same; `undefined` when they don't. `null` is all of them saying nothing. */
+function shared<T>(all: readonly (T | undefined)[]): T | null | undefined {
+  const first = all[0];
+  return all.every((v) => v === first) ? (first ?? null) : undefined;
+}
+
+// ------------------------------------------------------------------------------------------------ the panel
+
+export function MotionPanel({
+  page,
+  last,
+  total,
+  picked,
+  actions,
+}: {
+  /** The page that's showing. */
+  page: DesignPage;
+  /** Whether it's the design's last page: there's no next page for it to give way to. */
+  last: boolean;
+  /** How long the whole design plays, in seconds. */
+  total: number;
+  /** What's picked on it, bottom to top. */
+  picked: readonly DesignLayer[];
+  actions: MotionActions;
+}) {
+  const play = (
+    <Button
+      variant="secondary"
+      size="sm"
+      onClick={actions.playPage}
+      className="self-start"
+      data-testid="design-motion-play-page"
+    >
+      <Play className="h-3.5 w-3.5" aria-hidden />
+      {M.playPage}
+    </Button>
+  );
+  if (!picked.length) {
+    const all = pageComesIn(page);
+    return (
+      <div className="flex flex-col gap-4" data-testid="design-motion-page">
+        <Hint>{M.hint}</Hint>
+        <Section title={M.page}>
+          <Seconds
+            label={M.pageShows}
+            value={pageSeconds(page)}
+            min={PAGE_SECONDS_LEAST}
+            max={PAGE_SECONDS_MOST}
+            step={0.5}
+            onChange={(seconds) => actions.timePage({ seconds })}
+            testId="design-motion-page-seconds"
+          />
+        </Section>
+        <Section title={M.pageAll}>
+          {page.layers.length ? (
+            <>
+              <Hint>{M.pageAllHint}</Hint>
+              <div className="grid grid-cols-3 gap-1.5">
+                <Tile
+                  on={all === null && !page.layers.some((l) => l.motion?.in)}
+                  name={M.none}
+                  onPick={() => actions.animatePage(null)}
+                  testId="design-motion-all-none"
+                >
+                  {() => <NoneSample />}
+                </Tile>
+                {MOTION_INS.map((kind) => (
+                  <Tile
+                    key={kind}
+                    on={all === kind}
+                    name={MOTION_IN_NAMES[kind]}
+                    says={MOTION_IN_SAYS[kind]}
+                    onPick={() => actions.animatePage(kind)}
+                    testId={`design-motion-all-${kind}`}
+                  >
+                    {(live) => <Sample part="in" kind={kind} live={live} />}
+                  </Tile>
+                ))}
+              </div>
+            </>
+          ) : (
+            <Hint>{M.pageEmpty}</Hint>
+          )}
+        </Section>
+        <Section title={M.turn}>
+          {last ? (
+            <Hint>{M.turnLast}</Hint>
+          ) : (
+            <div className="grid grid-cols-3 gap-1.5">
+              <Tile
+                on={!page.turn}
+                name={M.none}
+                onPick={() => actions.timePage({ turn: null })}
+                testId="design-motion-turn-none"
+              >
+                {() => <NoneSample />}
+              </Tile>
+              {PAGE_TURNS.map((kind) => (
+                <Tile
+                  key={kind}
+                  on={page.turn === kind}
+                  name={PAGE_TURN_NAMES[kind]}
+                  says={PAGE_TURN_SAYS[kind]}
+                  onPick={() => actions.timePage({ turn: kind })}
+                  testId={`design-motion-turn-${kind}`}
+                >
+                  {(live) => <TurnSample kind={kind} live={live} />}
+                </Tile>
+              ))}
+            </div>
+          )}
+        </Section>
+        <div className="flex flex-col gap-2 border-t border-border pt-3">
+          <p className="text-[12.5px] text-text-2" data-testid="design-motion-whole">
+            {M.whole(secondsShown(total))}
+          </p>
+          {play}
+          <Hint>{M.stills}</Hint>
+        </div>
+      </div>
+    );
+  }
+
+  const someWords = picked.some((l) => l.kind === 'text');
+  const comesIn = shared(picked.map((l) => l.motion?.in));
+  const loop = shared(picked.map((l) => l.motion?.loop));
+  const goesOut = shared(picked.map((l) => l.motion?.out));
+  const pace = shared(picked.map((l): MotionPace => l.motion?.pace ?? 'medium'));
+  const anyIn = picked.some((l) => l.motion?.in);
+  const anyMotion = picked.some((l) => l.motion);
+  const startsAt = picked.find((l) => l.motion?.in)?.motion?.at ?? 0;
+  const ways = (part: 'in' | 'out', now: MotionIn | null | undefined) => {
+    const names = part === 'in' ? MOTION_IN_NAMES : MOTION_OUT_NAMES;
+    const tiles = (kinds: readonly MotionIn[]) =>
+      kinds.map((kind) => (
+        <Tile
+          key={kind}
+          on={now === kind}
+          name={names[kind]}
+          {...(part === 'in' ? { says: MOTION_IN_SAYS[kind] } : {})}
+          onPick={() => actions.change({ [part]: kind })}
+          testId={`design-motion-${part}-${kind}`}
+        >
+          {(live) => <Sample part={part} kind={kind} live={live} />}
+        </Tile>
+      ));
+    return (
+      <>
+        <div className="grid grid-cols-3 gap-1.5">
+          <Tile
+            on={now === null}
+            name={M.none}
+            onPick={() => actions.change({ [part]: null })}
+            testId={`design-motion-${part}-none`}
+          >
+            {() => <NoneSample />}
+          </Tile>
+          {tiles(THING_MOTIONS)}
+        </div>
+        {someWords ? (
+          <>
+            <p className="text-[12px] text-text-3">{M.forWords}</p>
+            <div className="grid grid-cols-3 gap-1.5">{tiles(WORD_MOTIONS)}</div>
+          </>
+        ) : null}
+      </>
+    );
+  };
+  return (
+    <div className="flex flex-col gap-4" data-testid="design-motion-thing">
+      <p className="truncate text-[12.5px] text-text-2" data-testid="design-motion-for">
+        {picked.length === 1 ? layerName(picked[0]!) : M.several(picked.length)}
+      </p>
+      <Section title={M.comesIn}>
+        {ways('in', comesIn)}
+        {anyIn ? (
+          <Seconds
+            label={M.startsAfter}
+            value={startsAt}
+            min={0}
+            max={MOTION_AT_MOST}
+            step={0.1}
+            onChange={(at) => actions.change({ at })}
+            testId="design-motion-at"
+          />
+        ) : null}
+      </Section>
+      <Section title={M.whileShown}>
+        <div className="grid grid-cols-3 gap-1.5">
+          <Tile
+            on={loop === null}
+            name={M.none}
+            onPick={() => actions.change({ loop: null })}
+            testId="design-motion-loop-none"
+          >
+            {() => <NoneSample />}
+          </Tile>
+          {MOTION_LOOPS.map((kind) => (
+            <Tile
+              key={kind}
+              on={loop === kind}
+              name={MOTION_LOOP_NAMES[kind]}
+              says={MOTION_LOOP_SAYS[kind]}
+              onPick={() => actions.change({ loop: kind })}
+              testId={`design-motion-loop-${kind}`}
+            >
+              {(live) => <Sample part="loop" kind={kind} live={live} />}
+            </Tile>
+          ))}
+        </div>
+      </Section>
+      <Section title={M.goesOut}>{ways('out', goesOut)}</Section>
+      {anyMotion ? (
+        <Section title={M.pace}>
+          <Segmented<MotionPace | 'mixed'>
+            fill
+            value={pace ?? 'mixed'}
+            onChange={(to) => {
+              if (to !== 'mixed') actions.change({ pace: to });
+            }}
+            ariaLabel={M.pace}
+            options={MOTION_PACES.map((p) => ({
+              value: p,
+              label: MOTION_PACE_NAMES[p],
+              testId: `design-motion-pace-${p}`,
+            }))}
+          />
+        </Section>
+      ) : null}
+      <div className="flex flex-col gap-2 border-t border-border pt-3">{play}</div>
+    </div>
+  );
+}

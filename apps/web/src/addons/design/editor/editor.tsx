@@ -7,6 +7,8 @@
  * Ctrl+A): they move, copy and go together, and Group keeps them that way. A right-click opens a menu for what's
  * picked (./page-menu.tsx). A font being looked at in the font list (./font-pick.tsx) is drawn on the page without
  * being kept. Words are typed on the page: over a box of words, and in a table's cell, where Tab goes on to the next.
+ * Play shows the design moving, laid over the page (./player.tsx); how each thing moves is picked under Motion on the
+ * left (./motion-panel.tsx).
  *
  * The drawing lives here, as plain data: every change makes a new one and remembers the last, which is undo. The
  * page (./stage.ts) draws whatever it's handed and says what the person did to it. Saving is on its own: a little
@@ -69,6 +71,17 @@ import {
   type PageAlign,
   type SnapGuide,
 } from '@hfos/core/addons/design/layout';
+import {
+  canPlay,
+  comingInLook,
+  filmSeconds,
+  motionLook,
+  pageSeconds,
+  turnLook,
+  withMotion,
+  withPageAnimated,
+  withPageTimed,
+} from '@hfos/core/addons/design/film';
 import {
   frameCropped,
   frameEmptied,
@@ -145,6 +158,7 @@ import {
   Maximize2,
   Minus,
   MoreHorizontal,
+  Play,
   Plus,
   Redo2,
   Undo2,
@@ -184,8 +198,10 @@ import { CropDialog } from './crop-dialog';
 import { DownloadDialog } from './download-dialog';
 import { fontsReady } from './fonts';
 import { ManyDialog } from './many-dialog';
+import { MotionPanel, type MotionActions } from './motion-panel';
 import { PageMenu, type PageMenuActions } from './page-menu';
 import { PagesStrip, type PagesActions } from './pages-strip';
+import { FilmPlayer, type Playing } from './player';
 import { PropsPanel, type BlockOf, type PropsActions } from './props';
 import { Rail, type RailActions, type RailKey } from './rail';
 import { ResizeDialog } from './resize-dialog';
@@ -390,6 +406,8 @@ export default function DesignEditor({
   const [many, setMany] = useState(false);
   /** Change size, and what it opens on: every page, or only the one that's showing. */
   const [resizing, setResizing] = useState<false | 'all' | 'one'>(false);
+  /** The design playing over the page: what of it, and one more each time so a new play starts afresh. */
+  const [playing, setPlaying] = useState<(Playing & { readonly key: number }) | null>(null);
   /** The right-click menu: where it's open, on screen. */
   const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   /** One more whenever fonts arrive, so the pages' small pictures are drawn again in them. */
@@ -1169,6 +1187,7 @@ export default function DesignEditor({
   const showPage = useCallback((id: string) => {
     setEditingId(null);
     setPickedIds(NONE);
+    setPlaying(null);
     setPageId(id);
   }, []);
   const pages: PagesActions = {
@@ -1201,6 +1220,58 @@ export default function DesignEditor({
     move: (by) => change((d) => withPageMoved(d, first.id, by)),
   };
 
+  // ---------------------------------------------------------------- motion
+
+  const plays = useRef(0);
+  const play = useCallback((what: Playing) => {
+    setEditingId(null);
+    setCell(null);
+    setMenu(null);
+    plays.current += 1;
+    setPlaying({ ...what, key: plays.current });
+  }, []);
+  const motion: MotionActions = {
+    change: (to) => {
+      if (!liveIds.length) return;
+      const ids = liveIds;
+      // A start typed a digit at a time is one change to undo.
+      change(
+        (d) => withMotion(d, ids, to),
+        to.at === undefined ? undefined : `${ids.join(',')}:motion-at`,
+      );
+      // A look at what was just picked: that part of the page, played once. Taking a motion off has nothing to show.
+      if (!(to.in || to.loop || to.out || to.pace)) return;
+      const after = thingsIn(withMotion(docNow.current, ids, to), ids);
+      const span = motionLook(after, pageSeconds(first), to);
+      if (span) play({ from: pageNo, only: true, span });
+    },
+    animatePage: (kind) => {
+      change((d) => withPageAnimated(d, first.id, kind, page));
+      if (!kind) return;
+      const after = withPageAnimated(docNow.current, first.id, kind, page).pages[pageNo];
+      const span = after ? comingInLook(after) : null;
+      if (span) play({ from: pageNo, only: true, span });
+    },
+    timePage: (to) => {
+      change(
+        (d) => withPageTimed(d, first.id, to),
+        to.seconds === undefined ? undefined : `${first.id}:seconds`,
+      );
+      if (!to.turn) return;
+      const span = turnLook(withPageTimed(docNow.current, first.id, to), pageNo);
+      if (span) play({ from: pageNo, span });
+    },
+    playPage: () => play({ from: pageNo, only: true }),
+  };
+  const canPlayNow = canPlay(doc);
+  const stopPlaying = useCallback(() => {
+    // The keys go back to the page, when the player had them: a look at one change leaves them where they were.
+    if (document.activeElement?.closest('[data-testid="design-player"]')) holder.current?.focus();
+    setPlaying(null);
+  }, []);
+  // Where the page is on screen just now, for the player laid over it: asked each time the page says it moved.
+  const onScreen = playing ? (stage.current?.pageOnScreen() ?? null) : null;
+
   // ---------------------------------------------------------------- keys
 
   const root = useRef<HTMLDivElement>(null);
@@ -1214,7 +1285,8 @@ export default function DesignEditor({
         versions ||
         attaching ||
         resizing ||
-        croppingId
+        croppingId ||
+        playing
       )
         return;
       // Keys pressed in the Assistant's panel or an open menu are theirs, not the page's.
@@ -1331,6 +1403,7 @@ export default function DesignEditor({
     liveIds,
     page,
     pickAll,
+    playing,
     resizing,
     ungroupPicked,
     versions,
@@ -1724,6 +1797,21 @@ export default function DesignEditor({
             <Maximize className="h-4 w-4" aria-hidden />
           </IconButton>
           <span className="mx-1.5 h-5 w-px bg-border" aria-hidden />
+          {design.motion === true ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="mr-1.5"
+              aria-label={W.motion.playTitle}
+              title={canPlayNow ? W.motion.playTitle : W.motion.playNothing}
+              disabled={!canPlayNow}
+              onClick={() => play({ from: pageNo })}
+              data-testid="design-play"
+            >
+              <Play className="h-3.5 w-3.5" aria-hidden />
+              <span className="hidden @[1040px]:inline">{W.motion.play}</span>
+            </Button>
+          ) : null}
           {a.enabled ? (
             <button
               type="button"
@@ -1866,6 +1954,17 @@ export default function DesignEditor({
           pickedIds={pickedIds}
           actions={rail}
           ai={aiPictures}
+          motion={
+            design.motion === true ? (
+              <MotionPanel
+                page={first}
+                last={pageNo === doc.pages.length - 1}
+                total={filmSeconds(doc)}
+                picked={pickedAll}
+                actions={motion}
+              />
+            ) : null
+          }
         />
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-card-2">
@@ -1961,6 +2060,16 @@ export default function DesignEditor({
                   data-testid="design-table-typing"
                 />
               </div>
+            ) : null}
+            {playing && onScreen ? (
+              <FilmPlayer
+                key={playing.key}
+                doc={doc}
+                page={page}
+                place={onScreen}
+                playing={playing}
+                onDone={stopPlaying}
+              />
             ) : null}
             {lined ? (
               <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-toast-bg px-3 py-1 text-[12.5px] text-toast-text shadow-2">

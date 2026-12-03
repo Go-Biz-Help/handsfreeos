@@ -711,6 +711,62 @@ with names down the side.
 - **The Assistant adds one by a step** (`add_table`) and changes its words and its look with `change`. It must
   be given the words: it never puts a table down with words of its own. See "The Assistant changes a design".
 
+## Motion
+
+A design can move. Each thing can come in, do something while it shows and go out; each page shows for a few
+seconds and can give way to the next in a way of its own. **Play**, along the top, shows it, laid over the
+page. A picture, a PDF and anything the worker draws show every thing at rest, exactly as before.
+
+- **A thing's motion is five optional parts** (`motion` on any layer, `Motion` in `motion.ts`): how it comes in
+  (`in`), when that starts in seconds after its page does (`at`), what it does while it shows (`loop`), how it
+  goes out (`out`), and its speed (`pace`: `slow` or `fast`; medium is left out). A thing with none of them has
+  no `motion` at all (`tidyMotion`), so a drawing from before motion reads as it did.
+- **Twenty ways in** (`MOTION_INS`): fade, rise, drop, from the left, from the right, grow, settle, pop,
+  bounce, spin, swing, flip, unfold, fly in, drift, and five for words alone: typed, letter by letter, word by
+  word, line by line and hop. **A way out is a way in played backwards,** under a name of its own (Rise is
+  Sink, Grow is Shrink).
+- **Eight things to do while it shows** (`MOTION_LOOPS`): pulse, float, sway, turn, blink, shake, heartbeat and
+  wobble. It starts as the thing finishes coming in, from rest, so nothing jumps.
+- **A way for words on anything else is kept as Rise** (`WORD_MOTION_ELSE`). A drawing never holds a way its
+  thing can't play.
+- **A page shows for five seconds unless it says** (`seconds`, 1 to 30), **and gives way to the next page by
+  `turn`:** fade, slide over, push, push up, zoom or wipe. A turn takes 0.7 seconds, and never more than half
+  of the page coming. Left out, the next page is simply there. A turn is the page's that leaves.
+- **Where a thing is at a moment is worked out, never kept** (`poseAt`). It answers how far the thing has
+  moved, turned and grown from where it rests and how much of it shows; `posedAttrs` makes that what the
+  engine is told. A short move is a share of the page's shorter side, so it looks the same on a card and a
+  poster.
+- **Words that come in a piece at a time are drawn a letter at a time, and only while they do** (`lettersAt`,
+  `letterPose`, `playLetters` in `nodes.ts`). At rest they're the engine's own drawing again. Nothing lays the
+  words out twice, and each letter lands exactly where the whole line has it, kerning and all (`tuckedAt`). An
+  underline waits for its words.
+- **A film is a design's pages one after another** (`filmOf` in `film.ts`), and `filmAt` says what shows at a
+  moment: one page and how far into its own time it is, or two while one gives way to the other. A page that's
+  given way to starts its own clock once it has arrived, so nothing comes in under a turn. The page leaving is
+  held at its last moment.
+- **The frame is the page it starts on.** A page of another size is put whole in its middle (`fitIn`), on
+  black.
+- **One copy of the drawing.** `drawFilm` in `stage.ts` lays every page out once with `layOutPage`, as for a
+  file, and a moment is those same shapes put where the sums say (`posePage`). Only the pages showing keep a
+  full-size canvas, so a design of twelve big pages plays in the room two take.
+- **Play plays from the page that's showing to the last** (`player.tsx`): pause, a bar to drag through it, how
+  far in it is, and Stop. Esc stops; the space bar pauses. It plays the design as it was when Play was pressed.
+  Play is off while there's one page and nothing on it moves (`canPlay`).
+- **Motion, in the rail, sets it** (`motion-panel.tsx`). With something picked: Comes in, While it shows, Goes
+  out, Starts after and Speed. Several things picked change together. With nothing picked it's the page: how
+  long it shows, Everything comes in, and how it goes to the next page.
+- **Everything comes in sets every thing on the page at once** (`withPageAnimated`): one after another from the
+  top of the page down, left to right along a row, a fifth of a second apart, or closer on a page with a great
+  deal on it. Grouped things come in together.
+- **A tile plays itself while the pointer is on it,** by the same sums the page plays by. Its sample is a small
+  square, or a few letters, moved by `poseAt`, `letterPose` and `turnPlan`.
+- **Picking a way plays just that part of the page, once** (`motionLook`, `comingInLook`, `turnLook`), and then
+  the page is back. Taking a motion off plays nothing.
+- **An editor newer than its API doesn't offer it.** `design.design.get` says `motion: true` when it keeps
+  motion, and Play and Motion show only then.
+- **The Assistant sets all of it by steps:** `comeIn`, `startAt`, `whileShown`, `goOut` and `pace` on a thing,
+  and `seconds`, `turn` and `comeIn` on `change_page`. See "The Assistant changes a design".
+
 ## QR codes
 
 A square code that opens a link when a phone's camera reads it: a booking page on a yard sign, a review page on a
@@ -1596,6 +1652,23 @@ link to Templates opens the web.
 - **`drawn-tables.ts` never reads `doc.ts`,** as `charts.ts` doesn't.
 - **A chart's marks and a table's are drawn by one loop** (`drawMarks`). A new sort of mark is drawn there and
   in both tiles' `markSvg`.
+- **A way in, a thing to do while it shows, a pace and a page turn are kept in saved drawings and said to the
+  Assistant.** Never rename, reuse or remove one; a test holds each list. A new one goes at the end of
+  `MOTION_INS`, `MOTION_LOOPS` or `PAGE_TURNS`.
+- **Nothing a motion works out is kept in the drawing:** not where a thing is at a moment, how long a way in
+  takes, or when a page starts. A drawing keeps what a person picked.
+- **Never move a thing a second way.** The page, a tile and (from part 16b) a video all ask `poseAt`,
+  `letterPose` and `turnPlan`. Don't write a CSS animation or a tween that looks about right: it would drift
+  from what's played and downloaded.
+- **A design that plays is laid out once.** `posePage` only puts shapes somewhere else and draws. Don't lay
+  words out again for a frame, and don't make a node per letter: a long page would stutter, and the letters
+  would stop landing where the line has them.
+- **Stills never move.** `layOutPage` draws every thing at rest, and so do a file, a small picture, the phone
+  and the worker. Don't pose a page for any of them.
+- **A design plays in the browser, never in the worker.** The worker has one shared CPU and 512 MB (see "Files
+  the worker draws"); a film is hundreds of pictures.
+- **`motion.ts` never reads `doc.ts`,** as `charts.ts` doesn't. What a drawing's motion needs from both lives in
+  `film.ts`.
 - **A locked thing is picked alone.** Nothing can be done to it with other things, so it never joins them: not by
   Shift and a click, a dragged box, or Ctrl or ⌘ with A. Only its own group brings it along, and leaves it where
   it is.
@@ -1858,8 +1931,29 @@ link to Templates opens the web.
   that wasn't taken as it was stayed in the box. A table is the first thing to turn a typed height down.
 - **Show sizes in came with it** (see "Inches or pixels"): the owner asked for it while tables were being built.
 
+## Where part 16 differs from the plan
+
+- **Not in the plan.** It's from the owner's notes of 2 Dec 2026: "we will be introducing animations and
+  audio", "Text animations" and "more animations".
+- **A thing has a way in, not a timeline.** No keyframes and no tracks. A thing says how it comes in and when;
+  what it does at each moment is worked out. That's enough for a post that moves, and it keeps a drawing small.
+- **A page turn belongs to the page that leaves,** so a page copied or moved takes its own way of leaving
+  with it.
+- **Motion is its own item in the rail,** not a row in the panel on the right. It has forty-odd tiles, and the
+  right side is already long for a box of words.
+- **No new kind of thing, and the drawing's `v` stays 1.** Motion is optional parts on what's already there: no
+  migration, and no `dataMigrations` step. An API from before part 16 would drop them on a save, which is why
+  the editor asks before offering it.
+- **The file comes next.** Part 16 plays a design in the editor. A video to download, and sound, are part 16b.
+
 ## Not yet
 
+- A video to download, and sound on a design (part 16b). A design plays in the editor.
+- A motion drawn by hand: a path to follow, keyframes, or one thing's motion copied to another.
+- A thing that comes in when another is clicked, or links between pages. A design plays straight through.
+- A chart that draws itself in, bar by bar, and a table that fills in row by row. They move as one thing.
+- Motion in a small picture, on the phone, on a customer's file or in an email. They show every thing at rest.
+- Ready-made templates that move, and a design made from words that does.
 - The Show sizes in pick kept with the person's account, so it follows them to another computer. It's kept in
   the browser.
 - Millimeters, centimeters and points to show sizes in, and a ruler along the page's edges.
@@ -1883,7 +1977,6 @@ link to Templates opens the web.
 - A color picked for one column, bar or slice alone. It's one color, shades of it, or our set.
 - A title, a legend or an axis's name as part of the chart. Add a box of words.
 - A scatter of points, a radar, a gauge, a map, and a pictogram made of icons.
-- A chart that draws itself in (it waits for animations, part 16).
 - Charts on the phone's list of things to change. The phone shows them; it changes words.
 - A ready-made template with a chart in it, and a design made from words that uses one.
 - A picture dragged from the list, or from the computer, onto a frame. Pick the frame, then click the picture.

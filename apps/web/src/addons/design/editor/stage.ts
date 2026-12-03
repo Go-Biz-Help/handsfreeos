@@ -5,17 +5,26 @@
  * locked thing that's picked, says how big a thing is as it's resized (in pixels or inches, as the person reads
  * sizes) and how far it's turned as it turns, says which cell of a table was double-clicked, holds a thing the way it's
  * locked, snaps a dragged thing to the page and to the others, and draws the same drawing off-screen for a download
- * or a small picture, so a file always matches the screen. How each thing is drawn is core's (`@hfos/core/addons/design/nodes`), which this file hands the engine to:
+ * or a small picture, so a file always matches the screen, and for a design that plays (`drawFilm`), so what moves is
+ * what the page shows. How each thing is drawn is core's (`@hfos/core/addons/design/nodes`), which this file hands the engine to:
  * the worker draws from the same code. Everything it's told and everything it says is in the page's own units; React
  * owns the drawing itself (./editor.tsx) and hands it here to draw.
  */
 import {
   type DesignDoc,
   type DesignLayer,
+  type DesignPage,
   type DesignPicture,
   type TextLayer,
   tidy,
 } from '@hfos/core/addons/design/doc';
+import {
+  filmAt,
+  filmOf,
+  playSeconds,
+  type Film,
+  type FilmPage,
+} from '@hfos/core/addons/design/film';
 import {
   boxesTouch,
   snapTo,
@@ -34,6 +43,7 @@ import {
   type TableSpec,
 } from '@hfos/core/addons/design/drawn-tables';
 import type { ChartMeasure } from '@hfos/core/addons/design/charts';
+import { fitIn, turnPlan, type PagePlaced } from '@hfos/core/addons/design/motion';
 import {
   classOf,
   dressNode,
@@ -42,9 +52,11 @@ import {
   makeNode,
   nodeBox,
   picturesReady,
+  posePage,
   setWordsWide,
   wordsTallOf,
   wordsWide,
+  type LaidOutPage,
   type PictureSource,
   type QrSquares,
   type StageKit,
@@ -228,6 +240,167 @@ export async function drawFile(
   } finally {
     stage.destroy();
   }
+}
+
+// ------------------------------------------------------------------------------------------------ playing it
+
+/** A design ready to play: any moment of it drawn on one canvas, from the same drawing a file is made from. */
+export interface DrawnFilm {
+  readonly film: Film;
+  /** The frame every page is shown in, in the canvas's own pixels. */
+  readonly width: number;
+  readonly height: number;
+  /** Draws what shows `t` seconds in, on a canvas `width` by `height`. */
+  drawAt(t: number, onto: CanvasRenderingContext2D): void;
+  destroy(): void;
+}
+
+/** One page of a film, laid out off-screen. */
+interface FilmSheet {
+  readonly at: FilmPage;
+  readonly page: DesignPage;
+  readonly laid: LaidOutPage<Konva.Stage>;
+  readonly canvas: HTMLCanvasElement;
+  /** Its size as it's drawn, and where it sits in the frame, in the canvas's pixels. */
+  readonly width: number;
+  readonly height: number;
+  readonly left: number;
+  readonly top: number;
+  /** Whether anything on it moves: a page that's still is drawn once. */
+  readonly moves: boolean;
+  /** Whether its own canvas is its full size just now, and the moment of the page drawn on it. */
+  awake: boolean;
+  shown: number | null;
+}
+
+/**
+ * Makes a design ready to play (docs/designstudio.md, "Motion"): from the page named to the last, or that page alone.
+ * Every page is laid out once, exactly as a file of it is (`layOutPage`), and a moment is those same shapes put where
+ * core's sums say they are then (`posePage`): nothing is laid out again as it plays. `scale` is how many of the
+ * canvas's pixels one of the first page's units takes. Its pictures are waited for first, as for a file.
+ *
+ * Only the pages showing keep a canvas of their full size: the rest wait at next to nothing, so a design of many big
+ * pages plays in the room two of them take.
+ */
+export async function drawFilm(
+  doc: DesignDoc,
+  design: PageSize,
+  srcOf: SrcOf,
+  opts: { readonly scale: number; readonly from?: number; readonly only?: boolean },
+): Promise<DrawnFilm> {
+  const film = filmOf(doc, design, opts);
+  const pictures = picturesFrom(srcOf);
+  await Promise.all(film.pages.map((p) => picturesReady(doc.pages[p.index]!, pictures)));
+  const scale = opts.scale;
+  const width = Math.max(1, Math.round(film.frame.width * scale));
+  const height = Math.max(1, Math.round(film.frame.height * scale));
+  const sheets = film.pages.map((at): FilmSheet => {
+    const page = doc.pages[at.index]!;
+    // A page of another size sits whole in the middle of the frame.
+    const fit = fitIn(at.size, film.frame);
+    const by = fit.scale * scale;
+    const laid = layOutPage<Konva.Stage>(KIT, page, design, pictures, {
+      stage: { container: document.createElement('div') },
+    });
+    const layer = laid.stage.getLayers()[0]!;
+    // One pixel of its canvas is one of the film's: the stage itself is what's made bigger or smaller. A canvas
+    // is whole pixels, so the page is fitted to them exactly: no part-filled row along an edge for the black
+    // behind to show through.
+    const wide = Math.max(1, Math.round(at.size.width * by));
+    const tall = Math.max(1, Math.round(at.size.height * by));
+    layer.getCanvas().setPixelRatio(1);
+    laid.stage.scale({ x: wide / at.size.width, y: tall / at.size.height });
+    laid.stage.size({ width: 1, height: 1 });
+    return {
+      at,
+      page,
+      laid,
+      canvas: layer.getNativeCanvasElement(),
+      width: wide,
+      height: tall,
+      left: Math.round(fit.x * scale),
+      top: Math.round(fit.y * scale),
+      moves: page.layers.some((l) => !!l.motion),
+      awake: false,
+      shown: null,
+    };
+  });
+  const sheetOf = (at: FilmPage): FilmSheet => sheets[film.pages.indexOf(at)]!;
+  /** A page as it is `t` seconds into its own time, on its own canvas. */
+  const drawn = (at: FilmPage, t: number): FilmSheet => {
+    const s = sheetOf(at);
+    if (!s.awake) {
+      // Its canvas is its full size again, which draws it as it was laid out.
+      s.laid.stage.size({ width: s.width, height: s.height });
+      s.awake = true;
+      s.shown = null;
+    }
+    if (s.moves && s.shown !== t) {
+      posePage(s.laid, s.page, s.at.size, t, playSeconds(s.at));
+      s.shown = t;
+    }
+    return s;
+  };
+  let gone = false;
+  return {
+    film,
+    width,
+    height,
+    drawAt(t, onto) {
+      if (gone) return;
+      const put = (s: FilmSheet, how: PagePlaced): void => {
+        onto.save();
+        if (how.clip) {
+          onto.beginPath();
+          onto.rect(
+            how.clip.x * scale,
+            how.clip.y * scale,
+            how.clip.width * scale,
+            how.clip.height * scale,
+          );
+          onto.clip();
+        }
+        onto.globalAlpha = how.alpha;
+        onto.translate(how.x * scale, how.y * scale);
+        onto.scale(how.scale, how.scale);
+        onto.drawImage(s.canvas, s.left, s.top);
+        onto.restore();
+      };
+      const now = filmAt(film, t);
+      const showing: FilmSheet[] = [];
+      onto.setTransform(1, 0, 0, 1, 0, 0);
+      onto.globalAlpha = 1;
+      // Black behind: what shows round a page that's another shape than the first.
+      onto.fillStyle = '#000000';
+      onto.fillRect(0, 0, width, height);
+      if (now.turning) {
+        const plan = turnPlan(now.turning.turn, now.turning.p, film.frame);
+        const from = drawn(now.turning.from, now.turning.fromT);
+        const to = drawn(now.page, now.t);
+        showing.push(from, to);
+        if (plan.top === 'to') {
+          put(from, plan.from);
+          put(to, plan.to);
+        } else {
+          put(to, plan.to);
+          put(from, plan.from);
+        }
+      } else {
+        const one = drawn(now.page, now.t);
+        showing.push(one);
+        put(one, { x: 0, y: 0, scale: 1, alpha: 1 });
+      }
+      for (const s of sheets)
+        if (s.awake && !showing.includes(s)) {
+          s.laid.stage.size({ width: 1, height: 1 });
+          s.awake = false;
+        }
+    },
+    destroy() {
+      gone = true;
+      for (const s of sheets) s.laid.stage.destroy();
+    },
+  };
 }
 
 /** A design laid out off-screen: where each thing really sits, and pictures of parts of it. */
@@ -1213,6 +1386,11 @@ export class DesignStage {
       width: Math.max(...boxes.map((b) => b.x + b.width)) - x,
       height: Math.max(...boxes.map((b) => b.y + b.height)) - y,
     };
+  }
+
+  /** Where the page's own corner is on screen, inside its holder, and the zoom: for what's laid over all of it. */
+  pageOnScreen(): { left: number; top: number; zoom: number } {
+    return { left: this.panX, top: this.panY, zoom: this.zoom };
   }
 
   /** Where a thing's corner is on screen, inside the page's holder, and the zoom: for typing over its words. */
