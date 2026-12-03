@@ -1,7 +1,7 @@
 {
   "area": "agency",
   "title": "The agency side: businesses, AI setups, packs, templates and migrations for an organization",
-  "checkedOn": "2026-12-01",
+  "checkedOn": "2026-12-03",
   "files": {
     "apps/web/src/app/app/org/[orgId]/ai-setups/page.tsx": "7efa22a9b2ba",
     "apps/web/src/app/app/org/[orgId]/businesses/page.tsx": "959e700302ba",
@@ -24,7 +24,7 @@
     "apps/web/src/components/agency/template-list.tsx": "70cbce82a184",
     "apps/web/src/components/agency/template-update.tsx": "9ec0941a3b39",
     "apps/web/src/components/migrations/connect.tsx": "b983ac7b52f1",
-    "apps/web/src/components/migrations/wizard.tsx": "1ccfd6ab902d",
+    "apps/web/src/components/migrations/wizard.tsx": "6e0a1ca49227",
     "apps/web/src/components/money/switch-over.tsx": "fdd3ab13c478",
     "apps/web/src/components/shell/user-menu.tsx": "abef147e141b",
     "apps/web/src/components/shell/workspace-switcher.tsx": "a94cb85f3c21",
@@ -1726,6 +1726,20 @@
       "file": "apps/web/src/components/money/switch-over.tsx:212",
       "covered": "yes",
       "by": "list_plans stopItInOldSystem; do_subscription_mark_old_bill_stopped"
+    },
+    {
+      "path": "A migration → N things didn’t come across → each: kind of record, how many, why",
+      "kind": "see",
+      "file": "apps/web/src/components/migrations/wizard.tsx",
+      "covered": "yes",
+      "by": "read_migration_get problems (wholeAgency)"
+    },
+    {
+      "path": "A migration → N things didn’t come across → Try N again",
+      "kind": "do",
+      "file": "apps/web/src/components/migrations/wizard.tsx",
+      "covered": "yes",
+      "by": "do_migration_retry (wholeAgency)"
     },
     {
       "path": "A migration → N things left for you → each: label, instructions",

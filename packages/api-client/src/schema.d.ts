@@ -8707,7 +8707,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Try the failures again. Records that already came across are not brought twice — the source identity sees to that.
+         * Try again what didn’t come across: failed batches, the records that were set aside (from the copy the move kept, so the old system is not asked again), and files that broke on every try. Nothing comes twice — the source identity sees to that.
          * @description Risk level 2. Emits migration.retry_requested.
          */
         post: operations["command_migration_retry"];
@@ -12647,7 +12647,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Admin → Money → Platform bills → Set the bill: what HandsFreeOS pays a service to run (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, or any other, named), a month, a year or one time, counted in the costs from startsOn. The bill before it ends the day before; one that started on or after startsOn is replaced. Leave service out and give name for a new one. It changes nothing at the service.
+         * Admin → Money → Platform bills → Set the bill: what HandsFreeOS pays a service to run (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit’s plan, Google Cloud for maps, Opinly, or any other, named), a month, a year or one time, counted in the costs from startsOn. The bill before it ends the day before; one that started on or after startsOn is replaced. Leave service out and give name for a new one. It changes nothing at the service.
          * @description Risk level 1. Requires platform.money.manage. Emits platform.bill_set.
          */
         post: operations["command_platform_bill_set"];
@@ -12787,7 +12787,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Admin → Money → Set the balance: type in what HandsFreeOS has left with a provider it pays ahead (Anthropic, OpenAI, Twilio, Deepgram or fal.ai), as their billing page says now. The page counts down from it by what we measure, until a newer one is typed or read. It changes nothing at the provider.
+         * Admin → Money → Set the balance: type in what HandsFreeOS has left with a provider it pays ahead (Anthropic, OpenAI, Twilio, Deepgram, fal.ai, or Zoom’s Developer Pack credits), as their billing page says now. The page counts down from it by what we measure, until a newer one is typed or read. It changes nothing at the provider.
          * @description Risk level 1. Requires platform.money.manage. Emits platform.provider_balance_set.
          */
         post: operations["command_platform_provider_balance_set"];
@@ -26467,7 +26467,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Admin → Money → Platform bills: what HandsFreeOS pays to run. Each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, and any other typed in) with its bill as typed (amount, a month, a year or one time, since when, by whom), whether it’s read from its own billing (Vercel) and how that went, what it came to over the last 30 days, and a month now. Also how far Stripe’s fees have been read from Stripe, and the month’s total.
+         * Admin → Money → Platform bills: what HandsFreeOS pays to run. Each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit, Google Cloud, Opinly, and any other typed in) with its bill as typed (amount, a month, a year or one time, since when, by whom), whether it’s read from its own billing (Vercel) and how that went, what it came to over the last 30 days, and a month now. Also how far Stripe’s fees have been read from Stripe, and the month’s total.
          * @description Requires platform.money.manage.
          */
         post: operations["query_platform_bills"];
@@ -26867,7 +26867,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Admin → Money → What’s left with each provider: Anthropic, OpenAI, Twilio, Deepgram and fal.ai. Twilio, Deepgram and fal.ai are read every hour; Anthropic and OpenAI are typed in by staff, and counted down from there by what we measured since. Each says what’s left, about how much a day goes (last 7 days), the date it runs out at that pace, and the date to top up by (3 days before).
+         * Admin → Money → What’s left with each provider: Anthropic, OpenAI, Twilio, Deepgram, fal.ai and Zoom (its Developer Pack credits). Twilio, Deepgram and fal.ai are read every hour; Anthropic, OpenAI and Zoom are typed in by staff, and counted down from there by what we measured since. Each says what’s left, about how much a day goes (last 7 days), the date it runs out at that pace, and the date to top up by (3 days before).
          * @description Requires platform.money.manage.
          */
         post: operations["query_platform_provider_balances"];
@@ -63743,7 +63743,7 @@ export interface operations {
                     /** @default  */
                     note?: string;
                     /** @enum {string} */
-                    provider: "anthropic" | "openai" | "twilio" | "deepgram" | "fal";
+                    provider: "anthropic" | "openai" | "twilio" | "deepgram" | "fal" | "zoom";
                 };
             };
         };
@@ -63761,7 +63761,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         /** @enum {string} */
-                        provider: "anthropic" | "openai" | "twilio" | "deepgram" | "fal";
+                        provider: "anthropic" | "openai" | "twilio" | "deepgram" | "fal" | "zoom";
                     };
                 };
             };
@@ -98495,6 +98495,14 @@ export interface operations {
                             transitionEndsAt: string | null;
                         };
                         needsReview: number;
+                        problems: {
+                            category: string;
+                            categoryLabel: string;
+                            code: string;
+                            count: number;
+                            tryable: boolean;
+                            words: string;
+                        }[];
                         progress: {
                             category: string;
                             categoryLabel: string;
@@ -110812,7 +110820,7 @@ export interface operations {
                             perDayCents: number | null;
                             perDayFromReadings: boolean;
                             /** @enum {string} */
-                            provider: "anthropic" | "openai" | "twilio" | "deepgram" | "fal";
+                            provider: "anthropic" | "openai" | "twilio" | "deepgram" | "fal" | "zoom";
                             readsHourly: boolean;
                             runOut: {
                                 daysLeft: number | null;

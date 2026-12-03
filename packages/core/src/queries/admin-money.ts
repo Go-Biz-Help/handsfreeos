@@ -378,7 +378,7 @@ async function measuredByProvider(
 export const platformProviderBalances = defineQuery({
   name: 'platform.provider_balances',
   description:
-    'Admin → Money → What’s left with each provider: Anthropic, OpenAI, Twilio, Deepgram and fal.ai. Twilio, Deepgram and fal.ai are read every hour; Anthropic and OpenAI are typed in by staff, and counted down from there by what we measured since. Each says what’s left, about how much a day goes (last 7 days), the date it runs out at that pace, and the date to top up by (3 days before).',
+    'Admin → Money → What’s left with each provider: Anthropic, OpenAI, Twilio, Deepgram, fal.ai and Zoom (its Developer Pack credits). Twilio, Deepgram and fal.ai are read every hour; Anthropic, OpenAI and Zoom are typed in by staff, and counted down from there by what we measured since. Each says what’s left, about how much a day goes (last 7 days), the date it runs out at that pace, and the date to top up by (3 days before).',
   input: ProviderBalancesInput,
   output: ProviderBalancesOutput,
   permission: 'platform.money.manage',
@@ -455,7 +455,7 @@ export const platformProviderBalances = defineQuery({
 export const platformBills = defineQuery({
   name: 'platform.bills',
   description:
-    'Admin → Money → Platform bills: what HandsFreeOS pays to run. Each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, and any other typed in) with its bill as typed (amount, a month, a year or one time, since when, by whom), whether it’s read from its own billing (Vercel) and how that went, what it came to over the last 30 days, and a month now. Also how far Stripe’s fees have been read from Stripe, and the month’s total.',
+    'Admin → Money → Platform bills: what HandsFreeOS pays to run. Each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit, Google Cloud, Opinly, and any other typed in) with its bill as typed (amount, a month, a year or one time, since when, by whom), whether it’s read from its own billing (Vercel) and how that went, what it came to over the last 30 days, and a month now. Also how far Stripe’s fees have been read from Stripe, and the month’s total.',
   input: PlatformBillsInput,
   output: PlatformBillsOutput,
   permission: 'platform.money.manage',

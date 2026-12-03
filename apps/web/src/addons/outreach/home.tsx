@@ -149,6 +149,8 @@ export type OutreachShown =
       readonly view: 'today';
       /** The part shown (decision 193): Your team only ever for owners and admins. */
       readonly part: TodayPart;
+      /** The row a push is about (`?item=`, decision 202): its person, post or referral. Left out, none. */
+      readonly item?: string | null;
       /** The network whose list is shown. */
       readonly platform: Platform;
       /** Each network the person works, for the picker. */
@@ -197,6 +199,8 @@ export type OutreachShown =
       readonly unsure?: number | null;
       /** The part the address asks for (decision 193): null for the first with anything in it. */
       readonly part?: NeedsPart | null;
+      /** The thing a push is about (`?item=`, decision 202): its send, need, ask or person. Left out, none. */
+      readonly item?: string | null;
     }
   | {
       readonly view: 'results';
@@ -935,11 +939,13 @@ export function OutreachHome({
           autopilot={shown.autopilot ?? null}
           part={needsOpen}
           counts={needsCounts}
+          item={shown.item ?? null}
         />
       ) : shown.view === 'today' ? (
         <TodayView
           workspaceId={workspaceId}
           part={shown.part}
+          item={shown.item ?? null}
           platform={shown.platform}
           nets={shown.nets}
           networks={shown.networks}

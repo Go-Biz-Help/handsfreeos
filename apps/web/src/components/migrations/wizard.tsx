@@ -56,14 +56,16 @@ export function MigrationWizard({
 }) {
   const router = useRouter();
   const mapped = detail.scopes.some((s) => s.selected && s.workspaceId);
-  const step = stepOf(detail.migration.status, mapped);
+  const step = stepOf(detail.migration.status, mapped, detail.migration);
 
   // While it is working, the page keeps itself up to date without anybody pressing anything.
+  // A move that stopped is on this step too (a Try again button away), and nothing changes until it is pressed.
+  const working = step === 'importing' && !STOPPED.includes(detail.migration.status);
   useEffect(() => {
-    if (step !== 'importing') return;
+    if (!working) return;
     const timer = setInterval(() => router.refresh(), 3000);
     return () => clearInterval(timer);
-  }, [step, router]);
+  }, [working, router]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -990,6 +992,10 @@ function Finished({
       {detail.migration.status !== 'rolled_back'
         ? billsIn.map((ws) => <RepeatBills key={ws} workspaceId={ws} />)
         : null}
+      {/* What didn't come across, and a way to try again what another go can bring. */}
+      {detail.migration.status !== 'rolled_back' && detail.problems.length > 0 ? (
+        <NotBrought organizationId={organizationId} workspaceId={workspaceId} detail={detail} />
+      ) : null}
       {/* Setup items are not failures, and the page never counts them as such. */}
       {open.length > 0 ? (
         <div className="mt-4">
@@ -1049,6 +1055,73 @@ function Finished({
         </div>
       ) : null}
     </Card>
+  );
+}
+
+/** A move that stopped or needs a look: on its step, but not moving until somebody acts. */
+const STOPPED = ['needs_attention', 'failed'];
+
+/**
+ * What didn't come across, a line per kind of record and reason, and Try again.
+ *
+ * Until 2026-12-03 the finished move said nothing about these: "45 need another go" showed while it ran and
+ * went with it, and the Try again it offered tried only failed batches, never the records. Trying again now
+ * brings each record from the copy the move kept, and puts the files that broke back in the list.
+ */
+function NotBrought({
+  organizationId,
+  workspaceId,
+  detail,
+}: {
+  organizationId: string;
+  workspaceId?: string;
+  detail: MigrationDetail;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const total = detail.problems.reduce((n, p) => n + p.count, 0);
+  const tryAgain = async () => {
+    setBusy(true);
+    try {
+      unwrap(
+        await apiBrowser().POST('/v1/commands/migration.retry', {
+          body: { organizationId, workspaceId, migrationId: detail.migration.id },
+        }),
+      );
+      toast.success('Trying them again. Nothing that already came across comes twice.');
+      router.refresh();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-4" data-testid="migration-not-brought">
+      <h3 className="text-sm font-medium">
+        {total.toLocaleString()} {total === 1 ? 'thing' : 'things'} didn’t come across
+      </h3>
+      <ul className="mt-2 flex flex-col gap-1.5">
+        {detail.problems.map((p) => (
+          <li key={`${p.category}:${p.code}`} className="text-[13px] text-text-2">
+            <span className="font-medium">{p.categoryLabel}:</span> {p.count.toLocaleString()}{' '}
+            {p.words}
+          </li>
+        ))}
+      </ul>
+      {detail.retryable > 0 ? (
+        <Button
+          variant="secondary"
+          className="mt-3"
+          onClick={tryAgain}
+          loading={busy}
+          data-testid="migration-retry-done"
+        >
+          <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+          Try {detail.retryable.toLocaleString()} again
+        </Button>
+      ) : null}
+    </div>
   );
 }
 

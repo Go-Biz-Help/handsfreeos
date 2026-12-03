@@ -810,7 +810,7 @@ export const COMMENT_WORDS_MOST: Readonly<Record<Platform, number | null>> = {
 };
 
 /**
- * A comment answers the post itself (decision 201, the owner, 3 Dec 2026, on an Alignable comment that met "How do you
+ * A comment answers the post itself (decision 202, the owner, 3 Dec 2026, on an Alignable comment that met "How do you
  * decide who to follow up with first ... did you pick right?" with "What helps more than picking the right person is
  * just following up fast with everyone": "this comment feels forced and because of that it’s almost like a sales
  * pitch"). The offer and the content lists are what the owner knows, not where every comment has to end up.
@@ -825,7 +825,7 @@ const OFFER_ONLY_WHEN =
 /**
  * How a comment is written where comments go through `sends` and the extension posts them once OK'd (decision 92), as
  * someone who does the owner's own work every day (decisions 141, 143 and 144): an honest answer to the post, or a real
- * point from that field that builds on it (decision 201), an offer to show them only when they want the help, and never
+ * point from that field that builds on it (decision 202), an offer to show them only when they want the help, and never
  * a link. Instagram's
  * short, with no hashtag; Alignable's and LinkedIn's (decision 102) from what the business knows.
  */
@@ -1297,7 +1297,7 @@ function taskFor(
     case 'new_job':
       return `They just started a new job, as the line below says. Write the owner’s short, warm congratulations. ${asHow('it', says.newJob)} Nothing about the business: no pitch, no offer, no price, no link, no ask.`;
     // As someone who knows the owner's own field (decisions 141 and 143), never the writer's trade: the playbook says
-    // how it goes (decision 144); it answers the post itself and never bends it back to the offer (decision 201); an
+    // how it goes (decision 144); it answers the post itself and never bends it back to the offer (decision 202); an
     // offer to show them only when the post asks for someone who offers it or for a recommendation of one (decision
     // 163), never a link; never stock praise, and nothing when there's no point.
     case 'comment':
@@ -1532,7 +1532,7 @@ const OFFER_KINDS: ReadonlySet<DraftKind> = new Set([
 
 /**
  * A public comment is told the offer's angle (decision 144): the line, its outcome and how it works, for what the owner
- * knows, brought up only when the post is about it (decision 201). Never its price, its guarantee or its results, which
+ * knows, brought up only when the post is about it (decision 202). Never its price, its guarantee or its results, which
  * a comment in public never says.
  */
 const ANGLE_KINDS: ReadonlySet<DraftKind> = new Set(['comment']);

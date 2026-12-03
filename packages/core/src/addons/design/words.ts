@@ -539,7 +539,25 @@ export const DESIGN_WORDS = {
       going: 'Looking…',
       none: (typed: string) => `Nothing found for “${typed}”. Try other words.`,
       noneYet: 'Nothing to show right now. Search for something.',
+      /** Nothing found with a category or a filter picked. */
+      noneChosen: (typed: string) =>
+        typed
+          ? `Nothing found for “${typed}” with these choices. Try other words, or fewer choices.`
+          : 'Nothing found with these choices. Try another, or fewer choices.',
       more: 'Show more',
+      /** Free videos' category, which Coverr sorts its videos into. */
+      category: 'Category',
+      allCategories: 'All categories',
+      /** How the results are ordered: Popular, Newest, Trending. */
+      sort: 'Order',
+      /** Coverr's own order inside a category: there's no other there. */
+      sortInCategory: 'In a category, videos come in Coverr’s own order.',
+      noAi: 'Leave out videos made with AI',
+      /** Free music's choices, from the songs listed so far, in Coverr's own words. */
+      genre: 'Kind of music',
+      anyGenre: 'Any',
+      instrument: 'Instrument',
+      anyInstrument: 'Any',
       /** Read out for a video's button: "Add this video: a plumber fixing a sink, 12 s". */
       addVideo: (title: string, time: string) =>
         `Add this video${title ? `: ${title}` : ''}, ${time}`,

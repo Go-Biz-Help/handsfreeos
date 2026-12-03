@@ -16,7 +16,8 @@ import type { JobResult } from '../../jobs';
 import { pushAddonNotice } from '../alerts';
 import { scheduleAddonJob } from '../queue';
 import type { AddonEventContext, AddonJobContext, AddonScopeContext } from '../types';
-import { refusedForGood, WAITING_HREF } from './waiting';
+import { refusedForGood } from './waiting';
+import { needsYouHref } from '@hfos/core/addons/outreach/push-links';
 
 export const HANDS_ASK_JOB = 'outreach.hands_ask';
 
@@ -126,7 +127,8 @@ export async function handsAskJob(ctx: AddonJobContext): Promise<JobResult> {
         permission: 'outreach.use',
         title: push.title,
         body: push.body,
-        href: WAITING_HREF,
+        // Needs you's In your hands, at them (decision 202).
+        href: needsYouHref('hands', profileId),
         collapseKey: `hands-${profileId}`,
         personId: holder.person_id,
       }),

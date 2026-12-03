@@ -21,12 +21,25 @@ import type { ObjectStore } from '../../storage';
 const BUCKET = 'telephony';
 /** Files this size and under are copied. Above it the record says where it was instead of holding a half file. */
 const MAX_BYTES = 25 * 1024 * 1024;
-/** Long enough for a recording on a slow morning, short enough that a lease outlives the batch. */
+/** Long enough for a recording on a slow morning. */
 const FETCH_TIMEOUT_MS = 45_000;
 /** Files copied per batch. The job is put back for the next one until none are left. */
 export const MEDIA_BATCH = 10;
 /** Tries before a file is left alone. A link that is gone does not get better by being asked five times. */
-const MAX_TRIES = 4;
+export const MEDIA_MAX_TRIES = 4;
+const MAX_TRIES = MEDIA_MAX_TRIES;
+/**
+ * How long one batch keeps starting new files. A batch holds its job for five minutes (the lease), and ten
+ * slow files at 45 seconds each is seven and a half: until 2026-12-03 a slow batch outlived its lease, a
+ * second worker took the job, found nothing left to claim (the first still had its files), called the files
+ * done, and the checks ran while the first was still copying. Pretty Paid Bosses and ATM TaxPro were told
+ * "files have not been copied yet" about files that were, or that nobody would ever look at again. So a batch
+ * stops starting files at two and a half minutes, which leaves one 45-second fetch room inside the lease, and
+ * puts the rest back untouched.
+ */
+export const MEDIA_BUDGET_MS = 150_000;
+/** A file marked as being copied for longer than this was left by a batch that died: nobody holds it now. */
+const ABANDONED = sql`interval '10 minutes'`;
 
 const EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -67,6 +80,12 @@ export interface MediaBatchResult {
   readonly failed: number;
   /** True when this batch emptied the list, so the job is done rather than put back. */
   readonly done: boolean;
+  /**
+   * Files still waiting their turn. When none are, but the list is not empty, every file left is being copied
+   * by another batch (or was left by one that died, and comes back once it is stale): the job waits for them
+   * rather than calling the files done.
+   */
+  readonly pending: number;
 }
 
 type MediaRow = {
@@ -147,29 +166,36 @@ export async function copyMediaBatch(
     readonly sourceScope: SourceScope;
   },
   limit = MEDIA_BATCH,
+  /** When to stop starting new files (`MEDIA_BUDGET_MS`). The first file always starts. */
+  deadline = Date.now() + MEDIA_BUDGET_MS,
 ): Promise<MediaBatchResult> {
-  const claimed = await asWorker(
-    deps.db,
-    { workspaceId: scope.workspaceId, organizationId: scope.organizationId },
-    (tx) =>
-      rows<MediaRow>(
-        tx,
-        sql`update app.migration_media m
-               set state = 'copying', attempts = m.attempts + 1
-             where m.id in (
-               select id from app.migration_media
-                where migration_id = ${scope.migrationId} and scope_id = ${scope.scopeId}
-                  and attempts < ${MAX_TRIES}
-                  and (state = 'pending'
-                       -- A worker that died mid-copy left this behind; nobody else is holding it now.
-                       or (state = 'copying' and updated_at < now() - interval '10 minutes'))
-                order by created_at, id
-                limit ${limit}
-                for update skip locked)
-            returning m.id::text as id, m.source_object_type, m.source_object_id, m.source_locator,
-              m.file_name, m.declared_mime, m.attempts`,
-      ),
-  );
+  const holding = { workspaceId: scope.workspaceId, organizationId: scope.organizationId };
+  const claimed = await asWorker(deps.db, holding, async (tx) => {
+    // A file a dead batch left on its last try has no try left to be claimed with, so it would say "being
+    // copied" for ever. It is given up on with its reason, like any file that broke on every try.
+    await tx.execute(sql`
+      update app.migration_media
+         set state = 'failed', last_error = 'It took too long to copy, every time we tried.'
+       where migration_id = ${scope.migrationId} and scope_id = ${scope.scopeId}
+         and state = 'copying' and attempts >= ${MAX_TRIES} and updated_at < now() - ${ABANDONED}`);
+    return rows<MediaRow>(
+      tx,
+      sql`update app.migration_media m
+             set state = 'copying', attempts = m.attempts + 1
+           where m.id in (
+             select id from app.migration_media
+              where migration_id = ${scope.migrationId} and scope_id = ${scope.scopeId}
+                and attempts < ${MAX_TRIES}
+                and (state = 'pending'
+                     -- A worker that died mid-copy left this behind; nobody else is holding it now.
+                     or (state = 'copying' and updated_at < now() - ${ABANDONED}))
+              order by created_at, id
+              limit ${limit}
+              for update skip locked)
+          returning m.id::text as id, m.source_object_type, m.source_object_id, m.source_locator,
+            m.file_name, m.declared_mime, m.attempts`,
+    );
+  });
 
   let copied = 0;
   let reused = 0;
@@ -177,7 +203,20 @@ export async function copyMediaBatch(
   let skipped = 0;
   let failed = 0;
 
-  for (const row of claimed) {
+  for (const [i, row] of claimed.entries()) {
+    if (i > 0 && Date.now() >= deadline) {
+      // Out of time: the rest go back as they were, this claim not counted as one of their tries.
+      const rest = claimed.slice(i).map((r) => r.id);
+      await asWorker(deps.db, holding, (tx) =>
+        tx.execute(sql`
+          update app.migration_media set state = 'pending', attempts = greatest(0, attempts - 1)
+           where state = 'copying' and id in (${sql.join(
+             rest.map((id) => sql`${id}::uuid`),
+             sql`, `,
+           )})`),
+      );
+      break;
+    }
     try {
       const outcome = await copyOne(deps, scope, source, row);
       if (outcome === 'copied') copied += 1;
@@ -190,18 +229,24 @@ export async function copyMediaBatch(
     }
   }
 
-  const [left] = await asWorker(
-    deps.db,
-    { workspaceId: scope.workspaceId, organizationId: scope.organizationId },
-    (tx) =>
-      rows<{ count: number }>(
-        tx,
-        sql`select count(*)::int as count from app.migration_media
-             where migration_id = ${scope.migrationId} and scope_id = ${scope.scopeId}
-               and state = 'pending' and attempts < ${MAX_TRIES}`,
-      ),
+  /**
+   * Done means nothing is left: none waiting, and none being copied. Until 2026-12-03 only the waiting ones
+   * were counted, so a batch that found every file left already claimed — by a batch that outlived its lease,
+   * or by one a restart killed — called the files done, and the ones in hand were never finished.
+   */
+  const [left] = await asWorker(deps.db, holding, (tx) =>
+    rows<{ pending: number; copying: number }>(
+      tx,
+      sql`select count(*) filter (where state = 'pending' and attempts < ${MAX_TRIES})::int as pending,
+                 count(*) filter (where state = 'copying')::int as copying
+            from app.migration_media
+           where migration_id = ${scope.migrationId} and scope_id = ${scope.scopeId}
+             and state in ('pending', 'copying')`,
+    ),
   );
-  return { copied, reused, missing, skipped, failed, done: (left?.count ?? 0) === 0 };
+  const pending = left?.pending ?? 0;
+  const copying = left?.copying ?? 0;
+  return { copied, reused, missing, skipped, failed, done: pending + copying === 0, pending };
 }
 
 type CopyOutcome = 'copied' | 'reused' | 'missing' | 'skipped';
@@ -443,9 +488,10 @@ async function giveUpOrRetry(
   row: MediaRow,
   error: Error,
 ): Promise<void> {
-  const done = row.attempts + 1 >= MAX_TRIES;
+  // `attempts` already counts this try: claiming counted it.
+  const done = row.attempts >= MAX_TRIES;
   deps.log.warn(
-    { mediaId: row.id, attempts: row.attempts + 1, permanent: done },
+    { mediaId: row.id, attempts: row.attempts, permanent: done },
     'migration file copy failed',
   );
   await asWorker(

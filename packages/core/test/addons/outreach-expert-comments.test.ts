@@ -1,6 +1,6 @@
 /**
  * Social Outreach's comments that sound like an expert, on posts that fit the playbook (docs/outreach.md, decisions
- * 141, 143, 144 and 201): the post check calls a post good only when it's about the owner's own field, never the trade
+ * 141, 143, 144 and 202): the post check calls a post good only when it's about the owner's own field, never the trade
  * of who a playbook is for, the comment answers what the post asks from that field and never bends it back to the
  * offer, offering to show them only when they want the help, a draft's stock praise goes, and Facebook's post search
  * goes with the playbooks' own phrases.
@@ -145,7 +145,7 @@ describe('comments that sound like someone who knows the owner’s own field', (
     expect(facebook).toContain('Never invent experience, numbers or results');
     expect(facebook).not.toContain('friendly local');
     // How a comment goes is the playbook's own words (decision 164), so the business can change it. The starting words
-    // answer what the post asks, and never bend it back to what the business sells (decision 201, the owner, 3 Dec
+    // answer what the post asks, and never bend it back to what the business sells (decision 202, the owner, 3 Dec
     // 2026: "this comment feels forced and because of that it’s almost like a sales pitch"), where decision 144's were
     // a bold take on what most people get wrong.
     const says = startingScript('demo').comment;
@@ -156,7 +156,7 @@ describe('comments that sound like someone who knows the owner’s own field', (
     expect(says).toContain('it never has to come back to what you sell');
     expect(says).not.toContain('bold take');
     expect(says).toContain('end with “I can show you a demo if you’re interested.”');
-    // What no playbook changes: it answers the post itself, never swapping its question for another (decision 201).
+    // What no playbook changes: it answers the post itself, never swapping its question for another (decision 202).
     expect(facebook).toContain(COMMENT_ANSWERS);
     expect(COMMENT_ANSWERS).toContain('never swap it for one you’d rather answer');
     expect(COMMENT_ANSWERS).toContain(
@@ -225,7 +225,7 @@ describe('comments that sound like someone who knows the owner’s own field', (
     expect(opener).toContain('Link: https://cal.com/bright');
   });
 
-  it('tells a comment the content lists are what the owner knows, not what every comment is about (decision 201)', () => {
+  it('tells a comment the content lists are what the owner knows, not what every comment is about (decision 202)', () => {
     const lists = { myths: ['You need a big team to answer every lead'] };
     const comment = draftListsLines(lists, true).join('\n');
     expect(comment).toContain('not what every comment is about');

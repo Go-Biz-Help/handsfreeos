@@ -13,6 +13,7 @@ import {
   StockSongFound,
   StockVideoFound,
   type DesignMusicSearchOutput,
+  type DesignVideoCategoriesOutput,
   type DesignVideosSearchOutput,
 } from '@hfos/core/addons/design/stock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,8 +23,13 @@ import {
   keepStockNow,
   searchMusicNow,
   searchVideosNow,
+  videoCategoriesNow,
 } from '../src/addons/design/stock';
-import { STAND_IN_SONGS, STAND_IN_VIDEOS } from '../src/addons/design/stock-stand-ins';
+import {
+  STAND_IN_CATEGORIES,
+  STAND_IN_SONGS,
+  STAND_IN_VIDEOS,
+} from '../src/addons/design/stock-stand-ins';
 import { readEnv } from '../src/env';
 
 type Fetch = (input: URL | string, init?: RequestInit) => Promise<Response>;
@@ -44,12 +50,25 @@ const ctx = (how: How = 'key') => {
   };
 };
 
-const videos = (input: { query?: string; shape?: string; page?: number }, how: How = 'key') =>
+const videos = (
+  input: {
+    query?: string;
+    shape?: string;
+    category?: string;
+    sort?: string;
+    aiMade?: boolean;
+    page?: number;
+  },
+  how: How = 'key',
+) =>
   searchVideosNow.run(
     ctx(how).ctx,
     searchVideosNow.input.parse(input),
   ) as Promise<DesignVideosSearchOutput>;
-const music = (input: { query?: string; page?: number }, how: How = 'key') =>
+const music = (
+  input: { query?: string; genre?: string; instrument?: string; sort?: string; page?: number },
+  how: How = 'key',
+) =>
   searchMusicNow.run(
     ctx(how).ctx,
     searchMusicNow.input.parse(input),
@@ -137,7 +156,7 @@ describe('looking for a free video', () => {
     expect(asked).toHaveLength(0);
   });
 
-  it('asks the library with the key, only for what’s free there, the page counted from nothing', async () => {
+  it('asks the library with the key, the page counted from nothing, leaving its paid ones to the key', async () => {
     const out = await videos({ query: '  plumber at work ', page: 2 });
     expect(asked).toHaveLength(1);
     const { url, init } = asked[0]!;
@@ -148,7 +167,6 @@ describe('looking for a free video', () => {
       page_size: String(STOCK_MEDIA_PAGE),
       sort: 'popular',
       urls: 'true',
-      filter: 'is_premium:false',
     });
     expect((init?.headers as Record<string, string>)['x-api-key']).toBe('key-1');
     // The key is never in the address, where a log would keep it.
@@ -179,12 +197,49 @@ describe('looking for a free video', () => {
     await videos({ query: 'coffee', shape: 'tall' });
     await videos({ query: 'coffee', shape: 'wide' });
     expect(asked.map((a) => a.url.searchParams.get('filter'))).toEqual([
-      'is_premium:false,is_vertical:true',
-      'is_premium:false,is_vertical:false',
+      'is_vertical:true',
+      'is_vertical:false',
     ]);
   });
 
-  it('never offers one of the library’s paid ones, one too long to keep, or one with no still', async () => {
+  it('orders a search as asked, and leaves out videos made with AI when that’s asked', async () => {
+    await videos({ query: 'coffee', sort: 'date' });
+    await videos({ query: 'coffee', sort: 'trending', shape: 'tall', aiMade: false });
+    expect(
+      asked.map((a) => [a.url.searchParams.get('sort'), a.url.searchParams.get('filter')]),
+    ).toEqual([
+      ['date', null],
+      ['trending', 'is_vertical:true,is_ai_generated:false'],
+    ]);
+  });
+
+  it('looks in one of the library’s categories: its own list, which takes no order', async () => {
+    await videos({ category: 'cat-0001', sort: 'trending', query: 'desk', page: 2 });
+    const { url } = asked[0]!;
+    expect(url.pathname).toBe('/categories/cat-0001/videos');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      query: 'desk',
+      page: '1',
+      page_size: String(STOCK_MEDIA_PAGE),
+      urls: 'true',
+    });
+  });
+
+  it('keeps each way of asking apart: another category, order or AI choice is another search', async () => {
+    await videos({ query: 'desk' });
+    await videos({ query: 'desk', category: 'cat-0001' });
+    await videos({ query: 'desk', sort: 'date' });
+    await videos({ query: 'desk', aiMade: false });
+    await videos({ query: 'desk', sort: 'date' });
+    expect(asked).toHaveLength(4);
+  });
+
+  it('reads a list the library answers as the list itself, not only inside hits', async () => {
+    library = async () => answer([video('vid00009')]);
+    expect((await videos({ category: 'cat-0002' })).videos.map((v) => v.id)).toEqual(['vid00009']);
+  });
+
+  it('offers one of the library’s paid ones like the rest, but never one too long to keep or with no still', async () => {
     library = async () =>
       answer({
         pages: 1,
@@ -198,7 +253,8 @@ describe('looking for a free video', () => {
         ],
       });
     const out = await videos({ query: 'anything' });
-    expect(out.videos.map((v) => v.id)).toEqual(['good0001']);
+    // A paid one comes only to a key that may have it (HandsFreeOS's Pro plan), its files without the mark.
+    expect(out.videos.map((v) => v.id)).toEqual(['paid0001', 'good0001']);
     expect(out.more).toBe(false);
   });
 
@@ -335,7 +391,6 @@ describe('looking for free music', () => {
       page_size: String(STOCK_MEDIA_PAGE),
       sort: 'popular',
       urls: 'true',
-      filter: 'is_premium:false',
     });
     expect((init?.headers as Record<string, string>)['x-api-key']).toBe('key-1');
     expect(out.more).toBe(true);
@@ -352,7 +407,7 @@ describe('looking for free music', () => {
     });
   });
 
-  it('never offers a paid song, or one too long for a design', async () => {
+  it('offers a paid song like the rest, but never one too long for a design', async () => {
     library = async () =>
       answer({
         pages: 1,
@@ -364,9 +419,21 @@ describe('looking for free music', () => {
         ],
       });
     const out = await music({ query: 'anything' });
-    expect(out.songs.map((s) => s.id)).toEqual(['good0001']);
+    expect(out.songs.map((s) => s.id)).toEqual(['paid0001', 'good0001']);
     // One with nowhere to listen to it is still offered: it just can't be heard first.
-    expect(out.songs[0]!.listen).toBeUndefined();
+    expect(out.songs.find((s) => s.id === 'good0001')!.listen).toBeUndefined();
+  });
+
+  it('keeps a search to a kind of music and an instrument, in the library’s own words, and orders it', async () => {
+    await music({ genre: 'Hip Hop', instrument: 'Piano', sort: 'date' });
+    await music({ genre: 'Acoustic' });
+    await music({ genre: 'Acoustic' });
+    expect(
+      asked.map((a) => [a.url.searchParams.get('sort'), a.url.searchParams.get('filter')]),
+    ).toEqual([
+      ['date', 'genres:Hip Hop,instruments:Piano'],
+      ['popular', 'genres:Acoustic'],
+    ]);
   });
 
   it('keeps videos and songs apart: the same words are two searches', async () => {
@@ -391,6 +458,28 @@ describe('the stand-in library', () => {
     expect(asked).toHaveLength(0);
     for (const one of [...found.videos.map((v) => v.still), ...songs.songs.map((s) => s.listen)])
       expect(new URL(one!).hostname).toMatch(/\.invalid$/);
+  });
+
+  it('has three categories, and keeps a search to one, a kind of music or an instrument', async () => {
+    const out = await videoCategoriesNow.run(ctx('fake').ctx, {});
+    expect(out).toEqual({
+      on: true,
+      categories: [
+        { id: 'hfos-cat-work', name: 'Business' },
+        { id: 'hfos-cat-city', name: 'City' },
+        { id: 'hfos-cat-food', name: 'Food' },
+      ],
+    });
+    expect(STAND_IN_CATEGORIES).toHaveLength(3);
+    expect(
+      (await videos({ category: 'hfos-cat-food' }, 'fake')).videos.map((v) => v.title),
+    ).toEqual(['Pouring a cup of coffee']);
+    expect((await music({ genre: 'Pop' }, 'fake')).songs.map((s) => s.name)).toEqual(['Open Road']);
+    expect((await music({ instrument: 'Guitar' }, 'fake')).songs.map((s) => s.name)).toEqual([
+      'Morning Light',
+    ]);
+    expect((await music({ genre: 'Opera' }, 'fake')).songs).toEqual([]);
+    expect(asked).toHaveLength(0);
   });
 
   it('keeps a search to a shape, and has one page', async () => {
@@ -421,6 +510,65 @@ describe('the stand-in library', () => {
       'vid00002',
     ]);
     expect(asked).toHaveLength(1);
+  });
+});
+
+describe('the library’s categories of videos', () => {
+  it('are off without a key, and ask nothing', async () => {
+    expect(await videoCategoriesNow.run(ctx('none').ctx, {})).toEqual({
+      on: false,
+      categories: [],
+    });
+    expect(asked).toHaveLength(0);
+  });
+
+  it('are asked of the library with the key, each by its title, once a day', async () => {
+    library = async () =>
+      answer({
+        hits: [
+          { id: 'cat-0001', name: 'business', title: 'Business', order: 1 },
+          { id: 'cat-0002', name: 'food' },
+          { id: 'cat-0001', title: 'Business again' },
+          { title: 'no id' },
+        ],
+      });
+    const out = await videoCategoriesNow.run(ctx().ctx, {});
+    expect(out).toEqual({
+      on: true,
+      categories: [
+        { id: 'cat-0001', name: 'Business' },
+        { id: 'cat-0002', name: 'food' },
+      ],
+    });
+    const { url, init } = asked[0]!;
+    expect(url.origin + url.pathname).toBe('https://api.coverr.co/categories');
+    expect((init?.headers as Record<string, string>)['x-api-key']).toBe('key-1');
+    await videoCategoriesNow.run(ctx().ctx, {});
+    expect(asked).toHaveLength(1);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() + 25 * 60 * 60_000);
+      await videoCategoriesNow.run(ctx().ctx, {});
+      expect(asked).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('say to try again when the library won’t answer, and keep nothing of it', async () => {
+    library = async () => answer({ message: 'nope' }, 500);
+    expect((await refused(videoCategoriesNow.run(ctx().ctx, {}))).rule).toBe('stock_failed');
+    library = async () => answer([{ id: 'cat-0003', title: 'City' }]);
+    const out = (await videoCategoriesNow.run(ctx().ctx, {})) as DesignVideoCategoriesOutput;
+    expect(out.categories).toEqual([{ id: 'cat-0003', name: 'City' }]);
+  });
+
+  it('are offered to the Assistant to look in, by id', () => {
+    expect(videoCategoriesNow.ai).toMatchObject({
+      tool: 'design_video_categories',
+      autonomy: 'auto',
+    });
+    expect(searchVideosNow.ai?.description).toContain('design_video_categories');
   });
 });
 

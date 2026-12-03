@@ -1,7 +1,8 @@
 /**
  * A click on one of the extension's pop-ups about what waits (src/hfos/waiting.ts), or on its button, opens Needs you
- * in HandsFreeOS in a tab, never the side panel, which shows progress only (docs/outreach.md, decision 72). A step an
- * ask hands the person pops up the same way, and its Carry on is there too.
+ * in HandsFreeOS in a tab, never the side panel, which shows progress only (docs/outreach.md, decision 72), at the part
+ * and the thing it told of (decision 202). A step an ask hands the person pops up the same way, and its Carry on is
+ * there too.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -59,14 +60,24 @@ describe('a pop-up clicked', () => {
     expect(panels).toEqual([]);
   });
 
-  it('does the same for a message’s own pop-up, and for a step an ask handed over', async () => {
-    for (const id of [`${POPUP_ID}-c0c0c0c0`, `${POPUP_ID}-ask-4c3b2a1d`]) openWaiting(id);
+  it('opens a comment’s own pop-up, and a step an ask handed over, at it (decision 202)', async () => {
+    const SEND = 'c0c0c0c0-0000-4000-8000-000000000001';
+    const ASK = '4c3b2a1d-0000-4000-8000-000000000002';
+    openWaiting(`${POPUP_ID}-comment-${SEND}`);
+    await until(() => opened.length === 1);
+    openWaiting(`${POPUP_ID}-ask-${ASK}`);
     await until(() => opened.length === 2);
     expect(opened).toEqual([
-      `${WEB}/app/w/b-one/a/outreach?view=today#needs-you`,
-      `${WEB}/app/w/b-one/a/outreach?view=today#needs-you`,
+      `${WEB}/app/w/b-one/a/outreach?view=waiting&part=comment&item=${SEND}`,
+      `${WEB}/app/w/b-one/a/outreach?view=waiting&part=ask&item=${ASK}`,
     ]);
     expect(panels).toEqual([]);
+  });
+
+  it('opens one an older build showed at Needs you as before', async () => {
+    openWaiting(`${POPUP_ID}-c0c0c0c0-0000-4000-8000-000000000001`);
+    await until(() => opened.length > 0);
+    expect(opened).toEqual([`${WEB}/app/w/b-one/a/outreach?view=today#needs-you`]);
   });
 
   it('opens HandsFreeOS itself when nobody is signed in, and leaves other pop-ups alone', async () => {

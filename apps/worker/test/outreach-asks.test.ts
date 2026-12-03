@@ -132,7 +132,8 @@ describe('asking the extension', () => {
       {
         title: 'Your computer needs you',
         body: 'It couldn’t find Download. Press it yourself, then Carry on.',
-        path: `/app/w/${ws}/a/outreach?view=live`,
+        // Needs you's Your computer, at the ask with Carry on (decision 202).
+        path: `/app/w/${ws}/a/outreach?view=waiting&part=ask&item=${ask.askId}`,
         user_ids: [owner.id],
       },
     ]);

@@ -523,7 +523,7 @@ export const STARTING_WAYS: Readonly<Record<Exclude<OpenWayPart, 'first' | 'intr
  * that says how the business can help (decision 152); Reconnect catches up, then asks it (decisions 152 and 155); a
  * yes gets the ask for a time, with open times and the link (decisions 149 and 153); follow-ups ask again and never
  * ask how business is going; comments answer what the post asks and offer only when a post asks for it (decisions 144,
- * 163 and 201); a warm-up comment is a person's (decision 161).
+ * 163 and 202); a warm-up comment is a person's (decision 161).
  */
 export function startingScript(goal: PlaybookGoal): FullScript {
   const meet = MEETING[goal];

@@ -148,6 +148,9 @@ export const PLATFORM_SERVICES = [
   'apple',
   'google_play',
   'cloudflare',
+  'livekit',
+  'google_cloud',
+  'opinly',
 ] as const;
 export type PlatformService = (typeof PLATFORM_SERVICES)[number];
 
@@ -161,6 +164,9 @@ export const PLATFORM_SERVICE_NAMES: Readonly<Record<PlatformService, string>> =
   apple: 'Apple Developer',
   google_play: 'Google Play',
   cloudflare: 'Cloudflare',
+  livekit: 'LiveKit',
+  google_cloud: 'Google Cloud',
+  opinly: 'Opinly',
 };
 
 /** What each is paid for, in a few words. */
@@ -174,6 +180,9 @@ export const PLATFORM_SERVICE_FOR: Readonly<Record<PlatformService, string>> = {
   apple: 'The iPhone app in the App Store',
   google_play: 'The Android app in Google Play',
   cloudflare: 'The web address and robot checks',
+  livekit: 'The video calls plan; each call is counted under the providers',
+  google_cloud: 'Maps: addresses, drive times and places to meet',
+  opinly: 'The website’s blog and search ranking',
 };
 
 /** Where to see the bill, for the page's link. */
@@ -187,6 +196,9 @@ export const PLATFORM_SERVICE_PAGES: Readonly<Record<PlatformService, string>> =
   apple: 'https://developer.apple.com/account',
   google_play: 'https://play.google.com/console',
   cloudflare: 'https://dash.cloudflare.com/?to=/:account/billing',
+  livekit: 'https://cloud.livekit.io/',
+  google_cloud: 'https://console.cloud.google.com/billing',
+  opinly: 'https://opinly.ai',
 };
 
 /** The services the worker reads from their own billing (where its key can see it), and Stripe for its fees. */
@@ -794,7 +806,14 @@ export function moneyRange(
 // ---------- what's left with each provider ----------
 
 /** The providers HandsFreeOS pays ahead, whose balance the page follows. */
-export const BALANCE_PROVIDERS = ['anthropic', 'openai', 'twilio', 'deepgram', 'fal'] as const;
+export const BALANCE_PROVIDERS = [
+  'anthropic',
+  'openai',
+  'twilio',
+  'deepgram',
+  'fal',
+  'zoom',
+] as const;
 export type BalanceProvider = (typeof BALANCE_PROVIDERS)[number];
 
 /** The ones the worker can ask hourly; the rest staff type in after they top up. */
@@ -807,6 +826,7 @@ export const BALANCE_PAGES: Readonly<Record<BalanceProvider, string>> = {
   twilio: 'https://console.twilio.com/us1/billing/manage-billing/billing-overview',
   deepgram: 'https://console.deepgram.com/billing',
   fal: 'https://fal.ai/dashboard/billing',
+  zoom: 'https://zoom.us/billing',
 };
 
 /** Days of spend over which a provider's daily spend is measured. */
@@ -1104,7 +1124,7 @@ export const MONEY_WORDS = {
   // Balances
   balancesTitle: 'What’s left with each provider',
   balancesNote:
-    'Twilio, Deepgram and fal.ai are read every hour. Anthropic and OpenAI don’t let us ask, so type in what their billing page says after you top up, and this counts down from there.',
+    'Twilio, Deepgram and fal.ai are read every hour. Anthropic, OpenAI and Zoom (its Developer Pack credits) don’t let us ask, so type in what their billing page says after you top up, and this counts down from there.',
   left: 'Left',
   perDay: (cents: number) => `About ${money(cents)} a day`,
   perDayFrom: (read: boolean) =>
