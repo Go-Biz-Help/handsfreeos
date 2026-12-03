@@ -7,8 +7,8 @@
  * Ctrl+A): they move, copy and go together, and Group keeps them that way. A right-click opens a menu for what's
  * picked (./page-menu.tsx). A font being looked at in the font list (./font-pick.tsx) is drawn on the page without
  * being kept. Words are typed on the page: over a box of words, and in a table's cell, where Tab goes on to the next.
- * Play shows the design moving, laid over the page (./player.tsx); how each thing moves is picked under Motion on the
- * left (./motion-panel.tsx).
+ * Play shows the design moving, laid over the page (./player.tsx); how each thing moves is picked under Motion, the
+ * second of the two tabs along the top of the right side (./side.tsx, ./motion-panel.tsx).
  *
  * The drawing lives here, as plain data: every change makes a new one and remembers the last, which is undo. The
  * page (./stage.ts) draws whatever it's handed and says what the person did to it. Saving is on its own: a little
@@ -211,6 +211,7 @@ import { PagesStrip, type PagesActions } from './pages-strip';
 import { FilmPlayer, type Playing } from './player';
 import { addSoundFile, SoundRefused, type SoundSrc } from './sound';
 import { PropsPanel, type BlockOf, type PropsActions } from './props';
+import { SidePanel, type SideTab } from './side';
 import { Rail, type RailActions, type RailKey } from './rail';
 import { ResizeDialog } from './resize-dialog';
 import { srcOf } from './src';
@@ -418,6 +419,8 @@ export default function DesignEditor({
   const [fit, setFit] = useState(true);
   const [, setPlaced] = useState(0);
   const [panel, setPanel] = useState<RailKey | null>('words');
+  /** The tab showing on the right: it stays as the person left it while they pick other things. */
+  const [side, setSide] = useState<SideTab>('look');
   const [lined, setLined] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [emailing, setEmailing] = useState(false);
@@ -1376,7 +1379,7 @@ export default function DesignEditor({
     pick: (id) => {
       setEditingId(null);
       setPickedIds([id]);
-      setPanel('motion');
+      setSide('motion');
     },
     showPage,
     // A change made along the timeline is to the design as it is, so whatever was playing is over.
@@ -1422,7 +1425,7 @@ export default function DesignEditor({
     sound: () => {
       setEditingId(null);
       setPickedIds(NONE);
-      setPanel('motion');
+      setSide('motion');
       // Sound is at the foot of a long panel, so it's brought into view once the panel has drawn.
       window.setTimeout(() => {
         document
@@ -1525,6 +1528,8 @@ export default function DesignEditor({
         setPickedIds((was) => was.filter((id) => !gone.includes(id)));
         return;
       }
+      // On the right side's two tabs the arrow keys go from one tab to the other, and nothing on the page moves.
+      if (from instanceof Element && from.closest('[data-testid="design-side-tabs"]')) return;
       const by = e.shiftKey ? 10 : 1;
       const move: Record<string, [number, number]> = {
         ArrowLeft: [-by, 0],
@@ -2132,19 +2137,6 @@ export default function DesignEditor({
           pickedIds={pickedIds}
           actions={rail}
           ai={aiPictures}
-          motion={
-            design.motion === true ? (
-              <MotionPanel
-                page={first}
-                plays={pagePlays(doc, pageNo).seconds}
-                last={pageNo === doc.pages.length - 1}
-                total={filmSeconds(doc)}
-                picked={pickedAll}
-                actions={motion}
-                sound={design.sound === true ? sound : undefined}
-              />
-            ) : null
-          }
         />
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-card-2">
@@ -2285,39 +2277,58 @@ export default function DesignEditor({
             actions={pages}
           />
         </div>
-        <PropsPanel
-          layer={picked}
-          several={pickedAll.length > 1 ? pickedAll.length : 0}
-          block={blockNow}
-          background={first.background}
-          backgroundFollows={!!first.backgroundFrom}
-          brandColor={kit.color}
-          moreColors={kit.moreColors}
-          brandFont={brandFont}
-          headingFont={headingFont}
-          unit={shownUnit}
-          ownUnit={unit}
-          size={sizeWords(size)}
-          sizeIn={
-            shownUnit === unit
-              ? null
-              : W.panel.pageIn(
-                  shownLength(page.width, shownUnit),
-                  shownLength(page.height, shownUnit),
-                  shownUnit,
-                )
+        <SidePanel
+          tab={side}
+          onTab={setSide}
+          look={
+            <PropsPanel
+              layer={picked}
+              several={pickedAll.length > 1 ? pickedAll.length : 0}
+              block={blockNow}
+              background={first.background}
+              backgroundFollows={!!first.backgroundFrom}
+              brandColor={kit.color}
+              moreColors={kit.moreColors}
+              brandFont={brandFont}
+              headingFont={headingFont}
+              unit={shownUnit}
+              ownUnit={unit}
+              size={sizeWords(size)}
+              sizeIn={
+                shownUnit === unit
+                  ? null
+                  : W.panel.pageIn(
+                      shownLength(page.width, shownUnit),
+                      shownLength(page.height, shownUnit),
+                      shownUnit,
+                    )
+              }
+              sizes={sizes.length}
+              ai={ai}
+              cutOut={
+                cutOutFrom && pickedId && aiPictures.can?.cutout
+                  ? { busy: aiPictures.cutting(pickedId), stopped: aiPictures.can.stopped }
+                  : null
+              }
+              canCurve={design.curvedWords === true}
+              canFrames={design.frames === true}
+              cell={inCell && picked?.id === inCell.id ? inCell : null}
+              actions={props}
+            />
           }
-          sizes={sizes.length}
-          ai={ai}
-          cutOut={
-            cutOutFrom && pickedId && aiPictures.can?.cutout
-              ? { busy: aiPictures.cutting(pickedId), stopped: aiPictures.can.stopped }
-              : null
+          motion={
+            design.motion === true ? (
+              <MotionPanel
+                page={first}
+                plays={pagePlays(doc, pageNo).seconds}
+                last={pageNo === doc.pages.length - 1}
+                total={filmSeconds(doc)}
+                picked={pickedAll}
+                actions={motion}
+                sound={design.sound === true ? sound : undefined}
+              />
+            ) : null
           }
-          canCurve={design.curvedWords === true}
-          canFrames={design.frames === true}
-          cell={inCell && picked?.id === inCell.id ? inCell : null}
-          actions={props}
         />
       </div>
 

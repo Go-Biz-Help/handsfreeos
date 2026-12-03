@@ -14,6 +14,8 @@
  * same Size and place for the box they fill, Group, lining up, Lock, Copy and Remove. With nothing picked it's the
  * page's own color and size. A box of words starts with AI words (./ai-words.tsx): new words, or the ones there written
  * again, to pick from.
+ *
+ * It's drawn inside the editor's right side (./side.tsx), under its Look tab, and scrolls on its own there.
  */
 import { DESIGN_BLANKS, wordsWithBlank } from '@hfos/core/addons/design/blanks';
 import {
@@ -332,8 +334,8 @@ export function PropsPanel({
   );
   if (several > 1)
     return (
-      <aside
-        className="flex w-[272px] flex-none flex-col gap-5 overflow-y-auto border-l border-border bg-card p-4"
+      <section
+        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4"
         aria-label={P.several(several)}
         data-testid="design-props"
       >
@@ -399,12 +401,12 @@ export function PropsPanel({
             {P.remove}
           </Button>
         </div>
-      </aside>
+      </section>
     );
   if (!layer)
     return (
-      <aside
-        className="flex w-[272px] flex-none flex-col gap-5 overflow-y-auto border-l border-border bg-card p-4"
+      <section
+        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4"
         aria-label={P.page}
         data-testid="design-props"
       >
@@ -449,7 +451,7 @@ export function PropsPanel({
           </Button>
           <ShowIn unit={unit} own={ownUnit} onPick={actions.showIn} />
         </Section>
-      </aside>
+      </section>
     );
   const line = layer.kind === 'shape' && layer.shape === 'line';
   const emptyFrame = isEmptyFrame(layer);
@@ -484,8 +486,8 @@ export function PropsPanel({
   const wavy = layer.kind === 'text' && !curveOf(layer.curve) ? waveOf(layer.wave) : 0;
   const seeThrough = Math.round((1 - layer.opacity) * 100);
   return (
-    <aside
-      className="flex w-[272px] flex-none flex-col gap-5 overflow-y-auto border-l border-border bg-card p-4"
+    <section
+      className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4"
       aria-label={title}
       data-testid="design-props"
     >
@@ -1275,7 +1277,7 @@ export function PropsPanel({
           {P.remove}
         </Button>
       </div>
-    </aside>
+    </section>
   );
 }
 

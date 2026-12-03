@@ -1,9 +1,9 @@
 'use client';
 /**
- * Motion, on the editor's left side (docs/designstudio.md, "Motion"): how what's picked comes in, what it does while
- * it shows, how it goes out, when each starts and how long it takes, how its speed changes on the way (its ramp) and
- * how fast. With nothing picked it's the page: how long it shows, everything on it coming in one after another, and
- * how it gives way to the next page.
+ * Motion, the second tab of the editor's right side (./side.tsx; docs/designstudio.md, "Motion"): how what's picked
+ * comes in, what it does while it shows, how it goes out, when each starts and how long it takes, how its speed
+ * changes on the way (its ramp) and how fast. With nothing picked it's the page: how long it shows, everything on it
+ * coming in one after another, and how it gives way to the next page.
  *
  * Every way is a tile that plays itself while the pointer is on it (or it has the keyboard), worked out by the same
  * sums the page plays by (core's ./motion.ts), so a tile never shows a motion the page wouldn't make.
@@ -83,6 +83,7 @@ import { cn } from '@/lib/utils';
 import { SOUND_ACCEPT } from './sound';
 
 const M = DESIGN_WORDS.editor.motion;
+const P = DESIGN_WORDS.editor.panel;
 const S = DESIGN_WORDS.editor.sound;
 
 export interface MotionActions {
@@ -699,7 +700,10 @@ export function MotionPanel({
     const all = pageComesIn(page);
     return (
       <div className="flex flex-col gap-4" data-testid="design-motion-page">
-        <Hint>{M.hint}</Hint>
+        <div>
+          <h2 className="text-[13.5px] font-semibold text-text">{P.nothing}</h2>
+          <p className="mt-1 text-[12.5px] leading-snug text-text-3">{M.hint}</p>
+        </div>
         <Section title={M.page}>
           <Seconds
             label={M.pageShows}
@@ -839,9 +843,12 @@ export function MotionPanel({
   };
   return (
     <div className="flex flex-col gap-4" data-testid="design-motion-thing">
-      <p className="truncate text-[12.5px] text-text-2" data-testid="design-motion-for">
+      <h2
+        className="truncate text-[13.5px] font-semibold text-text"
+        data-testid="design-motion-for"
+      >
         {picked.length === 1 ? layerName(picked[0]!) : M.several(picked.length)}
-      </p>
+      </h2>
       <Section title={M.comesIn}>
         {ways('in', comesIn)}
         {firstIn ? (

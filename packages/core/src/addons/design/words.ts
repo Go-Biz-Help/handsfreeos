@@ -320,7 +320,6 @@ export const DESIGN_WORDS = {
       charts: 'Charts',
       tables: 'Tables',
       qr: 'QR code',
-      motion: 'Motion',
       kit: 'Brand kit',
       layers: 'Layers',
     },
@@ -694,6 +693,19 @@ export const DESIGN_WORDS = {
       unlock: (name: string) => `Unlock ${name}`,
     },
 
+    /**
+     * The two tabs along the top of the panel on the right, where a design can move: how what's picked looks, and
+     * how it moves when the design plays.
+     */
+    side: {
+      label: 'What’s picked',
+      tabs: 'What this panel shows',
+      look: 'Look',
+      lookSays: 'How it looks: its size, its place and its colors',
+      motion: 'Motion',
+      motionSays: 'How it moves when the design plays',
+    },
+
     /** The panel on the right: what's picked, and what can be changed about it. */
     panel: {
       addBlank: 'Add a customer’s detail',
@@ -1055,7 +1067,7 @@ export const DESIGN_WORDS = {
       `${width.toLocaleString('en-US')} × ${height.toLocaleString('en-US')} pixels, ${time} long`,
     /** Said when nothing would move in it. */
     videoStill:
-      'Nothing here moves yet, so the video will show it standing still. Pick how things come in under Motion, on the left.',
+      'Nothing here moves yet, so the video will show it standing still. Pick how things come in under Motion, on the right.',
     /** Said while the browser is asked what it can make. */
     videoChecking: 'Checking what this browser can make…',
     videoWebm:
@@ -1072,7 +1084,7 @@ export const DESIGN_WORDS = {
     /** After the size and length, for a design with a sound that the video will have: "…, 10 s long, with its sound". */
     videoWithSound: 'with its sound',
     videoSoundGone:
-      'This design’s sound isn’t there anymore, so the video will have none. Add the sound again under Motion, on the left.',
+      'This design’s sound isn’t there anymore, so the video will have none. Add the sound again under Motion, on the right.',
     videoNoSound:
       'This browser can’t put sound in a video, so this one will be silent. Chrome and Edge on a computer make it with its sound.',
     videoSoundSome:
@@ -1624,7 +1636,7 @@ export const DESIGN_STEP_WORDS = {
   rampNeedsWay:
     'ramp is how a thing’s speed changes as it comes in or goes out, and this one does neither. Say comeIn or goOut too.',
   noSound:
-    'This design has no sound. A person adds one in the editor: Motion on the left with nothing picked, then Add a sound. The Assistant can’t add one.',
+    'This design has no sound. A person adds one in the editor: with nothing picked, Motion at the top of the panel on the right, then Add a sound. The Assistant can’t add one.',
   soundChangeNeeded:
     'Say what to change about the sound: how loud it is (volume), when in the design it starts (soundAt), where in it it starts and stops (soundFrom, soundTo), how long it fades in and out (fadeInSeconds, fadeOutSeconds), or whether it starts again when it runs out (playAgain).',
   fadeTwoWays:
