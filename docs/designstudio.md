@@ -69,7 +69,8 @@ business.
 | A customer's details on a design: the blanks, and filling them  | `blanks.ts` (pure; the editor, the server and the worker all fill with it)           |
 | What each customer, company, lead or record fills a blank with  | `ops/fill.ts`                                                                        |
 | A design's sound: its kinds, what's heard when, and how loud    | `sound.ts` (pure; the player and a video both ask it)                                |
-| The sound's file: adding one, and getting one back to play      | the web's `editor/sound.ts` (core's files, on the design's record)                   |
+| Finding a song's beat by listening                              | `beat.ts` (pure; handed the sound as numbers, by a browser)                          |
+| The sound's file: adding one, getting one back, and its beat    | the web's `editor/sound.ts` (core's files, on the design's record)                   |
 | Where the Assistant finds each page                             | `ai-places.ts`                                                                       |
 | The phone: how a page is drawn for it, and its words as a list  | `phone.ts` (pure; the phone's screens and the worker share it)                       |
 | The worker's half: the kit's catch-up, drawing, and AI words    | `apps/worker/src/addons/design/` (`draw.ts`, `files.ts`, `words.ts`)                 |
@@ -1120,8 +1121,8 @@ video, and nowhere else: a picture, a PDF and a print are what they were.
 - **A design with a sound can be played even when nothing moves** (`canPlay`): one still page with a song under
   it is a video people make.
 - **The Assistant reads a design's sound** (`sound` on `design_get_design`, with `fileGone` when its file was
-  deleted) **and changes how it's played:** `change_sound` (volume, soundFrom, fadeOut, playAgain, and the
-  parts in "Exact timing") and `remove_sound`. It can't add one: it has no file to give. Its refusal says a
+  deleted) **and changes how it's played:** `change_sound` (volume, soundFrom, fadeOut, playAgain, the parts in
+  "Exact timing" and the beat in "The music's beat") and `remove_sound`. It can't add one: it has no file to give. Its refusal says a
   person adds one, and where.
 - **Removing a sound leaves its file on the design's record.** Undo, an earlier version and a copy of the
   design all still play it. The file is deleted where any record's file is, or with the design.
@@ -1216,6 +1217,7 @@ has a box for can be dragged here instead.
   where its fades meet full loudness. Within 7 pixels it lands on it exactly, and a line shows which. Anywhere
   else it lands on a tenth of a second (`TIMELINE_STEP`), and so does every drag with the lining-up button
   off. Alt held while dragging puts it anywhere, to the hundredth. What's dragged never lines up with itself.
+  A sound's beats are lined up with too: "The music's beat", below.
 - **One drag is one step to undo,** however long it took (`whole` on the editor's `change`).
 - **Keys:** with a block or an edge in focus, the arrows move it a tenth of a second, Shift a whole one, and Alt
   changes its end. Keys pressed in the timeline are the timeline's: Delete and the arrows never reach the
@@ -1231,6 +1233,57 @@ has a box for can be dragged here instead.
 - **Said as finely as it's kept:** the clock reads to a hundredth (`clockTime`), and what a drag is doing is
   said beside it in words (`secondsExact`).
 - **The Assistant doesn't use the timeline.** It sets the same numbers by the steps in "Exact timing".
+
+## The music's beat
+
+A song's beat is marked along the timeline, and a drag lands on it: a thing comes in on the beat, a page gives
+way on it. It's from the owner's note of 3 Dec 2026: "music should have a beat identifier that shows on the
+timeline so we can time things to the beat of the music".
+
+- **A beat is two numbers on the sound** (`beat` on `DesignSound`, `SoundBeat` in `sound.ts`): how many a
+  minute (`bpm`, 40 to 240) and where in the sound's own file the first one falls (`first`, in seconds). Both
+  are kept to a hundredth, which leaves the marks on the music ten minutes in. A sound with no `beat` has no
+  marks. It's undone, saved, versioned and copied with the rest of the drawing.
+- **It only marks time.** Nothing about how the sound is heard reads it: Play and a video are what they were.
+- **The browser finds it by listening, as the sound is added** (`findBeat` in `beat.ts`, called by `soundBeat`
+  in the editor's `sound.ts`). The file is read out at 8,000 samples a second while it uploads, so a song
+  arrives with its beat marked and adding it is still one step to undo. The message says how many a minute.
+- **How it's found.** The first three minutes are listened to (`BEAT_LISTEN_MOST`). How suddenly the sound gets
+  louder, 200 times a second, is compared with itself a little later to find the gap it keeps coming back at;
+  then every gap that goes with that one (half of it, twice it, a third, three times) is tried, and the one
+  whose marks have the most of the song's getting louder on them is the beat. A whole number of beats a minute
+  is taken where it fits as well, since most music is made at one. The first beat is where the music comes in,
+  not in the quiet before it.
+- **A sound with no steady beat gets none:** a voice, rain, one long note, a chord that swells, hits that keep
+  to no time (`SURE_FROM`, `AGREES_FROM`, `LOUDER_FROM`). No marks is right more often than wrong marks, and a
+  person can always type one.
+- **It finds a beat from 60 to 200 a minute.** A slower or a faster song is found at twice or half its beat,
+  and its marks are on the music either way. Half as many and Twice as many put it right in one press.
+- **The Beat part of the Sound section** (`Beat` in `motion-panel.tsx`): Beats a minute, First beat at, Half as
+  many, Twice as many, Find it again and Take the beat off. With none marked it's Find the beat, which listens
+  to the sound the design has, and Set it myself, which starts from 120 a minute at the sound's start. A sound
+  with no beat found says so, and says to type it.
+- **Where the beats fall in the design is worked out once, in core** (`soundBeats`): they're the sound's own,
+  so moving the sound moves them, cutting its start off leaves them on the music, and a sound that starts again
+  starts its beats again. None are marked before the first, so a song's quiet opening has no marks.
+- **The timeline marks them** as thin lines over the sound's shape and faintly down every row
+  (`TimelineSound.beats`, `beatsShown` in `timeline.ts`). Where the lines sit on the loud moments of the
+  shape, the beat is right; where they don't, First beat at moves them.
+- **Too close together to tell apart, every second one is marked, then every fourth, and so on** (`BEAT_ROOM`,
+  8 pixels), counted from the sound's first beat. Zooming in only ever adds marks between the ones that were
+  there.
+- **A drag lands on a beat that's near** (`snappedTo`), and the words beside the clock end with "on the beat".
+  That's a thing's block or either end of it, the sound's own edges and its fades, the ruler, and a page's
+  right edge, which lines up with nothing else. The whole sound dragged doesn't: its beats go with it.
+- **Only marks that are drawn are landed on,** and a beat's reach is never more than a quarter of the way to
+  the next mark (`BEAT_REACH`), so there's always room between two beats to put something off them. Something
+  else that's nearer wins. With the lining-up button off, or Alt held, nothing lands on a beat.
+- **The Assistant reads a beat and sets one it's told** (`bpm` and `firstBeat` on `change_sound`, and the same
+  two when it reads a design's `sound`). A `bpm` of 0 takes the beat off. It can't hear the sound, so it can't
+  find a beat: it's refused a first beat with no beat to place, and told the person can press Find the beat.
+- **An editor newer than its API** saves a beat the API drops, for the few minutes between the two going out.
+  The marks are gone on the next open, and Find the beat puts them back. Nothing else is lost, so there's no
+  word for it on `design.design.get`.
 
 ## A design on a customer
 
@@ -1897,6 +1950,14 @@ link to Templates opens the web.
   `soundAt`, `soundTo`, `fadeInSeconds`, `fadeOutSeconds`) are never renamed or reused.** The same goes for a
   motion's (`inFor`, `outAt`, `outFor`, `ramp`; `comeInFor`, `goOutAt`, `goOutFor`, `ramp`). The Assistant's
   `fadeOut` is whether; `fadeOutSeconds` is how long.
+- **A sound's beat only marks time.** `sound.beat` (`bpm`, `first`; `bpm` and `firstBeat` to the Assistant, none
+  of them renamed or reused) is read by the timeline and nothing else. Don't let what's heard, a video or a
+  thing's motion read it: a beat put right would then change a design that was finished.
+- **A beat is found in the browser that has the file, by `findBeat`.** Don't send a song anywhere to have its
+  beat found, and don't bring a library in for it. No marks is better than wrong marks: a change to the finder
+  keeps every sound in the test that has no beat without one.
+- **Only beats the timeline has drawn are landed on,** and never from further than a quarter of the way to the
+  next (`beatsShown`, `snappedTo`). Don't line a drag up with a mark a person can't see.
 - **A video's sound is AAC first.** Opus is only for a browser that can't make AAC, and the dialog says so.
 - **A locked thing is picked alone.** Nothing can be done to it with other things, so it never joins them: not by
   Shift and a click, a dragged box, or Ctrl or ⌘ with A. Only its own group brings it along, and leaves it where
@@ -2233,12 +2294,28 @@ link to Templates opens the web.
   drawing a still moment on the page being worked on.
 - **One height, whatever the page holds,** so the page above doesn't jump when the page shown changes.
 
+## Where part 17c differs from the plan
+
+- **Not in the plan.** It's the last of the owner's note of 3 Dec 2026: "music should have a beat identifier
+  that shows on the timeline so we can time things to the beat of the music".
+- **Built after part 18,** which the owner asked for while this was under way. It's the add-on's `0.18.1`.
+- **One steady beat for a whole song.** A song that speeds up or slows down has its marks drift, and a person
+  moves them by hand. Following a beat that changes is a much bigger build.
+- **Beats, not bars.** Which beat is the first of four isn't found, so every mark is alike.
+- **Found in the browser, by sums of our own.** Nothing is brought in to do it and nothing is sent anywhere:
+  the song never leaves the person's computer except as the file they added.
+- **A beat can be typed, halved and doubled.** No finder is right about every song, and the common miss is
+  half or twice the beat.
+- **A page's end lines up with beats.** In part 17b it lined up with nothing, because everything after it
+  moves with it. The sound doesn't.
+- **No word for it on `design.design.get`.** A beat dropped by an older API costs a press of Find the beat.
+
 ## Where part 18 differs from the plan
 
 - **Not in the plan.** It's the owner's note of 3 Dec 2026: "motion shouldn't be a left collumn it should be on
   the right column where all the colors and size settings are when you have an item/object selected and it
   should be on a second tab you can select from the top".
-- **Built before part 17c,** which is still the music's beats. The owner asked for this while 17c was under way.
+- **Built before part 17c,** the music's beats. The owner asked for this while 17c was under way.
 - **Two tabs, Look and Motion.** The first needed a name once there were two, and "Look" says what it holds
   beside "Motion": how a thing looks, and how it moves. The owner hasn't picked the name.
 - **The tab stays put.** It doesn't go back to Look when something else is picked, so several things can be
@@ -2251,7 +2328,11 @@ link to Templates opens the web.
 
 - A WAV or an OGG as a design's sound: core's files don't keep them.
 - A sound for one page, and more than one sound at once.
-- A song's beats found and marked on the timeline, to line things up with (part 17c).
+- A beat that speeds up or slows down through a song, bars (which beat is the first of four), and a beat found
+  in a song slower than 60 or faster than 200 a minute without a press of Half as many or Twice as many.
+- The whole sound dragged until one of its beats lands on something, and things moved to the beat all at once.
+- A beat found by the Assistant, on the phone, or for a sound added before part 17c without a press of Find the
+  beat.
 - On the timeline: a row for every page's things at once, several sounds, a sound for one page, dragging
   several blocks together, and making the timeline taller or shorter by hand.
 - A ramp for the way in and another for the way out, a ramp drawn by hand, and a ramp for what a thing does

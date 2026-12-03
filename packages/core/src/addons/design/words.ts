@@ -381,6 +381,9 @@ export const DESIGN_WORDS = {
       add: 'Add a sound',
       adding: 'Adding your sound…',
       added: (name: string) => `${name} plays under your design now. Press Play to hear it.`,
+      /** The same, for a sound whose beat was found as it was added: "120". */
+      addedWithBeat: (name: string, bpm: string) =>
+        `${name} plays under your design now, and its beat (${bpm} a minute) is marked on the timeline. Press Play to hear it.`,
       another: 'Use another',
       remove: 'Remove',
       removed: 'The sound is off your design.',
@@ -405,6 +408,26 @@ export const DESIGN_WORDS = {
       fadeIn: 'Fades in over',
       fadeOut: 'Fades out over',
       again: 'Start again when it runs out',
+      /** The sound's beat (docs/designstudio.md, "The music's beat"). */
+      beat: 'Beat',
+      beatHint: 'Mark a song’s beat on the timeline, and what you drag there lines up with it.',
+      beatFind: 'Find the beat',
+      beatFinding: 'Listening…',
+      beatAgain: 'Find it again',
+      beatMine: 'Set it myself',
+      bpm: 'Beats a minute',
+      beatFirst: 'First beat at',
+      beatFirstHint:
+        'Counted from the start of the sound itself. Move it a little if the marks on the timeline are just off the music.',
+      beatHalf: 'Half as many',
+      beatDouble: 'Twice as many',
+      beatOff: 'Take the beat off',
+      /** "Found 120 beats a minute…". */
+      beatFound: (bpm: string) => `Found ${bpm} beats a minute. They’re marked on the timeline.`,
+      beatNone: (name: string) =>
+        `No steady beat was found in ${name}. If it has one, press Set it myself and type its beats a minute.`,
+      beatCantListen: (name: string) =>
+        `${name} couldn’t be listened to. Check your connection and try again.`,
       /** The sound is shorter than the design and isn't set to start again. */
       runsOut: (at: string) => `It runs out ${at} in. After that the design plays in silence.`,
       /** It starts after the design has ended. */
@@ -478,6 +501,8 @@ export const DESIGN_WORDS = {
       saysFadeOut: (time: string) => `Fades out over ${time}`,
       saysNoFadeIn: 'No fade in',
       saysNoFadeOut: 'No fade out',
+      /** A drag that has landed on one of the sound's beats: "Page 2 shows for 3.75 s, on the beat". */
+      onBeat: (says: string) => `${says}, on the beat`,
       noSound: 'No sound yet.',
       addSound: 'Add a sound',
       soundGone: 'Its file isn’t there anymore. Add it again under Motion.',
@@ -1489,6 +1514,7 @@ export const DESIGN_STEP_WORDS = {
     fadeIn: 'how long it takes to fade in',
     fadeOut: 'how long it takes to fade out',
     again: 'whether it starts again when it runs out',
+    beat: 'its beat',
   },
   removeSound: (name: string) => `Take the sound ${quoted(name, 36)} off the design`,
   /** What a change is called, for "Change “…”: its words and color". */
@@ -1638,7 +1664,16 @@ export const DESIGN_STEP_WORDS = {
   noSound:
     'This design has no sound. A person adds one in the editor: with nothing picked, Motion at the top of the panel on the right, then Add a sound. The Assistant can’t add one.',
   soundChangeNeeded:
-    'Say what to change about the sound: how loud it is (volume), when in the design it starts (soundAt), where in it it starts and stops (soundFrom, soundTo), how long it fades in and out (fadeInSeconds, fadeOutSeconds), or whether it starts again when it runs out (playAgain).',
+    'Say what to change about the sound: how loud it is (volume), when in the design it starts (soundAt), where in it it starts and stops (soundFrom, soundTo), how long it fades in and out (fadeInSeconds, fadeOutSeconds), whether it starts again when it runs out (playAgain), or its beat (bpm, firstBeat).',
+  bpmOut: (least: number, most: number) =>
+    `A sound’s beat is from ${least} to ${most} beats a minute. Say a bpm between those, or 0 to take the beat off.`,
+  beatAlreadyOff: 'This sound has no beat marked, so there’s nothing to take off.',
+  firstBeatNoBeat:
+    'This sound has no beat marked, so there’s no first beat to place. Say its bpm in the same step: ask the person how many beats a minute it has, or they can press Find the beat under Motion → Sound in the editor.',
+  firstBeatOff:
+    'A bpm of 0 takes the beat off, so there’s no first beat to place. Leave firstBeat out, or say a bpm from 40 to 240.',
+  firstBeatPast: (long: string, first: string) =>
+    `The sound is ${long} long, so its first beat can’t be ${first} in. Say a firstBeat inside the sound.`,
   fadeTwoWays:
     'fadeOut and fadeOutSeconds say two different things about the fade out. Say one: fadeOutSeconds for how long, or 0 for none.',
   soundToOut: (long: string, from: string, soonest: string, said: 'soundTo' | 'soundFrom') =>

@@ -2,8 +2,8 @@
 /**
  * The timeline, under the page (docs/designstudio.md, "The timeline"): the design along time. Its pages one after
  * another, a row for each thing on the page that's showing with when it comes in and goes out, and the sound with
- * its shape and its fades. A block dragged changes when it happens, an end dragged changes how long it takes, and a
- * click or a drag along the ruler shows any moment of the design.
+ * its shape, its fades and its beats. A block dragged changes when it happens, an end dragged changes how long it
+ * takes, and a click or a drag along the ruler shows any moment of the design.
  *
  * Nothing is worked out here: what's shown, where a drag starts from and the change it makes are core's
  * (`@hfos/core/addons/design/timeline`), and every change is one the Motion panel's boxes could have made. This is
@@ -22,16 +22,17 @@ import {
   soundEnd,
   soundRamps,
   type DesignSound,
+  type SoundBeatAt,
   type SoundChange,
 } from '@hfos/core/addons/design/sound';
 import {
+  beatsShown,
   clockTime,
   pageEndTo,
   rulerMarks,
   rulerTime,
   secondsExact,
-  snapped,
-  snappedBlock,
+  snappedTo,
   soundGripAt,
   soundGripTo,
   thingGripAt,
@@ -40,6 +41,7 @@ import {
   TIMELINE_STEP,
   timelineOf,
   timelineSnaps,
+  type BeatsShown,
   type SoundGrip,
   type ThingGrip,
   type TimelinePage,
@@ -159,6 +161,8 @@ interface Drag {
   readonly long: number;
   readonly scale: number;
   readonly snaps: readonly number[];
+  /** The sound's beats to line up with as well: a drag that lands on one says so. */
+  readonly beats: BeatsShown | null;
   readonly key: string;
   readonly layer?: DesignLayer;
   readonly sound?: DesignSound;
@@ -329,38 +333,43 @@ export function Timeline({
   /** What a drag is doing, in words, and the moment it has lined up with. */
   const [says, setSays] = useState<string | null>(null);
   const [linedAt, setLinedAt] = useState<number | null>(null);
-  const live = useRef({ doc, line, snap, actions, scale });
-  live.current = { doc, line, snap, actions, scale };
+  // The sound's beats, as many as there's room to mark at this size: what's drawn, and what a drag lines up with.
+  const beats = useMemo(() => beatsShown(line.sound, scale), [line.sound, scale]);
+  const live = useRef({ doc, line, snap, actions, scale, beats });
+  live.current = { doc, line, snap, actions, scale, beats };
 
-  /** Takes what's held to a moment of the design. */
-  const put = useCallback((g: Drag, t: number, whole: boolean) => {
+  /** Takes what's held to a moment of the design: `beat` when that moment is one of the sound's beats. */
+  const put = useCallback((g: Drag, t: number, whole: boolean, beat = false) => {
     const { actions: act } = live.current;
     const h = g.held;
+    const say = (words: string) => setSays(beat ? T.onBeat(words) : words);
     if (h.kind === 'ruler') {
       act.goTo(Math.min(g.length, Math.max(0, t)));
     } else if (h.kind === 'thing' && g.layer) {
       const change = thingGripTo(g.layer, g.plays, h.grip, t - g.own);
       if (!change) return;
       act.timeThing(h.id, change, g.key, whole);
-      setSays(sayThing(g.layer, change, h.grip, g.plays));
+      say(sayThing(g.layer, change, h.grip, g.plays));
     } else if (h.kind === 'sound' && g.sound) {
       const change = soundGripTo(g.sound, g.length, h.grip, t);
       act.timeSound(change, g.key, whole);
-      setSays(saySound(g.sound, change, h.grip, g.length));
+      say(saySound(g.sound, change, h.grip, g.length));
     } else if (h.kind === 'page' && g.page) {
       const seconds = pageEndTo(g.page, t);
       act.timePage(g.page.id, seconds, g.key, whole);
-      setSays(T.saysPage(g.page.index + 1, secondsExact(seconds)));
+      say(T.saysPage(g.page.index + 1, secondsExact(seconds)));
     }
   }, []);
 
   /** Everything about what's held, as it is now: where a drag or a key press starts from. */
   const hold = useCallback((held: Held, startX: number): Drag | null => {
     const { doc: d, line: l, snap: lines, scale: s } = live.current;
+    const marked = lines ? live.current.beats : null;
     const base = {
       held,
       startX,
       scale: s,
+      beats: marked,
       key: `timeline:${(drags += 1)}`,
       own: l.own,
       plays: l.plays,
@@ -382,8 +391,10 @@ export function Timeline({
     }
     if (held.kind === 'sound') {
       if (!d.sound) return null;
+      // The whole sound moved takes its beats with it. Its edges and its fades are put on them like anything else.
       return {
         ...base,
+        beats: held.grip === 'sound' ? null : marked,
         sound: d.sound,
         at: soundGripAt(d.sound, l.seconds, held.grip),
         long: 0,
@@ -393,7 +404,8 @@ export function Timeline({
     if (held.kind === 'page') {
       const page = l.pages.find((p) => p.id === held.id);
       if (!page) return null;
-      // Everything after a page's end moves with it, so there's nothing there to line up with.
+      // Everything after a page's end moves with it, so only the sound's beats are there to line up with: a page
+      // that gives way on the beat.
       return { ...base, page, at: page.from + page.seconds, long: 0, snaps: [] };
     }
     return { ...base, at: 0, long: 0, snaps: lines ? timelineSnaps(l) : [] };
@@ -436,19 +448,17 @@ export function Timeline({
       if (g.held.kind === 'ruler') {
         // A moment looked at lines up with what's near, and is otherwise wherever the pointer is.
         const t = timeAt(ev.clientX, g.scale);
-        const hit = ev.altKey ? null : snapped(t, g.snaps, near).to;
+        const hit = ev.altKey ? null : snappedTo(t, 0, g.snaps, near, g.beats).to;
         setLinedAt(hit);
         put(g, hit ?? t, true);
         return;
       }
       const want = g.at + dx / g.scale;
       const hit = ev.altKey
-        ? { t: hundredth(want), to: null }
-        : g.long > 0
-          ? snappedBlock(want, g.long, g.snaps, near)
-          : snapped(want, g.snaps, near);
+        ? { t: hundredth(want), to: null, beat: false }
+        : snappedTo(want, g.long, g.snaps, near, g.beats);
       setLinedAt(hit.to);
-      put(g, hit.t, true);
+      put(g, hit.t, true, hit.beat);
     };
     const up = () => {
       stop.current?.();
@@ -509,6 +519,13 @@ export function Timeline({
     }
     return out;
   }, [gap, small, scale, view.left, view.width, line.seconds]);
+
+  // The beats in view, for marking: a long song zoomed in has thousands, and only these are drawn.
+  const beatsSeen = useMemo(() => {
+    const from = (view.left - PAD - 8) / scale;
+    const to = (view.left + Math.max(view.width, 600)) / scale;
+    return beats.beats.filter((b) => b.at >= from && b.at <= to);
+  }, [beats, scale, view.left, view.width]);
 
   // ---------------------------------------------------------------- its rows
 
@@ -720,6 +737,7 @@ export function Timeline({
                       src={soundSrc}
                       x={x}
                       scale={scale}
+                      beats={beatsSeen}
                       onGrab={(e, grip) => grab(e, { kind: 'sound', grip })}
                       onNudge={(e) =>
                         nudge(
@@ -783,6 +801,15 @@ export function Timeline({
                 </p>
               </div>
             ) : null}
+            {/* The sound's beats, faintly down every row, so a block can be seen to start on one. */}
+            {beatsSeen.map((b) => (
+              <span
+                key={b.at}
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 w-px bg-success/25"
+                style={{ left: NAMES + x(b.at) }}
+              />
+            ))}
             {line.things.map((t) => (
               <ThingRow
                 key={t.id}
@@ -1052,6 +1079,7 @@ function SoundRow({
   src,
   x,
   scale,
+  beats,
   onGrab,
   onNudge,
 }: {
@@ -1062,6 +1090,8 @@ function SoundRow({
   src: SoundSrc | null;
   x: (t: number) => number;
   scale: number;
+  /** Its beats to mark: the ones in view that there's room for. */
+  beats: readonly SoundBeatAt[];
   onGrab: (e: ReactPointerEvent, grip: SoundGrip) => void;
   onNudge: (e: ReactKeyboardEvent) => void;
 }) {
@@ -1193,6 +1223,16 @@ function SoundRow({
           data-testid="design-timeline-sound-to"
         />
       ) : null}
+      {/* Its beats, over its shape: where they sit on the loud moments, the beat is right. */}
+      {beats.map((b) => (
+        <span
+          key={b.at}
+          aria-hidden
+          className="pointer-events-none absolute w-px bg-success-text/55"
+          style={{ left: x(b.at), top: 2, height: SOUND_ROW - 4 }}
+          data-testid="design-timeline-beat"
+        />
+      ))}
       <Knob
         left={x(fadeIn)}
         top={top}

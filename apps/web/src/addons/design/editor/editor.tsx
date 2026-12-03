@@ -209,7 +209,7 @@ import { MotionPanel, type MotionActions, type SoundPanel } from './motion-panel
 import { PageMenu, type PageMenuActions } from './page-menu';
 import { PagesStrip, type PagesActions } from './pages-strip';
 import { FilmPlayer, type Playing } from './player';
-import { addSoundFile, SoundRefused, type SoundSrc } from './sound';
+import { addSoundFile, soundBeat, SoundRefused, type SoundSrc } from './sound';
 import { PropsPanel, type BlockOf, type PropsActions } from './props';
 import { SidePanel, type SideTab } from './side';
 import { Rail, type RailActions, type RailKey } from './rail';
@@ -1328,6 +1328,7 @@ export default function DesignEditor({
     };
   }, [designId, flush, soundId, soundMet, workspaceId]);
   const [addingSound, setAddingSound] = useState(false);
+  const [findingBeat, setFindingBeat] = useState(false);
   const mayAddFiles = useCan('records.write');
   const sound: SoundPanel = {
     now: doc.sound,
@@ -1340,7 +1341,11 @@ export default function DesignEditor({
         .then((got) => {
           setSoundSrcs((was) => new Map(was).set(got.sound.file, { blob: got.blob }));
           change((d) => withSound(d, got.sound));
-          toast.success(W.sound.added(got.sound.name));
+          toast.success(
+            got.sound.beat
+              ? W.sound.addedWithBeat(got.sound.name, String(got.sound.beat.bpm))
+              : W.sound.added(got.sound.name),
+          );
         })
         .catch((err: unknown) =>
           toast.error(err instanceof SoundRefused ? err.message : W.sound.failed(file.name)),
@@ -1352,7 +1357,29 @@ export default function DesignEditor({
       const typed = (['volume', 'at', 'from', 'to', 'fadeIn', 'fadeOut'] as const).find(
         (k) => typeof to[k] === 'number',
       );
-      change((d) => withSoundChanged(d, to), typed ? `sound:${typed}` : undefined);
+      change(
+        (d) => withSoundChanged(d, to),
+        typed ? `sound:${typed}` : to.beat ? 'sound:beat' : undefined,
+      );
+    },
+    finding: findingBeat,
+    findBeat: () => {
+      const now = docNow.current.sound;
+      if (!now || !soundSrc) return;
+      setFindingBeat(true);
+      soundBeat(soundSrc)
+        .then((beat) => {
+          // The sound may have been swapped or taken off while this one was listened to.
+          if (docNow.current.sound?.file !== now.file) return;
+          if (!beat) {
+            toast.message(W.sound.beatNone(now.name));
+            return;
+          }
+          change((d) => withSoundChanged(d, { beat }));
+          toast.success(W.sound.beatFound(String(beat.bpm)));
+        })
+        .catch(() => toast.error(W.sound.beatCantListen(now.name)))
+        .finally(() => setFindingBeat(false));
     },
     remove: () => {
       change((d) => withSound(d, null));

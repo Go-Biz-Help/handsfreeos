@@ -97,6 +97,10 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   does, until it's set to start again. A still page with a sound can be played: the bar has a button that turns
  *   the sound off and on. It's kept after a reload, played from where it's kept. Download's video says it comes
  *   with its sound. Remove takes it off, and there's nothing to play again.
+ * - The music's beat: a song's beat is found as it's added, and the message says how many a minute. The timeline
+ *   marks every beat; Half as many and Twice as many change the marks. A heading's block and the page's right edge
+ *   dragged near a beat land on it, and the timeline says "on the beat". Take the beat off clears the marks, Find
+ *   the beat puts them back, and it's all kept after a reload.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -2465,4 +2469,116 @@ test('an owner opens the timeline, drags when a heading comes in and how long it
   await expect(editor).toBeVisible();
   await expect(editor.getByTestId('design-timeline-toggle')).toBeVisible();
   await expect(line).toHaveCount(0);
+});
+
+test('an owner adds a song, sees its beat marked on the timeline, and puts a heading and a page on the beat', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-beat');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Summer sale');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const paper = editor.getByTestId('design-page');
+  const player = editor.getByTestId('design-player');
+  const clock = editor.getByTestId('design-timeline-clock');
+  const says = editor.getByTestId('design-timeline-says');
+  const marks = editor.getByTestId('design-timeline-beat');
+  const bpm = editor.getByTestId('design-sound-bpm');
+  const firstAt = editor.getByTestId('design-sound-beat-first');
+  // A drag along the timeline by so many seconds, with the pointer still down at the end of it.
+  const pullAndHold = async (what: ReturnType<typeof editor.getByTestId>, seconds: number) => {
+    const scale = Number(
+      await editor.getByTestId('design-timeline-rows').getAttribute('data-scale'),
+    );
+    const box = (await what.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 6; i++) await page.mouse.move(x + (seconds * scale * i) / 6, y);
+  };
+
+  // A heading that rises in, and the timeline open under the page.
+  await editor.getByTestId('design-add-heading').click();
+  await editor.getByTestId('design-side-motion').click();
+  await editor.getByTestId('design-motion-in-rise').click();
+  await expect(player).toBeVisible();
+  await expect(player).toHaveCount(0, { timeout: 20_000 });
+  await editor.getByTestId('design-timeline-toggle').click();
+  await expect(clock).toHaveText('Plays for 5 s');
+
+  // A song from the computer, eight seconds at 120 beats a minute. Its beat is found as it's added, and the
+  // message says so.
+  await paper.click({ position: { x: 12, y: 12 } });
+  await expect(editor.getByTestId('design-motion-page')).toBeVisible();
+  await editor
+    .getByTestId('design-sound-file')
+    .setInputFiles(fileURLToPath(new URL('./fixtures/beat.mp3', import.meta.url)));
+  await expect(
+    page.getByText(
+      'beat.mp3 plays under your design now, and its beat (120 a minute) is marked on the timeline. Press Play to hear it.',
+    ),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(bpm).toHaveValue('120');
+  // The first beat is a quarter of a second in, give or take how this browser reads an MP3 out.
+  const first = Number(await firstAt.inputValue());
+  expect(first).toBeGreaterThan(0.15);
+  expect(first).toBeLessThan(0.35);
+  const beat = (n: number) => Math.round((first + n * 0.5) * 100) / 100;
+
+  // The timeline marks every beat under the five seconds the design plays: two a second.
+  await expect(marks).toHaveCount(10);
+  await editor.getByTestId('design-sound-beat-half').click();
+  await expect(bpm).toHaveValue('60');
+  await expect(marks).toHaveCount(5);
+  await editor.getByTestId('design-sound-beat-double').click();
+  await expect(bpm).toHaveValue('120');
+  await expect(marks).toHaveCount(10);
+  // The message has gone before anything is dragged: as it leaves, it lies over the timeline's lower rows.
+  await expect(
+    page.getByText('beat.mp3 plays under your design now', { exact: false }),
+  ).toHaveCount(0, { timeout: 15_000 });
+
+  // The heading's block dragged to just short of the third beat lands on it, and the timeline says so.
+  await pullAndHold(editor.getByTestId('design-timeline-in-block'), beat(2) - 0.02);
+  await expect(says).toContainText('on the beat');
+  await expect(editor.getByTestId('design-timeline-lined')).toBeVisible();
+  await page.mouse.up();
+  await editor.getByTestId('design-timeline-name').click();
+  await expect(editor.getByTestId('design-motion-at')).toHaveValue(String(beat(2)));
+
+  // The page's right edge lands on a beat too: the page gives way on it.
+  await pullAndHold(editor.getByTestId('design-timeline-page-1-end'), beat(7) - 0.02 - 5);
+  await expect(says).toHaveText(`Page 1 shows for ${beat(7)} s, on the beat`);
+  await page.mouse.up();
+  await expect(clock).toHaveText(`Plays for ${beat(7)} s`);
+
+  // Taking the beat off clears the marks. Find the beat listens to the sound again and puts them back.
+  await paper.click({ position: { x: 12, y: 12 } });
+  await editor.getByTestId('design-sound-beat-off').click();
+  await expect(marks).toHaveCount(0);
+  await expect(bpm).toHaveCount(0);
+  await editor.getByTestId('design-sound-beat-find').click();
+  await expect(
+    page.getByText('Found 120 beats a minute. They’re marked on the timeline.'),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(bpm).toHaveValue('120');
+  await expect(marks).not.toHaveCount(0);
+  await saved(page);
+
+  // It's kept with the design.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await expect(clock).toHaveText(`Plays for ${beat(7)} s`);
+  await editor.getByTestId('design-side-motion').click();
+  await expect(bpm).toHaveValue('120');
+  await expect(marks).not.toHaveCount(0);
 });

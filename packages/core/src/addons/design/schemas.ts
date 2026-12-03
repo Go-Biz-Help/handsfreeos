@@ -51,7 +51,13 @@ import {
 } from './motion';
 import { StockPhotoFound } from './photos';
 import { DESIGN_GROUPS, DESIGN_SIZE_KEYS, DESIGN_UNITS } from './sizes';
-import { SOUND_AT_MOST, SOUND_FADE_MOST, SOUND_SECONDS_MOST } from './sound';
+import {
+  BEAT_BPM_LEAST,
+  BEAT_BPM_MOST,
+  SOUND_AT_MOST,
+  SOUND_FADE_MOST,
+  SOUND_SECONDS_MOST,
+} from './sound';
 import {
   TABLE_ALIGNS,
   TABLE_CELL_MOST,
@@ -652,7 +658,7 @@ export const DesignStep = z.object({
   do: z
     .enum(DESIGN_STEP_KINDS)
     .describe(
-      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut; startAt, comeInFor, goOutAt and goOutFor for exact times, and ramp). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, fadeOut, playAgain), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one.',
+      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut; startAt, comeInFor, goOutAt and goOutFor for exact times, and ramp). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, fadeOut, playAgain) and its beat, which is marked on the editor’s timeline (bpm, firstBeat), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one.',
     ),
   thingId: z
     .string()
@@ -1130,6 +1136,22 @@ export const DesignStep = z.object({
     .optional()
     .describe(
       'For change_sound: true, a sound shorter than the design starts again when it runs out; false, it plays once and then there’s quiet.',
+    ),
+  bpm: z
+    .number()
+    .min(0)
+    .max(BEAT_BPM_MOST)
+    .optional()
+    .describe(
+      `For change_sound: the sound’s beat, in beats a minute, from ${BEAT_BPM_LEAST} to ${BEAT_BPM_MOST}, as the person tells you (you can’t hear the sound). It only marks the beat on the editor’s timeline, for a person to line things up with: nothing about how the sound is heard changes. 0 takes the beat off.`,
+    ),
+  firstBeat: z
+    .number()
+    .min(0)
+    .max(SOUND_SECONDS_MOST)
+    .optional()
+    .describe(
+      'For change_sound: where the sound’s first beat falls, in seconds from the sound’s own start. For a sound that has a beat, or with bpm in the same step.',
     ),
 });
 export type DesignStep = z.infer<typeof DesignStep>;

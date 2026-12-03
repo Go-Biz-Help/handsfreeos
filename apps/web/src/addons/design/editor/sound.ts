@@ -4,6 +4,7 @@
  * of what's heard when are core's (`@hfos/core/addons/design/sound`); this is only the file.
  */
 import { ATTACHMENT_MAX_BYTES } from '@hfos/core';
+import { findBeat } from '@hfos/core/addons/design/beat';
 import { secondsShown } from '@hfos/core/addons/design/film';
 import {
   SOUND_ENDINGS,
@@ -11,6 +12,7 @@ import {
   SOUND_TYPES,
   soundKindOf,
   type DesignSound,
+  type SoundBeat,
 } from '@hfos/core/addons/design/sound';
 import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
 import { uploadFile } from '@/components/files/upload-zone';
@@ -79,6 +81,9 @@ export function soundSeconds(file: Blob): Promise<number> {
  * Takes the file a person picked as a design's sound: checks it's one a design takes, reads how long it is, and
  * keeps it on the design's own record. Answers the sound as a drawing keeps it, and the file, so it plays at once.
  * Throws `SoundRefused`, saying what's wrong and what to do.
+ *
+ * While the file is on its way it's listened to for its beat (`soundBeat`), so a song arrives with its beat marked
+ * and adding it is still one step to undo. A sound with no beat, or one that can't be listened to, has none.
  */
 export async function addSoundFile(
   workspaceId: string,
@@ -101,6 +106,7 @@ export async function addSoundFile(
     );
   // Said by its ending: a browser calls an M4A three different things, and core's files take one.
   const typed = new File([file], name, { type: kind });
+  const listening = soundBeat({ blob: typed }).catch(() => null);
   let fileId: string;
   try {
     fileId = await uploadFile(workspaceId, 'custom_record', designId, typed);
@@ -110,11 +116,13 @@ export async function addSoundFile(
       e instanceof ApiError && e.status < 500 ? errorMessage(e, S.failed(name)) : S.failed(name),
     );
   }
+  const beat = await listening;
   return {
     sound: {
       file: fileId,
       name,
       seconds: Math.min(SOUND_SECONDS_MOST, Math.max(0.1, Math.round(seconds * 10) / 10)),
+      ...(beat ? { beat } : {}),
     },
     blob: typed,
   };
@@ -179,11 +187,16 @@ export function soundShape(fileId: string, src: SoundSrc): Promise<SoundShape> {
   return made;
 }
 
-async function shapeOf(src: SoundSrc): Promise<SoundShape> {
+/** A sound read out whole, at a low rate: what its shape is drawn from and its beat is found in. */
+async function readOut(src: SoundSrc): Promise<AudioBuffer> {
   if (typeof OfflineAudioContext === 'undefined')
     throw new Error('No way to read a sound out here.');
   const bytes = await soundBytes(src);
-  const heard = await new OfflineAudioContext(1, 1, SHAPE_RATE).decodeAudioData(bytes);
+  return new OfflineAudioContext(1, 1, SHAPE_RATE).decodeAudioData(bytes);
+}
+
+async function shapeOf(src: SoundSrc): Promise<SoundShape> {
+  const heard = await readOut(src);
   const per = heard.sampleRate / PEAKS_A_SECOND;
   const peaks = new Float32Array(Math.ceil(heard.length / per));
   let loudest = 0;
@@ -201,4 +214,22 @@ async function shapeOf(src: SoundSrc): Promise<SoundShape> {
     }
   }
   return { peaks, each: PEAKS_A_SECOND, most: loudest };
+}
+
+// ------------------------------------------------------------------------------------------------ its beat
+
+/**
+ * A sound's beat, found by listening to it (core's `findBeat`; docs/designstudio.md, "The music's beat"): how many
+ * a minute and where the first falls, or null for a sound with no steady beat. Rejects when the sound can't be got
+ * or this browser can't read it out.
+ */
+export async function soundBeat(src: SoundSrc): Promise<SoundBeat | null> {
+  const heard = await readOut(src);
+  // Its channels as one: a beat is in all of them.
+  const all = new Float32Array(heard.length);
+  for (let c = 0; c < heard.numberOfChannels; c++) {
+    const data = heard.getChannelData(c);
+    for (let i = 0; i < all.length; i++) all[i]! += data[i]! / heard.numberOfChannels;
+  }
+  return findBeat(all, heard.sampleRate);
 }

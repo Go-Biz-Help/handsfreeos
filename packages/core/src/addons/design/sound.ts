@@ -41,8 +41,24 @@ export const SOUND_AT_MOST = 900;
 /** A sound starts somewhere inside itself with at least this much left to hear, in seconds. */
 export const SOUND_START_ROOM = 0.5;
 
+/** The slowest and the fastest beat a sound can be said to have, in beats a minute. */
+export const BEAT_BPM_LEAST = 40;
+export const BEAT_BPM_MOST = 240;
+
 const tenth = (n: number): number => Math.round(n * 10) / 10;
 const hundredth = (n: number): number => Math.round(n * 100) / 100;
+
+/**
+ * A sound's beat (docs/designstudio.md, "The music's beat"): how many a minute, and where in the sound's own file
+ * the first one falls. The browser that added the sound finds it by listening (`beat.ts`), and a person can put it
+ * right. It only marks time for things to be lined up with: nothing about how the sound is heard depends on it.
+ */
+export const SoundBeat = z.object({
+  bpm: z.number().min(BEAT_BPM_LEAST).max(BEAT_BPM_MOST),
+  /** Seconds from the sound's own start. */
+  first: z.number().min(0).max(SOUND_SECONDS_MOST),
+});
+export type SoundBeat = z.infer<typeof SoundBeat>;
 
 /**
  * A design's sound, as its drawing keeps it. Only what a person picked is kept: a part left out is the usual (as
@@ -76,12 +92,14 @@ export const DesignSound = z.object({
    * end. Read only while `fade` isn't `false`.
    */
   fadeOut: z.number().min(0).max(SOUND_FADE_MOST).optional(),
+  /** Its beat, for a sound that has one. Left out: nothing is marked. */
+  beat: SoundBeat.optional(),
 });
 export type DesignSound = z.infer<typeof DesignSound>;
 
 /**
  * What can be changed about a sound that's there. A part left out stays. `to: null` is back to the sound's own end,
- * and `fadeOut: 0` is no fade out (the same as `fade: false`).
+ * `fadeOut: 0` is no fade out (the same as `fade: false`), and `beat: null` takes its beat off.
  */
 export interface SoundChange {
   readonly volume?: number;
@@ -92,6 +110,7 @@ export interface SoundChange {
   readonly to?: number | null;
   readonly fadeIn?: number;
   readonly fadeOut?: number;
+  readonly beat?: SoundBeat | null;
 }
 
 /** A sound with nothing kept that says the usual, and every number in its range. */
@@ -116,6 +135,13 @@ export function tidySound(sound: DesignSound): DesignSound {
     SOUND_FADE_MOST,
     Math.max(0.1, hundredth(sound.fadeOut ?? SOUND_FADE_SECONDS)),
   );
+  // A beat is kept finely enough that its marks are still on the music at the end of a long song.
+  const beat = sound.beat
+    ? {
+        bpm: Math.min(BEAT_BPM_MOST, Math.max(BEAT_BPM_LEAST, hundredth(sound.beat.bpm))),
+        first: Math.min(seconds, Math.max(0, hundredth(sound.beat.first))),
+      }
+    : undefined;
   return {
     file: sound.file,
     name: sound.name,
@@ -130,6 +156,7 @@ export function tidySound(sound: DesignSound): DesignSound {
     // A fade out a person gave a length is kept as said, even when it's the usual second: it's then that long
     // wherever the sound ends.
     ...(fades && sound.fadeOut !== undefined ? { fadeOut } : {}),
+    ...(beat ? { beat } : {}),
   };
 }
 
@@ -146,8 +173,9 @@ export function soundChanged(sound: DesignSound, change: SoundChange): DesignSou
         : change.fade
           ? undefined
           : (false as const);
-  const { to: wasTo, fadeOut: wasFadeOut, ...rest } = sound;
+  const { to: wasTo, fadeOut: wasFadeOut, beat: wasBeat, ...rest } = sound;
   const to = change.to === undefined ? wasTo : (change.to ?? undefined);
+  const beat = change.beat === undefined ? wasBeat : (change.beat ?? undefined);
   const fadeOut =
     change.fadeOut === undefined ? wasFadeOut : change.fadeOut > 0 ? change.fadeOut : undefined;
   return tidySound({
@@ -160,6 +188,7 @@ export function soundChanged(sound: DesignSound, change: SoundChange): DesignSou
     ...(to === undefined ? {} : { to }),
     ...(change.fadeIn === undefined ? {} : { fadeIn: change.fadeIn }),
     ...(fadeOut === undefined ? {} : { fadeOut }),
+    ...(beat ? { beat } : {}),
   });
 }
 
@@ -210,6 +239,38 @@ export function soundParts(sound: DesignSound, length: number, before = 0): read
     if (!sound.again) break;
   }
   return parts;
+}
+
+/** A beat of the sound, as it falls in what's playing. */
+export interface SoundBeatAt {
+  /** When, in seconds from the start of what's playing. */
+  readonly at: number;
+  /** Which of the sound's beats it is, counted from its first (0). */
+  readonly n: number;
+}
+
+/** The most beats ever marked: ten minutes of the fastest beat there is. */
+const BEATS_MOST = (SOUND_SECONDS_MOST / 60) * BEAT_BPM_MOST;
+
+/**
+ * When a sound's beats fall while it's heard under something that plays for `length` seconds, soonest first. They
+ * are the sound's own, so cutting its start off or moving it moves them with it, and a sound that starts again
+ * starts its beats again. None for a sound with no beat.
+ */
+export function soundBeats(sound: DesignSound, length: number, before = 0): readonly SoundBeatAt[] {
+  const beat = sound.beat;
+  if (!beat) return [];
+  const gap = 60 / beat.bpm;
+  const out: SoundBeatAt[] = [];
+  for (const part of soundParts(sound, length, before)) {
+    // The first of its beats at or after where this stretch starts in the sound itself.
+    for (let n = Math.max(0, Math.ceil((part.from - beat.first) / gap - 1e-6)); ; n++) {
+      const inSound = beat.first + n * gap;
+      if (inSound >= part.from + part.seconds - 1e-6 || out.length >= BEATS_MOST) break;
+      out.push({ at: hundredth(part.at + inSound - part.from), n });
+    }
+  }
+  return out;
 }
 
 /** When a sound is heard under something that plays, counted from the start of what's playing. */
