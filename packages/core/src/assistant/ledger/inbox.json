@@ -1,7 +1,7 @@
 {
   "area": "inbox",
   "title": "Inbox, a conversation, phone calls and video calls",
-  "checkedOn": "2026-12-02",
+  "checkedOn": "2026-12-03",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/inbox.tsx": "310744fe4a62",
     "apps/mobile/src/app/app/w/[workspaceId]/call/[callId].tsx": "1113c4963af3",
@@ -12,13 +12,21 @@
     "apps/mobile/src/components/inbox/conversation-parts.tsx": "3e7f3e35d4a4",
     "apps/mobile/src/components/inbox/conversation-row.tsx": "15142ba0c73a",
     "apps/mobile/src/components/inbox/folder-sheet.tsx": "e29fe12300a1",
+    "apps/mobile/src/components/inbox/lane-switcher.tsx": "0c52a367c4df",
+    "apps/mobile/src/components/inbox/link-person-sheet.tsx": "c301d981da66",
+    "apps/mobile/src/components/inbox/media-viewer.tsx": "4785c51fbcda",
     "apps/mobile/src/components/inbox/my-cell-card.tsx": "292ae0ecad2a",
     "apps/mobile/src/components/inbox/new-message-sheet.tsx": "e7533cb4de86",
     "apps/mobile/src/components/inbox/own-mail-draft.tsx": "35d7eda8bc1d",
     "apps/mobile/src/components/inbox/pending-reply.tsx": "aaf7f03fba24",
+    "apps/mobile/src/components/inbox/rich-editor.tsx": "45782269637a",
+    "apps/mobile/src/components/inbox/rich-message.tsx": "662687f764d4",
     "apps/mobile/src/components/inbox/send-later-sheet.tsx": "1e8519dcb0f7",
     "apps/mobile/src/components/inbox/show-picker.tsx": "ac2ca521857d",
-    "apps/mobile/src/components/ui/filter-chip.tsx": "d67381860b2a",
+    "apps/mobile/src/components/inbox/social-icons.tsx": "a8799c516ca8",
+    "apps/mobile/src/components/inbox/thread-items.tsx": "34fc57d2e3d4",
+    "apps/mobile/src/components/inbox/voicemail-player.tsx": "a8feb701c095",
+    "apps/mobile/src/components/ui/filter-chip.tsx": "c725a279d392",
     "apps/mobile/src/inbox/actions.ts": "ec4249ca616b",
     "apps/mobile/src/inbox/calls.ts": "4ecefb579b2c",
     "apps/mobile/src/inbox/cell.ts": "a6c92858a696",
@@ -70,8 +78,9 @@
     "apps/web/src/components/inbox/conversation-view.tsx": "172c5559d98c",
     "apps/web/src/components/inbox/conversations-card.tsx": "f83a51270af2",
     "apps/web/src/components/inbox/draft-card.tsx": "7ec45d4ba7f9",
+    "apps/web/src/components/inbox/folder-bits.tsx": "f4bfb9c5e9e8",
     "apps/web/src/components/inbox/hooks.ts": "f99eea96880e",
-    "apps/web/src/components/inbox/inbox-shell.tsx": "b68898eb299e",
+    "apps/web/src/components/inbox/inbox-shell.tsx": "bc2f07e68268",
     "apps/web/src/components/inbox/lane-switcher.tsx": "413638277229",
     "apps/web/src/components/inbox/link-person-dialog.tsx": "e4b3f3895ca0",
     "apps/web/src/components/inbox/mail-body.tsx": "affc47036e13",
@@ -82,6 +91,7 @@
     "apps/web/src/components/inbox/new-message-dialog.tsx": "414dfb22318d",
     "apps/web/src/components/inbox/rich-editor.tsx": "c594a4e0ed14",
     "apps/web/src/components/inbox/rich-message.tsx": "2197f796284c",
+    "apps/web/src/components/inbox/send-later-menu.tsx": "d93d1f8f8cd8",
     "apps/web/src/components/inbox/show-menu.tsx": "8bdb6b01f134",
     "apps/web/src/components/inbox/social-bits.tsx": "6aa8eafe26c4",
     "apps/web/src/components/inbox/template-picker.tsx": "2624a76622ae",
@@ -96,6 +106,7 @@
     "apps/web/src/components/video-call/call-panels.tsx": "327306ddc841",
     "apps/web/src/components/video-call/call-room.tsx": "27b4235b2483",
     "apps/web/src/components/video-call/call-stage.tsx": "6640fa5416c2",
+    "apps/web/src/components/video-call/chat-text.tsx": "4bf41ffbf897",
     "apps/web/src/components/video-call/coach-float.tsx": "f4d4132cb46e",
     "apps/web/src/components/video-call/customer-call.tsx": "95df1e2ea086",
     "apps/web/src/components/video-call/link-call.tsx": "463d1bf669c9",
@@ -975,8 +986,8 @@
       "path": "Thread → photos and videos",
       "kind": "see",
       "file": "apps/web/src/components/inbox/message-log.tsx:274",
-      "covered": "partly",
-      "by": "get_conversation files (names and kinds; the pictures themselves aren’t read)"
+      "covered": "yes",
+      "by": "get_conversation files (names and kinds); open_conversation_file messageId and file opens one with a 5-minute link"
     },
     {
       "path": "Thread → media viewer → Download / Share",
@@ -997,7 +1008,7 @@
       "kind": "see",
       "file": "apps/web/src/components/inbox/attachment-chip.tsx:32",
       "covered": "yes",
-      "by": "get_conversation files"
+      "by": "get_conversation files; open_conversation_file opens one with a 5-minute link"
     },
     {
       "path": "Thread → reply-to quote",
@@ -1087,8 +1098,8 @@
       "path": "Thread → call card → recording player",
       "kind": "do",
       "file": "apps/web/src/components/calls/call-card.tsx:42",
-      "covered": "person",
-      "by": "listening is the person’s own; get_conversation says recorded and gives the transcript"
+      "covered": "yes",
+      "by": "open_conversation_file callId gives a 5-minute link that plays it; get_conversation says recorded and gives the transcript"
     },
     {
       "path": "Thread → call card → transcript",
@@ -1108,8 +1119,8 @@
       "path": "Thread → voicemail player",
       "kind": "do",
       "file": "apps/web/src/components/calls/voicemail-player.tsx:77",
-      "covered": "partly",
-      "by": "transcript only, no audio"
+      "covered": "yes",
+      "by": "open_conversation_file callId gives a 5-minute link that plays it; get_conversation gives its words"
     },
     {
       "path": "Thread → email → subject and body",
@@ -1137,7 +1148,7 @@
       "kind": "see",
       "file": "apps/web/src/components/inbox/mail-card.tsx:113",
       "covered": "yes",
-      "by": "get_conversation files"
+      "by": "get_conversation files; open_conversation_file opens one with a 5-minute link"
     },
     {
       "path": "Thread → email → status, Retry",
@@ -1822,8 +1833,8 @@
       "path": "Timeline → voicemail",
       "kind": "see",
       "file": "apps/web/src/components/timeline/timeline.tsx:195",
-      "covered": "partly",
-      "by": "recent_calls transcript"
+      "covered": "yes",
+      "by": "recent_calls transcript; open_conversation_file callId plays it"
     },
     {
       "path": "Timeline → email attachments",
@@ -2430,14 +2441,14 @@
     {
       "path": "Phone Thread → an email → **bold** words, and the signature a sent one went with",
       "kind": "see",
-      "file": "apps/mobile/src/components/inbox/thread-items.tsx:455",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:378",
       "covered": "yes",
       "by": "read_conversation_thread items body, signature"
     },
     {
       "path": "Phone Thread → an email → Reply / Reply all",
       "kind": "do",
-      "file": "apps/mobile/src/components/inbox/thread-items.tsx:480",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:471",
       "covered": "yes",
       "by": "send_email inReplyToMessageId, cc"
     },
@@ -2458,9 +2469,226 @@
     {
       "path": "Phone Thread → an email sent later → when it goes, Cancel send (its words go back in the box)",
       "kind": "do",
-      "file": "apps/mobile/src/components/inbox/thread-items.tsx:498",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:495",
       "covered": "yes",
       "by": "manage_conversation cancel_held_text"
+    },
+    {
+      "path": "Inbox → New folder… / a folder → Rename: the name box (Make folder or Save; a blank, too long or taken name is refused)",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/folder-bits.tsx:97",
+      "covered": "yes",
+      "by": "mail_folder.create, mail_folder.rename: a blank, too long or taken name is refused in the same words"
+    },
+    {
+      "path": "Inbox → a folder → Remove → Remove …? (its conversations go back to the Inbox; no messages are deleted) → Remove folder",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/folder-bits.tsx:134",
+      "covered": "yes",
+      "by": "mail_folder.delete on a Confirm card"
+    },
+    {
+      "path": "Inbox → Move to folder → Moved to …, It’s in … already, or how many didn’t move and why",
+      "kind": "see",
+      "file": "apps/web/src/components/inbox/folder-bits.tsx:178",
+      "covered": "yes",
+      "by": "conversation.move_to_folder result and its refusal, once for each conversation"
+    },
+    {
+      "path": "Inbox → Move to folder (one, or a Select of many) → Move to Inbox, a folder, No folders yet, New folder…",
+      "kind": "do",
+      "file": "apps/web/src/components/inbox/folder-bits.tsx:233",
+      "covered": "yes",
+      "by": "conversation.move_to_folder (folderId null for the Inbox), once for each conversation; read_inbox_summary folders; mail_folder.create"
+    },
+    {
+      "path": "Composer → email → Send later → Pick a date and time: in the business’s time zone; pick both, a time that’s passed or over a year away is refused",
+      "kind": "see",
+      "file": "apps/web/src/components/inbox/send-later-menu.tsx:100",
+      "covered": "yes",
+      "by": "send_email sendAt: the card says when it sends; over a year away is refused, and a time already passed sends it now"
+    },
+    {
+      "path": "Composer → rich → what a phone without RCS gets (the choices written out), or what’s wrong with it",
+      "kind": "see",
+      "file": "apps/web/src/components/inbox/rich-editor.tsx:362",
+      "covered": "yes",
+      "by": "send_text card Without RCS; its refusals"
+    },
+    {
+      "path": "Video → Chat → links in a message (web addresses and emails open)",
+      "kind": "see",
+      "file": "apps/web/src/components/video-call/chat-text.tsx:11",
+      "covered": "yes",
+      "by": "read_video_call_chat gives the words, links and all"
+    },
+    {
+      "path": "Phone Thread → photos and videos (press to open; one that won’t load says so)",
+      "kind": "see",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:87",
+      "covered": "yes",
+      "by": "get_conversation files; open_conversation_file messageId and file opens one with a 5-minute link"
+    },
+    {
+      "path": "Phone Thread → customer and business messages: who sent it (the AI teammate, and whose OK), delivery, SMS or RCS",
+      "kind": "see",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:227",
+      "covered": "yes",
+      "by": "get_conversation at, from, approvedBy, status, went"
+    },
+    {
+      "path": "Phone Thread → held message line → Cancel",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:265",
+      "covered": "yes",
+      "by": "unsent_messages; manage_conversation cancel_held_text"
+    },
+    {
+      "path": "Phone Thread → came by your video link / file link",
+      "kind": "see",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:299",
+      "covered": "yes",
+      "by": "get_conversation files cameBy"
+    },
+    {
+      "path": "Phone Thread → a failed message → Retry",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:352",
+      "covered": "yes",
+      "by": "unsent_messages why; manage_conversation send_again"
+    },
+    {
+      "path": "Phone Thread → an email card: subject, from, to and cc, files",
+      "kind": "see",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:383",
+      "covered": "yes",
+      "by": "get_conversation subject, fromAddress, toAddresses, cc, files"
+    },
+    {
+      "path": "Phone Thread → an email that failed → Try again",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:527",
+      "covered": "yes",
+      "by": "unsent_messages why; manage_conversation send_again"
+    },
+    {
+      "path": "Phone Thread → a file chip (press to open it)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:576",
+      "covered": "yes",
+      "by": "get_conversation files; open_conversation_file opens it with a 5-minute link"
+    },
+    {
+      "path": "Phone Thread → a call → Show the record / Hide (its transcript)",
+      "kind": "see",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:602",
+      "covered": "yes",
+      "by": "get_conversation transcript"
+    },
+    {
+      "path": "Phone Thread → call card: direction, length, who answered, recorded",
+      "kind": "see",
+      "file": "apps/mobile/src/components/inbox/thread-items.tsx:631",
+      "covered": "yes",
+      "by": "get_conversation calls; open_conversation_file callId plays its recording"
+    },
+    {
+      "path": "Phone Conversation → lane switcher → a line (unread count)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/lane-switcher.tsx:65",
+      "covered": "yes",
+      "by": "get_conversation lanes; send_text, send_email, reply_in_conversation with the lane’s conversationId"
+    },
+    {
+      "path": "Phone Conversation → lane switcher → All lines",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/lane-switcher.tsx:73",
+      "covered": "yes",
+      "by": "get_conversation allLines: each message says its line"
+    },
+    {
+      "path": "Phone Conversation → Link to a person (search, pick one, nobody by that name)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/link-person-sheet.tsx:54",
+      "covered": "yes",
+      "by": "search_customers; manage_conversation link_customer"
+    },
+    {
+      "path": "Phone Thread → voicemail player (play, pause; needs signal, or the recording is missing)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/voicemail-player.tsx:97",
+      "covered": "yes",
+      "by": "open_conversation_file callId gives a 5-minute link that plays it; get_conversation gives its words"
+    },
+    {
+      "path": "Phone Thread → photo or video viewer → Close, zoom, swipe away",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/media-viewer.tsx:138",
+      "covered": "person",
+      "by": "looking at it is the person’s own; open_conversation_file opens the same file"
+    },
+    {
+      "path": "Phone Thread → photo or video viewer → Share (one that won’t share says so)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/media-viewer.tsx:151",
+      "covered": "person",
+      "by": "shares from the person’s own phone"
+    },
+    {
+      "path": "Phone Thread → a video that won’t play here (share it instead)",
+      "kind": "see",
+      "file": "apps/mobile/src/components/inbox/media-viewer.tsx:225",
+      "covered": "person",
+      "by": "whether a video plays is this phone’s; get_conversation lists each file’s name and kind"
+    },
+    {
+      "path": "Phone Composer → rich editor → buttons (reply, link, call)",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/rich-editor.tsx:41",
+      "covered": "yes",
+      "by": "send_text rich buttons"
+    },
+    {
+      "path": "Phone Composer → rich editor → a card (title, words, buttons) or a carousel of cards with pictures",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/rich-editor.tsx:134",
+      "covered": "partly",
+      "by": "send_text rich card; a carousel needs its pictures uploaded, which is the person’s"
+    },
+    {
+      "path": "Phone Composer → rich editor → what a phone without RCS gets, or what’s wrong with it",
+      "kind": "see",
+      "file": "apps/mobile/src/components/inbox/rich-editor.tsx:364",
+      "covered": "yes",
+      "by": "send_text card Without RCS; its refusals"
+    },
+    {
+      "path": "Phone Composer → rich editor → a card’s picture: Camera or Library",
+      "kind": "do",
+      "file": "apps/mobile/src/components/inbox/rich-editor.tsx:386",
+      "covered": "never",
+      "by": "file.begin_upload on NEVER list"
+    },
+    {
+      "path": "Phone Thread → rich content (buttons, a card, a carousel, the button they pressed, went as a text)",
+      "kind": "see",
+      "file": "apps/mobile/src/components/inbox/rich-message.tsx:161",
+      "covered": "yes",
+      "by": "get_conversation carried, tapped"
+    },
+    {
+      "path": "Phone Thread → transport tag (SMS, RCS, iMessage)",
+      "kind": "see",
+      "file": "apps/mobile/src/components/inbox/rich-message.tsx:238",
+      "covered": "yes",
+      "by": "get_conversation went"
+    },
+    {
+      "path": "Phone Inbox → Messenger and Instagram marks on rows and in the thread",
+      "kind": "see",
+      "file": "apps/mobile/src/components/inbox/social-icons.tsx:21",
+      "covered": "yes",
+      "by": "find_conversations channel; get_conversation channel"
     }
   ],
   "gaps": [
@@ -2743,6 +2971,26 @@
       "fix": "send_text’s card has Length (segmentCounterLabel) and its result length, left out with buttons (written out for a phone without RCS) or when it can’t send.",
       "status": "fixed",
       "pr": 785
+    },
+    {
+      "id": "inbox-29",
+      "severity": "medium",
+      "kind": "read",
+      "where": "Thread → photos, videos, attachments, call recordings and voicemail (web and phone)",
+      "gap": "get_conversation named a message’s files and said a call was recorded, but the Assistant couldn’t open any of them: a photo a customer texted, an email’s attachment or a voicemail stayed on the screen only.",
+      "fix": "open_conversation_file (messageId and file, or callId) reads the message or call as the person and gives the same five-minute link open_file does, shown in the browser for a picture, recording, video or PDF and saved under its name otherwise. A message they took back, or one they can’t see, is refused in plain words.",
+      "status": "fixed",
+      "pr": 892
+    },
+    {
+      "id": "inbox-30",
+      "severity": "low",
+      "kind": "read",
+      "where": "Composer → rich (web and phone): what a phone without RCS gets",
+      "gap": "send_text’s card named the buttons but not what a phone without RCS gets, which the composer shows under Add buttons or a card.",
+      "fix": "send_text’s card has Without RCS: the words with the choices written out, as core writes them (plainFaceOf).",
+      "status": "fixed",
+      "pr": 892
     }
   ]
 }

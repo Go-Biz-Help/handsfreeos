@@ -491,6 +491,167 @@ describe('open_file', () => {
   });
 });
 
+describe('open_conversation_file', () => {
+  let conversationId: string;
+  /** A photo the customer texted and a PDF with it; a reply of ours with a price list; one they took back. */
+  let photos: string;
+  let ours: string;
+  let unsent: string;
+  let words: string;
+  let recorded: string;
+  let unrecorded: string;
+  let mine: string;
+  const photo = Buffer.from('a photo of the leak under the sink');
+  /** A file stored in the telephony bucket, as a picture message or a recording leaves it. */
+  const kept = async (name: string, mime: string, bytes: Buffer) => {
+    const objectPath = `${w.workspaceId}/${randomUUID()}/${name}`;
+    await w.s.store.upload('telephony', objectPath, bytes, mime);
+    return { bucket: 'telephony', objectPath, contentType: mime, sizeBytes: bytes.length, name };
+  };
+  const message = async (
+    conversation: string,
+    direction: 'inbound' | 'outbound',
+    media: unknown[],
+    more: { unsent?: boolean } = {},
+  ) =>
+    (
+      await rows<{ id: string }>(
+        admin(),
+        sql`insert into app.messages (workspace_id, conversation_id, channel, direction, status, body_text, media,
+              unsent_at)
+            values (${w.workspaceId}, ${conversation}, 'sms', ${direction},
+              ${direction === 'inbound' ? 'received' : 'sent'}, ${more.unsent ? null : 'Here you go'},
+              ${JSON.stringify(media)}::jsonb, ${more.unsent ? sql`now()` : null})
+            returning id`,
+      )
+    )[0]!.id;
+  const call = async (path: string | null, voicemail: boolean) =>
+    (
+      await rows<{ id: string }>(
+        admin(),
+        sql`insert into app.calls (workspace_id, conversation_id, direction, from_e164, to_e164, status, started_at,
+              is_voicemail, recording_object_path, recording_seconds)
+            values (${w.workspaceId}, ${conversationId}, 'inbound', '+15125550199', '+15125550000', 'completed',
+              now() - interval '1 hour', ${voicemail}, ${path}, ${path ? 42 : null})
+            returning id`,
+      )
+    )[0]!.id;
+  const as = (who: 'owner' | 'member'): ToolContext =>
+    who === 'owner'
+      ? ctx()
+      : {
+          ...ctx(),
+          actor: { type: 'human', userId: member.id, email: member.email, claims: member.claims },
+        };
+  const open = async (args: Record<string, unknown>, who: 'owner' | 'member' = 'owner') =>
+    (
+      await tools().run(
+        assistantToolByName.get('open_conversation_file')!,
+        argsOf('open_conversation_file', args),
+        as(who),
+      )
+    ).result as Record<string, unknown>;
+
+  beforeAll(async () => {
+    const conversation = async (counterpart: string, privateTo: string | null) =>
+      (
+        await rows<{ id: string }>(
+          admin(),
+          sql`insert into app.conversations (workspace_id, channel, counterpart, status, last_message_at, private_to)
+              values (${w.workspaceId}, 'sms', ${counterpart}, 'open', now(), ${privateTo})
+              returning id`,
+        )
+      )[0]!.id;
+    conversationId = await conversation('+15125550199', null);
+    photos = await message(conversationId, 'inbound', [
+      await kept('IMG_0042.jpg', 'image/jpeg', photo),
+      await kept('Estimate.pdf', 'application/pdf', Buffer.from('%PDF-1.4 the estimate')),
+    ]);
+    ours = await message(conversationId, 'outbound', [
+      await kept(
+        'Price list.xlsx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        Buffer.from('cells'),
+      ),
+    ]);
+    // Taken back, a message keeps nothing: no words and no files.
+    unsent = await message(conversationId, 'inbound', [], { unsent: true });
+    words = await message(conversationId, 'inbound', []);
+    const voicemail = await kept('voicemail.mp3', 'audio/mpeg', Buffer.from('ID3 a voicemail'));
+    recorded = await call(voicemail.objectPath, true);
+    unrecorded = await call(null, false);
+    // The owner's own mail, which nobody else on the team sees.
+    mine = await message(await conversation('+15125550188', w.owner.id), 'inbound', [
+      await kept('Mine.jpg', 'image/jpeg', Buffer.from('my own')),
+    ]);
+  });
+
+  it('opens a photo a customer texted in the browser, its name marked as theirs, for five minutes', async () => {
+    const opened = await open({ messageId: photos });
+    expect(opened).toMatchObject({
+      file: { customer_wrote: 'IMG_0042.jpg' },
+      type: 'image/jpeg',
+      size: '1 KB',
+      of: 'File 1 of 2',
+    });
+    expect(opened['note']).toMatch(/works for 5 minutes and opens the file/);
+    const shown = await fetch(String(opened['link']));
+    expect(shown.status).toBe(200);
+    expect(Buffer.from(await shown.arrayBuffer()).toString()).toBe(photo.toString());
+    expect(shown.headers.get('content-disposition') ?? '').not.toMatch(/attachment/);
+    // The second file of the same message, a PDF, opens too.
+    expect(await open({ messageId: photos, file: 2 })).toMatchObject({
+      file: { customer_wrote: 'Estimate.pdf' },
+      of: 'File 2 of 2',
+    });
+  });
+
+  it('saves a spreadsheet of ours under its name, and plays a voicemail', async () => {
+    const sheet = await open({ messageId: ours });
+    expect(sheet['file']).toBe('Price list.xlsx');
+    expect(sheet['note']).toMatch(/downloads the file/);
+    const saved = await fetch(String(sheet['link']));
+    expect(saved.status).toBe(200);
+    expect(saved.headers.get('content-disposition') ?? '').toMatch(
+      /Price list\.xlsx|Price%20list\.xlsx/,
+    );
+
+    const voicemail = await open({ callId: recorded });
+    expect(voicemail).toMatchObject({ file: 'Voicemail', seconds: 42 });
+    const played = await fetch(String(voicemail['link']));
+    expect(played.status).toBe(200);
+    expect(Buffer.from(await played.arrayBuffer()).toString()).toBe('ID3 a voicemail');
+  });
+
+  it('refuses what there’s nothing to open, and says which to pick', async () => {
+    await expect(open({ messageId: unsent })).rejects.toThrow('They took that message back');
+    await expect(open({ messageId: words })).rejects.toThrow('That message has no photos or files');
+    await expect(open({ messageId: photos, file: 3 })).rejects.toThrow(
+      'That message has 2 files, so open one of 1 to 2.',
+    );
+    await expect(open({ callId: unrecorded })).rejects.toThrow('That call wasn’t recorded');
+    await expect(open({})).rejects.toThrow('Say which one to open');
+    await expect(open({ messageId: photos, callId: recorded })).rejects.toThrow(
+      'Say which one to open',
+    );
+    await expect(open({ messageId: randomUUID() })).rejects.toThrow(
+      'That message isn’t one you can open',
+    );
+  });
+
+  it('opens only what the person can see in the Inbox', async () => {
+    // The owner's own mail is theirs alone: a teammate gets no file from it.
+    expect((await open({ messageId: mine }))['file']).toEqual({ customer_wrote: 'Mine.jpg' });
+    await expect(open({ messageId: mine }, 'member')).rejects.toThrow(
+      'That message isn’t one you can open',
+    );
+    // A conversation the whole team shares opens for the teammate too.
+    expect((await open({ messageId: photos }, 'member'))['file']).toEqual({
+      customer_wrote: 'IMG_0042.jpg',
+    });
+  });
+});
+
 /** A make_file (or make_qr_code) call as the runtime keeps it: its record, under the person's own thread. */
 async function keepCall(record: Record<string, unknown>, tool = 'make_file'): Promise<void> {
   const [thread] = await rows<{ id: string }>(

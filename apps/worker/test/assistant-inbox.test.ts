@@ -677,6 +677,8 @@ describe('texting and emailing', () => {
       expect(field(anyway.card, 'Buttons')).toBe('Yes · No');
       // Written out for a phone without RCS, buttons make the count the buttons’ to say.
       expect(field(anyway.card, 'Length')).toBeUndefined();
+      // What a phone without RCS gets, as the composer's note shows it: the words with the choices written out.
+      expect(field(anyway.card, 'Without RCS')).toMatch(/^Can you make it\?[\s\S]*Yes[\s\S]*No/);
       expect((await commit('send_text', now)).outcome).toBe('Sent to Dana Park');
       const went = await lastMessage(danaText);
       expect(went.body_text).toMatch(/^Can you make it\?/);

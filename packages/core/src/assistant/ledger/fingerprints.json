@@ -1813,12 +1813,12 @@
   "packages/core/src/account/notification-rows.ts": "bcc2d3ea8acf",
   "packages/core/src/addons/outreach/manifest.ts": "8e3ab303f2e2",
   "packages/core/src/addons/realestate/manifest.ts": "b147a52c6511",
-  "packages/core/src/assistant/coverage.ts": "2c3b167dec0e",
+  "packages/core/src/assistant/coverage.ts": "c5df84088829",
   "packages/core/src/assistant/screen-reads.ts": "eb2345443967",
   "packages/core/src/assistant/settings-map.ts": "6c14917ea1b7",
   "packages/core/src/assistant/tools-content.ts": "ef91cfc662aa",
   "packages/core/src/assistant/tools-extra.ts": "b392dbbef007",
-  "packages/core/src/assistant/tools.ts": "87860e99d8ae",
+  "packages/core/src/assistant/tools.ts": "bd5a43ce111b",
   "packages/core/src/automations/catalog.ts": "e61bb9bc9c68",
   "packages/core/src/bin-words.ts": "bb375c9fcc32"
 }

@@ -11,6 +11,7 @@ import {
   isScreenActionTool,
   isScreenReadTool,
   normalizePhone,
+  plainFaceOf,
   segmentCounterLabel,
   sendsWhen,
   SOCIAL_CHANNEL_NAMES,
@@ -740,6 +741,14 @@ const sendText: ConfirmTool = {
     // The composer's counter: how many texts the words take ("52 / 160 · 1 text"). Buttons are written out for a
     // phone without RCS, so with them the count is the card's buttons' to say.
     const length = t.blocked || args['rich'] ? null : segmentCounterLabel(String(args['body']));
+    // What a phone without RCS gets, as the composer's note shows it under Add buttons or a card.
+    const plain =
+      !t.blocked && args['rich'] && String(args['body']).trim()
+        ? plainFaceOf(
+            String(args['body']).trim(),
+            args['rich'] as Parameters<typeof plainFaceOf>[1],
+          )
+        : null;
     return {
       card: confirmCard(toolCallId, 'send_text', {
         personId: t.personId,
@@ -763,6 +772,7 @@ const sendText: ConfirmTool = {
             : []),
           ...(video ? [{ label: 'Adds', value: 'A link for them to send you a video' }] : []),
           ...richFields(args['rich'] as RichText | undefined),
+          ...(plain ? [{ label: 'Without RCS', value: plain }] : []),
           ...(length ? [{ label: 'Length', value: length }] : []),
         ],
         body: String(args['body']),
