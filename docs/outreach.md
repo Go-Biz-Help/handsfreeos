@@ -5613,6 +5613,24 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
         what I offer, every hour**; off, the morning's Find posts still searches 8 keywords a day. An older
         extension doesn't ask with `watch`, and its hourly look is the groups alone, as before.
 
+199.  **No comments on sports or politics, nor a business word in another sense** (Chris, 3 Dec 2026, on a Threads
+      reply queued for a comment about lead reply speed: "this was a political post/comment not a business post").
+      The reply, "To be fair, we've been losing 4th qtr leads for the past 3 seasons", sat under a post about Trump
+      greeting Ravens players. It was found with the phrase "losing leads", and the AI's check, which reads the reply
+      alone and never the post above it, called it "Owner admits losing leads each season". None of the 11 other
+      comments waiting that day were like it. No migration, no extension change.
+      - **Not kept for the AI's check** (`offTopic`, `postLook`): a post whose words plainly say sports (a league, a
+        touchdown, the playoffs, a lead lost in a quarter) or politics (a president's or a party's name, an
+        election), whatever it shares with a playbook, so the AI isn't paid to read it. Names keep their capitals
+        ("quality trumps price" is nobody's), and an MLS listing or Congress Ave isn't politics.
+      - **The AI's check reads a word in the sense the writer means** (`POST_CHECK_SYSTEM`): leads, a close or a
+        season said about a game, politics, a show or a celebrity is not the owner's field, a post about sports,
+        politics, an election or a public figure is never good, and neither is a short reply that only makes sense
+        under someone else's post. A why that says to skip a post makes it not good (two posts on 2 Dec said "so
+        skip" and were marked good).
+      - **A warm-up never comments on politics** (`keepWarmPost`): a liked post about politics isn't kept for its
+        one comment. A warm-up's comment on someone's own post about their team still goes, as it's about them.
+
 ## Rules worth knowing before changing anything
 
 - **Nothing is saved until the person presses a button in HandsFreeOS** (an ask, below), except the four steps the

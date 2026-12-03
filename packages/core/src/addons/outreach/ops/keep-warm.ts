@@ -8,6 +8,7 @@ import { rows } from '@hfos/db/client';
 import type { CommandContext, QueryContext } from '../../../kernel/types';
 import { VISIT_GAP_DAYS, WARM_POST_GAP_HOURS, warmPostWhy, warmUpEnds } from '../keep-warm';
 import type { Platform } from '../playbooks';
+import { offTopic } from '../posts';
 import { outreachSettingsOf } from './common';
 
 /** What a like note says, for a post a visit liked (`keepWarmPost`). */
@@ -39,6 +40,8 @@ export async function keepWarmPost(
   at: Date,
 ): Promise<void> {
   if (!like.auto || !like.postUrl || !like.postText || like.postText === STORY_TEXT) return;
+  // Never a comment on politics from the business, even a friendly one (decision 199).
+  if (offTopic(like.postText) === 'politics') return;
   const weeks = (await outreachSettingsOf(ctx)).cancelRequestsAfterWeeks;
   const ws = ctx.scope.workspaceId!;
   // Visits are a day or more apart, so a post kept in the last few hours was this visit's.
