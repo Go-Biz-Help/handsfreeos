@@ -775,6 +775,9 @@ describe('Zoho’s rich text', () => {
       'Line one\nLine two\nTom & Jerry’s',
     );
     expect(zohoText('  just words  ')).toBe('just words');
+    // Nested tags all go, and an escaped entity stays what was typed.
+    expect(zohoText('<p>a<scr<b>ipt>b</p>')).toBe('ab');
+    expect(zohoText('<p>Use &amp;lt;b&amp;gt; for bold</p>')).toBe('Use &lt;b&gt; for bold');
     expect(zohoText(null)).toBe('');
   });
 });

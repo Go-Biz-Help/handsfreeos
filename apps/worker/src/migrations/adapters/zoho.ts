@@ -482,20 +482,31 @@ const cents = (v: unknown): number => {
   return Number.isFinite(n) ? Math.max(0, Math.round(n * 100)) : 0;
 };
 
-/** Plain words from a note that may have been written in Zoho's rich editor. */
+const ENTITIES: Readonly<Record<string, string>> = {
+  nbsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  '#39': '’',
+  apos: '’',
+};
+
+/**
+ * Plain words from a note that may have been written in Zoho's rich editor. Tags are taken out until none are
+ * left (one pass can leave a tag behind when two are nested), and entities are read once, in one pass, so
+ * "&amp;lt;" stays the "&lt;" somebody typed. The result is text, shown as text.
+ */
 export function zohoText(v: unknown): string {
   const s = typeof v === 'string' ? v : '';
   if (!/<[a-z!/][^>]*>/i.test(s)) return s.trim();
-  return s
-    .replace(/<\s*br\s*\/?>/gi, '\n')
-    .replace(/<\/\s*(p|div|li|h[1-6])\s*>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, '’')
+  let text = s.replace(/<\s*br\s*\/?>/gi, '\n').replace(/<\/\s*(p|div|li|h[1-6])\s*>/gi, '\n');
+  for (let before = ''; before !== text;) {
+    before = text;
+    text = text.replace(/<[^<>]*>/g, '');
+  }
+  return text
+    .replace(/&(nbsp|amp|lt|gt|quot|#39|apos);/g, (_m, e: string) => ENTITIES[e] ?? '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
