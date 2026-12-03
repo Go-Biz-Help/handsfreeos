@@ -341,6 +341,25 @@ struct NeedsContent: View {
 
 // MARK: - Quick actions
 
+/// A button's label on two short lines, broken at the space nearest the middle ("Add contact" → "Add" over
+/// "contact"). Four labels side by side then keep a clear gap at any text size, rather than running into each other or
+/// shrinking to fit. A one-word label stays as it is. Android's `twoLines` in `src/widgets/android.tsx` does the same.
+func twoLines(_ label: String) -> String {
+  let words = label.split(separator: " ").map(String.init)
+  guard words.count > 1 else { return label }
+  var best = 1
+  var bestGap = Int.max
+  for split in 1..<words.count {
+    let first = words[..<split].joined(separator: " ").count
+    let rest = words[split...].joined(separator: " ").count
+    if abs(first - rest) < bestGap {
+      best = split
+      bestGap = abs(first - rest)
+    }
+  }
+  return words[..<best].joined(separator: " ") + "\n" + words[best...].joined(separator: " ")
+}
+
 struct ActionButton: View {
   let action: WAction
   let palette: WPalette
@@ -348,17 +367,20 @@ struct ActionButton: View {
 
   var body: some View {
     Tap(url: action.url) {
-      VStack(spacing: 6) {
+      VStack(spacing: compact ? 4 : 6) {
         Image(systemName: actionSymbol(action.key))
           .font(.system(size: compact ? 16 : 20, weight: .semibold))
           .foregroundColor(action.key == "ask" ? Color.white : palette.accentText)
           .frame(width: compact ? 38 : 46, height: compact ? 38 : 46)
           .background(Circle().fill(action.key == "ask" ? palette.accent : palette.accentSoft))
-        Text(action.label)
+        Text(twoLines(action.label))
           .font(.caption2.weight(.medium))
           .foregroundColor(palette.text)
-          .lineLimit(1)
-          .minimumScaleFactor(0.8)
+          .multilineTextAlignment(.center)
+          .lineLimit(2)
+          .minimumScaleFactor(0.85)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.horizontal, 2)
       }
       .frame(maxWidth: .infinity)
     }
@@ -373,6 +395,7 @@ struct QuickView: View {
       QuickContent(data: data, face: face, palette: palette)
     }
     .widgetURL(URL(string: appUrl))
+    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
   }
 }
 
@@ -615,6 +638,8 @@ struct MyDayView: View {
       MyDayContent(data: data, face: face, palette: palette)
     }
     .widgetURL(tapUrl(entry) { data, _ in data.url })
+    // Past this, a large widget can't hold its sections and buttons at all.
+    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
   }
 }
 
@@ -622,6 +647,12 @@ struct MyDayContent: View {
   let data: WidgetsData
   let face: WFace
   let palette: WPalette
+  @Environment(\.dynamicTypeSize) private var textSize
+
+  /// Today's rows: 3 at the usual text sizes, fewer as the person's text grows, so the buttons keep their room.
+  private var todayShown: Int {
+    textSize <= .large ? 3 : textSize <= .xLarge ? 2 : 1
+  }
 
   var body: some View {
     let names = !data.hideNames
@@ -630,7 +661,7 @@ struct MyDayContent: View {
       Tap(url: face.today.url) {
         Header(title: face.today.title, trailing: "\(face.today.date) · \(face.today.countWords)", palette: palette)
       }
-      Rows(list: face.today, shown: 3, names: names, palette: palette)
+      Rows(list: face.today, shown: todayShown, names: names, palette: palette)
       Divider()
       Tap(url: face.needs.url) {
         Header(title: face.needs.title, trailing: face.needs.count > 0 ? face.needs.countWords : nil, palette: palette)

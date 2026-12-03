@@ -379,6 +379,21 @@ function Figures({
   );
 }
 
+/**
+ * A button's label on two short lines, broken at the space nearest the middle ("Add contact" → "Add" over "contact"),
+ * so four labels side by side keep a clear gap instead of running into each other or being cut off. A one-word label
+ * stays as it is. The iPhone's `twoLines` in `targets/widgets/Views.swift` does the same.
+ */
+export function twoLines(label: string): string {
+  const words = label.split(' ').filter(Boolean);
+  if (words.length < 2) return label;
+  const gap = (at: number) =>
+    Math.abs(words.slice(0, at).join(' ').length - words.slice(at).join(' ').length);
+  let best = 1;
+  for (let split = 2; split < words.length; split++) if (gap(split) < gap(best)) best = split;
+  return `${words.slice(0, best).join(' ')}\n${words.slice(best).join(' ')}`;
+}
+
 function ActionButton({
   p,
   action,
@@ -391,7 +406,7 @@ function ActionButton({
   const ask = action.key === 'ask';
   return (
     <FlexWidget
-      style={{ flex: 1, flexDirection: 'column', alignItems: 'center' }}
+      style={{ flex: 1, flexDirection: 'column', alignItems: 'center', paddingHorizontal: 2 }}
       {...open(action.url)}
       accessibilityLabel={action.label}
     >
@@ -412,9 +427,16 @@ function ActionButton({
       </FlexWidget>
       {labels ? (
         <TextWidget
-          text={action.label}
-          maxLines={1}
-          style={{ fontSize: 11, fontWeight: '500', color: p.text, marginTop: 4 }}
+          text={twoLines(action.label)}
+          maxLines={2}
+          style={{
+            fontSize: 11,
+            lineHeight: 13,
+            fontWeight: '500',
+            color: p.text,
+            textAlign: 'center',
+            marginTop: 4,
+          }}
         />
       ) : null}
     </FlexWidget>
@@ -502,9 +524,11 @@ function NeedsWidget({ p, face, size }: Faced) {
 function QuickWidget({ p, face, size }: Faced) {
   return (
     <Card p={p} uri={null}>
-      {size.height >= 110 ? <Header p={p} title={face.quick.title} /> : null}
+      {/* Labels sit on two lines, so they need 104 tall (the card's padding, the buttons and two lines), and the title
+          above them 130. Shorter than 104, the buttons show alone. */}
+      {size.height >= 130 ? <Header p={p} title={face.quick.title} /> : null}
       <FlexWidget style={{ flex: 1, width: 'match_parent', height: 0, justifyContent: 'center' }}>
-        <Actions p={p} actions={face.quick.actions} labels={size.height >= 100} />
+        <Actions p={p} actions={face.quick.actions} labels={size.height >= 104} />
       </FlexWidget>
     </Card>
   );

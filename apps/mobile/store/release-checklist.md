@@ -130,7 +130,8 @@ Connect you submit a TestFlight build for review, and in Play Console you promot
   builds of it ("The train version '1.0.0' is closed for new build submissions"). `ios.buildNumber` and
   `android.versionCode` in `app.json` are only there so a local `expo run:` build has sane values; EAS ignores them.
 - **Most builds no longer start from a keyboard.** A commit on `main` that CI passes makes EAS either build and
-  submit or publish an over-the-air update, deciding per platform from the fingerprint; a push to any other branch
+  submit or publish an over-the-air update, deciding per platform from the fingerprint (`fingerprint.config.js` adds
+  the keyboard's and widgets' Swift in `targets/`, which Expo's own list misses); a push to any other branch
   publishes a preview update, and the `mobile-build` label on a pull request makes an installable build. "Phone Part
   4" in `docs/operations.md` has the whole arrangement. Everything below still applies to a build you start yourself.
 - **Read the line that says which environment variables were loaded**, early in every build's output. It is the only
