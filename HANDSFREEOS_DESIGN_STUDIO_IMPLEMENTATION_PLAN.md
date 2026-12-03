@@ -673,6 +673,25 @@ missing from what the Assistant makes and changes today).
 - **Where it differs from the ask.** A clip plays without its own sound for now, has no row of its own on the
   timeline, and its still is always its first picture. No migration.
 
+## Part 20 as built
+
+- **The owner picked Coverr, on its free plan first** (3 Dec 2026), from a comparison of the libraries a paid app
+  may build on. Pexels and Pixabay are Canva's and stayed out.
+- **Videos, on the left, has a second list: Free videos.** It opens on the ones picked most, with a search and a
+  shape to keep to. A tile shows a still, how long the video is, and plays a small copy under the pointer.
+- **A click brings one in as the design's own clip.** The worker fetches it, checks it, takes its still and
+  keeps both on the design, so it never depends on the library again. From there it's a clip like any other.
+- **Motion → Sound has Find free music.** A window lists songs with their kinds and moods, each can be heard
+  first, and Use this song puts it under the design, with its beat found.
+- **Where it came from is said, with a link:** where one is offered, and on one that's picked.
+- **The Assistant** looks for free videos and music on its own, brings one in on a Confirm card, and adds it
+  with a step. It couldn't add a clip or a sound before.
+- **Off until the key is in.** `COVERR_API_KEY` on the worker turns both on. Before that, Coverr is asked to
+  confirm in writing that a paid app may use its API.
+- **Where it differs from the ask.** 25 MB and three minutes at most for a video, as for a person's own; a free
+  video is silent like every clip; nothing on the phone yet. No migration. It was built without a key, so its
+  real answers are checked once the key is in.
+
 ## Staying clear of Canva
 
 The add-on takes the idea of an easy design tool, which nobody owns, and nothing of Canva's own. This is care, not

@@ -19,7 +19,7 @@ import {
   type ChartKind,
   type ChartPoint,
 } from './charts';
-import { CLIP_PLAYS_LEAST, clipChanged, clipPlays, type DesignClip } from './clips';
+import { CLIP_PLAYS_LEAST, clipChanged, clipPlays, tidyClip, type DesignClip } from './clips';
 import { bendOf, bentTall, curvedTo, curveOf, waveOf, wavesOf, wavyTo, wrapAt } from './curve';
 import {
   DESIGN_FONTS,
@@ -82,10 +82,12 @@ import {
   BEAT_BPM_LEAST,
   BEAT_BPM_MOST,
   SOUND_START_ROOM,
+  tidySound,
   type DesignSound,
   type SoundChange,
 } from './sound';
 import { wordsLines } from './starters/sketch';
+import { STOCK_MEDIA } from './stock';
 import {
   canGroup,
   chartSwapped,
@@ -139,6 +141,12 @@ export interface StepsContext {
   readonly kit: BrandKit;
   /** The business's pictures the steps name, by id: looked up by whoever runs them. */
   readonly pictures: ReadonlyMap<string, DesignPicture>;
+  /**
+   * Which of the files the steps name (`fileIdsIn`) are there, on one of this business's designs: looked up by
+   * whoever runs them. A step that brings a video or a song in by a file that isn't among them is refused. Left
+   * out: nothing was looked up, and the steps are taken at their word (a drawing's own tests).
+   */
+  readonly files?: ReadonlySet<string>;
 }
 
 /** A step that can't be done: which one, counted from 1, and why in words for the person. */
@@ -163,6 +171,19 @@ export interface StepsDone {
 export const pictureIdsIn = (steps: readonly DesignStep[]): string[] => [
   ...new Set(
     steps.flatMap((s) => [...(s.pictureId ? [s.pictureId] : []), ...(s.pictureIds ?? [])]),
+  ),
+];
+
+/**
+ * The files a list of steps names, once each: a free video's clip and its still, and a free song (what
+ * `design_bring_in_free_media` kept). What to look up before running them.
+ */
+export const fileIdsIn = (steps: readonly DesignStep[]): string[] => [
+  ...new Set(
+    steps.flatMap((s) => [
+      ...(s.clip ? [s.clip.file, s.clip.poster] : []),
+      ...(s.sound ? [s.sound.file] : []),
+    ]),
   ),
 ];
 
@@ -930,6 +951,14 @@ export function applySteps(
      * it plays is each thing's own, and the step's to say.
      */
     const clipSaid = (): DesignClip => {
+      if (s.clip) {
+        if (s.clipOf) refuse(W.clipTwoWays);
+        // A free video, as bringing it in answered it: only one whose files are this business's own, on a design.
+        if (ctx.files && !(ctx.files.has(s.clip.file) && ctx.files.has(s.clip.poster)))
+          refuse(W.notBroughtIn(s.clip.name));
+        const { start: _start, end: _end, again: _again, ...whole } = tidyClip(s.clip);
+        return whole;
+      }
       if (!s.clipOf) refuse(W.clipNeeded);
       const held = thingOf(doc, s.clipOf!);
       if (held?.kind !== 'image' || held.picture.from !== 'clip')
@@ -955,7 +984,7 @@ export function applySteps(
      */
     const pictureSaid = (): DesignPicture | null => {
       if (s.pictureId) return ctx.pictures.get(s.pictureId) ?? refuse(W.noPicture);
-      if (s.clipOf) return clipSaid();
+      if (s.clipOf || s.clip) return clipSaid();
       if (!s.photo) return null;
       const { alt: _alt, ...kept } = s.photo;
       return { from: 'stock', ...kept };
@@ -1004,7 +1033,7 @@ export function applySteps(
         const clip = clipSaid();
         const { index, no } = pageAtStep();
         const layer = newImage(on(index).page, clip);
-        putAs(layer, index, no, W.addClip(clip.name), { clipOf: undefined });
+        putAs(layer, index, no, W.addClip(clip.name), { clipOf: undefined, clip: undefined });
         roomForClip(layer.id, index, no);
         break;
       }
@@ -1235,7 +1264,7 @@ export function applySteps(
         let ask = s;
         const first: string[] = [];
         // A clip the design holds goes in a frame. On anything else, add_clip puts it on the page.
-        if (s.clipOf && !isFrame(was)) refuse(W.clipOfFrame);
+        if ((s.clipOf || s.clip) && !isFrame(was)) refuse(W.clipOfFrame);
         const picture = isFrame(was) ? pictureSaid() : null;
         if (picture && isFrame(was)) {
           l = frameFilled(was, picture);
@@ -1368,6 +1397,21 @@ export function applySteps(
         if (many() < 2) refuse(W.lastPage);
         doc = withoutPage(doc, doc.pages[index]!.id);
         said.push(W.removePage(no));
+        break;
+      }
+      case 'add_sound': {
+        const brought = s.sound ?? refuse(W.soundNeeded);
+        if (ctx.files && !ctx.files.has(brought.file)) refuse(W.notBroughtIn(brought.name));
+        const was = doc.sound;
+        // As it was brought in, played the usual way: how it's played is change_sound's to say, in a later step.
+        const sound: DesignSound = tidySound({
+          file: brought.file,
+          name: brought.name,
+          seconds: brought.seconds,
+          ...(brought.stock ? { stock: brought.stock } : {}),
+        });
+        doc = withSound(doc, sound);
+        said.push(was ? W.swapSound(was.name, sound.name) : W.addSound(sound.name));
         break;
       }
       case 'change_sound': {
@@ -1537,6 +1581,7 @@ export interface OutlineThing {
    * when the design plays, in seconds from the clip's own start (`clipFrom` to `clipTo`; `clipTo` left out is its
    * own end). It starts with its page. `clipAgain`: it starts again when it runs out before its page does, where
    * otherwise it holds its last picture. `fileGone`: its file was deleted, so its still shows and nothing plays.
+   * `freeFrom`: it's a free video, and this is the library it came from.
    */
   readonly clip?: string;
   readonly clipSeconds?: number;
@@ -1544,6 +1589,7 @@ export interface OutlineThing {
   readonly clipTo?: number;
   readonly clipAgain?: true;
   readonly fileGone?: true;
+  readonly freeFrom?: string;
   /**
    * The shape a picture is cut to, when it isn't its plain box: oval, or a drawn shape's key. A frame, empty or
    * filled, always says its own: box, oval or a key.
@@ -1589,7 +1635,7 @@ const clipToRead = (
   gone?: ReadonlySet<string>,
 ): Pick<
   OutlineThing,
-  'clip' | 'clipSeconds' | 'clipFrom' | 'clipTo' | 'clipAgain' | 'fileGone'
+  'clip' | 'clipSeconds' | 'clipFrom' | 'clipTo' | 'clipAgain' | 'fileGone' | 'freeFrom'
 > => {
   const plays = clipPlays(clip);
   return {
@@ -1599,6 +1645,7 @@ const clipToRead = (
     ...(plays.to < clip.seconds ? { clipTo: plays.to } : {}),
     ...(clip.again ? { clipAgain: true as const } : {}),
     ...(gone?.has(clip.file) ? { fileGone: true as const } : {}),
+    ...(clip.stock ? { freeFrom: STOCK_MEDIA } : {}),
   };
 };
 
@@ -1813,6 +1860,8 @@ export interface SoundRead {
   readonly firstBeat?: number;
   /** Its file was deleted: nothing is heard until a person adds it again, or it's taken off. */
   readonly fileGone?: true;
+  /** It's a free song, and this is the library it came from. */
+  readonly freeFrom?: string;
 }
 
 export const soundToRead = (sound: DesignSound, fileGone = false): SoundRead => ({
@@ -1828,6 +1877,7 @@ export const soundToRead = (sound: DesignSound, fileGone = false): SoundRead => 
   playAgain: sound.again === true,
   ...(sound.beat ? { bpm: sound.beat.bpm, firstBeat: sound.beat.first } : {}),
   ...(fileGone ? { fileGone: true as const } : {}),
+  ...(sound.stock ? { freeFrom: STOCK_MEDIA } : {}),
 });
 
 /**

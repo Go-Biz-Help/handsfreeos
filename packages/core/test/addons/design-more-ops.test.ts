@@ -658,9 +658,99 @@ describe('a design’s sound', () => {
     const off = await got(owner, designId);
     expect(off.doc.sound).toBeUndefined();
     expect(off.soundFile).toBeNull();
-    // With no sound there's nothing to change, and the refusal says a person adds one.
+    // With no sound there's nothing to change, and the refusal says how one is added.
     await expect(
       as(owner, 'design.design.change', { designId, steps: [{ do: 'remove_sound' }] }),
     ).rejects.toMatchObject({ rule: 'design_step_refused' });
+  });
+
+  it('takes a free video and a free song that were brought in, by the files they were kept as', async () => {
+    const { designId } = await as(owner, 'design.design.create', { sizeKey: 'flyer' });
+    const video = await fileOn(designId, { name: 'Sunrise.mp4', type: 'video/mp4' });
+    const still = await fileOn(designId, { name: 'Sunrise (still).jpg', type: 'image/jpeg' });
+    const song = await fileOn(designId, { name: 'Morning Light.mp3' });
+    const clip = {
+      from: 'clip',
+      file: video.id,
+      poster: still.id,
+      name: 'Sunrise.mp4',
+      seconds: 12,
+      width: 1920,
+      height: 1080,
+      stock: 'abcd1234',
+    };
+    const sound = { file: song.id, name: 'Morning Light.mp3', seconds: 85, stock: 'wxyz5678' };
+    const changed = await as(owner, 'design.design.change', {
+      designId,
+      steps: [
+        { do: 'add_clip', clip },
+        { do: 'add_sound', sound },
+      ],
+    });
+    expect(changed.added).toHaveLength(1);
+    expect(changed.said.join(' ')).toContain('Morning Light.mp3');
+    const now = await got(owner, designId);
+    expect(now.doc.pages[0].layers[0]).toMatchObject({ kind: 'image', picture: clip });
+    expect(now.doc.sound).toEqual(sound);
+    expect(now.soundFile).toEqual({ bucket: 'attachments', objectPath: song.path });
+    expect(now.clipFiles.map((f: { fileId: string }) => f.fileId).sort()).toEqual(
+      [video.id, still.id].sort(),
+    );
+  });
+
+  it('refuses one by a file that isn’t this business’s design’s to play', async () => {
+    const { designId } = await as(owner, 'design.design.create', { sizeKey: 'flyer' });
+    const theirs = await executeCommand(
+      api(),
+      op('design.design.create') as CommandDef,
+      { workspaceId: otherWs, sizeKey: 'flyer', name: 'Their free video flyer' },
+      human(stranger),
+      meta(),
+    );
+    const mine = await fileOn(designId, { name: 'Sunrise.mp4', type: 'video/mp4' });
+    const stillOf = (recordId: string, more: Parameters<typeof fileOn>[1] = {}) =>
+      fileOn(recordId, { name: 'Sunrise (still).jpg', type: 'image/jpeg', ...more });
+    const clipOf = (file: string, poster: string) => ({
+      from: 'clip',
+      file,
+      poster,
+      name: 'Sunrise.mp4',
+      seconds: 12,
+      width: 1920,
+      height: 1080,
+      stock: 'abcd1234',
+    });
+    const theirDesign = (theirs.output as Any).designId as string;
+    for (const clip of [
+      // Never kept at all; a still that's still on its way; and another business's.
+      clipOf(randomUUID(), randomUUID()),
+      clipOf(mine.id, (await stillOf(designId, { status: 'pending' })).id),
+      clipOf(
+        (await fileOn(theirDesign, { ws: otherWs, name: 'Sunrise.mp4', type: 'video/mp4' })).id,
+        (await stillOf(theirDesign, { ws: otherWs })).id,
+      ),
+    ])
+      await expect(
+        as(owner, 'design.design.change', { designId, steps: [{ do: 'add_clip', clip }] }),
+      ).rejects.toMatchObject({ rule: 'design_step_refused' });
+    // A song, the same: one on a record that isn't a design.
+    const elsewhere = await fileOn(randomUUID(), { name: 'Morning Light.mp3' });
+    await expect(
+      as(owner, 'design.design.change', {
+        designId,
+        steps: [
+          {
+            do: 'add_sound',
+            sound: {
+              file: elsewhere.id,
+              name: 'Morning Light.mp3',
+              seconds: 85,
+              stock: 'wxyz5678',
+            },
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ rule: 'design_step_refused' });
+    expect((await got(owner, designId)).doc.pages[0].layers).toHaveLength(0);
   });
 });

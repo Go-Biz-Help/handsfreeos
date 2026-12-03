@@ -83,7 +83,7 @@ import {
   type DesignUnit,
 } from '../sizes';
 import { starterDoc, starterOf, starterSize } from '../starters';
-import { applySteps, pictureIdsIn, StepRefused } from '../steps';
+import { applySteps, fileIdsIn, pictureIdsIn, StepRefused } from '../steps';
 import { designs } from '../tables';
 import {
   agoWords,
@@ -97,6 +97,7 @@ import {
 import {
   brandKitOf,
   checkDoc,
+  designFilesThere,
   designPath,
   fillOf,
   inWorkspace,
@@ -1392,9 +1393,11 @@ export const designChange = defineAddonCommand(designAddon, {
     const d = await loadDesign(ctx, input.designId, { lock: true });
     const kit = brandKitOf(await loadKit(ctx));
     const pictures = await picturesById(ctx, pictureIdsIn(input.steps));
+    // A free video or song a step brings in is one the worker kept on a design: looked up, never taken on trust.
+    const files = await designFilesThere(ctx, fileIdsIn(input.steps));
     let done;
     try {
-      done = applySteps(d.doc, { page: pageSizeOf(d), kit, pictures }, input.steps);
+      done = applySteps(d.doc, { page: pageSizeOf(d), kit, pictures, files }, input.steps);
     } catch (e) {
       if (e instanceof StepRefused) throw HfosError.rule('design_step_refused', 422, e.message);
       throw e;

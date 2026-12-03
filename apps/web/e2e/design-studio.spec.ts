@@ -106,6 +106,11 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   the clip says its name and how long it is; cut to a part, it says it runs out and holds its last picture, starts
  *   again when told to, and a button shows the page for as long as the part. Play plays it. It's kept after a
  *   reload, Download's video is as long as the page, and a picture of the page still comes out.
+ * - Free videos and music (the worker's stand-in library, whose files are real ones): Videos has a second list, Free
+ *   videos, that opens on a few with a search and a shape to keep to, and says where they come from. One clicked is
+ *   brought in as the design's own clip, says "Video from Coverr" when it's picked, and is among the design's clips
+ *   to use again. Under Motion → Sound, Find free music opens a list of songs; Use this song puts one under the
+ *   design, which says "Music from Coverr". Both are kept after a reload, played from where they're kept.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -2711,4 +2716,119 @@ test('an owner puts a video clip on a post, cuts it to a part, plays it, and get
     page.getByTestId('design-download-go').click(),
   ]);
   expect(picture.suggestedFilename()).toBe('Kitchen tour.png');
+});
+
+test('an owner brings a free video onto a post, and puts free music under it', async ({ page }) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-stock');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Open house');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const paper = editor.getByTestId('design-page');
+  const play = editor.getByTestId('design-play');
+  const player = editor.getByTestId('design-player');
+  await expect(play).toBeDisabled();
+
+  // Videos has two lists where free videos are set up: the person's own, and the free ones.
+  await editor.getByTestId('design-rail-videos').click();
+  await expect(editor.getByTestId('design-clip-add')).toBeVisible();
+  const free = editor.getByTestId('design-videos-free');
+  await expect(free).toHaveText('Free videos');
+  await free.click();
+  // It opens on a few, with the cursor in the search box, and says where they come from.
+  const found = editor.getByTestId('design-add-video');
+  await expect(found).toHaveCount(3);
+  await expect(editor.getByTestId('design-video-search')).toBeFocused();
+  await expect(found.first()).toHaveAccessibleName('Add this video: A plumber fixing a sink, 2 s');
+  const from = editor.getByTestId('design-stock-from');
+  await expect(from).toContainText('Free videos come from Coverr.');
+  await expect(from.getByRole('link', { name: 'Coverr' })).toHaveAttribute(
+    'href',
+    /^https:\/\/coverr\.co\//,
+  );
+  // A shape keeps the list to it, and a search is asked when Search is pressed.
+  await editor.getByTestId('design-video-shape-tall').click();
+  await expect(found).toHaveCount(1);
+  await expect(found.first()).toHaveAccessibleName('Add this video: Pouring a cup of coffee, 2 s');
+  await editor.getByTestId('design-video-shape-any').click();
+  await expect(found).toHaveCount(3);
+  await editor.getByTestId('design-video-search').fill('plumber');
+  await editor.getByTestId('design-video-go').click();
+  await expect(found).toHaveCount(3);
+
+  // One clicked is brought in as the design's own clip, and lands on the page.
+  await found.first().click();
+  await expect(
+    page.getByText('A plumber fixing a sink.webm is on your page. Press Play to watch it.'),
+  ).toBeVisible({ timeout: 45_000 });
+  await expect(editor.getByTestId('design-video-bringing')).toHaveText('');
+  // It's picked: Motion says what it is, and where it came from.
+  await editor.getByTestId('design-side-motion').click();
+  const clipName = editor.getByTestId('design-clip-name');
+  await expect(clipName).toHaveText(/^A plumber fixing a sink\.webm · 2(\.\d+)? s$/);
+  const videoCredit = editor.getByTestId('design-stock-credit-video');
+  await expect(videoCredit).toHaveText('Video from Coverr');
+  await expect(videoCredit.getByRole('link')).toHaveAttribute('href', /^https:\/\/coverr\.co\//);
+  // It's one of the design's own clips now, to put on another page.
+  await editor.getByTestId('design-videos-yours').click();
+  await expect(editor.getByTestId('design-clip-tile')).toHaveCount(1);
+  await expect(editor.getByTestId('design-clip-tile')).toContainText(
+    'A plumber fixing a sink.webm',
+  );
+  await saved(page);
+  await expect(play).toBeEnabled();
+
+  // Free music is under Motion → Sound, with nothing picked.
+  await paper.click({ position: { x: 6, y: 6 } });
+  await expect(editor.getByTestId('design-motion-page')).toBeVisible();
+  await expect(editor.getByTestId('design-sound-add')).toBeVisible();
+  await editor.getByTestId('design-free-music').click();
+  const songs = page.getByTestId('design-song');
+  await expect(songs).toHaveCount(2);
+  await expect(page.getByTestId('design-music-search')).toBeFocused();
+  await expect(songs.first()).toContainText('Morning Light');
+  await expect(songs.first()).toContainText('Acoustic · Calm, Hopeful · 2.1 s');
+  await expect(page.getByTestId('design-free-songs')).toContainText(
+    'Free music comes from Coverr.',
+  );
+  // Use this song brings it in as the design's sound, and the window shuts.
+  await songs.first().getByTestId('design-song-use').click();
+  await expect(page.getByText(/^Morning Light\.mp3 plays under your design now/)).toBeVisible({
+    timeout: 45_000,
+  });
+  await expect(page.getByTestId('design-free-songs')).toHaveCount(0);
+  const soundName = editor.getByTestId('design-sound-name');
+  await expect(soundName).toHaveText(/^Morning Light\.mp3 · 2(\.\d+)? s$/);
+  await expect(editor.getByTestId('design-stock-credit-song')).toHaveText('Music from Coverr');
+  await expect(editor.getByTestId('design-sound-gone')).toHaveCount(0);
+  // Another can take its place from the same button.
+  await expect(editor.getByTestId('design-free-music')).toBeVisible();
+  await saved(page);
+
+  // Both are kept: after a reload the clip and the song are there, played from where they're kept.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-side-motion').click();
+  await expect(soundName).toHaveText(/^Morning Light\.mp3 · 2(\.\d+)? s$/);
+  await expect(editor.getByTestId('design-stock-credit-song')).toHaveText('Music from Coverr');
+  await expect(editor.getByTestId('design-sound-gone')).toHaveCount(0);
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(1);
+  await expect(layers.first()).toContainText('Video clip');
+  await layers.first().click();
+  await expect(clipName).toHaveText(/^A plumber fixing a sink\.webm · 2(\.\d+)? s$/);
+  await expect(videoCredit).toHaveText('Video from Coverr');
+  await expect(editor.getByTestId('design-clip-gone')).toHaveCount(0);
+  await play.click();
+  await expect(player).toHaveAttribute('data-state', 'playing', { timeout: 20_000 });
+  await page.keyboard.press('Escape');
+  await expect(player).toHaveCount(0);
 });

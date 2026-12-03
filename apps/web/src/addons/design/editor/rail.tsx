@@ -64,6 +64,7 @@ import {
   type StockShape,
 } from '@hfos/core/addons/design/photos';
 import { newLookText, WORD_LOOKS, type WordLookKey } from '@hfos/core/addons/design/looks';
+import type { StockVideoFound } from '@hfos/core/addons/design/stock';
 import { drawnShape, shapePath } from '@hfos/core/addons/design/shapes';
 import {
   DESIGN_BLUE,
@@ -112,6 +113,7 @@ import type { DesignKit } from '../types';
 import { MakePicture, type AiPictures } from './ai-pictures';
 import { CLIP_ACCEPT, useClipStill } from './clip';
 import { useWordsShots } from './shots';
+import { FreeVideos, useFreeStart } from './stock';
 
 const W = DESIGN_WORDS.editor;
 const C = W.clip;
@@ -202,6 +204,10 @@ export interface ClipAdding {
   add(file: File): void;
   /** One of the design's own clips, on the page that's showing as well. */
   again(clip: DesignClip): void;
+  /** The free video being brought in now (./stock.tsx), by the library's id; null when none is. */
+  readonly bringing: string | null;
+  /** Brings a free video in as the design's own clip, and puts it on the page that's showing. */
+  bring(video: StockVideoFound): void;
 }
 
 export function Rail({
@@ -315,7 +321,12 @@ export function Rail({
             />
           ) : null}
           {open === 'videos' && clips ? (
-            <VideosPanel clips={clips} here={clipsHere} intoFrame={intoFrame} />
+            <VideosPanel
+              workspaceId={workspaceId}
+              clips={clips}
+              here={clipsHere}
+              intoFrame={intoFrame}
+            />
           ) : null}
           {open === 'shapes' ? <ShapesPanel actions={actions} /> : null}
           {open === 'icons' ? <IconsPanel kit={kit} actions={actions} /> : null}
@@ -495,29 +506,71 @@ function ClipTile({ clip, onAdd }: { clip: DesignClip; onAdd: () => void }) {
 
 /**
  * Videos (docs/designstudio.md, "Video clips"): a clip from the person's own computer, onto the page that's showing
- * or into a frame that's picked, and the clips the design already holds, to put on another page.
+ * or into a frame that's picked, and the clips the design already holds, to put on another page. Where free videos
+ * are set up, and for someone who may add a file, a second list beside it: Free videos (./stock.tsx).
  */
 function VideosPanel({
+  workspaceId,
   clips,
   here,
   intoFrame,
 }: {
+  workspaceId: string;
   clips: ClipAdding;
   here: readonly DesignClip[];
   intoFrame: boolean;
 }) {
   const picker = useRef<HTMLInputElement>(null);
+  // Free videos are offered only where they're set up: asked once, with nothing to look for.
+  const start = useFreeStart(workspaceId);
+  const free = clips.may && start?.on ? start : null;
+  const [tab, setTab] = useState<'yours' | 'free'>('yours');
+  const tabs = free ? (
+    <div className="grid grid-cols-2 gap-1 rounded-control bg-card-2 p-1" role="group">
+      {(['yours', 'free'] as const).map((t) => (
+        <button
+          key={t}
+          type="button"
+          aria-pressed={tab === t}
+          onClick={() => setTab(t)}
+          className={cn(
+            'h-7 rounded-[6px] text-[12.5px] font-medium focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+            tab === t ? 'bg-card text-text shadow-1' : 'text-text-2 hover:text-text',
+          )}
+          data-testid={`design-videos-${t}`}
+        >
+          {t === 'yours' ? W.stock.yours : W.stock.videos}
+        </button>
+      ))}
+    </div>
+  ) : null;
+  // With a frame picked, the next clip goes in it: said on both lists, before anything is clicked.
+  const into = intoFrame ? (
+    <p
+      className="rounded-control bg-accent-soft px-2.5 py-2 text-[12.5px] leading-snug text-accent-text"
+      data-testid="design-clips-into-frame"
+    >
+      {C.hintFrame}
+    </p>
+  ) : null;
+  if (free && tab === 'free')
+    return (
+      <div className="flex flex-col gap-2.5">
+        {tabs}
+        {into}
+        <FreeVideos
+          workspaceId={workspaceId}
+          start={free}
+          bringing={clips.bringing}
+          onBring={clips.bring}
+        />
+      </div>
+    );
   return (
     <div className="flex flex-col gap-2.5">
+      {tabs}
       <Hint>{C.hint}</Hint>
-      {intoFrame ? (
-        <p
-          className="rounded-control bg-accent-soft px-2.5 py-2 text-[12.5px] leading-snug text-accent-text"
-          data-testid="design-clips-into-frame"
-        >
-          {C.hintFrame}
-        </p>
-      ) : null}
+      {into}
       {clips.may ? (
         <>
           <input

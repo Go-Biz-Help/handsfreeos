@@ -343,12 +343,13 @@ describe('the Assistant and a design’s sound', () => {
     expect(made.said).toEqual(['Take the sound “Jingle.mp3” off the design']);
   });
 
-  it('says why when there’s none, and that a person adds one', () => {
+  it('says why when there’s none, and how one is added', () => {
     for (const s of [step({ do: 'change_sound', volume: 50 }), step({ do: 'remove_sound' })]) {
       const said = refused(() => applySteps(blankDoc(), ctx(), [s]));
       expect(said).toContain(W.noSound);
+      // A person's own under Motion; a free song by the Assistant's own step.
       expect(said).toContain('Motion');
-      expect(said).toContain('can’t add one');
+      expect(said).toContain('add_sound');
     }
   });
 
