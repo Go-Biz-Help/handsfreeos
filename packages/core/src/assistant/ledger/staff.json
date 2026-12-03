@@ -1,7 +1,7 @@
 {
   "area": "staff",
   "title": "HandsFreeOS staff only: the Admin area and the affiliate page (tools here must be offered to staff only)",
-  "checkedOn": "2026-12-02",
+  "checkedOn": "2026-12-03",
   "files": {
     "apps/mobile/src/app/app/admin/_layout.tsx": "970799f7fc45",
     "apps/mobile/src/app/app/admin/add-ons.tsx": "a6c29ff249f8",
@@ -34,10 +34,11 @@
     "apps/mobile/src/components/demo/demo-player.tsx": "e7110fd458f2",
     "apps/mobile/src/components/founding/finish-on-web.tsx": "5ba23cd79142",
     "apps/web/src/app/admin/add-ons/page.tsx": "cfc35c62b384",
+    "apps/web/src/app/admin/addon-prices/page.tsx": "ece6f8796ac9",
     "apps/web/src/app/admin/affiliates/[affiliateId]/page.tsx": "c996910962e3",
     "apps/web/src/app/admin/affiliates/page.tsx": "d8d88fccd537",
     "apps/web/src/app/admin/assistant/page.tsx": "6c0985292497",
-    "apps/web/src/app/admin/businesses/[workspaceId]/page.tsx": "27d1f75e3571",
+    "apps/web/src/app/admin/businesses/[workspaceId]/page.tsx": "b5e4e28a4a5d",
     "apps/web/src/app/admin/businesses/page.tsx": "d1b8573cbbe2",
     "apps/web/src/app/admin/demo/page.tsx": "dc160e3f12f4",
     "apps/web/src/app/admin/founding/page.tsx": "ea28a617d8af",
@@ -67,9 +68,10 @@
     "apps/web/src/app/try/layout.tsx": "0da3fec15ea3",
     "apps/web/src/app/try/sign-up/page.tsx": "b12b8d25fc43",
     "apps/web/src/components/admin/accept-support-invite.tsx": "715e026544a0",
-    "apps/web/src/components/admin/addon-gifts-block.tsx": "87f16c314b98",
+    "apps/web/src/components/admin/addon-gifts-block.tsx": "0c3811beb002",
     "apps/web/src/components/admin/addon-picks-admin.tsx": "cfbc4b7b5b98",
-    "apps/web/src/components/admin/admin-shell.tsx": "6d937011c4a5",
+    "apps/web/src/components/admin/addon-prices-admin.tsx": "fc70842beda2",
+    "apps/web/src/components/admin/admin-shell.tsx": "88ea9573f1b4",
     "apps/web/src/components/admin/affiliate-business-block.tsx": "a2483cdb0c8b",
     "apps/web/src/components/admin/affiliate-detail.tsx": "bb7d47aaa4e5",
     "apps/web/src/components/admin/affiliates-page.tsx": "1d832eef262f",
@@ -858,7 +860,7 @@
       "kind": "see",
       "file": "apps/web/src/components/admin/addon-gifts-block.tsx:107",
       "covered": "yes",
-      "by": "read_platform_business_get addonsToGive: each add-on with price, given, note and paying (addonGiftRows, the words the page says)"
+      "by": "read_platform_business_get addonsToGive: each add-on with price, given, note and paying (addonGiftRows with the prices and selling staff set, the words the page says)"
     },
     {
       "path": "Business page → Give add-ons free → Give free / Take back",
@@ -3680,6 +3682,90 @@
       "file": "apps/web/src/components/admin/money/money-log.tsx:160",
       "covered": "never",
       "by": "a download the browser saves; the Assistant reads the same rows with read_platform_money_log"
+    },
+    {
+      "path": "Add-on prices → access: staff who manage add-ons; anyone else gets the 404 page",
+      "kind": "see",
+      "file": "apps/web/src/app/admin/addon-prices/page.tsx:18",
+      "covered": "yes",
+      "by": "staff tools offered only by staff permissions; read_addon_offer_list needs platform.addons.manage"
+    },
+    {
+      "path": "Admin menu → Add-on prices (web only, like Money)",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/admin-shell.tsx:151",
+      "covered": "yes",
+      "by": "read_addon_offer_list (the page's one look-up)"
+    },
+    {
+      "path": "Add-on prices → intro, the phone never shows prices",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:199",
+      "covered": "yes",
+      "by": "words only; read_addon_offer_list says each add-on's prices"
+    },
+    {
+      "path": "Add-on prices → each add-on in the Add-ons page's order: name, Promoted, Badge, Still being built, summary",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:332",
+      "covered": "yes",
+      "by": "read_addon_offer_list addons (in order), promoted, badge, stillBuilding"
+    },
+    {
+      "path": "Add-on prices → each add-on: price summary (monthly or yearly, free trial, sale on / until / ended) and Businesses see",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:338",
+      "covered": "yes",
+      "by": "read_addon_offer_list monthlyCents, yearlyCents, trialDays, sale, saleRunning, shownAs"
+    },
+    {
+      "path": "Add-on prices → each add-on: using, in a free trial, paying (yearly), behind on a payment, free from HandsFreeOS, what payers bring in a month; last changed by",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:344",
+      "covered": "yes",
+      "by": "read_addon_offer_list counts, changedAt, changedBy"
+    },
+    {
+      "path": "Add-on prices → Who can add it: Hidden / On sale / Stopped selling, each confirmed first",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:362",
+      "covered": "yes",
+      "by": "do_addon_offer_set_selling (risk 3: the Confirm card asks first)"
+    },
+    {
+      "path": "Add-on prices → Promote switch",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:379",
+      "covered": "yes",
+      "by": "do_addon_offer_save with promoted (the other settings as read_addon_offer_list says them)"
+    },
+    {
+      "path": "Add-on prices → order: drag, or Move up / Move down; promoted ones stay first",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:303",
+      "covered": "yes",
+      "by": "do_addon_offer_arrange with the whole order"
+    },
+    {
+      "path": "Add-on prices → Edit prices: monthly (empty: free), yearly (and what it saves), free trial days, badge",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:551",
+      "covered": "yes",
+      "by": "do_addon_offer_save monthlyCents, yearlyCents, trialDays, badge (in cents)"
+    },
+    {
+      "path": "Add-on prices → Edit prices: making it free or giving it a price warns what happens to businesses that have it",
+      "kind": "see",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:608",
+      "covered": "yes",
+      "by": "do_addon_offer_save's Confirm card warning; the answer says priceMoved and businesses"
+    },
+    {
+      "path": "Add-on prices → Edit prices → Run a sale: sale monthly and yearly prices, for their first so many payments or for as long as they keep it, last day",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/addon-prices-admin.tsx:619",
+      "covered": "yes",
+      "by": "do_addon_offer_save sale {monthlyCents, yearlyCents, payments, endsOn}"
     }
   ],
   "gaps": [

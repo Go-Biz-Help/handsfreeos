@@ -73898,7 +73898,7 @@
     "/v1/commands/addon.install": {
       "post": {
         "operationId": "command_addon_install",
-        "summary": "Install an add-on in this business (and, with `include`, what it needs). It turns on once the worker has set it up. A paid one HandsFreeOS didn’t give free starts its 14-day free trial the first time, or is charged to the default card each month from today; it needs a card on Billing & Usage.",
+        "summary": "Install an add-on in this business (and, with `include`, what it needs). It turns on once the worker has set it up. A paid one HandsFreeOS didn’t give free starts its free trial the first time (if it has one), or is charged to the default card from today, each month, or each year with `period: year` when it has a yearly price (the Add-ons page says its prices); it needs a card on Billing & Usage.",
         "tags": [
           "commands"
         ],
@@ -73927,6 +73927,13 @@
                       "type": "string",
                       "pattern": "^[a-z]{2,16}$"
                     }
+                  },
+                  "period": {
+                    "type": "string",
+                    "enum": [
+                      "month",
+                      "year"
+                    ]
                   }
                 },
                 "required": [
@@ -74026,7 +74033,7 @@
     "/v1/commands/addon.enable": {
       "post": {
         "operationId": "command_addon_enable",
-        "summary": "Turn an installed add-on back on, with its data and settings as they were. A paid one HandsFreeOS didn’t give free starts paying again (nothing more until a month already paid runs out).",
+        "summary": "Turn an installed add-on back on, with its data and settings as they were. A paid one HandsFreeOS didn’t give free starts paying again, monthly or (`period: year`) yearly when it has a yearly price; nothing more until what’s already paid runs out.",
         "tags": [
           "commands"
         ],
@@ -74055,6 +74062,13 @@
                       "type": "string",
                       "pattern": "^[a-z]{2,16}$"
                     }
+                  },
+                  "period": {
+                    "type": "string",
+                    "enum": [
+                      "month",
+                      "year"
+                    ]
                   }
                 },
                 "required": [
@@ -74183,6 +74197,13 @@
                       "type": "string",
                       "pattern": "^[a-z]{2,16}$"
                     }
+                  },
+                  "period": {
+                    "type": "string",
+                    "enum": [
+                      "month",
+                      "year"
+                    ]
                   }
                 },
                 "required": [
@@ -74311,6 +74332,13 @@
                       "type": "string",
                       "pattern": "^[a-z]{2,16}$"
                     }
+                  },
+                  "period": {
+                    "type": "string",
+                    "enum": [
+                      "month",
+                      "year"
+                    ]
                   }
                 },
                 "required": [
@@ -75225,7 +75253,7 @@
     "/v1/commands/addon_billing.keep": {
       "post": {
         "operationId": "command_addon_billing_keep",
-        "summary": "Keep a paid add-on: undo turning it off at the end of what was paid, so it renews each month; or, when HandsFreeOS gave it free until a date, keep it after that, with its first charge on that date. Charged to the default card.",
+        "summary": "Keep a paid add-on: undo turning it off at the end of what was paid, so it renews; or, when HandsFreeOS gave it free until a date, keep it after that at its monthly price, with its first charge on that date. Charged to the default card.",
         "tags": [
           "commands"
         ],
@@ -75434,6 +75462,324 @@
                     "addonId",
                     "granted",
                     "changed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/addon_offer.save": {
+      "post": {
+        "operationId": "command_addon_offer_save",
+        "summary": "Staff: set one add-on’s prices for every business: monthly (null makes it free), yearly (null: monthly only), the free trial in days, a sale (lower prices for sign-ups while it runs, for their first so many payments or for good, until a day) and a short badge beside its name. Businesses already paying keep the price they started at.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 3. Requires platform.addons.manage. Emits platform.addon_offer_saved.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "addonId": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2,16}$"
+                  },
+                  "monthlyCents": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 50,
+                        "maximum": 100000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "yearlyCents": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 50,
+                        "maximum": 1000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "trialDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 90
+                  },
+                  "sale": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "monthlyCents": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "yearlyCents": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "payments": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 36
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "endsOn": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "monthlyCents",
+                          "yearlyCents",
+                          "payments",
+                          "endsOn"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "promoted": {
+                    "type": "boolean"
+                  },
+                  "badge": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 24
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "addonId",
+                  "monthlyCents",
+                  "yearlyCents",
+                  "trialDays",
+                  "sale",
+                  "badge"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "addonId": {
+                      "type": "string",
+                      "pattern": "^[a-z]{2,16}$"
+                    },
+                    "priceMoved": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "paid",
+                            "free"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "businesses": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "addonId",
+                    "priceMoved",
+                    "businesses"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/addon_offer.set_selling": {
+      "post": {
+        "operationId": "command_addon_offer_set_selling",
+        "summary": "Staff: who can add one add-on, for every business. on_sale: every business’s owners and admins can add it from their Add-ons page (a paid one at its price, after its free trial). hidden: only businesses given it free. stopped: businesses that have it keep it (and keep paying), nobody new can add it.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 3. Requires platform.addons.manage. Emits platform.addon_selling_changed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "addonId": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2,16}$"
+                  },
+                  "selling": {
+                    "type": "string",
+                    "enum": [
+                      "hidden",
+                      "on_sale",
+                      "stopped"
+                    ]
+                  }
+                },
+                "required": [
+                  "addonId",
+                  "selling"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "addonId": {
+                      "type": "string",
+                      "pattern": "^[a-z]{2,16}$"
+                    },
+                    "selling": {
+                      "type": "string",
+                      "enum": [
+                        "hidden",
+                        "on_sale",
+                        "stopped"
+                      ]
+                    },
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "addonId",
+                    "selling",
+                    "changed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands/addon_offer.arrange": {
+      "post": {
+        "operationId": "command_addon_offer_arrange",
+        "summary": "Staff: the order every business’s Add-ons page lists add-ons in, given as the whole list of add-on ids, first to last. Promoted ones still stay at the top, in this order among themselves.",
+        "tags": [
+          "commands"
+        ],
+        "description": "Risk level 2. Requires platform.addons.manage. Emits platform.addon_offers_arranged.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "order": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z]{2,16}$"
+                    }
+                  }
+                },
+                "required": [
+                  "order"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "order": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z]{2,16}$"
+                      }
+                    }
+                  },
+                  "required": [
+                    "order"
                   ],
                   "additionalProperties": false
                 }
@@ -160360,6 +160706,13 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "period": {
+                            "type": "string",
+                            "enum": [
+                              "month",
+                              "year"
+                            ]
                           }
                         },
                         "required": [
@@ -160370,6 +160723,37 @@
                           "paidThrough",
                           "nextChargeAt",
                           "stopAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "addonSelling": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          },
+                          "monthlyCents": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "monthlyCents"
                         ],
                         "additionalProperties": false
                       }
@@ -236894,11 +237278,92 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "yearlyCents": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "sale": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "monthlyCents": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "yearlyCents": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "payments": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "endsAt": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "format": "date-time",
+                                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "monthlyCents",
+                                          "yearlyCents",
+                                          "payments",
+                                          "endsAt"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
                                   "monthlyCents",
-                                  "trialDays"
+                                  "trialDays",
+                                  "yearlyCents",
+                                  "sale"
                                 ],
                                 "additionalProperties": false
                               },
@@ -236999,6 +237464,40 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "period": {
+                                    "type": "string",
+                                    "enum": [
+                                      "month",
+                                      "year"
+                                    ]
+                                  },
+                                  "special": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "cents": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "paymentsLeft": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "cents",
+                                          "paymentsLeft"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -237058,6 +237557,40 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "period": {
+                                    "type": "string",
+                                    "enum": [
+                                      "month",
+                                      "year"
+                                    ]
+                                  },
+                                  "special": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "cents": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "paymentsLeft": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "cents",
+                                          "paymentsLeft"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -237110,6 +237643,13 @@
                                     "type": "string",
                                     "format": "date-time",
                                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "period": {
+                                    "type": "string",
+                                    "enum": [
+                                      "month",
+                                      "year"
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -237398,11 +237938,92 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "yearlyCents": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "sale": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "monthlyCents": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "yearlyCents": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "payments": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "endsAt": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "format": "date-time",
+                                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "monthlyCents",
+                                          "yearlyCents",
+                                          "payments",
+                                          "endsAt"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
                                   "monthlyCents",
-                                  "trialDays"
+                                  "trialDays",
+                                  "yearlyCents",
+                                  "sale"
                                 ],
                                 "additionalProperties": false
                               },
@@ -237503,6 +238124,40 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "period": {
+                                    "type": "string",
+                                    "enum": [
+                                      "month",
+                                      "year"
+                                    ]
+                                  },
+                                  "special": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "cents": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "paymentsLeft": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "cents",
+                                          "paymentsLeft"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -237562,6 +238217,40 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "period": {
+                                    "type": "string",
+                                    "enum": [
+                                      "month",
+                                      "year"
+                                    ]
+                                  },
+                                  "special": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "cents": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "paymentsLeft": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "cents",
+                                          "paymentsLeft"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -237614,6 +238303,13 @@
                                     "type": "string",
                                     "format": "date-time",
                                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "period": {
+                                    "type": "string",
+                                    "enum": [
+                                      "month",
+                                      "year"
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -237665,6 +238361,15 @@
                                 "additionalProperties": false
                               }
                             ]
+                          },
+                          "promoted": {
+                            "type": "boolean"
+                          },
+                          "badge": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -237675,7 +238380,9 @@
                           "status",
                           "testing",
                           "price",
-                          "standing"
+                          "standing",
+                          "promoted",
+                          "badge"
                         ],
                         "additionalProperties": false
                       }
@@ -238148,11 +238855,92 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "yearlyCents": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "sale": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "monthlyCents": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "yearlyCents": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "payments": {
+                                            "anyOf": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "endsAt": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "format": "date-time",
+                                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "monthlyCents",
+                                          "yearlyCents",
+                                          "payments",
+                                          "endsAt"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
                                   "monthlyCents",
-                                  "trialDays"
+                                  "trialDays",
+                                  "yearlyCents",
+                                  "sale"
                                 ],
                                 "additionalProperties": false
                               },
@@ -238253,6 +239041,40 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "period": {
+                                    "type": "string",
+                                    "enum": [
+                                      "month",
+                                      "year"
+                                    ]
+                                  },
+                                  "special": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "cents": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "paymentsLeft": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "cents",
+                                          "paymentsLeft"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -238312,6 +239134,40 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "period": {
+                                    "type": "string",
+                                    "enum": [
+                                      "month",
+                                      "year"
+                                    ]
+                                  },
+                                  "special": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "cents": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "paymentsLeft": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "cents",
+                                          "paymentsLeft"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -238364,6 +239220,13 @@
                                     "type": "string",
                                     "format": "date-time",
                                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "period": {
+                                    "type": "string",
+                                    "enum": [
+                                      "month",
+                                      "year"
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -239323,6 +240186,309 @@
                     "race",
                     "comingSoon",
                     "nextPickAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queries/addon_offer.list": {
+      "post": {
+        "operationId": "query_addon_offer_list",
+        "summary": "Staff: every built add-on in the order the Add-ons page lists them (promoted first), with who can add it (hidden, on sale, stopped selling), its monthly and yearly price, free trial, sale, badge, its price as businesses see it, and how many businesses use it, are in a trial, pay (and yearly), owe a payment or have it free, with what the payers bring in a month.",
+        "tags": [
+          "queries"
+        ],
+        "description": "Requires platform.addons.manage.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "addons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "addonId": {
+                            "type": "string",
+                            "pattern": "^[a-z]{2,16}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "codeStatus": {
+                            "type": "string",
+                            "enum": [
+                              "planned",
+                              "development",
+                              "beta",
+                              "built",
+                              "available",
+                              "deprecated",
+                              "unavailable"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "planned",
+                              "development",
+                              "beta",
+                              "built",
+                              "available",
+                              "deprecated",
+                              "unavailable"
+                            ]
+                          },
+                          "selling": {
+                            "type": "string",
+                            "enum": [
+                              "hidden",
+                              "on_sale",
+                              "stopped",
+                              "off"
+                            ]
+                          },
+                          "stillBuilding": {
+                            "type": "boolean"
+                          },
+                          "saved": {
+                            "type": "boolean"
+                          },
+                          "monthlyCents": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "yearlyCents": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "trialDays": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "sale": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "monthlyCents": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "yearlyCents": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "payments": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "endsAt": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "monthlyCents",
+                                  "yearlyCents",
+                                  "payments",
+                                  "endsAt"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "saleRunning": {
+                            "type": "boolean"
+                          },
+                          "promoted": {
+                            "type": "boolean"
+                          },
+                          "position": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "badge": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "shownAs": {
+                            "type": "string"
+                          },
+                          "counts": {
+                            "type": "object",
+                            "properties": {
+                              "running": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "trial": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "paying": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "yearly": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "pastDue": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "gifts": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "monthlyCents": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "running",
+                              "trial",
+                              "paying",
+                              "yearly",
+                              "pastDue",
+                              "gifts",
+                              "monthlyCents"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "changedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "changedBy": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "addonId",
+                          "name",
+                          "summary",
+                          "codeStatus",
+                          "status",
+                          "selling",
+                          "stillBuilding",
+                          "saved",
+                          "monthlyCents",
+                          "yearlyCents",
+                          "trialDays",
+                          "sale",
+                          "saleRunning",
+                          "promoted",
+                          "position",
+                          "badge",
+                          "shownAs",
+                          "counts",
+                          "changedAt",
+                          "changedBy"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "addons"
                   ],
                   "additionalProperties": false
                 }

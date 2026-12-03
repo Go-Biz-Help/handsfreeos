@@ -90,8 +90,10 @@ const manageAddOn: SettingsConfirmTool = {
       act === 'turn_off' || act === 'uninstall'
         ? addonHoldsLines(LIFECYCLE[act], impact.holds)
         : [];
+    const yearly = args['period'] === 'year' && (act === 'install' || act === 'turn_on');
     const fields: Field[] = [
       { label: 'Add-on', value: name },
+      ...(yearly ? [{ label: 'Pays', value: 'Once a year' }] : []),
       ...others.map((m) => ({ label: MOVE_WORDS[m.action] ?? 'Also', value: m.name })),
       ...(impact.capabilitiesLost.length
         ? [
@@ -151,6 +153,10 @@ const manageAddOn: SettingsConfirmTool = {
     await command(db, ctx, LIFECYCLE_COMMAND[act], {
       addonId: args['addonId'],
       include: impact.needsAgreement,
+      // Monthly or yearly, as the page's Add dialog asks (20261027040200).
+      ...((act === 'install' || act === 'turn_on') && args['period'] === 'year'
+        ? { period: 'year' }
+        : {}),
     });
     const self = impact.moves.find((m) => m.addonId === args['addonId'])?.name ?? 'The add-on';
     const outcomes: Record<Move, string> = {

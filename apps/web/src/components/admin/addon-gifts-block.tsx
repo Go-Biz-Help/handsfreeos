@@ -3,6 +3,7 @@ import {
   ADDON_CATALOG,
   addonGiftRows,
   type AddonGiftRecord,
+  type AddonSellingFacts,
   type AddonSubscriptionRecord,
 } from '@hfos/core';
 import { useRouter } from 'next/navigation';
@@ -24,11 +25,14 @@ export function AddonGiftsBlock({
   workspaceId,
   grants,
   subscriptions,
+  selling,
   canChange,
 }: {
   workspaceId: string;
   grants: readonly AddonGiftRecord[];
   subscriptions: readonly AddonSubscriptionRecord[];
+  /** Who can add each one and its price, as staff set them in Admin → Add-on prices. */
+  selling?: AddonSellingFacts;
   canChange: boolean;
 }) {
   const router = useRouter();
@@ -37,7 +41,7 @@ export function AddonGiftsBlock({
   const [editing, setEditing] = useState<string | null>(null);
   const [until, setUntil] = useState('');
   const [note, setNote] = useState('');
-  const rows = addonGiftRows(ADDON_CATALOG, grants, subscriptions);
+  const rows = addonGiftRows(ADDON_CATALOG, grants, subscriptions, new Date(), selling ?? {});
 
   const run = async (addonId: string, call: () => Promise<unknown>) => {
     if (busy) return;

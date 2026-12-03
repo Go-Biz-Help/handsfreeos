@@ -216,6 +216,7 @@ export default async function BusinessPage({
         workspaceId={workspaceId}
         grants={detail.addonGrants}
         subscriptions={detail.addonSubscriptions}
+        selling={detail.addonSelling}
         canChange={me.staff?.permissions.includes('platform.addons.manage') ?? false}
       />
 

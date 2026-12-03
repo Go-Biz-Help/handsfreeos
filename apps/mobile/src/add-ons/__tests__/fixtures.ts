@@ -288,6 +288,8 @@ export function listFor(
             testing: false,
             price: addonPriceOf(m),
             standing: addonStandingOf(addonPriceOf(m), null, null),
+            promoted: false,
+            badge: null,
           }))
       : [],
   };

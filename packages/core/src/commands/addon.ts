@@ -19,13 +19,14 @@ import { findAddon, type Catalog } from '../addons/graph';
 import type { LifecycleAction } from '../addons/lifecycle';
 import {
   capabilityContextOf,
+  loadAddonOffers,
   loadGrants,
   loadInstallations,
   loadKept,
   loadOverrides,
 } from '../addons/load';
 import { addonDataHeldMessage } from '../addons/words';
-import { addonPriceOf } from '../addons/billing';
+import { addonPriceOf, addonStartTerms, type AddonPeriod } from '../addons/billing';
 import { grantedHere } from '../addons/capabilities';
 import type { AddonManifest } from '../addons/manifest';
 import { addonSettingsShapes, type AddonServerModule } from '../addons/server';
@@ -68,12 +69,14 @@ async function makeMoves(
   action: LifecycleAction,
   include: readonly string[],
   agreed?: () => void | Promise<void>,
+  period: AddonPeriod = 'month',
 ): Promise<{ moved: Moved[] }> {
   const workspaceId = ctx.scope.workspaceId!;
-  const [installations, overrides, grants] = await Promise.all([
+  const [installations, overrides, grants, offers] = await Promise.all([
     loadInstallations(ctx.tx, workspaceId),
     loadOverrides(ctx.tx),
     loadGrants(ctx.tx, workspaceId),
+    loadAddonOffers(ctx.tx),
   ]);
   const cctx = capabilityContextOf(
     catalog,
@@ -93,8 +96,11 @@ async function makeMoves(
   // stops charging (20261027028500). Adding one spends money, so it's for whoever manages money here.
   const priceOf = (mv: (typeof plan.moves)[number]) =>
     (mv.action === 'install' || mv.action === 'enable') && !grantedHere(cctx, mv.addonId)
-      ? addonPriceOf(findAddon(catalog, mv.addonId))
+      ? addonPriceOf(findAddon(catalog, mv.addonId), offers)
       : null;
+  // Monthly or yearly is the person's pick for the add-on they asked for; any it brings along go monthly.
+  const periodOf = (mv: (typeof plan.moves)[number]): AddonPeriod =>
+    mv.addonId === addonId ? period : 'month';
   if (
     plan.moves.some((mv) => priceOf(mv)) &&
     !(ctx.scope.workspacePermissions ?? []).includes('money.manage')
@@ -108,7 +114,14 @@ async function makeMoves(
     // Undefined only for a retired add-on on its way out, whose versions matter to nothing but installing.
     const m = findAddon(catalog, mv.addonId);
     const price = priceOf(mv);
-    if (price) {
+    const terms = price ? addonStartTerms(price, periodOf(mv)) : null;
+    if (price && !terms)
+      throw HfosError.rule(
+        'addon_no_yearly',
+        409,
+        `${m?.name ?? mv.addonId} is sold monthly only. Pick monthly to add it.`,
+      );
+    if (price && terms) {
       const [started] = await rows<{
         status: string;
         trial_ends_at: Date | string | null;
@@ -117,7 +130,8 @@ async function makeMoves(
       }>(
         ctx.tx,
         sql`select * from private.addon_billing_start(${workspaceId}::uuid, ${mv.addonId},
-              ${price.monthlyCents}::integer, ${price.trialDays}::integer)`,
+              ${terms.priceCents}::integer, ${price.trialDays}::integer, ${periodOf(mv)}::text,
+              ${terms.specialCents}::integer, ${terms.specialPayments}::integer)`,
       );
       if (started)
         await ctx.emit({
@@ -278,27 +292,29 @@ export function addonLifecycleCommands(
   const install = defineCommand({
     name: 'addon.install',
     description:
-      'Install an add-on in this business (and, with `include`, what it needs). It turns on once the worker has set it up. A paid one HandsFreeOS didn’t give free starts its 14-day free trial the first time, or is charged to the default card each month from today; it needs a card on Billing & Usage.',
+      'Install an add-on in this business (and, with `include`, what it needs). It turns on once the worker has set it up. A paid one HandsFreeOS didn’t give free starts its free trial the first time (if it has one), or is charged to the default card from today, each month, or each year with `period: year` when it has a yearly price (the Add-ons page says its prices); it needs a card on Billing & Usage.',
     risk: 3,
     input: AddonMoveInput,
     output: AddonMoveOutput,
     permission: 'addons.manage',
     scope,
     emits: [ADDON_MOVE_EVENTS.install, ADDON_MOVE_EVENTS.enable, 'addon_billing.started'],
-    handler: (ctx, input) => makeMoves(ctx, catalog, input.addonId, 'install', input.include),
+    handler: (ctx, input) =>
+      makeMoves(ctx, catalog, input.addonId, 'install', input.include, undefined, input.period),
   });
 
   const enable = defineCommand({
     name: 'addon.enable',
     description:
-      'Turn an installed add-on back on, with its data and settings as they were. A paid one HandsFreeOS didn’t give free starts paying again (nothing more until a month already paid runs out).',
+      'Turn an installed add-on back on, with its data and settings as they were. A paid one HandsFreeOS didn’t give free starts paying again, monthly or (`period: year`) yearly when it has a yearly price; nothing more until what’s already paid runs out.',
     risk: 2,
     input: AddonMoveInput,
     output: AddonMoveOutput,
     permission: 'addons.manage',
     scope,
     emits: [ADDON_MOVE_EVENTS.enable, ADDON_MOVE_EVENTS.install, 'addon_billing.started'],
-    handler: (ctx, input) => makeMoves(ctx, catalog, input.addonId, 'enable', input.include),
+    handler: (ctx, input) =>
+      makeMoves(ctx, catalog, input.addonId, 'enable', input.include, undefined, input.period),
   });
 
   const disable = defineCommand({

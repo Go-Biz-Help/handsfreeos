@@ -4,7 +4,7 @@ This is the marketing site, not the product. The product is `apps/web` at `app.h
 They are deployed as **two separate Vercel projects** so a copy change never rebuilds the app.
 
 - **No database and no API of its own.** What it reads from outside is small and server-side: the founding
-  spot counters (`WORKER_PUBLIC_URL`), the chat button (`chatScript` in `src/content/site.ts`) and the blog
+  spot counters and the add-ons' prices (`WORKER_PUBLIC_URL`), the chat button (`chatScript` in `src/content/site.ts`) and the blog
   (`OPINLY_API_KEY`, `OPINLY_WEBHOOK_SIGNING_SECRET`; see "The blog" below). Every page still renders
   without them. If a page needs a secret or a fetch beyond those, stop and reconsider: that probably
   belongs in `apps/web`.
@@ -30,9 +30,13 @@ They are deployed as **two separate Vercel projects** so a copy change never reb
 - **`/add-ons` offers the add-ons as early access for founding members** (the owner, 2026-11-17), from
   `src/content/addons.ts`. In the product they're still handed out by staff (Admin → Businesses), so the page asks
   people to request one in the chat (`components/ask-chat.tsx`) or by email, and never says an add-on is included in
-  the plan. Each card shows what it costs a month after early access (`addonPrices` in `src/content/site.ts`, the
-  owner's picks of 2026-11-17), which must match its manifest's price in `packages/core`. Each line is only what that
-  add-on's doc says is built; Contractor Operations stays off the page until the owner offers it.
+  the plan. Each card shows what it costs after early access: what staff set in Admin → Add-on prices, read live
+  from the worker (`src/lib/addon-prices.ts`, `GET /public/addons/prices`, 20261027040200), so it's never written
+  here. `addonPrices` in `src/content/site.ts` (the owner's picks of 2026-11-17) is only what shows when the worker
+  doesn't answer. The pricing page's "Are the add-ons included?" reads the same. Once staff put one on sale, its card
+  says its free trial instead of "after early access"; how the page offers it (asking in the chat) is still the
+  owner's to change. Each line is only what that add-on's doc says is built; Contractor Operations stays off the page
+  until the owner offers it.
 - **The design tokens are copied from `apps/web/src/app/globals.css`** so the site and the app look
   like one product. If the accent colour changes there, change it here.
 - **Three pages exist because somebody reviews them**, and their wording is not decoration:

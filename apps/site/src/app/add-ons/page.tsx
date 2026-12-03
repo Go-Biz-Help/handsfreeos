@@ -11,6 +11,10 @@ import {
 } from '@/components/visuals';
 import { addonCards, addonPriceLine, earlyAccess, type AddonCard } from '@/content/addons';
 import { company, urls } from '@/content/site';
+import { addonPricesLive } from '@/lib/addon-prices';
+
+/** A price staff change in Admin → Add-on prices shows within a minute or two. */
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'AI add-ons for outreach, posts and coaching',
@@ -32,7 +36,9 @@ const visuals: Record<AddonCard['id'], ReactNode> = {
  * this page sells what goes on top of it, so it never says an add-on is included; each card says what it costs once
  * it's out of early access. Asking is the chat in the corner, which HandsFreeOS's own team answers, with the email beside it.
  */
-export default function AddonsPage() {
+export default async function AddonsPage() {
+  // What staff set in Admin → Add-on prices, read live; the owner's picks when the worker doesn't answer.
+  const live = await addonPricesLive();
   return (
     <>
       <Container className="py-16 sm:py-20">
@@ -99,7 +105,7 @@ export default function AddonsPage() {
                     className="mt-3 text-base font-semibold"
                     data-testid={`addon-price-${addon.id}`}
                   >
-                    {addonPriceLine(addon.id)}
+                    {addonPriceLine(addon.id, live)}
                   </p>
                   <div className="mt-8">{visuals[addon.id]}</div>
                 </div>

@@ -83,6 +83,7 @@ import { registerJoinRoutes } from './join';
 import { registerWebinarDoorRoutes } from './webinar-door';
 import { registerFoundingRoutes } from './founding';
 import { registerAffiliateRoutes } from './affiliates';
+import { registerAddonPriceRoutes } from './addon-prices';
 import { registerLegalRoutes } from './legal';
 import { registerPolicyUpdateRoutes } from './policy-update';
 import { registerSiteFormsFoundRoutes } from './site-forms-found';
@@ -557,6 +558,8 @@ export async function buildHttpServer(deps: HttpDeps): Promise<FastifyInstance> 
   await registerFoundingRoutes(app, deps);
   // A click on an affiliate's link, counted from the website (20261027014000).
   await registerAffiliateRoutes(app, deps);
+  // The add-ons' prices staff set, for the website (20261027040200).
+  await registerAddonPriceRoutes(app, deps);
   // A form on the business's own website, and services sending leads over (M14 slice B).
   await registerIntakeRoutes(app, deps);
   await registerKnowledgeRoutes(app, deps);

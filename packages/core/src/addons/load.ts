@@ -7,7 +7,7 @@ import type { CapabilityContext } from './capabilities';
 import type { Catalog } from './graph';
 import type { InstallationState } from './lifecycle';
 import type { OverrideStatus } from './manifest';
-import type { AddonGiftFacts, AddonSubscriptionFacts } from './billing';
+import type { AddonGiftFacts, AddonOffers, AddonPeriod, AddonSubscriptionFacts } from './billing';
 import type { AddonKept } from './words';
 
 export interface InstallationRow {
@@ -66,6 +66,53 @@ export async function loadOverrides(tx: Tx): Promise<Record<string, OverrideStat
     sql`select addon_id, status from platform.addon_overrides`,
   );
   return Object.fromEntries(found.map((r) => [r.addon_id, r.status]));
+}
+
+/**
+ * What staff set on Admin → Add-on prices for each add-on (`platform.addon_offers`, 20261027040200): its prices, trial,
+ * sale, place in the list and badge. Anyone signed in may read them, and the worker.
+ */
+export async function loadAddonOffers(tx: Tx): Promise<AddonOffers> {
+  const found = await rows<{
+    addon_id: string;
+    monthly_cents: number | null;
+    yearly_cents: number | null;
+    trial_days: number;
+    sale_monthly_cents: number | null;
+    sale_yearly_cents: number | null;
+    sale_payments: number | null;
+    sale_ends_at: Date | string | null;
+    promoted: boolean;
+    position: number;
+    badge: string | null;
+  }>(
+    tx,
+    sql`select addon_id, monthly_cents, yearly_cents, trial_days, sale_monthly_cents, sale_yearly_cents,
+          sale_payments, sale_ends_at, promoted, position, badge
+        from platform.addon_offers`,
+  );
+  return Object.fromEntries(
+    found.map((r) => [
+      r.addon_id,
+      {
+        monthlyCents: r.monthly_cents,
+        yearlyCents: r.yearly_cents,
+        trialDays: r.trial_days,
+        sale:
+          r.sale_monthly_cents !== null || r.sale_yearly_cents !== null
+            ? {
+                monthlyCents: r.sale_monthly_cents,
+                yearlyCents: r.sale_yearly_cents,
+                payments: r.sale_payments,
+                endsAt: r.sale_ends_at ? new Date(r.sale_ends_at).toISOString() : null,
+              }
+            : null,
+        promoted: r.promoted,
+        position: r.position,
+        badge: r.badge,
+      },
+    ]),
+  );
 }
 
 /**
@@ -170,10 +217,13 @@ export async function loadAddonBilling(tx: Tx, workspaceId: string): Promise<Add
       failed_at: Date | string | null;
       problem: string | null;
       next_retry_at: Date | string | null;
+      period: AddonPeriod;
+      special_cents: number | null;
+      special_payments_left: number | null;
     }>(
       tx,
       sql`select addon_id, status, price_cents, trial_started_at, trial_ends_at, paid_through, next_charge_at,
-            stop_at, failed_at, problem, next_retry_at
+            stop_at, failed_at, problem, next_retry_at, period, special_cents, special_payments_left
           from app.addon_subscriptions where workspace_id = ${workspaceId}::uuid`,
     ),
     rows<{ addon_id: string; free_until: Date | string | null; practice: boolean }>(
@@ -199,6 +249,9 @@ export async function loadAddonBilling(tx: Tx, workspaceId: string): Promise<Add
           failedAt: isoOrNull(r.failed_at),
           problem: r.problem,
           nextRetryAt: isoOrNull(r.next_retry_at),
+          period: r.period,
+          specialCents: r.special_cents,
+          specialPaymentsLeft: r.special_payments_left,
         },
       ]),
     ),

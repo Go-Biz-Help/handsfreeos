@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { CATALOG_STATUSES } from '../addons/manifest';
 import { INSTALLATION_STATES, LIFECYCLE_ACTIONS } from '../addons/lifecycle';
 import { SUGGESTION_CHOICES } from '../addons/suggest';
+import { ADDON_PERIODS } from '../addons/billing';
 import { isoDateTime, uuid } from './common';
 
 export const addonId = z.string().regex(/^[a-z]{2,16}$/, 'Not an add-on.');
@@ -21,6 +22,11 @@ export const AddonMoveInput = z.object({
   workspaceId: uuid,
   addonId,
   include: z.array(addonId).max(30).default([]),
+  /**
+   * Adding a paid add-on that has a yearly price: monthly or yearly (20261027040200). Monthly when left out. Only
+   * adding or turning on reads it.
+   */
+  period: z.enum(ADDON_PERIODS).optional(),
 });
 export const AddonMoveOutput = z.object({
   /** Every add-on that moved, in the order it moved. Empty when it was already there. */
@@ -57,9 +63,30 @@ export const AddonSettingsSaved = z.object({ addonId, saved: z.literal(true) });
 
 export const AddonListInput = z.object({ workspaceId: uuid });
 
-/** What a paid add-on costs (20261027028500); null for a free one. */
+/** A sale on an add-on (20261027040200): lower prices for sign-ups, for so many payments or for good, until a day. */
+export const AddonSaleSchema = z.object({
+  monthlyCents: z.number().int().nullable(),
+  yearlyCents: z.number().int().nullable(),
+  /** For their first so many payments, then the regular price; null: for as long as they keep it. */
+  payments: z.number().int().nullable(),
+  endsAt: isoDateTime.nullable(),
+});
+
+/** What a paid add-on costs (20261027028500; yearly and sales since 20261027040200); null for a free one. */
 export const AddonPriceSchema = z
-  .object({ monthlyCents: z.number().int(), trialDays: z.number().int() })
+  .object({
+    monthlyCents: z.number().int(),
+    trialDays: z.number().int(),
+    /** Null: monthly only. */
+    yearlyCents: z.number().int().nullable(),
+    /** A sale still taking sign-ups. */
+    sale: AddonSaleSchema.nullable(),
+  })
+  .nullable();
+
+const AddonPeriodSchema = z.enum(ADDON_PERIODS);
+const AddonSpecialSchema = z
+  .object({ cents: z.number().int(), paymentsLeft: z.number().int() })
   .nullable();
 
 /** Where the business stands paying for one add-on (`addonStandingOf` in core's addons/billing.ts). */
@@ -76,6 +103,9 @@ export const AddonStandingSchema = z.discriminatedUnion('kind', [
     priceCents: z.number().int(),
     trialEndsAt: isoDateTime,
     stopAt: isoDateTime.nullable(),
+    period: AddonPeriodSchema.optional(),
+    /** A sale price owed for its first payments after the trial. */
+    special: AddonSpecialSchema.optional(),
   }),
   z.object({
     kind: z.literal('paid'),
@@ -83,6 +113,9 @@ export const AddonStandingSchema = z.discriminatedUnion('kind', [
     nextChargeAt: isoDateTime.nullable(),
     paidThrough: isoDateTime.nullable(),
     stopAt: isoDateTime.nullable(),
+    period: AddonPeriodSchema.optional(),
+    /** A sale price still owed for its next payments. */
+    special: AddonSpecialSchema.optional(),
   }),
   z.object({
     kind: z.literal('past_due'),
@@ -91,6 +124,7 @@ export const AddonStandingSchema = z.discriminatedUnion('kind', [
     problem: z.string().nullable(),
     nextRetryAt: isoDateTime.nullable(),
     offAt: isoDateTime,
+    period: AddonPeriodSchema.optional(),
   }),
   z.object({
     kind: z.literal('unpaid'),
@@ -165,6 +199,10 @@ export const AddonListOutput = z.object({
       /** What it costs, and where the business stands paying for it (20261027028500). */
       price: AddonPriceSchema,
       standing: AddonStandingSchema,
+      /** Kept at the top of the list by HandsFreeOS (Admin → Add-on prices, 20261027040200). */
+      promoted: z.boolean(),
+      /** A few words HandsFreeOS shows beside its name ("New"), or null. */
+      badge: z.string().nullable(),
     }),
   ),
 });
@@ -454,3 +492,154 @@ export const AddonBillingListOutput = z.object({
     }),
   ),
 });
+
+// ---------- Admin → Add-on prices (20261027040200) ----------
+
+/** A price staff type, in cents: from $0.50 (Stripe's least) up to `max`. */
+const priceCents = (max: number, what: string) =>
+  z
+    .int()
+    .min(50, `${what} has to be at least $0.50.`)
+    .max(max, `${what} can be at most $${(max / 100).toLocaleString('en-US')}.`);
+
+export const AddonOfferListInput = z.object({});
+export const AddonOfferListOutput = z.object({
+  /** Every built add-on, in the order the Add-ons page lists them: promoted first, then the rest. */
+  addons: z.array(
+    z.object({
+      addonId,
+      name: z.string(),
+      summary: z.string(),
+      /** What its code says: `development` or `beta` means still being built. */
+      codeStatus: z.enum(CATALOG_STATUSES),
+      /** With HandsFreeOS's override applied. */
+      status: z.enum(CATALOG_STATUSES),
+      selling: z.enum(['hidden', 'on_sale', 'stopped', 'off']),
+      stillBuilding: z.boolean(),
+      /** Staff saved settings for it; else its manifest's price stands. */
+      saved: z.boolean(),
+      monthlyCents: z.number().int().nullable(),
+      yearlyCents: z.number().int().nullable(),
+      trialDays: z.number().int(),
+      /** As saved: it may have ended (`saleRunning`). */
+      sale: AddonSaleSchema.nullable(),
+      saleRunning: z.boolean(),
+      promoted: z.boolean(),
+      position: z.number().int(),
+      badge: z.string().nullable(),
+      /** Its price as a business sees it before adding it, or "Free". */
+      shownAs: z.string(),
+      counts: z.object({
+        running: z.number().int(),
+        trial: z.number().int(),
+        paying: z.number().int(),
+        yearly: z.number().int(),
+        pastDue: z.number().int(),
+        gifts: z.number().int(),
+        monthlyCents: z.number().int(),
+      }),
+      changedAt: isoDateTime.nullable(),
+      changedBy: z.string().nullable(),
+    }),
+  ),
+});
+
+/**
+ * Staff save one add-on's prices: monthly (null: free), yearly (null: monthly only), the free trial, a sale and its
+ * badge. Businesses already paying keep the price they started at.
+ */
+export const AddonOfferSaveInput = z
+  .object({
+    addonId,
+    monthlyCents: priceCents(100_000, 'The monthly price').nullable(),
+    yearlyCents: priceCents(1_000_000, 'The yearly price').nullable(),
+    trialDays: z
+      .int()
+      .min(0, 'The free trial can’t be less than 0 days.')
+      .max(90, 'The free trial can be at most 90 days.'),
+    sale: z
+      .object({
+        monthlyCents: z
+          .int()
+          .min(0, 'A sale price can’t be under $0.')
+          .max(100_000, 'A sale price can be at most $1,000 a month.')
+          .nullable(),
+        yearlyCents: z
+          .int()
+          .min(0, 'A sale price can’t be under $0.')
+          .max(1_000_000, 'A sale price can be at most $10,000 a year.')
+          .nullable(),
+        /** For their first so many payments, then the regular price; null: for as long as they keep it. */
+        payments: z
+          .int()
+          .min(1, 'A sale lasts at least 1 payment.')
+          .max(36, 'A sale lasts at most 36 payments.')
+          .nullable(),
+        /** The last day new businesses get it, as a date ("2026-12-31"), through the end of that day (UTC). */
+        endsOn: z.iso.date().nullable(),
+      })
+      .nullable(),
+    promoted: z.boolean().optional(),
+    badge: z.string().trim().max(24, 'A badge can be at most 24 characters.').nullable(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.yearlyCents !== null && v.monthlyCents === null)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['yearlyCents'],
+        message: 'Give it a monthly price first, or leave the yearly price empty.',
+      });
+    if (v.sale) {
+      if (v.sale.monthlyCents === null && v.sale.yearlyCents === null)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['sale', 'monthlyCents'],
+          message: 'Give the sale a monthly or a yearly price, or turn the sale off.',
+        });
+      if (
+        v.sale.monthlyCents !== null &&
+        (v.monthlyCents === null || v.sale.monthlyCents >= v.monthlyCents)
+      )
+        ctx.addIssue({
+          code: 'custom',
+          path: ['sale', 'monthlyCents'],
+          message: 'The sale monthly price has to be lower than the monthly price.',
+        });
+      if (
+        v.sale.yearlyCents !== null &&
+        (v.yearlyCents === null || v.sale.yearlyCents >= v.yearlyCents)
+      )
+        ctx.addIssue({
+          code: 'custom',
+          path: ['sale', 'yearlyCents'],
+          message:
+            v.yearlyCents === null
+              ? 'Give it a yearly price first, or leave the sale yearly price empty.'
+              : 'The sale yearly price has to be lower than the yearly price.',
+        });
+    }
+  });
+export const AddonOfferSaveOutput = z.object({
+  addonId,
+  /** It went from free to paid (`paid`) or paid to free (`free`), and how many businesses that touched. */
+  priceMoved: z.enum(['paid', 'free']).nullable(),
+  businesses: z.number().int(),
+});
+
+export const AddonOfferSetSellingInput = z.object({
+  addonId,
+  /** hidden: only businesses given it; on_sale: every business; stopped: those who have it keep it. */
+  selling: z.enum(['hidden', 'on_sale', 'stopped']),
+});
+export const AddonOfferSetSellingOutput = z.object({
+  addonId,
+  selling: z.enum(['hidden', 'on_sale', 'stopped']),
+  /** False when it already stood that way. */
+  changed: z.boolean(),
+});
+
+export const AddonOfferArrangeInput = z.object({
+  /** Every add-on in the order the Add-ons page should list them; promoted ones still go first. */
+  order: z.array(addonId).min(1).max(100),
+});
+export const AddonOfferArrangeOutput = z.object({ order: z.array(addonId) });

@@ -23,6 +23,7 @@ import {
   addonStopsAt,
   type AddonManifest,
   type AddonOffer,
+  type AddonPeriod,
   type AddonStanding,
   findAddon,
   isBusyState,
@@ -31,7 +32,7 @@ import {
   type LifecycleAction,
 } from '@hfos/core';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { addonPageItems, menuAddons } from '@/components/shell/nav-links';
 import { useWorkspaceShell } from '@/components/shell/workspace-shell';
@@ -48,6 +49,7 @@ import {
   StartPayingDialog,
   type MakeMove,
   type MoveTarget,
+  type StartTarget,
   type TakingBilling,
   type TakingTarget,
 } from './move-dialogs';
@@ -77,13 +79,14 @@ const askedAbout = (details: unknown): string[] => {
 function send(
   action: Exclude<LifecycleAction, 'purge'>,
   body: { workspaceId: string; addonId: string; include: string[] },
+  period?: AddonPeriod,
 ) {
   const api = apiBrowser();
   switch (action) {
     case 'install':
-      return api.POST('/v1/commands/addon.install', { body });
+      return api.POST('/v1/commands/addon.install', { body: { ...body, period } });
     case 'enable':
-      return api.POST('/v1/commands/addon.enable', { body });
+      return api.POST('/v1/commands/addon.enable', { body: { ...body, period } });
     case 'disable':
       return api.POST('/v1/commands/addon.disable', { body });
     case 'uninstall':
@@ -139,15 +142,10 @@ export function AddonsSettings({
   const [pending, setPending] = useState<{ addonId: string; action: LifecycleAction } | null>(null);
   const [confirm, setConfirm] = useState<TakingTarget | null>(null);
   // Adding a paid add-on, or turning one back on, asks first what it costs (20261027028500).
-  const [starting, setStarting] = useState<
-    | (MoveTarget & {
-        action: 'install' | 'enable';
-        body: string;
-        button: string;
-        problem: { message: string; needsCard: boolean } | null;
-      })
-    | null
-  >(null);
+  const [starting, setStarting] = useState<StartTarget | null>(null);
+  // Monthly or yearly, as picked in that dialog: kept by add-on, so it still goes when the move is sent again with
+  // the add-ons it needs.
+  const periodFor = useRef<Record<string, AddonPeriod>>({});
   const [keeping, setKeeping] = useState<string | null>(null);
   const usageHref = `/app/w/${workspaceId}/settings/usage`;
   const canPay = permissions.includes('money.manage');
@@ -226,7 +224,13 @@ export function AddonsSettings({
               }),
             )
           : unwrap(
-              await send(action, { workspaceId, addonId: target.addonId, include: [...include] }),
+              await send(
+                action,
+                { workspaceId, addonId: target.addonId, include: [...include] },
+                action === 'install' || action === 'enable'
+                  ? periodFor.current[target.addonId]
+                  : undefined,
+              ),
             );
       setConfirm(null);
       setAsk(null);
@@ -279,14 +283,22 @@ export function AddonsSettings({
       setConfirm({ ...target, action, billing: takingBilling(row?.standing) });
       return;
     }
-    // Adding a paid one that isn't given free, or turning it back on: what it costs is asked about first.
-    const words =
-      (action === 'install' || action === 'enable') && row?.standing
-        ? addonStartWords(target.name, row.standing, row.price?.trialDays ?? 0)
-        : null;
-    if (words && (action === 'install' || action === 'enable')) {
-      setStarting({ ...target, action, body: words.body, button: words.button, problem: null });
-      return;
+    // Adding a paid one that isn't given free, or turning it back on: what it costs is asked about first, and
+    // monthly or yearly when it has a yearly price.
+    if ((action === 'install' || action === 'enable') && row?.standing) {
+      const price = row.price ?? null;
+      if (addonStartWords(target.name, row.standing, price)) {
+        periodFor.current[target.addonId] = 'month';
+        setStarting({
+          ...target,
+          action,
+          standing: row.standing,
+          price,
+          period: 'month',
+          problem: null,
+        });
+        return;
+      }
     }
     void move(target, action, []);
   }
@@ -333,7 +345,7 @@ export function AddonsSettings({
     on: boolean,
   ): CardBilling | null => {
     const { standing } = row;
-    const line = addonStandingLine(standing, row.price?.trialDays ?? 0);
+    const line = addonStandingLine(standing, row.price ?? null);
     const giftEnding =
       standing.kind === 'gift' &&
       !!standing.until &&
@@ -434,6 +446,7 @@ export function AddonsSettings({
           note={note}
           testing={c.testing}
           billing={billingOf({ addonId: c.addonId, name: c.name }, c, false)}
+          badge={c.badge}
         />
       </li>
     );
@@ -515,6 +528,11 @@ export function AddonsSettings({
         usageHref={usageHref}
         busy={pending !== null}
         onClose={() => setStarting(null)}
+        onPeriod={(period) => {
+          if (!starting) return;
+          periodFor.current[starting.addonId] = period;
+          setStarting({ ...starting, period, problem: null });
+        }}
         onMove={move}
       />
       <AskMoveDialog ask={ask} busy={pending !== null} onClose={() => setAsk(null)} onMove={move} />

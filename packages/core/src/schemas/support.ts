@@ -361,8 +361,17 @@ export const BusinessGetOutput = z.object({
       paidThrough: isoDateTime.nullable(),
       nextChargeAt: isoDateTime.nullable(),
       stopAt: isoDateTime.nullable(),
+      /** Monthly or yearly (20261027040200). */
+      period: z.enum(['month', 'year']).optional(),
     }),
   ),
+  /**
+   * Where each add-on stands for every business now (Admin → Add-on prices, 20261027040200): its status with
+   * HandsFreeOS's override (on sale, hidden, stopped) and its monthly price (null: free), for the Give add-ons free list.
+   */
+  addonSelling: z
+    .record(z.string(), z.object({ status: z.string(), monthlyCents: z.number().int().nullable() }))
+    .optional(),
   people: z.array(
     z.object({
       userId: uuid,

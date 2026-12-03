@@ -6698,11 +6698,34 @@ export type TicketChannel = (typeof ticketChannel.enumValues)[number];
 /** HandsFreeOS switching an add-on off (or marking it deprecated) for every business (0108). */
 export const addonOverrides = platform.table('addon_overrides', {
   addonId: text('addon_id').primaryKey(),
-  /** deprecated or unavailable: only ever downwards. */
+  /** available (on sale), built (hidden), deprecated (stopped selling) or unavailable (20261027040200). */
   status: text('status').notNull(),
   reason: text('reason').notNull(),
   setBy: uuid('set_by').references(() => users.id, { onDelete: 'set null' }),
   setAt: ts('set_at').notNull().defaultNow(),
+});
+
+/**
+ * What an add-on costs and how it's shown (20261027040200, Admin → Add-on prices): monthly and yearly price, free
+ * trial, a sale, promoted, its place and a badge. An add-on with no row costs what its manifest says.
+ */
+export const addonOffers = platform.table('addon_offers', {
+  addonId: text('addon_id').primaryKey(),
+  /** Null: free. */
+  monthlyCents: integer('monthly_cents'),
+  /** Null: monthly only. */
+  yearlyCents: integer('yearly_cents'),
+  trialDays: integer('trial_days').notNull().default(0),
+  saleMonthlyCents: integer('sale_monthly_cents'),
+  saleYearlyCents: integer('sale_yearly_cents'),
+  /** Null: the sale price for as long as they keep it. */
+  salePayments: integer('sale_payments'),
+  saleEndsAt: ts('sale_ends_at'),
+  promoted: boolean('promoted').notNull().default(false),
+  position: integer('position').notNull().default(0),
+  badge: text('badge'),
+  updatedBy: userRef('updated_by'),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
 });
 
 /** An add-on still being built that HandsFreeOS lets one business install to try it (Real Estate, step 2). */
@@ -8408,6 +8431,11 @@ export const addonSubscriptions = app.table(
     endedAt: ts('ended_at'),
     endReason: text('end_reason'),
     ...timestamps(),
+    /** month or year (20261027040200): picked when it's added, when it has a yearly price. */
+    period: text('period').notNull().default('month'),
+    /** A sale price charged instead of priceCents while specialPaymentsLeft is above zero. */
+    specialCents: integer('special_cents'),
+    specialPaymentsLeft: integer('special_payments_left'),
   },
   (t) => [primaryKey({ columns: [t.workspaceId, t.addonId] })],
 );
@@ -9623,6 +9651,7 @@ export const tables = {
   addonUsageEvents,
   addonAlerts,
   addonOverrides,
+  addonOffers,
   addonGrants,
   addonSubscriptions,
   addonCharges,

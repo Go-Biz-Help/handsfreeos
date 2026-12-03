@@ -6,6 +6,13 @@ import {
   addonAgreeWords,
   addonHoldsLines,
   addonOptionalLine,
+  addonStartWords,
+  periodCents,
+  salePeriodCents,
+  yearlySavingCents,
+  type AddonPeriod,
+  type AddonPrice,
+  type AddonStanding,
   type LifecycleAction,
 } from '@hfos/core';
 import { useEffect, useState } from 'react';
@@ -14,6 +21,7 @@ import { Button, ButtonLink } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { RadioCard } from '@/components/ui/radio-card';
 import { apiBrowser, unwrap } from '@/lib/api/client';
 import type { AddonImpact } from '@/lib/api/types';
 import { addonName } from './words';
@@ -329,44 +337,94 @@ export function AskMoveDialog({
   );
 }
 
+/** Adding a paid add-on, or turning one back on, that isn't given free: what the dialog asks about. */
+export type StartTarget = MoveTarget & {
+  readonly action: 'install' | 'enable';
+  readonly standing: AddonStanding;
+  readonly price: AddonPrice | null;
+  /** Monthly or yearly: asked when it has a yearly price (20261027040200), else monthly. */
+  readonly period: AddonPeriod;
+  /** Why it couldn't start, said in the dialog: no card yet, or not this person's to pay for. */
+  readonly problem: { readonly message: string; readonly needsCard: boolean } | null;
+};
+
+/** Whether the dialog asks monthly or yearly: a yearly price, and nothing already paid to run out first. */
+export const asksPeriod = (start: Pick<StartTarget, 'standing' | 'price'>): boolean =>
+  start.price?.yearlyCents != null &&
+  start.standing.kind === 'unpaid' &&
+  !start.standing.paidThrough;
+
 /**
  * Before adding a paid add-on, or turning one back on, that isn't given free (20261027028500): what it costs and when
- * it's charged (a free trial, a charge today, or nothing until a month already paid runs out), and the yes that adds
- * it. Without a card it says where to add one (rule `addon_needs_card`), and stays open.
+ * it's charged (a free trial, a charge today, or nothing until what's already paid runs out), and the yes that adds
+ * it. With a yearly price it asks monthly or yearly first (the owner's pick of 2026-12-03). Without a card it says
+ * where to add one (rule `addon_needs_card`), and stays open.
  */
 export function StartPayingDialog({
   start,
   usageHref,
   busy,
   onClose,
+  onPeriod,
   onMove,
 }: {
-  start:
-    | (MoveTarget & {
-        readonly action: 'install' | 'enable';
-        readonly body: string;
-        readonly button: string;
-        /** Why it couldn't start, said in the dialog: no card yet, or not this person's to pay for. */
-        readonly problem: { readonly message: string; readonly needsCard: boolean } | null;
-      })
-    | null;
+  start: StartTarget | null;
   /** Settings → Billing & Usage, where cards are added. */
   usageHref: string;
   busy: boolean;
   onClose: () => void;
+  onPeriod: (period: AddonPeriod) => void;
   onMove: MakeMove;
 }) {
+  const words = start
+    ? addonStartWords(start.name, start.standing, start.price, start.period)
+    : null;
+  const pick = start && start.price && asksPeriod(start) ? start.price : null;
   return (
     <Dialog open={start !== null} onOpenChange={(open) => (open ? null : onClose())}>
-      {start ? (
+      {start && words ? (
         <DialogContent title={B.startTitle(start.name)} className="w-[min(480px,calc(100vw-32px))]">
           <div
             className="mt-3 flex flex-col gap-3"
             data-testid="addon-start"
             data-action={start.action}
           >
+            {pick ? (
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-medium text-text-3">{B.periodPick}</span>
+                <div
+                  role="radiogroup"
+                  aria-label={B.periodPick}
+                  className="flex flex-col gap-2 sm:flex-row"
+                >
+                  {(['month', 'year'] as const).map((p) => {
+                    const cents = salePeriodCents(pick, p) ?? periodCents(pick, p) ?? 0;
+                    const saves = p === 'year' ? yearlySavingCents(pick) : 0;
+                    return (
+                      <RadioCard
+                        key={p}
+                        selected={start.period === p}
+                        onSelect={() => onPeriod(p)}
+                        title={B.periodLabel[p]}
+                        description={
+                          <>
+                            {B.periodPrice(cents, p)}
+                            {saves > 0 ? (
+                              <span className="block font-medium text-accent">
+                                {B.periodSaves(saves)}
+                              </span>
+                            ) : null}
+                          </>
+                        }
+                        testId={`addon-start-${p}`}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
             <p className="text-[13.5px] leading-relaxed text-text-2" data-testid="addon-start-body">
-              {start.body}
+              {words.body}
             </p>
             <p className="text-[13px] text-text-3">{B.perBusiness}</p>
             {start.problem ? (
@@ -399,7 +457,7 @@ export function StartPayingDialog({
               onClick={() => void onMove(start, start.action, [])}
               data-testid="addon-start-yes"
             >
-              {start.button}
+              {words.button}
             </Button>
           </div>
         </DialogContent>

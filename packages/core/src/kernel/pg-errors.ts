@@ -491,6 +491,16 @@ const RULES: Record<string, { status: number; message: string }> = {
     message: 'Only HandsFreeOS staff who manage add-ons can do that.',
   },
   addon_meter_not_its_own: { status: 400, message: 'A meter belongs to its own add-on.' },
+  // Admin → Add-on prices (20261027040200).
+  addon_offer_forbidden: {
+    status: 403,
+    message:
+      'Only HandsFreeOS staff who manage add-ons can change what an add-on costs or whether it’s on sale. Ask a staff admin to give you that in Admin → Support people.',
+  },
+  addon_period_unknown: {
+    status: 400,
+    message: 'Pick monthly or yearly.',
+  },
   // Add-on prices (20261027028500).
   addon_billing_not_yours: {
     status: 403,

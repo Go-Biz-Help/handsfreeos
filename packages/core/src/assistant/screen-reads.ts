@@ -125,6 +125,7 @@ export const SCREEN_READS = [
   'workflow.proposal_get',
   'workflow.stats',
   // HandsFreeOS's own staff screens (the owner, 2026-10-27): offered only to staff, by their staff permissions.
+  'addon_offer.list',
   'addon_pick.overview',
   'idea.team_view',
   'idea.triage',

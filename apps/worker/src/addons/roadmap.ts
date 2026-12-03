@@ -229,6 +229,27 @@ export function addonRoadmapWorker(catalog: Catalog) {
     if (addonId) await tellVoters(ctx, addonId, 'picked');
   };
 
+  /**
+   * Staff put an add-on on sale in Admin → Add-on prices (20261027040200): that ships it as a deploy would, so the
+   * ship check waiting runs at once and the businesses that voted for it hear it's here.
+   */
+  const onAddonPutOnSale: EventHandler = async (ctx) => {
+    const { selling } = ctx.event.payload as { selling?: string };
+    if (selling !== 'on_sale') return;
+    await scheduleJob(
+      ctx.tx,
+      {
+        kind: ROADMAP_JOBS.shipCheck,
+        dedupeKey: ADDON_SHIP_CHECK_KEY,
+        runAt: new Date(),
+        payload: {},
+        workspaceId: null,
+        organizationId: null,
+      },
+      { pullEarlier: true },
+    );
+  };
+
   return {
     tellVoters,
     jobs: {
@@ -237,6 +258,7 @@ export function addonRoadmapWorker(catalog: Catalog) {
     },
     handlers: {
       'platform.addon_picked': [onAddonPicked],
+      'platform.addon_selling_changed': [onAddonPutOnSale],
     },
   };
 }
