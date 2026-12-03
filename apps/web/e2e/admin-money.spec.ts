@@ -56,7 +56,10 @@ test('Admin → Money shows the books, takes a typed balance, and lists the mone
   await page.getByTestId('bill-save').click();
   await expect(bill).toBeHidden();
   await expect(page.getByTestId('bill-supabase')).toContainText('$35 a month');
-  await expect(page.getByTestId('money-cost-platform')).toContainText('Supabase');
+  // The line, and each service's share listed under it.
+  await expect(page.getByTestId('money-cost-platform').locator('xpath=..')).toContainText(
+    'Supabase',
+  );
 
   // Anything else is named.
   await page.getByTestId('bill-add').click();
