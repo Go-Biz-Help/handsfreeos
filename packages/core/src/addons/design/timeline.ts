@@ -25,11 +25,13 @@ import {
   SOUND_AT_MOST,
   SOUND_FADE_MOST,
   SOUND_START_ROOM,
+  soundBeats,
   soundEnd,
   soundParts,
   soundRamps,
   soundSpan,
   type DesignSound,
+  type SoundBeatAt,
   type SoundChange,
   type SoundPart,
   type SoundRamp,
@@ -93,6 +95,12 @@ export interface TimelineSound {
   readonly out: SoundRamp | null;
   /** The design ends, or the sound is told to stop, before the file's own end. */
   readonly cut: boolean;
+  /**
+   * Its beats while it's heard, soonest first, and how far apart they are in seconds: none, and 0, for a sound
+   * with no beat (docs/designstudio.md, "The music's beat").
+   */
+  readonly beats: readonly SoundBeatAt[];
+  readonly beatGap: number;
 }
 
 /** A design along time, with one page's things. */
@@ -124,6 +132,8 @@ function soundOn(sound: DesignSound, length: number): TimelineSound {
     in: ramps?.in ?? null,
     out: ramps?.out ?? null,
     cut: ramps?.heard.cut ?? false,
+    beats: soundBeats(sound, length),
+    beatGap: sound.beat ? 60 / sound.beat.bpm : 0,
   };
 }
 
@@ -346,11 +356,42 @@ export const pageEndTo = (page: TimelinePage, to: number): number =>
 
 // ------------------------------------------------------------------------------------------------ lining things up
 
+/** How near together a sound's beats are marked, in pixels, before some are left out. */
+export const BEAT_ROOM = 8;
+
+/** The beats a timeline marks, and how far apart those are, in seconds. */
+export interface BeatsShown {
+  readonly beats: readonly SoundBeatAt[];
+  readonly gap: number;
+}
+
+/**
+ * The beats to mark along a timeline drawn at `scale` pixels a second: all of them where there's room, else every
+ * second, fourth, eighth and so on of the sound's own, counted from its first. So the ones left are still on the
+ * music however the sound is cut or moved, and zooming in only ever adds marks between the ones that were there.
+ * They're the ones a drag lines up with too: never a mark that isn't drawn.
+ */
+export function beatsShown(
+  sound: Pick<TimelineSound, 'beats' | 'beatGap'> | null,
+  scale: number,
+  room = BEAT_ROOM,
+): BeatsShown {
+  if (!sound || !sound.beats.length || !(sound.beatGap > 0) || !(scale > 0))
+    return { beats: [], gap: 0 };
+  let every = 1;
+  while (sound.beatGap * every * scale < room && every < 4096) every *= 2;
+  return {
+    beats: every === 1 ? sound.beats : sound.beats.filter((b) => b.n % every === 0),
+    gap: sound.beatGap * every,
+  };
+}
+
 /**
  * The moments worth lining up with, in seconds from the design's start, soonest first: where each page starts and
  * the design ends, when the showing page's own time starts, when each of its things starts and finishes coming in
  * and going out, and when the sound starts, is last heard and its fades end and begin. `but` leaves out one thing's
- * own moments (its id, or `sound`), so what's being dragged doesn't line up with itself.
+ * own moments (its id, or `sound`), so what's being dragged doesn't line up with itself. The sound's beats are
+ * lined up with as well, by `snappedTo`.
  */
 export function timelineSnaps(line: Timeline, but?: string): readonly number[] {
   const at = new Set<number>([0, line.seconds, line.own]);
@@ -415,6 +456,37 @@ export function snappedBlock(
   )
     return { t: hundredth(tail.t - long), to: tail.to };
   return head;
+}
+
+/** How much of the way from one marked beat to the next a drag can be and still land on the beat. */
+const BEAT_REACH = 0.25;
+
+/**
+ * A time as a drag leaves it on a timeline with a sound's beats marked, or a block `long` seconds long that starts
+ * at it: on a beat when one is within reach and nothing else worth lining up with is nearer, else as `snapped` and
+ * `snappedBlock` leave it. `beat` says it landed on one.
+ *
+ * A beat's reach is `near`, and never more than a quarter of the way to the next beat marked: however close
+ * together the marks are, there's room between two of them to put something off the beat.
+ */
+export function snappedTo(
+  t: number,
+  long: number,
+  snaps: readonly number[],
+  near: number,
+  shown: BeatsShown | null,
+): { readonly t: number; readonly to: number | null; readonly beat: boolean } {
+  const lands = (on: readonly number[], reach: number) =>
+    long > 0 ? snappedBlock(t, long, on, reach) : snapped(t, on, reach);
+  const plain = lands(snaps, near);
+  if (!shown || !shown.beats.length) return { ...plain, beat: false };
+  const beats = shown.beats.map((b) => b.at);
+  const on = lands(beats, Math.min(near, shown.gap * BEAT_REACH));
+  if (on.to === null) return { ...plain, beat: false };
+  // Something else that's nearer wins, and it may be on a beat itself.
+  if (plain.to !== null && Math.abs(plain.t - t) < Math.abs(on.t - t))
+    return { ...plain, beat: beats.some((b) => Math.abs(b - plain.to!) < 0.005) };
+  return { ...on, beat: true };
 }
 
 // ------------------------------------------------------------------------------------------------ its ruler
