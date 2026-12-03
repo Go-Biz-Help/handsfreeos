@@ -11934,6 +11934,32 @@ What is different about this door, and what to tell a business:
 - **It does not expire, and it cannot be refreshed.** If one stops working — usually because somebody deleted the private integration — the connection asks for a new one rather than trying to renew.
 - **Deleting it ends our access completely.** After the move, the business deletes the private integration in GoHighLevel. That is the whole of it; there is nothing to revoke on our side.
 
+### HubSpot
+
+HubSpot connects the same way: a key the business makes in its own HubSpot account and pastes here. The adapter is `apps/worker/src/migrations/adapters/hubspot.ts`, its test is `apps/worker/test/migrations-hubspot.test.ts`, and nothing in it writes to HubSpot. There is no HubSpot app to set up and no secret on the worker.
+
+What the business does, in their own HubSpot (a super admin, or someone with developer tools access):
+
+1. **Development** → **Keys** → **Service keys** → **Create service key**. Call it HandsFreeOS.
+2. **Add new scope**, and tick the read access for what they want brought: contacts (`crm.objects.contacts.read`), companies, deals, owners, the contact schema (`crm.schemas.contacts.read`), `sales-email-read` for the words of their emails, `files.read` for email attachments, and `e-commerce` for products. The full list is `HUBSPOT_SCOPES` in the adapter. Contacts is the least it can usefully have.
+3. **Create**, then click the key, **Show**, **Copy**.
+
+A legacy private app's token works too (**Development** → **Legacy apps** → the app → **Auth** → **Show token**). HubSpot stopped new private apps on 26 October 2026, but the ones already made keep working. No account ID is asked for: the key knows its account, and the worker reads the account number back from it.
+
+What comes across, and how it lands:
+
+- **Contacts, companies, owners** (as the team), **deals** (as leads, in their pipeline and stage, won or lost by HubSpot's own flags), and **custom contact properties** (as custom fields; a choice comes across as its label, not HubSpot's internal value). The lifecycle stage ("Lead", "Customer") becomes a tag, and a job title goes in the customer's notes.
+- **Notes and tasks**, on the contact they are about.
+- **Emails, texts, WhatsApp and LinkedIn messages, and calls**, with recordings and email attachments copied. HubSpot keeps each one on the contact rather than in a thread, so the adapter makes the threads: an email thread for every contact with emails, a phone thread for every contact with calls or texts. The notes typed against a call come across as a note beside it.
+- **Meetings**, as visits on one calendar called "HubSpot meetings", switched off until its hours are set.
+- **Products**, at their price.
+
+What stays in HubSpot, and the scan says so: custom company and deal properties, anything that is only on a company or a deal and not on a contact (a deal with no contact, a note on a company), note attachments (until the shared file importer lands), forms, quotes, invoices and tickets. A deal in another currency comes across as the same number, with the currency kept beside it.
+
+HubSpot's limits: 100 requests every ten seconds on Free and Starter (190 on Professional and Enterprise), and 250,000 a day. The adapter keeps one request every 110 ms per key and waits out a 429 before asking again. On the daily limit it leaves the batch to try again later; HubSpot resets it at midnight in the account's time zone. Search, used only to count, keeps to its own five a second.
+
+**Not yet run against a real HubSpot account from this repository.** The endpoints and fields follow HubSpot's docs as of 3 Dec 2026. Before the first client, do the steps in "Before the first real migration" with a HubSpot test account.
+
 ### Before the first real migration
 
 **The adapter has not been run against a live GoHighLevel agency from this repository.** Its endpoints, its token exchange and its location-token exchange follow HighLevel's published v2 API, and the whole thing is built to find out rather than to assume — it probes each category with a one-record read and reports what actually came back, and every field it did not understand is kept rather than dropped. That is not the same as having done it. Before the first client:
