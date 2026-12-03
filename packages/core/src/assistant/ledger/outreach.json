@@ -3327,6 +3327,13 @@
       "by": "outreach_save_playbook groupWords"
     },
     {
+      "path": "Playbooks → builder → Where to look: keywords for what you offer and your competitors, searched first on every network with a post search, with the hint of who wrote them",
+      "kind": "do",
+      "file": "apps/web/src/addons/outreach/playbook-builder.tsx:1349",
+      "covered": "yes",
+      "by": "outreach_save_playbook keywords; outreach_post_search_words"
+    },
+    {
       "path": "Playbooks → builder → Where to look: each network's search words or hashtags (Threads' and X's hourly search phrases too), with the hint of what's written",
       "kind": "do",
       "file": "apps/web/src/addons/outreach/playbook-builder.tsx:1113",

@@ -73,7 +73,7 @@ import {
   withRetried,
   type TodayItem,
 } from '../today';
-import { FIELD_CHECK_SINCE, POST_FRESH_DAYS } from '../posts';
+import { FIELD_CHECK_SINCE, looksEnglish, POST_FRESH_DAYS } from '../posts';
 import { LIST_RETRY_STEPS, needWhyWords, REQUEST_PRESSED_WHY, RETRIED_WHY } from '../waiting-words';
 import { CALL_THANKS_DAYS, CALL_WORDS } from '../calls';
 import { NEW_JOB_DAYS, OCCASION_WORDS, type OccasionKind } from '../occasions';
@@ -98,6 +98,7 @@ import {
   chatKey,
   contactable,
   countryLetsSql,
+  countryUnsureSql,
   countryRuleOf,
   inPlay,
   inPlayAnyOwner,
@@ -158,6 +159,12 @@ import { postParts } from '../sends';
 import { requestsPauseOf } from './request-pause';
 import { slowsNow, startOfToday, warningOf } from './tidy';
 import { cancelMostNow } from '../tidy';
+
+/**
+ * How many more good posts the comment pick reads than it has room for, so posts it then leaves out (not in English,
+ * where it can't tell where their writer lives: decision 198) don't leave the day short.
+ */
+const UNSURE_PLACE_SPARE = 10;
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -482,10 +489,17 @@ export async function todayFor(
   // further along till they're OK'd once: `reach` is `lets` with that. A reply owed, an answer to their comment, a
   // request to confirm and Recommend them go as ever. The day's list itself is worked out without it (`plan`).
   const gate = settings.autopilot === true && !plan;
-  const reach = gate
-    ? sql`(${lets} and exists (select 1 from addon_outreach.autopilot_people ap
+  const autopilotOkd = (who: SQL) =>
+    gate
+      ? sql`(${who} and exists (select 1 from addon_outreach.autopilot_people ap
         where ap.workspace_id = ${ws} and ap.user_id = ${me} and ap.profile_id = p.id and ap.state = 'ok'))`
-    : lets;
+      : who;
+  const reach = autopilotOkd(lets);
+  // Someone the country setting can't place yet (decision 198, the owner's "Yes, for comments only"): only a comment
+  // under their post asking for what the business offers goes, and only when the post is in English (below).
+  const unsurePlace = autopilotOkd(
+    sql`(${countryUnsureSql(countryRule, 'p')} and p.platform = ${input.platform})`,
+  );
   // The soonest any playbook in use goes: a first message so many days after they accept, and a follow-up in a chat
   // that started another way so many quiet days after the person wrote.
   const paces = (playbooks.length ? playbooks.map((p) => p.details.pace) : [null]).map(paceOf);
@@ -2046,10 +2060,12 @@ export async function todayFor(
       group_name: string | null;
       playbook_name: string | null;
       strong: boolean;
+      unsure_place: boolean;
     }>(
       ctx.tx,
       sql`select * from (select po.id, po.url, po.posted, po.body, po.check_why, po.strong, po.seen_at,
               po.found = 'reply' as reply,
+              (po.found <> 'reply' and not ${reach}) as unsure_place,
               p.id as profile_id, p.name, p.url as profile_url, g.name as group_name, pb.name as playbook_name,
               row_number() over (partition by po.strong order by po.seen_at desc) as nth
             from addon_outreach.posts po
@@ -2065,15 +2081,21 @@ export async function todayFor(
               and p.friendship <> 'self' and not ${myOwnProfile(me)}
             and ${pitchable(ruled, 'p')} and ${inPlay(ruled, me, 'p')} and ${notOthers(ruled, me, 'g')}
               -- A reply to the person's comment (decision 163) is an answer to them: Autopilot's list never holds it.
-              and (po.found = 'reply' or ${reach})
+              -- One asking for what the business offers goes where the country setting can't place them (decision 198).
+              and (po.found = 'reply' or ${reach} or (po.strong and ${unsurePlace}))
               and not exists (select 1 from addon_outreach.group_people x
                 where x.profile_id = p.id and x.runs_group)
               and not exists (select 1 from addon_outreach.touches t
                 where t.user_id = ${me} and t.kind = 'comment' and t.post_url = po.url)) good
             where not good.strong or good.nth <= ${askingLeft}
-            order by good.reply desc, good.strong desc, good.seen_at desc limit ${commentsLeft}`,
+            order by good.reply desc, good.strong desc, good.seen_at desc
+            limit ${commentsLeft + UNSURE_PLACE_SPARE}`,
     );
-    for (const po of good) {
+    // Where they live unknown: only a post in English (the owner's "make sure they are speaking english").
+    const commentable = good
+      .filter((po) => !po.unsure_place || looksEnglish(po.body))
+      .slice(0, commentsLeft);
+    for (const po of commentable) {
       if (po.reply) replyPosts.add(po.id);
       items.push(
         item({

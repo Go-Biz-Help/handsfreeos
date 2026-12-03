@@ -5571,6 +5571,39 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
         the checks to Haiku is a later step, only if its answers match, and needs its own price line first: every
         model but Opus is priced on the Sonnet line today (`aiRateKeys`, `private.ai_spend_today`), so the trial's
         Haiku calls count against the daily limit at Sonnet's price.
+198.  **Keywords for what you offer and your competitors, searched first, every hour on Threads** (Chris, 3 Dec
+      2026: "every day sometimes multiple times a day i see someone asking for crm recommendations on threads and i
+      dont have a comment under it ... it should be looking for multiple keywords and phrases", then "search keywords
+      like crm, hubspot, highlevel, invoice, email, ai chat, ai voice, sms provider, basically all the things we
+      provide and our competitors ... it should be finding new ones within the hour they are posted"). Seven days of
+      the owner's own business showed why: Threads read 316 posts with 9 phrases about the problem ("leads slipping
+      through"), only one of them "CRM" and none the way people ask, and 10 were worth a comment; Facebook's one
+      asking phrase, "anyone use a CRM", found all three of its posts asking for a CRM. No migration, no extension
+      change.
+      - **A playbook's keywords** (`keywords`, up to 40): short words for each thing the business offers, the way
+        people name it when they ask for one, and the names of its best-known competitors. The AI writes 8 to 12 once
+        (`outreach.write_words`, beside each network's own words; `keywordsWritten` marks it, the server's alone, as
+        `wordsWritten` is), never over the person's own and never again once they empty the list. Shown on a
+        customers' playbook that runs on a network with a post search (`KEYWORD_PLATFORMS`: Facebook, LinkedIn,
+        Threads, X), under Where to look on the web and as its own part on the phone; the Assistant writes and
+        suggests them too. The AI is told not to write a word so common it's about anything ("email"): the person can
+        add one.
+      - **Searched first, newest first** (`postSearchWords`, `KEYWORD_SEARCHES`): every hour on Threads and X, all of
+        them (12 a look), before the hour's 2 phrases, so a new post is found within the hour; on Facebook 8 a day
+        on top of its 5 phrases; on LinkedIn 2 within its 5, as LinkedIn watches how much one person does. Every
+        search is still newest first, reads at most three screens and stops on any warning.
+      - **A post a keyword found is kept only when it asks or weighs something** (`asksOrWeighs`: asks for help, a
+        question, an alternative, a switch, the best one for something), so the AI isn't paid to read every post that
+        names HubSpot. The AI's check then decides as ever, and one asking for exactly what the business offers is
+        strong: first on the list, pushed to the phone, and its comment ends with the playbook's offer ("I can show
+        you a demo if you're interested."). The no-pitch introduction (decision 190) is for first messages, not these.
+      - **Where they live, for these comments only** (the owner's "Yes, for comments only", then "make sure they are
+        speaking english though"): a strong post's writer the country setting can't place yet (waiting for a look, or
+        the look couldn't tell and it asks the person: `countryUnsureSql`) still gets the comment when the post reads
+        as English (`looksEnglish`). Someone known to live where the setting doesn't reach is still skipped, a
+        setting that skips anyone it can't place still does, and follows and messages still wait for the setting.
+      - Facebook's search still runs once a day: finding its posts within the hour needs the extension to search it
+        every hour, a change of its own.
 
 ## Rules worth knowing before changing anything
 

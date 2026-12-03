@@ -42,6 +42,8 @@ export const PLAYBOOK_ASSIST_PARTS = {
   // Threads' and X's hourly searches (decision 163).
   threadsSearches: { kind: 'list', label: 'words to search Threads’ posts with' },
   xSearches: { kind: 'list', label: 'words to search X’s posts with' },
+  // What the business offers and who it competes with, searched on every network with a post search (decision 198).
+  keywords: { kind: 'list', label: 'keywords for what you offer and your competitors' },
   tags: { kind: 'list', label: 'tags' },
   samples: { kind: 'list', label: 'sample messages' },
   // The first message's versions (decision 164, ./script.ts).
@@ -68,6 +70,7 @@ type ListPart =
   | 'businessKinds'
   | 'threadsSearches'
   | 'xSearches'
+  | 'keywords'
   | 'tags'
   | 'samples'
   | 'firsts'
@@ -110,6 +113,7 @@ export const AssistDraft = z.object({
   businessKinds: list(PLAYBOOK_LIMITS.businessKinds.line, PLAYBOOK_LIMITS.businessKinds.most),
   threadsSearches: list(PLAYBOOK_LIMITS.threadsSearches.line, PLAYBOOK_LIMITS.threadsSearches.most),
   xSearches: list(PLAYBOOK_LIMITS.xSearches.line, PLAYBOOK_LIMITS.xSearches.most),
+  keywords: list(PLAYBOOK_LIMITS.keywords.line, PLAYBOOK_LIMITS.keywords.most),
   /** That the business works with these clients online (data version 8); null till it's said. */
   worksOnline: z.boolean().nullable().default(null),
   tags: list(PLAYBOOK_LIMITS.tags.line, PLAYBOOK_LIMITS.tags.most),
@@ -188,6 +192,7 @@ function playbookText(d: AssistDraft): string {
     `Kinds of business to search for on Alignable:\n${lines(d.businessKinds)}`,
     `Words to search Threads’ posts with:\n${lines(d.threadsSearches)}`,
     `Words to search X’s posts with:\n${lines(d.xSearches)}`,
+    `Keywords for what they offer and their competitors:\n${lines(d.keywords)}`,
     `Tags:\n${lines(d.tags)}`,
     `Questions for the conversation:\n${
       d.questions.length
@@ -228,6 +233,8 @@ const SUGGEST_MORE: Partial<Record<ListPart, (d: AssistDraft) => string>> = {
     ': phrases of 1 to 4 words that someone writes in a Threads post about the topic, asking for help or naming the problem the business solves, in their words, not the business’s',
   xSearches: () =>
     ': phrases of 1 to 4 words that someone writes in a post on X about the topic, asking for help or naming the problem the business solves, in their words, not the business’s',
+  keywords: () =>
+    ': short keywords of 1 to 3 words, searched newest first on every network to find people looking for what the business offers: a word for each thing it provides, the way people name it when they ask for one (like “CRM”, “invoicing software” or “AI receptionist”), and the names of its best-known competitors (like “HubSpot”); never a word so common it’s about anything, like “email”, and never the business’s own name',
   businessKinds: () =>
     ': kinds of business the people it’s for run, as Alignable names them, like “Roofing Contractor” or “Property Management”',
   tags: () => ': short labels, two or three words each, for sorting people by how they fit',

@@ -58112,6 +58112,8 @@ export interface operations {
                             goal: "demo" | "consult" | "estimate" | "appointment" | "call" | "sale" | "recruit" | "partner" | "community";
                             groupWords: string[];
                             hashtags?: string[];
+                            keywords?: string[];
+                            keywordsWritten?: boolean;
                             link: string | null;
                             networking?: {
                                 /** @default true */
@@ -58289,6 +58291,8 @@ export interface operations {
                         goal?: "demo" | "consult" | "estimate" | "appointment" | "call" | "sale" | "recruit" | "partner" | "community";
                         groupWords?: string[];
                         hashtags?: string[];
+                        keywords?: string[];
+                        keywordsWritten?: boolean;
                         link?: string | null;
                         networking?: {
                             /** @default true */
@@ -58408,6 +58412,8 @@ export interface operations {
                         goal: "demo" | "consult" | "estimate" | "appointment" | "call" | "sale" | "recruit" | "partner" | "community";
                         groupWords: string[];
                         hashtags?: string[];
+                        keywords?: string[];
+                        keywordsWritten?: boolean;
                         link: string | null;
                         networking?: {
                             /** @default true */
@@ -58549,6 +58555,8 @@ export interface operations {
                             goal: "demo" | "consult" | "estimate" | "appointment" | "call" | "sale" | "recruit" | "partner" | "community";
                             groupWords: string[];
                             hashtags?: string[];
+                            keywords?: string[];
+                            keywordsWritten?: boolean;
                             link: string | null;
                             networking?: {
                                 /** @default true */
@@ -103604,6 +103612,8 @@ export interface operations {
                                 goal: "demo" | "consult" | "estimate" | "appointment" | "call" | "sale" | "recruit" | "partner" | "community";
                                 groupWords: string[];
                                 hashtags?: string[];
+                                keywords?: string[];
+                                keywordsWritten?: boolean;
                                 link: string | null;
                                 networking?: {
                                     /** @default true */

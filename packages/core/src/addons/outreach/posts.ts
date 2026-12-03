@@ -29,9 +29,11 @@ import { inNetworkWords, NETWORKS, type Platform } from './networks';
 import {
   FIND_WORDS_PARTS,
   FIND_WORDS_PER_DAY,
+  KEYWORD_PLATFORMS,
   ownWordsOn,
   PLATFORM_KEYS,
   type FindWordsPart,
+  type KeywordPlatform,
   type PlaybookDetails,
 } from './playbooks';
 import { NetworkUrl, PersonName, ProfileRef } from './saves';
@@ -144,12 +146,97 @@ const HELP = [
 /** Whether a post asks for help. */
 export const asksForHelp = (text: string): boolean => HELP.some((p) => p.test(text));
 
+/**
+ * Asking something, or weighing one thing against another, the way people do about a tool or a service: a question,
+ * an alternative, a switch, the best one for something.
+ */
+const WEIGHING = [
+  /\?/,
+  /\balternatives?\b/i,
+  /\binstead of\b/i,
+  /\b(switch|switching|switched|moving|migrating|move) (from|to|over|off)\b/i,
+  /\bbest [\w' -]{1,40} for\b/i,
+];
+
+/**
+ * Whether a post found with a keyword (decision 198) is worth the AI's check: it asks for help, or asks something or
+ * weighs one thing against another. A keyword like “HubSpot” finds every post that names it; only these may be
+ * someone looking for what the business offers, so only these are kept, and the AI isn't paid to read the rest.
+ */
+export const asksOrWeighs = (text: string): boolean =>
+  asksForHelp(text) || WEIGHING.some((p) => p.test(text));
+
+/** Short words English uses all the time and the languages near it rarely do. */
+const ENGLISH_WORDS = new Set([
+  'the',
+  'and',
+  'for',
+  'you',
+  'your',
+  'anyone',
+  'anybody',
+  'any',
+  'what',
+  'which',
+  'who',
+  'how',
+  'is',
+  'are',
+  'does',
+  'my',
+  'we',
+  'our',
+  'need',
+  'looking',
+  'recommend',
+  'with',
+  'to',
+  'of',
+  'it',
+  'this',
+  'that',
+  'can',
+  'should',
+  'would',
+  "i'm",
+  'have',
+  'has',
+  'just',
+  'about',
+  'from',
+  'get',
+  'use',
+  'using',
+  'best',
+  'good',
+  'know',
+]);
+
+/**
+ * Whether a post reads as English (decision 198, the owner's "make sure they are speaking english"): nearly all its
+ * letters Latin ones without marks, and enough of its words the short ones English uses all the time. A post too short
+ * to tell isn't.
+ */
+export function looksEnglish(text: string): boolean {
+  const letters = text.match(/\p{L}/gu) ?? [];
+  if (letters.length < 10) return false;
+  const plainLetters = letters.filter((c) => /[a-z]/i.test(c)).length;
+  if (plainLetters / letters.length < 0.95) return false;
+  const words =
+    text
+      .toLowerCase()
+      .replace(/[’‘]/g, "'")
+      .match(/[a-z']+/g) ?? [];
+  const common = words.filter((w) => ENGLISH_WORDS.has(w)).length;
+  return common >= 2 && common / words.length >= 0.15;
+}
+
 /** A playbook in use, as much of it as a post's look reads. */
 export interface PostLookPlaybook {
   readonly id: string;
   readonly name: string;
   readonly details: Pick<PlaybookDetails, 'signs' | 'skip' | 'groupWords'> &
-    Partial<Pick<PlaybookDetails, FindWordsPart | 'wordsWritten'>>;
+    Partial<Pick<PlaybookDetails, FindWordsPart | 'wordsWritten' | 'keywords'>>;
 }
 
 export interface PostLook {
@@ -203,8 +290,26 @@ export function foundUnder(
 }
 
 /**
+ * The playbook a post was found with a keyword of (decision 198): the one whose keywords include the words the search
+ * went with, on a network with a post search. Null otherwise.
+ */
+export function foundByKeyword(
+  playbooks: readonly PostLookPlaybook[],
+  platform: Platform,
+  words: string | null,
+): { readonly playbookId: string; readonly reason: string } | null {
+  if (!words || !(KEYWORD_PLATFORMS as readonly Platform[]).includes(platform)) return null;
+  const key = wordsKey(words, false);
+  const by = key
+    ? playbooks.find((p) => (p.details.keywords ?? []).some((w) => wordsKey(w, false) === key))
+    : undefined;
+  return by ? { playbookId: by.id, reason: `Found with the keyword “${plain(words)}”` } : null;
+}
+
+/**
  * Whether a post is worth the AI's check, for the playbook whose words it says most; skipped by any's skip words. One
- * found under a playbook's own hashtag or phrase (`foundUnder`) is worth it even when its words show no sign.
+ * found under a playbook's own hashtag or phrase (`foundUnder`) is worth it even when its words show no sign. One found
+ * with a keyword (`foundByKeyword`, decision 198) is worth it when it asks or weighs something (`asksOrWeighs`).
  */
 export function postLook(
   playbooks: readonly PostLookPlaybook[],
@@ -223,15 +328,24 @@ export function postLook(
     if (said.length && (!best || said.length > best.words.length)) best = { id: p.id, words: said };
   }
   const under = found ? foundUnder(playbooks, found.platform, found.words) : null;
+  const keyword =
+    found && !under && asksOrWeighs(text)
+      ? foundByKeyword(playbooks, found.platform, found.words)
+      : null;
   const reasons = [
     ...(help ? ['Asks for help'] : []),
     ...(under ? [under.reason] : []),
+    ...(keyword ? [keyword.reason] : []),
     ...(best?.words.slice(0, 3).map((w) => `Says “${w}”`) ?? []),
   ];
   return {
-    worth: help || best !== null || under !== null,
+    worth: help || best !== null || under !== null || keyword !== null,
     help,
-    playbookId: best?.id ?? under?.playbookId ?? (playbooks.length === 1 ? playbooks[0]!.id : null),
+    playbookId:
+      best?.id ??
+      under?.playbookId ??
+      keyword?.playbookId ??
+      (playbooks.length === 1 ? playbooks[0]!.id : null),
     reasons,
   };
 }
@@ -390,6 +504,21 @@ export function searchTurn(platform: Platform, now: number = Date.now()): number
 export const POST_SEARCHES_MOST = 5;
 
 /**
+ * How many of the playbooks' keywords each search takes, in turn (decision 198), before the network's own phrases:
+ * on Threads and X, whose search runs every hour, all the AI writes (`KEYWORDS_ASKED`), so a new post is found within
+ * the hour; on Facebook, 8 on top of its 5 phrases in a day's Find posts; on LinkedIn, 2 within its 5, as LinkedIn
+ * watches how much one person does in a day (decision 184).
+ */
+export const KEYWORD_SEARCHES: Readonly<
+  Record<KeywordPlatform, { readonly perTurn: number; readonly withinPhrases: boolean }>
+> = {
+  facebook: { perTurn: 8, withinPhrases: false },
+  linkedin: { perTurn: 2, withinPhrases: true },
+  threads: { perTurn: 12, withinPhrases: false },
+  x: { perTurn: 12, withinPhrases: false },
+};
+
+/**
  * What to search a network's posts with, for its runner's once-a-day Find posts (`postSearchWords`), and on Instagram
  * the hashtags and places its look goes to (`postLooks`).
  */
@@ -415,7 +544,7 @@ export type PostWordsOutput = z.output<typeof PostWordsOutput>;
  */
 type LookPlaybooks = readonly {
   readonly details: Pick<PlaybookDetails, 'signs' | 'groupWords'> &
-    Partial<Pick<PlaybookDetails, 'area' | FindWordsPart | 'wordsWritten'>> & {
+    Partial<Pick<PlaybookDetails, 'area' | FindWordsPart | 'wordsWritten' | 'keywords'>> & {
       readonly platforms?: readonly Platform[];
     };
 }[];
@@ -496,8 +625,11 @@ export function signWords(
  *   phrases only, on their topic, so they wait for the AI's (decision 141).
  * - **A playbook whose phrases the person emptied** gives nothing.
  *
- * A post found with a playbook's own phrase is worth the AI's check (`postLook`); any other only when it says a sign or
- * asks for help, as a group's are.
+ * - **The keywords first** (decision 198): the playbooks' keywords for what the business offers and who it competes
+ *   with, `KEYWORD_SEARCHES` of them a search in turn, before the network's own phrases.
+ *
+ * A post found with a playbook's own phrase is worth the AI's check (`postLook`); one found with a keyword when it asks
+ * or weighs something; any other only when it says a sign or asks for help, as a group's are.
  */
 export function postSearchWords(
   playbooks: LookPlaybooks,
@@ -521,9 +653,29 @@ export function postSearchWords(
           these.filter((_, i) => own[i] === null),
           platform,
         );
-  const most = hourly?.perLook ?? POST_SEARCHES_MOST;
-  if (!phrases.length) return made.slice(0, most);
-  return inTurn(eachOnce([...phrases, ...made]), most, day);
+  const takes = (
+    KEYWORD_SEARCHES as Partial<Record<Platform, (typeof KEYWORD_SEARCHES)[KeywordPlatform]>>
+  )[platform];
+  const keywords = takes
+    ? inTurn(
+        eachOnce(
+          these
+            .flatMap((p) => p.details.keywords ?? [])
+            .map(plain)
+            .filter(Boolean),
+        ),
+        takes.perTurn,
+        day,
+      )
+    : [];
+  const most = Math.max(
+    0,
+    (hourly?.perLook ?? POST_SEARCHES_MOST) - (takes?.withinPhrases ? keywords.length : 0),
+  );
+  const rest = !phrases.length
+    ? made.slice(0, most)
+    : inTurn(eachOnce([...phrases, ...made]), most, day);
+  return eachOnce([...keywords, ...rest]);
 }
 
 // ---- Instagram's hashtags and places (the Instagram and Alignable plan's "Where the people are", 3) ----

@@ -20,12 +20,14 @@ import { outreachSettings } from '@hfos/core/addons/outreach/chat-read';
 import { libraryOf, VIDEO_LIBRARY_WORDS as VL } from '@hfos/core/addons/outreach/video-library';
 import {
   findWordsHint,
+  keywordsHint,
   OUTREACH_WORDS as W,
   playbookSectionTitle,
 } from '@hfos/core/addons/outreach/words';
 import {
   ANSWER_NEXT_KEYS,
   answerNextLabel,
+  hasKeywordsOn,
   hasWordsOn,
   nextQuestionId,
   followUpGapsFor,
@@ -139,6 +141,8 @@ export const SECTION_FIELDS: Readonly<
   // Threads' and X's hourly searches (decision 163).
   threadsSearches: ['threadsSearches'],
   xSearches: ['xSearches'],
+  // What the business offers and who it competes with, searched on every network with a post search (decision 198).
+  keywords: ['keywords'],
 };
 const SECTIONS = Object.keys(SECTION_FIELDS) as Exclude<Section, 'name'>[];
 
@@ -153,9 +157,13 @@ const NETWORK_SECTIONS: Partial<Record<Exclude<Section, 'name'>, WordsPlatform>>
   xSearches: 'x',
 };
 
-/** The parts a playbook shows: each network's own words only where `hasWordsOn` says. */
+/**
+ * The parts a playbook shows: each network's own words only where `hasWordsOn` says, and the keywords only where
+ * `hasKeywordsOn` does (decision 198).
+ */
 export function sectionsOf(details: PlaybookDetails): Exclude<Section, 'name'>[] {
   return SECTIONS.filter((section) => {
+    if (section === 'keywords') return hasKeywordsOn(details);
     const on = NETWORK_SECTIONS[section];
     return !on || hasWordsOn(details, on);
   });
@@ -250,6 +258,12 @@ export function sectionWords(details: PlaybookDetails, section: Exclude<Section,
       if (lines.length) return list(section === 'hashtags' ? lines.map((t) => `#${t}`) : lines);
       // Emptied once the AI wrote it: that network looks at nothing for this playbook.
       return details.wordsWritten?.includes(platform) ? W.findWords.none[platform] : W.empty;
+    }
+    case 'keywords': {
+      const lines = details.keywords ?? [];
+      if (lines.length) return list(lines);
+      // Emptied once the AI wrote them: no keyword is searched for this playbook.
+      return details.keywordsWritten ? W.keywords.none : W.empty;
     }
     case 'worksOnline':
       return details.worksOnline ? W.worksOnline.yes : W.worksOnline.no;
@@ -754,7 +768,8 @@ type ListKey =
   | 'postSearches'
   | 'businessKinds'
   | 'threadsSearches'
-  | 'xSearches';
+  | 'xSearches'
+  | 'keywords';
 
 function SectionEditor({
   section,
@@ -1081,6 +1096,18 @@ function SectionEditor({
         </>
       );
     }
+    case 'keywords':
+      return (
+        <>
+          <LinesInput
+            value={d.keywords ?? []}
+            onChange={(keywords) => set({ keywords })}
+            testID="playbook-lines"
+          />
+          <Note testID="playbook-words-hint">{keywordsHint(d)}</Note>
+          {listHelp('keywords')}
+        </>
+      );
     case 'worksOnline':
       return (
         <View className="gap-3">

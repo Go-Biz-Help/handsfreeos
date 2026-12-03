@@ -61,6 +61,7 @@ export function assistDraftOf(playbook: Pick<Playbook, 'name' | 'details'>): Ass
     businessKinds: d.businessKinds ?? [],
     threadsSearches: d.threadsSearches ?? [],
     xSearches: d.xSearches ?? [],
+    keywords: d.keywords ?? [],
     worksOnline: d.worksOnline ?? null,
     tags: d.tags,
     samples: d.samples.filter((m) => m.trim()),

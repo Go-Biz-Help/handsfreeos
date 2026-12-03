@@ -100364,6 +100364,18 @@
                           "maxLength": 60
                         }
                       },
+                      "keywords": {
+                        "maxItems": 40,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        }
+                      },
+                      "keywordsWritten": {
+                        "type": "boolean"
+                      },
                       "worksOnline": {
                         "type": [
                           "boolean",
@@ -101163,6 +101175,18 @@
                           "minLength": 1,
                           "maxLength": 60
                         }
+                      },
+                      "keywords": {
+                        "maxItems": 40,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        }
+                      },
+                      "keywordsWritten": {
+                        "type": "boolean"
                       },
                       "worksOnline": {
                         "type": [
@@ -101975,6 +101999,18 @@
                             "minLength": 1,
                             "maxLength": 60
                           }
+                        },
+                        "keywords": {
+                          "maxItems": 40,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          }
+                        },
+                        "keywordsWritten": {
+                          "type": "boolean"
                         },
                         "worksOnline": {
                           "type": [
@@ -103034,6 +103070,18 @@
                             "minLength": 1,
                             "maxLength": 60
                           }
+                        },
+                        "keywords": {
+                          "maxItems": 40,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          }
+                        },
+                        "keywordsWritten": {
+                          "type": "boolean"
                         },
                         "worksOnline": {
                           "type": [
@@ -263750,6 +263798,18 @@
                                   "minLength": 1,
                                   "maxLength": 60
                                 }
+                              },
+                              "keywords": {
+                                "maxItems": 40,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 60
+                                }
+                              },
+                              "keywordsWritten": {
+                                "type": "boolean"
                               },
                               "worksOnline": {
                                 "type": [
