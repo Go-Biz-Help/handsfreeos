@@ -366,6 +366,47 @@ export const DESIGN_WORDS = {
       /** Read out for a tile: "Rise: comes up from a little below". */
       tile: (name: string, says: string) => `${name}: ${says}`,
     },
+    /** A design's sound: one under the whole design, picked under Motion with nothing picked on the page. */
+    sound: {
+      title: 'Sound',
+      hint: 'One sound plays under the whole design: in Play, and in a video of it.',
+      add: 'Add a sound',
+      adding: 'Adding your sound…',
+      added: (name: string) => `${name} plays under your design now. Press Play to hear it.`,
+      another: 'Use another',
+      remove: 'Remove',
+      removed: 'The sound is off your design.',
+      kinds: 'An MP3, M4A or AAC file, up to 25 MB and 10 minutes.',
+      rights: 'Use a sound that’s yours to use: one you made, bought, or were told you may use.',
+      /** For someone who may use Design Studio but not add files to the business's records. */
+      notYours:
+        'Adding a sound takes being able to change this business’s records. Ask an owner or admin to let you, or to add the sound.',
+      /** "Jingle.mp3 · 32 s". */
+      file: (name: string, time: string) => `${name} · ${time}`,
+      volume: 'How loud',
+      volumeSays: (percent: number) => `${percent}%`,
+      from: 'Starts at',
+      fade: 'Fade out at the end',
+      again: 'Start again when it runs out',
+      /** The sound is shorter than the design and isn't set to start again. */
+      runsOut: (at: string) => `It runs out ${at} in. After that the design plays in silence.`,
+      /** The design is shorter than the sound. */
+      cutShort: (time: string) => `The design plays for ${time}, so the sound stops there.`,
+      gone: 'This design’s sound isn’t there anymore: its file was deleted. Add it again, or remove it.',
+      wrongKind: (name: string) =>
+        `${name} isn’t a kind of sound a design takes. Pick an MP3, M4A or AAC file.`,
+      tooBig: (name: string) =>
+        `${name} is over 25 MB. Pick a shorter sound, or save it as an MP3 first, which is smaller.`,
+      tooLong: (name: string, time: string, most: string) =>
+        `${name} is ${time} long, and a design’s sound can be up to ${most}. Cut it shorter first, or pick another.`,
+      cantRead: (name: string) =>
+        `${name} couldn’t be read as a sound. It may be damaged, or not really a sound file. Try another one.`,
+      failed: (name: string) => `${name} couldn’t be added. Check your connection and try again.`,
+      cantPlay:
+        'The sound didn’t load, so this is playing without it. Check your connection and press Play again.',
+      mute: 'Turn the sound off',
+      unmute: 'Turn the sound on',
+    },
     words: {
       hint: 'Click one to add it to the page.',
       heading: 'Add a heading',
@@ -943,6 +984,18 @@ export const DESIGN_WORDS = {
     videoProgress: 'How much of the video is made',
     videoStop: 'Stop',
     videoStopped: 'Stopped. No video was made.',
+    /** After the size and length, for a design with a sound that the video will have: "…, 10 s long, with its sound". */
+    videoWithSound: 'with its sound',
+    videoSoundGone:
+      'This design’s sound isn’t there anymore, so the video will have none. Add the sound again under Motion, on the left.',
+    videoNoSound:
+      'This browser can’t put sound in a video, so this one will be silent. Chrome and Edge on a computer make it with its sound.',
+    videoSoundSome:
+      'This browser makes the sound in a way some phones and apps won’t play. Chrome and Edge on a Windows or Mac computer make one that plays everywhere.',
+    videoSoundFailed:
+      'The design’s sound didn’t load, so no video was made. Check your connection and try again.',
+    videoSoundUnread:
+      'This browser can’t read the design’s sound, so no video was made. Try Chrome or Edge on a computer, or add the sound again as an MP3.',
     videoFailed:
       'The video couldn’t be made. A picture in it may not have loaded, or the browser ran short of memory: reload the page and try again, or make a video of one page.',
   },
@@ -1327,6 +1380,16 @@ export const DESIGN_STEP_WORDS = {
   },
   movePage: (page: number, to: 'earlier' | 'later') => `Move page ${page} ${to}`,
   removePage: (page: number) => `Remove page ${page} and everything on it`,
+  /** "Change the sound “Jingle.mp3”: how loud it is and where it starts". */
+  changeSound: (name: string, what: readonly string[]) =>
+    `Change the sound ${quoted(name, 36)}: ${what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what[what.length - 1]}` : (what[0] ?? 'it')}`,
+  soundParts: {
+    volume: 'how loud it is',
+    from: 'where it starts',
+    fade: 'whether it fades out at the end',
+    again: 'whether it starts again when it runs out',
+  },
+  removeSound: (name: string) => `Take the sound ${quoted(name, 36)} off the design`,
   /** What a change is called, for "Change “…”: its words and color". */
   parts: {
     place: 'where it sits',
@@ -1465,6 +1528,12 @@ export const DESIGN_STEP_WORDS = {
     'startAt is when a thing starts coming in, and this one doesn’t come in any way. Say comeIn too.',
   paceNeedsMotion:
     'pace is how fast a thing’s motion is, and this one doesn’t move. Say comeIn, whileShown or goOut too.',
+  noSound:
+    'This design has no sound. A person adds one in the editor: Motion on the left with nothing picked, then Add a sound. The Assistant can’t add one.',
+  soundChangeNeeded:
+    'Say what to change about the sound: how loud it is (volume), where in it it starts (soundFrom), whether it fades out at the end (fadeOut), or whether it starts again when it runs out (playAgain).',
+  soundFromPast: (long: string, from: string, latest: string) =>
+    `The sound is ${long} long, so it can’t start ${from} in. Say a soundFrom of ${latest} or less.`,
   toNeeded: 'Say which way to move the page: earlier or later.',
   cantMove: (page: number, to: 'earlier' | 'later') =>
     `Page ${page} is already the ${to === 'earlier' ? 'first' : 'last'}, so it can’t move ${to}.`,

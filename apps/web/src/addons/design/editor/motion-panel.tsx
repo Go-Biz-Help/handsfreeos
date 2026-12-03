@@ -6,6 +6,9 @@
  *
  * Every way is a tile that plays itself while the pointer is on it (or it has the keyboard), worked out by the same
  * sums the page plays by (core's ./motion.ts), so a tile never shows a motion the page wouldn't make.
+ *
+ * With nothing picked it's also where the design's sound is (docs/designstudio.md, "Sound"): one under the whole
+ * design, added from a file, with how loud it is, where it starts, and what happens at its end and the design's.
  */
 import { layerName, type DesignLayer, type DesignPage } from '@hfos/core/addons/design/doc';
 import {
@@ -47,14 +50,23 @@ import {
   type PageTurn,
   type WordMotion,
 } from '@hfos/core/addons/design/motion';
+import {
+  SOUND_START_ROOM,
+  soundSpan,
+  type DesignSound,
+  type SoundChange,
+} from '@hfos/core/addons/design/sound';
 import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
-import { Ban, Play } from 'lucide-react';
+import { Ban, Music, Play } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Segmented } from '@/components/ui/segmented';
 import { cn } from '@/lib/utils';
+import { SOUND_ACCEPT } from './sound';
 
 const M = DESIGN_WORDS.editor.motion;
+const S = DESIGN_WORDS.editor.sound;
 
 export interface MotionActions {
   /** How what's picked moves: a part given replaces that part, null takes it off. */
@@ -65,6 +77,23 @@ export interface MotionActions {
   timePage(change: { readonly seconds?: number; readonly turn?: PageTurn | null }): void;
   /** Plays the page that's showing, on its own. */
   playPage(): void;
+}
+
+/** The design's sound, as the panel shows it, and what can be done with it. */
+export interface SoundPanel {
+  /** The sound the design has now. */
+  readonly now: DesignSound | undefined;
+  /** Its file isn't there anymore: it can be added again, or taken off. */
+  readonly gone: boolean;
+  /** A file that was just picked is being kept. */
+  readonly adding: boolean;
+  /** Whether this person may add a file to the design's record. */
+  readonly may: boolean;
+  /** Takes the file a person picked as the design's sound, in place of any it has. */
+  add(file: File): void;
+  /** How the sound is played. */
+  change(change: SoundChange): void;
+  remove(): void;
 }
 
 // ------------------------------------------------------------------------------------------------ a tile that plays
@@ -361,6 +390,156 @@ function Seconds({
   );
 }
 
+// ------------------------------------------------------------------------------------------------ the sound
+
+/** The design's sound: none yet and how to add one, or the one it has and how it's played. */
+function Sound({ sound, total }: { sound: SoundPanel; total: number }) {
+  const picker = useRef<HTMLInputElement>(null);
+  const loud = useId();
+  const now = sound.now;
+  const pick = (
+    <input
+      ref={picker}
+      type="file"
+      accept={SOUND_ACCEPT}
+      className="sr-only"
+      tabIndex={-1}
+      aria-hidden
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        // Picking the same file again is still a pick.
+        e.target.value = '';
+        if (file) sound.add(file);
+      }}
+      data-testid="design-sound-file"
+    />
+  );
+  const add = (words: string, testId: string) => (
+    <Button
+      variant="secondary"
+      size="sm"
+      loading={sound.adding}
+      disabled={sound.adding}
+      onClick={() => picker.current?.click()}
+      className="self-start"
+      data-testid={testId}
+    >
+      <Music className="h-3.5 w-3.5" aria-hidden />
+      {sound.adding ? S.adding : words}
+    </Button>
+  );
+  if (!now)
+    return (
+      <Section title={S.title}>
+        <Hint>{S.hint}</Hint>
+        {sound.may ? (
+          <>
+            {pick}
+            {add(S.add, 'design-sound-add')}
+            <Hint>
+              {S.kinds} {S.rights}
+            </Hint>
+          </>
+        ) : (
+          <Hint>{S.notYours}</Hint>
+        )}
+      </Section>
+    );
+  const span = soundSpan(now);
+  const percent = Math.round((now.volume ?? 1) * 100);
+  const note =
+    !now.again && span < total - 0.05
+      ? S.runsOut(secondsShown(span))
+      : span > total + 0.05
+        ? S.cutShort(secondsShown(total))
+        : null;
+  return (
+    <Section title={S.title}>
+      <p
+        className="truncate text-[12.5px] text-text-2"
+        title={now.name}
+        data-testid="design-sound-name"
+      >
+        {S.file(now.name, secondsShown(now.seconds))}
+      </p>
+      {sound.gone ? (
+        <p className="text-[12.5px] leading-snug text-danger-text" data-testid="design-sound-gone">
+          {S.gone}
+        </p>
+      ) : (
+        <>
+          <div>
+            <div className="mb-1 flex items-baseline justify-between gap-2">
+              <label htmlFor={loud} className="text-[12.5px] text-text-2">
+                {S.volume}
+              </label>
+              <span className="text-[12px] tabular-nums text-text-3">{S.volumeSays(percent)}</span>
+            </div>
+            <input
+              id={loud}
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={percent}
+              onChange={(e) => sound.change({ volume: Number(e.target.value) / 100 })}
+              className="w-full accent-[var(--accent)]"
+              data-testid="design-sound-volume"
+            />
+          </div>
+          <Seconds
+            label={S.from}
+            value={now.from ?? 0}
+            min={0}
+            max={Math.max(0, Math.round((now.seconds - SOUND_START_ROOM) * 10) / 10)}
+            step={0.5}
+            onChange={(from) => sound.change({ from })}
+            testId="design-sound-from"
+          />
+          <Checkbox
+            label={S.fade}
+            checked={now.fade !== false}
+            onChange={(e) => sound.change({ fade: e.target.checked })}
+            className="text-[12.5px] text-text-2"
+            data-testid="design-sound-fade"
+          />
+          {span < total - 0.05 || now.again ? (
+            <Checkbox
+              label={S.again}
+              checked={now.again === true}
+              onChange={(e) => sound.change({ again: e.target.checked })}
+              className="text-[12.5px] text-text-2"
+              data-testid="design-sound-again"
+            />
+          ) : null}
+          {note ? (
+            <p className="text-[12.5px] leading-snug text-text-3" data-testid="design-sound-note">
+              {note}
+            </p>
+          ) : null}
+        </>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {sound.may ? (
+          <>
+            {pick}
+            {add(S.another, 'design-sound-another')}
+          </>
+        ) : null}
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={sound.adding}
+          onClick={sound.remove}
+          data-testid="design-sound-remove"
+        >
+          {S.remove}
+        </Button>
+      </div>
+    </Section>
+  );
+}
+
 /** What they all say, when they all say the same; `undefined` when they don't. `null` is all of them saying nothing. */
 function shared<T>(all: readonly (T | undefined)[]): T | null | undefined {
   const first = all[0];
@@ -375,6 +554,7 @@ export function MotionPanel({
   total,
   picked,
   actions,
+  sound,
 }: {
   /** The page that's showing. */
   page: DesignPage;
@@ -385,6 +565,8 @@ export function MotionPanel({
   /** What's picked on it, bottom to top. */
   picked: readonly DesignLayer[];
   actions: MotionActions;
+  /** The design's sound: left out where the API it reached keeps none. */
+  sound?: SoundPanel | undefined;
 }) {
   const play = (
     <Button
@@ -473,6 +655,11 @@ export function MotionPanel({
             </div>
           )}
         </Section>
+        {sound ? (
+          <div className="border-t border-border pt-3">
+            <Sound sound={sound} total={total} />
+          </div>
+        ) : null}
         <div className="flex flex-col gap-2 border-t border-border pt-3">
           <p className="text-[12.5px] text-text-2" data-testid="design-motion-whole">
             {M.whole(secondsShown(total))}

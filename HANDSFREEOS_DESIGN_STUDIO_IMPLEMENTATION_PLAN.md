@@ -146,8 +146,8 @@ from the first batch, the order is:
     16b. **A video to download (built).** Download makes an MP4 of the design playing, in the browser, from the
     same pictures Play shows.
 
-    16c. **Sound on a design.** A sound of the business's own, heard in Play and in the video. It needs
-    somewhere to keep sounds first.
+    16c. **Sound on a design (built).** One sound of the business's own under the whole design, heard in Play
+    and in the video. The file is kept with the design's own files.
 
 Then, each after the owner's picks, since they cost money or are big builds: stock videos and music (never Pexels
 or Pixabay), mockups, 3D, whether forms and sheets belong in a design at all, and AI designs (what's missing from
@@ -555,6 +555,23 @@ what the Assistant makes and changes today).
 - **Where it differs from the notes.** The note asked for videos "because we will be introducing animations
   and audio". The video is here and sound is its own part, 16c: a sound has to be kept somewhere before a
   design can carry it. No migration.
+
+## Part 16c as built
+
+- **One sound under the whole design:** a jingle, a song or a voice, from a file on the person's computer. An
+  MP3, M4A or AAC file, up to 25 MB and ten minutes.
+- **Added under Motion, with nothing picked on the page.** Under it: how loud, where in the sound it starts,
+  fading out at the end, and starting again when it runs out. The panel says what will happen when the sound
+  and the design aren't the same length.
+- **Heard in Play,** in step with the pictures, with a button to turn it off and on.
+- **In the video,** mixed in the browser: the dialog says "with its sound". A page downloaded alone carries the
+  part of the sound that's under it.
+- **Kept as one of the design's own files,** where any record's files are. Removing the sound leaves the file,
+  so undo, an earlier version and a copy all still play it.
+- **The Assistant** reads a design's sound, changes how it's played and takes it off. It can't add one.
+- **Where it differs from the notes.** The note said "animations and audio". This is one sound for the whole
+  design, from the person's own file. A sound for each page, several at once, a recorded voice and a library
+  of music are later; the library waits on the owner's pick of where the music comes from. No migration.
 
 ## Staying clear of Canva
 

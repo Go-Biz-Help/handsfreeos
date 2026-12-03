@@ -25,6 +25,7 @@ import {
   type PageTurn,
 } from './motion';
 import { pageSizeOn } from './sizes';
+import { soundChanged, tidySound, type DesignSound, type SoundChange } from './sound';
 import { pageAt, withLayerChanged } from './things';
 
 /** How long a page shows when its design plays, in seconds. */
@@ -127,8 +128,9 @@ export function filmAt(film: Film, t: number): FilmMoment {
 export const hasMotion = (doc: DesignDoc): boolean =>
   doc.pages.some((p) => !!p.turn || p.layers.some((l) => !!l.motion));
 
-/** Whether there's anything to play: something moves, or there's more than one page to go through. */
-export const canPlay = (doc: DesignDoc): boolean => doc.pages.length > 1 || hasMotion(doc);
+/** Whether there's anything to play: something moves, there's more than one page to go through, or there's a sound. */
+export const canPlay = (doc: DesignDoc): boolean =>
+  doc.pages.length > 1 || hasMotion(doc) || !!doc.sound;
 
 // ------------------------------------------------------------------------------------------------ changing it
 
@@ -268,6 +270,25 @@ export function withPageTimed(
     }),
   };
 }
+
+// ------------------------------------------------------------------------------------------------ its sound
+
+/** The drawing with this sound under it, in place of any it had; `null` takes its sound off. */
+export function withSound(doc: DesignDoc, sound: DesignSound | null): DesignDoc {
+  const { sound: _was, ...rest } = doc;
+  return sound ? { ...rest, sound: tidySound(sound) } : rest;
+}
+
+/** The drawing with how its sound is played changed. One with no sound stays as it is. */
+export const withSoundChanged = (doc: DesignDoc, change: SoundChange): DesignDoc =>
+  doc.sound ? { ...doc, sound: soundChanged(doc.sound, change) } : doc;
+
+/**
+ * How many seconds of a design have played when a page starts: where a film that starts on that page is in the
+ * design's sound, so the third page alone is heard with the part of the sound that's under it.
+ */
+export const secondsBefore = (doc: DesignDoc, index: number): number =>
+  doc.pages.slice(0, Math.max(0, index)).reduce((sum, p) => sum + pageSeconds(p), 0);
 
 // ------------------------------------------------------------------------------------------------ a look at a change
 

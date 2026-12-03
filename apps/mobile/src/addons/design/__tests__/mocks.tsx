@@ -102,6 +102,8 @@ export function design(over: Partial<DesignGetOutput> = {}): DesignGetOutput {
     charts: true,
     tables: true,
     motion: true,
+    sound: true,
+    soundFile: null,
   };
 }
 

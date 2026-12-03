@@ -8,10 +8,10 @@
  * it.
  *
  * A video (docs/designstudio.md, "A video") is the design playing, made here too (./video.ts): it says how far along
- * it is, and Stop gives it up.
+ * it is, and Stop gives it up. A design's sound goes in it, and the dialog says first when it can't.
  */
 import { fontsIn, type DesignDoc } from '@hfos/core/addons/design/doc';
-import { filmOf, secondsShown } from '@hfos/core/addons/design/film';
+import { filmOf, secondsBefore, secondsShown } from '@hfos/core/addons/design/film';
 import type { PageSize } from '@hfos/core/addons/design/layout';
 import { designPdf, type PdfWriter } from '@hfos/core/addons/design/pdf';
 import {
@@ -22,12 +22,8 @@ import {
   sizeOnPage,
   type DesignSizeKept,
 } from '@hfos/core/addons/design/sizes';
-import {
-  VIDEO_SECONDS_MOST,
-  videoSizeOf,
-  videoTooLong,
-  type VideoKind,
-} from '@hfos/core/addons/design/video';
+import { soundParts } from '@hfos/core/addons/design/sound';
+import { VIDEO_SECONDS_MOST, videoSizeOf, videoTooLong } from '@hfos/core/addons/design/video';
 import { DESIGN_WORDS, designFileName } from '@hfos/core/addons/design/words';
 import { PICTURE_MAX_SIDE } from '@hfos/core';
 import { useEffect, useRef, useState } from 'react';
@@ -39,9 +35,18 @@ import { pictureActions } from '@/lib/picture-actions';
 import { cn } from '@/lib/utils';
 import { fontsReady } from './fonts';
 import { bytesOf, hand } from './save-file';
+import { soundBytes, type SoundSrc } from './sound';
 import { srcOf } from './src';
 import { drawFile } from './stage';
-import { makeVideo, VideoCant, videoKindHere, VideoStopped } from './video';
+import {
+  makeVideo,
+  VideoCant,
+  videoHere,
+  VideoSoundUnread,
+  VideoStopped,
+  type VideoHere,
+  type VideoSound,
+} from './video';
 import { makeZip } from './zip';
 
 const L = DESIGN_WORDS.download;
@@ -67,6 +72,7 @@ export function DownloadDialog({
   showing,
   canKeep,
   video,
+  soundSrc,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -85,6 +91,8 @@ export function DownloadDialog({
   canKeep: boolean;
   /** Whether a video is offered: the design can move. */
   video: boolean;
+  /** Where the bytes of the design's sound are, for a video: null when it has none, or its file is gone. */
+  soundSrc: SoundSrc | null;
 }) {
   const [kind, setKind] = useState<Kind>('png');
   const [all, setAll] = useState(true);
@@ -113,20 +121,30 @@ export function DownloadDialog({
   const filmSize = videoSizeOf(film.frame);
   const tooLong = videoTooLong(film.seconds);
   const still = !film.pages.some((p) => p.turn || doc.pages[p.index]!.layers.some((l) => l.motion));
-  /** What this browser makes a video as: not asked yet, or `null` when it can't make one. */
-  const [videoAs, setVideoAs] = useState<VideoKind | null | undefined>(undefined);
+  /** What this browser makes a video as, and its sound: not asked yet, or `null` when it can't make one. */
+  const [here, setHere] = useState<VideoHere | null | undefined>(undefined);
+  const videoAs = here === undefined ? undefined : (here?.kind ?? null);
   const { width: filmWide, height: filmTall } = filmSize;
   useEffect(() => {
     if (!open || !filming) return;
     let on = true;
-    setVideoAs(undefined);
-    videoKindHere({ width: filmWide, height: filmTall })
-      .then((as) => on && setVideoAs(as))
-      .catch(() => on && setVideoAs(null));
+    setHere(undefined);
+    videoHere({ width: filmWide, height: filmTall })
+      .then((as) => on && setHere(as))
+      .catch(() => on && setHere(null));
     return () => {
       on = false;
     };
   }, [open, filming, filmWide, filmTall]);
+  // The design's sound, where any of it is under what the video shows: a page past where it ran out has none.
+  const before = secondsBefore(doc, which[0]!);
+  const sound =
+    doc.sound &&
+    (doc.sound.volume ?? 1) > 0 &&
+    soundParts(doc.sound, film.seconds, before).length > 0
+      ? doc.sound
+      : null;
+  const withSound = !!sound && !!soundSrc && !!here?.sound;
   // Leaving the editor gives up a video that's being made.
   useEffect(() => () => stop.current?.abort(), []);
 
@@ -136,12 +154,22 @@ export function DownloadDialog({
     setMade(0);
     setBusy('download');
     try {
+      let under: VideoSound | null = null;
+      if (sound && soundSrc && here?.sound) {
+        try {
+          under = { sound, bytes: await soundBytes(soundSrc), before };
+        } catch {
+          toast.error(L.videoSoundFailed);
+          return;
+        }
+      }
       await fontsReady(fontsIn(doc));
       let said = 0;
       const out = await makeVideo(doc, page, srcOf, {
         from: which[0]!,
         only: which.length === 1,
         signal: going.signal,
+        sound: under,
         onProgress: (share) => {
           const percent = Math.floor(share * 100);
           if (percent === said) return;
@@ -155,7 +183,14 @@ export function DownloadDialog({
       onOpenChange(false);
     } catch (err) {
       if (err instanceof VideoStopped) toast(L.videoStopped);
-      else toast.error(err instanceof VideoCant ? L.videoCant : L.videoFailed);
+      else
+        toast.error(
+          err instanceof VideoCant
+            ? L.videoCant
+            : err instanceof VideoSoundUnread
+              ? L.videoSoundUnread
+              : L.videoFailed,
+        );
     } finally {
       stop.current = null;
       setBusy(null);
@@ -340,7 +375,7 @@ export function DownloadDialog({
         ) : null}
         <p className="mt-4 text-[13px] text-text-2" data-testid="design-download-size">
           {filming
-            ? L.videoComesOut(filmSize.width, filmSize.height, secondsShown(film.seconds))
+            ? `${L.videoComesOut(filmSize.width, filmSize.height, secondsShown(film.seconds))}${withSound ? `, ${L.videoWithSound}` : ''}`
             : kind === 'pdf'
               ? L.pdfComesOut(which.length, dpi)
               : oneSize
@@ -374,6 +409,28 @@ export function DownloadDialog({
                 {videoAs === 'webm' ? (
                   <p className="mt-1 text-[12.5px] text-text-3" data-testid="design-video-webm">
                     {L.videoWebm}
+                  </p>
+                ) : null}
+                {doc.sound && !soundSrc ? (
+                  <p
+                    className="mt-1 text-[12.5px] text-danger-text"
+                    data-testid="design-video-sound-gone"
+                  >
+                    {L.videoSoundGone}
+                  </p>
+                ) : sound && here && !here.sound ? (
+                  <p
+                    className="mt-1 text-[12.5px] text-danger-text"
+                    data-testid="design-video-no-sound"
+                  >
+                    {L.videoNoSound}
+                  </p>
+                ) : sound && here?.kind === 'mp4' && here.sound === 'opus' ? (
+                  <p
+                    className="mt-1 text-[12.5px] text-text-3"
+                    data-testid="design-video-sound-some"
+                  >
+                    {L.videoSoundSome}
                   </p>
                 ) : null}
               </>

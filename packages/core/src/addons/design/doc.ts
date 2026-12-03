@@ -19,7 +19,8 @@
  * (./frames.ts): a shape may be `forPicture`, a picture may be `inFrame`, and a picture may be cut to any drawn
  * shape. An older drawing has none of them. Part 15 added charts (./charts.ts): another kind of thing. Part 16 added
  * motion (./motion.ts): how a thing moves when the design plays (`motion`), how long a page shows (`seconds`) and how
- * it gives way to the next (`turn`). An older drawing has none, and plays as a row of still pages.
+ * it gives way to the next (`turn`). An older drawing has none, and plays as a row of still pages. Part 16c added a
+ * sound (./sound.ts): one under the whole design (`sound`), heard when it plays, which an older drawing lacks too.
  */
 import { z } from 'zod';
 import { FORM_DEFAULT_FONT, FORM_FONTS, isFontName } from '../../look/fonts';
@@ -41,6 +42,7 @@ import { Motion, PAGE_SECONDS_LEAST, PAGE_SECONDS_MOST, PAGE_TURNS } from './mot
 import { STOCK_PHOTO_BY_LINK, STOCK_PHOTO_ID, STOCK_PHOTO_URL } from './photos';
 import { DRAWN_SHAPE_KEYS, DRAWN_SHAPES, type DrawnShapeKey } from './shapes';
 import { DESIGN_UNITS, designSizeOf, ownSizeProblem, sameMeasure } from './sizes';
+import { DesignSound } from './sound';
 import {
   TABLE_ALIGNS,
   TABLE_CELL_MOST,
@@ -616,6 +618,8 @@ export const DesignDoc = z
       .max(DESIGN_LIMITS.pages, {
         error: `A design holds up to ${DESIGN_LIMITS.pages} pages. Remove one to add another.`,
       }),
+    /** The sound heard under the whole design when it plays, and in a video of it. Left out: it plays in silence. */
+    sound: DesignSound.optional(),
   })
   .superRefine((doc, ctx) => {
     const seen = new Set<string>();

@@ -48,6 +48,7 @@ import {
 } from './motion';
 import { StockPhotoFound } from './photos';
 import { DESIGN_GROUPS, DESIGN_SIZE_KEYS, DESIGN_UNITS } from './sizes';
+import { SOUND_SECONDS_MOST } from './sound';
 import {
   TABLE_ALIGNS,
   TABLE_CELL_MOST,
@@ -146,6 +147,13 @@ export const DesignGetOutput = DesignRow.extend({
    * and how it gives way to the next.
    */
   motion: z.literal(true),
+  /** The same for a design's sound (docs/designstudio.md, "Sound"): this API keeps the drawing's `sound`. */
+  sound: z.literal(true),
+  /**
+   * Where the drawing's sound is kept in storage, for the browser to play it and put it in a video. Null when the
+   * design has no sound, or its file isn't there anymore (it was deleted, or the design it was added to was).
+   */
+  soundFile: z.object({ bucket: z.string(), objectPath: z.string() }).nullable(),
 });
 export type DesignGetOutput = z.infer<typeof DesignGetOutput>;
 
@@ -598,6 +606,8 @@ export const DESIGN_STEP_KINDS = [
   'change_page',
   'move_page',
   'remove_page',
+  'change_sound',
+  'remove_sound',
 ] as const;
 export type DesignStepKind = (typeof DESIGN_STEP_KINDS)[number];
 
@@ -639,7 +649,7 @@ export const DesignStep = z.object({
   do: z
     .enum(DESIGN_STEP_KINDS)
     .describe(
-      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page.',
+      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundFrom, fadeOut, playAgain), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one.',
     ),
   thingId: z
     .string()
@@ -1025,6 +1035,34 @@ export const DesignStep = z.object({
     .optional()
     .describe(
       `For change_page: how the page gives way to the one after it. ${PAGE_TURNS.map((k) => `${k} (${PAGE_TURN_SAYS[k]})`).join(', ')}. none: the next page is simply there.`,
+    ),
+  volume: z
+    .number()
+    .min(0)
+    .max(100)
+    .optional()
+    .describe(
+      'For change_sound: how loud the design’s sound is, from 0 (silent) to 100 (as loud as the file is).',
+    ),
+  soundFrom: z
+    .number()
+    .min(0)
+    .max(SOUND_SECONDS_MOST)
+    .optional()
+    .describe(
+      'For change_sound: where in the sound it starts, in seconds from the sound’s own start. 0 is its beginning.',
+    ),
+  fadeOut: z
+    .boolean()
+    .optional()
+    .describe(
+      'For change_sound: true, the sound fades away over the design’s last second; false, it stops dead at the end.',
+    ),
+  playAgain: z
+    .boolean()
+    .optional()
+    .describe(
+      'For change_sound: true, a sound shorter than the design starts again when it runs out; false, it plays once and then there’s quiet.',
     ),
 });
 export type DesignStep = z.infer<typeof DesignStep>;
