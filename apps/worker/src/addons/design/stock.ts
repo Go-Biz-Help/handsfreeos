@@ -337,6 +337,28 @@ async function rawOf(library: Library, kind: StockKind, id: string): Promise<unk
 
 const offNote = { on: false, note: STOCK_REFUSALS.off } as const;
 
+/**
+ * Said in the log when the library answered a page and not one of them could be read: a search that finds nothing
+ * for everything, which is how its answers not being the shape its docs show comes out (3 Dec 2026: free videos
+ * found nothing with the real key). Only the names of the first one's values and what kind each is, never a value:
+ * its addresses carry our key's token.
+ */
+function unread(log: Log, what: 'videos' | 'songs', hits: readonly unknown[]): void {
+  const first = hits[0];
+  const shape =
+    typeof first === 'object' && first !== null
+      ? Object.fromEntries(
+          Object.entries(first)
+            .slice(0, 40)
+            .map(([name, value]) => [name.slice(0, 40), value === null ? 'null' : typeof value]),
+        )
+      : typeof first;
+  log.warn(
+    { hits: hits.length, shape },
+    `design: none of the ${what} the video library answered could be read`,
+  );
+}
+
 export const searchVideosNow: AddonWorkerAction<z.output<typeof DesignVideosSearchInput>> = {
   permission: 'design.use',
   ai: {
@@ -373,6 +395,7 @@ export const searchVideosNow: AddonWorkerAction<z.output<typeof DesignVideosSear
         ? [video]
         : [];
     });
+    if (hits.length && !videos.length) unread(ctx.log, 'videos', hits);
     return { on: true, videos, more: input.page < Math.min(pages, STOCK_MEDIA_PAGES_MOST) };
   },
 };
@@ -412,6 +435,7 @@ export const searchMusicNow: AddonWorkerAction<z.output<typeof DesignMusicSearch
       const song = stockSongFrom(raw);
       return song && song.seconds >= 0.1 && song.seconds <= SOUND_SECONDS_MOST ? [song] : [];
     });
+    if (hits.length && !songs.length) unread(ctx.log, 'songs', hits);
     return { on: true, songs, more: input.page < Math.min(pages, STOCK_MEDIA_PAGES_MOST) };
   },
 };
@@ -450,8 +474,8 @@ async function videoFrom(
 }> {
   const called = video.title ? `“${video.title}”` : 'That video';
   const urls = (raw as { urls?: unknown }).urls;
-  // The first of these counts it as chosen at the library, which asks to be told.
-  const counted = addressIn(urls, 'mp4_download');
+  // The first of these counts it as chosen at the library, which asks to be told. It has spelled the name both ways.
+  const counted = addressIn(urls, 'mp4_download') ?? addressIn(urls, 'mp4Download');
   let bytes: Buffer | null = null;
   let told = false;
   for (const url of each([counted, addressIn(urls, 'mp4')])) {

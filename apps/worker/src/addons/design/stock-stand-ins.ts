@@ -91,7 +91,8 @@ const video = (id: string, title: string, tall: boolean, color: string): StandIn
     is_vertical: tall,
     is_premium: false,
     aspect_ratio: tall ? '9:16' : '16:9',
-    duration: 2,
+    // Text, as the library's own website writes a video's length (its docs show a number; a song's is one).
+    duration: '2.000000',
     max_width: tall ? 90 : 160,
     max_height: tall ? 160 : 90,
     poster: `${AT}/${id}/poster.jpg`,
