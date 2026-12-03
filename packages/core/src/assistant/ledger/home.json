@@ -3,6 +3,7 @@
   "title": "Home, Search everything, Needs you, the bell's notifications, Audit log, Changes and the Assistant panel itself",
   "checkedOn": "2026-12-03",
   "files": {
+    "apps/mobile/src/app/app/announcements/[broadcastId].tsx": "141bd2022a9e",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/get-help.tsx": "a1fa8bee58ff",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/view-as.tsx": "242f970f8798",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/index.tsx": "4994d7e95370",
@@ -36,10 +37,13 @@
     "apps/mobile/src/home/actions.ts": "9cfb332ccfc1",
     "apps/mobile/src/search/recent.ts": "6d3884953cf1",
     "apps/mobile/src/search/rows.tsx": "4c8fee7ac09c",
+    "apps/web/src/app/app/announcements/[broadcastId]/page.tsx": "ea41f1a0f372",
+    "apps/web/src/app/app/w/[workspaceId]/announcements/[broadcastId]/page.tsx": "6f803375e35a",
     "apps/web/src/app/app/w/[workspaceId]/assistant/page.tsx": "d7df2e66b948",
     "apps/web/src/app/app/w/[workspaceId]/audit/page.tsx": "5db2ac771c35",
     "apps/web/src/app/app/w/[workspaceId]/page.tsx": "756b080539a0",
     "apps/web/src/app/app/w/[workspaceId]/search/page.tsx": "f23d0369d4f7",
+    "apps/web/src/components/announcements/announcement.tsx": "05e0d322e0f7",
     "apps/web/src/components/assistant/ask-button.tsx": "1189fdcab4d4",
     "apps/web/src/components/assistant/assistant-panel.tsx": "b97d3735b38e",
     "apps/web/src/components/assistant/calendar-cards.tsx": "29df0d91f23f",
@@ -103,7 +107,7 @@
     "apps/web/src/components/shell/mobile-shell.tsx": "0c40a6d6bdf1",
     "apps/web/src/components/shell/nav-links.tsx": "fd509f8ebb5b",
     "apps/web/src/components/shell/new-menu.tsx": "db599a5ce6d9",
-    "apps/web/src/components/shell/notifications-bell.tsx": "91106fbbb166",
+    "apps/web/src/components/shell/notifications-bell.tsx": "7ff309782f30",
     "apps/web/src/components/shell/sidebar.tsx": "fe3e5ed34b45",
     "apps/web/src/components/shell/user-menu.tsx": "abef147e141b",
     "apps/web/src/components/shell/workspace-switcher.tsx": "a94cb85f3c21",
@@ -2755,6 +2759,62 @@
       "file": "apps/web/src/components/shell/keyboard-shortcuts.tsx:63",
       "covered": "never",
       "by": "Keys on a computer's keyboard; the Assistant is asked in words instead"
+    },
+    {
+      "path": "Bell → a message from HandsFreeOS opens its page in this business",
+      "kind": "do",
+      "file": "apps/web/src/components/shell/notifications-bell.tsx:26",
+      "covered": "yes",
+      "by": "read_notification_list, then read_announcement_get for the whole message"
+    },
+    {
+      "path": "Message from HandsFreeOS → link in an email or push opens it in the last business",
+      "kind": "do",
+      "file": "apps/web/src/app/app/announcements/[broadcastId]/page.tsx:28",
+      "covered": "yes",
+      "by": "read_announcement_get"
+    },
+    {
+      "path": "Message from HandsFreeOS → someone it wasn’t sent to gets the 404 page",
+      "kind": "see",
+      "file": "apps/web/src/app/app/w/[workspaceId]/announcements/[broadcastId]/page.tsx:20",
+      "covered": "yes",
+      "by": "read_announcement_get refuses it the same way"
+    },
+    {
+      "path": "Message from HandsFreeOS → title, From HandsFreeOS and when, the message with its links",
+      "kind": "see",
+      "file": "apps/web/src/components/announcements/announcement.tsx:47",
+      "covered": "yes",
+      "by": "read_announcement_get title, body and sentAt"
+    },
+    {
+      "path": "Message from HandsFreeOS → its button",
+      "kind": "do",
+      "file": "apps/web/src/components/announcements/announcement.tsx:72",
+      "covered": "partly",
+      "by": "read_announcement_get buttonLabel and buttonUrl; opening the link is the person’s"
+    },
+    {
+      "path": "Phone → Message from HandsFreeOS: title, From HandsFreeOS and when, the message",
+      "kind": "see",
+      "file": "apps/mobile/src/app/app/announcements/[broadcastId].tsx:50",
+      "covered": "yes",
+      "by": "read_announcement_get"
+    },
+    {
+      "path": "Phone → Message from HandsFreeOS → its button",
+      "kind": "do",
+      "file": "apps/mobile/src/app/app/announcements/[broadcastId].tsx:66",
+      "covered": "partly",
+      "by": "read_announcement_get buttonLabel and buttonUrl; opening the link is the person’s"
+    },
+    {
+      "path": "Phone → Message from HandsFreeOS → isn’t here any more",
+      "kind": "see",
+      "file": "apps/mobile/src/app/app/announcements/[broadcastId].tsx:49",
+      "covered": "yes",
+      "by": "read_announcement_get refuses it with the same words"
     }
   ],
   "gaps": [

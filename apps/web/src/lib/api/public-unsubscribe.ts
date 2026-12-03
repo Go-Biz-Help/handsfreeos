@@ -1,5 +1,5 @@
 /**
- * A campaign email's unsubscribe page (`/u/<token>`) talking to the worker's `/public/unsubscribe` route. No
+ * A campaign email's (or a HandsFreeOS news email's) unsubscribe page (`/u/<token>`) talking to the worker's `/public/unsubscribe` route. No
  * session: the token is the whole of the permission. Opening the page changes nothing (mail scanners follow
  * links); only the button's POST unsubscribes.
  */
@@ -11,6 +11,8 @@ export interface UnsubscribeView {
   /** Masked: `j•••@example.com`. */
   readonly address: string;
   readonly unsubscribed: boolean;
+  /** HandsFreeOS's own news email (Admin → Broadcasts), not a business's campaign. */
+  readonly handsfreeos?: boolean;
 }
 
 async function call(token: string, init: RequestInit): Promise<UnsubscribeView> {

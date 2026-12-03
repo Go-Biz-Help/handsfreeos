@@ -12557,6 +12557,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/platform.broadcast.cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Broadcasts → Don’t send yet: take a scheduled broadcast back to a draft before it starts. Nothing has gone, and it can be changed and sent again.
+         * @description Risk level 1. Requires platform.broadcasts.manage. Emits platform.broadcast_cancelled.
+         */
+        post: operations["command_platform_broadcast_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/platform.broadcast.delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Broadcasts → Delete draft: delete a draft that was never sent, for good. One that has started stays on record.
+         * @description Risk level 2. Requires platform.broadcasts.manage. Emits platform.broadcast_deleted.
+         */
+        post: operations["command_platform_broadcast_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/platform.broadcast.save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Broadcasts → Save draft: write or change a broadcast from HandsFreeOS to the people who use it, as an email, a notification under the bell, or both, and who it goes to. Nothing is sent: Send does that. A broadcast that is sending or sent can’t be changed.
+         * @description Risk level 1. Requires platform.broadcasts.manage. Emits platform.broadcast_saved.
+         */
+        post: operations["command_platform_broadcast_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/platform.broadcast.send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Broadcasts → Send: send a broadcast to everyone it names, now or at a time (sendAt). Once it starts it can’t be taken back. A paused one (the email couldn’t go) is sent again from where it stopped.
+         * @description Risk level 3. Requires platform.broadcasts.manage. Emits platform.broadcast_scheduled.
+         */
+        post: operations["command_platform_broadcast_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/commands/platform.broadcast.test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Broadcasts → Send me a test: the broadcast to you alone, as it will look: the email to your own address, and the notification under your bell (on your phones too, for an important notice). Nobody else gets anything.
+         * @description Risk level 1. Requires platform.broadcasts.manage. Emits platform.broadcast_test_requested.
+         */
+        post: operations["command_platform_broadcast_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/platform.provider_balance.set": {
         parameters: {
             query?: never;
@@ -21197,6 +21297,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/queries/announcement.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A message HandsFreeOS sent you (a broadcast, under your bell): its title, its words and its button, for the page its notification opens.
+         * @description Any signed-in user.
+         */
+        post: operations["query_announcement_get"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/queries/appointment.get": {
         parameters: {
             query?: never;
@@ -26191,6 +26311,86 @@ export interface paths {
          * @description Requires platform.founding.manage.
          */
         post: operations["query_platform_billing_business"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/platform.broadcast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Broadcasts → one broadcast: its words, who it’s for, when it goes or went, and, once it starts, each person it went to and how their email went (sent, didn’t go and why, unsubscribed).
+         * @description Requires platform.broadcasts.manage.
+         */
+        post: operations["query_platform_broadcast"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/platform.broadcast_audience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Broadcasts → Who gets it: how many people a choice of people (owners, or everyone on the team) and businesses (every one, in a free trial, on a paid plan, no plan, or picked by id) names right now, and how many of them unsubscribed from news emails. Practice businesses and businesses being deleted are never counted.
+         * @description Requires platform.broadcasts.manage.
+         */
+        post: operations["query_platform_broadcast_audience"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/platform.broadcast_businesses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Broadcasts → Businesses I pick: real businesses whose name has the words searched (all of them, first 20 by name, with nothing typed), each with its owners’ names.
+         * @description Requires platform.broadcasts.manage.
+         */
+        post: operations["query_platform_broadcast_businesses"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/queries/platform.broadcasts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin → Broadcasts: every broadcast HandsFreeOS wrote to the people who use it, newest first: drafts, scheduled, sending, sent and paused, each with who it’s for and how its emails went.
+         * @description Requires platform.broadcasts.manage.
+         */
+        post: operations["query_platform_broadcasts"];
         delete?: never;
         options?: never;
         head?: never;
@@ -62875,6 +63075,283 @@ export interface operations {
             };
         };
     };
+    command_platform_broadcast_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    broadcastId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        broadcast: {
+                            audience: {
+                                /** @enum {string} */
+                                businesses: "all" | "trial" | "paying" | "no_plan" | "picked";
+                                /** @enum {string} */
+                                people: "owners" | "everyone";
+                                workspaceIds: string[];
+                                workspaces: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                }[];
+                            };
+                            body: string;
+                            buttonLabel: string;
+                            buttonUrl: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string | null;
+                            finishedAt: string | null;
+                            fromName: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "news" | "notice";
+                            pausedReason: string | null;
+                            sendApp: boolean;
+                            sendAt: string | null;
+                            sendEmail: boolean;
+                            sentBy: string | null;
+                            startedAt: string | null;
+                            /** @enum {string} */
+                            status: "draft" | "scheduled" | "sending" | "sent" | "paused";
+                            subject: string;
+                            title: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    command_platform_broadcast_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    broadcastId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deleted: boolean;
+                    };
+                };
+            };
+        };
+    };
+    command_platform_broadcast_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    audience: {
+                        /** @enum {string} */
+                        businesses: "all" | "trial" | "paying" | "no_plan" | "picked";
+                        /** @enum {string} */
+                        people: "owners" | "everyone";
+                        /** @default [] */
+                        workspaceIds?: string[];
+                    };
+                    body: string;
+                    /** Format: uuid */
+                    broadcastId?: string;
+                    buttonLabel: string;
+                    buttonUrl: string;
+                    fromName: string;
+                    /** @enum {string} */
+                    kind: "news" | "notice";
+                    sendApp: boolean;
+                    sendEmail: boolean;
+                    subject: string;
+                    title: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        broadcast: {
+                            audience: {
+                                /** @enum {string} */
+                                businesses: "all" | "trial" | "paying" | "no_plan" | "picked";
+                                /** @enum {string} */
+                                people: "owners" | "everyone";
+                                workspaceIds: string[];
+                                workspaces: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                }[];
+                            };
+                            body: string;
+                            buttonLabel: string;
+                            buttonUrl: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string | null;
+                            finishedAt: string | null;
+                            fromName: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "news" | "notice";
+                            pausedReason: string | null;
+                            sendApp: boolean;
+                            sendAt: string | null;
+                            sendEmail: boolean;
+                            sentBy: string | null;
+                            startedAt: string | null;
+                            /** @enum {string} */
+                            status: "draft" | "scheduled" | "sending" | "sent" | "paused";
+                            subject: string;
+                            title: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    command_platform_broadcast_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    broadcastId: string;
+                    /** Format: date-time */
+                    sendAt?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        broadcast: {
+                            audience: {
+                                /** @enum {string} */
+                                businesses: "all" | "trial" | "paying" | "no_plan" | "picked";
+                                /** @enum {string} */
+                                people: "owners" | "everyone";
+                                workspaceIds: string[];
+                                workspaces: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                }[];
+                            };
+                            body: string;
+                            buttonLabel: string;
+                            buttonUrl: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string | null;
+                            finishedAt: string | null;
+                            fromName: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "news" | "notice";
+                            pausedReason: string | null;
+                            sendApp: boolean;
+                            sendAt: string | null;
+                            sendEmail: boolean;
+                            sentBy: string | null;
+                            startedAt: string | null;
+                            /** @enum {string} */
+                            status: "draft" | "scheduled" | "sending" | "sent" | "paused";
+                            subject: string;
+                            title: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                        people: number;
+                    };
+                };
+            };
+        };
+    };
+    command_platform_broadcast_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    broadcastId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sentTo: string;
+                    };
+                };
+            };
+        };
+    };
     command_platform_provider_balance_set: {
         parameters: {
             query?: never;
@@ -83464,6 +83941,46 @@ export interface operations {
                         }[];
                         nextCursor: string | null;
                         unrated: number;
+                    };
+                };
+            };
+        };
+    };
+    query_announcement_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    broadcastId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        announcement: {
+                            body: string;
+                            buttonLabel: string;
+                            buttonUrl: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "news" | "notice";
+                            /** Format: date-time */
+                            sentAt: string;
+                            title: string;
+                        };
                     };
                 };
             };
@@ -108305,6 +108822,235 @@ export interface operations {
                         }[];
                         /** Format: uuid */
                         workspaceId: string;
+                    };
+                };
+            };
+        };
+    };
+    query_platform_broadcast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    broadcastId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        broadcast: {
+                            audience: {
+                                /** @enum {string} */
+                                businesses: "all" | "trial" | "paying" | "no_plan" | "picked";
+                                /** @enum {string} */
+                                people: "owners" | "everyone";
+                                workspaceIds: string[];
+                                workspaces: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                }[];
+                            };
+                            body: string;
+                            buttonLabel: string;
+                            buttonUrl: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string | null;
+                            finishedAt: string | null;
+                            fromName: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "news" | "notice";
+                            pausedReason: string | null;
+                            sendApp: boolean;
+                            sendAt: string | null;
+                            sendEmail: boolean;
+                            sentBy: string | null;
+                            startedAt: string | null;
+                            /** @enum {string} */
+                            status: "draft" | "scheduled" | "sending" | "sent" | "paused";
+                            subject: string;
+                            title: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                        counts: {
+                            emailed: number;
+                            failed: number;
+                            notified: number;
+                            recipients: number;
+                            unsubscribed: number;
+                            waiting: number;
+                        };
+                        fromAddress: string;
+                        recipients: {
+                            email: string;
+                            emailedAt: string | null;
+                            emailError: string | null;
+                            /** @enum {string} */
+                            emailStatus: "none" | "waiting" | "sending" | "sent" | "failed" | "unsubscribed" | "skipped";
+                            name: string;
+                            notifiedAt: string | null;
+                            /** Format: uuid */
+                            userId: string;
+                        }[];
+                        replyTo: string;
+                    };
+                };
+            };
+        };
+    };
+    query_platform_broadcast_audience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    businesses: "all" | "trial" | "paying" | "no_plan" | "picked";
+                    /** @enum {string} */
+                    people: "owners" | "everyone";
+                    /** @default [] */
+                    workspaceIds?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        people: number;
+                        unsubscribed: number;
+                    };
+                };
+            };
+        };
+    };
+    query_platform_broadcast_businesses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default  */
+                    search?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        businesses: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            owners: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    query_platform_broadcasts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default 100 */
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        broadcasts: {
+                            audience: {
+                                /** @enum {string} */
+                                businesses: "all" | "trial" | "paying" | "no_plan" | "picked";
+                                /** @enum {string} */
+                                people: "owners" | "everyone";
+                                workspaceIds: string[];
+                                workspaces: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                }[];
+                            };
+                            body: string;
+                            buttonLabel: string;
+                            buttonUrl: string;
+                            counts: {
+                                emailed: number;
+                                failed: number;
+                                notified: number;
+                                recipients: number;
+                                unsubscribed: number;
+                                waiting: number;
+                            };
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string | null;
+                            finishedAt: string | null;
+                            fromName: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "news" | "notice";
+                            pausedReason: string | null;
+                            sendApp: boolean;
+                            sendAt: string | null;
+                            sendEmail: boolean;
+                            sentBy: string | null;
+                            startedAt: string | null;
+                            /** @enum {string} */
+                            status: "draft" | "scheduled" | "sending" | "sent" | "paused";
+                            subject: string;
+                            title: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
                     };
                 };
             };

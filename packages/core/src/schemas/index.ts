@@ -96,3 +96,4 @@ export * from './search';
 export * from './keyboard';
 export * from './hands';
 export * from './admin-money';
+export * from './admin-broadcasts';

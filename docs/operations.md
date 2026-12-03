@@ -41,6 +41,7 @@ A plain "step 5" means step 5 of the list you are reading, or of the part named 
 - [A business's own web address](#a-businesss-own-web-address)
 - [Moving a business here from another CRM](#moving-a-business-here-from-another-crm)
 - [Our own books: Admin → Money](#our-own-books-admin--money)
+- [Writing to everyone: Admin → Broadcasts](#writing-to-everyone-admin--broadcasts)
 - [Support and the admin side](#support-and-the-admin-side)
 - [Ideas, the roadmap and What's new](#ideas-the-roadmap-and-whats-new)
 - [Add-on votes](#add-on-votes)
@@ -6007,6 +6008,8 @@ Email campaigns (Campaigns → New campaign → **Send as: Email**) never go on 
 You should see the `broadcast` stream beside `outbound` and `inbound`. To test, make an email campaign to yourself (a tag with only your own customer record), approve it, and check the email shows your first name, the unsubscribe link and the business's address. Then press **Unsubscribe** in your mail app. The address should appear in the database's `app.email_unsubscribes`, and the next campaign should leave it out as "Unsubscribed from your emails".
 
 A campaign paused with "Email campaigns aren't set up on HandsFreeOS yet" means the worker has no `POSTMARK_BROADCAST_STREAM`. Set it, then press **Resume** on the campaign.
+
+**HandsFreeOS's own broadcasts** (Admin → Broadcasts) use the same `broadcast` stream on the **HandsFreeOS Production** server, from `hello@handsfreeos.com` with replies to `support@handsfreeos.com`. `handsfreeos.com` is already a verified sending domain (Postmark Part K), so nothing more is needed. Until the stream is set, a broadcast with an email pauses after its notifications go, saying "The emails can’t go yet". Set the stream, then press **Send again** on the broadcast: it picks up the emails where they stopped. **Send me a test** still works before then: a test to one staff member goes on `outbound`.
 
 ### Postmark Part M: HandsFreeOS's own mail at handsfreeos.com
 
@@ -12002,6 +12005,42 @@ each `security definer` and checking `platform.money.manage` itself). Core sorts
   time. Type a new one now and then.
 - Everything is kept in `platform.provider_balances`, one row per reading or typing, never changed. Staff may only
   type (`source = 'typed'`, through `platform.provider_balance.set`); only the worker may read (`source = 'read'`).
+
+## Writing to everyone: Admin → Broadcasts
+
+**Admin** → **Broadcasts** (`/admin/broadcasts`, migration 20261027039900) is HandsFreeOS writing to the people who use
+it, for staff admins (`platform.broadcasts.manage`). Anyone else in support gets the 404 page. The owner asked for it on
+3 Dec 2026: broadcast emails and app notifications from the admin side.
+
+### What a broadcast is
+
+- **News** (offers, what's new) or an **Important notice** (an outage, a change to prices or terms). A news email
+  carries an unsubscribe link, the `List-Unsubscribe` headers and the company's postal address, and skips anyone who
+  unsubscribed. A notice goes to everyone, unsubscribed or not, and is never for an offer.
+- **Send as** an email, a notification under the bell (web and phone), or both. Every broadcast shows under the bell
+  without buzzing a phone; only an important notice also goes to people's phones (the owner's pick, 3 Dec 2026). The
+  push is `announcement` in apps/worker/src/push/README.md.
+- **Who gets it:** the owners (and their agency's owners), or everyone on the team, of every business, those in a free
+  trial, those on a paid plan, those with no plan, or businesses picked by name. Practice businesses, businesses being
+  deleted and deleted accounts are never in it (`private.broadcast_audience`).
+- **From** `hello@handsfreeos.com`, with the From name staff type (HandsFreeOS unless changed). Replies go to
+  `support@handsfreeos.com` and land on the support desk as tickets.
+- **Send now or at a time,** up to a year out. **Don't send yet** takes a scheduled one back to a draft. **Send me a
+  test** sends the email and the bell's line to the staff member alone.
+
+### How it goes out
+
+- Send records the event `platform.broadcast_scheduled`; the worker queues `broadcasts.send` for the time
+  (apps/worker/src/broadcasts/send.ts). At the time, `private.broadcast_start` writes down everyone the audience
+  names right then (`platform.broadcast_recipients`), once.
+- The bell's lines go first, for everyone, then the push for a notice. The emails go 50 a run, a second apart, on
+  Postmark's Broadcasts stream. Each person is marked as sending before their email goes and sent after, so nobody is
+  emailed twice. An address Postmark turns away is marked with why; Postmark not answering tries again later.
+- **No Broadcasts stream yet** (`POSTMARK_BROADCAST_STREAM`, "Postmark Part L"): it pauses after the notifications go,
+  saying so. Set the stream, then press **Send again**.
+- **Unsubscribing:** the link in a news email opens the same page as a campaign's (`/u/<token>`), which says it stops
+  HandsFreeOS's news and that important notices still come. The choice is kept in `platform.broadcast_unsubscribes`.
+- The page shows each broadcast's people, how many have it under the bell, and how each email went.
 
 ## Support and the admin side
 
