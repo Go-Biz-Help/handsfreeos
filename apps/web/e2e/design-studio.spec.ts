@@ -2774,8 +2774,23 @@ test('an owner brings a free video onto a post, and puts free music under it', a
   await editor.getByTestId('design-video-go').click();
   await expect(found).toHaveCount(3);
 
-  // One clicked is brought in as the design's own clip, and lands on the page.
-  await found.first().click();
+  // One can be watched larger before it's added; closing it adds nothing.
+  const watch = editor.getByTestId('design-video-watch');
+  await expect(watch).toHaveCount(3);
+  await expect(watch.first()).toHaveAccessibleName('Watch A plumber fixing a sink, larger, 2 s');
+  await watch.first().click();
+  const watching = page.getByTestId('design-video-watching');
+  await expect(watching).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'A plumber fixing a sink' })).toBeVisible();
+  await expect(watching).toContainText('2 s · Wide');
+  await expect(watching.getByTestId('design-stock-credit-video')).toHaveText('Video from Coverr');
+  await page.keyboard.press('Escape');
+  await expect(watching).toHaveCount(0);
+
+  // Add to page there brings it in as the design's own clip, as a click on its tile does, and it lands on the page.
+  await watch.first().click();
+  await page.getByTestId('design-video-add').click();
+  await expect(watching).toHaveCount(0);
   await expect(
     page.getByText('A plumber fixing a sink.webm is on your page. Press Play to watch it.'),
   ).toBeVisible({ timeout: 45_000 });

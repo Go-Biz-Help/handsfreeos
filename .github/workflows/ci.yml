@@ -84,8 +84,10 @@ jobs:
     name: Tests (${{ matrix.part.name }})
     runs-on: ubuntu-latest
     # Each part had about 10 to 20 minutes of the old job's 40, and up to 9 more when a registry holds the stack's
-    # images back (below).
-    timeout-minutes: 35
+    # images back (below). The worker's parts get 20 more: their ffmpeg install (below) takes seconds most days but
+    # 20 to 30 minutes on some, and cut those parts off before their tests could finish (5 pull requests by
+    # 3 Dec 2026, #900 twice).
+    timeout-minutes: ${{ matrix.part.ffmpeg && 55 || 35 }}
     # The token checks out the code and signs Docker in to ghcr.io, nothing else. Naming any permission here sets
     # every one not named to none.
     permissions:

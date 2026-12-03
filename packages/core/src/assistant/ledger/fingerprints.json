@@ -616,7 +616,7 @@
   "apps/web/src/addons/design/editor/save-file.ts": "b1858c263463",
   "apps/web/src/addons/design/editor/side.tsx": "04d65d26fd09",
   "apps/web/src/addons/design/editor/stage.ts": "60494bcf4939",
-  "apps/web/src/addons/design/editor/stock.tsx": "89546510e9df",
+  "apps/web/src/addons/design/editor/stock.tsx": "55494846fd67",
   "apps/web/src/addons/design/editor/timeline.tsx": "99bdec5f886e",
   "apps/web/src/addons/design/editor/versions-dialog.tsx": "2789029773d8",
   "apps/web/src/addons/design/email/campaign-email-slot.tsx": "6fc85455a2f9",

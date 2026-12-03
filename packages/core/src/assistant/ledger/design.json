@@ -36,7 +36,7 @@
     "apps/web/src/addons/design/editor/save-file.ts": "b1858c263463",
     "apps/web/src/addons/design/editor/side.tsx": "04d65d26fd09",
     "apps/web/src/addons/design/editor/stage.ts": "60494bcf4939",
-    "apps/web/src/addons/design/editor/stock.tsx": "89546510e9df",
+    "apps/web/src/addons/design/editor/stock.tsx": "55494846fd67",
     "apps/web/src/addons/design/editor/timeline.tsx": "99bdec5f886e",
     "apps/web/src/addons/design/editor/versions-dialog.tsx": "2789029773d8",
     "apps/web/src/addons/design/email/campaign-email-slot.tsx": "6fc85455a2f9",
@@ -795,35 +795,42 @@
     {
       "path": "Editor → Videos → Free videos → Search free videos, with Search (“Like “coffee” or “city at night””); the ones picked most show before a search",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:397",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:538",
       "covered": "yes",
       "by": "design_search_videos query: a few words for what should be in the video; left empty, it answers the ones picked most"
     },
     {
       "path": "Editor → Videos → Free videos → Any shape, Wide, Tall",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:415",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:556",
       "covered": "yes",
       "by": "design_search_videos shape: any, wide or tall"
     },
     {
       "path": "Editor → Videos → Free videos → each video found, with its still and how long it is; it plays, without sound, while the pointer is on it. A click brings it in (its tile says “Bringing it in” and “Can take a minute”, and the others dim until it’s there) and puts it on the page that’s showing, or in the frame that’s picked; a page that shows for less time is made as long as it (“Coffee.mp4 is on your page, and the page now shows for 12 s so all of it is seen…”). “Nothing found for <words>. Try other words.”, “Nothing to show right now. Search for something.”; Show more",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:261",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:271",
       "covered": "partly",
       "by": "design_search_videos videos[] (id, title, seconds, width and height) and more, with page for the next ones. design_bring_in_free_media (Confirm card; one at a time, and only one the person asked for or agreed to) with kind: video and its id keeps the design’s own copy and answers clip; design_change_design add_clip with clip, exactly as answered, puts it on a page (add_frame, or change on a frame, with clip puts it in a frame), and a page that shows for less time is made as long as it. The Assistant picks by a video’s title, never by seeing it"
     },
     {
+      "path": "Editor → Videos → Free videos → a video’s play button (“Watch <title>, larger, <length>”): opens it larger, playing without sound, with how long it is and its shape, “Video from Coverr” (a link), Add to page (brings it in, as a click on its tile does; it waits while another is coming in: “Another video is coming in. You can add this one once it’s there.”) and Close. “This one won’t play here just now, but you can still add it.” (its still shows instead)",
+      "kind": "do",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:330",
+      "covered": "person",
+      "by": "the Assistant can’t watch a video: it goes by a video’s title, length and size from design_search_videos, and its answer says so. Watching is the person’s, here; Add to page is design_bring_in_free_media (kind video) then add_clip, as a click on the tile is"
+    },
+    {
       "path": "Editor → Videos → Free videos → why a search didn’t work (too many people looking just now, or the free videos couldn’t be reached), and why one wasn’t brought in, at the top of the list until another is picked or searched for, and in a note at the foot of the screen (it isn’t in the library anymore, it’s over 25 MB or 3 minutes, it came in a kind of file a design can’t keep, the page is full, or the person can’t add files to the business’s records)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:438",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:579",
       "covered": "yes",
       "by": "design_search_videos refuses with stock_busy or stock_failed; design_bring_in_free_media with stock_gone, stock_too_big, stock_too_long, stock_unreadable, stock_design_gone or stock_not_yours; and add_clip on a full page is refused. Each says what to do"
     },
     {
       "path": "Editor → Videos → Free videos → “Free videos come from Coverr. Free to use on anything you make, with nothing owed.” (Coverr a link)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:471",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:613",
       "covered": "yes",
       "by": "design_search_videos’s own words say they’re from Coverr and that a business may use them free, and its answer says to say “Video from Coverr” when it offers one; the editor place says where they come from and that nothing is owed"
     },
@@ -872,35 +879,35 @@
     {
       "path": "Editor → Music → Free music → Search free music, with Search (“Like “calm” or “piano””); the ones picked most show before a search; “Nothing found for <words>. Try other words.”; Show more; and why a search didn’t work",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:566",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:719",
       "covered": "yes",
       "by": "design_search_music query: a mood, a kind of music or an instrument (left empty, the ones picked most), and page for the next ones while more says so. It refuses with stock_busy or stock_failed, each saying what to do"
     },
     {
       "path": "Editor → Music → Free music → each song, with its name, its kinds and moods and how long it is (“Acoustic · Calm, Hopeful · 2 min 5 s”)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:632",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:785",
       "covered": "yes",
       "by": "design_search_music songs[]: id, name, seconds, genres, moods, instruments and tempo"
     },
     {
       "path": "Editor → Music → Free music → a song’s play button: Listen to <name>, then Stop <name> (one plays at a time, and it stops when the list is left; “<name> wouldn’t play just now. You can still use it, or try it again in a minute.”; “This one can’t be heard before it’s picked.” on one with no sample)",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:650",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:803",
       "covered": "person",
       "by": "the Assistant can’t play a song or hear one: it says what each is like from its kinds, moods, instruments and tempo, and its answer says so. Listening is the person’s, here"
     },
     {
       "path": "Editor → Music → Free music → Use, beside a song: it’s copied into the design (its line says “Bringing it in. It can take a minute.”, the others wait until it’s there, then Your sound shows it) and plays under all of it, in place of the sound it had; its beat is found as it’s added (“Morning Light.mp3 plays under your design now, and its beat (120 a minute) is marked on the timeline…”); and why one wasn’t brought in, at the top of the list until another is picked or searched for, and in a note at the foot of the screen",
       "kind": "do",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:698",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:851",
       "covered": "partly",
       "by": "design_bring_in_free_media (Confirm card; one at a time, and only one the person asked for or agreed to) with kind: song and its id keeps the design’s own copy and answers sound; design_change_design add_sound with sound, exactly as answered, puts it under the design, in place of the one it had, and change_sound then says how it’s played. It refuses with stock_gone, stock_too_big, stock_too_long or stock_unreadable, each saying what to do. The Assistant can’t hear the song, so it marks no beat: Find the beat does, or change_sound with bpm from what the person says"
     },
     {
       "path": "Editor → Music → Free music → “Free music comes from Coverr. Free to use on anything you make, with nothing owed.” (Coverr a link)",
       "kind": "see",
-      "file": "apps/web/src/addons/design/editor/stock.tsx:719",
+      "file": "apps/web/src/addons/design/editor/stock.tsx:872",
       "covered": "yes",
       "by": "design_search_music’s own words say it’s from Coverr and that a business may use it free, and its answer says to say “Music from Coverr” when it offers one; the editor place says where it comes from and that nothing is owed"
     },

@@ -13,6 +13,9 @@
  *
  * Bringing one in can take most of a minute. The tile or the song says so while it does, and one that couldn't be
  * brought in says why in the list, where the person is looking, as well as in a note at the foot of the screen.
+ *
+ * A free video can be watched larger before it's added (`WatchVideo`): its play button opens it, playing the library's
+ * small copy, with Add to page under it. Nothing is brought in until that's pressed, or the tile itself is clicked.
  */
 import { secondsShown } from '@hfos/core/addons/design/film';
 import {
@@ -35,6 +38,7 @@ import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
 import { Loader2, Play, Square, Video } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { ApiError, errorMessage } from '@/lib/api/client';
 import { workerPost } from '@/lib/api/worker';
 import { useFocusOnOpen } from '@/lib/focus-on-open';
@@ -227,6 +231,7 @@ function VideoTile({
   busy,
   bringing,
   onBring,
+  onWatch,
 }: {
   video: StockVideoFound;
   /** One is being brought in: no other can be started. */
@@ -234,24 +239,29 @@ function VideoTile({
   /** This is the one. */
   bringing: boolean;
   onBring: () => void;
+  /** Opens it larger, to watch before it's added. */
+  onWatch: (button: HTMLButtonElement) => void;
 }) {
   const [stillGone, setStillGone] = useState(false);
   const [over, setOver] = useState(false);
   const [plays, setPlays] = useState(false);
   const long = secondsShown(video.seconds);
   return (
-    <li className="mb-2 break-inside-avoid">
+    // The pointer counts on the play button too, which sits on the tile: the small copy keeps playing under it.
+    <li
+      className="relative mb-2 break-inside-avoid"
+      onPointerEnter={() => setOver(true)}
+      onPointerLeave={() => {
+        setOver(false);
+        setPlays(false);
+      }}
+    >
       <button
         type="button"
         aria-label={F.addVideo(video.title, long)}
         title={video.title || undefined}
         disabled={busy}
         onClick={onBring}
-        onPointerEnter={() => setOver(true)}
-        onPointerLeave={() => {
-          setOver(false);
-          setPlays(false);
-        }}
         className={cn(
           'relative block w-full overflow-hidden rounded-control border border-border-strong bg-card-2 p-0 text-left hover:border-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-default',
           // The others wait their turn while one is brought in.
@@ -309,10 +319,124 @@ function VideoTile({
           </span>
         )}
       </button>
+      {bringing ? null : (
+        // Beside the tile's own button, never in it: a click on the tile brings it in, this only shows it.
+        <button
+          type="button"
+          aria-label={F.watch(video.title, long)}
+          title={F.watchTip}
+          onClick={(e) => onWatch(e.currentTarget)}
+          className="absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/65 text-white hover:bg-black/85 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          data-testid="design-video-watch"
+        >
+          <Play className="ml-px h-3 w-3" fill="currentColor" aria-hidden />
+        </button>
+      )}
       {video.title ? (
         <p className="mt-1 truncate text-[11px] leading-snug text-text-3">{video.title}</p>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * A free video, larger, before it's added: the library's small copy playing without sound (a clip plays without its
+ * own sound on a page too), how long it is and its shape, where it's from, and Add to page. Its still shows until it
+ * plays, and in place of a copy that won't.
+ */
+function WatchVideo({
+  video,
+  busy,
+  onAdd,
+  onClose,
+}: {
+  video: StockVideoFound;
+  /** Another is being brought in: this one waits. */
+  busy: boolean;
+  onAdd: () => void;
+  onClose: () => void;
+}) {
+  const [wont, setWont] = useState(!video.preview);
+  const { width, height } = video;
+  const shape =
+    width > height
+      ? STOCK_VIDEO_SHAPE_NAMES.wide
+      : height > width
+        ? STOCK_VIDEO_SHAPE_NAMES.tall
+        : null;
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        title={video.title || F.watchUntitled}
+        className="w-[min(720px,calc(100vw-32px))]"
+        onOpenAutoFocus={(e) => {
+          // Add to page takes Enter (there's no box to type in); while another comes in, the dialog itself has it.
+          e.preventDefault();
+          const box = e.currentTarget as HTMLElement | null;
+          const add = box?.querySelector<HTMLButtonElement>(
+            '[data-testid="design-video-add"]:not(:disabled)',
+          );
+          (add ?? box)?.focus();
+        }}
+      >
+        <div className="mt-3 flex flex-col gap-3" data-testid="design-video-watching">
+          <div
+            className="relative mx-auto w-full overflow-hidden rounded-control bg-black"
+            // As big as the dialog allows, kept to its own shape, and never taller than most of the screen.
+            style={{
+              aspectRatio: `${width} / ${height}`,
+              maxWidth: `min(100%, calc(60vh * ${width} / ${height}))`,
+            }}
+          >
+            <img
+              src={video.still}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 h-full w-full object-contain"
+              draggable={false}
+            />
+            {wont || !video.preview ? null : (
+              <video
+                src={video.preview}
+                autoPlay
+                muted
+                loop
+                playsInline
+                controls
+                onError={() => setWont(true)}
+                className="absolute inset-0 h-full w-full object-contain"
+                data-testid="design-video-big"
+              />
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="text-[12.5px] tabular-nums text-text-2">
+              {secondsShown(video.seconds)}
+              {shape ? ` · ${shape}` : ''}
+            </p>
+            <StockCredit kind="video" />
+          </div>
+          {wont ? (
+            <p className="text-[12.5px] leading-snug text-text-2" role="status">
+              {F.watchWont}
+            </p>
+          ) : null}
+          {busy || !wont ? (
+            <p className="text-[12.5px] leading-snug text-text-3">
+              {busy ? F.watchBusy : F.watchHint}
+            </p>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={onClose}>
+              {F.close}
+            </Button>
+            <Button size="sm" disabled={busy} onClick={onAdd} data-testid="design-video-add">
+              {F.addToPage}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -338,7 +462,24 @@ export function FreeVideos({
   const [shape, setShape] = useState<StockVideoShape>('any');
   /** Why the last one picked couldn't be brought in, said in the list until another is picked or searched for. */
   const [refused, setRefused] = useState<string | null>(null);
+  /** The one being watched larger, before it's added. */
+  const [watching, setWatching] = useState<StockVideoFound | null>(null);
+  /** The play button it was opened from, which has the cursor again once it's closed. */
+  const opener = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (watching || !opener.current) return;
+    const button = opener.current;
+    opener.current = null;
+    // After the dialog's own hand-back, which leaves the cursor nowhere when it's gone at once. A tile that's
+    // bringing it in has no play button any more: the cursor stays where the browser puts it.
+    const later = window.setTimeout(() => button.isConnected && button.focus(), 0);
+    return () => window.clearTimeout(later);
+  }, [watching]);
   const here = useHere();
+  const bring = (video: StockVideoFound) => {
+    setRefused(null);
+    void onBring(video).then((why) => here.current && setRefused(why));
+  };
   const [asked, setAsked] = useState<{ query: string; shape: StockVideoShape; page: number }>({
     query: '',
     shape: 'any',
@@ -448,9 +589,10 @@ export function FreeVideos({
               video={v}
               busy={bringing !== null}
               bringing={bringing === v.id}
-              onBring={() => {
-                setRefused(null);
-                void onBring(v).then((why) => here.current && setRefused(why));
+              onBring={() => bring(v)}
+              onWatch={(button) => {
+                opener.current = button;
+                setWatching(v);
               }}
             />
           ))}
@@ -469,6 +611,17 @@ export function FreeVideos({
         </Button>
       ) : null}
       <From words={F.videosFrom} says={F.free} />
+      {watching ? (
+        <WatchVideo
+          video={watching}
+          busy={bringing !== null}
+          onAdd={() => {
+            setWatching(null);
+            bring(watching);
+          }}
+          onClose={() => setWatching(null)}
+        />
+      ) : null}
     </div>
   );
 }
