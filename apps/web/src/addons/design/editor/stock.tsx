@@ -8,7 +8,11 @@
  * clip or a sound from their own computer does. A still and a sample are shown from the library's own addresses,
  * which is all a browser ever asks the library for.
  *
- * Offered only where it's set up (`useFreeStart`, asked once), and only to people who may add files to a record.
+ * Offered only where it's set up (`useFreeStart`, asked once as the editor opens, and remembered in this browser so
+ * the lists show at once the next time), and only to people who may add files to a record.
+ *
+ * Bringing one in can take most of a minute. The tile or the song says so while it does, and one that couldn't be
+ * brought in says why in the list, where the person is looking, as well as in a note at the foot of the screen.
  */
 import { secondsShown } from '@hfos/core/addons/design/film';
 import {
@@ -80,6 +84,34 @@ export const keepStock = (
 export const stockRefusal = (e: unknown, otherwise: string): string =>
   e instanceof ApiError && e.status !== 0 ? errorMessage(e) : otherwise;
 
+// ------------------------------------------------------------------------------------------------ whether they're on
+
+/** Free videos and music, or free photos: each is set up, or not, for the whole of HandsFreeOS. */
+export type FreeKind = 'media' | 'photos';
+
+const onKey = (kind: FreeKind, workspaceId: string) => `hfos.design.free.${kind}.${workspaceId}`;
+
+/**
+ * What this browser was last told about whether one is on for a business, so its lists show at once, before it's
+ * asked again. Null when it hasn't been told, or can't keep it (a private window).
+ */
+export function rememberedOn(kind: FreeKind, workspaceId: string): boolean | null {
+  try {
+    const was = window.localStorage.getItem(onKey(kind, workspaceId));
+    return was === '1' ? true : was === '0' ? false : null;
+  } catch {
+    return null;
+  }
+}
+
+export function rememberOn(kind: FreeKind, workspaceId: string, on: boolean): void {
+  try {
+    window.localStorage.setItem(onKey(kind, workspaceId), on ? '1' : '0');
+  } catch {
+    // Asked again next time, as before.
+  }
+}
+
 /** The first answer for each business, asked once for as long as the page is open. */
 const starts = new Map<string, Promise<DesignVideosSearchOutput>>();
 
@@ -93,32 +125,58 @@ function freeStart(workspaceId: string): Promise<DesignVideosSearchOutput> {
       throw e;
     });
     starts.set(workspaceId, got);
-    // One that couldn't be asked at all is asked again the next time.
-    got.catch(() => starts.delete(workspaceId));
+    got.then(
+      (out) => rememberOn('media', workspaceId, out.on),
+      // One that couldn't be asked at all is asked again the next time.
+      () => starts.delete(workspaceId),
+    );
   }
   return got;
 }
 
+/** Asks as the editor opens, so Videos and Music have their answer before either is clicked. */
+export function askFreeStart(workspaceId: string): void {
+  freeStart(workspaceId).catch(() => undefined);
+}
+
 /**
- * Whether free videos and music are set up here, and the videos picked most, which Free videos starts on: one ask,
- * with nothing to look for. Null until it's answered, and for good where it can't be asked.
+ * Whether free videos and music are set up here (`on`), and the videos picked most, which Free videos starts on
+ * (`start`): one ask, with nothing to look for. Until it's answered, `on` is what this browser was last told and
+ * `start` is null; where it can't be asked, both say no.
  */
-export function useFreeStart(workspaceId: string): DesignVideosSearchOutput | null {
+export function useFreeStart(workspaceId: string): {
+  on: boolean;
+  start: DesignVideosSearchOutput | null;
+} {
   const [start, setStart] = useState<DesignVideosSearchOutput | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [remembered] = useState(() => rememberedOn('media', workspaceId));
   useEffect(() => {
     let on = true;
     freeStart(workspaceId).then(
       (out) => on && setStart(out),
-      () => undefined,
+      () => on && setFailed(true),
     );
     return () => {
       on = false;
     };
   }, [workspaceId]);
-  return start;
+  return { on: start ? start.on : !failed && remembered === true, start };
 }
 
 // ------------------------------------------------------------------------------------------------ small pieces
+
+/** Whether the list is still showing: an answer that comes after it's gone has nowhere to be said. */
+function useHere() {
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  return here;
+}
 
 const Hint = ({ children }: { children: ReactNode }) => (
   <p className="text-[12.5px] leading-snug text-text-3">{children}</p>
@@ -233,14 +291,23 @@ function VideoTile({
             )}
           />
         ) : null}
-        <span className="absolute bottom-1 right-1 rounded-[4px] bg-black/70 px-1 text-[10.5px] font-medium tabular-nums text-white">
-          {long}
-        </span>
         {bringing ? (
-          <span className="absolute inset-0 flex items-center justify-center bg-black/45">
-            <Loader2 className="h-5 w-5 animate-spin text-white" aria-hidden />
+          // Said on the tile, which is where the person is looking: a video can take most of a minute. How long it
+          // is gives way, so the words fit a wide tile.
+          <span
+            className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-black/60 px-1 text-center text-white"
+            aria-hidden
+            data-testid="design-video-tile-bringing"
+          >
+            <Loader2 className="h-4 w-4 flex-none animate-spin" />
+            <span className="text-[11px] font-medium leading-tight">{F.bringingTile}</span>
+            <span className="text-[10px] leading-tight text-white/80">{F.bringingWait}</span>
           </span>
-        ) : null}
+        ) : (
+          <span className="absolute bottom-1 right-1 rounded-[4px] bg-black/70 px-1 text-[10.5px] font-medium tabular-nums text-white">
+            {long}
+          </span>
+        )}
       </button>
       {video.title ? (
         <p className="mt-1 truncate text-[11px] leading-snug text-text-3">{video.title}</p>
@@ -264,10 +331,14 @@ export function FreeVideos({
   start: DesignVideosSearchOutput;
   /** The one being brought in now, by the library's id; null when none is. */
   bringing: string | null;
-  onBring: (video: StockVideoFound) => void;
+  /** Brings one in: answers why it wasn't, or null when it was (or another was still coming in). */
+  onBring: (video: StockVideoFound) => Promise<string | null>;
 }) {
   const [typed, setTyped] = useState('');
   const [shape, setShape] = useState<StockVideoShape>('any');
+  /** Why the last one picked couldn't be brought in, said in the list until another is picked or searched for. */
+  const [refused, setRefused] = useState<string | null>(null);
+  const here = useHere();
   const [asked, setAsked] = useState<{ query: string; shape: StockVideoShape; page: number }>({
     query: '',
     shape: 'any',
@@ -286,6 +357,7 @@ export function FreeVideos({
     const mine = ++newest.current;
     setGoing(true);
     setWrong(null);
+    setRefused(null);
     try {
       const out = await searchVideos(workspaceId, query, of, page);
       if (newest.current !== mine) return;
@@ -359,6 +431,15 @@ export function FreeVideos({
       <p className="sr-only" role="status" data-testid="design-video-bringing">
         {bringing ? F.bringingVideo : ''}
       </p>
+      {refused ? (
+        <p
+          className="text-[12.5px] leading-snug text-danger-text"
+          role="alert"
+          data-testid="design-video-refused"
+        >
+          {refused}
+        </p>
+      ) : null}
       {videos.length ? (
         <ul className="columns-2 gap-2" data-testid="design-videos">
           {videos.map((v) => (
@@ -367,7 +448,10 @@ export function FreeVideos({
               video={v}
               busy={bringing !== null}
               bringing={bringing === v.id}
-              onBring={() => onBring(v)}
+              onBring={() => {
+                setRefused(null);
+                void onBring(v).then((why) => here.current && setRefused(why));
+              }}
             />
           ))}
         </ul>
@@ -394,8 +478,8 @@ export function FreeVideos({
 /** Free music, as Music on the left offers it. */
 export interface FreeMusic {
   readonly workspaceId: string;
-  /** Brings a song in as the design's sound, in place of any it has. Answers whether it did. */
-  use(song: StockSongFound): Promise<boolean>;
+  /** Brings a song in as the design's sound, in place of any it has. Answers why it didn't, or null when it did. */
+  use(song: StockSongFound): Promise<string | null>;
 }
 
 /**
@@ -423,6 +507,9 @@ export function FreeSongs({
   const [silent, setSilent] = useState<StockSongFound | null>(null);
   /** The song being brought in, by the library's id: no other can be started until it's here. */
   const [using, setUsing] = useState<string | null>(null);
+  /** Why the last one picked couldn't be brought in, said in the list until another is picked or searched for. */
+  const [refused, setRefused] = useState<string | null>(null);
+  const here = useHere();
   const newest = useRef(0);
   const box = useRef<HTMLInputElement>(null);
   useFocusOnOpen(box);
@@ -432,6 +519,7 @@ export function FreeSongs({
       const mine = ++newest.current;
       setGoing(true);
       setWrong(null);
+      setRefused(null);
       try {
         const out = await searchMusic(workspaceId, query, page);
         if (newest.current !== mine) return;
@@ -503,6 +591,15 @@ export function FreeSongs({
       <p className="sr-only" role="status" data-testid="design-song-bringing">
         {busy ? F.bringingSong : ''}
       </p>
+      {refused ? (
+        <p
+          className="text-[12.5px] leading-snug text-danger-text"
+          role="alert"
+          data-testid="design-song-refused"
+        >
+          {refused}
+        </p>
+      ) : null}
       {heard?.listen ? (
         // There only while it plays: taking it away stops it.
         <audio
@@ -563,10 +660,21 @@ export function FreeSongs({
                   <span className="block truncate text-[12.5px] font-medium text-text">
                     {song.name}
                   </span>
-                  <span className="line-clamp-2 text-[11.5px] leading-snug text-text-3">
-                    {says.slice(0, says.length - long.length)}
-                    <span className="whitespace-nowrap">{long}</span>
-                  </span>
+                  {using === song.id ? (
+                    // In place of what it's like, which is where the person is looking, while it comes in.
+                    <span
+                      className="line-clamp-2 text-[11.5px] leading-snug text-text-2"
+                      aria-hidden
+                      data-testid="design-song-bringing-here"
+                    >
+                      {F.bringingSongWait}
+                    </span>
+                  ) : (
+                    <span className="line-clamp-2 text-[11.5px] leading-snug text-text-3">
+                      {says.slice(0, says.length - long.length)}
+                      <span className="whitespace-nowrap">{long}</span>
+                    </span>
+                  )}
                 </span>
                 <Button
                   variant="secondary"
@@ -576,11 +684,15 @@ export function FreeSongs({
                   disabled={busy}
                   onClick={() => {
                     setHeard(null);
+                    setRefused(null);
                     setUsing(song.id);
                     void free
                       .use(song)
-                      .then((used) => used && onUsed())
-                      .finally(() => setUsing(null));
+                      .then((why) => {
+                        if (why === null) onUsed();
+                        else if (here.current) setRefused(why);
+                      })
+                      .finally(() => here.current && setUsing(null));
                   }}
                   className="flex-none px-2"
                   data-testid="design-song-use"

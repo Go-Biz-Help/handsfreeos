@@ -543,9 +543,17 @@ export const DESIGN_WORDS = {
       /** Read out for a video's button: "Add this video: a plumber fixing a sink, 12 s". */
       addVideo: (title: string, time: string) =>
         `Add this video${title ? `: ${title}` : ''}, ${time}`,
-      /** While one is copied in: a moment, for a big one. */
-      bringingVideo: 'Bringing the video in…',
-      bringingSong: 'Bringing the song in…',
+      /**
+       * While one is copied in, which can take most of a minute for a video: said aloud, and on the tile or the song
+       * itself on screen, so the list doesn't move under the pointer.
+       */
+      bringingVideo: 'Bringing the video in. It can take a minute.',
+      bringingSong: 'Bringing the song in. It can take a minute.',
+      /** On the tile being brought in, under its spinner: two short lines in a small box. */
+      bringingTile: 'Bringing it in',
+      bringingWait: 'Can take a minute',
+      /** In place of what a song is like, while it's brought in. */
+      bringingSongWait: 'Bringing it in. It can take a minute.',
       free: 'Free to use on anything you make, with nothing owed.',
       /** Before the library's name, which is a link: "Free videos come from Coverr." */
       videosFrom: 'Free videos come from',

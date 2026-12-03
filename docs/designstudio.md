@@ -1017,6 +1017,11 @@ byLink }`. It is always shown from Unsplash's own address (`images.unsplash.com`
 - **The worker draws it from the same address,** and from nowhere else: only `https://images.unsplash.com/…`, with
   no redirect followed (`libraryPhoto` in `draw.ts`). A photo that can't be had fails the file.
 - **Refusals a person reads:** `photos_busy` (Unsplash's asks for the hour are used up) and `photos_failed`.
+- **Whether it's on is asked as the editor opens,** once for as long as the page is open (`photosStart` in
+  `rail.tsx`), and this browser remembers the answer (`rememberedOn`), so Pictures shows Your pictures and Free
+  photos the moment it's clicked. Until 3 Dec 2026 it was asked each time Pictures opened, and the two lists came a
+  second after the panel did (the owner saw it). A start that comes back `photos_busy` or `photos_failed` still
+  offers Free photos, and a search says why.
 - **Development and the browser tests use a stand-in library:** three made-up photos, whatever is asked for.
 - **Save to Your pictures** still keeps a whole page as one picture, photo and all: a finished design, never the
   photo by itself. Nothing copies a free photo alone into Your pictures.
@@ -1456,6 +1461,19 @@ credit needed on the design.
   listens for its beat before the song lands ("The music's beat"), so adding it is one step to undo.
 - **Two at once, for everyone together** (`AT_ONCE`): each file is held whole in the worker's memory for a
   moment, and the worker's machine has 512 MB. A third is told to try again in a few minutes (`stock_busy`).
+- **A video can take most of a minute to bring in** (20 to 50 seconds on 3 Dec 2026, with the real key). The
+  worker's log says each one brought in, with how long each step took (`ms`: found, fetched, read, kept) and how
+  big its file was; one that couldn't be is said with the step it stopped at (the first with no time beside it)
+  and its rule, or what broke. Look there first when bringing one in is slow or fails: Fly → handsfreeos-worker
+  → Live logs, "design: one from the video library couldn’t be brought in".
+- **While one comes in, it says so where the person is looking:** the tile shows a spinner, "Bringing it in" and
+  "Can take a minute", and a song's line says "Bringing it in. It can take a minute." in place of what it's like.
+  One that couldn't be brought in says why at the top of the list until another is picked or searched for, and
+  in a note at the foot of the screen that stays 10 seconds. Until 3 Dec 2026 that note was the only sign, for
+  under three seconds, and the owner saw the spinner go with "nothing happened".
+- **Whether free videos and music are on is asked as the editor opens** (`askFreeStart`), once for as long as the
+  page is open, and this browser remembers the answer, so Videos and Music show their two lists the moment
+  they're clicked.
 - **Free videos, in Videos** (`FreeVideos` in `stock.tsx`): where it's set up and the person may add files,
   Videos has two lists, Your videos and Free videos. Each tile is a still shown from Coverr's own address, how
   long it is, and a small copy that plays under the pointer. A click brings it in, onto the page that's showing
