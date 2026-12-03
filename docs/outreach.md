@@ -5670,7 +5670,7 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       realjonathanstroud's post" and the phone's Needs you open on In your hands: "i clicked this notification and it
       brought me to this page", then "every notification should take you directly to what it’s referencing"). Every
       push opened bare Needs you (`?view=waiting`) or bare Today, so the page picked its first part with anything in
-      it (decision 193). No migration, extension or data version.
+      it (decision 193). No migration or data version; extension 0.163.0.
       - **A push names the part and the thing** (`push-links.ts`: `needsYouHref`, `todayHref`, the only place an
         outreach push's address is built): a comment to OK opens Needs you's Comments part at that comment
         (`?view=waiting&part=comment&item=<sendId>`), a message Messages, a step it needs you for Steps, a hand-over
@@ -5688,8 +5688,12 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
         `phone[0].query`); a phone build from before still opens the right part, as it kept `part` already.
       - **The rest of HandsFreeOS too**: a task's push and its email open the task (`/tasks?task=`), an approval's
         and a draft's open Approvals at it (`?approval=`, `?filter=ai&draft=`), and a new review's opens Reviews at it
-        (`?review=`). The extension's own Chrome pop-ups still open Needs you bare: changing them is extension code,
-        which asks first.
+        (`?review=`).
+      - **The extension's Chrome pop-ups too** (Chris's pick the same day, "Yes, change the extension", on the card
+        "Change the extension so its Chrome pop-ups open the exact item too?"; extension 0.163.0): each pop-up's id
+        names its part and thing (`hfos-waiting-comment-<sendId>`, an ask's `hfos-waiting-ask-<askId>`), and a click
+        opens Needs you there (`popUpTarget`, `needsYouAt`). The bundled one opens at the part of what waits first,
+        from the last look. One shown by an older build opens Needs you as before.
 
 ## Rules worth knowing before changing anything
 
