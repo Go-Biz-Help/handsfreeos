@@ -902,7 +902,8 @@ export const DESIGN_WORDS = {
     comesOutEach: 'Each page comes out at its own size',
     lessSharp: (dpi: number) =>
       `A design this big downloads at ${dpi} dots an inch, not ${DOWNLOAD_DPI}, so the file opens everywhere. That’s still sharp from a few steps back.`,
-    go: (kind: 'png' | 'jpg' | 'pdf') => `Download ${kind.toUpperCase()}`,
+    go: (kind: 'png' | 'jpg' | 'pdf' | 'video') =>
+      kind === 'video' ? 'Download video' : `Download ${kind.toUpperCase()}`,
     working: 'Drawing it…',
     done: (file: string) => `${file} is in your downloads.`,
     /** Keeping it in Your pictures, so it can go in a campaign email, a form or a booking page. */
@@ -918,6 +919,32 @@ export const DESIGN_WORDS = {
       'Only people who can change the business’s pages can add to Your pictures. Download it, or ask an owner or admin to save it.',
     failed:
       'The file couldn’t be drawn. A picture in it may not have loaded: check your connection, reload the page and download again.',
+    /** A video (docs/designstudio.md, "A video"): the design playing, as a file. */
+    video: 'Video',
+    videoHint: 'The design, playing. Best for reels and stories.',
+    /** On a design with more than one page. */
+    videoAll: (n: number) => `All ${n} pages, one after another`,
+    /** "1,080 × 1,350 pixels, 10 s long" */
+    videoComesOut: (width: number, height: number, time: string) =>
+      `${width.toLocaleString('en-US')} × ${height.toLocaleString('en-US')} pixels, ${time} long`,
+    /** Said when nothing would move in it. */
+    videoStill:
+      'Nothing here moves yet, so the video will show it standing still. Pick how things come in under Motion, on the left.',
+    /** Said while the browser is asked what it can make. */
+    videoChecking: 'Checking what this browser can make…',
+    videoWebm:
+      'This browser makes a WebM video, which some apps won’t take. Chrome and Edge on a computer make an MP4.',
+    videoCant:
+      'This browser can’t make a video. Open this design in Chrome or Edge on a computer and download it there.',
+    videoTooLong: (time: string, most: string) =>
+      `A video can be up to ${most} long, and this would be ${time}. Give its pages fewer seconds under Motion, or make a video of one page.`,
+    /** "Making your video… 42%" */
+    videoWorking: (percent: number) => `Making your video… ${percent}%`,
+    videoProgress: 'How much of the video is made',
+    videoStop: 'Stop',
+    videoStopped: 'Stopped. No video was made.',
+    videoFailed:
+      'The video couldn’t be made. A picture in it may not have loaded, or the browser ran short of memory: reload the page and try again, or make a video of one page.',
   },
   /** Earlier versions: a design as it was, to look at and bring back. */
   versions: {
@@ -1154,7 +1181,10 @@ export const DESIGN_WORDS = {
 } as const;
 
 /** A downloaded design's file name: its own name, without what a file name can't hold. "Fall flyer.png". */
-export function designFileName(name: string, kind: 'png' | 'jpg' | 'pdf' | 'zip'): string {
+export function designFileName(
+  name: string,
+  kind: 'png' | 'jpg' | 'pdf' | 'zip' | 'mp4' | 'webm',
+): string {
   const base = name
     .replace(/[\\/:*?"<>|]+/g, ' ')
     .replace(/\s+/g, ' ')

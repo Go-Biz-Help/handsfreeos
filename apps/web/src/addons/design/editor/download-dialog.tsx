@@ -6,8 +6,12 @@
  * and for a print shop can carry print edges. Pages that come down as pictures come in one zip. Save to Your pictures
  * keeps the page that's showing in the business's library, where a campaign email, a form or a booking page can use
  * it.
+ *
+ * A video (docs/designstudio.md, "A video") is the design playing, made here too (./video.ts): it says how far along
+ * it is, and Stop gives it up.
  */
 import { fontsIn, type DesignDoc } from '@hfos/core/addons/design/doc';
+import { filmOf, secondsShown } from '@hfos/core/addons/design/film';
 import type { PageSize } from '@hfos/core/addons/design/layout';
 import { designPdf, type PdfWriter } from '@hfos/core/addons/design/pdf';
 import {
@@ -18,9 +22,15 @@ import {
   sizeOnPage,
   type DesignSizeKept,
 } from '@hfos/core/addons/design/sizes';
+import {
+  VIDEO_SECONDS_MOST,
+  videoSizeOf,
+  videoTooLong,
+  type VideoKind,
+} from '@hfos/core/addons/design/video';
 import { DESIGN_WORDS, designFileName } from '@hfos/core/addons/design/words';
 import { PICTURE_MAX_SIDE } from '@hfos/core';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -31,12 +41,19 @@ import { fontsReady } from './fonts';
 import { bytesOf, hand } from './save-file';
 import { srcOf } from './src';
 import { drawFile } from './stage';
+import { makeVideo, VideoCant, videoKindHere, VideoStopped } from './video';
 import { makeZip } from './zip';
 
 const L = DESIGN_WORDS.download;
-const KINDS = ['png', 'jpg', 'pdf'] as const;
+const STILLS = ['png', 'jpg', 'pdf'] as const;
+const KINDS = [...STILLS, 'video'] as const;
 type Kind = (typeof KINDS)[number];
-const HINTS: Readonly<Record<Kind, string>> = { png: L.pngHint, jpg: L.jpgHint, pdf: L.pdfHint };
+const HINTS: Readonly<Record<Kind, string>> = {
+  png: L.pngHint,
+  jpg: L.jpgHint,
+  pdf: L.pdfHint,
+  video: L.videoHint,
+};
 
 export function DownloadDialog({
   open,
@@ -49,6 +66,7 @@ export function DownloadDialog({
   doc,
   showing,
   canKeep,
+  video,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -65,12 +83,17 @@ export function DownloadDialog({
   showing: number;
   /** Whether the person may add to Your pictures. */
   canKeep: boolean;
+  /** Whether a video is offered: the design can move. */
+  video: boolean;
 }) {
   const [kind, setKind] = useState<Kind>('png');
   const [all, setAll] = useState(true);
   const [clear, setClear] = useState(false);
   const [edges, setEdges] = useState(false);
   const [busy, setBusy] = useState<'download' | 'keep' | null>(null);
+  /** How much of a video is made, in whole percent. */
+  const [made, setMade] = useState(0);
+  const stop = useRef<AbortController | null>(null);
   const many = doc.pages.length;
   const which = many > 1 && all ? doc.pages.map((_, i) => i) : [Math.min(showing, many - 1)];
   // Each page comes out at its own size, as sharp as a page that size is drawn.
@@ -84,7 +107,63 @@ export function DownloadDialog({
   const print = which.some((i) => sizeOn(i).unit === 'in');
   const withEdges = kind === 'pdf' && print && edges;
 
+  // A video: the pages one after another from the first of them, in the frame the first makes.
+  const filming = kind === 'video';
+  const film = filmOf(doc, page, { from: which[0]!, only: which.length === 1 });
+  const filmSize = videoSizeOf(film.frame);
+  const tooLong = videoTooLong(film.seconds);
+  const still = !film.pages.some((p) => p.turn || doc.pages[p.index]!.layers.some((l) => l.motion));
+  /** What this browser makes a video as: not asked yet, or `null` when it can't make one. */
+  const [videoAs, setVideoAs] = useState<VideoKind | null | undefined>(undefined);
+  const { width: filmWide, height: filmTall } = filmSize;
+  useEffect(() => {
+    if (!open || !filming) return;
+    let on = true;
+    setVideoAs(undefined);
+    videoKindHere({ width: filmWide, height: filmTall })
+      .then((as) => on && setVideoAs(as))
+      .catch(() => on && setVideoAs(null));
+    return () => {
+      on = false;
+    };
+  }, [open, filming, filmWide, filmTall]);
+  // Leaving the editor gives up a video that's being made.
+  useEffect(() => () => stop.current?.abort(), []);
+
+  const downloadVideo = async () => {
+    const going = new AbortController();
+    stop.current = going;
+    setMade(0);
+    setBusy('download');
+    try {
+      await fontsReady(fontsIn(doc));
+      let said = 0;
+      const out = await makeVideo(doc, page, srcOf, {
+        from: which[0]!,
+        only: which.length === 1,
+        signal: going.signal,
+        onProgress: (share) => {
+          const percent = Math.floor(share * 100);
+          if (percent === said) return;
+          said = percent;
+          setMade(percent);
+        },
+      });
+      const fileName = designFileName(name, out.kind);
+      hand(out.blob, fileName);
+      toast.success(L.done(fileName));
+      onOpenChange(false);
+    } catch (err) {
+      if (err instanceof VideoStopped) toast(L.videoStopped);
+      else toast.error(err instanceof VideoCant ? L.videoCant : L.videoFailed);
+    } finally {
+      stop.current = null;
+      setBusy(null);
+    }
+  };
+
   const download = async () => {
+    if (kind === 'video') return downloadVideo();
     setBusy('download');
     try {
       await fontsReady(fontsIn(doc));
@@ -178,8 +257,8 @@ export function DownloadDialog({
       <DialogContent title={L.title} description={L.sub(name, sizeWords)}>
         <fieldset className="mt-4" disabled={!!busy}>
           <legend className="mb-2 text-[13px] font-medium text-text">{L.kind}</legend>
-          <div className="grid grid-cols-3 gap-2">
-            {KINDS.map((k) => (
+          <div className={cn('grid gap-2', video ? 'grid-cols-2' : 'grid-cols-3')}>
+            {(video ? KINDS : STILLS).map((k) => (
               <label
                 key={k}
                 className={cn(
@@ -225,7 +304,11 @@ export function DownloadDialog({
                     onChange={() => setAll(every)}
                     data-testid={every ? 'design-download-all' : 'design-download-this'}
                   />
-                  {every ? L.allPages(many) : L.thisPage(Math.min(showing, many - 1) + 1)}
+                  {every
+                    ? filming
+                      ? L.videoAll(many)
+                      : L.allPages(many)
+                    : L.thisPage(Math.min(showing, many - 1) + 1)}
                 </label>
               ))}
             </div>
@@ -256,18 +339,74 @@ export function DownloadDialog({
           </div>
         ) : null}
         <p className="mt-4 text-[13px] text-text-2" data-testid="design-download-size">
-          {kind === 'pdf'
-            ? L.pdfComesOut(which.length, dpi)
-            : oneSize
-              ? L.comesOut(out.width, out.height, out.dpi)
-              : L.comesOutEach}
-          {kind !== 'pdf' && which.length > 1 ? ` · ${L.zipped(which.length)}` : ''}
+          {filming
+            ? L.videoComesOut(filmSize.width, filmSize.height, secondsShown(film.seconds))
+            : kind === 'pdf'
+              ? L.pdfComesOut(which.length, dpi)
+              : oneSize
+                ? L.comesOut(out.width, out.height, out.dpi)
+                : L.comesOutEach}
+          {!filming && kind !== 'pdf' && which.length > 1 ? ` · ${L.zipped(which.length)}` : ''}
         </p>
-        {dpi && dpi < DOWNLOAD_DPI ? (
+        {!filming && dpi && dpi < DOWNLOAD_DPI ? (
           <p className="mt-1 text-[12.5px] text-text-3">{L.lessSharp(dpi)}</p>
         ) : null}
+        {filming ? (
+          <>
+            {tooLong ? (
+              <p
+                className="mt-1 text-[12.5px] text-danger-text"
+                data-testid="design-video-too-long"
+              >
+                {L.videoTooLong(secondsShown(film.seconds), secondsShown(VIDEO_SECONDS_MOST))}
+              </p>
+            ) : videoAs === null ? (
+              <p className="mt-1 text-[12.5px] text-danger-text" data-testid="design-video-cant">
+                {L.videoCant}
+              </p>
+            ) : (
+              <>
+                {still ? (
+                  <p className="mt-1 text-[12.5px] text-text-3" data-testid="design-video-still">
+                    {L.videoStill}
+                  </p>
+                ) : null}
+                {videoAs === 'webm' ? (
+                  <p className="mt-1 text-[12.5px] text-text-3" data-testid="design-video-webm">
+                    {L.videoWebm}
+                  </p>
+                ) : null}
+              </>
+            )}
+            {busy === 'download' ? (
+              <div
+                className="mt-4 h-2 overflow-hidden rounded-full bg-card-3"
+                role="progressbar"
+                aria-label={L.videoProgress}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={made}
+                data-testid="design-video-progress"
+              >
+                <div
+                  className="h-full rounded-full bg-accent transition-[width]"
+                  style={{ width: `${made}%` }}
+                />
+              </div>
+            ) : null}
+          </>
+        ) : null}
         <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
-          {canKeep ? (
+          {filming && busy === 'download' ? (
+            <Button
+              variant="secondary"
+              onClick={() => stop.current?.abort()}
+              data-testid="design-video-stop"
+            >
+              {L.videoStop}
+            </Button>
+          ) : null}
+          {canKeep && !filming ? (
             <Button
               variant="secondary"
               loading={busy === 'keep'}
@@ -280,16 +419,24 @@ export function DownloadDialog({
           ) : null}
           <Button
             loading={busy === 'download'}
-            disabled={!!busy}
+            disabled={!!busy || (filming && (tooLong || !videoAs))}
             onClick={() => void download()}
             data-testid="design-download-go"
           >
-            {busy === 'download' ? L.working : L.go(kind)}
+            {busy === 'download'
+              ? filming
+                ? L.videoWorking(made)
+                : L.working
+              : filming && videoAs === undefined
+                ? L.videoChecking
+                : L.go(kind)}
           </Button>
         </div>
-        <p className="mt-3 text-[12.5px] leading-snug text-text-3">
-          {canKeep ? L.keepHint : L.keepNotYours}
-        </p>
+        {filming ? null : (
+          <p className="mt-3 text-[12.5px] leading-snug text-text-3">
+            {canKeep ? L.keepHint : L.keepNotYours}
+          </p>
+        )}
       </DialogContent>
     </Dialog>
   );

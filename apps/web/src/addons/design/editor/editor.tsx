@@ -2139,6 +2139,7 @@ export default function DesignEditor({
         doc={doc}
         showing={pageNo}
         canKeep={kit.canChangeKit}
+        video={design.motion === true}
       />
       <MakeEmailDialog
         open={emailing}

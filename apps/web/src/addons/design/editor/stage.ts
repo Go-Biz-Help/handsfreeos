@@ -277,7 +277,8 @@ interface FilmSheet {
  * Makes a design ready to play (docs/designstudio.md, "Motion"): from the page named to the last, or that page alone.
  * Every page is laid out once, exactly as a file of it is (`layOutPage`), and a moment is those same shapes put where
  * core's sums say they are then (`posePage`): nothing is laid out again as it plays. `scale` is how many of the
- * canvas's pixels one of the first page's units takes. Its pictures are waited for first, as for a file.
+ * canvas's pixels one of the first page's units takes; a video, which must be an exact size, says `size` instead and
+ * the first page fills it. Its pictures are waited for first, as for a file.
  *
  * Only the pages showing keep a canvas of their full size: the rest wait at next to nothing, so a design of many big
  * pages plays in the room two of them take.
@@ -286,28 +287,34 @@ export async function drawFilm(
   doc: DesignDoc,
   design: PageSize,
   srcOf: SrcOf,
-  opts: { readonly scale: number; readonly from?: number; readonly only?: boolean },
+  opts: ({ readonly scale: number } | { readonly size: { width: number; height: number } }) & {
+    readonly from?: number;
+    readonly only?: boolean;
+  },
 ): Promise<DrawnFilm> {
   const film = filmOf(doc, design, opts);
   const pictures = picturesFrom(srcOf);
   await Promise.all(film.pages.map((p) => picturesReady(doc.pages[p.index]!, pictures)));
-  const scale = opts.scale;
-  const width = Math.max(1, Math.round(film.frame.width * scale));
-  const height = Math.max(1, Math.round(film.frame.height * scale));
+  const width =
+    'size' in opts ? opts.size.width : Math.max(1, Math.round(film.frame.width * opts.scale));
+  const height =
+    'size' in opts ? opts.size.height : Math.max(1, Math.round(film.frame.height * opts.scale));
+  // The frame is whole pixels, so each way has its own scale, a hair apart at most: the first page fills the frame
+  // exactly, with no part-filled row along an edge for the black behind to show through.
+  const sx = width / film.frame.width;
+  const sy = height / film.frame.height;
   const sheets = film.pages.map((at): FilmSheet => {
     const page = doc.pages[at.index]!;
     // A page of another size sits whole in the middle of the frame.
     const fit = fitIn(at.size, film.frame);
-    const by = fit.scale * scale;
     const laid = layOutPage<Konva.Stage>(KIT, page, design, pictures, {
       stage: { container: document.createElement('div') },
     });
     const layer = laid.stage.getLayers()[0]!;
-    // One pixel of its canvas is one of the film's: the stage itself is what's made bigger or smaller. A canvas
-    // is whole pixels, so the page is fitted to them exactly: no part-filled row along an edge for the black
-    // behind to show through.
-    const wide = Math.max(1, Math.round(at.size.width * by));
-    const tall = Math.max(1, Math.round(at.size.height * by));
+    // One pixel of its canvas is one of the film's: the stage itself is what's made bigger or smaller, and fitted
+    // to whole pixels as the frame is.
+    const wide = Math.max(1, Math.round(at.size.width * fit.scale * sx));
+    const tall = Math.max(1, Math.round(at.size.height * fit.scale * sy));
     layer.getCanvas().setPixelRatio(1);
     laid.stage.scale({ x: wide / at.size.width, y: tall / at.size.height });
     laid.stage.size({ width: 1, height: 1 });
@@ -318,8 +325,8 @@ export async function drawFilm(
       canvas: layer.getNativeCanvasElement(),
       width: wide,
       height: tall,
-      left: Math.round(fit.x * scale),
-      top: Math.round(fit.y * scale),
+      left: Math.round(fit.x * sx),
+      top: Math.round(fit.y * sy),
       moves: page.layers.some((l) => !!l.motion),
       awake: false,
       shown: null,
@@ -352,16 +359,11 @@ export async function drawFilm(
         onto.save();
         if (how.clip) {
           onto.beginPath();
-          onto.rect(
-            how.clip.x * scale,
-            how.clip.y * scale,
-            how.clip.width * scale,
-            how.clip.height * scale,
-          );
+          onto.rect(how.clip.x * sx, how.clip.y * sy, how.clip.width * sx, how.clip.height * sy);
           onto.clip();
         }
         onto.globalAlpha = how.alpha;
-        onto.translate(how.x * scale, how.y * scale);
+        onto.translate(how.x * sx, how.y * sy);
         onto.scale(how.scale, how.scale);
         onto.drawImage(s.canvas, s.left, s.top);
         onto.restore();

@@ -89,7 +89,8 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   and the page is back. A thing that comes in can start later and at another speed. With nothing picked it's the
  *   page: how long it shows, everything on it coming in one after another, and, once there's a second page, how it
  *   goes to the next. Play plays it from the page that's showing, with pause, a bar to drag through it and how far
- *   in it is; Esc is back to changing it. It's all kept after a reload.
+ *   in it is; Esc is back to changing it. It's all kept after a reload. Download makes a video of it, as long as
+ *   it plays: every page one after another, or the page that's showing alone.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -2066,4 +2067,23 @@ test('an owner makes a heading come in letter by letter, brings a whole page in,
   await editor.getByTestId('design-rail-motion').click();
   await expect(pulse).toHaveAttribute('aria-pressed', 'true');
   await expect(slow).toHaveAttribute('aria-selected', 'true');
+
+  // Download makes a video of it: both pages one after another, at the post's own pixels, as long as it plays.
+  await editor.getByTestId('design-download').click();
+  await page.getByTestId('design-download-video').check({ force: true });
+  const comesOut = page.getByTestId('design-download-size');
+  await expect(page.getByTestId('design-download-all')).toBeChecked();
+  await expect(comesOut).toHaveText('1,080 × 1,080 pixels, 6 s long');
+  // Something on it moves, so nothing says it would stand still. One page of it alone is that page's seconds.
+  await expect(page.getByTestId('design-video-still')).toHaveCount(0);
+  await page.getByTestId('design-download-this').check({ force: true });
+  await expect(comesOut).toHaveText('1,080 × 1,080 pixels, 3 s long');
+  // A video isn't a picture: nothing offers to keep it in Your pictures.
+  await expect(page.getByTestId('design-keep')).toHaveCount(0);
+  const go = page.getByTestId('design-download-go');
+  await expect(go).toHaveText('Download video');
+  const [video] = await Promise.all([page.waitForEvent('download'), go.click()]);
+  // An MP4 where the browser can make one, and a WebM where it can't.
+  expect(video.suggestedFilename()).toMatch(/^Spring special\.(mp4|webm)$/);
+  await expect(page.getByTestId('design-video-progress')).toHaveCount(0);
 });
