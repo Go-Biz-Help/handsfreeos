@@ -26,6 +26,8 @@ import {
   searchMusicNow,
   searchVideosNow,
   STOCK_KEEP_ACTION,
+  VIDEO_CATEGORIES_ACTION,
+  videoCategoriesNow,
   VIDEOS_ACTION,
 } from './stock';
 import { WORDS_ACTION, writeWordsNow } from './words';
@@ -70,6 +72,7 @@ export const designAddonWorker: AddonWorkerModule = {
     [WORDS_ACTION]: writeWordsNow,
     [PHOTOS_ACTION]: searchPhotosNow,
     [VIDEOS_ACTION]: searchVideosNow,
+    [VIDEO_CATEGORIES_ACTION]: videoCategoriesNow,
     [MUSIC_ACTION]: searchMusicNow,
     [STOCK_KEEP_ACTION]: keepStockNow,
     [PICTURES_CAN_ACTION]: picturesCanNow,
