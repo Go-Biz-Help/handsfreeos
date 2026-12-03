@@ -29,10 +29,12 @@ import {
   STOCK_MEDIA_PAGES_MOST,
   STOCK_MEDIA_URL,
   STOCK_REFUSALS,
+  stockCategoryFrom,
   stockFileName,
   stockSongCredit,
   stockSongFrom,
   stockSongSays,
+  stockSongWords,
   stockVideoCredit,
   stockVideoFrom,
 } from '../../src/addons/design/stock';
@@ -125,7 +127,8 @@ describe('a free video a search found', () => {
       width: 1080,
       height: 1920,
     });
-    expect(stockVideoFrom({ ...camel, isPremium: true })).toBeNull();
+    // A paid one, which comes only to a key that may have it, is offered like the rest.
+    expect(stockVideoFrom({ ...camel, isPremium: true })).toEqual(stockVideoFrom(camel));
     // Text that isn't a plain number is no length at all, never a guess.
     for (const odd of ['', 'long', '1e3', '-4', '12 s', '00:12', '1,5'])
       expect(stockVideoFrom(found({ duration: odd }))?.seconds, odd).toBe(0);
@@ -156,8 +159,8 @@ describe('a free video a search found', () => {
     ).toMatchObject({ width: 1080, height: 1920 });
   });
 
-  it('is never one of the library’s paid ones', () => {
-    expect(stockVideoFrom(found({ is_premium: true }))).toBeNull();
+  it('is offered like the rest when it’s one of the library’s paid ones: those come only to a key that may have them', () => {
+    expect(stockVideoFrom(found({ is_premium: true }))).toEqual(stockVideoFrom(found()));
   });
 
   it('is nothing without an id or a still, or with an address that isn’t a plain https one', () => {
@@ -199,10 +202,22 @@ describe('a free song a search found', () => {
     expect(s).not.toHaveProperty('listen');
   });
 
-  it('is never one of the library’s paid ones, and nothing without a name', () => {
-    expect(stockSongFrom(song({ isPremium: true }))).toBeNull();
-    expect(stockSongFrom(song({ is_premium: true }))).toBeNull();
+  it('is offered like the rest when it’s one of the library’s paid ones, and is nothing without a name', () => {
+    expect(stockSongFrom(song({ isPremium: true }))).toEqual(stockSongFrom(song()));
+    expect(stockSongFrom(song({ is_premium: true }))).toEqual(stockSongFrom(song()));
     expect(stockSongFrom(song({ name: '', title: '' }))).toBeNull();
+  });
+
+  it('offers the kinds of music and the instruments the songs so far are filed under, the most common first', () => {
+    const songs = [
+      { genres: ['Pop', 'Acoustic'], instruments: ['Guitar'] },
+      { genres: ['Acoustic', 'Acoustic'], instruments: ['Piano', 'Guitar'] },
+      { genres: ['Ambient', 'odd, one', 'a:b', '-Pop', ''], instruments: [] },
+    ];
+    expect(stockSongWords(songs, 'genres')).toEqual(['Acoustic', 'Ambient', 'Pop']);
+    expect(stockSongWords(songs, 'instruments')).toEqual(['Guitar', 'Piano']);
+    expect(stockSongWords(songs, 'genres', 1)).toEqual(['Acoustic']);
+    expect(stockSongWords([], 'genres')).toEqual([]);
   });
 
   it('says what it’s like on one line', () => {
@@ -215,16 +230,63 @@ describe('a free song a search found', () => {
 
 describe('what a search asks', () => {
   it('is a few words, a shape and a page, each with its usual', () => {
-    expect(DesignVideosSearchInput.parse({})).toEqual({ query: '', shape: 'any', page: 1 });
-    expect(DesignVideosSearchInput.parse({ query: '  coffee ', shape: 'tall', page: 3 })).toEqual({
+    expect(DesignVideosSearchInput.parse({})).toEqual({
+      query: '',
+      shape: 'any',
+      sort: 'popular',
+      aiMade: true,
+      page: 1,
+    });
+    expect(
+      DesignVideosSearchInput.parse({
+        query: '  coffee ',
+        shape: 'tall',
+        category: 'cat-Food_1',
+        sort: 'trending',
+        aiMade: false,
+        page: 3,
+      }),
+    ).toEqual({
       query: 'coffee',
       shape: 'tall',
+      category: 'cat-Food_1',
+      sort: 'trending',
+      aiMade: false,
       page: 3,
     });
     expect(DesignMusicSearchInput.parse({ query: 'calm piano' })).toEqual({
       query: 'calm piano',
+      genre: '',
+      instrument: '',
+      sort: 'popular',
       page: 1,
     });
+    expect(
+      DesignMusicSearchInput.parse({ genre: ' Hip Hop ', instrument: 'Piano', sort: 'date' }),
+    ).toMatchObject({ genre: 'Hip Hop', instrument: 'Piano', sort: 'date' });
+  });
+
+  it('never asks with a word that would change what the library is asked', () => {
+    for (const genre of ['Pop,is_premium:true', 'a:b', '-Pop', 'x'.repeat(41)])
+      expect(DesignMusicSearchInput.safeParse({ genre }).success, genre).toBe(false);
+    expect(DesignMusicSearchInput.safeParse({ instrument: 'Piano,Drums' }).success).toBe(false);
+    expect(DesignMusicSearchInput.safeParse({ sort: 'trending' }).success).toBe(false);
+    expect(DesignVideosSearchInput.safeParse({ category: '../videos' }).success).toBe(false);
+    expect(DesignVideosSearchInput.safeParse({ sort: 'longest' }).success).toBe(false);
+  });
+
+  it('reads one of the library’s categories by its title, or its name', () => {
+    expect(stockCategoryFrom({ id: 'cat-0001', name: 'business', title: 'Business' })).toEqual({
+      id: 'cat-0001',
+      name: 'Business',
+    });
+    expect(stockCategoryFrom({ id: 'cat-0002', name: 'food' })).toEqual({
+      id: 'cat-0002',
+      name: 'food',
+    });
+    expect(stockCategoryFrom({ id: 'cat-0003' })).toBeNull();
+    expect(stockCategoryFrom({ title: 'No id' })).toBeNull();
+    expect(stockCategoryFrom(null)).toBeNull();
   });
 
   it('never asks past the last page, for a shape there isn’t, or with a paragraph', () => {
