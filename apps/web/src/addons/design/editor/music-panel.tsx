@@ -27,9 +27,9 @@ const Hint = ({ children }: { children: ReactNode }) => (
 
 export function MusicPanel({ workspaceId, sound }: { workspaceId: string; sound: SoundPanel }) {
   const picker = useRef<HTMLInputElement>(null);
-  // Free music is offered only where it's set up: asked once, with nothing to look for.
-  const start = useFreeStart(workspaceId);
-  const free = sound.free && start?.on ? sound.free : null;
+  // Free music is offered only where it's set up: asked once as the editor opens, with nothing to look for.
+  const { on } = useFreeStart(workspaceId);
+  const free = sound.free && on ? sound.free : null;
   const [tab, setTab] = useState<'yours' | 'free'>('yours');
   const now = sound.now;
   const tabs = free ? (

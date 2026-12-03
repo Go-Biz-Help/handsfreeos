@@ -1342,6 +1342,14 @@ export default function DesignEditor({
   const [addingSound, setAddingSound] = useState(false);
   const [findingBeat, setFindingBeat] = useState(false);
   const mayAddFiles = useCan('records.write');
+  /**
+   * A free video or song that couldn't be brought in: said at the foot of the screen for longer than most notes, as
+   * the person may be watching the tile, and answered so the list can say it too.
+   */
+  const refusedStock = (why: string): string => {
+    toast.error(why, { duration: 10_000 });
+    return why;
+  };
   /** How the sound plays: under Motion on the right, with nothing picked. */
   const showSoundPlays = () => {
     setEditingId(null);
@@ -1416,7 +1424,7 @@ export default function DesignEditor({
           use: async (song) => {
             try {
               const out = await keepStock(workspaceId, designId, 'song', song.id);
-              if (out.kind !== 'song') return false;
+              if (out.kind !== 'song') return refusedStock(W.stock.failed);
               let src: SoundSrc = { bucket: out.file.bucket, objectPath: out.file.objectPath };
               let beat: SoundBeat | null = null;
               try {
@@ -1436,10 +1444,9 @@ export default function DesignEditor({
                   ? W.sound.addedWithBeat(sound.name, String(beat.bpm))
                   : W.sound.added(sound.name),
               );
-              return true;
+              return null;
             } catch (e) {
-              toast.error(stockRefusal(e, W.stock.failed));
-              return false;
+              return refusedStock(stockRefusal(e, W.stock.failed));
             }
           },
         }
@@ -1525,25 +1532,29 @@ export default function DesignEditor({
       putClip(whole);
     },
     bringing: bringingClip,
-    bring: (video) => {
+    bring: async (video) => {
       // One at a time, and nothing is copied in with nowhere to put it.
-      if (bringingClip || !roomForClip()) return;
+      if (bringingClip) return null;
+      if (!roomForClip()) return W.full(DESIGN_LIMITS.layers);
       setBringingClip(video.id);
-      keepStock(workspaceId, designId, 'video', video.id)
-        .then((out) => {
-          if (out.kind !== 'video') return;
-          // Where the worker kept it and its still, said before the page draws it.
-          noteClipFiles(out.files);
-          const longer = putClip(out.clip);
-          if (longer === false) return;
-          toast.success(
-            longer === null
-              ? W.clip.added(out.clip.name)
-              : W.clip.addedLonger(out.clip.name, secondsShown(longer)),
-          );
-        })
-        .catch((err: unknown) => toast.error(stockRefusal(err, W.stock.failed)))
-        .finally(() => setBringingClip(null));
+      try {
+        const out = await keepStock(workspaceId, designId, 'video', video.id);
+        if (out.kind !== 'video') return refusedStock(W.stock.failed);
+        // Where the worker kept it and its still, said before the page draws it.
+        noteClipFiles(out.files);
+        const longer = putClip(out.clip);
+        if (longer === false) return W.full(DESIGN_LIMITS.layers);
+        toast.success(
+          longer === null
+            ? W.clip.added(out.clip.name)
+            : W.clip.addedLonger(out.clip.name, secondsShown(longer)),
+        );
+        return null;
+      } catch (err) {
+        return refusedStock(stockRefusal(err, W.stock.failed));
+      } finally {
+        setBringingClip(null);
+      }
     },
   };
   const clipPanel: ClipPanel = {
