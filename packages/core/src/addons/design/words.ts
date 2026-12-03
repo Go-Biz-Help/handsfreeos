@@ -554,6 +554,17 @@ export const DESIGN_WORDS = {
       bringingWait: 'Can take a minute',
       /** In place of what a song is like, while it's brought in. */
       bringingSongWait: 'Bringing it in. It can take a minute.',
+      /** A free video's play button, read out: "Watch A plumber fixing a sink, larger, 12 s". */
+      watch: (title: string, time: string) => `Watch ${title || 'this video'}, larger, ${time}`,
+      watchTip: 'Watch it larger',
+      /** The bigger look at a free video, before it's added: its title, or this. */
+      watchUntitled: 'Free video',
+      watchHint:
+        'It plays here without sound, the way a clip plays on a page. Add to page brings it in as your design’s own copy, which can take a minute.',
+      watchWont:
+        'This one won’t play here just now, but you can still add it. Bringing it in can take a minute.',
+      watchBusy: 'Another video is coming in. You can add this one once it’s there.',
+      addToPage: 'Add to page',
       free: 'Free to use on anything you make, with nothing owed.',
       /** Before the library's name, which is a link: "Free videos come from Coverr." */
       videosFrom: 'Free videos come from',

@@ -1479,6 +1479,11 @@ credit needed on the design.
   long it is, and a small copy that plays under the pointer. A click brings it in, onto the page that's showing
   or into a frame that's picked, and a shorter page is made as long as it, as with a person's own clip. One at
   a time; a full page is said before anything is copied in.
+- **A free video can be watched larger before it's added** (`WatchVideo` in `stock.tsx`): the play button in a
+  tile's corner opens a window that plays the same small copy, bigger and without sound, with how long it is,
+  its shape and where it's from. Add to page there brings it in as a click on the tile does, and waits while
+  another is coming in. Nothing is counted as chosen at Coverr until Add to page. The owner asked to watch one
+  before bringing it in (3 Dec 2026).
 - **Free music, in Music** (`FreeSongs` in `stock.tsx`, shown by `MusicPanel`): where it's set up and the
   person may add files, Music has two lists, Your sound and Free music, the way Videos does. Free music opens
   on the songs picked most, with a search. Each song says its kinds, how it feels and how long it is, and plays
