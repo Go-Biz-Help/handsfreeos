@@ -1426,6 +1426,13 @@ credit needed on the design.
 - **An answer is kept for an hour** in the worker's memory, and asked for once. Each video or song it found is
   remembered for the hour too, so bringing one in asks Coverr nothing more. A new key (Coverr's Demo tier) may
   ask 50 times an hour for everyone together; a Production key, 2,000.
+- **Coverr's answers aren't always the shape its docs show.** Its docs show a video's length as a number; its
+  own website's data writes it as text (`"15.240000"`), and with the real key every video of a search was
+  dropped, so Free videos found nothing for anything, while Free music worked (3 Dec 2026). `stockVideoFrom`
+  reads a number written either way, and a name spelled either way (`max_width` or `maxWidth`). When Coverr
+  answers a page and not one of them can be read, the worker says so in its log, with the names of the first
+  one's values and what kind each is, never a value: its addresses carry our key's token. The stand-in
+  library's videos write their length as text too.
 - **One brought in is a copy, kept as the design's own** (`design.stock.keep`, an action; the Assistant's
   `design_bring_in_free_media`). Coverr's file addresses stop working within a day, so a design never holds
   one. The worker fetches the file, checks it, and keeps it with core's `file.store` on the design's own
