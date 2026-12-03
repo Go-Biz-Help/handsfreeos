@@ -7,8 +7,6 @@ import {
   addonHoldsLines,
   addonOptionalLine,
   addonStartWords,
-  periodCents,
-  salePeriodCents,
   yearlySavingCents,
   type AddonPeriod,
   type AddonPrice,
@@ -398,7 +396,6 @@ export function StartPayingDialog({
                   className="flex flex-col gap-2 sm:flex-row"
                 >
                   {(['month', 'year'] as const).map((p) => {
-                    const cents = salePeriodCents(pick, p) ?? periodCents(pick, p) ?? 0;
                     const saves = p === 'year' ? yearlySavingCents(pick) : 0;
                     return (
                       <RadioCard
@@ -408,10 +405,10 @@ export function StartPayingDialog({
                         title={B.periodLabel[p]}
                         description={
                           <>
-                            {B.periodPrice(cents, p)}
+                            {B.periodPrice(pick, p)}
                             {saves > 0 ? (
                               <span className="block font-medium text-accent">
-                                {B.periodSaves(saves)}
+                                {B.periodSaves(saves, pick.monthlyCents)}
                               </span>
                             ) : null}
                           </>

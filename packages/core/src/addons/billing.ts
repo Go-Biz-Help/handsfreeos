@@ -388,8 +388,11 @@ export const ADDON_BILLING_WORDS = {
   /** Monthly or yearly, when it has a yearly price (the owner's pick of 2026-12-03: the business picks). */
   periodPick: 'How do you want to pay?',
   periodLabel: { month: 'Monthly', year: 'Yearly' } as Readonly<Record<AddonPeriod, string>>,
-  periodPrice: (cents: number, period: AddonPeriod) => `${money(cents)} ${per(period)}`,
-  periodSaves: (cents: number) => `Save ${money(cents)}`,
+  /** A period's card when adding one: "$97 a month", or "$67 a month for your first 3 months, then $97" in a sale. */
+  periodPrice: (price: AddonPrice, period: AddonPeriod) => periodOffer(price, period) ?? '',
+  /** Against the regular monthly price, so a monthly sale never makes the saving look bigger than it is. */
+  periodSaves: (cents: number, monthlyCents: number) =>
+    `Save ${money(cents)} over 12 months at ${money(monthlyCents)}`,
   startTrial: (
     name: string,
     cents: number,

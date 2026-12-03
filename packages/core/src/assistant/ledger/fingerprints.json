@@ -1613,7 +1613,7 @@
   "apps/web/src/components/settings/add-ons/add-ons-page.tsx": "aaad57f6247a",
   "apps/web/src/components/settings/add-ons/addon-card.tsx": "dbd8fd343ade",
   "apps/web/src/components/settings/add-ons/addon-settings-sheet.tsx": "7a99799c9faa",
-  "apps/web/src/components/settings/add-ons/move-dialogs.tsx": "0513e4532492",
+  "apps/web/src/components/settings/add-ons/move-dialogs.tsx": "de417b354c03",
   "apps/web/src/components/settings/add-ons/planned-list.tsx": "f4d30d24553a",
   "apps/web/src/components/settings/ai-tagging.tsx": "423e67b021f7",
   "apps/web/src/components/settings/appearance-section.tsx": "383c3fcbfc5b",
