@@ -1,14 +1,18 @@
 'use client';
 /**
  * Free videos and music in the editor (docs/designstudio.md, "Free videos and music"): the search in Videos → Free
- * videos, and Find free music under Motion → Sound. The library is asked by the worker, never from here (its key
- * stays there), when Search is pressed and never with each letter: the library allows only so many searches an hour.
+ * videos, and the one in Music → Free music. The library is asked by the worker, never from here (its key stays
+ * there), when Search is pressed and never with each letter: the library allows only so many searches an hour.
  *
  * One a person picks is brought in by the worker as the design's own copy (`design.stock.keep`), and lands the way a
  * clip or a sound from their own computer does. A still and a sample are shown from the library's own addresses,
  * which is all a browser ever asks the library for.
  *
- * Offered only where it's set up (`useFreeStart`, asked once), and only to people who may add files to a record.
+ * Offered only where it's set up (`useFreeStart`, asked once as the editor opens, and remembered in this browser so
+ * the lists show at once the next time), and only to people who may add files to a record.
+ *
+ * Bringing one in can take most of a minute. The tile or the song says so while it does, and one that couldn't be
+ * brought in says why in the list, where the person is looking, as well as in a note at the foot of the screen.
  */
 import { secondsShown } from '@hfos/core/addons/design/film';
 import {
@@ -28,10 +32,9 @@ import {
   type StockVideoShape,
 } from '@hfos/core/addons/design/stock';
 import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
-import { Loader2, Music, Play, Square, Video } from 'lucide-react';
+import { Loader2, Play, Square, Video } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { ApiError, errorMessage } from '@/lib/api/client';
 import { workerPost } from '@/lib/api/worker';
 import { useFocusOnOpen } from '@/lib/focus-on-open';
@@ -81,6 +84,34 @@ export const keepStock = (
 export const stockRefusal = (e: unknown, otherwise: string): string =>
   e instanceof ApiError && e.status !== 0 ? errorMessage(e) : otherwise;
 
+// ------------------------------------------------------------------------------------------------ whether they're on
+
+/** Free videos and music, or free photos: each is set up, or not, for the whole of HandsFreeOS. */
+export type FreeKind = 'media' | 'photos';
+
+const onKey = (kind: FreeKind, workspaceId: string) => `hfos.design.free.${kind}.${workspaceId}`;
+
+/**
+ * What this browser was last told about whether one is on for a business, so its lists show at once, before it's
+ * asked again. Null when it hasn't been told, or can't keep it (a private window).
+ */
+export function rememberedOn(kind: FreeKind, workspaceId: string): boolean | null {
+  try {
+    const was = window.localStorage.getItem(onKey(kind, workspaceId));
+    return was === '1' ? true : was === '0' ? false : null;
+  } catch {
+    return null;
+  }
+}
+
+export function rememberOn(kind: FreeKind, workspaceId: string, on: boolean): void {
+  try {
+    window.localStorage.setItem(onKey(kind, workspaceId), on ? '1' : '0');
+  } catch {
+    // Asked again next time, as before.
+  }
+}
+
 /** The first answer for each business, asked once for as long as the page is open. */
 const starts = new Map<string, Promise<DesignVideosSearchOutput>>();
 
@@ -94,32 +125,58 @@ function freeStart(workspaceId: string): Promise<DesignVideosSearchOutput> {
       throw e;
     });
     starts.set(workspaceId, got);
-    // One that couldn't be asked at all is asked again the next time.
-    got.catch(() => starts.delete(workspaceId));
+    got.then(
+      (out) => rememberOn('media', workspaceId, out.on),
+      // One that couldn't be asked at all is asked again the next time.
+      () => starts.delete(workspaceId),
+    );
   }
   return got;
 }
 
+/** Asks as the editor opens, so Videos and Music have their answer before either is clicked. */
+export function askFreeStart(workspaceId: string): void {
+  freeStart(workspaceId).catch(() => undefined);
+}
+
 /**
- * Whether free videos and music are set up here, and the videos picked most, which Free videos starts on: one ask,
- * with nothing to look for. Null until it's answered, and for good where it can't be asked.
+ * Whether free videos and music are set up here (`on`), and the videos picked most, which Free videos starts on
+ * (`start`): one ask, with nothing to look for. Until it's answered, `on` is what this browser was last told and
+ * `start` is null; where it can't be asked, both say no.
  */
-export function useFreeStart(workspaceId: string): DesignVideosSearchOutput | null {
+export function useFreeStart(workspaceId: string): {
+  on: boolean;
+  start: DesignVideosSearchOutput | null;
+} {
   const [start, setStart] = useState<DesignVideosSearchOutput | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [remembered] = useState(() => rememberedOn('media', workspaceId));
   useEffect(() => {
     let on = true;
     freeStart(workspaceId).then(
       (out) => on && setStart(out),
-      () => undefined,
+      () => on && setFailed(true),
     );
     return () => {
       on = false;
     };
   }, [workspaceId]);
-  return start;
+  return { on: start ? start.on : !failed && remembered === true, start };
 }
 
 // ------------------------------------------------------------------------------------------------ small pieces
+
+/** Whether the list is still showing: an answer that comes after it's gone has nowhere to be said. */
+function useHere() {
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  return here;
+}
 
 const Hint = ({ children }: { children: ReactNode }) => (
   <p className="text-[12.5px] leading-snug text-text-3">{children}</p>
@@ -234,14 +291,23 @@ function VideoTile({
             )}
           />
         ) : null}
-        <span className="absolute bottom-1 right-1 rounded-[4px] bg-black/70 px-1 text-[10.5px] font-medium tabular-nums text-white">
-          {long}
-        </span>
         {bringing ? (
-          <span className="absolute inset-0 flex items-center justify-center bg-black/45">
-            <Loader2 className="h-5 w-5 animate-spin text-white" aria-hidden />
+          // Said on the tile, which is where the person is looking: a video can take most of a minute. How long it
+          // is gives way, so the words fit a wide tile.
+          <span
+            className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-black/60 px-1 text-center text-white"
+            aria-hidden
+            data-testid="design-video-tile-bringing"
+          >
+            <Loader2 className="h-4 w-4 flex-none animate-spin" />
+            <span className="text-[11px] font-medium leading-tight">{F.bringingTile}</span>
+            <span className="text-[10px] leading-tight text-white/80">{F.bringingWait}</span>
           </span>
-        ) : null}
+        ) : (
+          <span className="absolute bottom-1 right-1 rounded-[4px] bg-black/70 px-1 text-[10.5px] font-medium tabular-nums text-white">
+            {long}
+          </span>
+        )}
       </button>
       {video.title ? (
         <p className="mt-1 truncate text-[11px] leading-snug text-text-3">{video.title}</p>
@@ -265,10 +331,14 @@ export function FreeVideos({
   start: DesignVideosSearchOutput;
   /** The one being brought in now, by the library's id; null when none is. */
   bringing: string | null;
-  onBring: (video: StockVideoFound) => void;
+  /** Brings one in: answers why it wasn't, or null when it was (or another was still coming in). */
+  onBring: (video: StockVideoFound) => Promise<string | null>;
 }) {
   const [typed, setTyped] = useState('');
   const [shape, setShape] = useState<StockVideoShape>('any');
+  /** Why the last one picked couldn't be brought in, said in the list until another is picked or searched for. */
+  const [refused, setRefused] = useState<string | null>(null);
+  const here = useHere();
   const [asked, setAsked] = useState<{ query: string; shape: StockVideoShape; page: number }>({
     query: '',
     shape: 'any',
@@ -287,6 +357,7 @@ export function FreeVideos({
     const mine = ++newest.current;
     setGoing(true);
     setWrong(null);
+    setRefused(null);
     try {
       const out = await searchVideos(workspaceId, query, of, page);
       if (newest.current !== mine) return;
@@ -360,6 +431,15 @@ export function FreeVideos({
       <p className="sr-only" role="status" data-testid="design-video-bringing">
         {bringing ? F.bringingVideo : ''}
       </p>
+      {refused ? (
+        <p
+          className="text-[12.5px] leading-snug text-danger-text"
+          role="alert"
+          data-testid="design-video-refused"
+        >
+          {refused}
+        </p>
+      ) : null}
       {videos.length ? (
         <ul className="columns-2 gap-2" data-testid="design-videos">
           {videos.map((v) => (
@@ -368,7 +448,10 @@ export function FreeVideos({
               video={v}
               busy={bringing !== null}
               bringing={bringing === v.id}
-              onBring={() => onBring(v)}
+              onBring={() => {
+                setRefused(null);
+                void onBring(v).then((why) => here.current && setRefused(why));
+              }}
             />
           ))}
         </ul>
@@ -392,68 +475,27 @@ export function FreeVideos({
 
 // ------------------------------------------------------------------------------------------------ free music
 
-/** Free music, as Motion → Sound offers it. */
+/** Free music, as Music on the left offers it. */
 export interface FreeMusic {
   readonly workspaceId: string;
-  /** Brings a song in as the design's sound, in place of any it has. Answers whether it did. */
-  use(song: StockSongFound): Promise<boolean>;
+  /** Brings a song in as the design's sound, in place of any it has. Answers why it didn't, or null when it did. */
+  use(song: StockSongFound): Promise<string | null>;
 }
 
 /**
- * Find free music: a button, where free music is set up, and the window it opens. A song is listened to from the
- * library before it's picked, and Use this song brings it in as the design's sound.
+ * Free music: the songs picked most to start on, and a search. A song is listened to from the library before it's
+ * picked, and Use brings it in as the design's sound. It's there only while its list is the one showing, so it starts
+ * afresh each time and stops playing as it's left.
  */
-export function FindFreeMusic({ free, disabled }: { free: FreeMusic; disabled?: boolean }) {
-  const start = useFreeStart(free.workspaceId);
-  const [open, setOpen] = useState(false);
-  /** The song being brought in, by the library's id: the window stays until it's here. */
-  const [using, setUsing] = useState<string | null>(null);
-  if (!start?.on) return null;
-  return (
-    <>
-      <Button
-        variant="secondary"
-        size="sm"
-        disabled={disabled}
-        onClick={() => setOpen(true)}
-        data-testid="design-free-music"
-      >
-        <Music className="h-3.5 w-3.5" aria-hidden />
-        {F.music}
-      </Button>
-      <Dialog open={open} onOpenChange={(o) => (using ? undefined : setOpen(o))}>
-        <DialogContent
-          title={F.musicTitle}
-          description={F.musicSays}
-          className="w-[min(560px,calc(100vw-32px))]"
-        >
-          <FreeSongs
-            workspaceId={free.workspaceId}
-            using={using}
-            onUse={(song) => {
-              setUsing(song.id);
-              void free
-                .use(song)
-                .then((used) => used && setOpen(false))
-                .finally(() => setUsing(null));
-            }}
-          />
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
-/** The window's own part: there only while it's open, so it starts afresh each time and stops playing as it shuts. */
-function FreeSongs({
-  workspaceId,
-  using,
-  onUse,
+export function FreeSongs({
+  free,
+  onUsed,
 }: {
-  workspaceId: string;
-  using: string | null;
-  onUse: (song: StockSongFound) => void;
+  free: FreeMusic;
+  /** A song was brought in: it's the design's sound now. */
+  onUsed: () => void;
 }) {
+  const { workspaceId } = free;
   const [typed, setTyped] = useState('');
   const [asked, setAsked] = useState<{ query: string; page: number } | null>(null);
   const [songs, setSongs] = useState<readonly StockSongFound[]>([]);
@@ -463,13 +505,21 @@ function FreeSongs({
   /** The song that's playing, and one that wouldn't. */
   const [heard, setHeard] = useState<StockSongFound | null>(null);
   const [silent, setSilent] = useState<StockSongFound | null>(null);
+  /** The song being brought in, by the library's id: no other can be started until it's here. */
+  const [using, setUsing] = useState<string | null>(null);
+  /** Why the last one picked couldn't be brought in, said in the list until another is picked or searched for. */
+  const [refused, setRefused] = useState<string | null>(null);
+  const here = useHere();
   const newest = useRef(0);
+  const box = useRef<HTMLInputElement>(null);
+  useFocusOnOpen(box);
 
   const search = useCallback(
     async (query: string, page: number) => {
       const mine = ++newest.current;
       setGoing(true);
       setWrong(null);
+      setRefused(null);
       try {
         const out = await searchMusic(workspaceId, query, page);
         if (newest.current !== mine) return;
@@ -496,7 +546,7 @@ function FreeSongs({
 
   const busy = using !== null;
   return (
-    <div className="mt-4 flex flex-col gap-3" data-testid="design-free-songs">
+    <div className="flex flex-col gap-2.5" data-testid="design-free-songs">
       <form
         className="flex gap-1.5"
         onSubmit={(e) => {
@@ -505,6 +555,7 @@ function FreeSongs({
         }}
       >
         <input
+          ref={box}
           type="search"
           aria-label={F.musicSearch}
           placeholder={F.musicHint}
@@ -536,6 +587,19 @@ function FreeSongs({
           {F.wontPlay(silent.name)}
         </p>
       ) : null}
+      {/* Said aloud; on screen the song's own button shows it, so the list doesn't jump under the pointer. */}
+      <p className="sr-only" role="status" data-testid="design-song-bringing">
+        {busy ? F.bringingSong : ''}
+      </p>
+      {refused ? (
+        <p
+          className="text-[12.5px] leading-snug text-danger-text"
+          role="alert"
+          data-testid="design-song-refused"
+        >
+          {refused}
+        </p>
+      ) : null}
       {heard?.listen ? (
         // There only while it plays: taking it away stops it.
         <audio
@@ -551,16 +615,20 @@ function FreeSongs({
         />
       ) : null}
       {songs.length ? (
-        <ul
-          className="flex max-h-[min(46vh,380px)] flex-col gap-1.5 overflow-y-auto pr-1"
-          data-testid="design-songs"
-        >
+        <ul className="flex flex-col gap-1.5" data-testid="design-songs">
           {songs.map((song) => {
             const on = heard?.id === song.id;
+            // How long it is comes last in what's said of it, and is kept on one line where the rest wraps.
+            const long = secondsShown(song.seconds);
+            const says = stockSongSays(song, long);
             return (
               <li
                 key={song.id}
-                className="flex items-center gap-2.5 rounded-control border border-border-strong bg-card px-2.5 py-2"
+                className={cn(
+                  'flex items-center gap-2 rounded-control border border-border-strong bg-card px-2 py-1.5',
+                  // The others wait their turn while one is brought in.
+                  busy && using !== song.id && 'opacity-60',
+                )}
                 data-testid="design-song"
               >
                 <button
@@ -574,7 +642,7 @@ function FreeSongs({
                     setHeard(on ? null : song);
                   }}
                   className={cn(
-                    'flex h-8 w-8 flex-none items-center justify-center rounded-full border focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50',
+                    'flex h-7 w-7 flex-none items-center justify-center rounded-full border focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50',
                     on
                       ? 'border-accent bg-accent-soft text-accent-text'
                       : 'border-border-strong text-text-2 hover:bg-card-2 hover:text-text',
@@ -582,18 +650,31 @@ function FreeSongs({
                   data-testid="design-song-listen"
                 >
                   {on ? (
-                    <Square className="h-3 w-3" fill="currentColor" aria-hidden />
+                    <Square className="h-2.5 w-2.5" fill="currentColor" aria-hidden />
                   ) : (
-                    <Play className="h-3.5 w-3.5" fill="currentColor" aria-hidden />
+                    <Play className="h-3 w-3" fill="currentColor" aria-hidden />
                   )}
                 </button>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-medium text-text">
+                {/* A narrow list: the name on one line, and what it's like on up to two. All of it is its title. */}
+                <span className="min-w-0 flex-1" title={`${song.name}: ${says}`}>
+                  <span className="block truncate text-[12.5px] font-medium text-text">
                     {song.name}
                   </span>
-                  <span className="block truncate text-[12px] text-text-3">
-                    {stockSongSays(song, secondsShown(song.seconds))}
-                  </span>
+                  {using === song.id ? (
+                    // In place of what it's like, which is where the person is looking, while it comes in.
+                    <span
+                      className="line-clamp-2 text-[11.5px] leading-snug text-text-2"
+                      aria-hidden
+                      data-testid="design-song-bringing-here"
+                    >
+                      {F.bringingSongWait}
+                    </span>
+                  ) : (
+                    <span className="line-clamp-2 text-[11.5px] leading-snug text-text-3">
+                      {says.slice(0, says.length - long.length)}
+                      <span className="whitespace-nowrap">{long}</span>
+                    </span>
+                  )}
                 </span>
                 <Button
                   variant="secondary"
@@ -603,11 +684,20 @@ function FreeSongs({
                   disabled={busy}
                   onClick={() => {
                     setHeard(null);
-                    onUse(song);
+                    setRefused(null);
+                    setUsing(song.id);
+                    void free
+                      .use(song)
+                      .then((why) => {
+                        if (why === null) onUsed();
+                        else if (here.current) setRefused(why);
+                      })
+                      .finally(() => here.current && setUsing(null));
                   }}
+                  className="flex-none px-2"
                   data-testid="design-song-use"
                 >
-                  {using === song.id ? F.bringingSong : F.use}
+                  {F.use}
                 </Button>
               </li>
             );
@@ -621,13 +711,12 @@ function FreeSongs({
           loading={going}
           disabled={going || busy}
           onClick={() => void search(asked.query, asked.page + 1)}
-          className="self-start"
           data-testid="design-music-more"
         >
           {F.more}
         </Button>
       ) : null}
-      <From words={F.musicFrom} />
+      <From words={F.musicFrom} says={F.free} />
     </div>
   );
 }

@@ -347,8 +347,8 @@ describe('the Assistant and a design’s sound', () => {
     for (const s of [step({ do: 'change_sound', volume: 50 }), step({ do: 'remove_sound' })]) {
       const said = refused(() => applySteps(blankDoc(), ctx(), [s]));
       expect(said).toContain(W.noSound);
-      // A person's own under Motion; a free song by the Assistant's own step.
-      expect(said).toContain('Motion');
+      // A person's own under Music, on the left; a free song by the Assistant's own step.
+      expect(said).toContain('Music on the left');
       expect(said).toContain('add_sound');
     }
   });
@@ -411,7 +411,7 @@ describe('the words for a sound', () => {
 
   it('say what a video will and won’t have', () => {
     expect(L.videoWithSound).toBe('with its sound');
-    expect(L.videoSoundGone).toContain('Motion');
+    expect(L.videoSoundGone).toContain('under Music');
     expect(L.videoNoSound).toContain('Chrome and Edge');
     expect(L.videoSoundSome).toContain('plays everywhere');
     expect(L.videoSoundFailed).toContain('try again');

@@ -273,6 +273,13 @@ export const PUSH_CATEGORIES = {
    * only the person can have asked for it, and it lasts two minutes.
    */
   extension_sign_in: { switch: 'safety', buttons: ['open'] },
+  /**
+   * An important notice from HandsFreeOS (Admin → Broadcasts, 20261027039900): an outage, a change to prices or terms.
+   * To the person's own phones, about no business; Open goes to the message (`/app/announcements/<id>`). Never
+   * switched off: staff send one only for what everyone must know. News broadcasts never push (the owner, 3 Dec 2026:
+   * the bell only), since Apple allows promotional pushes only to people who opted in.
+   */
+  announcement: { switch: 'safety', buttons: ['open'] },
 } as const satisfies Record<
   string,
   { readonly switch: PushSwitch | typeof ALWAYS_ON; readonly buttons: readonly PushButton[] }
@@ -292,11 +299,19 @@ export const isStaffPush = (category: PushCategory): boolean =>
  * The kinds about the person themselves rather than a business (a sign-in to the extension): they carry no
  * workspace, go to that person's own phones alone, and open under `PERSONAL_PUSH_PATH`.
  */
-export const PERSONAL_PUSH_CATEGORIES: readonly PushCategory[] = ['extension_sign_in'];
+export const PERSONAL_PUSH_CATEGORIES: readonly PushCategory[] = [
+  'extension_sign_in',
+  'announcement',
+];
 export const isPersonalPush = (category: PushCategory): boolean =>
   PERSONAL_PUSH_CATEGORIES.includes(category);
 /** Where a personal push opens: the phone's screen for answering an extension sign-in. */
 export const PERSONAL_PUSH_PATH = '/app/extension-sign-in/';
+/** Where each personal kind opens: an extension sign-in's screen, or a message from HandsFreeOS. */
+export const PERSONAL_PUSH_PATHS: Readonly<Partial<Record<PushCategory, string>>> = {
+  extension_sign_in: PERSONAL_PUSH_PATH,
+  announcement: '/app/announcements/',
+};
 
 /** The buttons of a category that run a command: the ones a push carries a command id for. */
 export const commandButtonsOf = (category: PushCategory): PushButton[] =>
@@ -364,7 +379,7 @@ export const PushData = z
     /** The business's name, for people who work in more than one; empty when it is about no business. */
     business: z.string(),
     /** Where it opens: a web path under /app/w/<business>/, as the emails link, or the support desk's /admin/…. */
-    path: z.string().regex(/^\/(app\/w|admin|app\/extension-sign-in)\//),
+    path: z.string().regex(/^\/(app\/w|admin|app\/extension-sign-in|app\/announcements)\//),
     sentAt: z.iso.datetime(),
     refs: PushRefs,
     /** The command id each button that runs a command uses (`x-hfos-command-id`). */
@@ -385,7 +400,8 @@ export const PushData = z
       isStaffPush(d.category)
         ? d.workspaceId === null && d.path.startsWith('/admin/')
         : isPersonalPush(d.category)
-          ? d.workspaceId === null && d.path.startsWith(PERSONAL_PUSH_PATH)
+          ? d.workspaceId === null &&
+            d.path.startsWith(PERSONAL_PUSH_PATHS[d.category] ?? PERSONAL_PUSH_PATH)
           : d.workspaceId !== null && d.path.startsWith('/app/w/'),
     {
       error:

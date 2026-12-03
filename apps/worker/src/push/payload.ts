@@ -75,6 +75,8 @@ export const PUSH_TTL_SECONDS: Readonly<Record<PushCategory, number>> = {
   // A scheduled answer or an alert someone asked for: the Assistant's chat and the record have it tomorrow too.
   assistant_answer: 24 * HOUR_S,
   assistant_alert: 24 * HOUR_S,
+  // An important notice from HandsFreeOS (Admin → Broadcasts): still worth reading tomorrow, and the bell has it.
+  announcement: 24 * HOUR_S,
 };
 
 /**

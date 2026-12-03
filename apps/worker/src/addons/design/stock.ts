@@ -23,6 +23,10 @@
  *
  * Refusals a person reads: 409 `stock_off`; 429 `stock_busy`; 502 `stock_failed`; 404 `stock_gone` and
  * `stock_design_gone`; 403 `stock_not_yours`; 422 `stock_too_big`, `stock_too_long` and `stock_unreadable`.
+ *
+ * Each one brought in is said in the log, with how long each step took (found, fetched, read, kept) and how big its
+ * file was; one that couldn't be is said with the step it stopped at and why. A video can take most of a minute
+ * (3 Dec 2026: 20 to 50 seconds), and this is where the time goes.
  */
 import { randomUUID } from 'node:crypto';
 import { ATTACHMENT_MAX_BYTES } from '@hfos/core';
@@ -87,6 +91,9 @@ const STILL_MOST_BYTES = 15 * 1024 * 1024;
 const AT_ONCE = 2;
 
 type Log = Pick<AddonScopeContext['log'], 'warn'>;
+
+/** Notes when each step of bringing one in ended, counted from its start: what the log says it took. */
+type Mark = (step: 'found' | 'fetched' | 'read' | 'kept') => void;
 
 const busy = () => HfosError.rule('stock_busy', 429, STOCK_REFUSALS.busy);
 const failed = () => HfosError.rule('stock_failed', 502, STOCK_REFUSALS.failed);
@@ -337,6 +344,28 @@ async function rawOf(library: Library, kind: StockKind, id: string): Promise<unk
 
 const offNote = { on: false, note: STOCK_REFUSALS.off } as const;
 
+/**
+ * Said in the log when the library answered a page and not one of them could be read: a search that finds nothing
+ * for everything, which is how its answers not being the shape its docs show comes out (3 Dec 2026: free videos
+ * found nothing with the real key). Only the names of the first one's values and what kind each is, never a value:
+ * its addresses carry our key's token.
+ */
+function unread(log: Log, what: 'videos' | 'songs', hits: readonly unknown[]): void {
+  const first = hits[0];
+  const shape =
+    typeof first === 'object' && first !== null
+      ? Object.fromEntries(
+          Object.entries(first)
+            .slice(0, 40)
+            .map(([name, value]) => [name.slice(0, 40), value === null ? 'null' : typeof value]),
+        )
+      : typeof first;
+  log.warn(
+    { hits: hits.length, shape },
+    `design: none of the ${what} the video library answered could be read`,
+  );
+}
+
 export const searchVideosNow: AddonWorkerAction<z.output<typeof DesignVideosSearchInput>> = {
   permission: 'design.use',
   ai: {
@@ -373,6 +402,7 @@ export const searchVideosNow: AddonWorkerAction<z.output<typeof DesignVideosSear
         ? [video]
         : [];
     });
+    if (hits.length && !videos.length) unread(ctx.log, 'videos', hits);
     return { on: true, videos, more: input.page < Math.min(pages, STOCK_MEDIA_PAGES_MOST) };
   },
 };
@@ -412,6 +442,7 @@ export const searchMusicNow: AddonWorkerAction<z.output<typeof DesignMusicSearch
       const song = stockSongFrom(raw);
       return song && song.seconds >= 0.1 && song.seconds <= SOUND_SECONDS_MOST ? [song] : [];
     });
+    if (hits.length && !songs.length) unread(ctx.log, 'songs', hits);
     return { on: true, songs, more: input.page < Math.min(pages, STOCK_MEDIA_PAGES_MOST) };
   },
 };
@@ -439,6 +470,7 @@ async function videoFrom(
   raw: unknown,
   video: StockVideoFound,
   log: Log,
+  mark: Mark,
 ): Promise<{
   bytes: Buffer;
   type: 'video/mp4' | 'video/webm';
@@ -450,8 +482,8 @@ async function videoFrom(
 }> {
   const called = video.title ? `“${video.title}”` : 'That video';
   const urls = (raw as { urls?: unknown }).urls;
-  // The first of these counts it as chosen at the library, which asks to be told.
-  const counted = addressIn(urls, 'mp4_download');
+  // The first of these counts it as chosen at the library, which asks to be told. It has spelled the name both ways.
+  const counted = addressIn(urls, 'mp4_download') ?? addressIn(urls, 'mp4Download');
   let bytes: Buffer | null = null;
   let told = false;
   for (const url of each([counted, addressIn(urls, 'mp4')])) {
@@ -465,6 +497,7 @@ async function videoFrom(
     break;
   }
   if (!bytes) throw failed();
+  mark('fetched');
   const kind = mediaKindOf(bytes);
   if (kind !== 'mp4' && kind !== 'webm')
     throw HfosError.rule('stock_unreadable', 422, STOCK_REFUSALS.unreadable(called));
@@ -502,6 +535,7 @@ async function videoFrom(
     log.warn({ id: video.id }, 'design: no still could be made of a video from the video library');
     throw failed();
   }
+  mark('read');
   // A video filmed on its side says its size before it's turned; its still is the way it plays.
   const shown = await sharp(still)
     .metadata()
@@ -557,6 +591,7 @@ async function songFrom(
   raw: unknown,
   song: StockSongFound,
   log: Log,
+  mark: Mark,
 ): Promise<SongFile> {
   const called = `“${song.name}”`;
   const urls = (raw as { urls?: unknown }).urls;
@@ -574,6 +609,7 @@ async function songFrom(
       continue;
     }
     if (!got) continue;
+    mark('fetched');
     const one = await asSong(got, song.seconds);
     if (!one) continue;
     if (!best || one.seconds > best.seconds) best = one;
@@ -584,6 +620,7 @@ async function songFrom(
     throw tooBig
       ? HfosError.rule('stock_too_big', 422, STOCK_REFUSALS.tooBig(called, megabytes))
       : HfosError.rule('stock_unreadable', 422, STOCK_REFUSALS.unreadable(called));
+  mark('read');
   if (best.seconds > SOUND_SECONDS_MOST + 0.05)
     throw HfosError.rule(
       'stock_too_long',
@@ -657,18 +694,37 @@ export const keepStockNow: AddonWorkerAction<z.output<typeof DesignStockKeepInpu
       return { fileId, bucket: 'attachments', objectPath };
     };
 
-    if (bringing >= AT_ONCE) throw busy();
+    if (bringing >= AT_ONCE) {
+      ctx.log.warn(
+        { kind: input.kind, id: input.id, at: bringing },
+        'design: one from the video library waited its turn: two were coming in already',
+      );
+      throw busy();
+    }
     bringing += 1;
+    const began = Date.now();
+    const took: Partial<Record<Parameters<Mark>[0], number>> = {};
+    const mark: Mark = (step) => {
+      took[step] = Date.now() - began;
+    };
+    let bytes = 0;
     try {
       const raw = await rawOf(library, input.kind, input.id);
+      mark('found');
       if (input.kind === 'video') {
         // One the library no longer has, or one of its paid ones.
         const video = stockVideoFrom(raw);
         if (!video) throw gone();
-        const got = await videoFrom(library, raw, video, ctx.log);
+        const got = await videoFrom(library, raw, video, ctx.log, mark);
+        bytes = got.bytes.length;
         const name = stockFileName(video.title || 'Free video', got.ending);
         const file = await keep(name, got.type, got.bytes);
         const still = await keep(clipPosterName(name), CLIP_STILL_TYPE, got.still);
+        mark('kept');
+        ctx.log.info(
+          { kind: 'video', id: input.id, bytes, ms: took },
+          'design: brought one in from the video library',
+        );
         return {
           kind: 'video',
           clip: tidyClip({
@@ -686,9 +742,15 @@ export const keepStockNow: AddonWorkerAction<z.output<typeof DesignStockKeepInpu
       }
       const song = stockSongFrom(raw);
       if (!song) throw gone();
-      const got = await songFrom(library, raw, song, ctx.log);
+      const got = await songFrom(library, raw, song, ctx.log, mark);
+      bytes = got.bytes.length;
       const name = stockFileName(song.name, got.ending);
       const file = await keep(name, got.type, got.bytes);
+      mark('kept');
+      ctx.log.info(
+        { kind: 'song', id: input.id, bytes, ms: took },
+        'design: brought one in from the video library',
+      );
       return {
         kind: 'song',
         sound: tidySound({
@@ -699,6 +761,19 @@ export const keepStockNow: AddonWorkerAction<z.output<typeof DesignStockKeepInpu
         }),
         file,
       };
+    } catch (e) {
+      // Where it stopped is the first step with no time beside it; a refusal says its rule, anything else what broke.
+      ctx.log.warn(
+        {
+          kind: input.kind,
+          id: input.id,
+          bytes,
+          ms: { ...took, all: Date.now() - began },
+          ...(e instanceof HfosError ? { rule: e.rule } : { err: e }),
+        },
+        'design: one from the video library couldn’t be brought in',
+      );
+      throw e;
     } finally {
       bringing -= 1;
     }

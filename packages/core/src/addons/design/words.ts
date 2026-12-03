@@ -314,6 +314,7 @@ export const DESIGN_WORDS = {
       words: 'Words',
       pictures: 'Pictures',
       videos: 'Videos',
+      music: 'Music',
       shapes: 'Shapes',
       icons: 'Icons',
       graphics: 'Graphics',
@@ -375,11 +376,21 @@ export const DESIGN_WORDS = {
       /** Read out for a tile: "Rise: comes up from a little below". */
       tile: (name: string, says: string) => `${name}: ${says}`,
     },
-    /** A design's sound: one under the whole design, picked under Motion with nothing picked on the page. */
+    /**
+     * A design's sound: one under the whole design. It's added under Music on the left, and how it plays is under
+     * Motion on the right, with nothing picked on the page.
+     */
     sound: {
       title: 'Sound',
       hint: 'One sound plays under the whole design: in Play, and in a video of it.',
       add: 'Add a sound',
+      /** Under Motion, where the sound's settings are: each opens Music on the left. */
+      open: 'Add music or a sound',
+      swap: 'Change the sound',
+      /** Under Music, on a design with a sound: opens its settings under Motion. */
+      plays: 'Change how it plays',
+      playsHint:
+        'How loud it is, when it starts, which part plays, its fades and its beat. They open under Motion, on the right.',
       adding: 'Adding your sound…',
       added: (name: string) => `${name} plays under your design now. Press Play to hear it.`,
       /** The same, for a sound whose beat was found as it was added: "120". */
@@ -499,7 +510,7 @@ export const DESIGN_WORDS = {
           : `It starts ${times} times before its page ends.`,
       stills: 'A picture or a PDF shows the clip’s first picture.',
       silent:
-        'A clip plays without its own sound for now. For music or a voice, add a sound under Motion with nothing picked.',
+        'A clip plays without its own sound for now. For music or a voice, add a sound under Music, on the left.',
       gone: 'This clip isn’t there anymore: its file was deleted. Remove it from the page, or add the clip again.',
       wrongKind: (name: string) =>
         `${name} isn’t a kind of video a design takes. Pick an MP4, MOV or WebM file.`,
@@ -515,7 +526,7 @@ export const DESIGN_WORDS = {
     },
     /**
      * Free videos and music (docs/designstudio.md, "Free videos and music"): free videos under Videos on the left,
-     * free music under Motion → Sound. One that's picked is brought in as the design's own copy.
+     * free music under Music beside it. One that's picked is brought in as the design's own copy.
      */
     stock: {
       /** The two lists in Videos, where free videos are set up. */
@@ -532,28 +543,36 @@ export const DESIGN_WORDS = {
       /** Read out for a video's button: "Add this video: a plumber fixing a sink, 12 s". */
       addVideo: (title: string, time: string) =>
         `Add this video${title ? `: ${title}` : ''}, ${time}`,
-      /** While one is copied in: a moment, for a big one. */
-      bringingVideo: 'Bringing the video in…',
-      bringingSong: 'Bringing the song in…',
+      /**
+       * While one is copied in, which can take most of a minute for a video: said aloud, and on the tile or the song
+       * itself on screen, so the list doesn't move under the pointer.
+       */
+      bringingVideo: 'Bringing the video in. It can take a minute.',
+      bringingSong: 'Bringing the song in. It can take a minute.',
+      /** On the tile being brought in, under its spinner: two short lines in a small box. */
+      bringingTile: 'Bringing it in',
+      bringingWait: 'Can take a minute',
+      /** In place of what a song is like, while it's brought in. */
+      bringingSongWait: 'Bringing it in. It can take a minute.',
       free: 'Free to use on anything you make, with nothing owed.',
       /** Before the library's name, which is a link: "Free videos come from Coverr." */
       videosFrom: 'Free videos come from',
       musicFrom: 'Free music comes from',
       videosFailed: 'The free videos couldn’t be reached. Check your connection and search again.',
       musicFailed: 'The free music couldn’t be reached. Check your connection and search again.',
-      music: 'Find free music',
-      musicTitle: 'Free music',
-      musicSays:
-        'Pick a song to play under your design. Free to use on anything you make, with nothing owed.',
+      /** The two lists in Music, where free music is set up. */
+      yoursSound: 'Your sound',
+      music: 'Free music',
       musicSearch: 'Search free music',
-      musicHint: 'Like “upbeat”, “piano” or “calm”',
+      musicHint: 'Like “calm” or “piano”',
       listen: (name: string) => `Listen to ${name}`,
       stop: (name: string) => `Stop ${name}`,
       cantListen: 'This one can’t be heard before it’s picked.',
       /** One that wouldn't play just now: "Morning Light". */
       wontPlay: (name: string) =>
         `${name} wouldn’t play just now. You can still use it, or try it again in a minute.`,
-      use: 'Use this song',
+      /** A song's button: short, beside its name in a narrow list, and read out with the song's name. */
+      use: 'Use',
       useSays: (name: string) => `Use ${name}`,
       close: 'Close',
       /** For someone who may use Design Studio but not add files to the business's records. */
@@ -617,7 +636,7 @@ export const DESIGN_WORDS = {
       onBeat: (says: string) => `${says}, on the beat`,
       noSound: 'No sound yet.',
       addSound: 'Add a sound',
-      soundGone: 'Its file isn’t there anymore. Add it again under Motion.',
+      soundGone: 'Its file isn’t there anymore. Add it again under Music, on the left.',
       soundBlock: (name: string, at: string, to: string) =>
         `${name}, heard from ${at} to ${to}. Arrow keys move it a tenth of a second.`,
       soundNever: (name: string) =>
@@ -1247,7 +1266,7 @@ export const DESIGN_WORDS = {
     /** After the size and length, for a design with a sound that the video will have: "…, 10 s long, with its sound". */
     videoWithSound: 'with its sound',
     videoSoundGone:
-      'This design’s sound isn’t there anymore, so the video will have none. Add the sound again under Motion, on the right.',
+      'This design’s sound isn’t there anymore, so the video will have none. Add the sound again under Music, on the left.',
     videoNoSound:
       'This browser can’t put sound in a video, so this one will be silent. Chrome and Edge on a computer make it with its sound.',
     videoSoundSome:
@@ -1772,7 +1791,7 @@ export const DESIGN_STEP_WORDS = {
   notBroughtIn: (name: string) =>
     `${name} isn’t among this business’s design files. Bring it in first with design_bring_in_free_media, then use what it answers exactly as it answers it.`,
   soundNeeded:
-    'Say which song: a free one brought in with design_bring_in_free_media (sound, exactly as it answered it). A sound of the person’s own is added by a person: with nothing picked, Motion at the top of the panel on the right, then Add a sound.',
+    'Say which song: a free one brought in with design_bring_in_free_media (sound, exactly as it answered it). A sound of the person’s own is added by a person in the editor: Music on the left, then Add a sound.',
   addSound: (name: string) => `Play ${name} under the design`,
   swapSound: (was: string, name: string) => `Play ${name} under the design, in place of ${was}`,
   noClip: (id: string) =>
@@ -1863,7 +1882,7 @@ export const DESIGN_STEP_WORDS = {
   rampNeedsWay:
     'ramp is how a thing’s speed changes as it comes in or goes out, and this one does neither. Say comeIn or goOut too.',
   noSound:
-    'This design has no sound. A free song can go under it: find one with design_search_music, bring it in with design_bring_in_free_media, then add_sound. A sound of the person’s own is added by a person in the editor: with nothing picked, Motion at the top of the panel on the right, then Add a sound.',
+    'This design has no sound. A free song can go under it: find one with design_search_music, bring it in with design_bring_in_free_media, then add_sound. A sound of the person’s own is added by a person in the editor: Music on the left, then Add a sound.',
   soundChangeNeeded:
     'Say what to change about the sound: how loud it is (volume), when in the design it starts (soundAt), where in it it starts and stops (soundFrom, soundTo), how long it fades in and out (fadeInSeconds, fadeOutSeconds), whether it starts again when it runs out (playAgain), or its beat (bpm, firstBeat).',
   bpmOut: (least: number, most: number) =>

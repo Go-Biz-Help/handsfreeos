@@ -6,8 +6,9 @@
  * and the drawn ones, each a tile of its own outline), Icons, Graphics (seals, ribbons, dividers, backdrops, doodles
  * and borders, each a tile of its own drawing), Frames (shapes that hold a picture, and photo grids of them), Charts
  * and Tables (each kind and each ready-made table a tile of its own small picture), QR code, Brand kit (the logo,
- * color and font), and Layers (what's on the page, the front first, each with a lock). How things move is on the
- * right, under Motion (./side.tsx).
+ * color and font), and Layers (what's on the page, the front first, each with a lock). Videos adds a clip and Music
+ * the design's sound (./music-panel.tsx), each with a free list where one is set up. How things move is on the right,
+ * under Motion (./side.tsx).
  */
 import { blankTag, DESIGN_BLANKS, MAILING_ADDRESS } from '@hfos/core/addons/design/blanks';
 import { brandHeadingFontOf } from '@hfos/core/addons/design/brand';
@@ -86,6 +87,7 @@ import {
   Lock,
   LockOpen,
   Minus,
+  Music,
   Palette,
   QrCode,
   Shapes,
@@ -112,8 +114,10 @@ import { cn } from '@/lib/utils';
 import type { DesignKit } from '../types';
 import { MakePicture, type AiPictures } from './ai-pictures';
 import { CLIP_ACCEPT, useClipStill } from './clip';
+import type { SoundPanel } from './motion-panel';
+import { MusicPanel } from './music-panel';
 import { useWordsShots } from './shots';
-import { FreeVideos, useFreeStart } from './stock';
+import { askFreeStart, FreeVideos, rememberedOn, rememberOn, useFreeStart } from './stock';
 
 const W = DESIGN_WORDS.editor;
 const C = W.clip;
@@ -122,6 +126,7 @@ export const RAIL = [
   'words',
   'pictures',
   'videos',
+  'music',
   'shapes',
   'icons',
   'graphics',
@@ -138,6 +143,7 @@ const RAIL_ICONS: Readonly<Record<RailKey, LucideIcon>> = {
   words: Type,
   pictures: ImageIcon,
   videos: Video,
+  music: Music,
   shapes: Shapes,
   icons: Star,
   graphics: Sticker,
@@ -206,8 +212,11 @@ export interface ClipAdding {
   again(clip: DesignClip): void;
   /** The free video being brought in now (./stock.tsx), by the library's id; null when none is. */
   readonly bringing: string | null;
-  /** Brings a free video in as the design's own clip, and puts it on the page that's showing. */
-  bring(video: StockVideoFound): void;
+  /**
+   * Brings a free video in as the design's own clip, and puts it on the page that's showing. Answers why it couldn't,
+   * or null when it did, or when another was still coming in.
+   */
+  bring(video: StockVideoFound): Promise<string | null>;
 }
 
 export function Rail({
@@ -226,6 +235,7 @@ export function Rail({
   canTables,
   clips,
   clipsHere,
+  sound,
   intoFrame,
 }: {
   workspaceId: string;
@@ -253,16 +263,26 @@ export function Rail({
   clips: ClipAdding | undefined;
   /** The clips the design holds, once each. */
   clipsHere: readonly DesignClip[];
+  /** The design's sound: left out where the API reached keeps none (see `sound` on `design.design.get`). */
+  sound: SoundPanel | undefined;
   /** Whether a picture chosen now goes in a frame that's picked, and not on the page as a new one. */
   intoFrame: boolean;
 }) {
+  // Whether the free lists are on is asked as the editor opens, so Pictures, Videos and Music show their two lists the
+  // moment they're clicked.
+  const mediaToo = !!clips?.may || !!sound?.free;
+  useEffect(() => {
+    askPhotosStart(workspaceId);
+    if (mediaToo) askFreeStart(workspaceId);
+  }, [workspaceId, mediaToo]);
   const rail = RAIL.filter(
     (key) =>
       (key !== 'graphics' || canGraphics) &&
       (key !== 'frames' || canFrames) &&
       (key !== 'charts' || canCharts) &&
       (key !== 'tables' || canTables) &&
-      (key !== 'videos' || !!clips),
+      (key !== 'videos' || !!clips) &&
+      (key !== 'music' || !!sound),
   );
   return (
     <div className="flex flex-none border-r border-border bg-card">
@@ -327,6 +347,9 @@ export function Rail({
               here={clipsHere}
               intoFrame={intoFrame}
             />
+          ) : null}
+          {open === 'music' && sound ? (
+            <MusicPanel workspaceId={workspaceId} sound={sound} />
           ) : null}
           {open === 'shapes' ? <ShapesPanel actions={actions} /> : null}
           {open === 'icons' ? <IconsPanel kit={kit} actions={actions} /> : null}
@@ -522,8 +545,8 @@ function VideosPanel({
 }) {
   const picker = useRef<HTMLInputElement>(null);
   // Free videos are offered only where they're set up: asked once, with nothing to look for.
-  const start = useFreeStart(workspaceId);
-  const free = clips.may && start?.on ? start : null;
+  const { on, start } = useFreeStart(workspaceId);
+  const free = clips.may && on;
   const [tab, setTab] = useState<'yours' | 'free'>('yours');
   const tabs = free ? (
     <div className="grid grid-cols-2 gap-1 rounded-control bg-card-2 p-1" role="group">
@@ -558,12 +581,17 @@ function VideosPanel({
       <div className="flex flex-col gap-2.5">
         {tabs}
         {into}
-        <FreeVideos
-          workspaceId={workspaceId}
-          start={free}
-          bringing={clips.bringing}
-          onBring={clips.bring}
-        />
+        {start ? (
+          <FreeVideos
+            workspaceId={workspaceId}
+            start={start}
+            bringing={clips.bringing}
+            onBring={clips.bring}
+          />
+        ) : (
+          // Shown as remembered, and still being asked: a moment.
+          <Hint>{W.stock.going}</Hint>
+        )}
       </div>
     );
   return (
@@ -726,14 +754,15 @@ function PicturesPanel({
     }
   };
 
-  // Free photos are offered only where they're set up: asked once, with nothing to look for.
+  // Free photos are offered only where they're set up: asked once as the editor opens, with nothing to look for, and
+  // shown at once as this browser was last told.
   const [tab, setTab] = useState<'yours' | 'free'>('yours');
-  const [freeOn, setFreeOn] = useState(false);
+  const [freeOn, setFreeOn] = useState(() => rememberedOn('photos', workspaceId) === true);
   useEffect(() => {
     let on = true;
-    searchPhotos(workspaceId, '', 'any', 1).then(
+    photosStart(workspaceId).then(
       (out) => on && setFreeOn(out.on),
-      () => undefined,
+      () => on && setFreeOn(false),
     );
     return () => {
       on = false;
@@ -1620,6 +1649,32 @@ const searchPhotos = (
     workspaceId,
     input: { query, shape, page },
   });
+
+/** Whether free photos are on, for each business: asked once for as long as the page is open. */
+const photoStarts = new Map<string, Promise<DesignPhotosSearchOutput>>();
+
+function photosStart(workspaceId: string): Promise<DesignPhotosSearchOutput> {
+  let got = photoStarts.get(workspaceId);
+  if (!got) {
+    got = searchPhotos(workspaceId, '', 'any', 1).catch((e: unknown) => {
+      // Set up, but the library is busy or away just now: still offered, and a search says why.
+      if (e instanceof ApiError && (e.rule === 'photos_busy' || e.rule === 'photos_failed'))
+        return { on: true, photos: [], more: false };
+      throw e;
+    });
+    photoStarts.set(workspaceId, got);
+    got.then(
+      (out) => rememberOn('photos', workspaceId, out.on),
+      // One that couldn't be asked at all is asked again the next time.
+      () => photoStarts.delete(workspaceId),
+    );
+  }
+  return got;
+}
+
+const askPhotosStart = (workspaceId: string): void => {
+  photosStart(workspaceId).catch(() => undefined);
+};
 
 /**
  * Free photos (docs/designstudio.md, "Free photos"): a search of the photo library, asked when Search is pressed

@@ -189,6 +189,8 @@ export const ROLE_PERMISSIONS = {
     'platform.practice.use',
     // Admin → Money (20261027039800): HandsFreeOS's own books, and what's left with each provider.
     'platform.money.manage',
+    // Admin → Broadcasts (20261027039900): emails and notifications from HandsFreeOS to the people who use it.
+    'platform.broadcasts.manage',
   ],
 } as const satisfies Record<string, readonly string[]>;
 

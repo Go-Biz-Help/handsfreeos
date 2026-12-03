@@ -411,6 +411,17 @@ describe('the route map', () => {
     expect(routeFor('/app/extension-sign-in/not-an-id').kind).not.toBe('screen');
   });
 
+  it('opens a message from HandsFreeOS on its own screen, which belongs to no business', () => {
+    expect(routeFor(`/app/announcements/${ID}`)).toEqual({
+      kind: 'screen',
+      href: `/app/announcements/${ID}`,
+      businessId: null,
+      later: null,
+      params: { broadcastId: ID },
+    });
+    expect(routeFor('/app/announcements/not-an-id').kind).not.toBe('screen');
+  });
+
   it('opens the support desk’s pages on the phone’s Support desk, which belongs to no business', () => {
     // A new-ticket notification names the web's /admin/tickets/<id>; the phone's desk is /app/admin.
     expect(routeFor(`/admin/tickets/${ID}`)).toEqual({

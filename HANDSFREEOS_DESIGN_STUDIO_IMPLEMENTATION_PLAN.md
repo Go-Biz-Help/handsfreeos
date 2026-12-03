@@ -724,6 +724,18 @@ missing from what the Assistant makes and changes today).
 - **Where it differs from the ask.** A tilt came with the turn. There's no perspective, so nothing gets smaller
   further away. Not for pictures, icons, graphics, charts or tables. No migration.
 
+## Music on the left, as built
+
+- **The owner's note, 3 Dec 2026:** "music and sound should be on the left side menu like videos". Until then a
+  sound was added, and free music found, under Motion on the right.
+- **Music is an item on the left, after Videos,** with two lists like it: Your sound (Add a sound from the
+  computer, which sound the design has, Use another, Remove) and Free music (a search, a play button on each
+  song, and Use).
+- **How the sound plays is still under Motion, on the right:** how loud, when it starts, which part, its fades
+  and its beat. Change how it plays, under Music, opens it; Motion's own button opens Music.
+- **Where it differs from the note.** The settings weren't moved to the left: the owner put Motion on the right
+  the same day, and they're part of it. Nothing in a drawing changed. No migration.
+
 ## Staying clear of Canva
 
 The add-on takes the idea of an easy design tool, which nobody owns, and nothing of Canva's own. This is care, not

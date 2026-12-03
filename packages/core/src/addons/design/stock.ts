@@ -124,28 +124,42 @@ const text = (v: unknown, most: number): string =>
   typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, most) : '';
 const address = (v: unknown): string | undefined =>
   typeof v === 'string' && v.length <= 1024 && STOCK_MEDIA_URL.test(v) ? v : undefined;
-const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+/**
+ * A number the library answered, written as a number or as text. Its docs show a video's length as `11.625`; its
+ * own website's data writes `"15.240000"`, and with the real key every video of a search was dropped until text
+ * was read too (3 Dec 2026). A song's length is a number.
+ */
+const count = (v: unknown): number => {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+  return typeof v === 'string' && /^\d{1,7}(\.\d{1,12})?$/.test(v.trim()) ? Number(v) : 0;
+};
+/** What the library answered, as a thing with names in it, whatever it was. */
+const named = (v: unknown): Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+/**
+ * A value by either way the library spells its name: `max_width` as its videos' docs do, or `maxWidth` as its songs
+ * and its own website do. Reading both keeps a search working whichever it answers with.
+ */
+const either = (v: Record<string, unknown>, snake: string, camel: string): unknown =>
+  v[snake] ?? v[camel];
 const list = (v: unknown): string[] =>
   Array.isArray(v) ? v.flatMap((one) => (text(one, 40) ? [text(one, 40)] : [])).slice(0, 8) : [];
 
 /** A video's size in pixels as the library says it: its own numbers, or a size worked out from its shape. */
-function videoSize(v: {
-  max_width?: unknown;
-  max_height?: unknown;
-  aspect_ratio?: unknown;
-  is_vertical?: unknown;
-}): { width: number; height: number } {
-  const width = Math.round(count(v.max_width));
-  const height = Math.round(count(v.max_height));
+function videoSize(v: Record<string, unknown>): { width: number; height: number } {
+  const width = Math.round(count(either(v, 'max_width', 'maxWidth')));
+  const height = Math.round(count(either(v, 'max_height', 'maxHeight')));
   if (width > 0 && height > 0) return { width, height };
-  const shape = /^(\d{1,3}):(\d{1,3})$/.exec(text(v.aspect_ratio, 9));
+  const shape = /^(\d{1,3}):(\d{1,3})$/.exec(text(either(v, 'aspect_ratio', 'aspectRatio'), 9));
   const across = Number(shape?.[1] ?? 0);
   const down = Number(shape?.[2] ?? 0);
   if (across > 0 && down > 0)
     return across >= down
       ? { width: 1920, height: Math.max(1, Math.round((1920 * down) / across)) }
       : { width: Math.max(1, Math.round((1920 * across) / down)), height: 1920 };
-  return v.is_vertical === true ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 };
+  return either(v, 'is_vertical', 'isVertical') === true
+    ? { width: 1080, height: 1920 }
+    : { width: 1920, height: 1080 };
 }
 
 /**
@@ -153,24 +167,16 @@ function videoSize(v: {
  * needs, or is one of its paid ones.
  */
 export function stockVideoFrom(found: unknown): StockVideoFound | null {
-  const v = (found ?? {}) as {
-    id?: unknown;
-    title?: unknown;
-    duration?: unknown;
-    poster?: unknown;
-    thumbnail?: unknown;
-    is_premium?: unknown;
-    urls?: { mp4_preview?: unknown } | null;
-  };
-  if (v.is_premium === true) return null;
-  const preview = address(v.urls?.mp4_preview);
+  const v = named(found);
+  if (either(v, 'is_premium', 'isPremium') === true) return null;
+  const preview = address(either(named(v['urls']), 'mp4_preview', 'mp4Preview'));
   const parsed = StockVideoFound.safeParse({
-    id: v.id,
-    title: text(v.title, 200),
-    seconds: Math.round(count(v.duration) * 100) / 100,
-    ...videoSize(v as Parameters<typeof videoSize>[0]),
+    id: v['id'],
+    title: text(v['title'], 200),
+    seconds: Math.round(count(v['duration']) * 100) / 100,
+    ...videoSize(v),
     // The small one loads sooner in a list; the big one is there when the library has no small one.
-    still: address(v.thumbnail) ?? address(v.poster),
+    still: address(v['thumbnail']) ?? address(v['poster']),
     ...(preview ? { preview } : {}),
   });
   return parsed.success ? parsed.data : null;

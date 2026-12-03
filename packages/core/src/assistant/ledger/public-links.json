@@ -1,7 +1,7 @@
 {
   "area": "public-links",
   "title": "Every link a business gives out, and the public pages behind them",
-  "checkedOn": "2026-12-02",
+  "checkedOn": "2026-12-03",
   "files": {
     "apps/web/src/addons/realestate/portal/bits.tsx": "d7b704452b09",
     "apps/web/src/addons/realestate/portal/home-panel.tsx": "94db9d871e1e",
@@ -55,7 +55,7 @@
     "apps/web/src/components/booking/viewer-zone.tsx": "f36a65de3bfa",
     "apps/web/src/components/booking/waitlist-offer.tsx": "6d0890441564",
     "apps/web/src/components/booking/webinar-door.tsx": "aa74fac075b5",
-    "apps/web/src/components/campaigns/unsubscribe-page.tsx": "b2e66720312a",
+    "apps/web/src/components/campaigns/unsubscribe-page.tsx": "9be5a57a295f",
     "apps/web/src/components/chat-widget/chat-parts.tsx": "43647a6e301d",
     "apps/web/src/components/chat-widget/chat-showcase.tsx": "7159f273a8a6",
     "apps/web/src/components/chat-widget/chat-window.tsx": "0f78dd249221",
@@ -2611,6 +2611,13 @@
       "file": "apps/web/src/addons/realestate/portal/bits.tsx:307",
       "covered": "yes",
       "by": "realestate.contingencies"
+    },
+    {
+      "path": "Unsubscribe → a HandsFreeOS news email: stops HandsFreeOS’s news, important notices still come",
+      "kind": "see",
+      "file": "apps/web/src/components/campaigns/unsubscribe-page.tsx:81",
+      "covered": "no",
+      "by": "no query reads broadcast_unsubscribes; the person unsubscribes from the link in their own email"
     }
   ],
   "gaps": [
