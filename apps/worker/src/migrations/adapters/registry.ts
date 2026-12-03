@@ -5,6 +5,7 @@
 import type { CrmSourceAdapter } from '@hfos/core/server';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
+import { createZohoAdapter, type ZohoConfig } from './zoho';
 
 export interface MigrationAdapters {
   get(system: string): CrmSourceAdapter | undefined;
@@ -17,6 +18,8 @@ export interface AdapterConfig {
   /** Off locally and in tests: every source is then the stand-in, so nothing reaches a real account. */
   readonly live: boolean;
   readonly goHighLevel: GoHighLevelConfig;
+  /** Zoho CRM's OAuth client (api-console.zoho.com). Left unset, Zoho's sign-in says it isn't set up. */
+  readonly zoho?: ZohoConfig;
 }
 
 export function createMigrationAdapters(config: AdapterConfig): MigrationAdapters {
@@ -31,6 +34,10 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
   }
   const byName = new Map<string, CrmSourceAdapter>([
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
+    [
+      'zoho',
+      createZohoAdapter(config.zoho ?? { clientId: '', clientSecret: '', configured: false }),
+    ],
   ]);
   return { get: (s) => byName.get(s), systems: [...byName.keys()], fake: null };
 }

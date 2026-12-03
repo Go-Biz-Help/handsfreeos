@@ -1925,6 +1925,7 @@ export const importCall: Importer = async (tx, scope, envelope) => {
     recordingUrl?: string | null;
     recordingSeconds?: number | null;
     transcript?: string | null;
+    summary?: string | null;
     providerCallId?: string | null;
   };
   const already = await existingMapping(
@@ -1952,6 +1953,13 @@ export const importCall: Importer = async (tx, scope, envelope) => {
         ).id,
       }
     : null;
+  // A CRM that logs calls by hand has no thread for them, only the customer the call was with. The call is then
+  // that customer's, on their timeline, and in no thread.
+  const contactRef = parent ? null : envelope.relationships.find((r) => r.role === 'contact');
+  const contact = contactRef
+    ? await existingMapping(tx, scope, contactRef.objectType, contactRef.objectId)
+    : null;
+  const personId = parent?.personId ?? (contact?.targetType === 'person' ? contact.targetId : null);
   const id = randomUUID();
   /**
    * No `provider_sid`, on purpose. That column is unique across the whole database because it holds a
@@ -1964,14 +1972,15 @@ export const importCall: Importer = async (tx, scope, envelope) => {
   await tx.execute(sql`
     insert into app.calls (id, workspace_id, conversation_id, person_id, direction, from_e164, to_e164,
       provider_sid, status, started_at, answered_at, ended_at, duration_seconds, is_voicemail,
-      recording_seconds, transcript, created_at, updated_at)
+      recording_seconds, transcript, summary, created_at, updated_at)
     values (${id}::uuid, ${scope.workspaceId}, ${parent?.id ?? null}::uuid,
-      ${parent?.personId ?? null}::uuid, ${d.direction === 'inbound' ? 'inbound' : 'outbound'}::app.direction,
+      ${personId}::uuid, ${d.direction === 'inbound' ? 'inbound' : 'outbound'}::app.direction,
       ${callNumber(d.fromNumber, scope)}, ${callNumber(d.toNumber, scope)},
       null, ${d.status ?? 'completed'}::app.call_status,
       coalesce(${startedAt}::timestamptz, now()), ${d.answeredAt ?? null}::timestamptz,
       ${d.endedAt ?? null}::timestamptz, ${d.durationSeconds ?? null},
       ${d.isVoicemail === true}, ${d.recordingSeconds ?? null}, ${str(d.transcript)?.slice(0, 10_000) ?? null},
+      ${str(d.summary)?.slice(0, 4000) ?? null},
       coalesce(${startedAt}::timestamptz, now()), coalesce(${startedAt}::timestamptz, now()))`);
   const targetId = id;
   // The recording itself is a file, and files are copied by the engine rather than by an importer: it is

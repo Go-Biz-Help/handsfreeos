@@ -273,6 +273,11 @@ export const CanonicalCall = z.object({
   recordingUrl: z.string().max(2000).nullish(),
   recordingSeconds: z.number().int().min(0).max(86_400).nullish(),
   transcript: z.string().max(100_000).nullish(),
+  /**
+   * What someone wrote about the call, for a CRM that logs calls by hand (Zoho's "Call result" and
+   * description). It is the body of the call's line on the customer's timeline here.
+   */
+  summary: z.string().max(4000).nullish(),
   providerCallId: z.string().max(200).nullish(),
 });
 export type CanonicalCall = z.infer<typeof CanonicalCall>;
