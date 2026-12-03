@@ -144,6 +144,7 @@ export const designGet = defineAddonQuery(designAddon, {
       graphics: true as const,
       frames: true as const,
       charts: true as const,
+      tables: true as const,
     };
   },
 });

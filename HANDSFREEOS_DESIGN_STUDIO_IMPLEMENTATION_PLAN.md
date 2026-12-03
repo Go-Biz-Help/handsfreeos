@@ -135,7 +135,9 @@ from the first batch, the order is:
     columns, bars, a line, an area, a pie, a donut and a funnel for a few numbers, and a bar, a ring and dots
     that are part full for one.
 
-    15b. **Tables.**
+    15b. **Tables (built).** Rows and columns of words typed on the page, in ten ready-made looks: a price list,
+    opening hours, what's in each package. With it, Show sizes in: a switch between inches and pixels for the
+    sizes of things, which the owner asked for while it was being built.
 
 16. **Animations, and a video to download with sound.** For words, for things and between pages.
 
@@ -472,6 +474,39 @@ what the Assistant makes and changes today).
 - **Where it differs from the notes.** The notes asked for several of each kind of thing, with a picture of
   another tool's list. The kinds, their names and their colors are ours. Tables follow as part 15b. The numbers
   are typed or pasted, never read from the business's own figures. No migration.
+
+## Part 15b as built
+
+- **Tables, in the rail.** Ten ready-made ones, each tile a small picture of the table: a colored heading
+  (plain, striped or boxed), simple lines, striped, boxed cells, in a box, no lines, names down the side, and a
+  heading with names down the side. Press one and it's on the page with plain words to type over.
+- **Typed on the page.** Double-click a cell, or press Enter with the table picked. Tab goes to the next cell
+  and Shift+Tab back; Tab past the last cell adds a row. Enter goes down a row. Esc is done.
+- **It grows with its words.** Words too long for their cell go onto more lines and the row grows. A table is
+  never shorter than its words, so nothing is cut off. Every column gets the room its words need, and a column
+  of prices isn't squeezed by a long description beside it.
+- **Rows pasted from a spreadsheet** fill the cells from the one they're pasted in, and the table grows to hold
+  them. Up to 20 rows of 8.
+- **Rows and columns.** The panel adds one at the end or takes the last out; while a cell is typed in, a row
+  under it or a column after it, or that row or column taken out.
+- **How it looks.** The first row like the rest, in bold, or on a band of the table's color. The first column
+  in bold. Striped rows. Lines: none, between rows, round every cell, or a box. Each column's words on the left,
+  in the middle or on the right. One color, a color for its words, a font, and a size for its words.
+- **In the brand.** A new table comes in the brand color and the brand font and follows the brand kit after.
+- **A thing like any other.** It moves, turns, snaps, locks, groups, fades, copies and takes a typed size.
+  Dragged by a corner it grows words and all; by a side it's wider or narrower and its words wrap again; by its
+  bottom its rows are airier.
+- **The same on screen, in a download, a PDF, a file on a customer and the phone's picture.** In an email it
+  becomes a picture. Search everything finds a design by a table's words.
+- **The Assistant** adds a table from the words it's given (`add_table`), never from words of its own, and
+  changes its words, its look and its words' size, on the card it already uses for changing a design.
+- **Show sizes in.** A switch at the foot of Size and place, and under the page's size: Pixels or Inches, at 96
+  pixels to an inch. It changes what's read and typed and the size said beside a thing as it's resized, and
+  nothing in the design. Each person's pick is kept in their own browser, one for designs to post and one for
+  designs to print.
+- **Where it differs from the notes.** The notes asked for several of each kind of thing, with a picture of
+  another tool's list. The ten looks and their names are ours. A table's words are typed or pasted, never read
+  from the business's own price list. No migration.
 
 ## Staying clear of Canva
 

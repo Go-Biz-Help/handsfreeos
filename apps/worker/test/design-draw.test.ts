@@ -4,8 +4,8 @@
  * see-through PNG leaves the page's color out; a PDF has a page for each page, at its real size, and says where a
  * print shop cuts; and a picture that isn't the business's own is never read. So are an icon, a QR code a phone can
  * read, a cropped picture, one cut to a circle, words with an effect, curved and wavy words, a graphic in its colors,
- * a frame (empty, and with a picture that's never stretched), a photo grid, a chart with its bars and its words, and a
- * free photo from the photo library's own address and nowhere else. No database, and no network: fonts come from the
+ * a frame (empty, and with a picture that's never stretched), a photo grid, a chart with its bars and its words, a
+ * table with its rows and its words, and a free photo from the photo library's own address and nowhere else. No database, and no network: fonts come from the
  * files the worker ships.
  */
 import { readFileSync } from 'node:fs';
@@ -22,10 +22,12 @@ import {
   type DesignPicture,
   type GraphicLayer,
   type ImageLayer,
+  type TableLayer,
   type TextEffect,
   type TextLayer,
 } from '@hfos/core/addons/design/doc';
 import { bendOf, bentTall, curvedTo, wavyTo } from '@hfos/core/addons/design/curve';
+import { TABLE_LOOK_KEYS, type TableLookKey } from '@hfos/core/addons/design/drawn-tables';
 import {
   FRAME_STARTERS,
   frameCropped,
@@ -49,6 +51,7 @@ import {
   newPage,
   newQr,
   newShape,
+  newTable,
   newText,
   withBackground,
   withLayer,
@@ -1298,6 +1301,135 @@ describe('charts', () => {
       const drawn = await png(withLayer(blankDoc(), l), 0.25);
       const blank = await count(drawn, { left: 0, top: 0, width: 270, height: 270 }, WHITE, 0);
       expect(270 * 270 - blank, kind).toBeGreaterThan(200);
+    }
+  });
+});
+
+describe('tables', () => {
+  const page = pageSizeOf(POST);
+  const BLUE = [29, 78, 216] as const;
+  const WHITE = [255, 255, 255] as const;
+  const INK = [26, 29, 35] as const;
+  const whole = { left: 0, top: 0, width: 1080, height: 1080 };
+  const PRICES = [
+    ['Service', 'What you get', 'Price'],
+    ['Mowing', 'Front and back', '$45'],
+    ['Edging', 'Along the walk', '$15'],
+  ];
+  // Words 30 tall: a row of one line is 63.6 tall, so three rows are 190.8.
+  const ROW = 63.6;
+  const top = { left: 140, top: 300, width: 800, height: 63 };
+  const rest = { left: 140, top: 365, width: 800, height: 126 };
+
+  /** One table on a white page: three rows of three, 800 wide from (140, 300), as tall as its words need. */
+  const one = (over: Partial<TableLayer> = {}, look: TableLookKey = 'band'): DesignDoc =>
+    withLayer(blankDoc(), {
+      ...newTable(page, look, { color: '#1d4ed8', font: 'Poppins', cells: PRICES }),
+      x: 140,
+      y: 300,
+      width: 800,
+      height: 191,
+      size: 30,
+      ...over,
+    });
+  const png = async (doc: DesignDoc, scale = 1): Promise<Buffer> =>
+    (await drawPages({ doc, page, scale, type: 'image/png' }, deps()))[0]!.bytes;
+
+  it('draws its heading as a band of its color with white words on it, and its other rows in ink', async () => {
+    const drawn = await png(one());
+    const band = await count(drawn, top, BLUE);
+    expect(band).toBeGreaterThan(800 * 63 * 0.8);
+    expect(band).toBeLessThan(800 * 63);
+    // The band is the only thing in its color, and it's in the top row and nowhere else.
+    expect(await count(drawn, whole, BLUE)).toBe(band);
+    expect(await count(drawn, top, WHITE, 8)).toBeGreaterThan(1500);
+    expect(await count(drawn, top, INK, 30)).toBe(0);
+    // Under it, the words are in the table's ink, on the page.
+    expect(await count(drawn, rest, INK, 30)).toBeGreaterThan(2500);
+    expect((await pixel(drawn, 145, 400)).slice(0, 3)).toEqual([...WHITE]);
+    // On a pale color white wouldn't read, so the heading's words are the table's ink there too.
+    const pale = await png(one({ color: '#ffe066' }));
+    expect(await count(pale, top, INK, 30)).toBeGreaterThan(1500);
+    // And nothing is drawn past its last row.
+    const under = { left: 0, top: 300 + 194, width: 1080, height: 300 };
+    expect(await count(drawn, under, WHITE, 0)).toBe(1080 * 300);
+  });
+
+  it('is never shorter than its words: told to be shorter, it still shows every row', async () => {
+    const drawn = await png(one({ height: 10 }));
+    expect(await count(drawn, top, BLUE)).toBeGreaterThan(800 * 63 * 0.8);
+    const last = { left: 140, top: Math.round(300 + ROW * 2) + 2, width: 800, height: 58 };
+    expect(await count(drawn, last, INK, 30)).toBeGreaterThan(900);
+  });
+
+  it('given more room than its words need, its rows share it', async () => {
+    // Twice as tall: every row is, so the band is too.
+    const drawn = await png(one({ height: 382 }));
+    const band = { left: 140, top: 300, width: 800, height: 127 };
+    expect(await count(drawn, band, BLUE)).toBeGreaterThan(800 * 127 * 0.88);
+    expect(await count(drawn, whole, BLUE)).toBe(await count(drawn, band, BLUE));
+    // Its words sit in the middle of their taller rows: the last row's are well down the page.
+    const last = { left: 140, top: 300 + 280, width: 800, height: 80 };
+    expect(await count(drawn, last, INK, 30)).toBeGreaterThan(900);
+  });
+
+  it('tints every other row when it’s striped, and leaves the rows between to the page', async () => {
+    const more = [...PRICES, ['Hedges', 'Up to 6 ft', '$60']];
+    const drawn = await png(
+      one({ cells: more, height: 255, header: 'none', lines: 'none', stripes: true }),
+    );
+    // With no heading, the second and the fourth rows are tinted: the table's color, a good deal paler.
+    for (const row of [1, 3]) {
+      const [r, g, b] = await pixel(drawn, 145, Math.round(300 + ROW * row + 8));
+      expect(r).toBeGreaterThan(218);
+      expect(r).toBeLessThan(238);
+      expect(g).toBeGreaterThan(224);
+      expect(g).toBeLessThan(244);
+      expect(b).toBeGreaterThan(244);
+    }
+    for (const row of [0, 2])
+      expect((await pixel(drawn, 145, Math.round(300 + ROW * row + 8))).slice(0, 3)).toEqual([
+        ...WHITE,
+      ]);
+  });
+
+  it('draws a line round every cell in a grid, and none when it has no lines', async () => {
+    const bare = await png(one({ header: 'none', lines: 'none' }));
+    const grid = await png(one({ header: 'none', lines: 'grid' }));
+    // Its left edge, between the rows' words and clear of them: a firm line down it in a grid, the page without.
+    const edge = { left: 140, top: 300, width: 2, height: 190 };
+    expect(await count(bare, edge, WHITE, 0)).toBe(2 * 190);
+    expect(await count(grid, edge, WHITE, 0)).toBeLessThan(2 * 190 * 0.2);
+    // And a fainter one under each row, right across.
+    const under = { left: 160, top: Math.round(300 + ROW) - 2, width: 760, height: 4 };
+    expect(await count(bare, under, WHITE, 0)).toBe(760 * 4);
+    expect(await count(grid, under, WHITE, 0)).toBeLessThan(760 * 3);
+  });
+
+  it('lines a column up where it’s told: prices on the right', async () => {
+    // The last 60 across of the table, less the room a cell keeps round its words.
+    const right = { left: 940 - 60, top: 365, width: 40, height: 126 };
+    const left = await png(one({ lines: 'none' }));
+    expect(await count(left, right, WHITE, 0)).toBe(40 * 126);
+    const lined = await png(one({ lines: 'none', aligns: ['left', 'left', 'right'] }));
+    expect(await count(lined, right, INK, 30)).toBeGreaterThan(150);
+  });
+
+  it('turns with its box', async () => {
+    // Turned half way round about its top left corner, it's above and left of it, its band at the bottom.
+    const drawn = await png(one({ x: 940, y: 491, rotation: 180 }));
+    const band = { left: 140, top: 491 - 63, width: 800, height: 63 };
+    const inked = await count(drawn, band, BLUE);
+    expect(inked).toBeGreaterThan(800 * 63 * 0.8);
+    expect(await count(drawn, whole, BLUE)).toBe(inked);
+  });
+
+  it('draws every ready-made table, each with something to show', async () => {
+    for (const look of TABLE_LOOK_KEYS) {
+      const l = newTable(page, look, { color: '#1d4ed8', font: 'Poppins' });
+      const drawn = await png(withLayer(blankDoc(), l), 0.25);
+      const blank = await count(drawn, { left: 0, top: 0, width: 270, height: 270 }, WHITE, 0);
+      expect(270 * 270 - blank, look).toBeGreaterThan(200);
     }
   });
 });

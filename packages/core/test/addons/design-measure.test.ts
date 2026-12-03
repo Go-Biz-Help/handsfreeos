@@ -23,6 +23,7 @@ import {
   shownLength,
   sizeShown,
 } from '../../src/addons/design/sizes';
+import { DESIGN_WORDS } from '../../src/addons/design/words';
 import {
   applySteps,
   outlineOf,
@@ -71,6 +72,25 @@ describe('a size as a person reads it', () => {
     expect(lengthTyped(320, 'px')).toBe(320);
     expect(lengthTyped(3.25, 'in')).toBe(312);
     expect(shownLength(lengthTyped(3.25, 'in'), 'in')).toBe(3.25);
+  });
+
+  it('reads either way on any page (Show sizes in): an inch is 96 pixels', () => {
+    // A square post, read in inches; a flyer, read in pixels.
+    const post = pageSizeOf(DESIGN_SIZES.find((s) => s.key === 'square')!);
+    const flyer = pageSizeOf(DESIGN_SIZES.find((s) => s.key === 'flyer')!);
+    expect(shownLength(post.width, 'in')).toBe(11.25);
+    expect([shownLength(flyer.width, 'px'), shownLength(flyer.height, 'px')]).toEqual([816, 1056]);
+    // Two inches typed on the post is 192 of its pixels, and reads as 2 again.
+    expect(lengthTyped(2, 'in')).toBe(192);
+    expect(shownLength(192, 'in')).toBe(2);
+    // The words say which the page is measured in, and its size the other way.
+    const P = DESIGN_WORDS.editor.panel;
+    expect(P.sizePlace('in')).toBe('Size and place, in inches');
+    expect(P.units).toEqual({ px: 'Pixels', in: 'Inches' });
+    expect(P.showInNote('px')).toContain('measured in pixels');
+    expect(P.showInNote('in')).toContain('measured in inches');
+    expect(P.pageIn(816, 1056, 'px')).toBe('That’s 816 × 1056 pixels.');
+    expect(P.pageIn(11.25, 11.25, 'in')).toBe('That’s 11.25 × 11.25 inches.');
   });
 });
 

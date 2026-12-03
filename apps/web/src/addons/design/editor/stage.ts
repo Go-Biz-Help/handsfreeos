@@ -2,7 +2,8 @@
  * The page in Design Studio's editor (docs/designstudio.md, "The editor"): the drawing engine's side of it. It draws a
  * page of a design's drawing, lets one thing or several be picked (by a click, or by dragging a box round them),
  * moved, resized and turned (things in a group go together), asks for the menu on a right-click, shows a lock on a
- * locked thing that's picked, says how big a thing is as it's resized and how far it's turned as it turns, holds a thing the way it's
+ * locked thing that's picked, says how big a thing is as it's resized (in pixels or inches, as the person reads
+ * sizes) and how far it's turned as it turns, says which cell of a table was double-clicked, holds a thing the way it's
  * locked, snaps a dragged thing to the page and to the others, and draws the same drawing off-screen for a download
  * or a small picture, so a file always matches the screen. How each thing is drawn is core's (`@hfos/core/addons/design/nodes`), which this file hands the engine to:
  * the worker draws from the same code. Everything it's told and everything it says is in the page's own units; React
@@ -27,8 +28,16 @@ import {
   type SnapGuide,
 } from '@hfos/core/addons/design/layout';
 import {
+  tableCellAt,
+  tableLayout,
+  type TableLaid,
+  type TableSpec,
+} from '@hfos/core/addons/design/drawn-tables';
+import type { ChartMeasure } from '@hfos/core/addons/design/charts';
+import {
   classOf,
   dressNode,
+  fontMeasure,
   layOutPage,
   makeNode,
   nodeBox,
@@ -121,6 +130,28 @@ const picturesFrom = (srcOf: SrcOf): PictureSource => ({
   load: loadPicture,
   qr: qrSquaresOf,
 });
+
+// ------------------------------------------------------------------------------------------------ measuring words
+
+let pen: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * How wide words come out in a font, by a plain canvas of our own: what a table is laid out with here, the same sums
+ * it's drawn by (core's `fontMeasure`). Undefined where there's no canvas, which leaves core's own guess.
+ */
+export function measureIn(font: string): ChartMeasure | undefined {
+  if (pen === undefined)
+    pen =
+      typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+  return pen ? fontMeasure(pen, font) : undefined;
+}
+
+/** A table laid out as the page draws it: where its rows and columns are, and how tall its words make it. */
+export const tableLaid = (
+  table: TableSpec & { readonly font: string },
+  width: number,
+  height: number,
+): TableLaid | null => tableLayout(table, width, height, measureIn(table.font));
 
 // ------------------------------------------------------------------------------------------------ a file of it
 
@@ -308,6 +339,8 @@ export interface StageSays {
   cropPicture(id: string): void;
   /** An empty frame was double-clicked, to choose the picture that goes in it. */
   fillFrame(id: string): void;
+  /** A table's cell was double-clicked, to type in it; or, while one is typed in, another was clicked. */
+  editCell(id: string, row: number, col: number): void;
   /** What a dragged thing is lined up with, for the words under the page ("Centered on the page"). */
   guides(guides: readonly SnapGuide[]): void;
   /** The zoom changed from the page itself (pinch, or Ctrl and the wheel). */
@@ -359,6 +392,8 @@ export class DesignStage {
   private layers: readonly DesignLayer[] = [];
   private pickedIds: readonly string[] = [];
   private hiddenId: string | null = null;
+  /** The table being typed in: its cells are clicked to type in them, and it stays where it is. */
+  private typingId: string | null = null;
   /** A picked thing that was pressed: let go without a drag, it alone (with its group) stays picked. */
   private narrowTo: string | null = null;
   /** What moved or changed size in this one drag, until it's all said together. */
@@ -380,8 +415,8 @@ export class DesignStage {
     srcOf: SrcOf,
     private readonly says: StageSays,
     accent: string,
-    /** What the design is measured in, for the size said as a thing is resized. */
-    private readonly unit: DesignUnit = 'px',
+    /** The measure the size is said in as a thing is resized: the page's own until `showIn` says the other. */
+    private unit: DesignUnit = 'px',
   ) {
     // Only the page being worked on marks an empty frame as a place for a picture: a file never does.
     this.pictures = { ...picturesFrom(srcOf), marks: true };
@@ -596,10 +631,13 @@ export class DesignStage {
     page: { background: string; layers: readonly DesignLayer[] },
     pickedIds: readonly string[],
     editingId: string | null,
+    /** The cell of a table being typed in: its words are left off, since the box to type in shows them. */
+    cell: { readonly id: string; readonly row: number; readonly col: number } | null = null,
   ): void {
     if (this.gone) return;
     this.paper.fill(page.background);
     this.layers = page.layers;
+    this.typingId = cell?.id ?? null;
     const seen = new Set<string>();
     page.layers.forEach((l, i) => {
       seen.add(l.id);
@@ -615,7 +653,11 @@ export class DesignStage {
         this.things.add(node);
       }
       dressNode(node, l, this.pictures, () => this.stage.batchDraw());
-      node.draggable(!l.locked && !(l.lockX && l.lockY));
+      if (l.kind === 'table') {
+        node.setAttr('typing', cell?.id === l.id ? [cell.row, cell.col] : null);
+        this.fitTable(node, l.height);
+      }
+      node.draggable(!l.locked && !(l.lockX && l.lockY) && l.id !== cell?.id);
       // Held one way: a drag leaves it where it is that way, whatever is dragged along with it.
       node.setAttr(
         'dragBoundFunc',
@@ -642,6 +684,11 @@ export class DesignStage {
     this.pick();
   }
 
+  /** Says sizes in pixels or in inches from now on, as the person picked (Show sizes in). */
+  showIn(unit: DesignUnit): void {
+    this.unit = unit;
+  }
+
   /** Draws the words again in a font that has just arrived: the engine measured them in a stand-in until then. */
   fontsArrived(): void {
     if (this.gone) return;
@@ -652,8 +699,34 @@ export class DesignStage {
         text.fontFamily('');
         text.fontFamily(family);
       }
+    // A table's words may come out wider or narrower in their own font, and so taller or shorter.
+    for (const l of this.layers) {
+      if (l.kind !== 'table') continue;
+      const node = this.nodes.get(l.id);
+      if (node) this.fitTable(node, l.height);
+    }
     this.frame.forceUpdate();
     this.stage.batchDraw();
+  }
+
+  /**
+   * Makes a table's box as tall as it's drawn: at least `least`, and as tall as its words need when that's more
+   * (they're never cut off), so its frame and its handles sit round what shows.
+   */
+  private fitTable(node: Shape, least: number): void {
+    const spec = node.getAttr('spec') as (TableSpec & { font: string }) | undefined;
+    if (!spec?.cells) return;
+    const laid = tableLaid(spec, node.width(), least);
+    if (laid) node.height(Math.max(least, laid.ys[laid.ys.length - 1] ?? 0));
+  }
+
+  /** The cell of a table that the pointer is over; null off the table. */
+  private cellAt(node: Shape): [row: number, col: number] | null {
+    const spec = node.getAttr('spec') as (TableSpec & { font: string }) | undefined;
+    const at = node.getRelativePointerPosition();
+    if (!spec?.cells || !at) return null;
+    const laid = tableLaid(spec, node.width(), node.height());
+    return laid ? tableCellAt(laid, at.x, at.y) : null;
   }
 
   /** A thing with whatever it's grouped with on this page. */
@@ -708,8 +781,11 @@ export class DesignStage {
     if (layers.length === 1) {
       const layer = layers[0]!;
       const line = layer.kind === 'shape' && layer.shape === 'line';
+      // A table grows and shrinks words and all from a corner, like a box of words; its sides only make it wider or
+      // taller, unless it's told to keep its shape.
+      const table = layer.kind === 'table';
       // A shape, a graphic and a picture in a frame, unless told to keep the shape they have.
-      const free = !line && layer.kind !== 'text' && !keepsShape(layer);
+      const free = !line && layer.kind !== 'text' && !table && !keepsShape(layer);
       this.frame.setAttrs({
         resizeEnabled: !layer.locked,
         rotateEnabled: !layer.locked && !layer.lockTurn,
@@ -719,7 +795,7 @@ export class DesignStage {
           ? sides
           : layer.kind === 'text'
             ? [...corners, ...sides]
-            : free
+            : free || (table && !keepsShape(layer))
               ? [...corners, ...sides, 'top-center', 'bottom-center']
               : // A picture, an icon, a QR code and a shape told to keep theirs.
                 corners,
@@ -779,6 +855,15 @@ export class DesignStage {
     node.on('mousedown touchstart', (e) => {
       // The right button opens the menu, which picks what it was pressed on itself.
       if ((e.evt as MouseEvent).button === 2) return;
+      // A table being typed in: a press on another of its cells types there. The box being typed in keeps the keys.
+      if (this.typingId === id) {
+        const cell = this.cellAt(node);
+        if (cell) {
+          e.evt.preventDefault();
+          this.says.editCell(id, cell[0], cell[1]);
+        }
+        return;
+      }
       this.press(id, !!(e.evt as MouseEvent).shiftKey);
     });
     node.on('click tap', () => {
@@ -793,7 +878,10 @@ export class DesignStage {
       const layer = this.layers.find((l) => l.id === id);
       if (!layer || layer.locked) return;
       if (layer.kind === 'text') this.says.editWords(id);
-      else if (isEmptyFrame(layer)) this.says.fillFrame(id);
+      else if (layer.kind === 'table') {
+        const cell = this.cellAt(node);
+        if (cell) this.says.editCell(id, cell[0], cell[1]);
+      } else if (isEmptyFrame(layer)) this.says.fillFrame(id);
       else if (layer.kind === 'image') this.says.cropPicture(id);
     });
     node.on('dragstart', () => {
@@ -863,8 +951,28 @@ export class DesignStage {
       const ry = Math.max(MIN_SIDE / 2, oval.radiusY() * sy);
       oval.setAttrs({ radiusX: rx, radiusY: ry, offsetX: -rx, offsetY: -ry });
     } else {
-      node.width(Math.max(MIN_SIDE, node.width() * sx));
-      node.height(Math.max(MIN_SIDE, node.height() * sy));
+      const spec = node.getAttr('spec') as (TableSpec & { font: string }) | undefined;
+      if (spec?.cells) {
+        // A table: a corner makes it bigger or smaller words and all; a side only makes it wider or taller, and
+        // then it's as tall as its words need at its new width, or as tall as it's been made when that's more.
+        const anchor = this.frame.getActiveAnchor() ?? '';
+        const side = anchor.startsWith('middle') || anchor.endsWith('center');
+        const width = Math.max(MIN_SIDE, node.width() * sx);
+        const size = side ? spec.size : Math.min(2000, Math.max(4, spec.size * sx));
+        if (!side) node.setAttr('spec', { ...spec, size });
+        const was = this.layers.find((l) => l.id === node.id());
+        const kept = was?.kind === 'table' ? was.height : node.height();
+        const least = !side
+          ? (node.height() * size) / spec.size
+          : anchor.startsWith('middle')
+            ? kept
+            : node.height() * sy;
+        node.width(width);
+        this.fitTable(node, Math.max(MIN_SIDE, least));
+      } else {
+        node.width(Math.max(MIN_SIDE, node.width() * sx));
+        node.height(Math.max(MIN_SIDE, node.height() * sy));
+      }
     }
     node.scaleX(1);
     node.scaleY(1);
@@ -883,7 +991,14 @@ export class DesignStage {
       const oval = node as Konva.Ellipse;
       return { ...at, width: tidy(oval.radiusX() * 2), height: tidy(oval.radiusY() * 2) };
     }
-    return { ...at, width: tidy(node.width()), height: tidy(node.height()) };
+    const spec = node.getAttr('spec') as (TableSpec & { font: string }) | undefined;
+    return {
+      ...at,
+      width: tidy(node.width()),
+      height: tidy(node.height()),
+      // A table's words are a size of their own, which a corner changes.
+      ...(spec?.cells ? { size: tidy(spec.size) } : {}),
+    };
   }
 
   // ---------------------------------------------------------------- its size and its turn, said as it changes

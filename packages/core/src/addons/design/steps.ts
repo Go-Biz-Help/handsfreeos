@@ -1,8 +1,8 @@
 /**
  * Changing a drawing a step at a time (docs/designstudio.md, "The Assistant changes a design"): what the Assistant
  * does in place of dragging things about the page. A change is a short list of steps, done in order, all or none:
- * add words, a shape, a picture, the logo, an icon, a chart, a QR code, a free photo, a frame or a photo grid; put a
- * picture in a frame or take it out; change, copy or remove a thing; group things or take a group apart; add, copy, recolor,
+ * add words, a shape, a picture, the logo, an icon, a chart, a table, a QR code, a free photo, a frame or a photo grid; put
+ * a picture in a frame or take it out; change, copy or remove a thing; group things or take a group apart; add, copy, recolor,
  * move or remove a page. And a design read as a list of what's on each page, each thing with its id, so a step can name one.
  *
  * Pure: it answers a new drawing and what each step did, in words for the card that waits for the person's OK. A
@@ -33,6 +33,7 @@ import {
   type DesignLayer,
   type DesignPicture,
   type PictureFrame,
+  type TableLayer,
   type TextEffect,
 } from './doc';
 import { isFontName } from '../../look/fonts';
@@ -84,6 +85,7 @@ import {
   newPage,
   newQr,
   newShape,
+  newTable,
   newText,
   pageIndexOf,
   qrLinkOf,
@@ -99,6 +101,17 @@ import {
   withPage,
   withPageMoved,
 } from './things';
+import {
+  TABLE_SIZE_LEAST,
+  TABLE_SIZE_MOST,
+  tableHeightAfter,
+  tableLook,
+  tableSize,
+  type TableAlign,
+  type TableCells,
+  type TableHeader,
+  type TableLines,
+} from './drawn-tables';
 import { DESIGN_STEP_WORDS as W } from './words';
 
 export interface StepsContext {
@@ -212,19 +225,21 @@ function graphicOf(said: string, refuse: (why: string) => never): string {
   );
 }
 
-/** The parts of a step that only a chart has. */
+/** The parts of a step that only a chart has, and the ones only a table has. Both have `ink`. */
 const CHART_KEYS = [
   'chart',
   'data',
   'of',
   'many',
-  'ink',
   'names',
   'numbers',
   'before',
   'after',
   'scale',
 ] as const;
+const TABLE_KEYS = ['table', 'cells', 'header', 'side', 'stripes', 'lines', 'aligns'] as const;
+/** What changes how tall a table's words come out: its words, their size and font, what's bold, and its box. */
+const TABLE_TALL_KEYS = ['cells', 'size', 'font', 'header', 'side', 'width', 'height'] as const;
 
 /**
  * A chart's names and numbers as a step may leave them: a list has at least one, a one-number kind exactly one, only
@@ -242,6 +257,23 @@ function chartChecked(
   if (!isOneNumber(kind) && of !== undefined) refuse(W.chartOfNotHere(CHART_NAMES[kind]));
   if (kind === 'dots' && of && (!Number.isInteger(of) || of > CHART_DOTS_MOST))
     refuse(W.chartDotsOf(CHART_DOTS_MOST));
+}
+
+/**
+ * A table's words as a step may leave them: every row as long as the first, and a place said for no more columns
+ * than it has.
+ */
+function tableChecked(
+  cells: TableCells,
+  aligns: readonly TableAlign[] | undefined,
+  refuse: (why: string) => never,
+): void {
+  const first = cells[0]?.length ?? 0;
+  if (!first) refuse(W.tableCellsNeeded);
+  cells.forEach((row, i) => {
+    if (row.length !== first) refuse(W.tableUneven(first, i + 1, row.length));
+  });
+  if (aligns && aligns.length > first) refuse(W.tableAlignsMany(first, aligns.length));
 }
 
 /** About how tall a box of words comes out, in the page's units: a bent one as tall as its arc's frame. */
@@ -298,7 +330,9 @@ function patchFor(
                   ? W.notForGraphic(what)
                   : l.kind === 'chart'
                     ? W.notForChart(what)
-                    : W.notForPicture(what),
+                    : l.kind === 'table'
+                      ? W.notForTable(what)
+                      : W.notForPicture(what),
     );
 
   if (s.text !== undefined) {
@@ -307,13 +341,19 @@ function patchFor(
     parts.push(W.newWords(s.text));
   }
   if (s.font !== undefined) {
-    if (l.kind !== 'text' && l.kind !== 'chart') not('font');
+    if (l.kind !== 'text' && l.kind !== 'chart' && l.kind !== 'table') not('font');
     const f = fontOf(s.font, ctx.kit, refuse);
     patch.font = f.font;
     patch.fontFrom = f.from;
     parts.push(W.parts.font);
   }
-  if (TYPE_KEYS.some((k) => s[k] !== undefined)) {
+  if (l.kind === 'table' && TYPE_KEYS.some((k) => s[k] !== undefined)) {
+    // A table's words have a size, and that's all: its heading and its side are what's bold, and its columns line up.
+    if (TYPE_KEYS.some((k) => k !== 'size' && s[k] !== undefined))
+      not('bold, italic, underline, spacing or align of its own: aligns lines up its columns');
+    patch.size = tidy(Math.min(TABLE_SIZE_MOST, Math.max(TABLE_SIZE_LEAST, s.size!)));
+    parts.push(W.parts.type);
+  } else if (TYPE_KEYS.some((k) => s[k] !== undefined)) {
     if (l.kind !== 'text') not('words to set in bold, line up or resize');
     if (s.size !== undefined) patch.size = tidy(s.size);
     if (s.italic !== undefined) patch.italic = s.italic;
@@ -342,7 +382,8 @@ function patchFor(
       l.kind === 'icon' ||
       l.kind === 'qr' ||
       l.kind === 'graphic' ||
-      l.kind === 'chart'
+      l.kind === 'chart' ||
+      l.kind === 'table'
     ) {
       patch.color = c.color;
       patch.colorFrom = c.from;
@@ -422,9 +463,14 @@ function patchFor(
     if (s.color3 !== undefined) patch.color3 = colorOf(s.color3, ctx.kit, refuse).color;
     parts.push(W.parts.colors);
   }
-  if (CHART_KEYS.some((k) => s[k] !== undefined)) {
-    if (l.kind !== 'chart') not('names, numbers or other parts of a chart');
-    const chart = l as ChartLayer;
+  if (CHART_KEYS.some((k) => s[k] !== undefined) && l.kind !== 'chart')
+    not('names, numbers or other parts of a chart');
+  if (TABLE_KEYS.some((k) => s[k] !== undefined) && l.kind !== 'table')
+    not('cells, heading or other parts of a table');
+  if (s.ink !== undefined && l.kind !== 'chart' && l.kind !== 'table')
+    not('ink: that’s the color of a chart’s or a table’s words');
+  if (l.kind === 'chart' && (s.ink !== undefined || CHART_KEYS.some((k) => s[k] !== undefined))) {
+    const chart = l;
     // Another kind first: the names and numbers said with it are the new kind's.
     const swapped = s.chart !== undefined && s.chart !== chart.chart;
     if (swapped) {
@@ -460,6 +506,39 @@ function patchFor(
       if (s.after !== undefined) patch.after = s.after || undefined;
       if (s.scale !== undefined) patch.scale = s.scale === 1 ? undefined : s.scale;
       parts.push(W.parts.shows);
+    }
+  }
+  if (l.kind === 'table' && (s.ink !== undefined || TABLE_KEYS.some((k) => s[k] !== undefined))) {
+    if (s.cells !== undefined) {
+      patch.cells = s.cells.map((row) => [...row]);
+      parts.push(W.parts.cells);
+    }
+    const cells = (patch.cells as TableCells | undefined) ?? l.cells;
+    if (s.aligns !== undefined) patch.aligns = s.aligns.length ? [...s.aligns] : undefined;
+    else if (s.cells !== undefined && l.aligns)
+      // Fewer columns: the places said for the ones that went are dropped.
+      patch.aligns = l.aligns.slice(0, tableSize(cells).cols);
+    if (s.cells !== undefined || s.aligns !== undefined) tableChecked(cells, s.aligns, refuse);
+    // A ready-made look first: a part said with it changes that part of it.
+    const look = s.table === undefined ? null : tableLook(s.table);
+    if (look) {
+      patch.header = look.header;
+      patch.side = look.side || undefined;
+      patch.stripes = look.stripes || undefined;
+      patch.lines = look.lines;
+    }
+    if (s.header !== undefined) patch.header = s.header;
+    if (s.side !== undefined) patch.side = s.side || undefined;
+    if (s.stripes !== undefined) patch.stripes = s.stripes || undefined;
+    if (s.lines !== undefined) patch.lines = s.lines;
+    if (
+      [s.table, s.header, s.side, s.stripes, s.lines, s.aligns].some((said) => said !== undefined)
+    )
+      parts.push(W.parts.tableLook);
+    if (s.ink !== undefined) {
+      // Kept as picked: only a table's own color follows the brand kit.
+      patch.ink = colorOf(s.ink, ctx.kit, refuse).color;
+      parts.push(W.parts.colors);
     }
   }
   if (s.link !== undefined) {
@@ -551,9 +630,9 @@ function patchFor(
       const side = tidy(s.width ?? s.height!);
       patch.width = side;
       patch.height = side;
-    } else if (l.kind === 'graphic' || l.kind === 'chart') {
-      // One that keeps its shape has its other side worked out, from the graphic or the kind of chart it is by now;
-      // the width decides.
+    } else if (l.kind === 'graphic' || l.kind === 'chart' || l.kind === 'table') {
+      // One that keeps its shape has its other side worked out, from the graphic or the kind of chart it is by now,
+      // or the rows a table has by now; the width decides.
       const keeps = s.lockRatio ?? (patch.graphic ? !!patch.lockRatio : !!l.lockRatio);
       const wide = (patch.width as number | undefined) ?? l.width;
       const tall = (patch.height as number | undefined) ?? l.height;
@@ -561,6 +640,11 @@ function patchFor(
         const width = s.width ?? (s.height! * wide) / tall;
         patch.width = tidy(Math.max(1, width));
         patch.height = tidy(Math.max(1, (width * tall) / wide));
+        if (l.kind === 'table' && s.size === undefined) {
+          // A table that keeps its shape is made bigger or smaller words and all, as its corner handle makes it.
+          const size = (l.size * (patch.width as number)) / wide;
+          patch.size = tidy(Math.min(TABLE_SIZE_MOST, Math.max(TABLE_SIZE_LEAST, size)));
+        }
       } else {
         if (s.width !== undefined) patch.width = tidy(s.width);
         if (s.height !== undefined) patch.height = tidy(s.height);
@@ -634,14 +718,22 @@ function patchFor(
     if (
       l.kind !== 'graphic' &&
       l.kind !== 'chart' &&
+      l.kind !== 'table' &&
       !isFilledFrame(l) &&
       (l.kind !== 'shape' || l.shape === 'line')
     )
       not(
-        'shape to keep or let go: a box, a circle, a graphic, a chart or a frame has, and a picture always keeps its own',
+        'shape to keep or let go: a box, a circle, a graphic, a chart, a table or a frame has, and a picture always keeps its own',
       );
     patch.lockRatio = s.lockRatio || undefined;
     parts.push(W.parts.ratio);
+  }
+  if (l.kind === 'table' && TABLE_TALL_KEYS.some((k) => k in patch)) {
+    // As tall as its words need by now, and as airy as it was: by a guess at how wide words come out, which the
+    // editor's own pen says exactly the next time the table is changed there.
+    const now = { ...l, ...patch } as TableLayer;
+    const height = tableHeightAfter(l, now);
+    if (height !== now.height) patch.height = height;
   }
   if (s.x !== undefined) patch.x = tidy(s.x);
   if (s.y !== undefined) patch.y = tidy(s.y);
@@ -851,6 +943,34 @@ export function applySteps(
           ),
           { chart: undefined, data: undefined, of: undefined, color: undefined, font: undefined },
         );
+        break;
+      }
+      case 'add_table': {
+        // Its words are the person's own: a table is never put down with ours standing in.
+        const cells = s.cells ?? refuse(W.tableCellsNeeded);
+        tableChecked(cells, s.aligns, refuse);
+        const { index, no } = pageAtStep();
+        const c = colorOf(s.color ?? 'brand', ctx.kit, refuse);
+        const f = fontOf(s.font ?? 'brand', ctx.kit, refuse);
+        const layer: TableLayer = {
+          ...newTable(on(index).page, s.table ?? 'band', {
+            color: c.color,
+            font: f.font,
+            count: doc.pages[index]!.layers.length,
+            cells,
+            ...(s.aligns?.length ? { aligns: s.aligns } : {}),
+          }),
+          ...(c.from ? { colorFrom: c.from } : {}),
+          ...(f.from ? { fontFrom: f.from } : {}),
+        };
+        const { rows, cols } = tableSize(layer.cells);
+        putAs(layer, index, no, W.addTable(rows, cols), {
+          table: undefined,
+          cells: undefined,
+          aligns: undefined,
+          color: undefined,
+          font: undefined,
+        });
         break;
       }
       case 'add_qr': {
@@ -1110,6 +1230,7 @@ export interface OutlineThing {
     | 'icon'
     | 'graphic'
     | 'chart'
+    | 'table'
     | 'qr'
     | 'frame'
     | 'box'
@@ -1152,13 +1273,25 @@ export interface OutlineThing {
   readonly of?: number;
   /** A chart whose columns, bars, slices or steps each have a color of their own. */
   readonly many?: true;
-  /** The color of a chart's names and numbers. */
+  /** The color of a chart's names and numbers, or of a table's words. */
   readonly ink?: string;
   /** What a chart hides: its names, its numbers. */
   readonly hides?: readonly ('names' | 'numbers')[];
   /** What's written before and after a chart's numbers. */
   readonly before?: string;
   readonly after?: string;
+  /** A table's words: its rows, top to bottom, each a list of its cells, left to right. */
+  readonly cells?: TableCells;
+  /** How a table's first row stands out: none (it's a row like the rest), bold, or fill (a band of the table's color). */
+  readonly header?: TableHeader;
+  /** A table whose first column is in bold: the names down its side. */
+  readonly side?: true;
+  /** A table with every other row tinted. */
+  readonly stripes?: true;
+  /** A table's lines: none, rows (between the rows), grid (round every cell) or box (rows, and a frame round it). */
+  readonly lines?: TableLines;
+  /** How each of a table's columns lines up, left to right, when one says: left, center or right. */
+  readonly aligns?: readonly TableAlign[];
   /** The link a QR code opens. */
   readonly link?: string;
   /** Who took a free photo. */
@@ -1208,6 +1341,7 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
         ...((l.kind === 'shape' ||
           l.kind === 'graphic' ||
           l.kind === 'chart' ||
+          l.kind === 'table' ||
           isFilledFrame(l)) &&
         l.lockRatio
           ? (['ratio'] as const)
@@ -1304,6 +1438,24 @@ export function outlineOf(doc: DesignDoc): OutlinePage[] {
           ...rest,
         };
       }
+      if (l.kind === 'table')
+        return {
+          ...at,
+          is: 'table',
+          cells: l.cells,
+          header: l.header,
+          ...(l.side ? { side: true as const } : {}),
+          ...(l.stripes ? { stripes: true as const } : {}),
+          lines: l.lines,
+          ...(l.aligns?.length ? { aligns: l.aligns } : {}),
+          height: whole(l.height),
+          color: l.color,
+          ink: l.ink,
+          font: l.font,
+          size: whole(l.size),
+          ...(l.colorFrom || l.fontFrom ? { followsBrand: true as const } : {}),
+          ...rest,
+        };
       if (l.kind === 'qr')
         return {
           ...at,

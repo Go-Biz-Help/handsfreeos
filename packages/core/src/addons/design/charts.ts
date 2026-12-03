@@ -418,8 +418,8 @@ export const roughMeasure: ChartMeasure = (text, size, bold) =>
 
 const clamp = (n: number, low: number, high: number): number => Math.min(high, Math.max(low, n));
 
-/** Words cut to fit a width, with … where they were cut. '' when not even one letter fits. */
-function fitted(
+/** Words cut to fit a width, with … where they were cut. '' when not even one letter fits. A table's cells use it too. */
+export function fitted(
   text: string,
   size: number,
   bold: boolean,

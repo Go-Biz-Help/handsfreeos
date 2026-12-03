@@ -148,7 +148,7 @@ function layerWithBrand(l: DesignLayer, kit: BrandKit, page: PageSize): DesignLa
     const color = l.colorFrom ? brandColor(l.colorFrom, kit) : l.color;
     return color === l.color ? l : { ...l, color };
   }
-  if (l.kind === 'chart') {
+  if (l.kind === 'chart' || l.kind === 'table') {
     const color = l.colorFrom ? brandColor(l.colorFrom, kit) : l.color;
     const font = l.fontFrom ? brandFontFor(l.fontFrom, kit) : l.font;
     return color === l.color && font === l.font ? l : { ...l, color, font };

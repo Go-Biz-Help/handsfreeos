@@ -40,7 +40,9 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  * - Size and place: a box's width and height are typed, free at first, and Keep shape works one out from the other.
  *   A typed angle turns it about its middle, so back at 0 it is where it was. Lock X holds it against the arrow keys
  *   while it still moves up and down, and Lock angle holds the angle. Fit box to words takes a heading's box down to
- *   its words, and Undo brings it back. The holds are saved with the design.
+ *   its words, and Undo brings it back. The holds are saved with the design. Show sizes in swaps pixels for
+ *   inches, at 96 pixels to an inch: a width typed in inches is that many pixels when it's switched back, and the
+ *   pick is still there after a reload, where the page's size is said both ways.
  * - Picking, locking, shapes and fonts: a star from Shapes keeps its shape and is a Star in Layers. A box dragged
  *   across the page picks both things on it; the right-click menu groups them, takes the group apart, and locks the
  *   star, which then says it's locked, stays put under the arrow keys, and is unlocked from its notice. Layers locks
@@ -75,6 +77,13 @@ import { createBusiness, signUpAndConfirm } from './helpers';
  *   one removed. Rows pasted from a spreadsheet fill the chart, and Undo takes them back in one step. Made a pie
  *   it keeps its rows and loses Before and After; made a progress ring it keeps its first number, and says what
  *   it's out of. It's all kept after a reload.
+ * - Tables: ten ready-made ones, each on a tile. One lands with words to type over. Enter types in its first cell,
+ *   Tab goes on and Shift+Tab back, and words too long for their cell go onto more lines, the table growing taller
+ *   for them. A row is added under the one being typed in and taken out again, without leaving it. Rows pasted from
+ *   a spreadsheet fill the cells from the one they're pasted in, and Undo takes them back in one step. Tab past the
+ *   last cell is a new row. Its first row, its stripes, its lines and where a column's words sit are its own to
+ *   change. Bigger words make it taller, and a height typed shorter than its words isn't taken. It's all kept after
+ *   a reload.
  */
 async function turnOnDesign(page: Page, email: string, workspaceId: string) {
   const made = await page.request.post(`${WORKER}/test/staff/make-admin`, { data: { email } });
@@ -931,6 +940,42 @@ test('an owner types a box’s size and angle, holds it in place, and fits a box
   await expect(editor.getByTestId('design-keep-shape')).toHaveAttribute('aria-pressed', 'true');
   await expect(editor.getByTestId('design-angle')).toBeDisabled();
   await expect(editor.getByTestId('design-width')).toHaveValue('200');
+
+  // Show sizes in: a post's sizes are in pixels until Inches is picked, at 96 pixels to an inch. A width typed
+  // in inches is taken in inches, and back in pixels it's that many pixels.
+  const props = editor.getByTestId('design-props');
+  const pixels = editor.getByTestId('design-unit-px');
+  const inches = editor.getByTestId('design-unit-in');
+  await expect(pixels).toHaveAttribute('aria-selected', 'true');
+  await expect(props).toContainText('Size and place, in pixels');
+  await expect(editor.getByTestId('design-unit-note')).toHaveCount(0);
+  await inches.click();
+  await expect(inches).toHaveAttribute('aria-selected', 'true');
+  await expect(props).toContainText('Size and place, in inches');
+  await expect(editor.getByTestId('design-unit-note')).toContainText('96 pixels make an inch');
+  await expect(width).toHaveValue('2.08');
+  await expect(height).toHaveValue('0.52');
+  await width.fill('3');
+  await expect(height).toHaveValue('0.75');
+  await pixels.click();
+  await expect(width).toHaveValue('288');
+  await expect(height).toHaveValue('72');
+  await expect(editor.getByTestId('design-unit-note')).toHaveCount(0);
+
+  // The pick is the person's own, kept in their browser: still there after a reload, with nothing picked too,
+  // where the page's size is said both ways.
+  await inches.click();
+  await saved(page);
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await expect(inches).toHaveAttribute('aria-selected', 'true');
+  await expect(editor.getByTestId('design-page-size')).toContainText('1080 × 1080');
+  await expect(editor.getByTestId('design-page-size-in')).toHaveText(
+    'That’s 11.25 × 11.25 inches.',
+  );
+  await editor.getByTestId('design-rail-layers').click();
+  await editor.getByTestId('design-layer').last().click();
+  await expect(width).toHaveValue('3');
 });
 
 test('an owner adds a star, picks things with a dragged box and the right-click menu, locks one, and tries fonts before keeping one', async ({
@@ -1717,4 +1762,174 @@ test('an owner adds a chart, types and pastes its numbers, and makes the columns
   await expect(kind).toHaveValue('ring');
   await expect(number(1)).toHaveValue('1250');
   await expect(of).toHaveValue('5000');
+});
+
+test('an owner adds a table, types in its cells, pastes rows from a spreadsheet and changes how it looks', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(240_000);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { email } = await signUpAndConfirm(page, 'design-tables');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Price list');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const title = editor.getByTestId('design-props-title');
+  const paper = editor.getByTestId('design-page');
+
+  // Tables: ten ready-made ones, each on a tile.
+  await editor.getByTestId('design-rail-tables').click();
+  await expect(editor.getByTestId('design-tables').getByRole('button')).toHaveCount(10);
+
+  // One with a colored heading lands picked: four rows of three, with words to type over.
+  await editor.getByTestId('design-add-table-band').click();
+  await expect(title).toHaveText('Table');
+  const rows = editor.getByTestId('design-table-rows');
+  const cols = editor.getByTestId('design-table-cols');
+  await expect(rows).toHaveText('4');
+  await expect(cols).toHaveText('3');
+  const hint = editor.getByTestId('design-table-hint');
+  await expect(hint).toContainText('Double-click a cell');
+  const height = editor.getByTestId('design-height');
+  const tall = async () => Number(await height.inputValue());
+  const snug = await tall();
+
+  // Enter types in its first cell, over the words that were there. Tab goes on to the next cell.
+  await paper.focus();
+  await page.keyboard.press('Enter');
+  const typing = editor.getByTestId('design-table-typing');
+  await expect(typing).toBeFocused();
+  await expect(typing).toHaveValue('Service');
+  await expect(hint).toHaveText('Typing in row 1, column 1.');
+  await page.keyboard.type('What we do');
+  await expect(typing).toHaveValue('What we do');
+  await page.keyboard.press('Tab');
+  await expect(typing).toHaveValue('What you get');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(hint).toHaveText('Typing in row 2, column 1.');
+
+  // Words too long for their cell go onto more lines, and the table is taller for them. Shift+Tab goes back, and
+  // Esc is done, with the table still picked.
+  await page.keyboard.type('Gutter cleaning for a home with one storey, front and back');
+  await page.keyboard.press('Shift+Tab');
+  await expect(typing).toHaveValue('Price');
+  await page.keyboard.press('Escape');
+  await expect(typing).toHaveCount(0);
+  await expect(title).toHaveText('Table');
+  expect(await tall()).toBeGreaterThan(snug);
+
+  // A row under the one being typed in, and out again, without leaving the cell.
+  await page.keyboard.press('Enter');
+  await expect(typing).toHaveValue('What we do');
+  await editor.getByTestId('design-table-row-here').click();
+  await expect(rows).toHaveText('5');
+  await expect(typing).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(hint).toHaveText('Typing in row 2, column 1.');
+  await expect(typing).toHaveValue('');
+  await editor.getByTestId('design-table-row-out').click();
+  await expect(rows).toHaveText('4');
+  await page.keyboard.press('Escape');
+  await expect(typing).toHaveCount(0);
+
+  // A column added at the end, and taken out.
+  await editor.getByTestId('design-table-col-more').click();
+  await expect(cols).toHaveText('4');
+  await editor.getByTestId('design-table-col-less').click();
+  await expect(cols).toHaveText('3');
+
+  // Rows copied from a spreadsheet fill the cells from the one they're pasted in, and the table grows to hold
+  // them. Undo takes them back in one step.
+  await paper.focus();
+  await page.keyboard.press('Enter');
+  await expect(typing).toBeFocused();
+  await page.evaluate(() =>
+    navigator.clipboard.writeText(
+      'Mow\tFront and back\t$45\nEdge\tAlong the walk\t$15\nHedge\tUp to 6 ft\t$60\nLeaves\tBagged\t$80\nMulch\tPer yard\t$95\n',
+    ),
+  );
+  await page.keyboard.press('ControlOrMeta+V');
+  await expect(rows).toHaveText('5');
+  await expect(typing).toHaveValue('Mow');
+  await page.keyboard.press('Escape');
+  await editor.getByTestId('design-undo').click();
+  await expect(rows).toHaveText('4');
+  await editor.getByTestId('design-redo').click();
+  await expect(rows).toHaveText('5');
+
+  // Enter goes down a row, as in a spreadsheet. Tab past the last cell is a new row to type in, and Enter in the
+  // last row is done.
+  await paper.focus();
+  await page.keyboard.press('Enter');
+  for (let i = 0; i < 4; i += 1) await page.keyboard.press('Enter');
+  await expect(hint).toHaveText('Typing in row 5, column 1.');
+  await expect(typing).toHaveValue('Mulch');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(typing).toHaveValue('$95');
+  await page.keyboard.press('Tab');
+  await expect(rows).toHaveText('6');
+  await expect(hint).toHaveText('Typing in row 6, column 1.');
+  await page.keyboard.type('Weeding');
+  await page.keyboard.press('Enter');
+  await expect(typing).toHaveCount(0);
+
+  // How it looks: its first row in bold with no band, striped, a line round every cell, and the middle column's
+  // words in the middle. A price list starts with its prices on the right.
+  const header = editor.getByTestId('design-table-header');
+  await expect(header).toHaveValue('fill');
+  await header.selectOption('bold');
+  const stripes = editor.getByTestId('design-table-stripes');
+  await stripes.check();
+  const lines = editor.getByTestId('design-table-lines');
+  await lines.selectOption('grid');
+  const second = editor.getByTestId('design-table-align-2');
+  const third = editor.getByTestId('design-table-align-3');
+  await expect(third).toHaveAttribute('aria-label', 'Column 3: on the right. Click to change.');
+  await expect(second).toHaveAttribute('aria-label', 'Column 2: on the left. Click to change.');
+  await second.click();
+  await expect(second).toHaveAttribute('aria-label', 'Column 2: in the middle. Click to change.');
+
+  // Bigger words make it taller. A height typed shorter than its words isn't taken; a taller one is.
+  const before = await tall();
+  const size = editor.getByTestId('design-table-size');
+  await size.fill('44');
+  await expect.poll(tall).toBeGreaterThan(before);
+  const needs = await tall();
+  await height.fill('40');
+  await size.focus();
+  await expect(height).toHaveValue(String(needs));
+  await height.fill(String(needs + 100));
+  await size.focus();
+  await expect(height).toHaveValue(String(needs + 100));
+  await saved(page);
+
+  // It's kept: the table in Layers by name, with its rows, its look and its words.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  const layers = editor.getByTestId('design-layer');
+  await expect(layers).toHaveCount(1);
+  await expect(layers.first()).toContainText('Table');
+  await layers.first().click();
+  await expect(title).toHaveText('Table');
+  await expect(rows).toHaveText('6');
+  await expect(cols).toHaveText('3');
+  await expect(header).toHaveValue('bold');
+  await expect(stripes).toBeChecked();
+  await expect(lines).toHaveValue('grid');
+  await expect(second).toHaveAttribute('aria-label', 'Column 2: in the middle. Click to change.');
+  await expect(size).toHaveValue('44');
+  await expect(height).toHaveValue(String(needs + 100));
+  await paper.focus();
+  await page.keyboard.press('Enter');
+  await expect(typing).toHaveValue('Mow');
 });

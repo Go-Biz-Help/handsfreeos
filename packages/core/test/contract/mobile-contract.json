@@ -3622,6 +3622,7 @@
                     "add_icon",
                     "add_graphic",
                     "add_chart",
+                    "add_table",
                     "add_qr",
                     "add_photo",
                     "add_frame",
@@ -3637,7 +3638,7 @@
                     "move_page",
                     "remove_page"
                   ],
-                  "description": "add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page."
+                  "description": "add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page."
                 },
                 "thingId": {
                   "description": "The thing to change, copy or remove: its id from design_get_design.",
@@ -3679,12 +3680,12 @@
                   ]
                 },
                 "font": {
-                  "description": "\"brand\" for the brand kit’s font, \"heading\" for its heading font, or a font’s name. Either of the kit’s follows it from then on. For words, or for a chart’s names and numbers.",
+                  "description": "\"brand\" for the brand kit’s font, \"heading\" for its heading font, or a font’s name. Either of the kit’s follows it from then on. For words, a chart’s names and numbers, or a table’s words.",
                   "type": "string",
                   "maxLength": 60
                 },
                 "size": {
-                  "description": "The words’ size, in the page’s units.",
+                  "description": "The words’ size, in the page’s units. For a table too: the size of all its words; it grows taller or shorter to fit them.",
                   "type": "number",
                   "minimum": 4,
                   "maximum": 2000
@@ -3733,7 +3734,7 @@
                   "maximum": 8
                 },
                 "color": {
-                  "description": "The color of words, of a shape, of a line, of an icon, of a QR code’s squares, a graphic’s main color, or a chart’s: \"brand\", \"white\", \"black\", or hex like #1c7ed6.",
+                  "description": "The color of words, of a shape, of a line, of an icon, of a QR code’s squares, a graphic’s main color, a chart’s, or a table’s (its heading’s band and its stripes): \"brand\", \"white\", \"black\", or hex like #1c7ed6.",
                   "type": "string",
                   "maxLength": 30
                 },
@@ -3872,7 +3873,7 @@
                   "type": "boolean"
                 },
                 "ink": {
-                  "description": "The color of a chart’s names and numbers, and of its faint lines: pick one that reads on the page behind it, like \"white\" on a dark page.",
+                  "description": "The color of a chart’s names and numbers and its faint lines, or of a table’s words and lines: pick one that reads on the page behind it, like \"white\" on a dark page.",
                   "type": "string",
                   "maxLength": 30
                 },
@@ -3895,10 +3896,68 @@
                   "maxLength": 6
                 },
                 "scale": {
-                  "description": "For a chart: how big its names and numbers are, beside the size the chart picks for its box. 1 is as picked, 1.5 half as big again, 0.5 half the size.",
+                  "description": "For a chart: how big its words are, beside the size it picks for its box. 1 is as picked, 1.5 half as big again, 0.5 half the size.",
                   "type": "number",
                   "minimum": 0.5,
                   "maximum": 2
+                },
+                "table": {
+                  "description": "For add_table, or to give a table another ready-made look: band (colored heading), band-stripes (colored heading, striped), band-grid (colored heading, boxed), lines (simple lines), stripes (striped), grid (boxed cells), box (in a box), bare (no lines), side (names down the side), side-band (heading and names). Left out of add_table: band. header, side, stripes and lines change one part of a look.",
+                  "type": "string",
+                  "enum": [
+                    "band",
+                    "band-stripes",
+                    "band-grid",
+                    "lines",
+                    "stripes",
+                    "grid",
+                    "box",
+                    "bare",
+                    "side",
+                    "side-band"
+                  ]
+                },
+                "cells": {
+                  "description": "For add_table, or a table’s new words: its rows, top to bottom, each a list of its cells, left to right; up to 20 rows of up to 8 cells, every row the same length (\"\" for an empty cell). The first row is its heading unless header is none. Use the person’s own prices, hours and dates: never make them up. New cells replace all of the old, so to change one cell send every row back with that cell changed.",
+                  "minItems": 1,
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  }
+                },
+                "header": {
+                  "description": "For a table: its first row. none: like every other row. bold: in bold, with a line under it. fill: on a band of the table’s color.",
+                  "type": "string",
+                  "enum": ["none", "bold", "fill"]
+                },
+                "side": {
+                  "description": "For a table: true puts its first column in bold, like the days in opening hours.",
+                  "type": "boolean"
+                },
+                "stripes": {
+                  "description": "For a table: true puts every other row on a pale band of its color.",
+                  "type": "boolean"
+                },
+                "lines": {
+                  "description": "For a table: its lines. none; rows: one between rows; grid: one round every cell; box: one round the whole table.",
+                  "type": "string",
+                  "enum": ["none", "rows", "grid", "box"]
+                },
+                "aligns": {
+                  "description": "For a table: where each column’s words sit, a left, center or right for each column in order. Prices and numbers read best on the right. A column left out sits left.",
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": ["left", "center", "right"]
+                  }
                 },
                 "link": {
                   "description": "For add_qr, or a QR code’s new link: the web address a phone opens when its camera reads the code.",
@@ -4100,7 +4159,7 @@
                   "maximum": 20000
                 },
                 "height": {
-                  "description": "Not for words: they’re as tall as they need.",
+                  "description": "Not for words: they’re as tall as they need. For a table it’s the least it’s tall: one is never shorter than its words need.",
                   "type": "number",
                   "minimum": 1,
                   "maximum": 20000
@@ -4133,7 +4192,7 @@
                   "type": "boolean"
                 },
                 "lockRatio": {
-                  "description": "For a box, a circle, a graphic, a chart or a frame: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do.",
+                  "description": "For a box, a circle, a graphic, a chart, a table or a frame: its width and height change together from now on, so it keeps its shape (a table’s words grow and shrink with it). A picture, an icon and a QR code always do.",
                   "type": "boolean"
                 },
                 "order": {

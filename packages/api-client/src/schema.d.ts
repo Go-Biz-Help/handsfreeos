@@ -39928,17 +39928,21 @@ export interface operations {
                          * @enum {string}
                          */
                         align?: "left" | "center" | "right";
+                        /** @description For a table: where each column’s words sit, a left, center or right for each column in order. Prices and numbers read best on the right. A column left out sits left. */
+                        aligns?: ("left" | "center" | "right")[];
                         /** @description A page’s color: for change_page and add_page. */
                         background?: string;
                         /** @description For a chart: written before each number, like "$". "" takes it off. */
                         before?: string;
                         bold?: boolean;
+                        /** @description For add_table, or a table’s new words: its rows, top to bottom, each a list of its cells, left to right; up to 20 rows of up to 8 cells, every row the same length ("" for an empty cell). The first row is its heading unless header is none. Use the person’s own prices, hours and dates: never make them up. New cells replace all of the old, so to change one cell send every row back with that cell changed. */
+                        cells?: string[][];
                         /**
                          * @description For add_chart, or to make a chart another kind. column (column chart: compare a few numbers side by side), bar (bar chart: compare numbers with longer names), line (line chart: show a number changing over time), area (area chart: show a number changing over time, filled in), pie (pie chart: show the shares of a whole), donut (donut chart: show the shares of a whole, as a ring), funnel (funnel chart: show how many are left at each step), progress (progress bar: show how far along one number is), ring (progress ring: show one number as part of a ring), dots (progress dots: show a count like 9 out of 10). progress, ring and dots show one number out of another; the rest show a list of them. A chart made another kind keeps its names and numbers as far as the new kind holds them.
                          * @enum {string}
                          */
                         chart?: "column" | "bar" | "line" | "area" | "pie" | "donut" | "funnel" | "progress" | "ring" | "dots";
-                        /** @description The color of words, of a shape, of a line, of an icon, of a QR code’s squares, a graphic’s main color, or a chart’s: "brand", "white", "black", or hex like #1c7ed6. */
+                        /** @description The color of words, of a shape, of a line, of an icon, of a QR code’s squares, a graphic’s main color, a chart’s, or a table’s (its heading’s band and its stripes): "brand", "white", "black", or hex like #1c7ed6. */
                         color?: string;
                         /** @description A graphic’s second color, for one drawn in two or three: the ring on a seal, the small sparkles, every second flag. Left out, the one the graphic starts in. */
                         color2?: string;
@@ -39958,10 +39962,10 @@ export interface operations {
                             value: number;
                         }[];
                         /**
-                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.
+                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out. group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background), move_page (to: earlier or later), remove_page.
                          * @enum {string}
                          */
-                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_graphic" | "add_chart" | "add_qr" | "add_photo" | "add_frame" | "add_grid" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page";
+                        do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_graphic" | "add_chart" | "add_table" | "add_qr" | "add_photo" | "add_frame" | "add_grid" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page";
                         /**
                          * @description An effect on words: shadow, glow, outline, hollow (the letters’ outline alone), highlight (a band of color behind them), soft (a wide soft shadow below), solid (a shadow with a hard edge), block (letters with depth), trail (fainter copies behind), split (a copy in two opposite colors either side), neon (pale letters glowing in their own color), sticker (a thick edge all round and a little shadow) or shifted (the letters’ outline with their fill a step away); none takes it off.
                          * @enum {string}
@@ -39973,7 +39977,7 @@ export interface operations {
                         effectColor?: string;
                         /** @description A shape’s fill: a color, or "none" for an outline only. For a QR code, the color behind its squares, or "none". */
                         fill?: string;
-                        /** @description "brand" for the brand kit’s font, "heading" for its heading font, or a font’s name. Either of the kit’s follows it from then on. For words, or for a chart’s names and numbers. */
+                        /** @description "brand" for the brand kit’s font, "heading" for its heading font, or a font’s name. Either of the kit’s follows it from then on. For words, a chart’s names and numbers, or a table’s words. */
                         font?: string;
                         /**
                          * @description The shape a picture is cut to: oval (a circle when it’s square), a drawn shape’s key (star, heart, hexagon…), or box for none. On an empty frame, the shape the frame is.
@@ -39987,14 +39991,24 @@ export interface operations {
                          * @enum {string}
                          */
                         grid?: "two-across" | "two-down" | "three-across" | "three-down" | "four" | "big-left" | "big-right" | "big-top" | "big-bottom" | "big-top-three" | "big-left-three" | "one-two" | "six" | "nine";
-                        /** @description Not for words: they’re as tall as they need. */
+                        /**
+                         * @description For a table: its first row. none: like every other row. bold: in bold, with a line under it. fill: on a band of the table’s color.
+                         * @enum {string}
+                         */
+                        header?: "none" | "bold" | "fill";
+                        /** @description Not for words: they’re as tall as they need. For a table it’s the least it’s tall: one is never shorter than its words need. */
                         height?: number;
                         /** @description For add_icon, or to swap an icon: what it shows, in a word or two, like phone, check, star, house, wrench, calendar or heart. */
                         icon?: string;
-                        /** @description The color of a chart’s names and numbers, and of its faint lines: pick one that reads on the page behind it, like "white" on a dark page. */
+                        /** @description The color of a chart’s names and numbers and its faint lines, or of a table’s words and lines: pick one that reads on the page behind it, like "white" on a dark page. */
                         ink?: string;
                         italic?: boolean;
                         lineHeight?: number;
+                        /**
+                         * @description For a table: its lines. none; rows: one between rows; grid: one round every cell; box: one round the whole table.
+                         * @enum {string}
+                         */
+                        lines?: "none" | "rows" | "grid" | "box";
                         /**
                          * @description Lined up on the page: left, center, right, top, middle or bottom.
                          * @enum {string}
@@ -40003,7 +40017,7 @@ export interface operations {
                         /** @description For add_qr, or a QR code’s new link: the web address a phone opens when its camera reads the code. */
                         link?: string;
                         locked?: boolean;
-                        /** @description For a box, a circle, a graphic, a chart or a frame: its width and height change together from now on, so it keeps its shape. A picture, an icon and a QR code always do. */
+                        /** @description For a box, a circle, a graphic, a chart, a table or a frame: its width and height change together from now on, so it keeps its shape (a table’s words grow and shrink with it). A picture, an icon and a QR code always do. */
                         lockRatio?: boolean;
                         /** @description Held so it can’t be turned in the editor. */
                         lockTurn?: boolean;
@@ -40069,22 +40083,31 @@ export interface operations {
                         radius?: number;
                         /** @description Turned to this many degrees clockwise, about its middle, so it stays where it is unless x or y is given too. */
                         rotation?: number;
-                        /** @description For a chart: how big its names and numbers are, beside the size the chart picks for its box. 1 is as picked, 1.5 half as big again, 0.5 half the size. */
+                        /** @description For a chart: how big its words are, beside the size it picks for its box. 1 is as picked, 1.5 half as big again, 0.5 half the size. */
                         scale?: number;
                         /**
                          * @description For add_shape and add_frame. Left out: rect. A drawn shape (star, arrow, heart…) is filled and outlined like a box. A frame is any of them but line.
                          * @enum {string}
                          */
                         shape?: "rect" | "rounded" | "ellipse" | "line" | "triangle" | "right-triangle" | "diamond" | "pentagon" | "hexagon" | "octagon" | "star" | "burst" | "arrow" | "double-arrow" | "chevron" | "heart" | "speech-bubble" | "plus" | "parallelogram" | "trapezoid";
-                        /** @description The words’ size, in the page’s units. */
+                        /** @description For a table: true puts its first column in bold, like the days in opening hours. */
+                        side?: boolean;
+                        /** @description The words’ size, in the page’s units. For a table too: the size of all its words; it grows taller or shorter to fit them. */
                         size?: number;
                         /** @description Space between letters: 0 to 0.2. */
                         spacing?: number;
+                        /** @description For a table: true puts every other row on a pale band of its color. */
+                        stripes?: boolean;
                         /**
                          * @description For add_words: how big they start. Left out: body, or heading for words in a look.
                          * @enum {string}
                          */
                         style?: "heading" | "subheading" | "body";
+                        /**
+                         * @description For add_table, or to give a table another ready-made look: band (colored heading), band-stripes (colored heading, striped), band-grid (colored heading, boxed), lines (simple lines), stripes (striped), grid (boxed cells), box (in a box), bare (no lines), side (names down the side), side-band (heading and names). Left out of add_table: band. header, side, stripes and lines change one part of a look.
+                         * @enum {string}
+                         */
+                        table?: "band" | "band-stripes" | "band-grid" | "lines" | "stripes" | "grid" | "box" | "bare" | "side" | "side-band";
                         /** @description For change on a frame with a picture in it: true takes the picture out and leaves the empty frame where it is. */
                         takeOut?: boolean;
                         /** @description The words: for add_words, or new words for a box of words. */
@@ -40792,6 +40815,49 @@ export interface operations {
                                 width: number;
                                 x: number;
                                 y: number;
+                            } | {
+                                aligns?: ("left" | "center" | "right")[];
+                                cells: string[][];
+                                /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                color: string;
+                                /** @enum {string} */
+                                colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                font: string;
+                                /** @enum {string} */
+                                fontFrom?: "brand" | "heading";
+                                group?: string;
+                                /**
+                                 * @default bold
+                                 * @enum {string}
+                                 */
+                                header?: "none" | "bold" | "fill";
+                                height: number;
+                                id: string;
+                                /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                ink: string;
+                                /** @enum {string} */
+                                kind: "table";
+                                /**
+                                 * @default rows
+                                 * @enum {string}
+                                 */
+                                lines?: "none" | "rows" | "grid" | "box";
+                                /** @default false */
+                                locked?: boolean;
+                                lockRatio?: boolean;
+                                lockTurn?: boolean;
+                                lockX?: boolean;
+                                lockY?: boolean;
+                                /** @default 1 */
+                                opacity?: number;
+                                /** @default 0 */
+                                rotation?: number;
+                                side?: boolean;
+                                size: number;
+                                stripes?: boolean;
+                                width: number;
+                                x: number;
+                                y: number;
                             })[];
                             size?: {
                                 height: number;
@@ -41312,6 +41378,49 @@ export interface operations {
                                     /** @default 0 */
                                     rotation: number;
                                     scale?: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    aligns?: ("left" | "center" | "right")[];
+                                    cells: string[][];
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    font: string;
+                                    /** @enum {string} */
+                                    fontFrom?: "brand" | "heading";
+                                    group?: string;
+                                    /**
+                                     * @default bold
+                                     * @enum {string}
+                                     */
+                                    header: "none" | "bold" | "fill";
+                                    height: number;
+                                    id: string;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    ink: string;
+                                    /** @enum {string} */
+                                    kind: "table";
+                                    /**
+                                     * @default rows
+                                     * @enum {string}
+                                     */
+                                    lines: "none" | "rows" | "grid" | "box";
+                                    /** @default false */
+                                    locked: boolean;
+                                    lockRatio?: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    side?: boolean;
+                                    size: number;
+                                    stripes?: boolean;
                                     width: number;
                                     x: number;
                                     y: number;
@@ -89207,6 +89316,49 @@ export interface operations {
                                     width: number;
                                     x: number;
                                     y: number;
+                                } | {
+                                    aligns?: ("left" | "center" | "right")[];
+                                    cells: string[][];
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    font: string;
+                                    /** @enum {string} */
+                                    fontFrom?: "brand" | "heading";
+                                    group?: string;
+                                    /**
+                                     * @default bold
+                                     * @enum {string}
+                                     */
+                                    header: "none" | "bold" | "fill";
+                                    height: number;
+                                    id: string;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    ink: string;
+                                    /** @enum {string} */
+                                    kind: "table";
+                                    /**
+                                     * @default rows
+                                     * @enum {string}
+                                     */
+                                    lines: "none" | "rows" | "grid" | "box";
+                                    /** @default false */
+                                    locked: boolean;
+                                    lockRatio?: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    side?: boolean;
+                                    size: number;
+                                    stripes?: boolean;
+                                    width: number;
+                                    x: number;
+                                    y: number;
                                 })[];
                                 size?: {
                                     height: number;
@@ -89237,6 +89389,8 @@ export interface operations {
                         revision: number;
                         size: string;
                         sizeKey: string | null;
+                        /** @enum {boolean} */
+                        tables: true;
                         template: boolean;
                         /** @enum {string} */
                         unit: "px" | "in";
@@ -89785,6 +89939,49 @@ export interface operations {
                                         width: number;
                                         x: number;
                                         y: number;
+                                    } | {
+                                        aligns?: ("left" | "center" | "right")[];
+                                        cells: string[][];
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        color: string;
+                                        /** @enum {string} */
+                                        colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                        font: string;
+                                        /** @enum {string} */
+                                        fontFrom?: "brand" | "heading";
+                                        group?: string;
+                                        /**
+                                         * @default bold
+                                         * @enum {string}
+                                         */
+                                        header: "none" | "bold" | "fill";
+                                        height: number;
+                                        id: string;
+                                        /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                        ink: string;
+                                        /** @enum {string} */
+                                        kind: "table";
+                                        /**
+                                         * @default rows
+                                         * @enum {string}
+                                         */
+                                        lines: "none" | "rows" | "grid" | "box";
+                                        /** @default false */
+                                        locked: boolean;
+                                        lockRatio?: boolean;
+                                        lockTurn?: boolean;
+                                        lockX?: boolean;
+                                        lockY?: boolean;
+                                        /** @default 1 */
+                                        opacity: number;
+                                        /** @default 0 */
+                                        rotation: number;
+                                        side?: boolean;
+                                        size: number;
+                                        stripes?: boolean;
+                                        width: number;
+                                        x: number;
+                                        y: number;
                                     })[];
                                     size?: {
                                         height: number;
@@ -90109,6 +90306,49 @@ export interface operations {
                                     /** @default 0 */
                                     rotation: number;
                                     scale?: number;
+                                    width: number;
+                                    x: number;
+                                    y: number;
+                                } | {
+                                    aligns?: ("left" | "center" | "right")[];
+                                    cells: string[][];
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    color: string;
+                                    /** @enum {string} */
+                                    colorFrom?: "brand" | "soft" | "deep" | "text" | "onBrand" | "onDeep";
+                                    font: string;
+                                    /** @enum {string} */
+                                    fontFrom?: "brand" | "heading";
+                                    group?: string;
+                                    /**
+                                     * @default bold
+                                     * @enum {string}
+                                     */
+                                    header: "none" | "bold" | "fill";
+                                    height: number;
+                                    id: string;
+                                    /** @description A color as six hex digits, lower case, like #2d69d8. */
+                                    ink: string;
+                                    /** @enum {string} */
+                                    kind: "table";
+                                    /**
+                                     * @default rows
+                                     * @enum {string}
+                                     */
+                                    lines: "none" | "rows" | "grid" | "box";
+                                    /** @default false */
+                                    locked: boolean;
+                                    lockRatio?: boolean;
+                                    lockTurn?: boolean;
+                                    lockX?: boolean;
+                                    lockY?: boolean;
+                                    /** @default 1 */
+                                    opacity: number;
+                                    /** @default 0 */
+                                    rotation: number;
+                                    side?: boolean;
+                                    size: number;
+                                    stripes?: boolean;
                                     width: number;
                                     x: number;
                                     y: number;
