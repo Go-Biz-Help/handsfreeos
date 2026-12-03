@@ -118,6 +118,63 @@ export async function resolveUnsubscribeToken(
   };
 }
 
+/** Who a HandsFreeOS news email's link unsubscribes (Admin → Broadcasts, 20261027039900). */
+export interface BroadcastUnsubscribeTarget {
+  readonly recipientId: string;
+  readonly broadcastId: string;
+  readonly userId: string;
+  /** Their account's address now; null when the account was deleted. */
+  readonly address: string | null;
+  /** They unsubscribed already. */
+  readonly unsubscribed: boolean;
+}
+
+/**
+ * Who a link from one of HandsFreeOS's own news emails unsubscribes, or null when the link is wrong or isn't one. The
+ * same links and codes as a business's campaign email: the recipient's id is a broadcast's recipient instead.
+ */
+export async function resolveBroadcastUnsubscribe(
+  db: Db,
+  links: UnsubscribeLinks,
+  token: string,
+): Promise<BroadcastUnsubscribeTarget | null> {
+  const recipientId = verifyUnsubscribeToken(links, token);
+  if (!recipientId) return null;
+  return asWorker(db, {}, async (tx) => {
+    const [r] = await rows<{ id: string; broadcast_id: string; user_id: string }>(
+      tx,
+      sql`select id, broadcast_id, user_id from platform.broadcast_recipients where id = ${recipientId}::uuid`,
+    );
+    if (!r) return null;
+    const [p] = await rows<{ email: string | null; unsubscribed: boolean }>(
+      tx,
+      sql`select email, unsubscribed from private.broadcast_people(array[${r.user_id}::uuid]::uuid[])`,
+    );
+    return {
+      recipientId: r.id,
+      broadcastId: r.broadcast_id,
+      userId: r.user_id,
+      address: p?.email ?? null,
+      unsubscribed: !!p?.unsubscribed,
+    };
+  });
+}
+
+/** Stops HandsFreeOS's news emails to them. Doing it twice is fine. */
+export async function unsubscribeFromBroadcasts(
+  db: Db,
+  t: BroadcastUnsubscribeTarget,
+  source: 'link' | 'one_click',
+): Promise<void> {
+  await asWorker(db, {}, (tx) =>
+    tx.execute(
+      sql`insert into platform.broadcast_unsubscribes (user_id, source, broadcast_id)
+          values (${t.userId}, ${source}, ${t.broadcastId})
+          on conflict (user_id) do nothing`,
+    ),
+  );
+}
+
 /** An address as a person may see it on a page anyone with the link can open: `j•••@example.com`. */
 export function maskAddress(address: string): string {
   const [local = '', domain = ''] = address.split('@');

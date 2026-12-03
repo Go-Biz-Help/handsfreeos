@@ -8512,6 +8512,71 @@ export const providerBalances = platform.table('provider_balances', {
 });
 
 /**
+ * Admin → Broadcasts (20261027039900): an email and/or a notification under the bell from HandsFreeOS to the people
+ * who use it, written and sent by staff admins. News honours unsubscribes and shows under the bell only; a notice goes
+ * to everyone and buzzes their phones too.
+ */
+export const broadcasts = platform.table('broadcasts', {
+  id: id(),
+  kind: text('kind').notNull().default('news'),
+  sendEmail: boolean('send_email').notNull().default(true),
+  sendApp: boolean('send_app').notNull().default(true),
+  subject: text('subject').notNull().default(''),
+  fromName: text('from_name').notNull().default('HandsFreeOS'),
+  title: text('title').notNull().default(''),
+  body: text('body').notNull().default(''),
+  buttonLabel: text('button_label').notNull().default(''),
+  buttonUrl: text('button_url').notNull().default(''),
+  audiencePeople: text('audience_people').notNull().default('owners'),
+  audienceBusinesses: text('audience_businesses').notNull().default('all'),
+  audienceWorkspaceIds: uuid('audience_workspace_ids')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  status: text('status').notNull().default('draft'),
+  sendAt: ts('send_at'),
+  pausedReason: text('paused_reason'),
+  startedAt: ts('started_at'),
+  appDoneAt: ts('app_done_at'),
+  finishedAt: ts('finished_at'),
+  createdBy: userRef('created_by'),
+  updatedBy: userRef('updated_by'),
+  sentBy: userRef('sent_by'),
+  ...timestamps(),
+});
+
+/** Who each broadcast went to, written as it starts to send, with how their email went. No address is copied. */
+export const broadcastRecipients = platform.table(
+  'broadcast_recipients',
+  {
+    id: id(),
+    broadcastId: uuid('broadcast_id')
+      .notNull()
+      .references(() => broadcasts.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    emailStatus: text('email_status').notNull().default('none'),
+    emailError: text('email_error'),
+    emailedAt: ts('emailed_at'),
+    providerMessageId: text('provider_message_id'),
+    notifiedAt: ts('notified_at'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [unique('broadcast_recipients_once').on(t.broadcastId, t.userId)],
+);
+
+/** People who unsubscribed from HandsFreeOS's news emails. Important notices still reach them. */
+export const broadcastUnsubscribes = platform.table('broadcast_unsubscribes', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  source: text('source').notNull(),
+  broadcastId: uuid('broadcast_id').references(() => broadcasts.id, { onDelete: 'set null' }),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+/**
  * Affiliates (20261027014000, HANDSFREEOS_AFFILIATES_IMPLEMENTATION_PLAN.md): people who sell HandsFreeOS itself for
  * a share of what the businesses they send pay. HandsFreeOS's own program, so it sits in `platform` beside the
  * founding spots. The share everyone gets is one row.

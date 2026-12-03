@@ -190,6 +190,7 @@ import {
   providerBalanceJobs,
 } from './money/provider-balances';
 import { opinlyJobs } from './opinly';
+import { broadcastJobs } from './broadcasts/send';
 import { planJobs } from './money/subscriptions';
 import { oldBillJobs } from './migrations/stop-old-bill';
 import { pushJobs } from './push/send';
@@ -749,6 +750,8 @@ export const jobs: JobMap = {
   ...affiliatePayoutJobs,
   // What's left with Twilio, Deepgram and fal.ai (Admin → Money, 20261027039800), read every hour.
   ...providerBalanceJobs,
+  // Admin → Broadcasts (20261027039900): one per broadcast, at its time, a batch of emails a run.
+  ...broadcastJobs,
   // The AI's hearing and voice, billed from its running totals every quarter of an hour.
   [SPEECH_JOBS.charge]: runSpeechCharge,
   // Retired: the campaign's month went on the balance before the card paid it (telephony/texting-fees.ts). A row

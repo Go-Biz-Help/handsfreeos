@@ -14,12 +14,18 @@ import { cn } from '@/lib/utils';
 import { useWorkspaceShell } from './workspace-shell';
 
 const IN_A_BUSINESS = /^\/app\/w\/[0-9a-f-]{36}(?=[/?#]|$)/;
+/** A message from HandsFreeOS (Admin → Broadcasts, 20261027039900): it names no business. */
+const ANNOUNCEMENT = /^\/app\/announcements\/([0-9a-f-]{36})$/;
 
 /**
- * Where the web opens a notification's path: the business's page, or the support desk. Null for one only the phone
- * opens (a sign-in to the extension, which the web asks about on its own).
+ * Where the web opens a notification's path: the business's page, or the support desk. A message from HandsFreeOS
+ * belongs to no business, so it opens in the one the bell is in. Null for one only the phone opens (a sign-in to the
+ * extension, which the web asks about on its own).
  */
-export function webHrefOf(path: string): string | null {
+export function webHrefOf(path: string, workspaceId?: string): string | null {
+  const announcement = ANNOUNCEMENT.exec(path);
+  if (announcement)
+    return workspaceId ? `/app/w/${workspaceId}/announcements/${announcement[1]}` : path;
   return IN_A_BUSINESS.test(path) || /^\/admin(?=[/?#]|$)/.test(path) ? path : null;
 }
 
@@ -48,7 +54,7 @@ export function NotificationsBell({ variant }: { variant: 'sidebar' | 'header' }
   };
   const press = (item: BellItem) => {
     n.read(item);
-    const href = webHrefOf(item.path);
+    const href = webHrefOf(item.path, workspaceId);
     if (href) go(href);
   };
   const empty = n.loaded && n.list.length === 0 && n.alerts.length === 0;

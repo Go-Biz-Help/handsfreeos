@@ -143,6 +143,17 @@ HandsFreeOS's own support desk tells its support people on their phones when som
 - **On the phone:** shown (Android) only when the person signed in answers support, from the answer to `platform.me` the app keeps (asked as it opens). A support push naming a business, or a business's push opening the desk, doesn't parse.
 - **Older app builds** don't know the kind, and a push with no business doesn't parse for them: Android shows nothing, and an iPhone shows it (iOS draws it) with no Open button, and a tap only opens the app. `v` stays `1`: nothing a build already reads has changed, and a new version would have made them drop every push. A support person needs a build that has it.
 
+### An important notice from HandsFreeOS
+
+Staff admins write to the people who use HandsFreeOS in Admin → Broadcasts (20261027039900, apps/worker/src/broadcasts/send.ts). Every broadcast shows under each person's bell; only an **Important notice** also goes to their phones (the owner's pick, 3 Dec 2026: news never buzzes a phone).
+
+- **`announcement`** to everyone the notice was written down for as it started, with a phone on, once. It belongs to no business: `workspaceId: null`, `business: ''`, `path: /app/announcements/<broadcastId>`, no refs, `collapseId: broadcast-<broadcastId>`, and the broadcast's own id as `notificationId`, so the bell's line and the push are the same moment and a retried job changes nothing. The title is the broadcast's notification title (else its subject), the subtitle "HandsFreeOS", the body the start of the message. Kept 24 hours. Its switch is `safety`'s: it can't be turned off, since a notice is for something everyone must know.
+- **How the worker sends it:** `queueBroadcastPush`, from the job that starts the broadcast, through `private.own_push_devices` like an extension sign-in. Computer pop-ups never get it: they are for a business's pushes.
+- **Under the bell,** a line for every person it went to, phone or not (`private.keep_push_notification`, workspace null, so it shows in every business's bell). News gets the line alone.
+- **On the phone:** a tap opens the message (`app/app/announcements/[broadcastId]`, reading `announcement.get`). On the web, the bell opens it inside the business it's in (`/app/w/<ws>/announcements/<id>`), and an email's or another device's link (`/app/announcements/<id>`) opens it in the last business.
+- **Send me a test** sends the tester alone a line marked "[Test]" (and the push, for a notice), with its own collapse id, so the real one still arrives new.
+- **Older app builds** don't know the kind or its path: Android shows nothing, an iPhone shows it with no Open button. The bell still has it.
+
 ### Where each opens, and what it says
 
 The AI teammate "can take" a conversation when it is on, answers that conversation's channel, and isn't answering it already. Whoever did the thing (booked, assigned, recorded the payment) is never told about it. Paths are the web's, as the emails link: the app maps `/app/w/<ws>/…` to its own screens, and the support desk's `/admin/…` to its Support desk. Tapping the notification itself opens `data.path`.

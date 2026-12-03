@@ -195,6 +195,40 @@ export async function queuePersonalPush(tx: Tx, moment: PersonalPushMoment): Pro
   return 1;
 }
 
+/** An important notice from HandsFreeOS (Admin → Broadcasts): to many people's own phones, about no business. */
+export type BroadcastPushMoment = Omit<
+  PushMoment,
+  'userIds' | 'whileWaiting' | 'exceptUserId' | 'category' | 'refs'
+> & {
+  readonly userIds: readonly string[];
+  /** The broadcast's own id, which its lines under the bell carry too: the push and the line are one. */
+  readonly notificationId: string;
+};
+
+/**
+ * Queues an important notice (`announcement`) to the phones of everyone it went to, with no business and no switch
+ * (staff send one only for what everyone must know). Answers how many people have a phone on (0: nothing was queued).
+ */
+export async function queueBroadcastPush(tx: Tx, moment: BroadcastPushMoment): Promise<number> {
+  if (moment.userIds.length === 0) return 0;
+  const found = await rows<{ user_id: string }>(
+    tx,
+    sql`select distinct user_id from private.own_push_devices(array[${sql.join(
+      moment.userIds.map((id) => sql`${id}::uuid`),
+      sql`, `,
+    )}]::uuid[]) order by user_id`,
+  );
+  if (found.length === 0) return 0;
+  await schedulePush(
+    tx,
+    { ...moment, category: 'announcement', refs: {} },
+    found.map((r) => r.user_id),
+    { workspaceId: null, organizationId: null, business: '' },
+    moment.notificationId,
+  );
+  return found.length;
+}
+
 /** The send job for a moment: one notice, one notification id and a command id per button, for everyone on it. */
 async function schedulePush(
   tx: Tx,
@@ -205,12 +239,14 @@ async function schedulePush(
     readonly organizationId: string | null;
     readonly business: string;
   },
+  /** The notice's id, when it must match one kept elsewhere (a broadcast's line under the bell); else a new one. */
+  notificationId: string = randomUUID(),
 ): Promise<void> {
   const { business } = where;
   const commandIds: Partial<Record<PushButton, string>> = {};
   for (const button of commandButtonsOf(moment.category)) commandIds[button] = randomUUID();
   const payload: PushSendPayload = {
-    notificationId: randomUUID(),
+    notificationId,
     category: moment.category,
     workspaceId: where.workspaceId,
     business,

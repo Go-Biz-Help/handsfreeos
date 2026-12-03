@@ -25,6 +25,8 @@ export const SCREEN_READS = [
   'addon.suggestion',
   'addon_connection.list',
   'affiliate.mine',
+  // A message from HandsFreeOS, as the page its line under the bell opens (Admin → Broadcasts, 20261027039900).
+  'announcement.get',
   // What the person asked the Assistant to do on its own here: questions on a schedule, and alerts (25 Nov 2026).
   'assistant_routine.list',
   'billing.pay_day_quote',
@@ -135,6 +137,10 @@ export const SCREEN_READS = [
   'platform.ai_provider.get',
   'platform.assistant_ledger',
   'platform.billing.business',
+  'platform.broadcast',
+  'platform.broadcast_audience',
+  'platform.broadcast_businesses',
+  'platform.broadcasts',
   'platform.business.get',
   'platform.business.glance',
   'platform.business.list',

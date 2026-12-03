@@ -164,6 +164,7 @@ import { safetyCommands } from './safety';
 import { supportAccessCommands } from './support-access';
 import { practiceCommands } from './practice';
 import { adminMoneyCommands } from './admin-money';
+import { adminBroadcastCommands } from './admin-broadcasts';
 import { addonAlertCommands } from './addon-alert';
 export { addonAlertAcknowledge } from './addon-alert';
 export {
@@ -1371,6 +1372,8 @@ export const commands: readonly CommandDef[] = [
   ...practiceCommands,
   // Admin → Money (20261027039800): what's left with a provider, typed in.
   ...adminMoneyCommands,
+  // Admin → Broadcasts (20261027039900): emails and notifications from HandsFreeOS to the people who use it.
+  ...adminBroadcastCommands,
   // Saying you've seen an add-on's alert, from its Home card (Real Estate step 5).
   ...addonAlertCommands,
   ...relationshipCommands,
@@ -1457,6 +1460,7 @@ export { validateIntake } from './appointment-online';
 export { DEPOSIT_HOLD_JOB, depositHoldKey, holdState } from './appointment-online';
 export * from './calendar-connection';
 export * from './admin-money';
+export * from './admin-broadcasts';
 export * from './meeting-connection';
 export * from './live-meeting';
 export * from './video-call';
