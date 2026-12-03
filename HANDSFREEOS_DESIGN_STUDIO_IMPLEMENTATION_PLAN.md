@@ -166,9 +166,17 @@ from the first batch, the order is:
     the second of two tabs along the top of the panel on the right, where a thing's colors and size are. Built
     before 17c, at the owner's ask.
 
-Then, each after the owner's picks, since they cost money or are big builds: stock videos and music (never Pexels
-or Pixabay), mockups, 3D, whether forms and sheets belong in a design at all, and AI designs (what's missing from
-what the Assistant makes and changes today).
+On 3 Dec 2026 the owner picked what comes next, all four of what was offered ("all 4"):
+
+19. **Your own video clips (built).** A clip from the computer on a page, cut to the part that matters, playing
+    in Play and in the video.
+20. **Stock videos and music.** A library to pick from. Which one is the owner's pick, on its own card: nothing
+    is bought or signed up for before it. Never Pexels or Pixabay.
+21. **Mockups.** A design shown on a shirt, a mug, a yard sign or a truck door, on base pictures we draw.
+22. **3D shapes and words.** Depth, a turn and a shadow, drawn by us.
+
+Then, each after the owner's picks: whether forms and sheets belong in a design at all, and AI designs (what's
+missing from what the Assistant makes and changes today).
 
 ## Part 1 as built
 
@@ -645,6 +653,25 @@ what the Assistant makes and changes today).
 - **Motion is gone from the left,** which now only holds what can be added to a page, the brand kit and Layers.
 - **Where it differs from the note.** Nothing asked for is left out. The first tab needed a name, and it's
   "Look" until the owner picks another. Nothing in a drawing changed. No migration.
+
+## Part 19 as built
+
+- **Videos, on the left: Add a video clip.** An MP4, a MOV or a WebM from the computer, up to 25 MB and three
+  minutes. It goes on the page that's showing, or into a frame that's picked.
+- **A clip is a picture that moves:** it's moved, sized, cropped, cut to a shape, layered and animated like any
+  picture.
+- **It starts when its page starts,** and a page shorter than the clip is made as long as it. A page can show
+  for up to three minutes now.
+- **Under Motion, with the clip picked:** From and To cut it to the part that matters. It says what happens
+  against the page, offers to show the page for as long as the clip, and can start the clip again when it runs
+  out.
+- **Play plays it, and Download's video has it,** frame for frame. A picture, a PDF, a small picture and the
+  phone show the clip's first picture.
+- **The clips a design holds are listed under Videos,** to put on another page without adding the file again.
+- **The Assistant** reads a clip, sets which part plays, and puts a clip the design holds on another page. It
+  can't add a new one or watch one.
+- **Where it differs from the ask.** A clip plays without its own sound for now, has no row of its own on the
+  timeline, and its still is always its first picture. No migration.
 
 ## Staying clear of Canva
 

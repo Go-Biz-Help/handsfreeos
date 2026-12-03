@@ -12,6 +12,9 @@
  * core says it is at each moment, as loud as core says, so it stops, starts again and fades as a video's does. A look
  * at one change plays without it.
  *
+ * A video clip on a page (docs/designstudio.md, "Video clips") plays along the same way: its own player, with no
+ * sound, is put where core says the clip is at each moment (./clip.ts, `ClipPlayers`), and drawn where its still was.
+ *
  * The timeline (docs/designstudio.md, "The timeline") follows it and leads it through a clock they share
  * (./clock.ts): this says where it is at every picture, and goes to any moment it's asked to, held there.
  */
@@ -24,6 +27,7 @@ import { Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { ClipPlayers, clipThingsOf } from './clip';
 import type { PlayClock } from './clock';
 import { soundAddress, type SoundSrc } from './sound';
 import { srcOf } from './src';
@@ -31,6 +35,7 @@ import { drawFilm, type DrawnFilm } from './stage';
 
 const M = DESIGN_WORDS.editor.motion;
 const S = DESIGN_WORDS.editor.sound;
+const C = DESIGN_WORDS.editor.clip;
 
 /** What to play. */
 export interface Playing {
@@ -85,6 +90,8 @@ export function FilmPlayer({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const film = useRef<DrawnFilm | null>(null);
+  /** The design's video clips, each with a player of its own, put where the pictures are at every one drawn. */
+  const clips = useRef<ClipPlayers | null>(null);
   /** How far in it is, in the film's seconds: kept here for every frame, and said to the bar ten times a second. */
   const now = useRef(playing.span?.[0] ?? playing.at ?? 0);
   const [ready, setReady] = useState(false);
@@ -106,22 +113,40 @@ export function FilmPlayer({
   const put = useRef({ at: -1, when: 0 });
   const lasts = useRef(0);
 
+  /** Draws the moment it's at: every clip showing is put there, and one whose page isn't showing is held. */
+  const draw = useCallback((t: number) => {
+    const pen = canvas.current?.getContext('2d');
+    if (!pen || !film.current) return;
+    film.current.drawAt(t, pen);
+    clips.current?.settle();
+  }, []);
+
   // Made once: what plays is the design as it was when Play was pressed.
   useEffect(() => {
     let on = true;
     const { doc: d, page: frame, zoom, playing: what } = first.current;
     // As sharp as the screen shows it, and no sharper than a screen can.
     const scale = zoom * Math.min(2, window.devicePixelRatio || 1);
-    drawFilm(d, frame, srcOf, {
-      scale,
-      from: what.from,
-      ...(what.only ? { only: true } : {}),
-    })
-      .then((made) => {
+    const things = clipThingsOf(d, what);
+    // A held clip that has a new picture to show (it was on its way) has the page drawn again.
+    const players = things.length ? new ClipPlayers(things, () => draw(now.current)) : null;
+    clips.current = players;
+    Promise.all([
+      drawFilm(d, frame, srcOf, {
+        scale,
+        from: what.from,
+        ...(what.only ? { only: true } : {}),
+        ...(players ? { clipFrame: players.frameOf } : {}),
+      }),
+      // On a slow connection the pictures don't wait for a clip forever: it plays with its still.
+      players ? players.soon() : true,
+    ])
+      .then(([made, clipsHere]) => {
         if (!on) {
           made.destroy();
           return;
         }
+        if (!clipsHere) toast.error(C.cantPlay);
         film.current = made;
         const el = canvas.current;
         if (el) {
@@ -141,8 +166,10 @@ export function FilmPlayer({
       on = false;
       film.current?.destroy();
       film.current = null;
+      players?.destroy();
+      clips.current = null;
     };
-  }, []);
+  }, [draw]);
 
   // The clock is told where this is, and takes it to any moment it's asked to: held there, as a dragged bar is.
   useEffect(() => {
@@ -153,15 +180,14 @@ export function FilmPlayer({
       setAt(to);
       setEnded(false);
       setPaused(true);
-      const pen = canvas.current?.getContext('2d');
-      if (pen) film.current?.drawAt(to, pen);
+      draw(to);
       clock.tell(to);
     });
     return () => {
       handBack();
       clock.tell(null);
     };
-  }, [clock]);
+  }, [clock, draw]);
 
   // The sound, got once: from the file itself when it was added here, else from where it's kept.
   useEffect(() => {
@@ -250,7 +276,8 @@ export function FilmPlayer({
     if (!set || !made || !pen) return;
     // A moment asked for before the film was made may be past its end.
     now.current = Math.min(now.current, made.film.seconds);
-    made.drawAt(now.current, pen);
+    clips.current?.going(!paused && !ended);
+    draw(now.current);
     clock?.tell(now.current);
     if (paused || ended) return;
     let frame = 0;
@@ -260,7 +287,7 @@ export function FilmPlayer({
     const tick = (time: number) => {
       now.current = Math.min(end, now.current + Math.min(GAP_MOST, (time - last) / 1000));
       last = time;
-      made.drawAt(now.current, pen);
+      draw(now.current);
       clock?.tell(now.current);
       if (now.current >= end) {
         setAt(now.current);
@@ -280,8 +307,11 @@ export function FilmPlayer({
     return () => {
       cancelAnimationFrame(frame);
       hear(now.current, false);
+      // Its clips stop where the pictures did.
+      clips.current?.going(false);
+      draw(now.current);
     };
-  }, [set, paused, ended, end, span, hear, clock]);
+  }, [set, paused, ended, end, span, hear, clock, draw]);
 
   const toggle = useCallback(() => {
     // At its end, however it got there, Play starts it again from the beginning.
@@ -371,8 +401,7 @@ export function FilmPlayer({
               now.current = to;
               setAt(to);
               setEnded(false);
-              const pen = canvas.current?.getContext('2d');
-              if (pen) film.current?.drawAt(to, pen);
+              draw(to);
               clock?.tell(to);
             }}
             className="h-1 min-w-0 flex-1 cursor-pointer accent-white"

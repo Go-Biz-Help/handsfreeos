@@ -16,6 +16,7 @@ import { useWorkspaceShell } from '@/components/shell/workspace-shell';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { apiBrowser, errorMessage, unwrap } from '@/lib/api/client';
+import { noteClipFiles } from '../editor/clip-files';
 import type { DesignRow } from '../types';
 import { keepSlices, readDesign, SlowPicture } from './make-email';
 
@@ -60,6 +61,7 @@ export default function CampaignEmailSlot({ workspaceId, onUse }: SlotProps<'cam
           .then(unwrap),
         apiBrowser().POST('/v1/queries/design.kit.get', { body: { workspaceId } }).then(unwrap),
       ]);
+      noteClipFiles(design.clipFiles ?? []);
       // Its first page, which may be a size of its own.
       const doc = design.doc as unknown as DesignDoc;
       const page = pageSizeOn(

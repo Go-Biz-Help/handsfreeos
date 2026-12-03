@@ -313,6 +313,7 @@ export const DESIGN_WORDS = {
     rail: {
       words: 'Words',
       pictures: 'Pictures',
+      videos: 'Videos',
       shapes: 'Shapes',
       icons: 'Icons',
       graphics: 'Graphics',
@@ -449,6 +450,68 @@ export const DESIGN_WORDS = {
         'The sound didn’t load, so this is playing without it. Check your connection and press Play again.',
       mute: 'Turn the sound off',
       unmute: 'Turn the sound on',
+    },
+    /**
+     * A video clip on a page (docs/designstudio.md, "Video clips"): added under Videos on the left, and with one
+     * picked, which part of it plays is under Motion on the right.
+     */
+    clip: {
+      add: 'Add a video clip',
+      adding: 'Adding your clip…',
+      hint: 'A clip is a picture that moves. It plays in Play and in a video of your design.',
+      /** With a frame picked: the clip goes in it. */
+      hintFrame: 'A frame is picked: the clip you add goes in it, cut to its shape.',
+      kinds: 'An MP4, MOV or WebM file, up to 25 MB and 3 minutes.',
+      rights: 'Use a clip that’s yours to use: one you filmed, bought, or were told you may use.',
+      /** For someone who may use Design Studio but not add files to the business's records. */
+      notYours:
+        'Adding a clip takes being able to change this business’s records. Ask an owner or admin to let you, or to add the clip.',
+      added: (name: string) => `${name} is on your page. Press Play to watch it.`,
+      /** The same, where the page was made longer so the whole clip is seen: "12 s". */
+      addedLonger: (name: string, time: string) =>
+        `${name} is on your page, and the page now shows for ${time} so all of it is seen. Press Play to watch it.`,
+      inDesign: 'In this design',
+      inDesignHint: 'Click one to put it on this page as well.',
+      /** "Kitchen before.mp4 · 12 s". */
+      file: (name: string, time: string) => `${name} · ${time}`,
+      again1: (name: string) => `Add ${name} to this page`,
+      title: 'Clip',
+      part: 'Which part plays',
+      partHint: 'Counted from the start of the clip itself.',
+      from: 'From',
+      to: 'To',
+      ownEnd: 'Back to its own end',
+      again: 'Start again when it runs out',
+      starts: 'It starts when its page does.',
+      fits: 'It plays for as long as its page shows.',
+      /** The page ends before the clip does: "5 s", "7 s". */
+      cut: (page: string, unseen: string) =>
+        `Its page shows for ${page}, so the last ${unseen} of the clip isn’t seen.`,
+      /** A button: "Show the page for 12 s". */
+      pageToClip: (time: string) => `Show the page for ${time}`,
+      /** The clip ends before the page does: "3 s". */
+      held: (at: string) =>
+        `It runs out ${at} in, then holds its last picture until the page ends.`,
+      /** It starts again: how many times it starts, the first included. */
+      againSays: (times: number) =>
+        times === 2
+          ? 'It starts twice before its page ends.'
+          : `It starts ${times} times before its page ends.`,
+      stills: 'A picture or a PDF shows the clip’s first picture.',
+      silent:
+        'A clip plays without its own sound for now. For music or a voice, add a sound under Motion with nothing picked.',
+      gone: 'This clip isn’t there anymore: its file was deleted. Remove it from the page, or add the clip again.',
+      wrongKind: (name: string) =>
+        `${name} isn’t a kind of video a design takes. Pick an MP4, MOV or WebM file.`,
+      tooBig: (name: string) =>
+        `${name} is over 25 MB. Pick a shorter clip, or save it smaller first (720p is plenty for a post).`,
+      tooLong: (name: string, time: string, most: string) =>
+        `${name} is ${time} long, and a clip can be up to ${most}. Cut it shorter first, or pick another.`,
+      cantRead: (name: string) =>
+        `${name} couldn’t be played by this browser. Some phone videos (HEVC) can’t be here: save it as an MP4 (H.264) first, or try Chrome or Edge.`,
+      failed: (name: string) => `${name} couldn’t be added. Check your connection and try again.`,
+      cantPlay:
+        'A clip didn’t load, so this is playing with its still picture. Check your connection and press Play again.',
     },
     /** The timeline: the design along time, under the page (docs/designstudio.md, "The timeline"). */
     timeline: {
@@ -743,6 +806,9 @@ export const DESIGN_WORDS = {
       page: 'The page',
       text: 'Words',
       image: 'Picture',
+      clip: 'Video clip',
+      /** Under a clip's Look boxes: where the rest of what it can be told is. */
+      clipMore: 'Which part of the clip plays is under Motion.',
       logo: 'Logo',
       shape: 'Shape',
       line: 'Line',
@@ -1118,6 +1184,9 @@ export const DESIGN_WORDS = {
       'The design’s sound didn’t load, so no video was made. Check your connection and try again.',
     videoSoundUnread:
       'This browser can’t read the design’s sound, so no video was made. Try Chrome or Edge on a computer, or add the sound again as an MP3.',
+    /** A video clip on the design that this browser can't read a picture at a time: "Kitchen before.mp4". */
+    videoClipUnread: (name: string) =>
+      `This browser couldn’t read ${name}, so a video with it can’t be made here. Try Chrome or Edge on a computer, or save the clip as an MP4 (H.264) and add it again.`,
     videoFailed:
       'The video couldn’t be made. A picture in it may not have loaded, or the browser ran short of memory: reload the page and try again, or make a video of one page.',
   },
@@ -1550,6 +1619,7 @@ export const DESIGN_STEP_WORDS = {
     colors: 'its other colors',
     link: 'the link it opens',
     motion: 'how it moves',
+    clip: 'the part of it that plays',
   },
 
   // A design read with a great deal on it.
@@ -1588,6 +1658,23 @@ export const DESIGN_STEP_WORDS = {
     `That’s a shape, so it has no ${what}. Its fill, outline, corners, size and place can change.`,
   notForPicture: (what: string) =>
     `That’s a picture, so it has no ${what}. Its size, corners and place can change, or it can be swapped for another picture.`,
+  addClip: (name: string) => `Add the video clip ${name}`,
+  clipNeeded:
+    'Say which video clip, by the id of a thing on this design that holds it (clipOf). A new clip is added by a person, under Videos in the editor.',
+  noClip: (id: string) =>
+    `Nothing on this design with the id “${id}” is a video clip. Read the design again: a clip says is: video. A new clip is added by a person, under Videos in the editor.`,
+  clipOfFrame:
+    'clipOf puts a clip in a frame, and this thing isn’t one. To put the clip on the page as a thing of its own, use add_clip with clipOf.',
+  notForClip: (what: string) =>
+    `That’s a video clip, so it has no ${what}. The part of it that plays (clipFrom, clipTo), whether it starts again (clipAgain), its size, corners and place can change.`,
+  clipSwapped:
+    'A picture swapped in takes the video clip’s place, so there’s no clip left to cut. Leave out pictureId, or leave out clipFrom, clipTo and clipAgain.',
+  clipFromPast: (long: string, from: string, latest: string) =>
+    `The clip is ${long} long, so it can’t start ${from} in. Say a clipFrom of ${latest} or less.`,
+  clipToOut: (long: string, from: string, soonest: string, said: 'clipTo' | 'clipFrom') =>
+    said === 'clipTo'
+      ? `The clip is ${long} long and starts ${from} in, so it can stop anywhere from ${soonest} in to its end. Say a clipTo between those, or 0 for its own end.`
+      : `The clip stops before ${soonest} in, which is as soon as it could with a clipFrom of ${from}. Say a later clipTo too, or 0 for its own end.`,
   notForIcon: (what: string) =>
     `That’s an icon, so it has no ${what}. Its color, size and place can change, or it can be swapped for another icon.`,
   notForQr: (what: string) =>

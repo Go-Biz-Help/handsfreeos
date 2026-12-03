@@ -15,6 +15,7 @@ import {
   type DesignLayer,
   type DesignPage,
   type DesignPicture,
+  hasClip,
   type TextLayer,
   tidy,
 } from '@hfos/core/addons/design/doc';
@@ -56,6 +57,7 @@ import {
   setWordsWide,
   wordsTallOf,
   wordsWide,
+  type ClipFrameOf,
   type LaidOutPage,
   type PictureSource,
   type QrSquares,
@@ -66,6 +68,7 @@ import { sizeShown, type DesignUnit } from '@hfos/core/addons/design/sizes';
 import { keepsShape, MIN_SIDE, MIN_TEXT_WIDTH } from '@hfos/core/addons/design/things';
 import Konva from 'konva';
 import QRCode from 'qrcode';
+import { clipBlank, clipStillAddress, isClipStill } from './clip-files';
 
 type Shape = Konva.Shape;
 
@@ -87,26 +90,34 @@ const LOCK_MARK =
 const loaded = new Map<string, HTMLImageElement>();
 const loading = new Map<string, Promise<HTMLImageElement>>();
 
-/** A picture from Storage, asked for once and so that the page it's drawn on can still be saved as a file. */
+/**
+ * A picture from Storage, asked for once and so that the page it's drawn on can still be saved as a file. A video
+ * clip's still is asked for by its file (./clip-files.ts): one that isn't there is plain gray, so a drawing with a
+ * clip whose file was deleted still draws.
+ */
 export function loadPicture(src: string): Promise<HTMLImageElement> {
   const have = loaded.get(src);
   if (have) return Promise.resolve(have);
   let wait = loading.get(src);
   if (!wait) {
-    wait = new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        loaded.set(src, img);
-        loading.delete(src);
-        resolve(img);
-      };
-      img.onerror = () => {
-        loading.delete(src);
-        reject(new Error(`picture ${src} didn’t load`));
-      };
-      img.src = src;
-    });
+    const from = isClipStill(src)
+      ? clipStillAddress(src).then((url) => url ?? clipBlank())
+      : Promise.resolve(src);
+    wait = from
+      .then(
+        (address) =>
+          new Promise<HTMLImageElement>((resolve, reject) => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+              loaded.set(src, img);
+              resolve(img);
+            };
+            img.onerror = () => reject(new Error(`picture ${src} didn’t load`));
+            img.src = address;
+          }),
+      )
+      .finally(() => loading.delete(src));
     loading.set(src, wait);
   }
   return wait;
@@ -268,6 +279,8 @@ interface FilmSheet {
   readonly top: number;
   /** Whether anything on it moves: a page that's still is drawn once. */
   readonly moves: boolean;
+  /** Whether it holds a video clip that plays: such a page is drawn again at every moment, whatever else is still. */
+  readonly clips: boolean;
   /** Whether its own canvas is its full size just now, and the moment of the page drawn on it. */
   awake: boolean;
   shown: number | null;
@@ -290,6 +303,8 @@ export async function drawFilm(
   opts: ({ readonly scale: number } | { readonly size: { width: number; height: number } }) & {
     readonly from?: number;
     readonly only?: boolean;
+    /** Each video clip's picture at a moment, from whoever plays the film. Left out, a clip shows its still. */
+    readonly clipFrame?: ClipFrameOf;
   },
 ): Promise<DrawnFilm> {
   const film = filmOf(doc, design, opts);
@@ -328,6 +343,7 @@ export async function drawFilm(
       left: Math.round(fit.x * sx),
       top: Math.round(fit.y * sy),
       moves: page.layers.some((l) => !!l.motion),
+      clips: !!opts.clipFrame && hasClip(page),
       awake: false,
       shown: null,
     };
@@ -342,8 +358,9 @@ export async function drawFilm(
       s.awake = true;
       s.shown = null;
     }
-    if (s.moves && s.shown !== t) {
-      posePage(s.laid, s.page, s.at.size, t, playSeconds(s.at));
+    // A clip's picture can be a new one at the same moment (it was still on its way), so it's always asked again.
+    if (s.clips || (s.moves && s.shown !== t)) {
+      posePage(s.laid, s.page, s.at.size, t, playSeconds(s.at), opts.clipFrame);
       s.shown = t;
     }
     return s;

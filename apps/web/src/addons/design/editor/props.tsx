@@ -467,7 +467,9 @@ export function PropsPanel({
               ? P.logo
               : layer.picture.from === 'stock'
                 ? P.photo
-                : P.image
+                : layer.picture.from === 'clip'
+                  ? P.clip
+                  : P.image
             : layer.kind === 'icon'
               ? P.icon
               : layer.kind === 'graphic'
@@ -1078,6 +1080,11 @@ export function PropsPanel({
           )}
           {layer.picture.from === 'stock' ? (
             <PhotoCredit by={layer.picture.by} byLink={layer.picture.byLink} />
+          ) : null}
+          {layer.picture.from === 'clip' ? (
+            <p className="text-[12.5px] leading-snug text-text-3" data-testid="design-clip-more">
+              {P.clipMore}
+            </p>
           ) : null}
         </Section>
       ) : null}

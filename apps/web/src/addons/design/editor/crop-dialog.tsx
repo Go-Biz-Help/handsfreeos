@@ -22,6 +22,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { useClipStill } from './clip';
 import { srcOf } from './src';
 
 const C = DESIGN_WORDS.editor.crop;
@@ -101,6 +102,8 @@ export function CropDialog({
   }, [layerId]);
 
   const picture = layer?.picture ?? null;
+  // A video clip is cropped on its still, which is here as a file of its own.
+  const still = useClipStill(picture?.from === 'clip' ? picture : null);
   const own = picture ? picture.width / picture.height : 1;
   // The picture as big as fits the room, in its own shape.
   const by = picture ? Math.min(ROOM.width / picture.width, ROOM.height / picture.height) : 1;
@@ -238,7 +241,7 @@ export function CropDialog({
             >
               <div className="absolute inset-0 overflow-hidden">
                 <img
-                  src={srcOf(picture)}
+                  src={picture.from === 'clip' ? (still ?? undefined) : srcOf(picture)}
                   alt=""
                   draggable={false}
                   onLoad={() => setState('ready')}

@@ -71,6 +71,8 @@ business.
 | A design's sound: its kinds, what's heard when, and how loud    | `sound.ts` (pure; the player and a video both ask it)                                |
 | Finding a song's beat by listening                              | `beat.ts` (pure; handed the sound as numbers, by a browser)                          |
 | The sound's file: adding one, getting one back, and its beat    | the web's `editor/sound.ts` (core's files, on the design's record)                   |
+| A video clip: its kinds, which part plays, what shows when      | `clips.ts` (pure; the player and a video both ask it)                                |
+| A clip's file: adding one, its still, and playing it            | the web's `editor/clip.ts`, `editor/clip-files.ts` (core's files, on the design)     |
 | Where the Assistant finds each page                             | `ai-places.ts`                                                                       |
 | The phone: how a page is drawn for it, and its words as a list  | `phone.ts` (pure; the phone's screens and the worker share it)                       |
 | The worker's half: the kit's catch-up, drawing, and AI words    | `apps/worker/src/addons/design/` (`draw.ts`, `files.ts`, `words.ts`)                 |
@@ -738,7 +740,7 @@ page. A picture, a PDF and anything the worker draws show every thing at rest, e
   wobble. It starts as the thing finishes coming in, from rest, so nothing jumps.
 - **A way for words on anything else is kept as Rise** (`WORD_MOTION_ELSE`). A drawing never holds a way its
   thing can't play.
-- **A page shows for five seconds unless it says** (`seconds`, 1 to 30), **and gives way to the next page by
+- **A page shows for five seconds unless it says** (`seconds`, 1 second to 3 minutes), **and gives way to the next page by
   `turn`:** fade, slide over, push, push up, zoom or wipe. A turn takes 0.7 seconds, and never more than half
   of the page coming. Left out, the next page is simply there. A turn is the page's that leaves.
 - **Where a thing is at a moment is worked out, never kept** (`poseAt`). It answers how far the thing has
@@ -1210,7 +1212,7 @@ has a box for can be dragged here instead.
   is the sound's own loudness (`soundShape` in the editor's `sound.ts`, a hundred peaks a second, drawn against
   its loudest moment and as tall as the sound is set loud), and a sound that starts again shows a mark at each
   start. A click on the block opens Sound under Motion.
-- **A page's right edge in the Pages row is how long it shows,** 1 to 30 seconds. The striped start of a page is
+- **A page's right edge in the Pages row is how long it shows,** 1 second to 3 minutes. The striped start of a page is
   the time the page before takes to give way to it; a thing's times are counted from after that.
 - **Lining up.** A drag lands on what's near (`timelineSnaps`): the start and end of every other block on the
   page, where each page starts and its own time begins, the design's end, and the sound's start, its end and
@@ -1284,6 +1286,65 @@ timeline so we can time things to the beat of the music".
 - **An editor newer than its API** saves a beat the API drops, for the few minutes between the two going out.
   The marks are gone on the next open, and Find the beat puts them back. Nothing else is lost, so there's no
   word for it on `design.design.get`.
+
+## Video clips
+
+A video clip from the person's own computer on a page: a picture that moves. It's the first of four the owner
+asked for on 3 Dec 2026 ("all 4": clips, stock videos and music, mockups, 3D). It plays in Play and in a video of
+the design, and everywhere else it's a still picture.
+
+- **A clip is a picture** (`DesignClip` in `clips.ts`, the `from: 'clip'` member of `DesignPicture`). So it's
+  moved, sized, turned, cropped, cut to a shape, put in a frame, grouped, locked, layered and given a motion like
+  any picture, with no code of its own for any of them. Layers calls it "Video clip".
+- **Videos, on the left, adds one** (`VideosPanel` in `rail.tsx`): an MP4, a MOV or a WebM, up to 25 MB (what
+  core's files keep) and three minutes (`CLIP_SECONDS_MOST`, as long as a video of a design can be). The kind is
+  told from how the file's name ends (`clipKindOf`): a phone's MOV is called three things by browsers.
+- **Two files are kept, both core's, on the design's own record:** the clip, and a still of it (its `poster`, a
+  JPEG up to 1,920 across, taken a moment into the clip so it isn't a black first frame). `addClipFile` in the
+  editor's `clip.ts` reads the clip in the browser, makes the still and uploads both. No table, no bucket.
+- **A clip the browser can't play is refused,** saying what to do (some phone videos are HEVC). So is one that's
+  too big, too long or the wrong kind, each in its own words.
+- **A drawing keeps** the two files' ids, the clip's name, how long it is, its size in its own pixels, and only
+  what a person picked: `start`, `end` and `again`. Left out, it plays from its own start to its own end, once.
+- **It goes on the page that's showing, or into a frame that's picked,** and a page shorter than the clip is made
+  as long as it in the same step, so one Undo takes both back. That's why a page can now show for up to three
+  minutes (`PAGE_SECONDS_MOST`, 30 seconds before), and a thing can leave that late (`MOTION_AT_MOST`).
+- **In this design** lists the clips the design holds. A click puts one on another page with no second upload.
+  A clip whose file is gone isn't offered.
+- **A clip starts when its page starts.** What shows at each moment is worked out once, in core (`clipAt`): the
+  part from `start` to `end` plays, then it holds its last picture (a twentieth of a second before its end,
+  `CLIP_HELD_BEFORE`, where a file always has one) or starts again. The player and a video both ask it.
+- **The Clip part of Motion** (`Clip` in `motion-panel.tsx`), with a clip picked: From and To, in seconds of the
+  clip itself, and what becomes of it on its page (`clipFate`): it plays for as long as the page shows, the page
+  ends first (and a button shows the page for as long as the part), or it runs out first and holds, where Start
+  again when it runs out is offered.
+- **At rest it's the still.** The page in the editor, a small picture, a PNG, a JPG, a PDF, the worker's files
+  and the phone all draw the poster, by the one drawing code: `srcOf` answers `clip-still:<the still's id>`, and
+  whoever draws says where that is. The browser's `loadPicture` asks `clip-files.ts`; the worker's
+  `picturesFrom` is handed the places by `readToDraw`.
+- **Where the files are is said by the API, never kept in a drawing** (`clipFiles` on `design.design.get` and
+  `design.version.get`, from `clipFilesOf`): only ready files of the right kind on one of this business's own
+  designs. The editor notes them before it draws (`noteClipFiles`). A still is fetched once and drawn from its
+  bytes, so its address never runs out and a page with a clip can still be saved as a picture.
+- **A clip or a still that isn't there draws as plain gray,** never as an error, and Motion says the clip's file
+  was deleted.
+- **Play plays it** (`ClipPlayers` in `clip.ts`): one silent `<video>` for each clip thing on the pages being
+  played, kept at the moment core says. It's nudged back when it drifts a quarter of a second, and is drawn
+  straight onto the page by `posePage`, which is handed each frame (`ClipFrameOf`). Paused or dragged along the
+  bar, each is put at its exact moment. A clip that didn't load plays as its still, and a message says so.
+- **A video of the design has the clip's own pictures, exactly** (`clipReels` in `video.ts`): mediabunny reads
+  each clip's frames at the moments the film asks for, so nothing is dropped or doubled however slow the
+  computer is. A clip that can't be read stops the video with a message naming it; a video is never made with a
+  frozen clip in it.
+- **A clip is silent for now.** Music or a voice is the design's sound.
+- **The Assistant reads a clip and says which part plays** (`is: video`, with `clip`, `clipSeconds`, `clipFrom`,
+  and `clipTo`, `clipAgain` and `fileGone` when they apply; `clipFrom`, `clipTo` and `clipAgain` on `change`,
+  where `clipTo: 0` is back to its own end). `add_clip` with `clipOf` puts a clip the design holds on a page as
+  well, whole, and makes a shorter page as long as it, as In this design does; `clipOf` on `add_frame`, or on
+  `change` of a frame, puts it in the frame. It moves, sizes, crops, copies and removes one like a picture. It
+  can't add a new one, swap one or watch one.
+- **An editor newer than its API never offers a clip:** Videos shows only when `design.design.get` says
+  `clips: true`. An older API would drop the picture and leave a thing with nothing in it.
 
 ## A design on a customer
 
@@ -1959,6 +2020,21 @@ link to Templates opens the web.
 - **Only beats the timeline has drawn are landed on,** and never from further than a quarter of the way to the
   next (`beatsShown`, `snappedTo`). Don't line a drag up with a mark a person can't see.
 - **A video's sound is AAC first.** Opus is only for a browser that can't make AAC, and the dialog says so.
+- **A clip is a picture, and what it shows when is core's.** Don't give a clip its own kind of thing, and
+  don't time one a second way: the player and a video both ask `clipAt`. `clips.ts` never reads `doc.ts`.
+- **A clip's files are core's, on the design's record, and their places are never trusted from a drawing.**
+  `clipFilesOf` answers only a ready video or JPEG on one of this business's own designs; the worker's
+  `readToDraw` looks the same way. Don't answer a file by its id alone.
+- **Removing a clip never deletes its files.** Undo, an earlier version, a copy and another page still point at
+  them.
+- **A still picture of a clip is its poster, drawn by the one drawing code.** Don't draw a video's frame into a
+  PNG, a PDF or a small picture: the worker and the phone couldn't match it.
+- **A video is never made with a clip standing still.** A clip that can't be read stops it (`VideoClipUnread`).
+- **A clip's parts as a drawing keeps them (`file`, `poster`, `name`, `seconds`, `width`, `height`, `start`,
+  `end`, `again`) and as the Assistant says them (`clip`, `clipSeconds`, `clipFrom`, `clipTo`, `clipAgain`,
+  `fileGone`, and `add_clip` with `clipOf`) are never renamed or reused.**
+- **A page shows for up to three minutes, and never less in a later release.** Saved designs hold pages that
+  long.
 - **A locked thing is picked alone.** Nothing can be done to it with other things, so it never joins them: not by
   Shift and a click, a dragged box, or Ctrl or ⌘ with A. Only its own group brings it along, and leaves it where
   it is.
@@ -2324,8 +2400,32 @@ link to Templates opens the web.
 - **Nothing in a drawing changed, and nothing the Assistant does.** Only where a person finds Motion. The
   Assistant's notes and its checklist say the new place.
 
+## Where part 19 differs from the plan
+
+- **Not in the plan.** It's the first of the four the owner picked on 3 Dec 2026 ("all 4"): a person's own video
+  clips, then stock videos and music, mockups, and 3D. It's the add-on's `0.19.0`.
+- **A clip is a picture, not a new kind of thing.** Everything a picture does came with it, and the Assistant's
+  steps for a picture work on one.
+- **It starts when its page starts.** A clip that starts later on its page is a later part: today the page is
+  cut to fit, or the clip is cut to the part that matters.
+- **It's silent.** A clip's own sound needs mixing with the design's sound, in Play and in a video, and is its
+  own part.
+- **A still of it is always its first picture,** wherever it's set to start playing.
+- **No row of its own on the timeline.** Which part plays is two boxes under Motion.
+- **25 MB at most,** which is what core's files keep. A bigger clip is told to be saved smaller.
+- **A page can show for three minutes now,** up from 30 seconds, so a long clip is seen whole.
+- **No migration.** The clip and its still are core's files on the design's record, as the sound is.
+
 ## Not yet
 
+- A clip's own sound, and a clip that starts partway through its page.
+- A row for a clip on the timeline, to drag its start and its end, and a clip's part picked by watching it.
+- A still of a clip taken from where it starts playing, or picked by the person. It's the clip's first picture.
+- A clip over 25 MB or three minutes, a clip from a link, and a clip recorded in the editor.
+- A clip played faster or slower, backward, or with a see-through background.
+- A new clip added, swapped or watched by the Assistant, and a clip playing on the phone. The phone shows its
+  still.
+- A library of videos to pick from (waits on the owner's pick of a source).
 - A WAV or an OGG as a design's sound: core's files don't keep them.
 - A sound for one page, and more than one sound at once.
 - A beat that speeds up or slows down through a song, bars (which beat is the first of four), and a beat found
@@ -2376,7 +2476,7 @@ link to Templates opens the web.
 - A ready-made template with a chart in it, and a design made from words that uses one.
 - A picture dragged from the list, or from the computer, onto a frame. Pick the frame, then click the picture.
 - A picture moved or made bigger inside its frame on the page itself. Choose the part that shows does it in a box.
-- A video in a frame, and a frame that holds a color or a graphic.
+- A frame that holds a color or a graphic.
 - Frames in the shape of a letter, a number, a phone or a torn edge, and a person's own frame shapes.
 - A grid of the person's own layout, a gap or rounded corners set for a whole grid at once, and a grid that
   lays itself out again when a frame is removed. Each frame is resized on its own.

@@ -147852,7 +147852,7 @@
                             "seconds": {
                               "type": "number",
                               "minimum": 1,
-                              "maximum": 30
+                              "maximum": 180
                             },
                             "turn": {
                               "type": "string",
@@ -147947,7 +147947,7 @@
                                           "at": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "loop": {
                                             "type": "string",
@@ -148002,7 +148002,7 @@
                                           "outAt": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "outFor": {
                                             "type": "number",
@@ -148259,7 +148259,7 @@
                                           "at": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "loop": {
                                             "type": "string",
@@ -148314,7 +148314,7 @@
                                           "outAt": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "outFor": {
                                             "type": "number",
@@ -148459,6 +148459,72 @@
                                               "height",
                                               "by",
                                               "byLink"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "from": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "clip"
+                                                ]
+                                              },
+                                              "file": {
+                                                "type": "string",
+                                                "format": "uuid",
+                                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                              },
+                                              "poster": {
+                                                "type": "string",
+                                                "format": "uuid",
+                                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                              },
+                                              "name": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 200
+                                              },
+                                              "seconds": {
+                                                "type": "number",
+                                                "minimum": 0.2,
+                                                "maximum": 180
+                                              },
+                                              "width": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 10000
+                                              },
+                                              "height": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 10000
+                                              },
+                                              "start": {
+                                                "type": "number",
+                                                "minimum": 0,
+                                                "maximum": 180
+                                              },
+                                              "end": {
+                                                "type": "number",
+                                                "minimum": 0,
+                                                "maximum": 180
+                                              },
+                                              "again": {
+                                                "type": "boolean",
+                                                "enum": [
+                                                  true
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "from",
+                                              "file",
+                                              "poster",
+                                              "name",
+                                              "seconds",
+                                              "width",
+                                              "height"
                                             ]
                                           }
                                         ]
@@ -148623,7 +148689,7 @@
                                           "at": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "loop": {
                                             "type": "string",
@@ -148678,7 +148744,7 @@
                                           "outAt": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "outFor": {
                                             "type": "number",
@@ -148890,7 +148956,7 @@
                                           "at": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "loop": {
                                             "type": "string",
@@ -148945,7 +149011,7 @@
                                           "outAt": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "outFor": {
                                             "type": "number",
@@ -149087,7 +149153,7 @@
                                           "at": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "loop": {
                                             "type": "string",
@@ -149142,7 +149208,7 @@
                                           "outAt": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "outFor": {
                                             "type": "number",
@@ -149299,7 +149365,7 @@
                                           "at": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "loop": {
                                             "type": "string",
@@ -149354,7 +149420,7 @@
                                           "outAt": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "outFor": {
                                             "type": "number",
@@ -149509,7 +149575,7 @@
                                           "at": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "loop": {
                                             "type": "string",
@@ -149564,7 +149630,7 @@
                                           "outAt": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "outFor": {
                                             "type": "number",
@@ -149791,7 +149857,7 @@
                                           "at": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "loop": {
                                             "type": "string",
@@ -149846,7 +149912,7 @@
                                           "outAt": {
                                             "type": "number",
                                             "minimum": 0,
-                                            "maximum": 30
+                                            "maximum": 180
                                           },
                                           "outFor": {
                                             "type": "number",
@@ -150899,6 +150965,7 @@
                             "add_photo",
                             "add_frame",
                             "add_grid",
+                            "add_clip",
                             "change",
                             "copy",
                             "remove",
@@ -150912,7 +150979,7 @@
                             "change_sound",
                             "remove_sound"
                           ],
-                          "description": "add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut; startAt, comeInFor, goOutAt and goOutFor for exact times, and ramp). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, fadeOut, playAgain) and its beat, which is marked on the editor’s timeline (bpm, firstBeat), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one."
+                          "description": "add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut; startAt, comeInFor, goOutAt and goOutFor for exact times, and ramp). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, fadeOut, playAgain) and its beat, which is marked on the editor’s timeline (bpm, firstBeat), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one. A video clip (`is: video`) is added by a person too, under Videos in the editor: you can’t add a new one. add_clip puts a clip the design already holds on a page as well (clipOf: that clip’s id), and clipOf on add_frame or on change of a frame puts it in the frame. change says which part of a clip plays (clipFrom, clipTo) and whether it starts again (clipAgain), and moves, sizes, crops, copies and removes it like a picture."
                         },
                         "thingId": {
                           "description": "The thing to change, copy or remove: its id from design_get_design.",
@@ -151580,7 +151647,7 @@
                           "description": "With comeIn: when it starts coming in, in seconds after its page starts. Left out, at once. Later ones build a page up: a heading at 0, what’s under it at 0.4.",
                           "type": "number",
                           "minimum": 0,
-                          "maximum": 30
+                          "maximum": 180
                         },
                         "whileShown": {
                           "description": "What a thing keeps doing for as long as it shows: pulse (grows and shrinks a little), float (bobs up and down), sway (tilts from side to side), turn (keeps turning round), blink (fades out and back), shake (gives a quick shake, then rests), beat (two quick beats, then a rest), wobble (squashes and stretches like jelly). none takes it off. Use it sparingly: one thing on a page, like a button or a badge.",
@@ -151643,7 +151710,7 @@
                           "description": "With goOut: when it starts going out, in seconds after its page starts. It’s gone from then until the page ends. 0 puts it back to the usual: just in time to be gone as the page ends.",
                           "type": "number",
                           "minimum": 0,
-                          "maximum": 30
+                          "maximum": 180
                         },
                         "goOutFor": {
                           "description": "With goOut: how long going out takes, in seconds, from 0.1 to 10. 0 puts it back to the way’s own time at its pace.",
@@ -151666,7 +151733,7 @@
                           "description": "For change_page: how long the page shows when the design plays, in seconds. A page that says none shows for 5.",
                           "type": "number",
                           "minimum": 1,
-                          "maximum": 30
+                          "maximum": 180
                         },
                         "turn": {
                           "description": "For change_page: how the page gives way to the one after it. fade (this page fades into the next), slide (the next page slides in over this one), push (the next page pushes this one off to the left), up (the next page pushes this one up and away), zoom (this page grows and fades off the next), wipe (the next page is uncovered from left to right). none: the next page is simply there.",
@@ -151736,6 +151803,27 @@
                           "type": "number",
                           "minimum": 0,
                           "maximum": 600
+                        },
+                        "clipOf": {
+                          "description": "The id of a video clip already on this design (a thing that says `is: video`). For add_clip, the same clip goes on the page named as well, whole, with no second file; for add_frame, or change on a frame, it goes in the frame. A page that shows for less time than the clip is made as long as it.",
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "clipFrom": {
+                          "description": "For change on a video clip (`is: video`), or add_clip: where in the clip it starts playing, in seconds from the clip’s own start. 0 is its beginning.",
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 180
+                        },
+                        "clipTo": {
+                          "description": "For change on a video clip: where in the clip it stops, in seconds from the clip’s own start. 0 puts it back to the clip’s own end. A clip starts with its page, so to see all of the part that plays, make the page show for as long (change_page, seconds).",
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 180
+                        },
+                        "clipAgain": {
+                          "description": "For change on a video clip: true, a clip that runs out before its page does starts again; false, it holds its last picture until the page ends.",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -151986,7 +152074,7 @@
                               "seconds": {
                                 "type": "number",
                                 "minimum": 1,
-                                "maximum": 30
+                                "maximum": 180
                               },
                               "turn": {
                                 "type": "string",
@@ -152081,7 +152169,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -152136,7 +152224,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -152405,7 +152493,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -152460,7 +152548,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -152608,6 +152696,73 @@
                                                 "height",
                                                 "by",
                                                 "byLink"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "from": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "clip"
+                                                  ]
+                                                },
+                                                "file": {
+                                                  "type": "string",
+                                                  "format": "uuid",
+                                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                },
+                                                "poster": {
+                                                  "type": "string",
+                                                  "format": "uuid",
+                                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                },
+                                                "name": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 200
+                                                },
+                                                "seconds": {
+                                                  "type": "number",
+                                                  "minimum": 0.2,
+                                                  "maximum": 180
+                                                },
+                                                "width": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 10000
+                                                },
+                                                "height": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 10000
+                                                },
+                                                "start": {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 180
+                                                },
+                                                "end": {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 180
+                                                },
+                                                "again": {
+                                                  "type": "boolean",
+                                                  "enum": [
+                                                    true
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "from",
+                                                "file",
+                                                "poster",
+                                                "name",
+                                                "seconds",
+                                                "width",
+                                                "height"
                                               ],
                                               "additionalProperties": false
                                             }
@@ -152779,7 +152934,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -152834,7 +152989,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -153054,7 +153209,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -153109,7 +153264,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -153256,7 +153411,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -153311,7 +153466,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -153474,7 +153629,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -153529,7 +153684,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -153689,7 +153844,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -153744,7 +153899,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -153980,7 +154135,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -154035,7 +154190,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -308555,7 +308710,7 @@
                               "seconds": {
                                 "type": "number",
                                 "minimum": 1,
-                                "maximum": 30
+                                "maximum": 180
                               },
                               "turn": {
                                 "type": "string",
@@ -308650,7 +308805,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -308705,7 +308860,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -308974,7 +309129,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -309029,7 +309184,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -309177,6 +309332,73 @@
                                                 "height",
                                                 "by",
                                                 "byLink"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "from": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "clip"
+                                                  ]
+                                                },
+                                                "file": {
+                                                  "type": "string",
+                                                  "format": "uuid",
+                                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                },
+                                                "poster": {
+                                                  "type": "string",
+                                                  "format": "uuid",
+                                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                },
+                                                "name": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 200
+                                                },
+                                                "seconds": {
+                                                  "type": "number",
+                                                  "minimum": 0.2,
+                                                  "maximum": 180
+                                                },
+                                                "width": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 10000
+                                                },
+                                                "height": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 10000
+                                                },
+                                                "start": {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 180
+                                                },
+                                                "end": {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 180
+                                                },
+                                                "again": {
+                                                  "type": "boolean",
+                                                  "enum": [
+                                                    true
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "from",
+                                                "file",
+                                                "poster",
+                                                "name",
+                                                "seconds",
+                                                "width",
+                                                "height"
                                               ],
                                               "additionalProperties": false
                                             }
@@ -309348,7 +309570,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -309403,7 +309625,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -309623,7 +309845,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -309678,7 +309900,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -309825,7 +310047,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -309880,7 +310102,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -310043,7 +310265,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -310098,7 +310320,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -310258,7 +310480,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -310313,7 +310535,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -310549,7 +310771,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -310604,7 +310826,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -310930,6 +311152,37 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "clips": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "clipFiles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fileId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "bucket": {
+                            "type": "string"
+                          },
+                          "objectPath": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "fileId",
+                          "bucket",
+                          "objectPath"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -310957,7 +311210,9 @@
                     "tables",
                     "motion",
                     "sound",
-                    "soundFile"
+                    "soundFile",
+                    "clips",
+                    "clipFiles"
                   ],
                   "additionalProperties": false
                 }
@@ -311516,7 +311771,7 @@
                                     "seconds": {
                                       "type": "number",
                                       "minimum": 1,
-                                      "maximum": 30
+                                      "maximum": 180
                                     },
                                     "turn": {
                                       "type": "string",
@@ -311611,7 +311866,7 @@
                                                   "at": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "loop": {
                                                     "type": "string",
@@ -311666,7 +311921,7 @@
                                                   "outAt": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "outFor": {
                                                     "type": "number",
@@ -311935,7 +312190,7 @@
                                                   "at": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "loop": {
                                                     "type": "string",
@@ -311990,7 +312245,7 @@
                                                   "outAt": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "outFor": {
                                                     "type": "number",
@@ -312138,6 +312393,73 @@
                                                       "height",
                                                       "by",
                                                       "byLink"
+                                                    ],
+                                                    "additionalProperties": false
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "from": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                          "clip"
+                                                        ]
+                                                      },
+                                                      "file": {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                      },
+                                                      "poster": {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                      },
+                                                      "name": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "maxLength": 200
+                                                      },
+                                                      "seconds": {
+                                                        "type": "number",
+                                                        "minimum": 0.2,
+                                                        "maximum": 180
+                                                      },
+                                                      "width": {
+                                                        "type": "integer",
+                                                        "minimum": 1,
+                                                        "maximum": 10000
+                                                      },
+                                                      "height": {
+                                                        "type": "integer",
+                                                        "minimum": 1,
+                                                        "maximum": 10000
+                                                      },
+                                                      "start": {
+                                                        "type": "number",
+                                                        "minimum": 0,
+                                                        "maximum": 180
+                                                      },
+                                                      "end": {
+                                                        "type": "number",
+                                                        "minimum": 0,
+                                                        "maximum": 180
+                                                      },
+                                                      "again": {
+                                                        "type": "boolean",
+                                                        "enum": [
+                                                          true
+                                                        ]
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "from",
+                                                      "file",
+                                                      "poster",
+                                                      "name",
+                                                      "seconds",
+                                                      "width",
+                                                      "height"
                                                     ],
                                                     "additionalProperties": false
                                                   }
@@ -312309,7 +312631,7 @@
                                                   "at": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "loop": {
                                                     "type": "string",
@@ -312364,7 +312686,7 @@
                                                   "outAt": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "outFor": {
                                                     "type": "number",
@@ -312584,7 +312906,7 @@
                                                   "at": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "loop": {
                                                     "type": "string",
@@ -312639,7 +312961,7 @@
                                                   "outAt": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "outFor": {
                                                     "type": "number",
@@ -312786,7 +313108,7 @@
                                                   "at": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "loop": {
                                                     "type": "string",
@@ -312841,7 +313163,7 @@
                                                   "outAt": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "outFor": {
                                                     "type": "number",
@@ -313004,7 +313326,7 @@
                                                   "at": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "loop": {
                                                     "type": "string",
@@ -313059,7 +313381,7 @@
                                                   "outAt": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "outFor": {
                                                     "type": "number",
@@ -313219,7 +313541,7 @@
                                                   "at": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "loop": {
                                                     "type": "string",
@@ -313274,7 +313596,7 @@
                                                   "outAt": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "outFor": {
                                                     "type": "number",
@@ -313510,7 +313832,7 @@
                                                   "at": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "loop": {
                                                     "type": "string",
@@ -313565,7 +313887,7 @@
                                                   "outAt": {
                                                     "type": "number",
                                                     "minimum": 0,
-                                                    "maximum": 30
+                                                    "maximum": 180
                                                   },
                                                   "outFor": {
                                                     "type": "number",
@@ -314105,7 +314427,7 @@
                               "seconds": {
                                 "type": "number",
                                 "minimum": 1,
-                                "maximum": 30
+                                "maximum": 180
                               },
                               "turn": {
                                 "type": "string",
@@ -314200,7 +314522,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -314255,7 +314577,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -314524,7 +314846,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -314579,7 +314901,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -314727,6 +315049,73 @@
                                                 "height",
                                                 "by",
                                                 "byLink"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "from": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "clip"
+                                                  ]
+                                                },
+                                                "file": {
+                                                  "type": "string",
+                                                  "format": "uuid",
+                                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                },
+                                                "poster": {
+                                                  "type": "string",
+                                                  "format": "uuid",
+                                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                },
+                                                "name": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 200
+                                                },
+                                                "seconds": {
+                                                  "type": "number",
+                                                  "minimum": 0.2,
+                                                  "maximum": 180
+                                                },
+                                                "width": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 10000
+                                                },
+                                                "height": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 10000
+                                                },
+                                                "start": {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 180
+                                                },
+                                                "end": {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 180
+                                                },
+                                                "again": {
+                                                  "type": "boolean",
+                                                  "enum": [
+                                                    true
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "from",
+                                                "file",
+                                                "poster",
+                                                "name",
+                                                "seconds",
+                                                "width",
+                                                "height"
                                               ],
                                               "additionalProperties": false
                                             }
@@ -314898,7 +315287,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -314953,7 +315342,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -315173,7 +315562,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -315228,7 +315617,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -315375,7 +315764,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -315430,7 +315819,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -315593,7 +315982,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -315648,7 +316037,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -315808,7 +316197,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -315863,7 +316252,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -316099,7 +316488,7 @@
                                             "at": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "loop": {
                                               "type": "string",
@@ -316154,7 +316543,7 @@
                                             "outAt": {
                                               "type": "number",
                                               "minimum": 0,
-                                              "maximum": 30
+                                              "maximum": 180
                                             },
                                             "outFor": {
                                               "type": "number",
@@ -316425,6 +316814,31 @@
                     },
                     "height": {
                       "type": "number"
+                    },
+                    "clipFiles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fileId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "bucket": {
+                            "type": "string"
+                          },
+                          "objectPath": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "fileId",
+                          "bucket",
+                          "objectPath"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -316438,7 +316852,8 @@
                     "sizeKey",
                     "unit",
                     "width",
-                    "height"
+                    "height",
+                    "clipFiles"
                   ],
                   "additionalProperties": false
                 }

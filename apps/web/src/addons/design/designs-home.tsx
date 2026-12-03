@@ -35,6 +35,7 @@ import { useLiveRefresh } from '@/lib/realtime/live-provider';
 import { DesignPicture, designHref, editorHref, templatesHref } from './bits';
 import { RemoveDialog, RenameDialog } from './design-dialogs';
 import { drawSmall } from './draw';
+import { noteClipFiles } from './editor/clip-files';
 import { NewDesignDialog } from './new-design-dialog';
 import { TemplateChips } from './template-chips';
 import type { DesignList, DesignRow } from './types';
@@ -107,6 +108,8 @@ function usePictures(
               body: { workspaceId, designId },
             }),
           );
+          // A video clip is drawn as its still, which is found by where the design says its clips are kept.
+          noteClipFiles(got.clipFiles ?? []);
           const picture = await drawSmall(got.doc as unknown as DesignDoc, pageSizeOf(got));
           if (!gone) setDrawn((p) => ({ ...p, [`${designId}:${got.revision}`]: picture }));
           void apiBrowser()
