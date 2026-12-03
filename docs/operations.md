@@ -12027,6 +12027,14 @@ it, for staff admins (`platform.broadcasts.manage`). Anyone else in support gets
   `support@handsfreeos.com` and land on the support desk as tickets.
 - **Send now or at a time,** up to a year out. **Don't send yet** takes a scheduled one back to a draft. **Send me a
   test** sends the email and the bell's line to the staff member alone.
+- **Write with AI** sits above the words (the owner's ask, 3 Dec 2026). **Write it** turns a few words about what to
+  say into the subject, the notification title, the message and the button's words (only with a button link).
+  **Improve it** rewrites what's in the boxes as asked, or in one press: Shorter, Friendlier, Clearer, Fix spelling.
+  The AI's version shows first; nothing changes until **Use this**. It's told never to invent a feature, date, price
+  or number, and to put anything it wasn't given in [brackets]. The worker asks the model
+  (`POST /v1/admin/broadcasts/write`, apps/worker/src/broadcasts/write.ts) with core's prompt
+  (packages/core/src/broadcasts/write.ts), for staff with `platform.broadcasts.manage` only. Like support's drafts,
+  it's HandsFreeOS's own writing, so no business's AI limit or balance is counted.
 
 ### How it goes out
 

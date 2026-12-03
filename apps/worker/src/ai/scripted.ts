@@ -3396,6 +3396,41 @@ export const POLICY_RULES: readonly ScriptRule[] = [
 ];
 
 /**
+ * Write with AI on Admin → Broadcasts (core's broadcasts/write.ts): Write it turns the ask into a subject, a title and
+ * a message signed by the team; Improve it gives the message back marked "(improved)", saying what was asked when
+ * something was. Button words only with a button link.
+ */
+function scriptedBroadcastWrite(message: string) {
+  const ask = unquote(quotedBlock(message, 'ask') ?? '').trim();
+  const current = unquote(quotedBlock(message, 'current') ?? '');
+  const hasButton = !/^Button link: \(none\)$/m.test(unquote(quotedBlock(message, 'setup') ?? ''));
+  const buttonLabel = hasButton ? 'See what’s new' : '';
+  if (/^Write the message staff describe/m.test(message)) {
+    const line = firstSentence(ask, 60).replace(/[.!?]$/, '');
+    return {
+      subject: `News: ${line}`,
+      title: line,
+      body: `${firstSentence(ask, 400)}\n\nThe HandsFreeOS team`,
+      buttonLabel,
+    };
+  }
+  const now = (label: string) => new RegExp(`^${label}: (.*)$`, 'm').exec(current)?.[1] ?? '';
+  const body = /^Message:\n([\s\S]*)$/m.exec(current)?.[1]?.trim() ?? '';
+  const subject = now('Subject');
+  const title = now('Notification title');
+  return {
+    subject: subject === '(empty)' ? '' : `${subject} (improved)`,
+    title: title === '(empty)' ? '' : `${title} (improved)`,
+    body: `${body === '(empty)' ? '' : body} (improved${ask ? `: ${ask}` : ''})`.trim(),
+    buttonLabel,
+  };
+}
+
+export const BROADCAST_RULES: readonly ScriptRule[] = [
+  { when: /Write this broadcast\.$/, json: (m) => scriptedBroadcastWrite(m) },
+];
+
+/**
  * Reading an applicant Indeed emailed about (email/indeed.ts): what the email's own shapes say, the way core reads
  * them without the AI. Not an application when the subject isn't one.
  */
@@ -3858,6 +3893,7 @@ export const SCRIPTED_RULES: readonly ScriptRule[] = [
   ...FUNNEL_RULES,
   ...INDEED_RULES,
   ...POLICY_RULES,
+  ...BROADCAST_RULES,
   ...MEETING_RULES,
   ...MAIN_OFFER_RULES,
   ...KNOWLEDGE_RULES,
