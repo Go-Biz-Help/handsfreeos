@@ -12,7 +12,7 @@
 import type { DesignDoc } from '@hfos/core/addons/design/doc';
 import { filmOf } from '@hfos/core/addons/design/film';
 import type { PageSize } from '@hfos/core/addons/design/layout';
-import { soundFadeFrom, soundParts, type DesignSound } from '@hfos/core/addons/design/sound';
+import { soundParts, soundRamps, type DesignSound } from '@hfos/core/addons/design/sound';
 import {
   VIDEO_FPS,
   VIDEO_TYPES,
@@ -122,9 +122,9 @@ export interface VideoSound {
 }
 
 /**
- * The sound of a video `length` seconds long, mixed: every stretch core says is heard (`soundParts`), as loud as the
- * sound is set, fading where core says it fades. Nothing when there's none to hear. Throws `VideoSoundUnread` when
- * the browser can't read the file.
+ * The sound of a video `length` seconds long, mixed: every stretch core says is heard (`soundParts`), as loud at
+ * each moment as core says it is (`soundRamps`: as loud as it's set, times its fade in, times its fade out).
+ * Nothing when there's none to hear. Throws `VideoSoundUnread` when the browser can't read the file.
  */
 async function mixed(under: VideoSound, length: number): Promise<AudioBuffer | null> {
   const { sound, bytes, before } = under;
@@ -142,14 +142,30 @@ async function mixed(under: VideoSound, length: number): Promise<AudioBuffer | n
   } catch {
     throw new VideoSoundUnread();
   }
+  // One after another: how loud it's set and its fade in, then its fade out. Each is a straight line, and where the
+  // two meet the sound is as quiet as both say, which is what the player plays.
+  const ramps = soundRamps(sound, length, before);
   const gain = mix.createGain();
-  gain.gain.setValueAtTime(full, 0);
-  const fadeFrom = soundFadeFrom(sound, length);
-  if (fadeFrom !== null) {
-    gain.gain.setValueAtTime(full, fadeFrom);
-    gain.gain.linearRampToValueAtTime(0, length);
+  const up = ramps?.in;
+  if (up && up.to > 0) {
+    // A page late in the design starts partway up.
+    gain.gain.setValueAtTime(full * Math.max(0, (0 - up.from) / (up.to - up.from)), 0);
+    if (up.from > 0) gain.gain.setValueAtTime(0, up.from);
+    gain.gain.linearRampToValueAtTime(full, up.to);
+  } else gain.gain.setValueAtTime(full, 0);
+  const fade = mix.createGain();
+  const down = ramps?.out;
+  // A page that starts after the fade out has begun starts partway down.
+  fade.gain.setValueAtTime(
+    down && down.from < 0 ? Math.max(0, down.to / (down.to - down.from)) : 1,
+    0,
+  );
+  if (down) {
+    if (down.from > 0) fade.gain.setValueAtTime(1, down.from);
+    fade.gain.linearRampToValueAtTime(0, Math.min(length, down.to));
   }
-  gain.connect(mix.destination);
+  gain.connect(fade);
+  fade.connect(mix.destination);
   for (const part of parts) {
     const node = mix.createBufferSource();
     node.buffer = whole;

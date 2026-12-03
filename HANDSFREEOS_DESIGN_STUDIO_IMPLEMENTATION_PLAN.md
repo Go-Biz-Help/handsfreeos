@@ -149,6 +149,16 @@ from the first batch, the order is:
     16c. **Sound on a design (built).** One sound of the business's own under the whole design, heard in Play
     and in the video. The file is kept with the design's own files.
 
+17. **A timeline.** From the owner's note of 3 Dec 2026: when each animation starts, how long it lasts and its
+    ramp; when the sound starts and ends, how loud it is and how long it fades in and out; and a song's beats
+    marked on a timeline, to time things to.
+
+    17a. **Exact timing (built).** Every one of those times as a number in a box under Motion, a ramp for each
+    thing, and the sound's start, end and fades.
+
+    17b. **The timeline itself.** Animations and the sound as bars to drag along it, and the music's beats to
+    snap to.
+
 Then, each after the owner's picks, since they cost money or are big builds: stock videos and music (never Pexels
 or Pixabay), mockups, 3D, whether forms and sheets belong in a design at all, and AI designs (what's missing from
 what the Assistant makes and changes today).
@@ -572,6 +582,22 @@ what the Assistant makes and changes today).
 - **Where it differs from the notes.** The note said "animations and audio". This is one sound for the whole
   design, from the person's own file. A sound for each page, several at once, a recorded voice and a library
   of music are later; the library waits on the owner's pick of where the music comes from. No migration.
+
+## Part 17a as built
+
+- **How long, and when.** Under Comes in: Starts after, and Takes. Under Goes out: Starts after, and Takes. A
+  time nobody typed is the way's own, and a small round arrow puts it back. Left alone, a thing still goes out
+  just in time to be gone as its page ends.
+- **Ramp:** Steady, Speeds up, Slows down, or Slow at both ends, each on a tile that plays itself. It means the
+  same going out as coming in.
+- **The sound:** Starts at (when in the design), From and To (which part of the sound plays), Fades in over and
+  Fades out over, in seconds. A fade out nobody set is a second where the sound is cut short, and none where it
+  plays to its own end.
+- **Play and the video agree,** fades included: both ask core for how loud the sound is at each moment.
+- **The Assistant** sets and reads every one of them.
+- **Where it differs from the note.** The note asked for "some form of an editor" for timing. This is the
+  numbers and their boxes; the timeline to drag them on, and the beat marks, are 17b. One ramp for a thing, not
+  one each way. No migration.
 
 ## Staying clear of Canva
 

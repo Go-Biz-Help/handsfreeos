@@ -3640,7 +3640,7 @@
                     "change_sound",
                     "remove_sound"
                   ],
-                  "description": "add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundFrom, fadeOut, playAgain), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one."
+                  "description": "add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut; startAt, comeInFor, goOutAt and goOutFor for exact times, and ramp). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, fadeOut, playAgain), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one."
                 },
                 "thingId": {
                   "description": "The thing to change, copy or remove: its id from design_get_design.",
@@ -4293,9 +4293,32 @@
                   ]
                 },
                 "pace": {
-                  "description": "How fast a thing’s motion is: slow, medium or fast. Left out, medium.",
+                  "description": "How fast a thing’s motion is: slow, medium or fast. Left out, medium. comeInFor and goOutFor say an exact time instead.",
                   "type": "string",
                   "enum": ["slow", "medium", "fast"]
+                },
+                "comeInFor": {
+                  "description": "With comeIn: how long coming in takes, in seconds, from 0.1 to 10. 0 puts it back to the way’s own time at its pace.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10
+                },
+                "goOutAt": {
+                  "description": "With goOut: when it starts going out, in seconds after its page starts. It’s gone from then until the page ends. 0 puts it back to the usual: just in time to be gone as the page ends.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30
+                },
+                "goOutFor": {
+                  "description": "With goOut: how long going out takes, in seconds, from 0.1 to 10. 0 puts it back to the way’s own time at its pace.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10
+                },
+                "ramp": {
+                  "description": "With comeIn or goOut: how its speed changes on the way. steady (the same speed all the way), up (starts slowly and ends fast), down (starts fast and comes gently to rest), both (starts slowly, goes fast in the middle and ends slowly). It means the same going out as coming in. own puts it back to each way’s own, which comes in fast and settles gently.",
+                  "type": "string",
+                  "enum": ["steady", "up", "down", "both", "own"]
                 },
                 "seconds": {
                   "description": "For change_page: how long the page shows when the design plays, in seconds. A page that says none shows for 5.",
@@ -4320,9 +4343,33 @@
                   "minimum": 0,
                   "maximum": 600
                 },
+                "soundTo": {
+                  "description": "For change_sound: where in the sound it stops, in seconds from the sound’s own start. 0 puts it back to the sound’s own end.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "soundAt": {
+                  "description": "For change_sound: when in the design the sound starts, in seconds from the design’s start. 0 is with the design.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 900
+                },
                 "fadeOut": {
-                  "description": "For change_sound: true, the sound fades away over the design’s last second; false, it stops dead at the end.",
+                  "description": "For change_sound: true, the sound fades out as it’s last heard (over a second where it’s cut short, unless fadeOutSeconds says how long); false, it stops dead.",
                   "type": "boolean"
+                },
+                "fadeInSeconds": {
+                  "description": "For change_sound: how long the sound takes to fade in as it starts, in seconds. 0 is no fade in.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30
+                },
+                "fadeOutSeconds": {
+                  "description": "For change_sound: how long the sound takes to fade out as it’s last heard, in seconds. 0 is no fade out, the same as fadeOut false.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30
                 },
                 "playAgain": {
                   "description": "For change_sound: true, a sound shorter than the design starts again when it runs out; false, it plays once and then there’s quiet.",

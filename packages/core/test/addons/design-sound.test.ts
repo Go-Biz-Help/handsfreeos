@@ -299,16 +299,20 @@ describe('the Assistant and a design’s sound', () => {
       name: 'Jingle.mp3',
       seconds: 12,
       volume: 100,
+      soundAt: 0,
       soundFrom: 0,
       fadeOut: true,
+      fadeInSeconds: 0,
       playAgain: false,
     });
     expect(soundToRead(jingle({ volume: 0.35, from: 2, fade: false, again: true }))).toEqual({
       name: 'Jingle.mp3',
       seconds: 12,
       volume: 35,
+      soundAt: 0,
       soundFrom: 2,
       fadeOut: false,
+      fadeInSeconds: 0,
       playAgain: true,
     });
     // Its file deleted: it's said, so the Assistant can tell the person to add it again.

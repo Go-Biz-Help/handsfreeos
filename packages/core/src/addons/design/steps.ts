@@ -754,7 +754,11 @@ function patchFor(
     s.startAt !== undefined ||
     s.whileShown !== undefined ||
     s.goOut !== undefined ||
-    s.pace !== undefined
+    s.pace !== undefined ||
+    s.comeInFor !== undefined ||
+    s.goOutAt !== undefined ||
+    s.goOutFor !== undefined ||
+    s.ramp !== undefined
   ) {
     const change: MotionChange = {
       ...(s.comeIn !== undefined ? { in: s.comeIn === 'none' ? null : s.comeIn } : {}),
@@ -764,11 +768,21 @@ function patchFor(
         : {}),
       ...(s.goOut !== undefined ? { out: s.goOut === 'none' ? null : s.goOut } : {}),
       ...(s.pace !== undefined ? { pace: s.pace } : {}),
+      // 0 isn't a time: it puts the way's own back.
+      ...(s.comeInFor !== undefined ? { inFor: s.comeInFor || null } : {}),
+      ...(s.goOutAt !== undefined ? { outAt: s.goOutAt || null } : {}),
+      ...(s.goOutFor !== undefined ? { outFor: s.goOutFor || null } : {}),
+      ...(s.ramp !== undefined ? { ramp: s.ramp === 'own' ? null : s.ramp } : {}),
     };
     const motion = motionChanged(l, change);
-    // A time or a pace with nothing to time says nothing, and would be dropped without a word.
+    // A time, a pace or a ramp with nothing to time says nothing, and would be dropped without a word.
     if (s.startAt !== undefined && !motion?.in) refuse(W.startNeedsIn);
     if (s.pace !== undefined && !motion) refuse(W.paceNeedsMotion);
+    if (s.comeInFor && !motion?.in) refuse(W.inForNeedsIn);
+    if ((s.goOutAt || s.goOutFor) && !motion?.out)
+      refuse(W.outNeedsOut(s.goOutAt ? 'goOutAt' : 'goOutFor'));
+    if (s.ramp !== undefined && s.ramp !== 'own' && !(motion?.in || motion?.out))
+      refuse(W.rampNeedsWay);
     patch.motion = motion;
     parts.push(W.parts.motion);
   }
@@ -1275,11 +1289,21 @@ export function applySteps(
         const change: SoundChange = {
           ...(s.volume !== undefined ? { volume: s.volume / 100 } : {}),
           ...(s.soundFrom !== undefined ? { from: s.soundFrom } : {}),
+          // 0 isn't somewhere to stop: it puts the sound's own end back.
+          ...(s.soundTo !== undefined ? { to: s.soundTo || null } : {}),
+          ...(s.soundAt !== undefined ? { at: s.soundAt } : {}),
           ...(s.fadeOut !== undefined ? { fade: s.fadeOut } : {}),
+          ...(s.fadeInSeconds !== undefined ? { fadeIn: s.fadeInSeconds } : {}),
+          ...(s.fadeOutSeconds !== undefined ? { fadeOut: s.fadeOutSeconds } : {}),
           ...(s.playAgain !== undefined ? { again: s.playAgain } : {}),
         };
-        const what = (Object.keys(change) as (keyof SoundChange)[]).map((k) => W.soundParts[k]);
+        const what = [
+          ...new Set((Object.keys(change) as (keyof SoundChange)[]).map((k) => W.soundParts[k])),
+        ];
         if (!what.length) refuse(W.soundChangeNeeded);
+        // Whether it fades out is said one way: true with no time for it, or false with a time, is two answers.
+        if (s.fadeOut !== undefined && s.fadeOutSeconds !== undefined)
+          if (s.fadeOut !== s.fadeOutSeconds > 0) refuse(W.fadeTwoWays);
         const latest = Math.max(0, sound.seconds - SOUND_START_ROOM);
         if (s.soundFrom !== undefined && s.soundFrom > latest + 1e-9)
           refuse(
@@ -1289,6 +1313,21 @@ export function applySteps(
               secondsShown(latest),
             ),
           );
+        // Where it stops is after where it starts, as that is once this step is done, and inside the sound.
+        const from = s.soundFrom ?? sound.from ?? 0;
+        const stops = s.soundTo || (s.soundFrom !== undefined ? sound.to : undefined);
+        if (stops !== undefined) {
+          const soonest = Math.round((from + SOUND_START_ROOM) * 10) / 10;
+          if (stops > sound.seconds + 1e-9 || stops < soonest - 1e-9)
+            refuse(
+              W.soundToOut(
+                secondsShown(sound.seconds),
+                secondsShown(from),
+                secondsShown(soonest),
+                s.soundTo ? 'soundTo' : 'soundFrom',
+              ),
+            );
+        }
         doc = withSoundChanged(doc, change);
         said.push(W.changeSound(sound.name, what));
         break;
@@ -1398,8 +1437,10 @@ export interface OutlineThing {
   /** Things with the same one are grouped: the editor picks and moves them as one. */
   readonly group?: string;
   /**
-   * How it moves when the design plays: how it comes in (`in`) and when (`at`, in seconds after its page starts),
-   * what it does while it shows (`loop`), how it goes out (`out`) and how fast (`pace`). Left out: it's simply there.
+   * How it moves when the design plays: how it comes in (`in`), when (`at`, in seconds after its page starts) and
+   * for how long (`inFor`), what it does while it shows (`loop`), how it goes out (`out`), when (`outAt`) and for
+   * how long (`outFor`), how fast (`pace`) and how its speed changes on the way (`ramp`). A time left out is the
+   * way's own. Left out: it's simply there.
    */
   readonly motion?: Motion;
 }
@@ -1607,9 +1648,17 @@ export interface SoundRead {
   readonly seconds: number;
   /** From 0 to 100. */
   readonly volume: number;
+  /** When in the design it starts, in seconds from the design's start. */
+  readonly soundAt: number;
   /** Where in the sound it starts, in seconds. */
   readonly soundFrom: number;
+  /** Where in the sound it stops, in seconds, when that's before its own end. */
+  readonly soundTo?: number;
   readonly fadeOut: boolean;
+  /** How long it takes to fade in, in seconds: 0 is none. */
+  readonly fadeInSeconds: number;
+  /** How long it takes to fade out, when someone said: left out, a second where it's cut short. */
+  readonly fadeOutSeconds?: number;
   readonly playAgain: boolean;
   /** Its file was deleted: nothing is heard until a person adds it again, or it's taken off. */
   readonly fileGone?: true;
@@ -1619,8 +1668,12 @@ export const soundToRead = (sound: DesignSound, fileGone = false): SoundRead => 
   name: sound.name,
   seconds: sound.seconds,
   volume: Math.round((sound.volume ?? 1) * 100),
+  soundAt: sound.at ?? 0,
   soundFrom: sound.from ?? 0,
+  ...(sound.to !== undefined ? { soundTo: sound.to } : {}),
   fadeOut: sound.fade !== false,
+  fadeInSeconds: sound.fadeIn ?? 0,
+  ...(sound.fade !== false && sound.fadeOut !== undefined ? { fadeOutSeconds: sound.fadeOut } : {}),
   playAgain: sound.again === true,
   ...(fileGone ? { fileGone: true as const } : {}),
 });

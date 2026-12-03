@@ -1,28 +1,35 @@
 'use client';
 /**
  * Motion, on the editor's left side (docs/designstudio.md, "Motion"): how what's picked comes in, what it does while
- * it shows, how it goes out, when it starts and how fast. With nothing picked it's the page: how long it shows,
- * everything on it coming in one after another, and how it gives way to the next page.
+ * it shows, how it goes out, when each starts and how long it takes, how its speed changes on the way (its ramp) and
+ * how fast. With nothing picked it's the page: how long it shows, everything on it coming in one after another, and
+ * how it gives way to the next page.
  *
  * Every way is a tile that plays itself while the pointer is on it (or it has the keyboard), worked out by the same
  * sums the page plays by (core's ./motion.ts), so a tile never shows a motion the page wouldn't make.
  *
  * With nothing picked it's also where the design's sound is (docs/designstudio.md, "Sound"): one under the whole
- * design, added from a file, with how loud it is, where it starts, and what happens at its end and the design's.
+ * design, added from a file, with how loud it is, when in the design it starts, which part of it plays, how long it
+ * fades in and out, and what happens at its end and the design's.
  */
 import { layerName, type DesignLayer, type DesignPage } from '@hfos/core/addons/design/doc';
 import {
+  motionUnits,
   pageComesIn,
   pageSeconds,
   secondsShown,
   type MotionChange,
 } from '@hfos/core/addons/design/film';
 import {
+  comesInFor,
+  goesOutFor,
   inSeconds,
   isWordMotion,
   letterPose,
   lettersAt,
   MOTION_AT_MOST,
+  MOTION_FOR_LEAST,
+  MOTION_FOR_MOST,
   MOTION_IN_NAMES,
   MOTION_IN_SAYS,
   MOTION_INS,
@@ -32,6 +39,10 @@ import {
   MOTION_OUT_NAMES,
   MOTION_PACE_NAMES,
   MOTION_PACES,
+  MOTION_RAMP_NAMES,
+  MOTION_RAMP_SAYS,
+  MOTION_RAMPS,
+  motionSpan,
   PAGE_SECONDS_LEAST,
   PAGE_SECONDS_MOST,
   PAGE_TURN_NAMES,
@@ -45,19 +56,25 @@ import {
   type MotionIn,
   type MotionLoop,
   type MotionPace,
+  type MotionRamp,
   type MotionStage,
   type PagePlaced,
   type PageTurn,
   type WordMotion,
 } from '@hfos/core/addons/design/motion';
 import {
+  SOUND_AT_MOST,
+  SOUND_FADE_MOST,
+  SOUND_FADE_SECONDS,
   SOUND_START_ROOM,
+  soundEnd,
+  soundHeard,
   soundSpan,
   type DesignSound,
   type SoundChange,
 } from '@hfos/core/addons/design/sound';
 import { DESIGN_WORDS } from '@hfos/core/addons/design/words';
-import { Ban, Music, Play } from 'lucide-react';
+import { Ban, Music, Play, RotateCcw } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -117,8 +134,24 @@ const PIECES: Readonly<Record<WordMotion, readonly string[]>> = {
   lines: ['one', 'two'],
 };
 
-/** One way's sample: a small square, or a few letters for a way that's for words, played over and over while `live`. */
-function Sample({ part, kind, live }: { part: Part; kind: MotionIn | MotionLoop; live: boolean }) {
+/** How long a ramp's sample takes to come in: long enough for its speed to be seen changing. */
+const RAMP_TAKES = 1.3;
+
+/**
+ * One way's sample: a small square, or a few letters for a way that's for words, played over and over while `live`.
+ * With `ramp` it's a ramp's sample: the way comes in slowly enough to see its speed change. `null` is the way's own.
+ */
+function Sample({
+  part,
+  kind,
+  live,
+  ramp,
+}: {
+  part: Part;
+  kind: MotionIn | MotionLoop;
+  live: boolean;
+  ramp?: MotionRamp | null;
+}) {
   const box = useRef<HTMLSpanElement>(null);
   const words = part !== 'loop' && isWordMotion(kind) ? kind : null;
   const pieces = words ? PIECES[words] : null;
@@ -144,9 +177,19 @@ function Sample({ part, kind, live }: { part: Part; kind: MotionIn | MotionLoop;
       part === 'loop'
         ? { loop: kind as MotionLoop }
         : part === 'in'
-          ? { in: kind as MotionIn, at: REST_BEFORE }
+          ? {
+              in: kind as MotionIn,
+              at: REST_BEFORE,
+              ...(ramp !== undefined ? { inFor: RAMP_TAKES } : {}),
+              ...(ramp ? { ramp } : {}),
+            }
           : { out: kind as MotionIn };
-    const takes = part === 'loop' ? 0 : inSeconds(kind as MotionIn, 'medium', units);
+    const takes =
+      part === 'loop'
+        ? 0
+        : ramp !== undefined
+          ? RAMP_TAKES
+          : inSeconds(kind as MotionIn, 'medium', units);
     // Its small page shows just long enough: it comes in and rests, or rests and goes out.
     const seconds =
       part === 'loop' ? 1e6 : part === 'in' ? REST_BEFORE + takes + REST_AFTER : 0.6 + takes;
@@ -186,7 +229,7 @@ function Sample({ part, kind, live }: { part: Part; kind: MotionIn | MotionLoop;
       cancelAnimationFrame(frame);
       rest();
     };
-  }, [live, part, kind]);
+  }, [live, part, kind, ramp]);
   return (
     <span className="flex h-10 items-center justify-center overflow-hidden rounded-[5px] border border-border bg-card-2">
       {pieces ? (
@@ -330,7 +373,10 @@ const Hint = ({ children }: { children: ReactNode }) => (
   <p className="text-[12.5px] leading-snug text-text-3">{children}</p>
 );
 
-/** A number of seconds someone types or steps: sent on once it's a number inside its limits. */
+/**
+ * A number of seconds someone types or steps: sent on once it's a number inside its limits. With `back`, the number
+ * showing is one someone gave in place of the usual, and a small button beside it puts the usual back.
+ */
 function Seconds({
   label,
   value,
@@ -339,6 +385,7 @@ function Seconds({
   step,
   onChange,
   testId,
+  back,
 }: {
   label: string;
   value: number;
@@ -347,6 +394,7 @@ function Seconds({
   step: number;
   onChange: (value: number) => void;
   testId: string;
+  back?: { readonly label: string; readonly onBack: () => void } | undefined;
 }) {
   const id = useId();
   const shown = String(Math.round(value * 10) / 10);
@@ -358,6 +406,18 @@ function Seconds({
         {label}
       </label>
       <span className="flex items-center gap-1.5 text-[12.5px] text-text-3">
+        {back ? (
+          <button
+            type="button"
+            onClick={back.onBack}
+            aria-label={back.label}
+            title={back.label}
+            className="flex h-7 w-7 items-center justify-center rounded-control text-text-3 hover:bg-card-2 hover:text-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+            data-testid={`${testId}-back`}
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        ) : null}
         <input
           id={id}
           type="number"
@@ -378,7 +438,8 @@ function Seconds({
             else {
               const kept = Math.round(Math.min(max, Math.max(min, n)) * 10) / 10;
               setTyped(String(kept));
-              if (kept !== value) onChange(kept);
+              // Against what's showing: a usual time that isn't a round tenth isn't changed by a look at it.
+              if (kept !== Number(shown)) onChange(kept);
             }
           }}
           className="h-8 w-[72px] rounded-control border border-border-strong bg-card px-2 text-[13px] text-text focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-ring"
@@ -447,12 +508,19 @@ function Sound({ sound, total }: { sound: SoundPanel; total: number }) {
     );
   const span = soundSpan(now);
   const percent = Math.round((now.volume ?? 1) * 100);
-  const note =
-    !now.again && span < total - 0.05
-      ? S.runsOut(secondsShown(span))
-      : span > total + 0.05
+  const at = now.at ?? 0;
+  const from = now.from ?? 0;
+  const heard = soundHeard(now, total);
+  // What the fade out is when nobody has said: a second where the sound is cut short, none at its own end.
+  const fadeOut = now.fade === false ? 0 : (now.fadeOut ?? (heard?.cut ? SOUND_FADE_SECONDS : 0));
+  const note = !heard
+    ? S.neverHeard(secondsShown(total))
+    : !now.again && at + span < total - 0.05
+      ? S.runsOut(secondsShown(at + span))
+      : at + span > total + 0.05 && !now.again
         ? S.cutShort(secondsShown(total))
         : null;
+  const tenth = (n: number) => Math.round(n * 10) / 10;
   return (
     <Section title={S.title}>
       <p
@@ -487,23 +555,67 @@ function Sound({ sound, total }: { sound: SoundPanel; total: number }) {
               data-testid="design-sound-volume"
             />
           </div>
-          <Seconds
-            label={S.from}
-            value={now.from ?? 0}
-            min={0}
-            max={Math.max(0, Math.round((now.seconds - SOUND_START_ROOM) * 10) / 10)}
-            step={0.5}
-            onChange={(from) => sound.change({ from })}
-            testId="design-sound-from"
-          />
-          <Checkbox
-            label={S.fade}
-            checked={now.fade !== false}
-            onChange={(e) => sound.change({ fade: e.target.checked })}
-            className="text-[12.5px] text-text-2"
-            data-testid="design-sound-fade"
-          />
-          {span < total - 0.05 || now.again ? (
+          <div className="flex flex-col gap-1">
+            <Seconds
+              label={S.at}
+              value={at}
+              min={0}
+              max={SOUND_AT_MOST}
+              step={0.5}
+              onChange={(to) => sound.change({ at: to })}
+              testId="design-sound-at"
+            />
+            <Hint>{S.atHint}</Hint>
+          </div>
+          <div className="mt-2 flex flex-col gap-2">
+            <h4 className="text-[12.5px] font-medium text-text">{S.part}</h4>
+            <Seconds
+              label={S.from}
+              value={from}
+              min={0}
+              max={Math.max(0, tenth(soundEnd(now) - SOUND_START_ROOM))}
+              step={0.5}
+              onChange={(to) => sound.change({ from: to })}
+              testId="design-sound-from"
+            />
+            <Seconds
+              label={S.to}
+              value={soundEnd(now)}
+              min={tenth(from + SOUND_START_ROOM)}
+              max={now.seconds}
+              step={0.5}
+              onChange={(to) => sound.change({ to: to >= now.seconds - 0.05 ? null : to })}
+              testId="design-sound-to"
+              back={
+                now.to !== undefined
+                  ? { label: S.ownEnd, onBack: () => sound.change({ to: null }) }
+                  : undefined
+              }
+            />
+            <Hint>{S.partHint}</Hint>
+          </div>
+          <div className="mt-2 flex flex-col gap-2">
+            <h4 className="text-[12.5px] font-medium text-text">{S.fades}</h4>
+            <Seconds
+              label={S.fadeIn}
+              value={now.fadeIn ?? 0}
+              min={0}
+              max={SOUND_FADE_MOST}
+              step={0.5}
+              onChange={(to) => sound.change({ fadeIn: to })}
+              testId="design-sound-fade-in"
+            />
+            <Seconds
+              label={S.fadeOut}
+              value={fadeOut}
+              min={0}
+              max={SOUND_FADE_MOST}
+              step={0.5}
+              onChange={(to) => sound.change({ fadeOut: to })}
+              testId="design-sound-fade-out"
+            />
+          </div>
+          {at + span < total - 0.05 || now.again ? (
             <Checkbox
               label={S.again}
               checked={now.again === true}
@@ -550,6 +662,7 @@ function shared<T>(all: readonly (T | undefined)[]): T | null | undefined {
 
 export function MotionPanel({
   page,
+  plays,
   last,
   total,
   picked,
@@ -558,6 +671,8 @@ export function MotionPanel({
 }: {
   /** The page that's showing. */
   page: DesignPage;
+  /** How long it has to itself when the design plays: what its things are timed in. */
+  plays: number;
   /** Whether it's the design's last page: there's no next page for it to give way to. */
   last: boolean;
   /** How long the whole design plays, in seconds. */
@@ -676,9 +791,15 @@ export function MotionPanel({
   const loop = shared(picked.map((l) => l.motion?.loop));
   const goesOut = shared(picked.map((l) => l.motion?.out));
   const pace = shared(picked.map((l): MotionPace => l.motion?.pace ?? 'medium'));
-  const anyIn = picked.some((l) => l.motion?.in);
   const anyMotion = picked.some((l) => l.motion);
-  const startsAt = picked.find((l) => l.motion?.in)?.motion?.at ?? 0;
+  // The times showing are the first one's that has them; a time typed is given to every one picked.
+  const firstIn = picked.find((l) => l.motion?.in);
+  const firstOut = picked.find((l) => l.motion?.out);
+  const startsAt = firstIn?.motion?.at ?? 0;
+  const ramped = picked.filter((l) => l.motion?.in || l.motion?.out);
+  const ramp = shared(ramped.map((l) => l.motion?.ramp));
+  // A ramp's tile plays the way that's picked, when everything picked comes in the same way that isn't for words.
+  const rampWay: MotionIn = comesIn && !isWordMotion(comesIn) ? comesIn : 'fly';
   const ways = (part: 'in' | 'out', now: MotionIn | null | undefined) => {
     const names = part === 'in' ? MOTION_IN_NAMES : MOTION_OUT_NAMES;
     const tiles = (kinds: readonly MotionIn[]) =>
@@ -723,16 +844,32 @@ export function MotionPanel({
       </p>
       <Section title={M.comesIn}>
         {ways('in', comesIn)}
-        {anyIn ? (
-          <Seconds
-            label={M.startsAfter}
-            value={startsAt}
-            min={0}
-            max={MOTION_AT_MOST}
-            step={0.1}
-            onChange={(at) => actions.change({ at })}
-            testId="design-motion-at"
-          />
+        {firstIn ? (
+          <>
+            <Seconds
+              label={M.startsAfter}
+              value={startsAt}
+              min={0}
+              max={MOTION_AT_MOST}
+              step={0.1}
+              onChange={(at) => actions.change({ at })}
+              testId="design-motion-at"
+            />
+            <Seconds
+              label={M.takes}
+              value={comesInFor(firstIn.motion, motionUnits(firstIn))}
+              min={MOTION_FOR_LEAST}
+              max={MOTION_FOR_MOST}
+              step={0.1}
+              onChange={(inFor) => actions.change({ inFor })}
+              testId="design-motion-takes-in"
+              back={
+                firstIn.motion?.inFor !== undefined
+                  ? { label: M.ownTime, onBack: () => actions.change({ inFor: null }) }
+                  : undefined
+              }
+            />
+          </>
         ) : null}
       </Section>
       <Section title={M.whileShown}>
@@ -759,7 +896,69 @@ export function MotionPanel({
           ))}
         </div>
       </Section>
-      <Section title={M.goesOut}>{ways('out', goesOut)}</Section>
+      <Section title={M.goesOut}>
+        {ways('out', goesOut)}
+        {firstOut ? (
+          <>
+            <Seconds
+              label={M.startsAfter}
+              value={motionSpan(firstOut.motion, plays, motionUnits(firstOut)).outFrom}
+              min={MOTION_FOR_LEAST}
+              max={MOTION_AT_MOST}
+              step={0.1}
+              onChange={(outAt) => actions.change({ outAt })}
+              testId="design-motion-leaves-at"
+              back={
+                firstOut.motion?.outAt !== undefined
+                  ? { label: M.atTheEnd, onBack: () => actions.change({ outAt: null }) }
+                  : undefined
+              }
+            />
+            <Seconds
+              label={M.takes}
+              value={goesOutFor(firstOut.motion, motionUnits(firstOut))}
+              min={MOTION_FOR_LEAST}
+              max={MOTION_FOR_MOST}
+              step={0.1}
+              onChange={(outFor) => actions.change({ outFor })}
+              testId="design-motion-takes-out"
+              back={
+                firstOut.motion?.outFor !== undefined
+                  ? { label: M.ownTime, onBack: () => actions.change({ outFor: null }) }
+                  : undefined
+              }
+            />
+          </>
+        ) : null}
+      </Section>
+      {ramped.length ? (
+        <Section title={M.ramp}>
+          <Hint>{M.rampHint}</Hint>
+          <div className="grid grid-cols-3 gap-1.5">
+            <Tile
+              on={ramp === null}
+              name={M.rampOwn}
+              says={M.rampOwnSays}
+              onPick={() => actions.change({ ramp: null })}
+              testId="design-motion-ramp-own"
+            >
+              {(live) => <Sample part="in" kind={rampWay} ramp={null} live={live} />}
+            </Tile>
+            {MOTION_RAMPS.map((kind) => (
+              <Tile
+                key={kind}
+                on={ramp === kind}
+                name={MOTION_RAMP_NAMES[kind]}
+                says={MOTION_RAMP_SAYS[kind]}
+                onPick={() => actions.change({ ramp: kind })}
+                testId={`design-motion-ramp-${kind}`}
+              >
+                {(live) => <Sample part="in" kind={rampWay} ramp={kind} live={live} />}
+              </Tile>
+            ))}
+          </div>
+        </Section>
+      ) : null}
       {anyMotion ? (
         <Section title={M.pace}>
           <Segmented<MotionPace | 'mixed'>

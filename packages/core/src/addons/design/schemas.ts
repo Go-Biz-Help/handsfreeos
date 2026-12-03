@@ -34,11 +34,14 @@ import { DESIGN_GRAPHIC_GROUP_NAMES, DESIGN_GRAPHIC_GROUPS, DESIGN_GRAPHICS } fr
 import { PAGE_ALIGNS } from './layout';
 import {
   MOTION_AT_MOST,
+  MOTION_FOR_MOST,
   MOTION_IN_SAYS,
   MOTION_INS,
   MOTION_LOOP_SAYS,
   MOTION_LOOPS,
   MOTION_PACES,
+  MOTION_RAMP_SAYS,
+  MOTION_RAMPS,
   PAGE_SECONDS,
   PAGE_SECONDS_LEAST,
   PAGE_SECONDS_MOST,
@@ -48,7 +51,7 @@ import {
 } from './motion';
 import { StockPhotoFound } from './photos';
 import { DESIGN_GROUPS, DESIGN_SIZE_KEYS, DESIGN_UNITS } from './sizes';
-import { SOUND_SECONDS_MOST } from './sound';
+import { SOUND_AT_MOST, SOUND_FADE_MOST, SOUND_SECONDS_MOST } from './sound';
 import {
   TABLE_ALIGNS,
   TABLE_CELL_MOST,
@@ -649,7 +652,7 @@ export const DesignStep = z.object({
   do: z
     .enum(DESIGN_STEP_KINDS)
     .describe(
-      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundFrom, fadeOut, playAgain), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one.',
+      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut; startAt, comeInFor, goOutAt and goOutFor for exact times, and ramp). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, fadeOut, playAgain), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one.',
     ),
   thingId: z
     .string()
@@ -1021,7 +1024,39 @@ export const DesignStep = z.object({
   pace: z
     .enum(MOTION_PACES)
     .optional()
-    .describe('How fast a thing’s motion is: slow, medium or fast. Left out, medium.'),
+    .describe(
+      'How fast a thing’s motion is: slow, medium or fast. Left out, medium. comeInFor and goOutFor say an exact time instead.',
+    ),
+  comeInFor: z
+    .number()
+    .min(0)
+    .max(MOTION_FOR_MOST)
+    .optional()
+    .describe(
+      `With comeIn: how long coming in takes, in seconds, from 0.1 to ${MOTION_FOR_MOST}. 0 puts it back to the way’s own time at its pace.`,
+    ),
+  goOutAt: z
+    .number()
+    .min(0)
+    .max(MOTION_AT_MOST)
+    .optional()
+    .describe(
+      'With goOut: when it starts going out, in seconds after its page starts. It’s gone from then until the page ends. 0 puts it back to the usual: just in time to be gone as the page ends.',
+    ),
+  goOutFor: z
+    .number()
+    .min(0)
+    .max(MOTION_FOR_MOST)
+    .optional()
+    .describe(
+      `With goOut: how long going out takes, in seconds, from 0.1 to ${MOTION_FOR_MOST}. 0 puts it back to the way’s own time at its pace.`,
+    ),
+  ramp: z
+    .enum([...MOTION_RAMPS, 'own'])
+    .optional()
+    .describe(
+      `With comeIn or goOut: how its speed changes on the way. ${MOTION_RAMPS.map((k) => `${k} (${MOTION_RAMP_SAYS[k]})`).join(', ')}. It means the same going out as coming in. own puts it back to each way’s own, which comes in fast and settles gently.`,
+    ),
   seconds: z
     .number()
     .min(PAGE_SECONDS_LEAST)
@@ -1052,11 +1087,43 @@ export const DesignStep = z.object({
     .describe(
       'For change_sound: where in the sound it starts, in seconds from the sound’s own start. 0 is its beginning.',
     ),
+  soundTo: z
+    .number()
+    .min(0)
+    .max(SOUND_SECONDS_MOST)
+    .optional()
+    .describe(
+      'For change_sound: where in the sound it stops, in seconds from the sound’s own start. 0 puts it back to the sound’s own end.',
+    ),
+  soundAt: z
+    .number()
+    .min(0)
+    .max(SOUND_AT_MOST)
+    .optional()
+    .describe(
+      'For change_sound: when in the design the sound starts, in seconds from the design’s start. 0 is with the design.',
+    ),
   fadeOut: z
     .boolean()
     .optional()
     .describe(
-      'For change_sound: true, the sound fades away over the design’s last second; false, it stops dead at the end.',
+      'For change_sound: true, the sound fades out as it’s last heard (over a second where it’s cut short, unless fadeOutSeconds says how long); false, it stops dead.',
+    ),
+  fadeInSeconds: z
+    .number()
+    .min(0)
+    .max(SOUND_FADE_MOST)
+    .optional()
+    .describe(
+      'For change_sound: how long the sound takes to fade in as it starts, in seconds. 0 is no fade in.',
+    ),
+  fadeOutSeconds: z
+    .number()
+    .min(0)
+    .max(SOUND_FADE_MOST)
+    .optional()
+    .describe(
+      'For change_sound: how long the sound takes to fade out as it’s last heard, in seconds. 0 is no fade out, the same as fadeOut false.',
     ),
   playAgain: z
     .boolean()
