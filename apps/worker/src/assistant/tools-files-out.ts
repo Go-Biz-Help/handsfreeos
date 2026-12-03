@@ -12,6 +12,8 @@
  *   copy to them, once they press Confirm.
  * - **open_file** opens a file the business keeps (a deal's document, a photo, a recording), read as the person so only
  *   one they could open on its screen answers, with the same five-minute link the screen makes.
+ * - **open_conversation_file** opens a photo, video, file or recording in a conversation the same way, read as the
+ *   person so only a conversation they can see in the Inbox answers.
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -27,9 +29,11 @@ import {
   HfosError,
   isPublicPagePath,
   listOf,
+  MediaRefSchema,
   PDF_COLUMNS_MAX,
   SCREEN_READS,
   screenReadName,
+  TELEPHONY_BUCKET,
   valueAt,
   type AssistantCard,
   type CellKind,
@@ -47,7 +51,7 @@ import { FILES_BUCKET, fileKeyOf, madeFileGone, madeFilePath } from './files-out
 import { fileTableXlsx } from './files-out/xlsx';
 import { publicOriginFor } from './full-links';
 import type { ToolContext, ToolOutcome } from './runtime';
-import { query } from './tools-read';
+import { query, quoted } from './tools-read';
 import { settingsCard, type SettingsConfirmTool } from './tools-settings-calendar';
 
 type Args = Record<string, unknown>;
@@ -495,12 +499,125 @@ async function openFile(
   };
 }
 
+/**
+ * open_conversation_file: a photo, video, file or recording in a conversation, as tapping it in the thread opens it.
+ * The message (or call) is read as the person, so one in a conversation they can't see in the Inbox, someone else's
+ * own mail, or one in the Deleted bin never answers; then the same five-minute link open_file gives. A file the
+ * customer sent keeps its name marked as theirs.
+ */
+async function openConversationFile(
+  db: Db,
+  ctx: ToolContext,
+  args: Args,
+  services: WorkerServices | null,
+): Promise<ToolOutcome> {
+  if (!services)
+    throw HfosError.rule(
+      'files_unavailable',
+      503,
+      'Files can’t be opened from here just now. Open it in the conversation instead, or try again in a minute.',
+    );
+  const messageId = str(args['messageId']);
+  const callId = str(args['callId']);
+  if (!messageId === !callId)
+    throw HfosError.rule(
+      'conversation_file_which',
+      400,
+      'Say which one to open: a message’s id with which of its files, or a call’s id for its recording. get_conversation lists both.',
+    );
+  const note = (shown: boolean) =>
+    `It works for 5 minutes and ${shown ? 'opens' : 'downloads'} the file for whoever has it, so give it only to the person asking.`;
+
+  if (callId) {
+    const [call] = await asUser(db, ctx.actor.claims, (tx) =>
+      rows<{ path: string | null; voicemail: boolean; seconds: number | null }>(
+        tx,
+        sql`select recording_object_path as path, is_voicemail as voicemail, recording_seconds as seconds
+            from app.calls where workspace_id = ${ctx.workspaceId} and id = ${callId}`,
+      ),
+    );
+    if (!call)
+      throw HfosError.notFound(
+        'That call isn’t one you can open: it may be in the Deleted bin, or in a conversation you can’t see. Look it up again with get_conversation or recent_calls for its id.',
+      );
+    if (!call.path)
+      throw HfosError.rule(
+        'call_not_recorded',
+        409,
+        call.voicemail
+          ? 'That voicemail has no recording kept, so there’s nothing to play. Its words, if any, are in get_conversation.'
+          : 'That call wasn’t recorded, so there’s nothing to play. Calls are recorded when Call recording is on in Settings → Texting & calls.',
+      );
+    const link = await services.store.signedUrl(TELEPHONY_BUCKET, call.path, OPEN_LINK_SECONDS);
+    return {
+      result: {
+        file: call.voicemail ? 'Voicemail' : 'Call recording',
+        ...(call.seconds ? { seconds: call.seconds } : {}),
+        link,
+        note: note(true),
+      },
+    };
+  }
+
+  const [message] = await asUser(db, ctx.actor.claims, (tx) =>
+    rows<{ media: unknown; unsent: boolean; inbound: boolean }>(
+      tx,
+      sql`select media, unsent_at is not null as unsent, direction = 'inbound' as inbound
+          from app.messages where workspace_id = ${ctx.workspaceId} and id = ${messageId}`,
+    ),
+  );
+  if (!message)
+    throw HfosError.notFound(
+      'That message isn’t one you can open: it may be in the Deleted bin, or in a conversation you can’t see. Look it up again with get_conversation for its id.',
+    );
+  if (message.unsent)
+    throw HfosError.rule(
+      'message_unsent',
+      409,
+      'They took that message back, so nothing of it is kept, its files included.',
+    );
+  const media = MediaRefSchema.array().catch([]).parse(message.media);
+  if (!media.length)
+    throw HfosError.rule(
+      'message_no_files',
+      409,
+      'That message has no photos or files. get_conversation shows which messages have them.',
+    );
+  const which = Math.trunc(Number(args['file'] ?? 1)) || 1;
+  const m = media[which - 1];
+  if (!m)
+    throw HfosError.rule(
+      'message_file_number',
+      400,
+      `That message has ${media.length === 1 ? 'only 1 file' : `${media.length} files`}, so open one of 1 to ${media.length}.`,
+    );
+  const shown = SHOWN.test(m.contentType);
+  const link = await services.store.signedUrl(
+    m.bucket,
+    m.objectPath,
+    OPEN_LINK_SECONDS,
+    shown ? undefined : { download: m.name || 'File' },
+  );
+  const size = sizeWords(m.sizeBytes || null);
+  return {
+    result: {
+      file: message.inbound ? quoted(m.name) : m.name,
+      ...(m.contentType ? { type: m.contentType } : {}),
+      ...(size ? { size } : {}),
+      ...(media.length > 1 ? { of: `File ${which} of ${media.length}` } : {}),
+      link,
+      note: note(shown),
+    },
+  };
+}
+
 /** Tools that read through the worker's file store. */
 export const filesOutServiceTools: Record<
   string,
   (db: Db, ctx: ToolContext, args: Args, services: WorkerServices | null) => Promise<ToolOutcome>
 > = {
   open_file: openFile,
+  open_conversation_file: openConversationFile,
 };
 
 const extOf = (fileKey: string) => fileKey.slice(fileKey.lastIndexOf('.') + 1);
@@ -631,4 +748,5 @@ export const filesOutStepLabels: Record<string, string> = {
   make_qr_code: 'Making the QR code',
   email_file: 'Getting the email ready',
   open_file: 'Opening the file',
+  open_conversation_file: 'Opening the file',
 };

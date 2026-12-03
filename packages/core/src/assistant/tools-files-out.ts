@@ -3,7 +3,8 @@
  * it only looks things up, as the person, and the file is theirs alone. Emailing it to someone else (an accountant, a
  * partner) waits for their OK on a card, as every email that leaves the business does. make_qr_code is the same kind
  * of file: a page to print with a QR code for one of the business's own public pages. open_file opens one the business
- * keeps (a deal's document, a photo, a recording) with a five-minute link, as tapping it on its screen does.
+ * keeps (a deal's document, a photo, a recording) with a five-minute link, as tapping it on its screen does, and
+ * open_conversation_file one in a conversation (a photo a customer texted, an email's attachment, a call's recording).
  */
 import { z } from 'zod';
 import {
@@ -140,5 +141,28 @@ export const filesOutTools: readonly AssistantTool[] = [
     }),
     autonomy: 'auto',
     permission: 'records.read',
+  }),
+  // A photo, video, file or recording in a conversation, opened as tapping it in the thread does (3 Dec 2026).
+  define({
+    name: 'open_conversation_file',
+    description:
+      'Open a photo, video, file or recording in a conversation, as tapping it in the thread does: one a customer texted, emailed or sent through a link, one the business sent, or a call’s recording or voicemail. messageId with file (1 for the first of that message’s files, in the order get_conversation lists them), or callId for a call’s recording. Gives a link that works for 5 minutes and opens it to whoever has it, so give it only to the person asking. Only a conversation they can see in the Inbox opens; a message the customer took back has nothing left to open.',
+    input: z.object({
+      messageId: uuid.optional().describe('The message’s id, from get_conversation'),
+      file: z
+        .number()
+        .int()
+        .min(1)
+        .max(10)
+        .default(1)
+        .describe('Which of its files: 1 for the first, in the order get_conversation lists them'),
+      callId: uuid
+        .optional()
+        .describe(
+          'Instead of a message: a call’s id (get_conversation or recent_calls), for its recording',
+        ),
+    }),
+    autonomy: 'auto',
+    permission: 'inbox.use',
   }),
 ];
