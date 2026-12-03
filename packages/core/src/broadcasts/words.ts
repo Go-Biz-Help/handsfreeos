@@ -208,7 +208,34 @@ export const BROADCAST_WORDS = {
     `Showing ${shown.toLocaleString('en-US')} of ${all.toLocaleString('en-US')}, the ones that didn’t go first.`,
   wroteBy: (name: string) => `Written by ${name}`,
   sentBy: (name: string) => `Sent by ${name}`,
-  bodyPlaceholder: 'Hi there! We just added…',
+  bodyPlaceholder: 'We just added…',
+  /** Write with AI (./write.ts): above the boxes, and the AI's version under it. */
+  ai: {
+    title: 'Write with AI',
+    askWrite: 'What do you want to tell people?',
+    askImprove: 'What should change? (optional)',
+    placeholderWrite:
+      'Like: Tell owners the calendar now books video calls. Friendly, short, and link to https://handsfreeos.com/blog',
+    placeholderImprove: 'Like: Make it shorter and add that it’s free for every plan',
+    write: 'Write it',
+    improve: 'Improve it',
+    quick: {
+      shorter: 'Shorter',
+      friendlier: 'Friendlier',
+      clearer: 'Clearer',
+      spelling: 'Fix spelling',
+    },
+    writing: 'Writing…',
+    yours: 'The AI’s version',
+    yoursAbout:
+      'Nothing changes until you press Use this. Check every fact, and fill in anything in [brackets].',
+    use: 'Use this',
+    again: 'Try again',
+    keep: 'Keep mine',
+    used: 'Put in the boxes. Save when you’re happy with it.',
+    needAsk: 'Say what you want to tell people, in a few words.',
+    needText: 'Write something first, or say what you want and press Write it.',
+  },
   previewTo: (firstName: string) => `As ${firstName || 'someone'} sees it.`,
   /** The page a notification opens. */
   pageFrom: 'From HandsFreeOS',

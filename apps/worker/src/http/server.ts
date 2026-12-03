@@ -35,6 +35,7 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { registerTeammateRoutes } from '../ai-team/routes';
 import { registerAssistantRoutes } from '../assistant/routes';
+import { registerBroadcastWriteRoutes } from '../broadcasts/write';
 import { registerKnowledgeRoutes } from '../knowledge/routes';
 import { registerMainOfferRoutes } from '../main-offer/routes';
 import { registerMoneyLinkRoutes } from '../money/link-routes';
@@ -561,6 +562,7 @@ export async function buildHttpServer(deps: HttpDeps): Promise<FastifyInstance> 
   await registerIntakeRoutes(app, deps);
   await registerKnowledgeRoutes(app, deps);
   await registerMainOfferRoutes(app, deps);
+  await registerBroadcastWriteRoutes(app, deps);
   await registerWorkflowRoutes(app, deps);
   await registerBuilderRoutes(app, deps);
   await registerPollCueRoutes(app, deps);

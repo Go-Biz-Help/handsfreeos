@@ -79,8 +79,9 @@
     "apps/web/src/components/admin/ai-provider-block.tsx": "c786a7b235b0",
     "apps/web/src/components/admin/assistant-coverage.tsx": "fb823cfe8f14",
     "apps/web/src/components/admin/assistant-ledger.tsx": "99680e090687",
+    "apps/web/src/components/admin/broadcasts/broadcast-ai.tsx": "80b3b9455ff5",
     "apps/web/src/components/admin/broadcasts/broadcast-bits.tsx": "6accba95e3ff",
-    "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx": "e38b6fa818a5",
+    "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx": "5eec204cf572",
     "apps/web/src/components/admin/broadcasts/broadcast-preview.tsx": "c5d4bda58463",
     "apps/web/src/components/admin/broadcasts/broadcast-results.tsx": "0e2945e9907c",
     "apps/web/src/components/admin/broadcasts/broadcasts-list.tsx": "83ee15bd3ff4",
@@ -3734,63 +3735,70 @@
     {
       "path": "Broadcast editor → News or Important notice, and what each means",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:367",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:369",
       "covered": "yes",
       "by": "do_platform_broadcast_save kind; the about says a notice is never for an offer"
     },
     {
       "path": "Broadcast editor → Send as: Email, Notification under the bell (and on their phones for a notice)",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:389",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:391",
       "covered": "yes",
       "by": "do_platform_broadcast_save sendEmail and sendApp"
     },
     {
       "path": "Broadcast editor → Subject, From name, where it’s sent from and where replies go",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:403",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:419",
       "covered": "yes",
       "by": "do_platform_broadcast_save subject and fromName; read_platform_broadcast fromAddress and replyTo"
     },
     {
       "path": "Broadcast editor → Notification title",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:428",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:444",
       "covered": "yes",
       "by": "do_platform_broadcast_save title"
     },
     {
+      "path": "Broadcast editor → Write with AI: say what you want and Write it, or Improve it (as asked, or Shorter, Friendlier, Clearer, Fix spelling); the AI’s version, then Use this, Try again or Keep mine",
+      "kind": "do",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-ai.tsx:98",
+      "covered": "yes",
+      "by": "no worker drafter; the Assistant writes or improves the words itself, then do_platform_broadcast_save subject, title, body and buttonLabel"
+    },
+    {
       "path": "Broadcast editor → Message",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:441",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:457",
       "covered": "yes",
       "by": "do_platform_broadcast_save body"
     },
     {
       "path": "Broadcast editor → Button words and link",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:461",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:477",
       "covered": "yes",
       "by": "do_platform_broadcast_save buttonLabel and buttonUrl"
     },
     {
       "path": "Broadcast editor → Who gets it: Owners or Everyone on the team; Which businesses",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:477",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:493",
       "covered": "yes",
       "by": "do_platform_broadcast_save audience.people and audience.businesses"
     },
     {
       "path": "Broadcast editor → Businesses I pick: find by name, Add, take one off",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:698",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:714",
       "covered": "yes",
       "by": "read_platform_broadcast_businesses search, then do_platform_broadcast_save audience.workspaceIds"
     },
     {
       "path": "Broadcast editor → Goes to N people, and how many unsubscribed",
       "kind": "see",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:517",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:533",
       "covered": "yes",
       "by": "read_platform_broadcast_audience people and unsubscribed"
     },
@@ -3804,42 +3812,42 @@
     {
       "path": "Broadcast editor → Save draft",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:554",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:570",
       "covered": "yes",
       "by": "do_platform_broadcast_save"
     },
     {
       "path": "Broadcast editor → Send me a test",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:564",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:580",
       "covered": "yes",
       "by": "do_platform_broadcast_test"
     },
     {
       "path": "Broadcast editor → Send…: Send now or Send at a time, When, Send or Schedule",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:545",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:561",
       "covered": "yes",
       "by": "do_platform_broadcast_send, sendAt left out for now; its card warns it can’t be taken back"
     },
     {
       "path": "Broadcast editor → Delete draft",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:576",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:592",
       "covered": "never",
       "by": "platform.broadcast.delete NEVER: a draft deleted for good skips the Deleted bin"
     },
     {
       "path": "Broadcast editor → leaving with changes not saved asks first",
       "kind": "see",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:321",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:323",
       "covered": "yes",
       "by": "the Assistant saves with do_platform_broadcast_save; nothing is left unsaved"
     },
     {
       "path": "Broadcast editor → scheduled: Goes out when, who pressed Send, Don’t send yet",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:344",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:346",
       "covered": "yes",
       "by": "read_platform_broadcast sendAt and sentBy; do_platform_broadcast_cancel"
     },
