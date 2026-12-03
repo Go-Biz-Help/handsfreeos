@@ -12060,7 +12060,8 @@ each `security definer` and checking `platform.money.manage` itself). Core sorts
 ### Platform bills and Stripe's fees
 
 Migration 20261027040300. What HandsFreeOS pays to run: Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple
-Developer, Google Play, Cloudflare, LiveKit, Google Cloud and Opinly (those three since 20261027040400), and any other
+Developer, Google Play, Cloudflare, LiveKit, Google Cloud and Opinly (those three since 20261027040400), Coverr (Design
+Studio's free videos and music, since 20261027040500), and any other
 staff add by name (Google Workspace, a domain). LiveKit's bill is its plan only: each call is already counted as use,
 under the providers, as Rime's voices are (Rime is pay as you go, so it has no bill of its own).
 

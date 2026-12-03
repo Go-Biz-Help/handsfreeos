@@ -27,6 +27,7 @@ import { today } from '@hfos/core/addons/outreach/ops/today';
 import { executeQuery } from '@hfos/core/server';
 import { asWorker, rows, sql } from '@hfos/db/client';
 import type { JobResult } from '../../jobs';
+import { todayHref } from '@hfos/core/addons/outreach/push-links';
 import { pushAddonNotice } from '../alerts';
 import { scheduleAddonJob } from '../queue';
 import type { AddonEventContext, AddonJobContext, AddonScopeContext } from '../types';
@@ -35,7 +36,6 @@ import { refusedForGood } from './waiting';
 
 export const GOAL_CHECK_JOB = 'outreach.goal_check';
 export const GOAL_MIDDAY_JOB = 'outreach.goal_midday';
-const TODAY_HREF = '/a/outreach?view=today';
 const DAY = 24 * 3_600_000;
 /** Who gets the looks: a step noted in this many days. */
 const GOAL_ACTIVE_DAYS = 7;
@@ -161,7 +161,7 @@ async function push(
       userIds: [userId],
       permission: 'outreach.use',
       ...words,
-      href: net ? `${TODAY_HREF}&net=${net}` : TODAY_HREF,
+      href: todayHref({ net: net ?? null }),
       collapseKey: `goal-${userId}`,
     }),
   );

@@ -110,6 +110,7 @@ export function OutreachFrame({
   header,
   testID,
   children,
+  scrollRef,
 }: {
   page: OutreachPage;
   /** Which of People's lists, on People: in play when left out. */
@@ -121,6 +122,8 @@ export function OutreachFrame({
   header?: React.ReactNode;
   testID?: string;
   children?: React.ReactNode;
+  /** The page's scrolling, for a push opening it at one thing (decision 202). */
+  scrollRef?: React.Ref<ScrollView>;
 }) {
   const workspaceId = React.useContext(OutreachWorkspace);
   const at = peopleViewOf(list ?? { list: 'stages', show: 'all' });
@@ -136,6 +139,7 @@ export function OutreachFrame({
       subtitle={subtitle ?? W.title}
       leading="back"
       testID={testID}
+      scrollRef={scrollRef}
       header={
         page === 'people' ? (
           <View className="gap-1.5">

@@ -172,7 +172,9 @@ describe('a networking call', () => {
     ];
     // A push puts its lines on one.
     expect(pushed[0]!.body).toBe(note.join(' '));
-    expect(pushed[0]!.path).toBe(`/app/w/${t.wsId}/a/outreach?view=today`);
+    // Today on the call's network, Facebook named too, so the network picked last on the web never stands in for it
+    // (decision 202).
+    expect(pushed[0]!.path).toBe(`/app/w/${t.wsId}/a/outreach?view=today&net=facebook`);
     const [kept] = await rows<{ prep: string; prepped_for: Date }>(
       admin(),
       sql`select prep, prepped_for from addon_outreach.calls where id = ${call!.id}`,

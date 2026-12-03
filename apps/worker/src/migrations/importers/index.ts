@@ -32,6 +32,7 @@ import {
   tidyOtherEmails,
   tidyOtherPhones,
   slugify,
+  storedFilePath,
   withOptionIds,
   type CanonicalEnvelope,
   type ExistingContact,
@@ -570,6 +571,56 @@ export const importCustomField: Importer = async (tx, scope, envelope) => {
   return { counts: { imported: 1 } };
 };
 
+/**
+ * Custom values on a company or a lead, in the shape each field holds, keyed by the field's id the way a
+ * customer's are (`people.custom`). Companies and leads have had fields since M15, but until 2026-12-03 only a
+ * customer's values came across, so a move made the fields and left them empty. A value with no field here, or
+ * one its field can't hold (words in a number field), stays with the move's copy of the record and is counted
+ * in one finding rather than written wrong. Like a customer's, these come only when Custom fields was ticked:
+ * the adapter leaves them out otherwise.
+ */
+async function recordCustom(
+  tx: Tx,
+  scope: ImportScope,
+  entity: 'company' | 'lead',
+  category: string,
+  values: Record<string, unknown> | undefined,
+): Promise<Record<string, unknown>> {
+  const entries = Object.entries(values ?? {}).filter(
+    ([, v]) => v !== null && v !== undefined && v !== '',
+  );
+  if (entries.length === 0) return {};
+  const list = await rows<{ id: string; key: string; type: string }>(
+    tx,
+    sql`select id::text as id, key, type::text as type from app.custom_fields
+        where workspace_id = ${scope.workspaceId} and entity = ${entity}::app.custom_field_entity
+          and archived_at is null`,
+  );
+  const fields = new Map(list.map((f) => [f.key, f]));
+  const custom: Record<string, unknown> = {};
+  let unheld = 0;
+  for (const [key, value] of entries) {
+    const field = fields.get(fieldKey(key, key));
+    const held = field ? fieldValue(field.type, value) : undefined;
+    if (!field || held === undefined) unheld += 1;
+    else custom[field.id] = held;
+  }
+  if (unheld > 0)
+    await finding(tx, scope, {
+      code: 'custom_fields.value_not_held',
+      category,
+      capability: 'needs_review',
+      severity: 'info',
+      summary: `Some custom info on ${entity === 'company' ? 'companies' : 'leads'} didn’t fit a field here.`,
+      whatImports: 'Every other value, in its field.',
+      whatChanges:
+        'A value with no field here, or one its field can’t hold (words in a number field, say), is kept with the move’s copy of the record rather than written wrong.',
+      sourceCapability: 'custom_fields',
+      affected: unheld,
+    });
+  return custom;
+}
+
 // ---------- companies ----------
 
 export const importCompany: Importer = async (tx, scope, envelope) => {
@@ -578,6 +629,7 @@ export const importCompany: Importer = async (tx, scope, envelope) => {
     email?: string | null;
     phone?: string | null;
     website?: string | null;
+    customFields?: Record<string, unknown>;
     address?: {
       line1?: string | null;
       city?: string | null;
@@ -627,13 +679,15 @@ export const importCompany: Importer = async (tx, scope, envelope) => {
     return { counts: { merged: 1 } };
   }
   const id = randomUUID();
+  const custom = await recordCustom(tx, scope, 'company', 'companies', d.customFields);
   await tx.execute(sql`
     insert into app.companies (id, workspace_id, name, email, phone, phone_e164, website,
-      address_line1, city, state, postal_code, country, created_at, updated_at)
+      address_line1, city, state, postal_code, country, custom, created_at, updated_at)
     values (${id}::uuid, ${scope.workspaceId}, ${name}, ${str(d.email)}::extensions.citext,
       ${str(d.phone)}, ${phoneE164}, ${str(d.website)},
       ${str(d.address?.line1)}, ${str(d.address?.city)}, ${str(d.address?.state)},
       ${str(d.address?.postalCode)}, coalesce(${str(d.address?.country)}, 'US'),
+      ${JSON.stringify(custom)}::jsonb,
       coalesce(${createdAt?.toISOString() ?? null}::timestamptz, now()),
       coalesce(${updatedAt?.toISOString() ?? null}::timestamptz, now()))`);
   await putMapping(tx, scope, {
@@ -2123,6 +2177,7 @@ export const importLead: Importer = async (tx, scope, envelope) => {
     stageEnteredAt?: string | null;
     closedAt?: string | null;
     lostReason?: string | null;
+    customFields?: Record<string, unknown>;
   };
   const already = await existingMapping(
     tx,
@@ -2149,20 +2204,27 @@ export const importLead: Importer = async (tx, scope, envelope) => {
     return { counts: { failed: 1 } };
   }
 
-  // A lead has to belong to somebody: the schema says a person or a company, and it is right to.
+  // A lead has to belong to somebody: the schema says a person or a company, and it is right to. Many CRMs
+  // keep a deal on a company with nobody named on it (Salesforce, HubSpot, Copper, Pipedrive), so the company
+  // is enough when no customer is (2026-12-03).
   const contactRef = envelope.relationships.find((r) => r.role === 'contact');
   const person = contactRef
     ? await existingMapping(tx, scope, contactRef.objectType, contactRef.objectId)
     : null;
   const personId = person?.targetType === 'person' ? person.targetId : null;
-  if (!personId) {
+  const companyRef = envelope.relationships.find((r) => r.role === 'company');
+  const company = companyRef
+    ? await existingMapping(tx, scope, companyRef.objectType, companyRef.objectId)
+    : null;
+  const companyId = company?.targetType === 'company' ? company.targetId : null;
+  if (!personId && !companyId) {
     await quarantine(tx, scope, {
       category: 'opportunities',
       sourceObjectType: envelope.source.objectType,
       sourceObjectId: envelope.source.objectId,
       kind: 'dependency',
       code: 'lead_without_customer',
-      message: 'A lead with no customer behind it cannot be placed here.',
+      message: 'A lead with no customer or company behind it cannot be placed here.',
       retryable: true,
     });
     return { counts: { failed: 1 } };
@@ -2228,12 +2290,13 @@ export const importLead: Importer = async (tx, scope, envelope) => {
           : 'Marked lost in the old system, with no reason recorded.'))
       : null;
   const id = randomUUID();
+  const custom = await recordCustom(tx, scope, 'lead', 'opportunities', d.customFields);
   await tx.execute(sql`
-    insert into app.leads (id, workspace_id, pipeline_id, stage_id, person_id, title, value_cents,
-      source, assignee_user_id, expected_close_on, lost_reason, stage_entered_at, won_at, lost_at,
-      created_at, updated_at)
+    insert into app.leads (id, workspace_id, pipeline_id, stage_id, person_id, company_id, title,
+      value_cents, source, assignee_user_id, expected_close_on, lost_reason, stage_entered_at, won_at,
+      lost_at, custom, created_at, updated_at)
     values (${id}::uuid, ${scope.workspaceId}, ${pipeline.targetId}::uuid, ${stageId}::uuid,
-      ${personId}::uuid, ${(str(d.title) ?? 'Lead').slice(0, 160)},
+      ${personId}::uuid, ${companyId}::uuid, ${(str(d.title) ?? 'Lead').slice(0, 160)},
       ${Math.max(0, Math.round(Number(d.valueCents ?? 0)))}, ${str(d.source)},
       ${owner?.targetType === 'user' ? owner.targetId : null}::uuid,
       ${str(d.expectedCloseOn)}::date, ${lostReason},
@@ -2242,6 +2305,7 @@ export const importLead: Importer = async (tx, scope, envelope) => {
       coalesce(${d.stageEnteredAt ?? null}::timestamptz, ${createdAt?.toISOString() ?? null}::timestamptz),
       ${wantKind === 'won' ? closedAt : null}::timestamptz,
       ${wantKind === 'lost' ? closedAt : null}::timestamptz,
+      ${JSON.stringify(custom)}::jsonb,
       coalesce(${createdAt?.toISOString() ?? null}::timestamptz, now()),
       coalesce(${updatedAt?.toISOString() ?? null}::timestamptz, now()))`);
   await putMapping(tx, scope, {
@@ -2580,23 +2644,32 @@ export const importJob: Importer = async (tx, scope, envelope) => {
 
 // ---------- what people wrote down, and what they still have to do ----------
 
-/** The customer a task or a note belongs to. Both hang off one over there, and off one here. */
+/**
+ * What a task or a note belongs to: a customer, a lead or a company, each when it is here. GoHighLevel hangs both
+ * off a customer; most CRMs also hang them off a deal or a company with no customer named (2026-12-03), and the
+ * tables take any of the three. Every one that is here is kept, so a note on a deal shows on the deal and on its
+ * customer.
+ */
 async function ownerAndCustomer(
   tx: Tx,
   scope: ImportScope,
   envelope: CanonicalEnvelope,
-): Promise<{ personId: string | null; userId: string | null }> {
-  const contactRef = envelope.relationships.find((r) => r.role === 'contact');
-  const person = contactRef
-    ? await existingMapping(tx, scope, contactRef.objectType, contactRef.objectId)
-    : null;
-  const ownerRef = envelope.relationships.find((r) => r.role === 'owner');
-  const owner = ownerRef
-    ? await existingMapping(tx, scope, ownerRef.objectType, ownerRef.objectId)
-    : null;
+): Promise<{
+  personId: string | null;
+  leadId: string | null;
+  companyId: string | null;
+  userId: string | null;
+}> {
+  const mapped = async (role: string, targetType: string): Promise<string | null> => {
+    const ref = envelope.relationships.find((r) => r.role === role);
+    const hit = ref ? await existingMapping(tx, scope, ref.objectType, ref.objectId) : null;
+    return hit?.targetType === targetType ? hit.targetId : null;
+  };
   return {
-    personId: person?.targetType === 'person' ? person.targetId : null,
-    userId: owner?.targetType === 'user' ? owner.targetId : null,
+    personId: await mapped('contact', 'person'),
+    leadId: await mapped('lead', 'lead'),
+    companyId: await mapped('company', 'company'),
+    userId: await mapped('owner', 'user'),
   };
 }
 
@@ -2615,15 +2688,15 @@ export const importTask: Importer = async (tx, scope, envelope) => {
   );
   if (already) return { counts: { skipped: 1 } };
 
-  const { personId, userId } = await ownerAndCustomer(tx, scope, envelope);
-  if (!personId) {
+  const { personId, leadId, companyId, userId } = await ownerAndCustomer(tx, scope, envelope);
+  if (!personId && !leadId && !companyId) {
     await quarantine(tx, scope, {
       category: 'tasks',
       sourceObjectType: envelope.source.objectType,
       sourceObjectId: envelope.source.objectId,
       kind: 'dependency',
       code: 'task_without_customer',
-      message: 'The customer this was for is not here.',
+      message: 'The customer, lead or company this was for is not here.',
       retryable: true,
     });
     return { counts: { failed: 1 } };
@@ -2632,12 +2705,13 @@ export const importTask: Importer = async (tx, scope, envelope) => {
   const id = randomUUID();
   await tx.execute(sql`
     insert into app.tasks (id, workspace_id, title, notes, due_at, all_day, assignee_user_id,
-      person_id, done_at, created_at, updated_at)
+      person_id, lead_id, company_id, done_at, created_at, updated_at)
     values (${id}::uuid, ${scope.workspaceId}, ${(str(d.title) ?? 'Task').slice(0, 200)},
       ${str(d.notes)}, ${d.dueAt ?? null}::timestamptz,
       -- The old system keeps a time of day on a due date; a task here is all-day unless it has one.
       ${d.dueAt ? false : true},
-      ${userId}::uuid, ${personId}::uuid, ${d.doneAt ?? null}::timestamptz,
+      ${userId}::uuid, ${personId}::uuid, ${leadId}::uuid, ${companyId}::uuid,
+      ${d.doneAt ?? null}::timestamptz,
       coalesce(${createdAt?.toISOString() ?? null}::timestamptz, now()),
       coalesce(${updatedAt?.toISOString() ?? null}::timestamptz, now()))`);
   await putMapping(tx, scope, {
@@ -2678,15 +2752,15 @@ export const importNote: Importer = async (tx, scope, envelope) => {
   );
   if (already) return { counts: { skipped: 1 } };
 
-  const { personId, userId } = await ownerAndCustomer(tx, scope, envelope);
-  if (!personId) {
+  const { personId, leadId, companyId, userId } = await ownerAndCustomer(tx, scope, envelope);
+  if (!personId && !leadId && !companyId) {
     await quarantine(tx, scope, {
       category: 'tasks',
       sourceObjectType: envelope.source.objectType,
       sourceObjectId: envelope.source.objectId,
       kind: 'dependency',
       code: 'note_without_customer',
-      message: 'The customer this note was about is not here.',
+      message: 'The customer, lead or company this note was about is not here.',
       retryable: true,
     });
     return { counts: { failed: 1 } };
@@ -2696,10 +2770,10 @@ export const importNote: Importer = async (tx, scope, envelope) => {
   const { createdAt, updatedAt } = sourceTimes(envelope);
   const id = randomUUID();
   await tx.execute(sql`
-    insert into app.activities (id, workspace_id, kind, subtype, person_id, body, occurred_at,
-      author_user_id, actor_type, meta, created_at, updated_at)
+    insert into app.activities (id, workspace_id, kind, subtype, person_id, lead_id, company_id, body,
+      occurred_at, author_user_id, actor_type, meta, created_at, updated_at)
     values (${id}::uuid, ${scope.workspaceId}, 'note'::app.activity_kind, ${scope.sourceSystem},
-      ${personId}::uuid, ${body},
+      ${personId}::uuid, ${leadId}::uuid, ${companyId}::uuid, ${body},
       coalesce(${d.occurredAt ?? null}::timestamptz, ${createdAt?.toISOString() ?? null}::timestamptz, now()),
       ${userId}::uuid, 'integration'::app.actor_type,
       ${JSON.stringify({ importedFrom: scope.sourceSystem })}::jsonb,
@@ -3743,6 +3817,103 @@ export const importFormResponse: Importer = async (tx, scope, envelope) => {
   return { counts: { imported: 1 } };
 };
 
+// ---------- files kept on a record ----------
+
+/**
+ * A file somebody kept on a customer, a company or a lead over there (2026-12-03).
+ *
+ * The record it is on is the first of its `contact`, `lead` and `company` that is here. The file is made waiting
+ * (`pending`, where nobody sees it) at the place in storage a file on that record lives, and listed for the copier,
+ * which fetches the bytes afterwards and makes it ready — never here, because a download does not belong in the
+ * transaction that writes the record. A file the copier cannot bring stays waiting and out of sight, and the move's
+ * own report counts it with the other files that did not come.
+ */
+export const importFile: Importer = async (tx, scope, envelope) => {
+  const d = envelope.data as {
+    url?: string;
+    name?: string;
+    mime?: string | null;
+    sizeBytes?: number | null;
+    addedAt?: string | null;
+  };
+  const already = await existingMapping(
+    tx,
+    scope,
+    envelope.source.objectType,
+    envelope.source.objectId,
+  );
+  if (already) return { counts: { skipped: 1 } };
+
+  let record: { type: 'person' | 'lead' | 'company'; id: string } | null = null;
+  for (const [role, targetType, type] of [
+    ['contact', 'person', 'person'],
+    ['lead', 'lead', 'lead'],
+    ['company', 'company', 'company'],
+  ] as const) {
+    const ref = envelope.relationships.find((r) => r.role === role);
+    const hit = ref ? await existingMapping(tx, scope, ref.objectType, ref.objectId) : null;
+    if (hit?.targetType === targetType) {
+      record = { type, id: hit.targetId };
+      break;
+    }
+  }
+  if (!record) {
+    await quarantine(tx, scope, {
+      category: envelope.category,
+      sourceObjectType: envelope.source.objectType,
+      sourceObjectId: envelope.source.objectId,
+      kind: 'dependency',
+      code: 'file_without_record',
+      message: 'The customer, lead or company this file was kept on is not here.',
+      retryable: true,
+    });
+    return { counts: { failed: 1 } };
+  }
+  const url = str(d.url);
+  if (!url) return { counts: { skipped: 1 } };
+  // The name as the person saw it, cut to what a file here holds, keeping the extension on the end.
+  const full = str(d.name) ?? 'File';
+  const dot = full.lastIndexOf('.');
+  const ext = dot > 0 && full.length - dot <= 10 ? full.slice(dot) : '';
+  const name = full.length <= 200 ? full : `${full.slice(0, 200 - ext.length).trimEnd()}${ext}`;
+  const { createdAt } = sourceTimes(envelope);
+  const at = d.addedAt ?? createdAt?.toISOString() ?? null;
+  const id = randomUUID();
+  await tx.execute(sql`
+    insert into app.files (id, workspace_id, record_type, record_id, bucket, object_path, name, mime_type,
+      size_bytes, status, created_at, updated_at)
+    values (${id}::uuid, ${scope.workspaceId}, ${record.type}::app.record_type, ${record.id}::uuid,
+      'attachments', ${storedFilePath(scope.workspaceId, record.type, record.id, id, name)}, ${name},
+      ${str(d.mime)?.slice(0, 200) ?? null},
+      ${typeof d.sizeBytes === 'number' && d.sizeBytes >= 0 ? Math.round(d.sizeBytes) : null},
+      'pending'::app.file_status,
+      coalesce(${at}::timestamptz, now()), coalesce(${at}::timestamptz, now()))`);
+  await putMapping(tx, scope, {
+    sourceObjectType: envelope.source.objectType,
+    sourceObjectId: envelope.source.objectId,
+    targetType: 'file',
+    targetId: id,
+    createdHere: true,
+    checksum: envelope.source.payloadChecksum,
+  });
+  await journal(tx, scope, {
+    action: 'create',
+    targetType: 'file',
+    targetId: id,
+    sourceObjectType: envelope.source.objectType,
+    sourceObjectId: envelope.source.objectId,
+  });
+  await queueMedia(tx, scope, {
+    sourceObjectType: envelope.source.objectType,
+    sourceObjectId: envelope.source.objectId,
+    locator: url,
+    fileName: name,
+    declaredMime: d.mime ?? null,
+    sizeBytes: d.sizeBytes ?? null,
+  });
+  return { counts: { imported: 1 } };
+};
+
 /** Which importer reads which canonical type. Nothing else in the engine decides this. */
 export const IMPORTERS: Readonly<Record<string, Importer>> = {
   user_identity: importUser,
@@ -3767,6 +3938,7 @@ export const IMPORTERS: Readonly<Record<string, Importer>> = {
   form: importForm,
   form_response: importFormResponse,
   template: importTemplate,
+  file: importFile,
 };
 
 export { AUTO_MERGE_SCORE };

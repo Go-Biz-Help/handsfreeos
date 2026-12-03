@@ -1,7 +1,8 @@
 /**
  * The stand-in library for free videos and music (development and the browser tests, never production): a few
- * videos and songs whatever is asked for, each answered the way the library's own API answers, with a real file
- * behind it small enough to sit here. So a design that brings one in keeps a clip or a sound that plays, with no
+ * videos and songs whatever words are asked for (kept to a shape, a category, a kind of music or an instrument when
+ * one is asked), and three categories, each answered the way the library's own API answers, with a real file behind
+ * it small enough to sit here. So a design that brings one in keeps a clip or a sound that plays, with no
  * key and no network.
  *
  * The files are a two-second WebM in each shape (a block of color with a square crossing it) and a two-second tone
@@ -81,9 +82,24 @@ interface StandInVideo {
   readonly raw: Readonly<Record<string, unknown>>;
   readonly file: Buffer;
   readonly color: string;
+  /** Which of the stand-in categories it's in. */
+  readonly category: string;
 }
 
-const video = (id: string, title: string, tall: boolean, color: string): StandInVideo => ({
+/** The stand-in categories, as the library's API answers them. */
+export const STAND_IN_CATEGORIES: readonly Readonly<Record<string, unknown>>[] = [
+  { id: 'hfos-cat-work', name: 'business', title: 'Business', slug: 'business', order: 1 },
+  { id: 'hfos-cat-city', name: 'city', title: 'City', slug: 'city', order: 2 },
+  { id: 'hfos-cat-food', name: 'food', title: 'Food', slug: 'food', order: 3 },
+];
+
+const video = (
+  id: string,
+  title: string,
+  tall: boolean,
+  color: string,
+  category: string,
+): StandInVideo => ({
   raw: {
     id,
     title,
@@ -105,12 +121,13 @@ const video = (id: string, title: string, tall: boolean, color: string): StandIn
   },
   file: Buffer.from(tall ? TALL_WEBM : WIDE_WEBM, 'base64'),
   color,
+  category,
 });
 
 export const STAND_IN_VIDEOS: readonly StandInVideo[] = [
-  video('hfos-stand-in-v1', 'A plumber fixing a sink', false, '#1f5fd0'),
-  video('hfos-stand-in-v2', 'Sunrise over a quiet street', false, '#1f5fd0'),
-  video('hfos-stand-in-v3', 'Pouring a cup of coffee', true, '#16855b'),
+  video('hfos-stand-in-v1', 'A plumber fixing a sink', false, '#1f5fd0', 'hfos-cat-work'),
+  video('hfos-stand-in-v2', 'Sunrise over a quiet street', false, '#1f5fd0', 'hfos-cat-city'),
+  video('hfos-stand-in-v3', 'Pouring a cup of coffee', true, '#16855b', 'hfos-cat-food'),
 ];
 
 /** A stand-in song, as the library's API answers one, and its file. */

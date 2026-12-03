@@ -54,6 +54,7 @@ import { executeCommand, MainOfferParts } from '@hfos/core/server';
 import { asWorker, rows, sql, type Tx } from '@hfos/db/client';
 import type { JobResult } from '../../jobs';
 import { AiAskError, askStructured } from '../../ai/ask';
+import { todayHref } from '@hfos/core/addons/outreach/push-links';
 import { pushAddonNotice } from '../alerts';
 import { scheduleAddonJob } from '../queue';
 import { callLinkFor, leadLinkFor } from './times';
@@ -61,7 +62,6 @@ import type { AddonEventContext, AddonJobContext, AddonScopeContext } from '../t
 
 export const FIND_REFERRAL_JOB = 'outreach.find_referral';
 export const REFER_ASK_JOB = 'outreach.refer_ask';
-const TODAY_HREF = '/a/outreach?view=today';
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
@@ -323,7 +323,8 @@ export async function referralFound(ctx: AddonEventContext): Promise<void> {
       body: r.asks
         ? `Someone is asking for ${r.asks}. Your comment and their heads-up are ready on Today.`
         : 'Someone is asking for what they do. Your comment and their heads-up are ready on Today.',
-      href: r.platform === 'facebook' ? TODAY_HREF : `${TODAY_HREF}&net=${r.platform}`,
+      // Today's list on the post's network, at the referral's card (decision 202).
+      href: todayHref({ net: r.platform, part: 'list', item: referralId }),
       collapseKey: `refer-${referralId}`,
       personId: r.person_id,
     });
@@ -551,7 +552,7 @@ export async function referAskFound(ctx: AddonEventContext): Promise<void> {
       permission: 'outreach.use',
       title: `Ask ${a.name} to send people your way`,
       body: 'You’ve referred them twice. A short note asking them back is ready on Today.',
-      href: a.platform === 'facebook' ? TODAY_HREF : `${TODAY_HREF}&net=${a.platform}`,
+      href: todayHref({ net: a.platform, part: 'list', item: askId }),
       collapseKey: `refer-ask-${askId}`,
       personId: a.person_id,
     });
