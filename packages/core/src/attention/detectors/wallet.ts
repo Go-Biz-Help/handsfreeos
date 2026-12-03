@@ -9,8 +9,9 @@
  *   the number there is what customers owe, and a wallet is the other direction entirely.
  * - **HandsFreeOS cannot handle them for you.** Every other kind offers "let HandsFreeOS handle it"; here that
  *   would mean charging the card again, which is precisely what already failed.
- * - **Two of them cannot be dismissed.** A business that cannot send a text is not helped by hiding the card
- *   that says so.
+ * - **Clearing one doesn't fix it.** A business that cannot send a text is not helped by hiding the card that says
+ *   so, but since 2026-12-03 every card can be dismissed or marked done (the owner wants a way to clear any card);
+ *   it comes back when the balance or the card changes.
  *
  * One card at a time: `wallet_empty` supersedes `wallet_low`, and a declined card supersedes both, because a
  * business staring at three cards about the same thing learns nothing from the second and third.

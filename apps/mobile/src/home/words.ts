@@ -28,6 +28,7 @@ export const HOME_PHONE_WORDS = {
 const ACTION: Readonly<Record<HomeChange['name'], string>> = {
   'attention.snooze': 'Snooze',
   'attention.dismiss': 'Dismiss',
+  'attention.mark_done': 'Mark done',
   'attention.assign': 'Assign',
   'attention.let_handle': 'Let HandsFreeOS Handle',
   'attention.cancel_auto': 'Cancel',

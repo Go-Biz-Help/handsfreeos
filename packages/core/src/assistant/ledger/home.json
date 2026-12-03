@@ -1,7 +1,7 @@
 {
   "area": "home",
   "title": "Home, Search everything, Needs you, the bell's notifications, Audit log, Changes and the Assistant panel itself",
-  "checkedOn": "2026-12-01",
+  "checkedOn": "2026-12-03",
   "files": {
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/get-help.tsx": "a1fa8bee58ff",
     "apps/mobile/src/app/app/w/[workspaceId]/(tabs)/(more)/view-as.tsx": "242f970f8798",
@@ -29,11 +29,11 @@
     "apps/mobile/src/components/home/email-setup-card.tsx": "497572931e61",
     "apps/mobile/src/components/home/handled.tsx": "79284e3cff99",
     "apps/mobile/src/components/home/home-header.tsx": "919ae0a3a30b",
-    "apps/mobile/src/components/home/item-sheets.tsx": "1e0fc20a6146",
+    "apps/mobile/src/components/home/item-sheets.tsx": "f424abfda6d7",
     "apps/mobile/src/components/home/let-handle-sheet.tsx": "aec9005368fb",
     "apps/mobile/src/components/home/waiting-changes.tsx": "5969f5a3aff5",
     "apps/mobile/src/components/onboarding/getting-started-card.tsx": "6accf886ade3",
-    "apps/mobile/src/home/actions.ts": "80e1442f9475",
+    "apps/mobile/src/home/actions.ts": "9cfb332ccfc1",
     "apps/mobile/src/search/recent.ts": "6d3884953cf1",
     "apps/mobile/src/search/rows.tsx": "4c8fee7ac09c",
     "apps/web/src/app/app/w/[workspaceId]/assistant/page.tsx": "d7df2e66b948",
@@ -61,7 +61,7 @@
     "apps/web/src/components/home/addon-news.tsx": "e8d15b4ae24d",
     "apps/web/src/components/home/addon-suggestion.tsx": "f54b8b06323d",
     "apps/web/src/components/home/assign-menu.tsx": "066270b61d97",
-    "apps/web/src/components/home/attention-actions.tsx": "62be3412a3f7",
+    "apps/web/src/components/home/attention-actions.tsx": "4ad70f7417c1",
     "apps/web/src/components/home/attention-card.tsx": "8428d9868753",
     "apps/web/src/components/home/attention-group.tsx": "6751706c67c3",
     "apps/web/src/components/home/attention-header.tsx": "9f8029ee68da",
@@ -473,6 +473,20 @@
       "file": "apps/web/src/components/home/assign-menu.tsx:68",
       "covered": "yes",
       "by": "update_attention_item assigneeUserId null"
+    },
+    {
+      "path": "Home → ⋯ → Mark done (and Undo in its toast)",
+      "kind": "do",
+      "file": "apps/web/src/components/home/attention-actions.tsx:685",
+      "covered": "yes",
+      "by": "attention.mark_done screen action; Undo is attention.restore"
+    },
+    {
+      "path": "Home → ⋯ sheet (phone app) → Mark done",
+      "kind": "do",
+      "file": "apps/mobile/src/components/home/item-sheets.tsx:139",
+      "covered": "yes",
+      "by": "attention.mark_done screen action"
     },
     {
       "path": "Home → ⋯ → Dismiss → reason choices",

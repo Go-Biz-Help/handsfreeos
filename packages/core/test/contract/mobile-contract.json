@@ -2037,6 +2037,23 @@
         "required": ["workspaceId", "itemId"]
       }
     },
+    "attention.mark_done": {
+      "offline": "anytime",
+      "input": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["workspaceId", "itemId"]
+      }
+    },
     "attention.restore": {
       "offline": "anytime",
       "input": {

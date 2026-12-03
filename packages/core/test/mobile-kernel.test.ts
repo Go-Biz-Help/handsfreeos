@@ -333,6 +333,7 @@ describe('offline classes', () => {
     'attention.snooze': 'anytime',
     'attention.unsnooze': 'anytime',
     'attention.dismiss': 'anytime',
+    'attention.mark_done': 'anytime',
     'attention.restore': 'anytime',
     'attention.assign': 'anytime',
     'attention.cancel_auto': 'anytime',

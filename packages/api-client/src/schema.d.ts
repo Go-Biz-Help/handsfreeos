@@ -1517,6 +1517,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/commands/attention.mark_done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say you took care of an attention item yourself. It moves to Handled today, and comes back only if its facts change. The record behind it doesn’t change.
+         * @description Risk level 0. Requires records.write. Emits attention.marked_done. Can wait on a phone with no signal.
+         */
+        post: operations["command_attention_mark_done"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commands/attention.restore": {
         parameters: {
             query?: never;
@@ -1527,7 +1547,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Undo a snooze or a dismissal: the item is open again.
+         * Undo a snooze, a dismissal or marking it done: the item is open again. One HandsFreeOS handled stays handled.
          * @description Risk level 0. Requires records.write. Emits attention.restored. Can wait on a phone with no signal.
          */
         post: operations["command_attention_restore"];
@@ -32726,6 +32746,44 @@ export interface operations {
                         state: "open" | "snoozed" | "dismissed" | "handled" | "resolved";
                         /** @enum {string} */
                         status: "requested" | "already_scheduled" | "done";
+                    };
+                };
+            };
+        };
+    };
+    command_attention_mark_done: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    itemId: string;
+                    /** Format: uuid */
+                    workspaceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changed: boolean;
+                        /** Format: uuid */
+                        itemId: string;
+                        /** @default [] */
+                        notApplied: string[];
+                        snoozedUntil: string | null;
+                        /** @enum {string} */
+                        state: "open" | "snoozed" | "dismissed" | "handled" | "resolved";
                     };
                 };
             };

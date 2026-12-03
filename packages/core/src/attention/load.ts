@@ -1646,6 +1646,8 @@ function resolutionOf(
       if (!r) return 'subject_gone';
       if (r.status === 'approved') return 'approved';
       if (r.status === 'submitted' || r.status === 'in_review') return 'sent_again';
+      // Still turned down and still the business's: part of a refusal another of its rows has the card for.
+      if (r.current && !r.headline) return 'folded';
       // Still turned down, but no longer the business's: its number changed, or a newer one was made.
       return 'superseded';
     }

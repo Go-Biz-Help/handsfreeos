@@ -254,6 +254,8 @@ const MONEY = 'money.manage' satisfies Permission;
  *   overdue task is a person's own to-do.
  * - assign: passes through to the real owner (lead.update, conversation.assign, task.update); appointments and
  *   approvals assign only the item.
+ * - dismiss: also Mark done. Every kind offers both (the owner, 2026-12-03: "need to be able to delete these or mark
+ *   them as done"), the ones that can't be fixed from Home included; a card cleared comes back when its facts change.
  */
 export const ATTENTION_PERMISSIONS: Readonly<
   Record<AttentionKind, Readonly<Record<AttentionAction, readonly Permission[] | null>>>
@@ -350,15 +352,15 @@ export const ATTENTION_PERMISSIONS: Readonly<
     let_handle: null,
     assign: null,
     snooze: [ITEM],
-    // Never dismissed: the business cannot text anybody, and hiding that does not fix it.
-    dismiss: null,
+    // Dismissing or marking it done takes the card off the list; the balance still says it, and so do texts that fail.
+    dismiss: [ITEM],
   },
   wallet_card_declined: {
     handle: [ITEM, MONEY],
     let_handle: null,
     assign: null,
     snooze: [ITEM],
-    dismiss: null,
+    dismiss: [ITEM],
   },
   // Thanking a customer is writing to them. HandsFreeOS already tried (that's why the card is here).
   job_not_thanked: {
@@ -462,8 +464,8 @@ export const ATTENTION_PERMISSIONS: Readonly<
     let_handle: null,
     assign: null,
     snooze: [ITEM],
-    // Never dismissed: payments, bookings or messages are failing until it's reconnected.
-    dismiss: null,
+    // The owner may clear any card (2026-12-03): it comes back once its facts change.
+    dismiss: [ITEM],
   },
   connection_silent: {
     handle: [ITEM],
@@ -515,20 +517,22 @@ export const ATTENTION_PERMISSIONS: Readonly<
     let_handle: null,
     assign: null,
     snooze: [ITEM],
-    // Never dismissed: the business can't text until the carriers say yes.
-    dismiss: null,
+    // Texting stays off until the carriers say yes, but a person may clear the card (the owner, 2026-12-03): one sent
+    // again and turned down again is a new card.
+    dismiss: [ITEM],
   },
   /**
    * Seeing one at all takes the add-on permission its alert names (the table's own policy); opening it is the item's
-   * own action, like a broken connection's. It goes when the add-on says it's dealt with, so nobody dismisses it or
-   * hands it to someone else from Home, and HandsFreeOS never handles it: the add-on's own page is where the work is.
+   * own action, like a broken connection's. It goes when the add-on says it's dealt with, so nobody hands it to someone
+   * else from Home, and HandsFreeOS never handles it: the add-on's own page is where the work is. A person may still
+   * clear it from their list (dismiss or Mark done), like every card.
    */
   addon_alert: {
     handle: [ITEM],
     let_handle: null,
     assign: null,
     snooze: [ITEM],
-    dismiss: null,
+    dismiss: [ITEM],
   },
   // Reaching someone hot is writing to them or calling them. The poll chose a person for it, or HandsFreeOS couldn't.
   webinar_hot: {

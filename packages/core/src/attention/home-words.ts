@@ -9,7 +9,12 @@ import type { WordPart } from '../inbox/composer';
 import { money as moneyLabel } from '../money/format';
 import type { AttentionItemOut } from '../schemas/attention';
 import { chipText } from './chips';
-import { ATTENTION_KIND_LABELS, ATTENTION_KIND_PLURALS, type AttentionKind } from './kinds';
+import {
+  ATTENTION_HANDLE_LABELS,
+  ATTENTION_KIND_LABELS,
+  ATTENTION_KIND_PLURALS,
+  type AttentionKind,
+} from './kinds';
 import { clockLabel, dayLabel } from './wording';
 
 type Item = AttentionItemOut;
@@ -868,13 +873,32 @@ export function dismissAboutOf(
     .join(' · ');
 }
 
+/** The cards whose trouble clearing them doesn't fix, and what stays true once they're cleared. */
+const STILL_TRUE: Partial<Record<AttentionKind, string>> = {
+  texting_rejected: 'Texting stays off until the carriers say yes.',
+  wallet_empty: 'Texts and calls stay off until the balance is topped up.',
+  wallet_card_declined: 'The card on file still needs fixing.',
+  connection_error: 'It stays broken until it’s connected again.',
+};
+
 /** What happens once it's dismissed. */
 export function dismissNoteOf(item: Pick<Item, 'kind' | 'title'>): string {
-  const first = firstNameOr(itemCustomerOf(item), 'them');
-  return `It stays off the list until something changes, like a new message from ${first}.${
-    LEAD_ITEM_KINDS.has(item.kind) ? ' The lead itself doesn’t change.' : ''
+  const customer = itemCustomerOf(item);
+  const still = STILL_TRUE[item.kind];
+  return `It stays off the list until something changes${
+    customer ? `, like a new message from ${firstNameOr(customer, 'them')}` : ''
+  }.${LEAD_ITEM_KINDS.has(item.kind) ? ' The lead itself doesn’t change.' : ''}${
+    still ? ` ${still}` : ''
   }`;
 }
+
+/**
+ * Whether ⋯ offers Mark done: on every card someone may clear (it takes the same permission as Dismiss), except a
+ * visit's, whose main button already marks the visit itself done.
+ */
+export const offersMarkDone = (
+  item: Pick<Item, 'kind'> & { readonly actions: { readonly dismiss: boolean } },
+): boolean => item.actions.dismiss && ATTENTION_HANDLE_LABELS[item.kind] !== 'Mark done';
 
 /** The reason kept with the dismissal: the choice, a note, or both ("Not needed: they called back"). */
 export const dismissSaid = (reason: string | null, note: string): string | null =>
@@ -1064,6 +1088,8 @@ export const ATTENTION_WORDS = {
   snooze: 'Snooze',
   assign: 'Assign…',
   dismiss: 'Dismiss…',
+  /** Took care of it yourself: the card moves to Handled today. */
+  markDone: 'Mark done',
   pickTime: 'Pick a time…',
   upTo30Days: 'Up to 30 days',
   snoozeUntil: 'Snooze until',
@@ -1082,6 +1108,7 @@ export const ATTENTION_WORDS = {
   undo: 'Undo',
   snoozedToast: (when: string) => `Snoozed until ${when}`,
   dismissedToast: 'Dismissed. It comes back if something changes.',
+  markedDoneToast: 'Marked done. It comes back if something changes.',
   approvedToast: (teammateName: string | null, first: string) =>
     `Approved. ${teammateName ?? 'The AI teammate'}’s message went to ${first}.`,
   cancelledAutoToast: (confirm: boolean, first: string) =>

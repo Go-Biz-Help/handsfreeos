@@ -63,6 +63,7 @@ export const WORKSPACE_SQL = `SELECT settings, timezone FROM workspaces WHERE id
 export const HOME_COMMANDS = [
   'attention.snooze',
   'attention.dismiss',
+  'attention.mark_done',
   'attention.assign',
   'attention.let_handle',
   'attention.cancel_auto',

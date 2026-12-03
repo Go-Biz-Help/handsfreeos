@@ -31,6 +31,8 @@ export interface ItemActions {
   /** Opens "Dismiss this?". */
   dismiss(item: AttentionItem): void;
   dismissNow(item: AttentionItem, reason: string | null): void;
+  /** Took care of it yourself: off the list and into Handled today, with Undo. */
+  markDone(item: AttentionItem): void;
   assign(item: AttentionItem, userId: string | null): void;
   cancelAuto(ref: AutoRef): void;
   /** An add-on's alert that asks for it: "I've seen this". */

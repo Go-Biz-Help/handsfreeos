@@ -1139,10 +1139,14 @@ function describeAction(e: AuditEntry): string {
         : `brought back ${itemOf(e)} early`;
     case 'attention.dismiss':
       return `dismissed ${itemOf(e)}${s(e.after?.reason) ? ` (“${s(e.after?.reason)}”)` : ''}`;
+    case 'attention.mark_done':
+      return `marked ${itemOf(e)} done`;
     case 'attention.restore':
       return s(e.before?.state) === 'dismissed'
         ? `undid dismissing ${itemOf(e)}`
-        : `undid snoozing ${itemOf(e)}`;
+        : s(e.before?.state) === 'handled'
+          ? `undid marking ${itemOf(e)} done`
+          : `undid snoozing ${itemOf(e)}`;
     case 'attention.assign':
       return s(e.after?.assignee)
         ? `gave ${itemOf(e)} to ${s(e.after?.assignee)}`

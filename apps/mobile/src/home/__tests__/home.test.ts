@@ -218,6 +218,27 @@ describe('this phone’s changes over the copy', () => {
     );
   });
 
+  it('Mark done made here moves the card to Handled today at once, and its Undo brings it back', () => {
+    const done = buildHome(
+      input({ outbox: [outbox('attention.mark_done', { itemId: id(1) }, { state: 'waiting' })] }),
+    );
+    expect(ids(done)).not.toContain(id(1));
+    expect(done.list.handled.map((i) => i.id)).toContain(id(1));
+    expect(waitingLine(done.waiting[0]!, done.titles.get(id(1)) ?? null)).toBe(
+      'Mark done · Customer 1 · Job',
+    );
+    const undone = buildHome(
+      input({
+        outbox: [
+          outbox('attention.mark_done', { itemId: id(1) }, { state: 'sent', sent_at: iso(NOW) }),
+          outbox('attention.restore', { itemId: id(1) }, { state: 'waiting' }),
+        ],
+      }),
+    );
+    expect(ids(undone)).toContain(id(1));
+    expect(undone.list.handled.map((i) => i.id)).not.toContain(id(1));
+  });
+
   it('a refused change brings its card back with the API’s words', () => {
     const home = buildHome(
       input({

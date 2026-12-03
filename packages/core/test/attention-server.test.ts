@@ -33,6 +33,7 @@ import {
   attentionForRecord,
   attentionLetHandle,
   attentionList,
+  attentionMarkDone,
   attentionPreviewHandle,
   attentionRecordAuto,
   attentionRestore,
@@ -633,6 +634,53 @@ describe('item commands', () => {
       'rule_violation',
       'attention_not_open',
     );
+  });
+
+  it('marks a card done in the person’s name, keeps it in Handled today, and Undo brings it back', async () => {
+    const mo = await customer(a, 'Mo');
+    const leadId = await staleLead(a, mo, 'Gutter guards');
+    const itemId = (await settle(a, [{ type: 'lead', id: leadId }])).transitions[0]!.itemId;
+    const ref = { workspaceId: a.wsId, itemId };
+
+    expect(await run(attentionMarkDone, ref, a.member)).toMatchObject({
+      state: 'handled',
+      changed: true,
+    });
+    expect(await run(attentionMarkDone, ref, a.member)).toMatchObject({ changed: false });
+    expect(await itemOf(a, leadId, 'stale_opportunity')).toMatchObject({
+      state: 'handled',
+      handledVia: 'person',
+      handledBy: a.member.id,
+    });
+    const handled = await ask(
+      attentionList,
+      { workspaceId: a.wsId, scope: 'everyone', includeHandled: true },
+      a.owner,
+    );
+    expect(handled.items.map((i) => i.id)).not.toContain(itemId);
+    expect(handled.handled.map((i) => i.id)).toContain(itemId);
+    // The same facts keep it done.
+    expect((await settle(a, [{ type: 'lead', id: leadId }])).transitions).toEqual([]);
+
+    // Undo: open again, and nobody's name left on it.
+    expect(await run(attentionRestore, ref, a.member)).toMatchObject({
+      state: 'open',
+      changed: true,
+    });
+    expect(await itemOf(a, leadId, 'stale_opportunity')).toMatchObject({
+      state: 'open',
+      handledAt: null,
+      handledVia: null,
+      handledBy: null,
+    });
+
+    // A dismissed card can be marked done too.
+    await run(attentionDismiss, ref, a.member);
+    expect(await run(attentionMarkDone, ref, a.owner)).toMatchObject({ state: 'handled' });
+    expect(await itemOf(a, leadId, 'stale_opportunity')).toMatchObject({
+      dismissedAt: null,
+      handledBy: a.owner.id,
+    });
   });
 
   it('keeps an approval to the people who can decide it', async () => {

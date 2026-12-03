@@ -3,9 +3,12 @@
  * texting registration. Getting started counted the number step done once the details were sent, and the refusal can
  * come weeks later, when nobody is looking at the guide any more; owners get an email, and this puts it on Home.
  *
- * One card per registration row, and only the newest of its kind for the business's current number, as Settings →
- * Texting & calls reads them: an older row left behind by a changed number isn't the business's problem now. It goes
- * once the details are sent again (the same row goes back to submitted) or approved.
+ * One card per refusal: only the newest row of its kind for the business's current number counts, as Settings →
+ * Texting & calls reads them (an older row left behind by a changed number isn't the business's problem now), and of
+ * those turned down, only one opens a card. The carriers turn down the parts of one registration together (the brand
+ * with their reason, the profile and the trust product under it saying nothing), and three cards saying the same
+ * thing is one too many. The one that gives a reason wins, then the earliest part of the chain. It goes once the
+ * details are sent again (the same row goes back to submitted) or approved.
  */
 import { chip } from '../chips';
 import { leadValue, type BusinessFacts } from '../facts';
@@ -26,12 +29,14 @@ export interface TextingRejectedFacts {
     readonly rejectedAt: string;
     /** The newest of its kind for the business's current number. */
     readonly current: boolean;
+    /** Of the business's current refusals, the one its card is about (the others fold into it). */
+    readonly headline: boolean;
   };
 }
 
 function assess(f: TextingRejectedFacts, settings: AttentionSettings, now: number): Assessment {
   const r = f.registration;
-  if (r.status !== 'rejected' || !r.current) return null;
+  if (r.status !== 'rejected' || !r.current || !r.headline) return null;
   const since = Math.min(ms(r.rejectedAt), now);
   return detection({
     fingerprint: fingerprintOf('texting_rejected', {

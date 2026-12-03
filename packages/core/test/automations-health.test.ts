@@ -20,7 +20,7 @@ import {
   type TextingRejectedFacts,
   type WebsiteChangedFacts,
 } from '../src/attention/index';
-import { openDayMs } from '../src/attention/load-health';
+import { headlineRefusal, openDayMs } from '../src/attention/load-health';
 import { sameInstruction } from '../src/commands/teammate-instruction';
 import { saysWords, swapWords } from '../src/knowledge/lessons';
 import { ago, business, DAY, HOUR, later, NOW, uid, WEEKDAYS_8_TO_5 } from './attention-fixtures';
@@ -133,6 +133,7 @@ describe('texting_rejected', () => {
       submittedAt: ago(9 * DAY),
       rejectedAt: ago(2 * HOUR),
       current: true,
+      headline: true,
       ...over,
     },
   });
@@ -150,6 +151,38 @@ describe('texting_rejected', () => {
     for (const status of ['submitted', 'in_review', 'approved'])
       expect(DETECTORS.texting_rejected.detect(facts({ status }), settings, NOW)).toBeNull();
     expect(DETECTORS.texting_rejected.detect(facts({ current: false }), settings, NOW)).toBeNull();
+  });
+
+  it('opens one card for the parts of a registration turned down together', () => {
+    expect(DETECTORS.texting_rejected.detect(facts({ headline: false }), settings, NOW)).toBeNull();
+    const row = (kind: string, rejectionReason: string | null, status = 'rejected') => ({
+      id: kind,
+      kind,
+      status,
+      rejectionReason,
+    });
+    const chain = ['a2p_customer_profile', 'a2p_trust_product', 'a2p_brand', 'a2p_campaign'];
+    // The brand gives the carriers' reason; the profile and trust product turned down with it say nothing.
+    expect(
+      headlineRefusal(
+        [
+          row('a2p_customer_profile', null),
+          row('a2p_trust_product', '  '),
+          row('a2p_brand', 'The legal company name does not match the EIN.'),
+          row('a2p_campaign', null, 'draft'),
+        ],
+        chain,
+      ),
+    ).toBe('a2p_brand');
+    // Both with a reason: the earlier part of the chain, which has to be fixed first.
+    expect(
+      headlineRefusal([row('a2p_campaign', 'No opt-in.'), row('a2p_brand', 'EIN.')], chain),
+    ).toBe('a2p_brand');
+    // None with a reason: still one card, on the earliest part.
+    expect(headlineRefusal([row('a2p_brand', null), row('a2p_trust_product', null)], chain)).toBe(
+      'a2p_trust_product',
+    );
+    expect(headlineRefusal([row('a2p_brand', null, 'approved')], chain)).toBeNull();
   });
 
   it('comes back when new details are turned down too', () => {

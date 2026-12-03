@@ -4,7 +4,8 @@
  * Facebook Page or Instagram account whose messages come to the inbox.
  *
  * - `connection_error`: it stopped working (a sign-in expired, access was removed, the provider refused it).
- *   Urgent at once — payments, bookings or messages are failing until someone reconnects — and never dismissed.
+ *   Urgent at once — payments, bookings or messages are failing until someone reconnects. A person may still clear
+ *   the card (every card can be, since 2026-12-03); it comes back when what's broken changes.
  *   Owners and admins also get a push (the worker's, from the event that broke it).
  * - `connection_silent`: it says it's fine but hasn't brought anything in for three times its usual gap (and at
  *   least two hours): a sync that quietly stopped.

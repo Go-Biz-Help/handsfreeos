@@ -559,9 +559,33 @@ export interface TextingRegistrationInfo {
 }
 
 /**
+ * The one refusal a business's card is about, of its current rows turned down: the carriers' reason first (the brand
+ * says why; the profile and trust product refused with it say nothing), then the earliest part of the chain, then the
+ * newest. Null when none is turned down.
+ */
+export function headlineRefusal<
+  T extends { id: string; kind: string; status: string; rejectionReason: string | null },
+>(current: readonly T[], chain: readonly string[]): string | null {
+  const rank = (r: T) => [r.rejectionReason?.trim() ? 0 : 1, chain.indexOf(r.kind)] as const;
+  let best: T | null = null;
+  for (const r of current) {
+    if (r.status !== 'rejected') continue;
+    if (!best) {
+      best = r;
+      continue;
+    }
+    const [a1, a2] = rank(r);
+    const [b1, b2] = rank(best);
+    if (a1 < b1 || (a1 === b1 && a2 <= b2)) best = r;
+  }
+  return best?.id ?? null;
+}
+
+/**
  * The business's texting registrations the carriers turned down (Getting started's "Texting turned down"), and any
  * named whatever their status, so their cards can close. Each says whether it's the newest of its kind for the
- * business's current number, as Settings → Texting & calls reads them. Never the details sent, which hold the EIN.
+ * business's current number, as Settings → Texting & calls reads them, and whether it's the one refusal the card is
+ * about (`headlineRefusal`). Never the details sent, which hold the EIN.
  */
 export async function loadTextingRegistrations(
   tx: Tx,
@@ -573,9 +597,9 @@ export async function loadTextingRegistrations(
   const number = await currentNumber(tx, workspaceId);
   const regs = await loadRegistrations(tx, workspaceId);
   const family: readonly string[] = number ? FAMILY_KINDS[familyFor(number.numberType)] : [];
-  const current = new Set(
-    [...latestByKind(regs.filter((r) => family.includes(r.kind))).values()].map((r) => r.id),
-  );
+  const latest = [...latestByKind(regs.filter((r) => family.includes(r.kind))).values()];
+  const current = new Set(latest.map((r) => r.id));
+  const headline = headlineRefusal(latest, family);
   const named = new Set(ids);
   const out = new Map<string, TextingRegistrationInfo>();
   for (const r of regs) {
@@ -589,6 +613,7 @@ export async function loadTextingRegistrations(
         // Nothing changes a turned-down row until it's sent again, so its last change is when it was turned down.
         rejectedAt: r.updatedAt.toISOString(),
         current: current.has(r.id),
+        headline: r.id === headline,
       },
       number: number ? formatPhone(number.e164) : null,
     });

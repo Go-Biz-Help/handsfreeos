@@ -27,13 +27,14 @@ import type { OutboxRow } from '@/changes/outbox';
 /**
  * Home from the phone's copy (the plan's "What the phone works out"): the Action Center items the server detected,
  * with this phone's own changes laid over them, ranked, counted and worded by core exactly as `attention.list` does on
- * the server. A snooze or a dismissal made here takes its card off at once and keeps it off while it waits; a refused
- * one brings the card back with the API's words.
+ * the server. A snooze, a dismissal or Mark done made here takes its card off at once and keeps it off while it waits;
+ * a refused one brings the card back with the API's words.
  */
 
 export type HomeCommand =
   | 'attention.snooze'
   | 'attention.dismiss'
+  | 'attention.mark_done'
   | 'attention.assign'
   | 'attention.let_handle'
   | 'attention.cancel_auto'
@@ -125,10 +126,30 @@ export function overlay(
       case 'attention.dismiss':
         byId.set(c.itemId, { ...current, state: 'dismissed', dismissedAt: new Date(now) });
         break;
+      // Done by a person: off the list and into Handled today, as on the web.
+      case 'attention.mark_done':
+        byId.set(c.itemId, {
+          ...current,
+          state: 'handled',
+          snoozedUntil: null,
+          dismissedAt: null,
+          handledAt: current.handledAt ?? new Date(now),
+          handledVia: 'person',
+        });
+        break;
       case 'attention.restore':
         hidden.delete(c.itemId);
         handing.delete(c.itemId);
-        byId.set(c.itemId, { ...current, state: 'open', snoozedUntil: null, dismissedAt: null });
+        byId.set(c.itemId, {
+          ...current,
+          state: 'open',
+          snoozedUntil: null,
+          dismissedAt: null,
+          // Undo for Mark done takes the person's name off; what HandsFreeOS handled isn't undone from here.
+          ...(current.handledVia === 'person'
+            ? { handledAt: null, handledBy: null, handledVia: null }
+            : {}),
+        });
         break;
       case 'attention.assign':
         byId.set(c.itemId, {

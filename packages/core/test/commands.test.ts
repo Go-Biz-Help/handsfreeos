@@ -566,6 +566,7 @@ describe('registry', () => {
       'attention.snooze',
       'attention.unsnooze',
       'attention.dismiss',
+      'attention.mark_done',
       'attention.restore',
       'attention.assign',
       'attention.let_handle',
