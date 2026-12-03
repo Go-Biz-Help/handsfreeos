@@ -12,7 +12,7 @@ import type {
   SourceRecord,
   SourceScope,
 } from '@hfos/core/server';
-import { parseCanonical } from '@hfos/core/server';
+import { isSourceRateLimit, parseCanonical } from '@hfos/core/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   countryCode,
@@ -348,6 +348,113 @@ describe('reading HubSpot page by page', () => {
     const { records } = await readAll('pipelines');
     expect(records.map((r) => r.objectId)).toEqual(['p1']);
   });
+
+  it('hands the batch back to wait when HubSpot keeps saying slow down, or the day’s allowance is spent', async () => {
+    serve(() => new Response('{}', { status: 429, headers: { 'retry-after': '0.01' } }));
+    const slow = await readAll('pipelines').catch((e: unknown) => e);
+    expect(isSourceRateLimit(slow)).toBe(true);
+    expect((slow as { retryAfterMs: number }).retryAfterMs).toBeGreaterThanOrEqual(30_000);
+    serve(
+      () =>
+        new Response(
+          JSON.stringify({ policyName: 'DAILY', message: 'You have reached your daily limit.' }),
+          {
+            status: 429,
+          },
+        ),
+    );
+    const daily = await readAll('pipelines').catch((e: unknown) => e);
+    expect(isSourceRateLimit(daily)).toBe(true);
+    expect((daily as { retryAfterMs: number }).retryAfterMs).toBe(3_600_000);
+    expect((daily as Error).message).toMatch(/midnight/);
+  });
+
+  it('reads custom company and deal properties with their records', async () => {
+    const fresh = createHubSpotAdapter({ minGapMs: 0 });
+    const calls = serve((url) => {
+      if (url.pathname === '/crm/v3/properties/companies')
+        return {
+          results: [
+            { name: 'name', type: 'string', hubspotDefined: true },
+            {
+              name: 'tier',
+              label: 'Tier',
+              type: 'enumeration',
+              fieldType: 'select',
+              options: [{ label: 'Gold', value: 'g' }],
+            },
+          ],
+        };
+      if (url.pathname === '/crm/v3/properties/deals') return refused(403);
+      if (url.pathname === '/crm/v3/properties/contacts') return { results: [] };
+      if (url.pathname === '/crm/v3/objects/companies')
+        return { results: [{ id: '555', properties: { name: 'Lee Roofing', tier: 'g' } }] };
+      if (url.pathname === '/crm/v3/objects/deals')
+        return { results: [{ id: 'd1', properties: { dealname: 'Roof', budget: '9' } }] };
+      throw new Error(`unexpected ${url.pathname}`);
+    });
+    const company = await fresh.list(connection, scope, 'companies', { limit: 100 });
+    expect(company.records[0]!.payload).toMatchObject({ custom: { tier: 'Gold' } });
+    expect(
+      calls
+        .find((c) => c.url.pathname === '/crm/v3/objects/companies')!
+        .url.searchParams.get('properties'),
+    ).toContain('tier');
+    // A key that can't read the deal schema still reads the deals, without their custom values.
+    const deal = await fresh.list(connection, scope, 'opportunities', { limit: 100 });
+    expect(deal.records[0]!.payload).toMatchObject({ custom: {} });
+    // The fields themselves: one list, each named by its object, and on what it is on here.
+    const fields = await fresh.list(connection, scope, 'custom_fields', { limit: 100 });
+    expect(fields.records.map((r) => [r.objectId, r.payload['appliesTo']])).toEqual([
+      ['companies:tier', 'company'],
+    ]);
+  });
+
+  it('brings the files on notes, each on what its note was on, with a signed link', async () => {
+    const calls = serve((url) => {
+      if (url.pathname === '/crm/v3/objects/notes')
+        return {
+          results: [
+            {
+              id: 'n1',
+              properties: { hs_attachment_ids: 'f1;f2', hs_timestamp: '2024-02-03T04:05:06Z' },
+              associations: {
+                deals: { results: [{ id: 'd1', type: 'note_to_deal' }] },
+                companies: { results: [{ id: '555', type: 'note_to_company' }] },
+              },
+            },
+            { id: 'n2', properties: { hs_note_body: 'no files' } },
+          ],
+        };
+      if (url.pathname === '/files/v3/files/f1/signed-url')
+        return {
+          url: 'https://cdn.example.com/f1?sig=1',
+          name: 'contract',
+          extension: 'pdf',
+          size: 2048,
+        };
+      // A key without the hidden-files scope: HubSpot answers as if the file weren't there.
+      if (url.pathname === '/files/v3/files/f2/signed-url') return refused(404);
+      throw new Error(`unexpected ${url.pathname}`);
+    });
+    const { records } = await readAll('files');
+    expect(records.map((r) => `${r.objectType}:${r.objectId}`)).toEqual(['note_file:n1:f1']);
+    const list = calls.find((c) => c.url.pathname === '/crm/v3/objects/notes')!;
+    expect(list.url.searchParams.get('properties')).toBe('hs_attachment_ids,hs_timestamp');
+    const [file] = envelopes(records[0]!);
+    expect(file).toMatchObject({ canonicalType: 'file', category: 'files' });
+    expect(file!.data).toEqual({
+      url: 'https://cdn.example.com/f1?sig=1',
+      name: 'contract.pdf',
+      mime: null,
+      sizeBytes: 2048,
+      addedAt: '2024-02-03T04:05:06.000Z',
+    });
+    expect(file!.relationships.map((r) => `${r.role}:${r.objectType}:${r.objectId}`)).toEqual([
+      'lead:deal:d1',
+      'company:company:555',
+    ]);
+  });
 });
 
 describe('turning HubSpot records into HandsFreeOS ones', () => {
@@ -423,7 +530,11 @@ describe('turning HubSpot records into HandsFreeOS ones', () => {
   });
 
   it('turns a deal into a lead in the stage it was in, won or lost by HubSpot’s own flags', () => {
-    const deal = (props: Record<string, unknown>, contacts: string[] = ['7']) =>
+    const deal = (
+      props: Record<string, unknown>,
+      contacts: string[] = ['7'],
+      companies: string[] = ['555'],
+    ) =>
       envelopes(
         record('deal', {
           id: 'd1',
@@ -434,7 +545,7 @@ describe('turning HubSpot records into HandsFreeOS ones', () => {
             dealstage: 'qualified',
             ...props,
           },
-          associations: { contacts, companies: ['555'] },
+          associations: { contacts, companies },
         }),
       )[0]!;
     const open = deal({ closedate: '2026-12-20T00:00:00Z' });
@@ -445,7 +556,7 @@ describe('turning HubSpot records into HandsFreeOS ones', () => {
       sourceStageId: 'qualified',
       expectedCloseOn: '2026-12-20',
     });
-    expect(open.relationships.map((r) => r.role)).toEqual(['contact', 'pipeline']);
+    expect(open.relationships.map((r) => r.role)).toEqual(['contact', 'company', 'pipeline']);
     expect(deal({ hs_is_closed: 'true', hs_is_closed_won: 'true' }).data['status']).toBe('won');
     const lost = deal({
       hs_is_closed: 'true',
@@ -453,7 +564,37 @@ describe('turning HubSpot records into HandsFreeOS ones', () => {
       closed_lost_reason: 'Price',
     });
     expect(lost.data).toMatchObject({ status: 'lost', lostReason: 'Price' });
-    expect(deal({}, []).warnings.map((w) => w.code)).toContain('hubspot.deal_without_contact');
+    // A deal on a company with nobody named on it goes on the company.
+    const onCompany = deal({}, []);
+    expect(onCompany.relationships.map((r) => r.role)).toEqual(['company', 'pipeline']);
+    expect(onCompany.warnings).toEqual([]);
+    expect(deal({}, [], []).warnings.map((w) => w.code)).toContain('hubspot.deal_without_contact');
+  });
+
+  it('brings custom values on companies and deals when their fields came across', () => {
+    const [c] = envelopes(
+      record('company', {
+        id: '555',
+        properties: { name: 'Lee Roofing' },
+        custom: { tier: 'Gold' },
+      }),
+      { 'companies:tier': 'tier' },
+    );
+    expect(c!.data['customFields']).toEqual({ tier: 'Gold' });
+    expect(c!.warnings).toEqual([]);
+    const [d] = envelopes(
+      record('deal', {
+        id: 'd1',
+        properties: { dealname: 'Roof', pipeline: 'default' },
+        associations: { contacts: ['7'] },
+        custom: { budget: '9000', ignored: 'x' },
+      }),
+      { 'deals:budget': 'budget' },
+    );
+    expect(d!.data['customFields']).toEqual({ budget: '9000' });
+    // A value whose field wasn't brought is left out, and said once.
+    expect(d!.warnings.map((w) => w.code)).toEqual(['mapping.unknown_custom_field']);
+    expect(d!.warnings[0]!.message).toMatch(/^Leads’ custom info/);
   });
 
   it('reads a stage’s kind from HubSpot’s closed flag and probability', () => {
@@ -490,7 +631,7 @@ describe('turning HubSpot records into HandsFreeOS ones', () => {
     ]);
   });
 
-  it('puts notes and tasks on their contact, in words rather than HTML', () => {
+  it('puts notes and tasks on their contact, deal or company, in words rather than HTML', () => {
     const [note] = envelopes(
       record('note', {
         id: 'n1',
@@ -524,15 +665,24 @@ describe('turning HubSpot records into HandsFreeOS ones', () => {
       dueAt: new Date(1_700_000_000_000).toISOString(),
       doneAt: '2023-11-15T00:00:00.000Z',
     });
-    // A note only on a company says why it stays behind.
-    const [orphan] = envelopes(
+    // A note only on a deal and a company goes on both.
+    const [onDeal] = envelopes(
       record('note', {
         id: 'n2',
         properties: { hs_note_body: 'x' },
-        associations: { companies: ['5'] },
+        associations: { deals: ['d1'], companies: ['5'] },
       }),
     );
-    expect(orphan!.warnings.map((w) => w.code)).toEqual(['hubspot.not_on_a_contact']);
+    expect(onDeal!.relationships.map((r) => `${r.role}:${r.objectType}:${r.objectId}`)).toEqual([
+      'lead:deal:d1',
+      'company:company:5',
+    ]);
+    expect(onDeal!.warnings).toEqual([]);
+    // One on nothing at all says why it stays behind.
+    const [orphan] = envelopes(
+      record('task', { id: 't2', properties: { hs_task_subject: 'x' }, associations: {} }),
+    );
+    expect(orphan!.warnings.map((w) => w.code)).toEqual(['hubspot.on_nothing']);
   });
 
   it('files an email in its contact’s email thread, the right way round', () => {
@@ -675,6 +825,14 @@ describe('turning HubSpot records into HandsFreeOS ones', () => {
       options: ['Shingle'],
       appliesTo: 'contact',
     });
+    const [onCompany] = envelopes(
+      record(
+        'custom_field',
+        { name: 'tier', label: 'Tier', type: 'string', appliesTo: 'company', fieldKey: 'tier' },
+        { objectId: 'companies:tier' },
+      ),
+    );
+    expect(onCompany!.data).toMatchObject({ key: 'tier', type: 'text', appliesTo: 'company' });
   });
 
   it('reads a product’s price in cents and a company’s website from its domain', () => {
@@ -698,9 +856,14 @@ describe('counting what is there', () => {
         const kind = url.pathname.split('/')[4];
         if (kind === 'deals')
           return refused(403, 'This app hasn’t been granted all required scopes');
+        // Files are counted by the notes that hold them.
+        if ((body as { filterGroups?: unknown }).filterGroups)
+          return { total: 2, results: [{ id: 'n1', properties: { hs_attachment_ids: 'f9' } }] };
         expect(body).toEqual({ limit: 1, properties: ['hs_object_id'] });
         return { total: kind === 'contacts' ? 856 : 3, results: [] };
       }
+      if (url.pathname === '/files/v3/files/f9/signed-url') return refused(404);
+      if (url.pathname === '/crm/v3/properties/deals') return refused(403);
       if (url.pathname === '/crm/v3/owners') return { results: [{ id: '1' }, { id: '2' }] };
       if (url.pathname.startsWith('/crm/v3/properties/'))
         return url.pathname.endsWith('contacts')
@@ -726,8 +889,19 @@ describe('counting what is there', () => {
     });
     expect(by.get('tasks')!.count).toBe(6);
     expect(by.get('users')!.count).toBe(4);
-    expect(by.get('custom_fields')).toMatchObject({ count: 1 });
-    expect(by.get('custom_fields')!.findings?.[0]?.code).toBe('hubspot.custom_properties_left');
+    // The contacts' field and the companies' one; the deals' schema was refused, and that is said.
+    expect(by.get('custom_fields')).toMatchObject({ count: 2, countQuality: 'complete' });
+    expect(by.get('custom_fields')!.findings?.[0]).toMatchObject({
+      code: 'access.scope_missing',
+      recommendedAction: expect.stringMatching(/crm\.schemas\.deals\.read/),
+    });
+    // A key without the file scopes is told so before anything moves.
+    expect(by.get('files')).toMatchObject({
+      count: 2,
+      countQuality: 'estimated',
+      capability: 'action_required',
+    });
+    expect(by.get('files')!.findings?.[0]?.recommendedAction).toMatch(/files\.ui_hidden\.read/);
     expect(by.get('opportunities')).toMatchObject({
       countQuality: 'permission_limited',
       capability: 'not_available',

@@ -130,6 +130,23 @@ export const MIGRATION_SOURCE_DOORS: Readonly<
         'A token reaches one sub-account. Moving several? Connect each one with its own token, then choose where each one lands — several can share one business.',
     },
   },
+  /**
+   * A key only (2026-12-03): HubSpot's sign-in needs a public app listed with HubSpot, and a key needs nothing. A
+   * key knows its own account, so nothing is asked beside it. A legacy private app's token works the same way.
+   */
+  hubspot: {
+    blurb:
+      'Contacts, companies, deals, notes, tasks, emails, calls and meetings, counted before anything moves.',
+    signIn: null,
+    token: {
+      label: 'Service key',
+      placeholder: 'pat-…',
+      hint: 'In HubSpot: **Development** → **Keys** → **Service keys** → **Create service key**. Add the **read** access for what you want brought across (contacts, companies, deals, owners, their schemas, and files), create it, then **Show** and **Copy**. A legacy private app’s access token works too.',
+      account: null,
+      reach:
+        'A key reaches one HubSpot account. Moving several? Connect each one with its own key, then choose where each one lands.',
+    },
+  },
 };
 
 /** The adapters that actually work today: the ones with a way in. The rest are named so the seam is the same. */

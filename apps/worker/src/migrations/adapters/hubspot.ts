@@ -17,8 +17,9 @@
  * **What HubSpot keeps that has a home here** (checked against HubSpot's API docs on 3 Dec 2026):
  *   - contacts, companies, deals (leads here) and the deal pipelines with their stages;
  *   - owners, who become the team, so their names stay on what they did;
- *   - custom contact properties, which become custom fields with their values;
- *   - notes and tasks, on the contact they are about;
+ *   - custom contact, company and deal properties, which become custom fields with their values;
+ *   - notes and tasks, on the contact, deal or company they are on;
+ *   - files attached to notes, which land in the Files of the contact, deal or company the note is on;
  *   - logged emails, texts, WhatsApp and LinkedIn messages, and calls with their recordings;
  *   - meetings, which become visits on one calendar called “HubSpot meetings”;
  *   - products, with their prices.
@@ -29,8 +30,7 @@
  * or texts — and files every email, text and call in its contact's thread. The importer then puts a WhatsApp or
  * LinkedIn message in a chat thread of its own, as it does for GoHighLevel.
  *
- * What it does not read yet: forms, quotes, invoices, tickets and files that are not attached to an email. Note
- * attachments wait for the shared file importer.
+ * What it does not read yet: forms, quotes, invoices, tickets, and files that are on neither a note nor an email.
  */
 import { createHash } from 'node:crypto';
 import type {
@@ -47,15 +47,23 @@ import type {
   SourcePage,
   SourceRecord,
 } from '@hfos/core/server';
-import { CANONICAL_SCHEMA_VERSION, migrationCategory, releaseCapability } from '@hfos/core/server';
+import {
+  CANONICAL_SCHEMA_VERSION,
+  migrationCategory,
+  releaseCapability,
+  SourceRateLimitError,
+} from '@hfos/core/server';
 import { htmlToText } from '../../email/render';
 
 export const HUBSPOT_ADAPTER_VERSION = '1.0.0';
 
 const API_BASE = 'https://api.hubapi.com';
 
-/** How many times one request is asked again after HubSpot's ten-second limit, before the batch backs off. */
-const RATE_LIMIT_TRIES = 6;
+/**
+ * How many times one request is asked, in all, when HubSpot's ten-second limit says wait. After that the batch goes
+ * back in the queue for a while, rather than holding the loop that also sends a business's texts and emails.
+ */
+const RATE_LIMIT_TRIES = 3;
 /** How many times a request that timed out, dropped or met a busy HubSpot is asked, in all. */
 const NETWORK_TRIES = 3;
 /** How many signed links for one page's email attachments are asked for at once. */
@@ -82,18 +90,25 @@ export interface HubSpotConfig {
  */
 export const HUBSPOT_SCOPES: Record<string, readonly string[]> = {
   users: ['crm.objects.owners.read'],
-  custom_fields: ['crm.schemas.contacts.read'],
+  custom_fields: [
+    'crm.schemas.contacts.read',
+    'crm.schemas.companies.read',
+    'crm.schemas.deals.read',
+  ],
   companies: ['crm.objects.companies.read'],
   contacts: ['crm.objects.contacts.read'],
   pipelines: ['crm.objects.deals.read'],
   opportunities: ['crm.objects.deals.read'],
   tasks: ['crm.objects.contacts.read'],
   conversations: ['crm.objects.contacts.read'],
-  messages: ['crm.objects.contacts.read', 'sales-email-read'],
+  // Files on emails and notes are private and hidden in HubSpot's file manager, so a signed link to one needs both
+  // file scopes; without them HubSpot answers as if the file were not there.
+  messages: ['crm.objects.contacts.read', 'sales-email-read', 'files', 'files.ui_hidden.read'],
   calls: ['crm.objects.contacts.read'],
   calendars: ['crm.objects.contacts.read'],
   appointments: ['crm.objects.contacts.read'],
   products: ['e-commerce'],
+  files: ['crm.objects.contacts.read', 'files', 'files.ui_hidden.read'],
 };
 
 // ---------- what is read, and how ----------
@@ -292,6 +307,24 @@ const WALKS: Readonly<Record<string, readonly ObjectSpec[]>> = {
   products: [SPECS.product],
 };
 
+/**
+ * The walk behind Files: the notes, read again for the files on them. Each note with files gives one record per
+ * file, on whatever the note was on.
+ */
+const NOTE_FILES: ObjectSpec = {
+  path: 'notes',
+  objectType: 'note',
+  properties: ['hs_attachment_ids', 'hs_timestamp'],
+  associations: ['contacts', 'companies', 'deals'],
+};
+
+/** The objects whose custom properties come across, by HubSpot's name, and what they are here. */
+const CUSTOM_OBJECTS = [
+  { object: 'contacts', appliesTo: 'contact' },
+  { object: 'companies', appliesTo: 'company' },
+  { object: 'deals', appliesTo: 'lead' },
+] as const;
+
 /** Every category this adapter counts, in the order the scan shows them. */
 const SCANNED = [
   'users',
@@ -307,6 +340,7 @@ const SCANNED = [
   'calendars',
   'appointments',
   'products',
+  'files',
 ] as const;
 
 /** The one calendar HubSpot's meetings land on. HubSpot keeps meetings on people, not on calendars. */
@@ -317,7 +351,9 @@ const SCAN_NOTES: Readonly<Record<string, string>> = {
   conversations:
     'HubSpot keeps each email, call and text on the contact rather than in a thread, so they come across as one thread per contact per channel. The number arrives with them.',
   tasks:
-    'Notes and tasks come across on the contact they are about. Any HubSpot keeps only on a company or a deal stay there.',
+    'Notes and tasks come across on the contact, deal or company they are on. One on none of those stays in HubSpot.',
+  files:
+    'Files attached to notes, counted by the notes that hold them: a note can hold more than one, so more may come across.',
   calendars:
     'Your HubSpot meetings come across on one calendar, “HubSpot meetings”, switched off until you set its hours.',
 };
@@ -337,6 +373,22 @@ export class HubSpotError extends Error {
     super(message);
     this.name = 'HubSpotError';
   }
+}
+
+/**
+ * HubSpot saying wait, in the words the engine acts on: the batch goes back in the queue for a while instead of
+ * using up a try. The daily allowance resets at midnight in the account's time zone, and the engine looks again
+ * within the hour; the ten-second one has passed long before the batch comes round again.
+ */
+export function asWait(e: unknown): unknown {
+  if (!(e instanceof HubSpotError)) return e;
+  if (e.code === 'daily_limit') return new SourceRateLimitError(e.message, 3_600_000);
+  if (e.code === 'rate_limited')
+    return new SourceRateLimitError(
+      'HubSpot asked us to slow down. The move carries on in a minute.',
+      Math.max(e.retryAfterMs ?? 0, 30_000),
+    );
+  return e;
 }
 
 // ---------- small readers ----------
@@ -668,7 +720,7 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
     }
   };
 
-  /** The contact properties, remembered for a few minutes per key. */
+  /** An object's properties, remembered for a few minutes per key. */
   const propertyCache = new Map<string, { at: number; defs: readonly PropertyDef[] }>();
   const propertiesOf = async (token: string, object: string): Promise<readonly PropertyDef[]> => {
     const key = `${object}:${checksum(token)}`;
@@ -684,14 +736,16 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
   };
 
   /**
-   * The contact properties worth reading, and the definitions that explain them. A key that cannot read the
-   * schema still reads contacts: their custom values are then left out, and the custom-fields scan says why.
+   * The custom properties worth reading on contacts, companies or deals, and the definitions that explain them. A
+   * key that cannot read an object's schema still reads the records: their custom values are then left out, and
+   * the custom-fields scan says why.
    */
-  const contactShape = async (
+  const shapeOf = async (
     token: string,
+    object: string,
   ): Promise<{ custom: readonly PropertyDef[]; byName: ReadonlyMap<string, PropertyDef> }> => {
     try {
-      const defs = await propertiesOf(token, 'contacts');
+      const defs = await propertiesOf(token, object);
       return {
         custom: defs.filter(isCustom),
         byName: new Map(defs.map((d) => [d.name, d])),
@@ -788,7 +842,9 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
     const limit = Math.max(1, Math.min(options.limit ?? 100, 100));
 
     const isContact = spec.objectType === 'contact';
-    const shape = isContact ? await contactShape(token) : null;
+    // The records custom properties come with. Notes read for their files carry none.
+    const hasCustom = CUSTOM_OBJECTS.some((o) => o.object === spec.path);
+    const shape = hasCustom ? await shapeOf(token, spec.path) : null;
     const customNames = shape?.custom.map((d) => d.name) ?? [];
     const query = (props: readonly string[]) => {
       const q = new URLSearchParams({ limit: String(limit), archived: 'false' });
@@ -835,7 +891,7 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
     const records: SourceRecord[] = [];
     for (const row of rows) {
       let extra: Record<string, unknown> = {};
-      if (isContact && shape) {
+      if (shape) {
         const all = {
           ...(row.properties ?? {}),
           ...(extraProps.get(asString(row.id) ?? '') ?? {}),
@@ -847,7 +903,7 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
             custom[def.name] = value;
         }
         const labels: Record<string, string> = {};
-        for (const name of ['lifecyclestage', 'hs_lead_status']) {
+        for (const name of isContact ? ['lifecyclestage', 'hs_lead_status'] : []) {
           const v = asString(all[name]);
           const def = shape.byName.get(name);
           const label = v
@@ -858,7 +914,7 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
         const standard: Record<string, unknown> = {};
         for (const name of spec.properties) if (all[name] !== undefined) standard[name] = all[name];
         row.properties = standard;
-        extra = { custom, labels };
+        extra = isContact ? { custom, labels } : { custom };
       }
       if (spec.objectType === 'email') {
         const ids = semis(row.properties?.['hs_attachment_ids']);
@@ -922,23 +978,26 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
     return { records, cursor: null, done: true };
   };
 
+  /** The custom contact, company and deal properties. A key that can read only some schemas brings those. */
   const customFieldPage = async (token: string): Promise<SourcePage> => {
-    const { custom } = await contactShape(token);
-    return {
-      records: custom.map((def) => ({
-        objectType: 'custom_field',
-        // Named by its object as well as its name, so a company property of the same name never collides.
-        objectId: `contacts:${def.name}`,
-        payload: {
-          ...def,
-          // The engine reads a field's key and type from these two, whatever the source.
-          fieldKey: def.name,
-          dataType: fieldTypeOf(def) ?? 'text',
-        },
-      })),
-      cursor: null,
-      done: true,
-    };
+    const records: SourceRecord[] = [];
+    for (const { object, appliesTo } of CUSTOM_OBJECTS) {
+      const { custom } = await shapeOf(token, object);
+      for (const def of custom)
+        records.push({
+          objectType: 'custom_field',
+          // Named by its object as well as its name, so a company property of the same name never collides.
+          objectId: `${object}:${def.name}`,
+          payload: {
+            ...def,
+            appliesTo,
+            // The engine reads a field's key and type from these two, whatever the source.
+            fieldKey: def.name,
+            dataType: fieldTypeOf(def) ?? 'text',
+          },
+        });
+    }
+    return { records, cursor: null, done: true };
   };
 
   const pipelinePage = async (token: string): Promise<SourcePage> => {
@@ -1037,6 +1096,112 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
     return { records, cursor: null, done: true };
   };
 
+  /**
+   * The files on notes. The notes are walked again, reading only their files and what they are on, and each file
+   * becomes a record of its own on that contact, deal or company, with a signed link the copier can fetch it from
+   * for a week. A file HubSpot won't sign a link for is left out here, and the move's count comes up short by it.
+   */
+  const filePage = async (token: string, options: ListOptions): Promise<SourcePage> => {
+    const page = await walk(token, [NOTE_FILES], options);
+    const idsOf = (r: SourceRecord) =>
+      semis(((r.payload['properties'] ?? {}) as Record<string, unknown>)['hs_attachment_ids']);
+    const ids = page.records.flatMap(idsOf);
+    const links = ids.length
+      ? await attachmentsOf(token, ids)
+      : new Map<string, Record<string, unknown> | null>();
+    const records: SourceRecord[] = [];
+    for (const note of page.records) {
+      const props = (note.payload['properties'] ?? {}) as Record<string, unknown>;
+      for (const fileId of idsOf(note)) {
+        const file = links.get(fileId);
+        const url = file ? asString(file['url']) : null;
+        if (!file || !url) continue;
+        const addedAt = asDate(props['hs_timestamp']) ?? note.sourceCreatedAt ?? null;
+        records.push({
+          objectType: 'note_file',
+          // One file can be on two notes; each is its own file here, on its own record.
+          objectId: `${note.objectId}:${fileId}`,
+          parentObjectId: note.objectId,
+          sourceCreatedAt: addedAt,
+          sourceUpdatedAt: note.sourceUpdatedAt ?? null,
+          payload: {
+            noteId: note.objectId,
+            fileId,
+            url,
+            name: [asString(file['name']), asString(file['extension'])].filter(Boolean).join('.'),
+            size: Number(file['size']) || null,
+            addedAt: addedAt?.toISOString() ?? null,
+            associations: note.payload['associations'],
+          },
+        });
+      }
+    }
+    return { ...page, records };
+  };
+
+  /**
+   * How many notes hold files, which is as near as HubSpot comes to a count of the files; a note can hold more
+   * than one. One file is asked for a link too, because HubSpot answers a key without the file scopes as if the
+   * file weren't there, and that is better said on the scan than found out from a short count afterwards.
+   */
+  const fileCount = async (
+    token: string,
+  ): Promise<{
+    count: number;
+    quality: CountQuality;
+    capability?: MigrationCapability;
+    findings?: SourceFinding[];
+  }> => {
+    let body: { total?: unknown; results?: Row[] };
+    try {
+      body = await call(token, '/crm/v3/objects/notes/search', {
+        body: {
+          limit: 1,
+          properties: ['hs_attachment_ids'],
+          filterGroups: [
+            { filters: [{ propertyName: 'hs_attachment_ids', operator: 'HAS_PROPERTY' }] },
+          ],
+        },
+        search: true,
+      });
+    } catch (e) {
+      // A refusal is said as one; anything else means HubSpot won't count these, which is not the same as none.
+      if ((e as HubSpotError).code === 'forbidden') throw e;
+      return { count: 0, quality: 'not_enumerable' };
+    }
+    const n = Number(body.total);
+    const count = Number.isFinite(n) && n >= 0 ? n : 0;
+    const first = semis(body.results?.[0]?.properties?.['hs_attachment_ids'])[0];
+    if (!first) return { count, quality: 'estimated' };
+    try {
+      await call(token, `/files/v3/files/${encodeURIComponent(first)}/signed-url`);
+      return { count, quality: 'estimated' };
+    } catch (e) {
+      const err = e as HubSpotError;
+      if (err.code !== 'forbidden' && err.code !== 'not_found') throw e;
+      return {
+        count,
+        quality: 'estimated',
+        capability: 'action_required',
+        findings: [
+          {
+            code: 'access.scope_missing',
+            capability: 'action_required',
+            severity: 'action',
+            summary: 'HubSpot would not let this key fetch the files on your notes.',
+            whatImports: 'The notes themselves, without their files.',
+            whatChanges:
+              'HubSpot keeps files on notes and emails hidden, and a key needs two file scopes to fetch them.',
+            recommendedAction:
+              'In HubSpot, edit the key and add files and files.ui_hidden.read, then scan again.',
+            affectedCount: count,
+            detail: { requiredScopes: HUBSPOT_SCOPES['files'] ?? [] },
+          },
+        ],
+      };
+    }
+  };
+
   /** HubSpot's own total for one kind of record, from its search. Archived records are not counted. */
   const total = async (token: string, path: string): Promise<number> => {
     const body = await call<{ total?: unknown }>(token, `/crm/v3/objects/${path}/search`, {
@@ -1051,7 +1216,12 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
   const countOf = async (
     token: string,
     category: string,
-  ): Promise<{ count: number; quality: CountQuality; findings?: SourceFinding[] }> => {
+  ): Promise<{
+    count: number;
+    quality: CountQuality;
+    capability?: MigrationCapability;
+    findings?: SourceFinding[];
+  }> => {
     const walks = WALKS[category];
     if (walks) {
       let n = 0;
@@ -1071,35 +1241,33 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
         return { count: n, quality: 'complete' };
       }
       case 'custom_fields': {
-        const custom = (await propertiesOf(token, 'contacts')).filter(isCustom);
-        // Company and deal properties have nowhere to go yet: said now rather than found missing later.
-        const left: string[] = [];
-        let leftCount = 0;
+        // Contacts' first, and a refusal there is a refusal of the category. A key that can't read the company or
+        // deal schemas still brings the contacts' fields, and is told what it is missing.
+        let n = (await propertiesOf(token, 'contacts')).filter(isCustom).length;
+        const refused: string[] = [];
         for (const object of ['companies', 'deals']) {
           try {
-            const n = (await propertiesOf(token, object)).filter(isCustom).length;
-            if (n > 0) {
-              leftCount += n;
-              left.push(`${n} on ${object}`);
-            }
-          } catch {
-            // A key that can't read those schemas has nothing to report here.
+            n += (await propertiesOf(token, object)).filter(isCustom).length;
+          } catch (e) {
+            if ((e as HubSpotError).code !== 'forbidden') throw e;
+            refused.push(object);
           }
         }
         return {
-          count: custom.length,
+          count: n,
+          // The fields it will bring, counted in full; the finding says what it won't.
           quality: 'complete',
-          findings: leftCount
+          findings: refused.length
             ? [
                 {
-                  code: 'hubspot.custom_properties_left',
-                  capability: 'not_supported',
-                  severity: 'info',
-                  summary: `Your custom company and deal properties stay in HubSpot (${left.join(', ')}).`,
-                  whatImports: 'Custom contact properties, as custom fields with their values.',
-                  whatChanges:
-                    'Companies and leads here don’t hold custom fields from a move yet, so those values aren’t brought.',
-                  affectedCount: leftCount,
+                  code: 'access.scope_missing',
+                  capability: 'needs_review',
+                  severity: 'action',
+                  summary: `HubSpot would not let this key read the custom fields on ${refused.join(' or ')}.`,
+                  whatImports: 'The custom fields it can read, with their values.',
+                  whatChanges: `Custom info on ${refused.join(' and ')} stays in HubSpot.`,
+                  recommendedAction: `In HubSpot, edit the key and add ${refused.map((o) => `crm.schemas.${o}.read`).join(' and ')}, then scan again.`,
+                  detail: { requiredScopes: refused.map((o) => `crm.schemas.${o}.read`) },
                 },
               ]
             : [],
@@ -1109,6 +1277,8 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
         return { count: (await pipelinePage(token)).records.length, quality: 'complete' };
       case 'calendars':
         return { count: (await hasAny(token, 'meetings')) ? 1 : 0, quality: 'complete' };
+      case 'files':
+        return fileCount(token);
       default:
         return { count: 0, quality: 'not_enumerable' };
     }
@@ -1136,6 +1306,9 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
         return;
       case 'calendars':
         await hasAny(token, 'meetings');
+        return;
+      case 'files':
+        await hasAny(token, 'notes');
         return;
     }
   };
@@ -1166,7 +1339,7 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
     webhooks: false,
     stableIds: true,
     timestamps: { created: true, updated: true, deleted: false },
-    mediaUrlTtlSeconds: category === 'messages' ? 604_800 : null,
+    mediaUrlTtlSeconds: category === 'messages' || category === 'files' ? 604_800 : null,
     limitations: SCAN_NOTES[category] ? [SCAN_NOTES[category]!] : undefined,
   });
 
@@ -1300,7 +1473,15 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
         try {
           await probe(connection.accessToken, category);
           categories.push(
-            support(category, ceiling, NOT_COUNTED[category] ? 'not_enumerable' : 'complete'),
+            support(
+              category,
+              ceiling,
+              NOT_COUNTED[category]
+                ? 'not_enumerable'
+                : category === 'files'
+                  ? 'estimated'
+                  : 'complete',
+            ),
           );
         } catch (e) {
           const err = e as HubSpotError;
@@ -1360,7 +1541,7 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
             category,
             count: found.count,
             countQuality: found.quality,
-            capability: releaseCapability(cat.release),
+            capability: found.capability ?? releaseCapability(cat.release),
             notes,
             findings: found.findings ?? [],
           } satisfies InventoryResult;
@@ -1403,21 +1584,27 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
 
     async list(connection, _scope, category, options) {
       const token = connection.accessToken;
-      switch (category) {
-        case 'users':
-          return ownerPage(token, options);
-        case 'custom_fields':
-          return customFieldPage(token);
-        case 'pipelines':
-          return pipelinePage(token);
-        case 'calendars':
-          return calendarPage(token);
-        case 'conversations':
-          return conversationPage(token, options);
+      try {
+        switch (category) {
+          case 'users':
+            return await ownerPage(token, options);
+          case 'custom_fields':
+            return await customFieldPage(token);
+          case 'pipelines':
+            return await pipelinePage(token);
+          case 'calendars':
+            return await calendarPage(token);
+          case 'conversations':
+            return await conversationPage(token, options);
+          case 'files':
+            return await filePage(token, options);
+        }
+        const specs = WALKS[category];
+        if (!specs) return { records: [], cursor: null, done: true };
+        return await walk(token, specs, options);
+      } catch (e) {
+        throw asWait(e);
       }
-      const specs = WALKS[category];
-      if (!specs) return { records: [], cursor: null, done: true };
-      return walk(token, specs, options);
     },
 
     async getById(connection, _scope, objectType, objectId) {
@@ -1432,7 +1619,7 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
         return recordOf(spec, row);
       } catch (e) {
         if ((e as HubSpotError).code === 'not_found') return null;
-        throw e;
+        throw asWait(e);
       }
     },
 
@@ -1485,6 +1672,8 @@ export function createHubSpotAdapter(config: HubSpotConfig = {}): CrmSourceAdapt
           return [meetingEnvelope(record, context)];
         case 'product':
           return [productEnvelope(record, context)];
+        case 'note_file':
+          return [fileEnvelope(record, context)];
         default:
           return [];
       }
@@ -1567,13 +1756,87 @@ const contactRef = (contactId: string | null): Relationships =>
       ]
     : [];
 
-/** Said when an activity HubSpot keeps only on a company or a deal has no customer to go on here. */
+/**
+ * What a note, a task or a file is on: its contact, its deal and its company, each when HubSpot has one. The
+ * importer keeps every one of them that is here, so a note on a deal shows on the deal and on its customer.
+ */
+function recordRefs(payload: Record<string, unknown>): Relationships {
+  const contact = firstLinked(payload, 'contacts');
+  const deal = firstLinked(payload, 'deals');
+  const company = firstLinked(payload, 'companies');
+  const refs: Relationships = [];
+  if (contact)
+    refs.push({
+      category: 'contacts',
+      objectType: 'contact',
+      objectId: contact,
+      role: 'contact',
+      required: !deal && !company,
+    });
+  if (deal)
+    refs.push({
+      category: 'opportunities',
+      objectType: 'deal',
+      objectId: deal,
+      role: 'lead',
+      required: false,
+    });
+  if (company)
+    refs.push({
+      category: 'companies',
+      objectType: 'company',
+      objectId: company,
+      role: 'company',
+      required: false,
+    });
+  return refs;
+}
+
+/** Said when an email, a call or a text HubSpot keeps only on a company or a deal has no customer to go on here. */
 const NOT_ON_A_CONTACT: Warning = {
   code: 'hubspot.not_on_a_contact',
   field: 'associations',
   message:
-    'Some notes, tasks, emails or calls were only on a company or a deal in HubSpot, not on a contact, so they have no customer to go on here and stay in HubSpot.',
+    'Some emails, calls or texts were only on a company or a deal in HubSpot, not on a contact. A conversation here is with a customer, so those stay in HubSpot.',
 };
+
+/** Said when a note, a task or a file is on nothing at all in HubSpot. */
+const ON_NOTHING: Warning = {
+  code: 'hubspot.on_nothing',
+  field: 'associations',
+  message:
+    'Some notes, tasks or files weren’t on any contact, deal or company in HubSpot, so there is nowhere to put them here and they stay in HubSpot.',
+};
+
+/**
+ * A record's custom values, keyed the way their fields came across. Only for fields that came across, which is
+ * only when Custom fields was ticked (the owner, 2026-11-23: custom info comes only with Custom fields); otherwise
+ * one warning says they were left out.
+ */
+function customOf(
+  record: SourceRecord,
+  context: MappingContext,
+  object: string,
+  whose: string,
+  warnings: Warning[],
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const custom = (record.payload['custom'] as Record<string, unknown> | undefined) ?? {};
+  for (const [name, value] of Object.entries(custom)) {
+    const known = context.customFields.get(`${object}:${name}`);
+    if (known) {
+      out[known.key] = value;
+      continue;
+    }
+    if (!warnings.some((w) => w.code === 'mapping.unknown_custom_field'))
+      warnings.push({
+        code: 'mapping.unknown_custom_field',
+        field: 'customFields',
+        message: `${whose} custom info was left out, because Custom fields wasn’t ticked. Tick it on your next move to bring it.`,
+      });
+  }
+  return out;
+}
 
 function userEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
   const p = record.payload;
@@ -1613,7 +1876,7 @@ function customFieldEnvelope(record: SourceRecord, context: MappingContext): Can
         .slice(0, 500),
       required: false,
       position: Math.min(10_000, Math.max(0, Math.round(Number(p.displayOrder ?? 0) || 0))),
-      appliesTo: 'contact',
+      appliesTo: asString(p['appliesTo']) ?? 'contact',
     },
     leftovers(p, [
       'name',
@@ -1624,6 +1887,7 @@ function customFieldEnvelope(record: SourceRecord, context: MappingContext): Can
       'displayOrder',
       'fieldKey',
       'dataType',
+      'appliesTo',
       'hubspotDefined',
       'hidden',
       'archived',
@@ -1645,6 +1909,16 @@ function companyEnvelope(record: SourceRecord, context: MappingContext): Canonic
   const domain = asString(p['domain']);
   const name = asString(p['name']) ?? domain;
   const country = countryCode(p['country']);
+  const warnings: Warning[] = name
+    ? []
+    : [
+        {
+          code: 'mapping.company_without_name',
+          field: 'name',
+          message: 'This company had no name in the old system.',
+        },
+      ];
+  const customFields = customOf(record, context, 'companies', 'Companies’', warnings);
   return envelopeOf(
     record,
     context,
@@ -1665,7 +1939,7 @@ function companyEnvelope(record: SourceRecord, context: MappingContext): Canonic
         country,
       },
       tags: [],
-      customFields: {},
+      customFields,
     },
     {
       ...leftovers(p, [
@@ -1684,15 +1958,7 @@ function companyEnvelope(record: SourceRecord, context: MappingContext): Canonic
         'hs_object_id',
       ]),
     },
-    name
-      ? []
-      : [
-          {
-            code: 'mapping.company_without_name',
-            field: 'name',
-            message: 'This company had no name in the old system.',
-          },
-        ],
+    warnings,
     ownerRef(p),
   );
 }
@@ -1720,24 +1986,7 @@ function contactEnvelope(record: SourceRecord, context: MappingContext): Canonic
   if (phone && mobile && mobile !== phone)
     endpoints.push({ kind: 'phone', value: mobile, primary: false, label: 'mobile' });
 
-  // Custom values: only for fields that came across, which is only when Custom fields was ticked (the owner,
-  // 2026-11-23: custom info comes only with Custom fields).
-  const customFields: Record<string, unknown> = {};
-  const custom = (record.payload['custom'] as Record<string, unknown> | undefined) ?? {};
-  for (const [name, value] of Object.entries(custom)) {
-    const known = context.customFields.get(`contacts:${name}`);
-    if (!known) {
-      if (!warnings.some((w) => w.code === 'mapping.unknown_custom_field'))
-        warnings.push({
-          code: 'mapping.unknown_custom_field',
-          field: 'customFields',
-          message:
-            'Customers’ custom info was left out, because Custom fields wasn’t ticked. Tick it on your next move to bring it.',
-        });
-      continue;
-    }
-    customFields[known.key] = value;
-  }
+  const customFields = customOf(record, context, 'contacts', 'Customers’', warnings);
   /*
    * A job title has no field of its own on a customer here. Named as a value with no field behind it, the
    * importer writes it into the customer's notes as "Job title: …" rather than dropping it — the same thing it
@@ -1854,7 +2103,9 @@ function leadEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
   const closed = won || truthy(p['hs_is_closed']);
   const status = won ? 'won' : closed ? 'lost' : 'open';
   const contactId = firstLinked(record.payload, 'contacts');
-  const relationships: Relationships = [...contactRef(contactId)];
+  const companyId = firstLinked(record.payload, 'companies');
+  // A deal belongs to its contact, or to its company when nobody is named on it.
+  const relationships: Relationships = recordRefs(record.payload);
   const pipeline = asString(p['pipeline']);
   if (pipeline)
     relationships.push({
@@ -1866,13 +2117,14 @@ function leadEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
     });
   relationships.push(...ownerRef(p));
   const warnings: Warning[] = [];
-  if (!contactId)
+  if (!contactId && !companyId)
     warnings.push({
       code: 'hubspot.deal_without_contact',
       field: 'associations',
       message:
-        'Some deals had no contact on them in HubSpot. A lead here belongs to a customer, so those stay in HubSpot until a contact is added to them there.',
+        'Some deals had no contact or company on them in HubSpot. A lead here belongs to a customer or a company, so those stay in HubSpot until one is added to them there.',
     });
+  const customFields = customOf(record, context, 'deals', 'Leads’', warnings);
   const currency = asString(p['deal_currency_code']);
   if (currency && currency.toUpperCase() !== 'USD')
     warnings.push({
@@ -1900,6 +2152,7 @@ function leadEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
         : null,
       lostReason:
         status === 'lost' ? (asString(p['closed_lost_reason'])?.slice(0, 300) ?? null) : null,
+      customFields,
     },
     {
       ...leftovers(p, [
@@ -1927,17 +2180,7 @@ function leadEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
 
 function noteEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
   const p = propsOf(record);
-  const contactId = firstLinked(record.payload, 'contacts');
-  const files = semis(p['hs_attachment_ids']).length;
-  const warnings: Warning[] = [];
-  if (!contactId) warnings.push(NOT_ON_A_CONTACT);
-  if (files)
-    warnings.push({
-      code: 'hubspot.note_attachments',
-      field: 'hs_attachment_ids',
-      message:
-        'Files attached to notes stay in HubSpot for now. The notes themselves come across, and each says what it said there.',
-    });
+  const refs = recordRefs(record.payload);
   return envelopeOf(
     record,
     context,
@@ -1948,17 +2191,18 @@ function noteEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
       occurredAt: (asDate(p['hs_timestamp']) ?? record.sourceCreatedAt ?? new Date()).toISOString(),
     },
     {
+      // Its files, if any, come with Files, on the record the note is on.
       ...leftovers(p, ['hs_note_body', 'hs_timestamp', 'hubspot_owner_id', 'hs_object_id']),
       associations: record.payload['associations'],
     },
-    warnings,
-    [...contactRef(contactId), ...ownerRef(p)],
+    refs.length ? [] : [ON_NOTHING],
+    [...refs, ...ownerRef(p)],
   );
 }
 
 function taskEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
   const p = propsOf(record);
-  const contactId = firstLinked(record.payload, 'contacts');
+  const refs = recordRefs(record.payload);
   const done = (asString(p['hs_task_status']) ?? '').toUpperCase() === 'COMPLETED';
   return envelopeOf(
     record,
@@ -1986,8 +2230,31 @@ function taskEnvelope(record: SourceRecord, context: MappingContext): CanonicalE
       ]),
       associations: record.payload['associations'],
     },
-    contactId ? [] : [NOT_ON_A_CONTACT],
-    [...contactRef(contactId), ...ownerRef(p)],
+    refs.length ? [] : [ON_NOTHING],
+    [...refs, ...ownerRef(p)],
+  );
+}
+
+/** A file that was on a note, on the contact, deal or company the note was on. */
+function fileEnvelope(record: SourceRecord, context: MappingContext): CanonicalEnvelope {
+  const p = record.payload;
+  const refs = recordRefs(p);
+  const size = Number(p['size']);
+  return envelopeOf(
+    record,
+    context,
+    'file',
+    'files',
+    {
+      url: asString(p['url'])!.slice(0, 4000),
+      name: (asString(p['name']) ?? 'File').slice(0, 300),
+      mime: null,
+      sizeBytes: Number.isFinite(size) && size >= 0 ? Math.round(size) : null,
+      addedAt: asString(p['addedAt']),
+    },
+    leftovers(p, ['url', 'name', 'size', 'addedAt', 'associations']),
+    refs.length ? [] : [ON_NOTHING],
+    refs,
   );
 }
 
@@ -2074,7 +2341,7 @@ function emailEnvelope(record: SourceRecord, context: MappingContext): Canonical
       code: 'hubspot.attachments_not_reached',
       field: 'hs_attachment_ids',
       message:
-        'Some email attachments stayed in HubSpot, because the key can’t read files. Add the files read access to the key and press Try again to bring them.',
+        'Some email attachments stayed in HubSpot, because the key can’t read files. Add the files and files.ui_hidden.read access to the key, then press Try again to bring them.',
     });
   const text = asString(p['hs_email_text']);
   const html = asString(p['hs_email_html']);
