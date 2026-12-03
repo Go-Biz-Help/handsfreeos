@@ -76,6 +76,7 @@ import {
   comingInLook,
   filmSeconds,
   motionLook,
+  pagePlays,
   pageSeconds,
   secondsBefore,
   turnLook,
@@ -1238,13 +1239,14 @@ export default function DesignEditor({
     change: (to) => {
       if (!liveIds.length) return;
       const ids = liveIds;
-      // A start typed a digit at a time is one change to undo.
-      change(
-        (d) => withMotion(d, ids, to),
-        to.at === undefined ? undefined : `${ids.join(',')}:motion-at`,
+      // A time typed a digit at a time is one change to undo.
+      const typed = (['at', 'inFor', 'outAt', 'outFor'] as const).find(
+        (k) => typeof to[k] === 'number',
       );
-      // A look at what was just picked: that part of the page, played once. Taking a motion off has nothing to show.
-      if (!(to.in || to.loop || to.out || to.pace)) return;
+      change((d) => withMotion(d, ids, to), typed ? `${ids.join(',')}:motion-${typed}` : undefined);
+      // A look at what was just picked: that part of the page, played once. Taking a motion off has nothing to show,
+      // and a time being typed would start one at every digit.
+      if (!(to.in || to.loop || to.out || to.pace || to.ramp)) return;
       const after = thingsIn(withMotion(docNow.current, ids, to), ids);
       const span = motionLook(after, pageSeconds(first), to);
       if (span) play({ from: pageNo, only: true, span });
@@ -1327,12 +1329,13 @@ export default function DesignEditor({
         )
         .finally(() => setAddingSound(false));
     },
-    // A slider dragged, or a start typed a digit at a time, is one change to undo.
-    change: (to) =>
-      change(
-        (d) => withSoundChanged(d, to),
-        to.volume !== undefined ? 'sound:volume' : to.from !== undefined ? 'sound:from' : undefined,
-      ),
+    // A slider dragged, or a time typed a digit at a time, is one change to undo.
+    change: (to) => {
+      const typed = (['volume', 'at', 'from', 'to', 'fadeIn', 'fadeOut'] as const).find(
+        (k) => typeof to[k] === 'number',
+      );
+      change((d) => withSoundChanged(d, to), typed ? `sound:${typed}` : undefined);
+    },
     remove: () => {
       change((d) => withSound(d, null));
       toast.success(W.sound.removed);
@@ -2032,6 +2035,7 @@ export default function DesignEditor({
             design.motion === true ? (
               <MotionPanel
                 page={first}
+                plays={pagePlays(doc, pageNo).seconds}
                 last={pageNo === doc.pages.length - 1}
                 total={filmSeconds(doc)}
                 picked={pickedAll}

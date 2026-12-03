@@ -22,6 +22,7 @@ import {
   type MotionIn,
   type MotionLoop,
   type MotionPace,
+  type MotionRamp,
   type PageTurn,
 } from './motion';
 import { pageSizeOn } from './sizes';
@@ -31,6 +32,9 @@ import { pageAt, withLayerChanged } from './things';
 /** How long a page shows when its design plays, in seconds. */
 export const pageSeconds = (page: { readonly seconds?: number | undefined }): number =>
   page.seconds ?? PAGE_SECONDS;
+
+/** How long a turn takes on the page it brings, which shows for `seconds`: never more than half of them. */
+const leadOf = (seconds: number): number => Math.min(TURN_SECONDS, seconds / 2);
 
 /** One page of a film: which of the design's, when it starts, and how the page before gives way to it. */
 export interface FilmPage {
@@ -80,7 +84,7 @@ export function filmOf(
       index,
       from,
       seconds,
-      lead: turn ? Math.min(TURN_SECONDS, seconds / 2) : 0,
+      lead: turn ? leadOf(seconds) : 0,
       ...(turn ? { turn } : {}),
       size: pageSizeOn(page, design),
     });
@@ -91,6 +95,21 @@ export function filmOf(
 
 /** How long a film's page has to itself: its seconds, less the turn that brings it. What its things are timed in. */
 export const playSeconds = (page: FilmPage): number => page.seconds - page.lead;
+
+/**
+ * How long a page has to itself when the whole design plays, and how long the turn that brings it takes (0 for the
+ * first page, and where the page before says no way): what its things are timed in, and from when.
+ */
+export function pagePlays(
+  doc: DesignDoc,
+  index: number,
+): { readonly lead: number; readonly seconds: number } {
+  const page = doc.pages[index];
+  if (!page) return { lead: 0, seconds: 0 };
+  const seconds = pageSeconds(page);
+  const lead = index > 0 && doc.pages[index - 1]!.turn ? leadOf(seconds) : 0;
+  return { lead, seconds: seconds - lead };
+}
 
 /** What a film shows at a moment. */
 export interface FilmMoment {
@@ -134,13 +153,23 @@ export const canPlay = (doc: DesignDoc): boolean =>
 
 // ------------------------------------------------------------------------------------------------ changing it
 
-/** A change to how a thing moves: a part given replaces that part, null takes it off, and one left out stays. */
+/**
+ * A change to how a thing moves: a part given replaces that part, null takes it off (a time goes back to the way's
+ * own, a ramp to the way's own), and one left out stays.
+ */
 export interface MotionChange {
   readonly in?: MotionIn | null;
   readonly at?: number;
   readonly loop?: MotionLoop | null;
   readonly out?: MotionIn | null;
   readonly pace?: MotionPace;
+  /** How long coming in takes, in seconds. */
+  readonly inFor?: number | null;
+  /** When it starts going out, in seconds after its page starts. */
+  readonly outAt?: number | null;
+  /** How long going out takes, in seconds. */
+  readonly outFor?: number | null;
+  readonly ramp?: MotionRamp | null;
 }
 
 /** A thing's motion after a change, as its drawing keeps it: undefined when nothing of it is left. */
@@ -153,6 +182,10 @@ export function motionChanged(l: DesignLayer, change: MotionChange): Motion | un
       loop: change.loop === undefined ? was.loop : (change.loop ?? undefined),
       out: change.out === undefined ? was.out : (change.out ?? undefined),
       pace: change.pace === undefined ? was.pace : change.pace,
+      inFor: change.inFor === undefined ? was.inFor : (change.inFor ?? undefined),
+      outAt: change.outAt === undefined ? was.outAt : (change.outAt ?? undefined),
+      outFor: change.outFor === undefined ? was.outFor : (change.outFor ?? undefined),
+      ramp: change.ramp === undefined ? was.ramp : (change.ramp ?? undefined),
     },
     l.kind === 'text',
   );
@@ -295,7 +328,8 @@ export const secondsBefore = (doc: DesignDoc, index: number): number =>
 /** The seconds of a film worth watching after a change: from when, to when. */
 export type Look = readonly [from: number, to: number];
 
-const wordsOf = (l: DesignLayer) => (l.kind === 'text' ? unitsOf(l.text) : undefined);
+/** What a box of words has to bring in a piece at a time: how long its way in takes depends on it. */
+export const motionUnits = (l: DesignLayer) => (l.kind === 'text' ? unitsOf(l.text) : undefined);
 
 /**
  * The seconds of their page worth watching after a change to how things move there: the part that changed (how they
@@ -312,10 +346,14 @@ export function motionLook(
   for (const l of things) {
     const m = l.motion;
     if (!m) continue;
-    const span = motionSpan(m, seconds, wordsOf(l));
+    const span = motionSpan(m, seconds, motionUnits(l));
     const [a, b] =
-      m.out && (change.out !== undefined || !(m.in || m.loop))
-        ? [span.outFrom - 0.4, span.outTo]
+      m.out &&
+      (change.out !== undefined ||
+        change.outAt !== undefined ||
+        change.outFor !== undefined ||
+        !(m.in || m.loop))
+        ? [span.outFrom - 0.4, span.outTo + 0.3]
         : m.loop && (change.loop !== undefined || !m.in)
           ? [span.inTo, span.inTo + Math.min(3, 2 * loopSeconds(m.loop, m.pace))]
           : [span.inFrom - 0.2, span.inTo + 0.5];
@@ -331,7 +369,7 @@ export function motionLook(
 export function comingInLook(page: DesignPage): Look | null {
   const seconds = pageSeconds(page);
   const ends = page.layers.flatMap((l) =>
-    l.motion?.in ? [motionSpan(l.motion, seconds, wordsOf(l)).inTo] : [],
+    l.motion?.in ? [motionSpan(l.motion, seconds, motionUnits(l)).inTo] : [],
   );
   return ends.length ? [0, Math.min(seconds, Math.max(...ends) + 0.5)] : null;
 }

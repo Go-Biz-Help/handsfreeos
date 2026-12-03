@@ -351,8 +351,17 @@ export const DESIGN_WORDS = {
       none: 'None',
       forWords: 'For words',
       startsAfter: 'Starts after',
+      takes: 'Takes',
+      /** Puts a time someone typed back to the way's own. */
+      ownTime: 'Back to its own time',
+      /** Puts when a thing goes out back to the usual: gone just as its page ends. */
+      atTheEnd: 'Back to leaving as the page ends',
       seconds: 'seconds',
       pace: 'Speed',
+      ramp: 'Ramp',
+      rampHint: 'How its speed changes as it comes in and goes out.',
+      rampOwn: 'Its own',
+      rampOwnSays: 'the way each one was made to move',
       page: 'This page',
       pageShows: 'Shows for',
       pageAll: 'Everything comes in',
@@ -385,11 +394,23 @@ export const DESIGN_WORDS = {
       file: (name: string, time: string) => `${name} · ${time}`,
       volume: 'How loud',
       volumeSays: (percent: number) => `${percent}%`,
-      from: 'Starts at',
-      fade: 'Fade out at the end',
+      /** When in the design it starts. */
+      at: 'Starts at',
+      atHint: 'Counted from the start of the design.',
+      part: 'Which part plays',
+      partHint: 'Counted from the start of the sound itself.',
+      from: 'From',
+      to: 'To',
+      ownEnd: 'Back to its own end',
+      fades: 'Fades',
+      fadeIn: 'Fades in over',
+      fadeOut: 'Fades out over',
       again: 'Start again when it runs out',
       /** The sound is shorter than the design and isn't set to start again. */
       runsOut: (at: string) => `It runs out ${at} in. After that the design plays in silence.`,
+      /** It starts after the design has ended. */
+      neverHeard: (time: string) =>
+        `The design plays for ${time}, so a sound that starts after that is never heard. Pick an earlier start.`,
       /** The design is shorter than the sound. */
       cutShort: (time: string) => `The design plays for ${time}, so the sound stops there.`,
       gone: 'This design’s sound isn’t there anymore: its file was deleted. Add it again, or remove it.',
@@ -1386,7 +1407,11 @@ export const DESIGN_STEP_WORDS = {
   soundParts: {
     volume: 'how loud it is',
     from: 'where it starts',
+    to: 'where it stops',
+    at: 'when in the design it starts',
     fade: 'whether it fades out at the end',
+    fadeIn: 'how long it takes to fade in',
+    fadeOut: 'how long it takes to fade out',
     again: 'whether it starts again when it runs out',
   },
   removeSound: (name: string) => `Take the sound ${quoted(name, 36)} off the design`,
@@ -1528,10 +1553,22 @@ export const DESIGN_STEP_WORDS = {
     'startAt is when a thing starts coming in, and this one doesn’t come in any way. Say comeIn too.',
   paceNeedsMotion:
     'pace is how fast a thing’s motion is, and this one doesn’t move. Say comeIn, whileShown or goOut too.',
+  inForNeedsIn:
+    'comeInFor is how long a thing takes to come in, and this one doesn’t come in any way. Say comeIn too.',
+  outNeedsOut: (said: 'goOutAt' | 'goOutFor') =>
+    `${said} is ${said === 'goOutAt' ? 'when a thing starts going out' : 'how long a thing takes to go out'}, and this one doesn’t go out any way. Say goOut too.`,
+  rampNeedsWay:
+    'ramp is how a thing’s speed changes as it comes in or goes out, and this one does neither. Say comeIn or goOut too.',
   noSound:
     'This design has no sound. A person adds one in the editor: Motion on the left with nothing picked, then Add a sound. The Assistant can’t add one.',
   soundChangeNeeded:
-    'Say what to change about the sound: how loud it is (volume), where in it it starts (soundFrom), whether it fades out at the end (fadeOut), or whether it starts again when it runs out (playAgain).',
+    'Say what to change about the sound: how loud it is (volume), when in the design it starts (soundAt), where in it it starts and stops (soundFrom, soundTo), how long it fades in and out (fadeInSeconds, fadeOutSeconds), or whether it starts again when it runs out (playAgain).',
+  fadeTwoWays:
+    'fadeOut and fadeOutSeconds say two different things about the fade out. Say one: fadeOutSeconds for how long, or 0 for none.',
+  soundToOut: (long: string, from: string, soonest: string, said: 'soundTo' | 'soundFrom') =>
+    said === 'soundTo'
+      ? `The sound is ${long} long and starts ${from} in, so it can stop anywhere from ${soonest} in to its end. Say a soundTo between those, or 0 for its own end.`
+      : `The sound stops before ${soonest} in, which is as soon as it could with a soundFrom of ${from}. Say a later soundTo too, or 0 for its own end.`,
   soundFromPast: (long: string, from: string, latest: string) =>
     `The sound is ${long} long, so it can’t start ${from} in. Say a soundFrom of ${latest} or less.`,
   toNeeded: 'Say which way to move the page: earlier or later.',

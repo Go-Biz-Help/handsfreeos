@@ -75,6 +75,13 @@ export type MotionLoop = (typeof MOTION_LOOPS)[number];
 export const MOTION_PACES = ['slow', 'medium', 'fast'] as const;
 export type MotionPace = (typeof MOTION_PACES)[number];
 
+/**
+ * How a thing's speed changes on its way in or out. Left out, each way has its own (most come fast and settle
+ * gently). It means the same going out as coming in: `up` leaves slowly and is gone fast. Kept and said like the rest.
+ */
+export const MOTION_RAMPS = ['steady', 'up', 'down', 'both'] as const;
+export type MotionRamp = (typeof MOTION_RAMPS)[number];
+
 /** How a page gives way to the one after it. Left out: the next page is simply there. Kept and said like the rest. */
 export const PAGE_TURNS = ['fade', 'slide', 'push', 'up', 'zoom', 'wipe'] as const;
 export type PageTurn = (typeof PAGE_TURNS)[number];
@@ -178,6 +185,20 @@ export const MOTION_PACE_NAMES: Readonly<Record<MotionPace, string>> = {
   fast: 'Fast',
 };
 
+export const MOTION_RAMP_NAMES: Readonly<Record<MotionRamp, string>> = {
+  steady: 'Steady',
+  up: 'Speeds up',
+  down: 'Slows down',
+  both: 'Slow at both ends',
+};
+
+export const MOTION_RAMP_SAYS: Readonly<Record<MotionRamp, string>> = {
+  steady: 'the same speed all the way',
+  up: 'starts slowly and ends fast',
+  down: 'starts fast and comes gently to rest',
+  both: 'starts slowly, goes fast in the middle and ends slowly',
+};
+
 export const PAGE_TURN_NAMES: Readonly<Record<PageTurn, string>> = {
   fade: 'Fade',
   slide: 'Slide over',
@@ -198,8 +219,11 @@ export const PAGE_TURN_SAYS: Readonly<Record<PageTurn, string>> = {
 
 // ------------------------------------------------------------------------------------------------ what's kept
 
-/** The latest a thing can start coming in, in seconds after its page starts. */
+/** The latest a thing can start coming in or going out, in seconds after its page starts. */
 export const MOTION_AT_MOST = 30;
+/** The least and the most a way in or out can be told to take, in seconds. */
+export const MOTION_FOR_LEAST = 0.1;
+export const MOTION_FOR_MOST = 10;
 /** How long a page shows when nobody has said, and the least and the most it can, in seconds. */
 export const PAGE_SECONDS = 5;
 export const PAGE_SECONDS_LEAST = 1;
@@ -222,6 +246,17 @@ export const Motion = z.object({
   out: z.enum(MOTION_INS).optional(),
   /** Left out: medium. */
   pace: z.enum(['slow', 'fast']).optional(),
+  /** How long coming in takes, in seconds. Left out: the way's own time at its pace. Read only with `in`. */
+  inFor: z.number().min(MOTION_FOR_LEAST).max(MOTION_FOR_MOST).optional(),
+  /**
+   * When it starts going out, in seconds after its page starts, and it's gone from then on. Left out (or 0): just
+   * in time to be gone as its page ends. Read only with `out`.
+   */
+  outAt: z.number().min(0).max(MOTION_AT_MOST).optional(),
+  /** How long going out takes, in seconds. Left out: the way's own time at its pace. Read only with `out`. */
+  outFor: z.number().min(MOTION_FOR_LEAST).max(MOTION_FOR_MOST).optional(),
+  /** How its speed changes on the way in and the way out. Left out: each way's own. */
+  ramp: z.enum(MOTION_RAMPS).optional(),
 });
 export type Motion = z.infer<typeof Motion>;
 
@@ -241,6 +276,10 @@ export function tidyMotion(
         readonly loop?: MotionLoop | undefined;
         readonly out?: MotionIn | undefined;
         readonly pace?: MotionPace | undefined;
+        readonly inFor?: number | undefined;
+        readonly outAt?: number | undefined;
+        readonly outFor?: number | undefined;
+        readonly ramp?: MotionRamp | undefined;
       }
     | undefined,
   words = true,
@@ -251,12 +290,28 @@ export function tidyMotion(
   const comesIn = own(m.in);
   const goesOut = own(m.out);
   const at = comesIn ? Math.min(MOTION_AT_MOST, Math.max(0, tenth(m.at ?? 0))) : 0;
+  // A time it takes is kept to a tenth of a second too; one that isn't a time (none, or 0) is the way's own.
+  const takes = (n: number | undefined): number | undefined =>
+    n !== undefined && n > 0
+      ? Math.min(MOTION_FOR_MOST, Math.max(MOTION_FOR_LEAST, tenth(n)))
+      : undefined;
+  const inFor = comesIn ? takes(m.inFor) : undefined;
+  const outFor = goesOut ? takes(m.outFor) : undefined;
+  const outAt =
+    goesOut && m.outAt !== undefined && tenth(m.outAt) > 0
+      ? Math.min(MOTION_AT_MOST, tenth(m.outAt))
+      : undefined;
   const kept: Motion = {
     ...(comesIn ? { in: comesIn } : {}),
     ...(at > 0 ? { at } : {}),
     ...(m.loop ? { loop: m.loop } : {}),
     ...(goesOut ? { out: goesOut } : {}),
     ...(m.pace === 'slow' || m.pace === 'fast' ? { pace: m.pace } : {}),
+    ...(inFor !== undefined ? { inFor } : {}),
+    ...(outAt !== undefined ? { outAt } : {}),
+    ...(outFor !== undefined ? { outFor } : {}),
+    // A ramp is how a way in or out goes: with neither, there's nothing for it to say.
+    ...(m.ramp && (comesIn || goesOut) ? { ramp: m.ramp } : {}),
   };
   return kept.in || kept.loop || kept.out ? kept : undefined;
 }
@@ -366,16 +421,28 @@ export interface MotionSpan {
   readonly outTo: number;
 }
 
+/** How long a thing takes to come in: the time it was told, or its way's own at its pace. 0 with no way in. */
+export const comesInFor = (m: Motion | undefined, units?: WordUnits): number =>
+  m?.in ? (m.inFor ?? inSeconds(m.in, m.pace ?? 'medium', units)) : 0;
+/** How long a thing takes to go out: the time it was told, or its way's own at its pace. 0 with no way out. */
+export const goesOutFor = (m: Motion | undefined, units?: WordUnits): number =>
+  m?.out ? (m.outFor ?? inSeconds(m.out, m.pace ?? 'medium', units)) : 0;
+
 /**
  * A thing's times on its page. It starts coming in no later than a moment before the page ends, and it's in before
- * it starts going out: on a short page the way out gets what's left.
+ * it starts going out: on a short page the way out gets what's left. It goes out when it's told to (`outAt`), and
+ * is gone from then on; told nothing, it goes out just in time to be gone as the page ends.
  */
 export function motionSpan(m: Motion | undefined, seconds: number, units?: WordUnits): MotionSpan {
-  const pace = m?.pace ?? 'medium';
   const inFrom = m?.in ? Math.min(m.at ?? 0, Math.max(0, seconds - 0.2)) : 0;
-  const inTo = m?.in ? Math.min(seconds, inFrom + inSeconds(m.in, pace, units)) : inFrom;
-  const outFrom = m?.out ? Math.max(inTo, seconds - inSeconds(m.out, pace, units)) : seconds;
-  return { inFrom, inTo, outFrom, outTo: seconds };
+  const inTo = m?.in ? Math.min(seconds, inFrom + comesInFor(m, units)) : inFrom;
+  if (!m?.out) return { inFrom, inTo, outFrom: seconds, outTo: seconds };
+  const takes = goesOutFor(m, units);
+  const outFrom = Math.max(
+    inTo,
+    m.outAt === undefined ? seconds - takes : Math.min(m.outAt, Math.max(0, seconds - 0.1)),
+  );
+  return { inFrom, inTo, outFrom, outTo: Math.min(seconds, outFrom + takes) };
 }
 
 // ------------------------------------------------------------------------------------------------ where
@@ -429,6 +496,36 @@ const bounceOut = (p: number): number => {
 /** Shows almost at once: a thing that moves in is seen moving. */
 const soon = (p: number, by = 2.5): number => Math.min(1, clamp01(p) * by);
 
+/**
+ * How far along a way in is, `p` of the way through its time, for a way that simply goes from away to rest: fast
+ * then gently unless a ramp says otherwise.
+ */
+const along = (p: number, ramp: MotionRamp | undefined): number =>
+  ramp === 'steady'
+    ? clamp01(p)
+    : ramp === 'up'
+      ? clamp01(p) ** 3
+      : ramp === 'both'
+        ? easeInOut(p)
+        : easeOut(p);
+/**
+ * The moment a way with a shape of its own is at (a bounce, a pop, a swing, a fade, letters one after another),
+ * `p` of the way through its time: its own shape is kept, and a ramp hurries or holds back the time it's played in.
+ */
+export const rampTime = (p: number, ramp: MotionRamp | undefined): number => {
+  const t = clamp01(p);
+  return ramp === 'up'
+    ? t * t
+    : ramp === 'down'
+      ? 1 - (1 - t) ** 2
+      : ramp === 'both'
+        ? t * t * (3 - 2 * t)
+        : t;
+};
+/** A ramp as it's played on a way out, which is a way in backwards: it means the same thing going as coming. */
+const leaving = (ramp: MotionRamp | undefined): MotionRamp | undefined =>
+  ramp === 'up' ? 'down' : ramp === 'down' ? 'up' : ramp;
+
 /** What a thing's pose is worked out on: its page, how long that shows, and its own size as it's drawn. */
 export interface MotionStage {
   readonly page: PageSize;
@@ -468,12 +565,20 @@ function playedOn(thing: MovingThing): Motion | undefined {
 }
 
 /** A way in, `p` of the way through it: 0 is before it starts, 1 is at rest. */
-function coming(kind: MotionIn, p: number, thing: MovingThing, on: MotionStage): Pose {
-  const e = easeOut(p);
+function coming(
+  kind: MotionIn,
+  p: number,
+  thing: MovingThing,
+  on: MotionStage,
+  ramp?: MotionRamp,
+): Pose {
+  const e = along(p, ramp);
+  // For the ways with a shape of their own.
+  const w = rampTime(p, ramp);
   const far = reach(on.page);
   switch (kind) {
     case 'fade':
-      return { ...REST, alpha: clamp01(p) };
+      return { ...REST, alpha: w };
     case 'rise':
       return { ...REST, dy: (1 - e) * far, alpha: soon(p) };
     case 'drop':
@@ -491,19 +596,17 @@ function coming(kind: MotionIn, p: number, thing: MovingThing, on: MotionStage):
       return { ...REST, sx: s, sy: s, alpha: soon(p) };
     }
     case 'pop': {
-      const s = Math.max(SPECK, backOut(p));
+      const s = Math.max(SPECK, backOut(w));
       return { ...REST, sx: s, sy: s, alpha: soon(p, 4) };
     }
     case 'bounce':
-      return { ...REST, dy: -(1 - bounceOut(p)) * 3 * far, alpha: soon(p, 8) };
+      return { ...REST, dy: -(1 - bounceOut(w)) * 3 * far, alpha: soon(p, 8) };
     case 'spin': {
       const s = 0.4 + 0.6 * e;
       return { ...REST, turn: -(1 - e) * 180, sx: s, sy: s, alpha: soon(p) };
     }
-    case 'swing': {
-      const t = clamp01(p);
-      return { ...REST, turn: 28 * Math.cos(t * Math.PI * 3) * (1 - t) ** 2, alpha: soon(p, 6) };
-    }
+    case 'swing':
+      return { ...REST, turn: 28 * Math.cos(w * Math.PI * 3) * (1 - w) ** 2, alpha: soon(p, 6) };
     case 'flip':
       return { ...REST, sx: Math.max(SPECK, e), alpha: soon(p, 10) };
     case 'unfold': {
@@ -522,7 +625,7 @@ function coming(kind: MotionIn, p: number, thing: MovingThing, on: MotionStage):
       return { ...REST, dx: (1 - e) * off };
     }
     case 'drift':
-      return { ...REST, dx: -(1 - e) * 3 * far, alpha: clamp01(p) };
+      return { ...REST, dx: -(1 - e) * 3 * far, alpha: w };
     // Words that come in a piece at a time stay where they are: their letters do the moving (`lettersAt`).
     case 'type':
     case 'letters':
@@ -595,12 +698,12 @@ export function poseAt(thing: MovingThing, t: number, on: MotionStage): Pose {
   if (m.in) {
     if (t < span.inFrom) return HIDDEN;
     if (t < span.inTo)
-      pose = coming(m.in, (t - span.inFrom) / (span.inTo - span.inFrom), thing, on);
+      pose = coming(m.in, (t - span.inFrom) / (span.inTo - span.inFrom), thing, on, m.ramp);
   }
   if (m.out && t >= span.outFrom) {
     const gone = span.outTo > span.outFrom ? (t - span.outFrom) / (span.outTo - span.outFrom) : 1;
     if (gone >= 1) return HIDDEN;
-    pose = both(pose, coming(m.out, 1 - gone, thing, on));
+    pose = both(pose, coming(m.out, 1 - gone, thing, on, leaving(m.ramp)));
   }
   if (m.loop && t >= span.inTo)
     pose = both(pose, looping(m.loop, (t - span.inTo) / loopSeconds(m.loop, m.pace), on));
@@ -622,9 +725,12 @@ export function lettersAt(thing: MovingThing, t: number, on: MotionStage): Lette
   if (!m || thing.kind !== 'text') return null;
   const span = motionSpan(m, on.seconds, on.units);
   if (isWordMotion(m.in) && t >= span.inFrom && t < span.inTo)
-    return { kind: m.in, p: (t - span.inFrom) / (span.inTo - span.inFrom) };
+    return { kind: m.in, p: rampTime((t - span.inFrom) / (span.inTo - span.inFrom), m.ramp) };
   if (isWordMotion(m.out) && t >= span.outFrom && t < span.outTo)
-    return { kind: m.out, p: 1 - (t - span.outFrom) / (span.outTo - span.outFrom) };
+    return {
+      kind: m.out,
+      p: rampTime(1 - (t - span.outFrom) / (span.outTo - span.outFrom), leaving(m.ramp)),
+    };
   return null;
 }
 

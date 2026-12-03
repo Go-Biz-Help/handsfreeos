@@ -2196,3 +2196,142 @@ test('an owner puts a sound under a post, hears it in Play, and gets a video wit
   await expect(play).toBeDisabled();
   await saved(page);
 });
+
+test('an owner sets exactly when a heading comes in and leaves, its ramp, and when the sound starts and fades', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const { email } = await signUpAndConfirm(page, 'design-timing');
+  const workspaceId = await createBusiness(page, { name: 'Bayou Plumbing' });
+  await turnOnDesign(page, email, workspaceId);
+
+  await page.goto(`/app/w/${workspaceId}/a/design`);
+  await page.getByTestId('design-new').click();
+  await page.getByTestId('design-size-square').check({ force: true });
+  await page.getByTestId('design-new-name').fill('Open house');
+  await page.getByTestId('design-start').click();
+  const editor = page.getByTestId('design-editor');
+  await expect(editor).toBeVisible();
+  const paper = editor.getByTestId('design-page');
+  const player = editor.getByTestId('design-player');
+  // A look at one change plays, and then the page is back.
+  const looked = async () => {
+    await expect(player).toBeVisible();
+    await expect(player).toHaveCount(0, { timeout: 20_000 });
+  };
+
+  // A heading that doesn't move has nothing to time: no boxes, and no ramps.
+  await editor.getByTestId('design-add-heading').click();
+  await editor.getByTestId('design-rail-motion').click();
+  const panel = editor.getByTestId('design-panel-motion');
+  const takesIn = editor.getByTestId('design-motion-takes-in');
+  const takesInBack = editor.getByTestId('design-motion-takes-in-back');
+  const leavesAt = editor.getByTestId('design-motion-leaves-at');
+  const leavesAtBack = editor.getByTestId('design-motion-leaves-at-back');
+  const takesOut = editor.getByTestId('design-motion-takes-out');
+  const ramps = panel.locator('[data-testid^="design-motion-ramp-"]');
+  await expect(takesIn).toHaveCount(0);
+  await expect(leavesAt).toHaveCount(0);
+  await expect(ramps).toHaveCount(0);
+
+  // It rises in. How long that takes is the way's own until a time is typed, and then an arrow puts it back.
+  await editor.getByTestId('design-motion-in-rise').click();
+  await looked();
+  await expect(takesIn).toHaveValue(/^0\.\d$/);
+  const own = await takesIn.inputValue();
+  await expect(takesInBack).toHaveCount(0);
+  await takesIn.fill('2');
+  await expect(takesInBack).toBeVisible();
+
+  // A ramp: its own, or one of four. Picking one plays that part of the page once.
+  await expect(ramps).toHaveCount(5);
+  await expect(editor.getByTestId('design-motion-ramp-own')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const speedsUp = editor.getByTestId('design-motion-ramp-up');
+  await speedsUp.click();
+  await looked();
+  await expect(speedsUp).toHaveAttribute('aria-pressed', 'true');
+
+  // It fades out. Left alone, it has just gone as the page ends, five seconds in.
+  await editor.getByTestId('design-motion-out-fade').click();
+  await looked();
+  const leaves = Number(await leavesAt.inputValue());
+  const lasts = Number(await takesOut.inputValue());
+  expect(Math.abs(leaves + lasts - 5)).toBeLessThan(0.15);
+  await expect(leavesAtBack).toHaveCount(0);
+  // Told when to leave and for how long, it's gone from then on.
+  await leavesAt.fill('3');
+  await takesOut.fill('1');
+  await expect(leavesAtBack).toBeVisible();
+  await saved(page);
+
+  // It's kept.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-layers').click();
+  await editor.getByTestId('design-layer').first().click();
+  await editor.getByTestId('design-rail-motion').click();
+  await expect(takesIn).toHaveValue('2');
+  await expect(leavesAt).toHaveValue('3');
+  await expect(takesOut).toHaveValue('1');
+  await expect(speedsUp).toHaveAttribute('aria-pressed', 'true');
+  // The arrows put the way's own time back, and leaving back to the end of the page: a second before it.
+  await takesInBack.click();
+  await expect(takesIn).toHaveValue(own);
+  await expect(takesInBack).toHaveCount(0);
+  await leavesAtBack.click();
+  await expect(leavesAt).toHaveValue('4');
+  await expect(leavesAtBack).toHaveCount(0);
+
+  // The sound, with nothing picked: two seconds of a chime under a page that shows for five.
+  await paper.click({ position: { x: 12, y: 12 } });
+  await expect(editor.getByTestId('design-motion-page')).toBeVisible();
+  await editor
+    .getByTestId('design-sound-file')
+    .setInputFiles(fileURLToPath(new URL('./fixtures/chime.mp3', import.meta.url)));
+  await expect(
+    page.getByText('chime.mp3 plays under your design now. Press Play to hear it.'),
+  ).toBeVisible({ timeout: 30_000 });
+  const startsAt = editor.getByTestId('design-sound-at');
+  const to = editor.getByTestId('design-sound-to');
+  const toBack = editor.getByTestId('design-sound-to-back');
+  const fadeIn = editor.getByTestId('design-sound-fade-in');
+  const fadeOut = editor.getByTestId('design-sound-fade-out');
+  const note = editor.getByTestId('design-sound-note');
+  await expect(startsAt).toHaveValue('0');
+  await expect(editor.getByTestId('design-sound-from')).toHaveValue('0');
+  await expect(to).toHaveValue(/^2(\.\d)?$/);
+  await expect(toBack).toHaveCount(0);
+  await expect(fadeIn).toHaveValue('0');
+  // It plays to its own end, so nothing fades it out until someone says, or it's cut short.
+  await expect(fadeOut).toHaveValue('0');
+  await to.fill('1.5');
+  await expect(fadeOut).toHaveValue('1');
+  await expect(toBack).toBeVisible();
+  // It starts a second into the design, so it runs out two and a half seconds in.
+  await startsAt.fill('1');
+  await expect(note).toContainText('It runs out 2.5 s in.');
+  await fadeIn.fill('0.5');
+  await fadeOut.fill('0.5');
+  // One that starts after the design has ended is never heard, and the panel says what to do.
+  await startsAt.fill('9');
+  await expect(note).toContainText('never heard');
+  await startsAt.fill('1');
+  await expect(note).toContainText('It runs out 2.5 s in.');
+  await saved(page);
+
+  // It's kept, and the arrow puts the sound's own end back.
+  await page.reload();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId('design-rail-motion').click();
+  await expect(startsAt).toHaveValue('1');
+  await expect(to).toHaveValue('1.5');
+  await expect(fadeIn).toHaveValue('0.5');
+  await expect(fadeOut).toHaveValue('0.5');
+  await toBack.click();
+  await expect(to).toHaveValue(/^2(\.\d)?$/);
+  await expect(toBack).toHaveCount(0);
+  await saved(page);
+});

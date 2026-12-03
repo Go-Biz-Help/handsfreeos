@@ -722,7 +722,8 @@ page. A picture, a PDF and anything the worker draws show every thing at rest, e
 - **A thing's motion is five optional parts** (`motion` on any layer, `Motion` in `motion.ts`): how it comes in
   (`in`), when that starts in seconds after its page does (`at`), what it does while it shows (`loop`), how it
   goes out (`out`), and its speed (`pace`: `slow` or `fast`; medium is left out). A thing with none of them has
-  no `motion` at all (`tidyMotion`), so a drawing from before motion reads as it did.
+  no `motion` at all (`tidyMotion`), so a drawing from before motion reads as it did. Four more say exactly
+  when and how ("Exact timing", below).
 - **Twenty ways in** (`MOTION_INS`): fade, rise, drop, from the left, from the right, grow, settle, pop,
   bounce, spin, swing, flip, unfold, fly in, drift, and five for words alone: typed, letter by letter, word by
   word, line by line and hop. **A way out is a way in played backwards,** under a name of its own (Rise is
@@ -755,8 +756,8 @@ page. A picture, a PDF and anything the worker draws show every thing at rest, e
   far in it is, and Stop. Esc stops; the space bar pauses. It plays the design as it was when Play was pressed.
   Play is off while there's one page and nothing on it moves (`canPlay`).
 - **Motion, in the rail, sets it** (`motion-panel.tsx`). With something picked: Comes in, While it shows, Goes
-  out, Starts after and Speed. Several things picked change together. With nothing picked it's the page: how
-  long it shows, Everything comes in, and how it goes to the next page.
+  out, when each starts and how long it takes, Ramp and Speed. Several things picked change together. With
+  nothing picked it's the page: how long it shows, Everything comes in, and how it goes to the next page.
 - **Everything comes in sets every thing on the page at once** (`withPageAnimated`): one after another from the
   top of the page down, left to right along a row, a fifth of a second apart, or closer on a page with a great
   deal on it. Grouped things come in together.
@@ -766,8 +767,9 @@ page. A picture, a PDF and anything the worker draws show every thing at rest, e
   the page is back. Taking a motion off plays nothing.
 - **An editor newer than its API doesn't offer it.** `design.design.get` says `motion: true` when it keeps
   motion, and Play and Motion show only then.
-- **The Assistant sets all of it by steps:** `comeIn`, `startAt`, `whileShown`, `goOut` and `pace` on a thing,
-  and `seconds`, `turn` and `comeIn` on `change_page`. See "The Assistant changes a design".
+- **The Assistant sets all of it by steps:** `comeIn`, `startAt`, `whileShown`, `goOut` and `pace` on a thing
+  (and `comeInFor`, `goOutAt`, `goOutFor` and `ramp`, in "Exact timing"), and `seconds`, `turn` and `comeIn` on
+  `change_page`. See "The Assistant changes a design".
 
 ## QR codes
 
@@ -1086,16 +1088,18 @@ video, and nowhere else: a picture, a PDF and a print are what they were.
   the file's id, its name, how long it is, and only what a person changed from the usual: how loud (`volume`),
   where in the sound it starts (`from`), stopping dead instead of fading (`fade: false`), and starting again
   when it runs out (`again`). So it's undone, saved, versioned and copied like everything else in a drawing.
+  When in the design it starts, where in itself it stops and how long it fades are in "Exact timing", below.
 - **`design.design.get` says where the file is** (`soundFile`: its bucket and place), looked up as the person
   asking: a ready sound file on one of this business's designs. A copy of a design plays the sound of the
   design it was copied from. When the file is gone the answer is null, and the panel says so, with Add it again
   and Remove.
-- **What's heard at each moment is worked out once, in core** (`soundParts`, `soundAt`, `soundVolumeAt`): the
-  stretches of the file that play, where each starts, and how loud. Play and a video both ask it, so the file
-  sounds like what was played.
+- **What's heard at each moment is worked out once, in core** (`soundParts`, `soundAt`, `soundVolumeAt`,
+  `soundRamps`): the stretches of the file that play, where each starts, and how loud. Play and a video both
+  ask it, so the file sounds like what was played.
 - **It fades away over the design's last second** (`SOUND_FADE_SECONDS`) unless it's told not to. A sound longer
   than the design is cut where the design ends. A shorter one runs out and the rest is quiet, unless it starts
-  again. The panel says which of these will happen.
+  again. The panel says which of these will happen. A sound that plays to its own end isn't faded: the file
+  ends the way it was made to.
 - **A page played or downloaded on its own is heard with the part of the sound that's under it**
   (`secondsBefore`), so page three alone sounds as it does when the whole design plays.
 - **In Play the pictures keep the time.** The player has the browser play the file, and puts it where core says
@@ -1110,10 +1114,63 @@ video, and nowhere else: a picture, a PDF and a print are what they were.
 - **A design with a sound can be played even when nothing moves** (`canPlay`): one still page with a song under
   it is a video people make.
 - **The Assistant reads a design's sound** (`sound` on `design_get_design`, with `fileGone` when its file was
-  deleted) **and changes how it's played:** `change_sound` (volume, soundFrom, fadeOut, playAgain) and
-  `remove_sound`. It can't add one: it has no file to give. Its refusal says a person adds one, and where.
+  deleted) **and changes how it's played:** `change_sound` (volume, soundFrom, fadeOut, playAgain, and the
+  parts in "Exact timing") and `remove_sound`. It can't add one: it has no file to give. Its refusal says a
+  person adds one, and where.
 - **Removing a sound leaves its file on the design's record.** Undo, an earlier version and a copy of the
   design all still play it. The file is deleted where any record's file is, or with the design.
+
+## Exact timing
+
+When a thing moves and when the sound is heard can be set to the tenth of a second, in boxes under Motion.
+Nothing here changes a design that was made before: a time nobody gave is what it always was.
+
+- **Four more parts of a thing's motion** (`Motion` in `motion.ts`): how long coming in takes (`inFor`), when it
+  starts going out in seconds after its page starts (`outAt`), how long going out takes (`outFor`), and its
+  ramp (`ramp`). Times are 0.1 to 10 seconds, kept to a tenth. Each is kept only with the way it times, and
+  dropped with it (`tidyMotion`).
+- **A time left out is the way's own** (`comesInFor`, `goesOutFor`): the way's time at its pace, as before.
+  Speed still sets what a thing does while it shows.
+- **Left alone, a thing goes out just in time to be gone as its page ends. Told when (`outAt`), it's gone from
+  then until the page ends** (`motionSpan`). It never starts going out before it has come in.
+- **A ramp is how the speed changes on the way:** Steady, Speeds up, Slows down, or Slow at both ends
+  (`MOTION_RAMPS`: `steady`, `up`, `down`, `both`). Left out, each way moves as it was made to, which is fast
+  and then gently to rest. **It means the same going out as coming in:** Speeds up leaves slowly and is gone
+  fast (`leaving`).
+- **A ramp never changes where a thing starts or lands.** A way that goes from away to rest follows the ramp
+  (`along`). A way with a shape of its own (a bounce, a pop, a swing, a fade, letters one after another) keeps
+  its shape, and the ramp hurries or holds back the time it's played in (`rampTime`).
+- **The boxes are under each part** (`motion-panel.tsx`): Starts after and Takes under Comes in, the same two
+  under Goes out, then Ramp, a tile for each that plays itself. A time someone typed has a small round arrow
+  beside it that puts the way's own back. The times showing are the first picked thing's that has them, and a
+  time typed is given to every thing picked.
+- **A thing's times are counted in its page's own time,** which starts once the page has arrived
+  (`pagePlays` in `film.ts`: a page's seconds, less the turn that brings it).
+- **Three more parts of a sound** (`DesignSound` in `sound.ts`): when in the design it starts (`at`, seconds
+  from the design's start), where in itself it stops (`to`), and how long it fades in (`fadeIn`). And its fade
+  out can be given a length (`fadeOut`). Fades are up to 30 seconds.
+- **The fade in is counted from when the sound starts,** so a page played or downloaded on its own comes up
+  exactly as it does in the whole design. **The fade out ends when the sound is last heard:** the end of what's
+  playing, where it's told to stop, or its own end.
+- **A fade out nobody gave a length is a second where the sound is cut short, and none where it plays to its
+  own end** (`soundFades`, `SoundHeard.cut`). One that was given a length is that long wherever the sound ends,
+  even a length of one second, so `fadeOut: 1` is kept. No fade out is `fade: false`, however it was asked for.
+- **A fade in is never longer than half the part that plays, and a fade out never longer than half of what's
+  heard.** Where the two meet, the sound is as quiet as both say. A sound that stops by itself under a page
+  played on its own is counted from when it started (`SoundHeard.ended`), so it goes down there as it does in
+  the whole design.
+- **How loud it is at any moment is three numbers multiplied** (`soundRamps`): how loud it's set, how far up
+  its fade in, how far down its fade out. The player asks `soundVolumeAt`; a video's sound is mixed with one
+  gain for the first two and another for the third, so the two are exactly alike even where the fades meet.
+- **The Sound section has a box for each:** Starts at (in the design), From and To under Which part plays (in
+  the sound itself), and Fades in over and Fades out over. The Fade out box shows what will happen when nobody
+  has said. A sound that starts after the design ends is said to be one that's never heard.
+- **The Assistant sets all of it by steps:** `comeInFor`, `goOutAt`, `goOutFor` and `ramp` on a thing (0, or
+  `own` for a ramp, puts the way's own back), and `soundAt`, `soundTo` (0 is the sound's own end),
+  `fadeInSeconds` and `fadeOutSeconds` on `change_sound`. A time or a ramp with nothing to time is refused with
+  what to say as well; so is a stop outside the sound or before its start, and two different answers about
+  the fade out. It reads a thing's `motion` as kept, and a sound's `soundAt`, `soundTo`, `fadeInSeconds` and
+  `fadeOutSeconds`.
 
 ## A design on a customer
 
@@ -1757,16 +1814,29 @@ link to Templates opens the web.
   don't choose: an odd side is refused by H.264, and a WebM is refused by half the places a video is posted.
 - **mediabunny is loaded with `import()` inside `video.ts` only.** It mustn't land in the editor's first load.
 - **What's heard is worked out in core's `sound.ts`, once.** The player and a video both ask `soundParts`,
-  `soundAt` and `soundFadeFrom`. Don't time a sound a second way in either: the file would stop sounding like
+  `soundAt` and `soundRamps`. Don't time a sound a second way in either: the file would stop sounding like
   what was played. `sound.ts` never reads `doc.ts`, as `motion.ts` doesn't.
+- **A time nobody gave is the way's own, for good.** `inFor`, `outAt`, `outFor` and `ramp` left out must play
+  exactly as a design from before them does: a test holds every way's own times. Don't change a way's own time
+  or its own ramp to tidy the sums.
+- **A ramp never moves where a thing starts or lands,** and means the same going out as coming in. A new ramp
+  goes at the end of `MOTION_RAMPS`; a key is never renamed or reused.
+- **A sound's fade out with no length isn't a second everywhere.** It's a second where the sound is cut short
+  and none at the file's own end. Don't drop a `fadeOut` of 1 as "the usual": it says the fade is a second
+  wherever the sound ends.
+- **A sound's fade in is worked out from the sound alone,** never from how long the thing playing is, so a page
+  on its own sounds as it does in the whole design.
 - **A sound's file is core's, on the design's record.** Don't add a table, a bucket or an upload route for it,
   and don't keep its bytes or its address in the drawing: a drawing keeps the file's id, and
   `design.design.get` finds where it is each time, as the person asking.
 - **A sound's place is never trusted from a drawing.** `soundFileOf` answers only a ready sound file on one of
   this business's own designs. Don't answer a file by its id alone: a drawing could name a customer's file.
 - **Removing a sound never deletes its file.** Undo, an earlier version and a copy still point at it.
-- **A sound's parts as a drawing keeps them (`file`, `name`, `seconds`, `volume`, `from`, `fade`, `again`) and
-  as the Assistant says them (`volume`, `soundFrom`, `fadeOut`, `playAgain`) are never renamed or reused.**
+- **A sound's parts as a drawing keeps them (`file`, `name`, `seconds`, `volume`, `from`, `fade`, `again`, `at`,
+  `to`, `fadeIn`, `fadeOut`) and as the Assistant says them (`volume`, `soundFrom`, `fadeOut`, `playAgain`,
+  `soundAt`, `soundTo`, `fadeInSeconds`, `fadeOutSeconds`) are never renamed or reused.** The same goes for a
+  motion's (`inFor`, `outAt`, `outFor`, `ramp`; `comeInFor`, `goOutAt`, `goOutFor`, `ramp`). The Assistant's
+  `fadeOut` is whether; `fadeOutSeconds` is how long.
 - **A video's sound is AAC first.** Opus is only for a browser that can't make AAC, and the dialog says so.
 - **A locked thing is picked alone.** Nothing can be done to it with other things, so it never joins them: not by
   Shift and a click, a dragged box, or Ctrl or ⌘ with A. Only its own group brings it along, and leaves it where
@@ -2073,11 +2143,27 @@ link to Templates opens the web.
   were no sound at all, or a WebM that fewer places take.
 - **The Assistant can't add a sound.** It can change how one is played and take it off.
 
+## Where part 17a differs from the plan
+
+- **Not in the plan.** It's the owner's note of 3 Dec 2026: when animations start, how long they last, a speed
+  ramp or a slow ramp, and the same for a sound's start, end and fades. The timeline and the beat marks from
+  the same note are part 17b.
+- **Boxes first, the timeline after.** Every time the timeline will drag is a number in the drawing, so the
+  numbers and their boxes came first.
+- **One ramp for a thing, for its way in and its way out.** A ramp for each is one more pick for something few
+  people would set two ways.
+- **A sound's end is said in the sound's own time** (To, under Which part plays), not the design's, so it means
+  the same for a sound that starts again: each time round stops there.
+- **Part 16c's Fade out at the end tick is now a number of seconds.** 0 is what unticked was.
+
 ## Not yet
 
 - A WAV or an OGG as a design's sound: core's files don't keep them.
-- A sound for one page, more than one sound at once, a sound that fades in, and one cut at its end as well as
-  its start.
+- A sound for one page, and more than one sound at once.
+- A timeline to drag animations and the sound along, and a song's beats marked on it (part 17b).
+- A ramp for the way in and another for the way out, a ramp drawn by hand, and a ramp for what a thing does
+  while it shows.
+- A sound that gets louder and quieter partway through, and a fade that isn't a straight line.
 - A voice recorded in the editor, and a library of music to pick from (waits on the owner's pick of a source).
 - A sound added by the Assistant or on the phone, and a design's sound on the phone at all.
 - A video longer than three minutes, a GIF, and a video with a see-through background.

@@ -39953,6 +39953,8 @@ export interface operations {
                          * @enum {string}
                          */
                         comeIn?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop" | "none";
+                        /** @description With comeIn: how long coming in takes, in seconds, from 0.1 to 10. 0 puts it back to the way’s own time at its pace. */
+                        comeInFor?: number;
                         /**
                          * @description The part of a picture that shows, around its middle: square, tall (4:5), wide (16:9), story (9:16), or whole for all of it. A picture in a frame takes only whole: its frame’s own width and height decide its shape.
                          * @enum {string}
@@ -39967,7 +39969,7 @@ export interface operations {
                             value: number;
                         }[];
                         /**
-                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundFrom, fadeOut, playAgain), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one.
+                         * @description add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut; startAt, comeInFor, goOutAt and goOutFor for exact times, and ramp). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, fadeOut, playAgain), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one.
                          * @enum {string}
                          */
                         do: "add_words" | "add_shape" | "add_picture" | "add_logo" | "add_icon" | "add_graphic" | "add_chart" | "add_table" | "add_qr" | "add_photo" | "add_frame" | "add_grid" | "change" | "copy" | "remove" | "group" | "ungroup" | "add_page" | "copy_page" | "change_page" | "move_page" | "remove_page" | "change_sound" | "remove_sound";
@@ -39980,8 +39982,12 @@ export interface operations {
                         effectAmount?: number;
                         /** @description The effect’s color. Left out, one that suits the words’ own color. Hollow and neon have none: they’re in the words’ own color. */
                         effectColor?: string;
-                        /** @description For change_sound: true, the sound fades away over the design’s last second; false, it stops dead at the end. */
+                        /** @description For change_sound: how long the sound takes to fade in as it starts, in seconds. 0 is no fade in. */
+                        fadeInSeconds?: number;
+                        /** @description For change_sound: true, the sound fades out as it’s last heard (over a second where it’s cut short, unless fadeOutSeconds says how long); false, it stops dead. */
                         fadeOut?: boolean;
+                        /** @description For change_sound: how long the sound takes to fade out as it’s last heard, in seconds. 0 is no fade out, the same as fadeOut false. */
+                        fadeOutSeconds?: number;
                         /** @description A shape’s fill: a color, or "none" for an outline only. For a QR code, the color behind its squares, or "none". */
                         fill?: string;
                         /** @description "brand" for the brand kit’s font, "heading" for its heading font, or a font’s name. Either of the kit’s follows it from then on. For words, a chart’s names and numbers, or a table’s words. */
@@ -39996,6 +40002,10 @@ export interface operations {
                          * @enum {string}
                          */
                         goOut?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop" | "none";
+                        /** @description With goOut: when it starts going out, in seconds after its page starts. It’s gone from then until the page ends. 0 puts it back to the usual: just in time to be gone as the page ends. */
+                        goOutAt?: number;
+                        /** @description With goOut: how long going out takes, in seconds, from 0.1 to 10. 0 puts it back to the way’s own time at its pace. */
+                        goOutFor?: number;
                         /** @description For add_graphic, or to swap a graphic: its key, or a word for what it shows. Seals and labels: seal-burst, seal-scallop, seal-dotted, rosette, price-tag, ticket, label-notched, shield, stamp, check-seal. Ribbons and banners: ribbon, ribbon-wavy, corner-sash, pennant, bunting, banner-hanging. Lines and dividers: wavy-line, zigzag-line, dotted-line, dashed-line, double-line, swoosh, scribble-underline, divider-diamond, divider-star, divider-dots, brush-stroke. Backdrops: blob, blob-bean, blob-wobbly, arch, half-circle, quarter-circle, sunburst, slanted-bars, dot-grid, rings, waves. Doodles: sparkles, arrow-curved, arrow-loop, ring-drawn, pop-lines, shine-lines, squiggle, crown, lightning, hearts, confetti, five-stars, cloud, sun, sprig, flower, snowflake. Borders and wreaths: corner-marks, border-double, border-stitched, laurel. A graphic sits behind or beside words: put a seal or a ribbon down first, then the words on top of it. */
                         graphic?: string;
                         /**
@@ -40063,7 +40073,7 @@ export interface operations {
                         outline?: string;
                         outlineWidth?: number;
                         /**
-                         * @description How fast a thing’s motion is: slow, medium or fast. Left out, medium.
+                         * @description How fast a thing’s motion is: slow, medium or fast. Left out, medium. comeInFor and goOutFor say an exact time instead.
                          * @enum {string}
                          */
                         pace?: "slow" | "medium" | "fast";
@@ -40100,6 +40110,11 @@ export interface operations {
                         playAgain?: boolean;
                         /** @description Rounded corners, for a box or a picture. */
                         radius?: number;
+                        /**
+                         * @description With comeIn or goOut: how its speed changes on the way. steady (the same speed all the way), up (starts slowly and ends fast), down (starts fast and comes gently to rest), both (starts slowly, goes fast in the middle and ends slowly). It means the same going out as coming in. own puts it back to each way’s own, which comes in fast and settles gently.
+                         * @enum {string}
+                         */
+                        ramp?: "steady" | "up" | "down" | "both" | "own";
                         /** @description Turned to this many degrees clockwise, about its middle, so it stays where it is unless x or y is given too. */
                         rotation?: number;
                         /** @description For a chart: how big its words are, beside the size it picks for its box. 1 is as picked, 1.5 half as big again, 0.5 half the size. */
@@ -40115,8 +40130,12 @@ export interface operations {
                         side?: boolean;
                         /** @description The words’ size, in the page’s units. For a table too: the size of all its words; it grows taller or shorter to fit them. */
                         size?: number;
+                        /** @description For change_sound: when in the design the sound starts, in seconds from the design’s start. 0 is with the design. */
+                        soundAt?: number;
                         /** @description For change_sound: where in the sound it starts, in seconds from the sound’s own start. 0 is its beginning. */
                         soundFrom?: number;
+                        /** @description For change_sound: where in the sound it stops, in seconds from the sound’s own start. 0 puts it back to the sound’s own end. */
+                        soundTo?: number;
                         /** @description Space between letters: 0 to 0.2. */
                         spacing?: number;
                         /** @description With comeIn: when it starts coming in, in seconds after its page starts. Left out, at once. Later ones build a page up: a heading at 0, what’s under it at 0.4. */
@@ -40632,12 +40651,17 @@ export interface operations {
                                     at?: number;
                                     /** @enum {string} */
                                     in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    inFor?: number;
                                     /** @enum {string} */
                                     loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                     /** @enum {string} */
                                     out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    outAt?: number;
+                                    outFor?: number;
                                     /** @enum {string} */
                                     pace?: "slow" | "fast";
+                                    /** @enum {string} */
+                                    ramp?: "steady" | "up" | "down" | "both";
                                 };
                                 /** @default 1 */
                                 opacity?: number;
@@ -40681,12 +40705,17 @@ export interface operations {
                                     at?: number;
                                     /** @enum {string} */
                                     in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    inFor?: number;
                                     /** @enum {string} */
                                     loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                     /** @enum {string} */
                                     out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    outAt?: number;
+                                    outFor?: number;
                                     /** @enum {string} */
                                     pace?: "slow" | "fast";
+                                    /** @enum {string} */
+                                    ramp?: "steady" | "up" | "down" | "both";
                                 };
                                 /** @default 1 */
                                 opacity?: number;
@@ -40741,12 +40770,17 @@ export interface operations {
                                     at?: number;
                                     /** @enum {string} */
                                     in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    inFor?: number;
                                     /** @enum {string} */
                                     loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                     /** @enum {string} */
                                     out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    outAt?: number;
+                                    outFor?: number;
                                     /** @enum {string} */
                                     pace?: "slow" | "fast";
+                                    /** @enum {string} */
+                                    ramp?: "steady" | "up" | "down" | "both";
                                 };
                                 /** @default 1 */
                                 opacity?: number;
@@ -40785,12 +40819,17 @@ export interface operations {
                                     at?: number;
                                     /** @enum {string} */
                                     in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    inFor?: number;
                                     /** @enum {string} */
                                     loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                     /** @enum {string} */
                                     out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    outAt?: number;
+                                    outFor?: number;
                                     /** @enum {string} */
                                     pace?: "slow" | "fast";
+                                    /** @enum {string} */
+                                    ramp?: "steady" | "up" | "down" | "both";
                                 };
                                 /** @default 1 */
                                 opacity?: number;
@@ -40821,12 +40860,17 @@ export interface operations {
                                     at?: number;
                                     /** @enum {string} */
                                     in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    inFor?: number;
                                     /** @enum {string} */
                                     loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                     /** @enum {string} */
                                     out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    outAt?: number;
+                                    outFor?: number;
                                     /** @enum {string} */
                                     pace?: "slow" | "fast";
+                                    /** @enum {string} */
+                                    ramp?: "steady" | "up" | "down" | "both";
                                 };
                                 /** @default 1 */
                                 opacity?: number;
@@ -40860,12 +40904,17 @@ export interface operations {
                                     at?: number;
                                     /** @enum {string} */
                                     in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    inFor?: number;
                                     /** @enum {string} */
                                     loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                     /** @enum {string} */
                                     out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    outAt?: number;
+                                    outFor?: number;
                                     /** @enum {string} */
                                     pace?: "slow" | "fast";
+                                    /** @enum {string} */
+                                    ramp?: "steady" | "up" | "down" | "both";
                                 };
                                 /** @default 1 */
                                 opacity?: number;
@@ -40909,12 +40958,17 @@ export interface operations {
                                     at?: number;
                                     /** @enum {string} */
                                     in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    inFor?: number;
                                     /** @enum {string} */
                                     loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                     /** @enum {string} */
                                     out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    outAt?: number;
+                                    outFor?: number;
                                     /** @enum {string} */
                                     pace?: "slow" | "fast";
+                                    /** @enum {string} */
+                                    ramp?: "steady" | "up" | "down" | "both";
                                 };
                                 /** @default true */
                                 names?: boolean;
@@ -40966,12 +41020,17 @@ export interface operations {
                                     at?: number;
                                     /** @enum {string} */
                                     in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    inFor?: number;
                                     /** @enum {string} */
                                     loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                     /** @enum {string} */
                                     out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                    outAt?: number;
+                                    outFor?: number;
                                     /** @enum {string} */
                                     pace?: "slow" | "fast";
+                                    /** @enum {string} */
+                                    ramp?: "steady" | "up" | "down" | "both";
                                 };
                                 /** @default 1 */
                                 opacity?: number;
@@ -40998,13 +41057,17 @@ export interface operations {
                         sound?: {
                             /** @enum {boolean} */
                             again?: true;
+                            at?: number;
                             /** @enum {boolean} */
                             fade?: false;
+                            fadeIn?: number;
+                            fadeOut?: number;
                             /** Format: uuid */
                             file: string;
                             from?: number;
                             name: string;
                             seconds: number;
+                            to?: number;
                             volume?: number;
                         };
                         /** @enum {number} */
@@ -41301,12 +41364,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -41350,12 +41418,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -41410,12 +41483,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -41454,12 +41532,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -41490,12 +41573,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -41529,12 +41617,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -41578,12 +41671,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default true */
                                     names: boolean;
@@ -41635,12 +41733,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -41667,13 +41770,17 @@ export interface operations {
                             sound?: {
                                 /** @enum {boolean} */
                                 again?: true;
+                                at?: number;
                                 /** @enum {boolean} */
                                 fade?: false;
+                                fadeIn?: number;
+                                fadeOut?: number;
                                 /** Format: uuid */
                                 file: string;
                                 from?: number;
                                 name: string;
                                 seconds: number;
+                                to?: number;
                                 volume?: number;
                             };
                             /** @enum {number} */
@@ -89339,12 +89446,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -89388,12 +89500,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -89448,12 +89565,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -89492,12 +89614,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -89528,12 +89655,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -89567,12 +89699,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -89616,12 +89753,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default true */
                                     names: boolean;
@@ -89673,12 +89815,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -89705,13 +89852,17 @@ export interface operations {
                             sound?: {
                                 /** @enum {boolean} */
                                 again?: true;
+                                at?: number;
                                 /** @enum {boolean} */
                                 fade?: false;
+                                fadeIn?: number;
+                                fadeOut?: number;
                                 /** Format: uuid */
                                 file: string;
                                 from?: number;
                                 name: string;
                                 seconds: number;
+                                to?: number;
                                 volume?: number;
                             };
                             /** @enum {number} */
@@ -90073,12 +90224,17 @@ export interface operations {
                                             at?: number;
                                             /** @enum {string} */
                                             in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            inFor?: number;
                                             /** @enum {string} */
                                             loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                             /** @enum {string} */
                                             out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            outAt?: number;
+                                            outFor?: number;
                                             /** @enum {string} */
                                             pace?: "slow" | "fast";
+                                            /** @enum {string} */
+                                            ramp?: "steady" | "up" | "down" | "both";
                                         };
                                         /** @default 1 */
                                         opacity: number;
@@ -90122,12 +90278,17 @@ export interface operations {
                                             at?: number;
                                             /** @enum {string} */
                                             in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            inFor?: number;
                                             /** @enum {string} */
                                             loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                             /** @enum {string} */
                                             out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            outAt?: number;
+                                            outFor?: number;
                                             /** @enum {string} */
                                             pace?: "slow" | "fast";
+                                            /** @enum {string} */
+                                            ramp?: "steady" | "up" | "down" | "both";
                                         };
                                         /** @default 1 */
                                         opacity: number;
@@ -90182,12 +90343,17 @@ export interface operations {
                                             at?: number;
                                             /** @enum {string} */
                                             in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            inFor?: number;
                                             /** @enum {string} */
                                             loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                             /** @enum {string} */
                                             out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            outAt?: number;
+                                            outFor?: number;
                                             /** @enum {string} */
                                             pace?: "slow" | "fast";
+                                            /** @enum {string} */
+                                            ramp?: "steady" | "up" | "down" | "both";
                                         };
                                         /** @default 1 */
                                         opacity: number;
@@ -90226,12 +90392,17 @@ export interface operations {
                                             at?: number;
                                             /** @enum {string} */
                                             in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            inFor?: number;
                                             /** @enum {string} */
                                             loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                             /** @enum {string} */
                                             out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            outAt?: number;
+                                            outFor?: number;
                                             /** @enum {string} */
                                             pace?: "slow" | "fast";
+                                            /** @enum {string} */
+                                            ramp?: "steady" | "up" | "down" | "both";
                                         };
                                         /** @default 1 */
                                         opacity: number;
@@ -90262,12 +90433,17 @@ export interface operations {
                                             at?: number;
                                             /** @enum {string} */
                                             in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            inFor?: number;
                                             /** @enum {string} */
                                             loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                             /** @enum {string} */
                                             out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            outAt?: number;
+                                            outFor?: number;
                                             /** @enum {string} */
                                             pace?: "slow" | "fast";
+                                            /** @enum {string} */
+                                            ramp?: "steady" | "up" | "down" | "both";
                                         };
                                         /** @default 1 */
                                         opacity: number;
@@ -90301,12 +90477,17 @@ export interface operations {
                                             at?: number;
                                             /** @enum {string} */
                                             in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            inFor?: number;
                                             /** @enum {string} */
                                             loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                             /** @enum {string} */
                                             out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            outAt?: number;
+                                            outFor?: number;
                                             /** @enum {string} */
                                             pace?: "slow" | "fast";
+                                            /** @enum {string} */
+                                            ramp?: "steady" | "up" | "down" | "both";
                                         };
                                         /** @default 1 */
                                         opacity: number;
@@ -90350,12 +90531,17 @@ export interface operations {
                                             at?: number;
                                             /** @enum {string} */
                                             in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            inFor?: number;
                                             /** @enum {string} */
                                             loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                             /** @enum {string} */
                                             out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            outAt?: number;
+                                            outFor?: number;
                                             /** @enum {string} */
                                             pace?: "slow" | "fast";
+                                            /** @enum {string} */
+                                            ramp?: "steady" | "up" | "down" | "both";
                                         };
                                         /** @default true */
                                         names: boolean;
@@ -90407,12 +90593,17 @@ export interface operations {
                                             at?: number;
                                             /** @enum {string} */
                                             in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            inFor?: number;
                                             /** @enum {string} */
                                             loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                             /** @enum {string} */
                                             out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                            outAt?: number;
+                                            outFor?: number;
                                             /** @enum {string} */
                                             pace?: "slow" | "fast";
+                                            /** @enum {string} */
+                                            ramp?: "steady" | "up" | "down" | "both";
                                         };
                                         /** @default 1 */
                                         opacity: number;
@@ -90439,13 +90630,17 @@ export interface operations {
                                 sound?: {
                                     /** @enum {boolean} */
                                     again?: true;
+                                    at?: number;
                                     /** @enum {boolean} */
                                     fade?: false;
+                                    fadeIn?: number;
+                                    fadeOut?: number;
                                     /** Format: uuid */
                                     file: string;
                                     from?: number;
                                     name: string;
                                     seconds: number;
+                                    to?: number;
                                     volume?: number;
                                 };
                                 /** @enum {number} */
@@ -90546,12 +90741,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -90595,12 +90795,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -90655,12 +90860,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -90699,12 +90909,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -90735,12 +90950,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -90774,12 +90994,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -90823,12 +91048,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default true */
                                     names: boolean;
@@ -90880,12 +91110,17 @@ export interface operations {
                                         at?: number;
                                         /** @enum {string} */
                                         in?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        inFor?: number;
                                         /** @enum {string} */
                                         loop?: "pulse" | "float" | "sway" | "turn" | "blink" | "shake" | "beat" | "wobble";
                                         /** @enum {string} */
                                         out?: "fade" | "rise" | "drop" | "left" | "right" | "grow" | "settle" | "pop" | "bounce" | "spin" | "swing" | "flip" | "unfold" | "fly" | "drift" | "type" | "letters" | "words" | "lines" | "hop";
+                                        outAt?: number;
+                                        outFor?: number;
                                         /** @enum {string} */
                                         pace?: "slow" | "fast";
+                                        /** @enum {string} */
+                                        ramp?: "steady" | "up" | "down" | "both";
                                     };
                                     /** @default 1 */
                                     opacity: number;
@@ -90912,13 +91147,17 @@ export interface operations {
                             sound?: {
                                 /** @enum {boolean} */
                                 again?: true;
+                                at?: number;
                                 /** @enum {boolean} */
                                 fade?: false;
+                                fadeIn?: number;
+                                fadeOut?: number;
                                 /** Format: uuid */
                                 file: string;
                                 from?: number;
                                 name: string;
                                 seconds: number;
+                                to?: number;
                                 volume?: number;
                             };
                             /** @enum {number} */
