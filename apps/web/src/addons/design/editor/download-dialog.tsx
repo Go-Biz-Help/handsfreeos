@@ -10,7 +10,7 @@
  * A video (docs/designstudio.md, "A video") is the design playing, made here too (./video.ts): it says how far along
  * it is, and Stop gives it up. A design's sound goes in it, and the dialog says first when it can't.
  */
-import { fontsIn, type DesignDoc } from '@hfos/core/addons/design/doc';
+import { fontsIn, hasClip, type DesignDoc } from '@hfos/core/addons/design/doc';
 import { filmOf, secondsBefore, secondsShown } from '@hfos/core/addons/design/film';
 import type { PageSize } from '@hfos/core/addons/design/layout';
 import { designPdf, type PdfWriter } from '@hfos/core/addons/design/pdf';
@@ -41,6 +41,7 @@ import { drawFile } from './stage';
 import {
   makeVideo,
   VideoCant,
+  VideoClipUnread,
   videoHere,
   VideoSoundUnread,
   VideoStopped,
@@ -120,7 +121,10 @@ export function DownloadDialog({
   const film = filmOf(doc, page, { from: which[0]!, only: which.length === 1 });
   const filmSize = videoSizeOf(film.frame);
   const tooLong = videoTooLong(film.seconds);
-  const still = !film.pages.some((p) => p.turn || doc.pages[p.index]!.layers.some((l) => l.motion));
+  const still = !film.pages.some(
+    (p) =>
+      p.turn || hasClip(doc.pages[p.index]!) || doc.pages[p.index]!.layers.some((l) => l.motion),
+  );
   /** What this browser makes a video as, and its sound: not asked yet, or `null` when it can't make one. */
   const [here, setHere] = useState<VideoHere | null | undefined>(undefined);
   const videoAs = here === undefined ? undefined : (here?.kind ?? null);
@@ -189,7 +193,9 @@ export function DownloadDialog({
             ? L.videoCant
             : err instanceof VideoSoundUnread
               ? L.videoSoundUnread
-              : L.videoFailed,
+              : err instanceof VideoClipUnread
+                ? L.videoClipUnread(err.clip)
+                : L.videoFailed,
         );
     } finally {
       stop.current = null;

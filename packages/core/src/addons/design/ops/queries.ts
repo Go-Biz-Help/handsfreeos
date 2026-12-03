@@ -10,7 +10,8 @@ import { HfosError } from '../../../errors';
 import { scopeCan } from '../../../kernel/execute';
 import { defineAddonQuery } from '../../server';
 import { followsBrand, withBrand } from '../brand';
-import { DesignDoc } from '../doc';
+import { CLIP_STILL_TYPE, CLIP_TYPES } from '../clips';
+import { clipsIn, DesignDoc, picturesIn } from '../doc';
 import { designAddon } from '../manifest';
 import {
   DesignFillListInput,
@@ -121,6 +122,32 @@ async function soundFileOf(
   return f ? { bucket: f.bucket, objectPath: f.object_path } : null;
 }
 
+/**
+ * Where a drawing's video clips and their stills are kept in storage (docs/designstudio.md, "Video clips"): each
+ * that's a ready video or JPEG on one of this business's designs. A copy of a design plays the clips of the design
+ * it was copied from, so they're looked for on any of them, never on a customer's record. One whose file is gone
+ * isn't answered.
+ */
+export async function clipFilesOf(
+  ctx: Ctx,
+  doc: DesignDoc,
+): Promise<{ fileId: string; bucket: string; objectPath: string }[]> {
+  const ids = [
+    ...new Set(picturesIn(doc).flatMap((p) => (p.from === 'clip' ? [p.file, p.poster] : []))),
+  ];
+  if (!ids.length) return [];
+  const found = await rows<{ id: string; bucket: string; object_path: string }>(
+    ctx.tx,
+    sql`select f.id, f.bucket, f.object_path
+        from app.files f
+        join addon_design.designs d on d.record_id = f.record_id and d.workspace_id = f.workspace_id
+        where f.id = any(${`{${ids.join(',')}}`}::uuid[]) and f.workspace_id = ${ctx.scope.workspaceId!}
+          and f.record_type = 'custom_record' and f.status = 'ready' and f.deleted_at is null
+          and f.mime_type = any(${`{${[...CLIP_TYPES, CLIP_STILL_TYPE].join(',')}}`}::text[])`,
+  );
+  return found.map((f) => ({ fileId: f.id, bucket: f.bucket, objectPath: f.object_path }));
+}
+
 export const designGet = defineAddonQuery(designAddon, {
   name: 'design.design.get',
   description:
@@ -132,12 +159,18 @@ export const designGet = defineAddonQuery(designAddon, {
   ai: {
     tool: 'design_get_design',
     description:
-      'Read one design or template: its name, size, when it was last changed, the link to open it in the editor, and what’s on each page, back to front: every box of words, picture and shape with its id, its place and its size, in the page’s own units from its top left corner. `page` is the design’s page in those units; a page that is another size says its own size, width and height. A thing that moves when the design plays says its motion, and a page how long it shows (seconds) and how it gives way to the next (turn), when they say. A design with a sound under it says so (`sound`: its name, how long it is, how it’s played, its beat when one is marked (`bpm` and `firstBeat`), and `fileGone` when its file was deleted, so nothing is heard until the person adds it again in the editor). Read it before design_change_design, which names things by these ids.',
+      'Read one design or template: its name, size, when it was last changed, the link to open it in the editor, and what’s on each page, back to front: every box of words, picture and shape with its id, its place and its size, in the page’s own units from its top left corner. `page` is the design’s page in those units; a page that is another size says its own size, width and height. A thing that moves when the design plays says its motion, and a page how long it shows (seconds) and how it gives way to the next (turn), when they say. A video clip (`is: video`) says its file’s name (`clip`), how long it is (`clipSeconds`), the part of it that plays (`clipFrom`, and `clipTo` when that’s before its end), `clipAgain` when it starts again, and `fileGone` when its file was deleted. A design with a sound under it says so (`sound`: its name, how long it is, how it’s played, its beat when one is marked (`bpm` and `firstBeat`), and `fileGone` when its file was deleted, so nothing is heard until the person adds it again in the editor). Read it before design_change_design, which names things by these ids.',
     // The model reads what's on each page as a list it can name things from, not the drawing as it's kept.
     answer: (output, input) => {
       const d = output as DesignGetOutput;
       const page = pageSizeOf(d);
-      const read = outlineToRead(d.doc);
+      // A clip whose file was deleted says so: its still shows, and nothing plays.
+      const kept = new Set(d.clipFiles.map((f) => f.fileId));
+      const read = outlineToRead(
+        d.doc,
+        undefined,
+        new Set(clipsIn(d.doc).flatMap((c) => (kept.has(c.file) ? [] : [c.file]))),
+      );
       return {
         id: d.id,
         name: d.name,
@@ -174,6 +207,8 @@ export const designGet = defineAddonQuery(designAddon, {
       motion: true as const,
       sound: true as const,
       soundFile: await soundFileOf(ctx, doc),
+      clips: true as const,
+      clipFiles: await clipFilesOf(ctx, doc),
     };
   },
 });
@@ -364,7 +399,12 @@ export const versionGet = defineAddonQuery(designAddon, {
     const read = v ? DesignDoc.safeParse(v.doc) : null;
     if (!v || !read?.success)
       throw HfosError.rule('design_version_gone', 404, DESIGN_REFUSALS.versionGone);
-    return { ...versionOut(v), doc: read.data, ...sizeOfRow(d) };
+    return {
+      ...versionOut(v),
+      doc: read.data,
+      ...sizeOfRow(d),
+      clipFiles: await clipFilesOf(ctx, read.data),
+    };
   },
 });
 

@@ -199,7 +199,8 @@ describe('what a drawing keeps of a thing’s motion', () => {
     expect(tidyMotion({ in: 'rise', at: 0.344 })).toEqual({ in: 'rise', at: 0.34 });
     expect(tidyMotion({ in: 'rise', at: 0 })).toEqual({ in: 'rise' });
     expect(tidyMotion({ loop: 'float', at: 1 })).toEqual({ loop: 'float' });
-    expect(tidyMotion({ in: 'rise', at: 99 })).toEqual({ in: 'rise', at: 30 });
+    // As late as a page can show for: three minutes, since a page could hold a video clip (part 19).
+    expect(tidyMotion({ in: 'rise', at: 999 })).toEqual({ in: 'rise', at: 180 });
   });
 
   it('plays a way for words as Rise on anything else, and keeps it as that', () => {
@@ -222,7 +223,7 @@ describe('what a drawing keeps of a thing’s motion', () => {
     expect(old.pages[0]!.layers[0]).not.toHaveProperty('motion');
   });
 
-  it('refuses a way nobody made, and a page that shows for no time or for minutes', () => {
+  it('refuses a way nobody made, and a page that shows for no time or for over three minutes', () => {
     const doc = docOf(box());
     const withThing = (motion: unknown) => ({
       ...doc,
@@ -233,7 +234,8 @@ describe('what a drawing keeps of a thing’s motion', () => {
     expect(Motion.safeParse({ pace: 'medium' }).success).toBe(false);
     const withPageOf = (page: object) => ({ ...doc, pages: [{ ...doc.pages[0]!, ...page }] });
     expect(DesignDoc.safeParse(withPageOf({ seconds: 0.2 })).success).toBe(false);
-    expect(DesignDoc.safeParse(withPageOf({ seconds: 120 })).success).toBe(false);
+    expect(DesignDoc.safeParse(withPageOf({ seconds: 180 })).success).toBe(true);
+    expect(DesignDoc.safeParse(withPageOf({ seconds: 181 })).success).toBe(false);
     expect(DesignDoc.safeParse(withPageOf({ turn: 'dissolve' })).success).toBe(false);
   });
 });
@@ -710,7 +712,7 @@ describe('changing how things move', () => {
     expect(doc.pages[0]).toMatchObject({ turn: 'wipe' });
     doc = withPageTimed(doc, null, { turn: null });
     expect(doc.pages[0]).not.toHaveProperty('turn');
-    expect(withPageTimed(doc, null, { seconds: 500 }).pages[0]!.seconds).toBe(30);
+    expect(withPageTimed(doc, null, { seconds: 500 }).pages[0]!.seconds).toBe(180);
     expect(withPageTimed(doc, null, { seconds: 0 }).pages[0]!.seconds).toBe(1);
     expect(
       DesignDoc.safeParse(withPageTimed(doc, null, { seconds: 7, turn: 'zoom' })).success,
@@ -1083,7 +1085,7 @@ describe('the Assistant and motion', () => {
     for (const key of ['comeIn', 'whileShown', 'goOut', 'turn'])
       expect(DesignStepSchema.safeParse({ do: 'change', [key]: 'none' }).success).toBe(true);
     expect(DesignStepSchema.safeParse({ do: 'change', comeIn: 'teleport' }).success).toBe(false);
-    expect(DesignStepSchema.safeParse({ do: 'change_page', seconds: 90 }).success).toBe(false);
+    expect(DesignStepSchema.safeParse({ do: 'change_page', seconds: 200 }).success).toBe(false);
   });
 
   it('sets how a thing moves, changes one part of it, and takes it off', () => {

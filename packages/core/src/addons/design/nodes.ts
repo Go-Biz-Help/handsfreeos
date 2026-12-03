@@ -29,6 +29,7 @@ import {
 } from './doc';
 import { mixColors } from '../../look/colour';
 import { chartMarks, type ChartMark, type ChartMeasure, type ChartSpec } from './charts';
+import { clipAt, type ClipMoment, type DesignClip } from './clips';
 import { tableMarks, type TableSpec } from './drawn-tables';
 import {
   bendMiddle,
@@ -462,12 +463,15 @@ function sizeOfImage(image: unknown): PageSize {
   const size = image as {
     naturalWidth?: number;
     naturalHeight?: number;
+    videoWidth?: number;
+    videoHeight?: number;
     width?: number;
     height?: number;
   };
+  // A video clip's player, drawn as a picture while a design plays, says its size its own way.
   return {
-    width: Number(size.naturalWidth || size.width || 0),
-    height: Number(size.naturalHeight || size.height || 0),
+    width: Number(size.naturalWidth || size.videoWidth || size.width || 0),
+    height: Number(size.naturalHeight || size.videoHeight || size.height || 0),
   };
 }
 
@@ -1567,9 +1571,21 @@ function restSize(node: DrawnNode): { width: number; height: number } {
 }
 
 /**
+ * A video clip's picture at a moment of the clip (./clips.ts), from whoever plays the design: anything the engine
+ * draws as a picture (a canvas, a video's own player), or nothing where it isn't here, and the clip's still shows.
+ */
+export type ClipFrameOf = (
+  thing: { readonly id: string; readonly clip: DesignClip },
+  moment: ClipMoment,
+) => unknown;
+
+/**
  * Puts a laid-out page's things where they are `t` seconds into the page's own time (./motion.ts), and draws it.
  * `size` is the page's, and `seconds` how long it has to itself. A thing that doesn't move is left as it was laid
  * out. Asked again for another moment, it's the same page drawn again: nothing is laid out twice.
+ *
+ * A video clip shows the moment of itself its page has reached (`clipAt`), where `frameOf` has its picture: cropped
+ * and cut as its still is, which it goes back to wherever there's none.
  */
 export function posePage(
   laid: Pick<LaidOutPage, 'layer' | 'nodes'>,
@@ -1577,9 +1593,16 @@ export function posePage(
   size: PageSize,
   t: number,
   seconds: number,
+  frameOf?: ClipFrameOf,
 ): void {
   for (const l of page.layers) {
     const node = laid.nodes[l.id];
+    if (node && frameOf && l.kind === 'image' && l.picture.from === 'clip') {
+      const still: unknown = node.getAttr('still') ?? node.getAttr('image');
+      const frame = frameOf({ id: l.id, clip: l.picture }, clipAt(l.picture, t)) ?? still;
+      if (node.getAttr('image') !== frame)
+        node.setAttrs({ still, image: frame, ...cropAttrs(l.crop, frame) });
+    }
     if (!l.motion || !node) continue;
     const { width, height } = restSize(node);
     const words = l.kind === 'text';

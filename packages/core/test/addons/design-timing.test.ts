@@ -536,7 +536,8 @@ describe('the Assistant and exact timing', () => {
     }
     expect(DesignStepSchema.safeParse({ do: 'change', ramp: 'none' }).success).toBe(false);
     expect(DesignStepSchema.safeParse({ do: 'change', comeInFor: 11 }).success).toBe(false);
-    expect(DesignStepSchema.safeParse({ do: 'change', goOutAt: 31 }).success).toBe(false);
+    expect(DesignStepSchema.safeParse({ do: 'change', goOutAt: 180 }).success).toBe(true);
+    expect(DesignStepSchema.safeParse({ do: 'change', goOutAt: 181 }).success).toBe(false);
     expect(DesignStepSchema.safeParse({ do: 'change_sound', fadeInSeconds: 31 }).success).toBe(
       false,
     );

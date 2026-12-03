@@ -21,6 +21,7 @@
  * motion (./motion.ts): how a thing moves when the design plays (`motion`), how long a page shows (`seconds`) and how
  * it gives way to the next (`turn`). An older drawing has none, and plays as a row of still pages. Part 16c added a
  * sound (./sound.ts): one under the whole design (`sound`), heard when it plays, which an older drawing lacks too.
+ * Part 19 added video clips (./clips.ts): one more place a picture may be from (`clip`), which no older drawing has.
  */
 import { z } from 'zod';
 import { FORM_DEFAULT_FONT, FORM_FONTS, isFontName } from '../../look/fonts';
@@ -36,6 +37,7 @@ import {
   ChartPoint,
   isOneNumber,
 } from './charts';
+import { DesignClip } from './clips';
 import { designGraphicName, isDesignGraphic } from './graphics';
 import { designIconName, isDesignIcon } from './icons';
 import { Motion, PAGE_SECONDS_LEAST, PAGE_SECONDS_MOST, PAGE_TURNS } from './motion';
@@ -269,7 +271,10 @@ export const TextLayer = z.object({
 });
 export type TextLayer = z.infer<typeof TextLayer>;
 
-/** A picture a design holds: one from Your pictures, the brand kit's logo, or a free stock photo (./photos.ts). */
+/**
+ * A picture a design holds: one from Your pictures, the brand kit's logo, a free stock photo (./photos.ts), or a
+ * video clip (./clips.ts), which is a picture that moves when the design plays.
+ */
 export const DesignPicture = z.discriminatedUnion('from', [
   z.object({
     from: z.literal('pictures'),
@@ -295,6 +300,7 @@ export const DesignPicture = z.discriminatedUnion('from', [
     by: z.string().trim().min(1).max(120),
     byLink: z.string().max(300).regex(STOCK_PHOTO_BY_LINK, { error: 'That isn’t a photographer’s page.' }),
   }),
+  DesignClip,
 ]);
 export type DesignPicture = z.infer<typeof DesignPicture>;
 
@@ -724,6 +730,17 @@ export function picturesIn(doc: DesignDoc): DesignPicture[] {
   return doc.pages.flatMap((p) => p.layers.flatMap((l) => (l.kind === 'image' ? [l.picture] : [])));
 }
 
+/** The video clips a drawing holds, once each file. */
+export function clipsIn(doc: DesignDoc): DesignClip[] {
+  const seen = new Map<string, DesignClip>();
+  for (const p of picturesIn(doc)) if (p.from === 'clip' && !seen.has(p.file)) seen.set(p.file, p);
+  return [...seen.values()];
+}
+
+/** Whether a page holds a video clip: a page that does plays, even when nothing on it moves. */
+export const hasClip = (page: DesignPage): boolean =>
+  page.layers.some((l) => l.kind === 'image' && l.picture.from === 'clip');
+
 /** The free stock photos a drawing holds, once each. */
 export function stockPhotosIn(doc: DesignDoc): Extract<DesignPicture, { from: 'stock' }>[] {
   const seen = new Map<string, Extract<DesignPicture, { from: 'stock' }>>();
@@ -738,7 +755,13 @@ export function layerName(layer: DesignLayer): string {
     return words ? (words.length > 40 ? `${words.slice(0, 39)}…` : words) : 'Empty words';
   }
   if (layer.kind === 'image')
-    return layer.picture.from === 'logo' ? 'Logo' : layer.picture.from === 'stock' ? 'Photo' : 'Picture';
+    return layer.picture.from === 'logo'
+      ? 'Logo'
+      : layer.picture.from === 'stock'
+        ? 'Photo'
+        : layer.picture.from === 'clip'
+          ? 'Video clip'
+          : 'Picture';
   if (layer.kind === 'icon') return `${designIconName(layer.icon)} icon`;
   if (layer.kind === 'graphic') return designGraphicName(layer.graphic);
   if (layer.kind === 'chart') return CHART_NAMES[layer.chart];

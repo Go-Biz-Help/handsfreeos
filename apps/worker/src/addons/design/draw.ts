@@ -143,7 +143,8 @@ export const libraryPhoto: PhotoSource = async (url) => {
   const got = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(PHOTO_WAIT_MS) });
   if (!got.ok) throw new Error(`The photo library answered ${got.status} for a photo`);
   const bytes = Buffer.from(await got.arrayBuffer());
-  if (bytes.length > PHOTO_MOST_BYTES) throw new Error('A photo from the photo library was too big');
+  if (bytes.length > PHOTO_MOST_BYTES)
+    throw new Error('A photo from the photo library was too big');
   return bytes;
 };
 
@@ -159,22 +160,34 @@ export function qrSquaresOf(link: string): { size: number; data: Uint8Array } | 
 
 /** A stock photo is known by its address at the library, marked so it's never read as a place in Storage. */
 const STOCK = 'stock:';
+/** A video clip's still is known by its file's id: where that's kept is looked up by whoever read the design. */
+const STILL = 'clip-still:';
+
+/** Where the stills of a design's video clips are kept, by the still's file id (docs/designstudio.md, "Video clips"). */
+export type ClipStills = ReadonlyMap<
+  string,
+  { readonly bucket: string; readonly objectPath: string }
+>;
 
 /**
  * A design's pictures as the drawing code asks for them: each read from Storage, once, and only the business's own;
- * a free stock photo from the library; and a QR code's squares.
+ * a free stock photo from the library; a video clip's still, which is what a file shows of a clip; and a QR code's
+ * squares. A clip whose still isn't there (its file was deleted) is plain gray, so the rest is still drawn.
  */
 function picturesFrom(
   canvas: Canvas,
   store: Pick<ObjectStore, 'download'>,
   workspaceId: string,
   photos: PhotoSource,
+  clipStills: ClipStills,
 ): PictureSource {
   const have = new Map<string, unknown>();
   const srcOf = (p: DesignPicture): string =>
     p.from === 'stock'
       ? `${STOCK}${stockPhotoSrc(p.url, STOCK_PHOTO_WIDEST)}`
-      : `${p.from === 'logo' ? LOOK_BUCKET : PICTURE_BUCKET}/${p.path}`;
+      : p.from === 'clip'
+        ? `${STILL}${p.poster}`
+        : `${p.from === 'logo' ? LOOK_BUCKET : PICTURE_BUCKET}/${p.path}`;
   return {
     srcOf,
     have: (src) => have.get(src),
@@ -183,7 +196,19 @@ function picturesFrom(
       if (had) return had;
       let bytes: Buffer;
       if (src.startsWith(STOCK)) bytes = await photos(src.slice(STOCK.length));
-      else {
+      else if (src.startsWith(STILL)) {
+        const kept = clipStills.get(src.slice(STILL.length));
+        if (!kept) {
+          const blank = canvas.createCanvas(16, 9);
+          const pen = blank.getContext('2d');
+          pen.fillStyle = '#cfd3d9';
+          pen.fillRect(0, 0, blank.width, blank.height);
+          have.set(src, blank);
+          return blank;
+        }
+        assertInWorkspace(kept.objectPath, workspaceId);
+        bytes = await store.download(kept.bucket, kept.objectPath);
+      } else {
         const cut = src.indexOf('/');
         const path = src.slice(cut + 1);
         assertInWorkspace(path, workspaceId);
@@ -206,6 +231,8 @@ export interface DrawDeps {
   readonly fonts?: FontSource;
   /** Where free stock photos come from. Left out: the photo library. */
   readonly photos?: PhotoSource;
+  /** Where the stills of the design's video clips are kept. Left out: it has none, and a clip is drawn plain gray. */
+  readonly clipStills?: ClipStills;
 }
 
 export interface DrawnPage {
@@ -237,7 +264,13 @@ export async function drawPages(
 ): Promise<DrawnPage[]> {
   const { canvas, kit } = await loadEngine();
   await fontsReady(canvas, input.doc, deps.fonts ?? googleFont);
-  const pictures = picturesFrom(canvas, deps.store, deps.workspaceId, deps.photos ?? libraryPhoto);
+  const pictures = picturesFrom(
+    canvas,
+    deps.store,
+    deps.workspaceId,
+    deps.photos ?? libraryPhoto,
+    deps.clipStills ?? new Map(),
+  );
   const out: DrawnPage[] = [];
   for (const i of input.pages ?? input.doc.pages.map((_, n) => n)) {
     const page = input.doc.pages[i];

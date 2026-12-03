@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { LOOK_MORE_LOGOS_MAX } from '../../look/look';
 import { attachableRecordType } from '../../schemas/crm';
 import { DESIGN_MANY } from './blanks';
+import { CLIP_SECONDS_MOST } from './clips';
 import {
   CHART_DOTS_MOST,
   CHART_KINDS,
@@ -130,6 +131,12 @@ export const DesignListOutput = z.object({
   canRemove: z.boolean(),
 });
 
+/** Where files a drawing's clips are made of are kept in storage, each by which of core's files it is. */
+export const ClipFiles = z.array(
+  z.object({ fileId: uuid, bucket: z.string(), objectPath: z.string() }),
+);
+export type ClipFiles = z.infer<typeof ClipFiles>;
+
 export const DesignGetOutput = DesignRow.extend({
   doc: DesignDoc,
   canRemove: z.boolean(),
@@ -163,6 +170,13 @@ export const DesignGetOutput = DesignRow.extend({
    * design has no sound, or its file isn't there anymore (it was deleted, or the design it was added to was).
    */
   soundFile: z.object({ bucket: z.string(), objectPath: z.string() }).nullable(),
+  /** The same for video clips (docs/designstudio.md, "Video clips"): this API keeps a clip on a page. */
+  clips: z.literal(true),
+  /**
+   * Where the drawing's clips and their stills are kept in storage, for the browser to show and play them: every
+   * one that's there. A clip whose file was deleted isn't among them, and the editor says so.
+   */
+  clipFiles: ClipFiles,
 });
 export type DesignGetOutput = z.infer<typeof DesignGetOutput>;
 
@@ -392,7 +406,12 @@ const SizeNow = {
   width: z.number(),
   height: z.number(),
 };
-export const DesignVersionGetOutput = DesignVersionRow.extend({ doc: DesignDoc, ...SizeNow });
+export const DesignVersionGetOutput = DesignVersionRow.extend({
+  doc: DesignDoc,
+  ...SizeNow,
+  /** Where this version's clips and their stills are kept, as `design.design.get` says for the design as it is. */
+  clipFiles: ClipFiles,
+});
 export type DesignVersionGetOutput = z.infer<typeof DesignVersionGetOutput>;
 
 /** A design after an earlier version was brought back: its new revision and its drawing, for an open editor. */
@@ -605,6 +624,7 @@ export const DESIGN_STEP_KINDS = [
   'add_photo',
   'add_frame',
   'add_grid',
+  'add_clip',
   'change',
   'copy',
   'remove',
@@ -658,7 +678,7 @@ export const DesignStep = z.object({
   do: z
     .enum(DESIGN_STEP_KINDS)
     .describe(
-      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut; startAt, comeInFor, goOutAt and goOutFor for exact times, and ramp). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, fadeOut, playAgain) and its beat, which is marked on the editor’s timeline (bpm, firstBeat), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one.',
+      'add_words, add_shape, add_picture, add_logo, add_icon, add_graphic (a seal, a ribbon, a divider, a blob, a doodle or a border, drawn in up to three colors), add_chart (a chart drawn from the names and numbers in `data`: columns, bars, a line, a pie, a funnel, or one number as a progress bar, ring or dots), add_table (rows and columns of words in `cells`: a price list, opening hours, a schedule), add_qr (a QR code for a link), add_photo (a free photo from design_search_photos), add_frame (a shape that holds a picture: empty, or with a picture in it at once), add_grid (a photo grid: several frames laid out together, for a collage): put a new thing on a page. change, copy, remove: one thing, by its thingId; change also puts a picture in a frame, or takes it out, and says how a thing moves when the design plays (comeIn, whileShown, goOut; startAt, comeInFor, goOutAt and goOutFor for exact times, and ramp). group, ungroup: things by their thingIds, so the editor picks and moves them as one. add_page (after `page`, else at the end), copy_page, change_page (its background; and for a design that plays, how long it shows, how it gives way to the next page, and how everything on it comes in), move_page (to: earlier or later), remove_page. change_sound: how the design’s sound is played (volume, soundAt, soundFrom, soundTo, fadeInSeconds, fadeOutSeconds, fadeOut, playAgain) and its beat, which is marked on the editor’s timeline (bpm, firstBeat), for a design that has one; remove_sound takes it off. A sound is added by a person, under Motion in the editor: you can’t add one. A video clip (`is: video`) is added by a person too, under Videos in the editor: you can’t add a new one. add_clip puts a clip the design already holds on a page as well (clipOf: that clip’s id), and clipOf on add_frame or on change of a frame puts it in the frame. change says which part of a clip plays (clipFrom, clipTo) and whether it starts again (clipAgain), and moves, sizes, crops, copies and removes it like a picture.',
     ),
   thingId: z
     .string()
@@ -1152,6 +1172,36 @@ export const DesignStep = z.object({
     .optional()
     .describe(
       'For change_sound: where the sound’s first beat falls, in seconds from the sound’s own start. For a sound that has a beat, or with bpm in the same step.',
+    ),
+  clipOf: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .describe(
+      'The id of a video clip already on this design (a thing that says `is: video`). For add_clip, the same clip goes on the page named as well, whole, with no second file; for add_frame, or change on a frame, it goes in the frame. A page that shows for less time than the clip is made as long as it.',
+    ),
+  clipFrom: z
+    .number()
+    .min(0)
+    .max(CLIP_SECONDS_MOST)
+    .optional()
+    .describe(
+      'For change on a video clip (`is: video`), or add_clip: where in the clip it starts playing, in seconds from the clip’s own start. 0 is its beginning.',
+    ),
+  clipTo: z
+    .number()
+    .min(0)
+    .max(CLIP_SECONDS_MOST)
+    .optional()
+    .describe(
+      'For change on a video clip: where in the clip it stops, in seconds from the clip’s own start. 0 puts it back to the clip’s own end. A clip starts with its page, so to see all of the part that plays, make the page show for as long (change_page, seconds).',
+    ),
+  clipAgain: z
+    .boolean()
+    .optional()
+    .describe(
+      'For change on a video clip: true, a clip that runs out before its page does starts again; false, it holds its last picture until the page ends.',
     ),
 });
 export type DesignStep = z.infer<typeof DesignStep>;

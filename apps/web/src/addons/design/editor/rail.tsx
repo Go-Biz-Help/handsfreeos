@@ -11,6 +11,8 @@
  */
 import { blankTag, DESIGN_BLANKS, MAILING_ADDRESS } from '@hfos/core/addons/design/blanks';
 import { brandHeadingFontOf } from '@hfos/core/addons/design/brand';
+import type { DesignClip } from '@hfos/core/addons/design/clips';
+import { secondsShown } from '@hfos/core/addons/design/film';
 import {
   layerName,
   QR_LINK_MOST,
@@ -93,6 +95,7 @@ import {
   Table as TableIcon,
   Type,
   Upload,
+  Video,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -107,13 +110,16 @@ import { PICTURE_ACCEPT, pictureActions } from '@/lib/picture-actions';
 import { cn } from '@/lib/utils';
 import type { DesignKit } from '../types';
 import { MakePicture, type AiPictures } from './ai-pictures';
+import { CLIP_ACCEPT, useClipStill } from './clip';
 import { useWordsShots } from './shots';
 
 const W = DESIGN_WORDS.editor;
+const C = W.clip;
 
 export const RAIL = [
   'words',
   'pictures',
+  'videos',
   'shapes',
   'icons',
   'graphics',
@@ -129,6 +135,7 @@ export type RailKey = (typeof RAIL)[number];
 const RAIL_ICONS: Readonly<Record<RailKey, LucideIcon>> = {
   words: Type,
   pictures: ImageIcon,
+  videos: Video,
   shapes: Shapes,
   icons: Star,
   graphics: Sticker,
@@ -185,6 +192,18 @@ export interface RailActions {
   lock(id: string, locked: boolean): void;
 }
 
+/** Adding a video clip (docs/designstudio.md, "Video clips"), as Videos shows it. */
+export interface ClipAdding {
+  /** A file that was just picked is being kept. */
+  readonly adding: boolean;
+  /** Whether this person may add a file to the design's record. */
+  readonly may: boolean;
+  /** Takes the file a person picked as a clip on the page that's showing. */
+  add(file: File): void;
+  /** One of the design's own clips, on the page that's showing as well. */
+  again(clip: DesignClip): void;
+}
+
 export function Rail({
   workspaceId,
   open,
@@ -199,6 +218,8 @@ export function Rail({
   canFrames,
   canCharts,
   canTables,
+  clips,
+  clipsHere,
   intoFrame,
 }: {
   workspaceId: string;
@@ -222,6 +243,10 @@ export function Rail({
   canCharts: boolean;
   /** The same for tables (see `tables` on `design.design.get`). */
   canTables: boolean;
+  /** Adding a video clip: left out where the API reached keeps none (see `clips` on `design.design.get`). */
+  clips: ClipAdding | undefined;
+  /** The clips the design holds, once each. */
+  clipsHere: readonly DesignClip[];
   /** Whether a picture chosen now goes in a frame that's picked, and not on the page as a new one. */
   intoFrame: boolean;
 }) {
@@ -230,7 +255,8 @@ export function Rail({
       (key !== 'graphics' || canGraphics) &&
       (key !== 'frames' || canFrames) &&
       (key !== 'charts' || canCharts) &&
-      (key !== 'tables' || canTables),
+      (key !== 'tables' || canTables) &&
+      (key !== 'videos' || !!clips),
   );
   return (
     <div className="flex flex-none border-r border-border bg-card">
@@ -287,6 +313,9 @@ export function Rail({
               ai={ai}
               intoFrame={intoFrame}
             />
+          ) : null}
+          {open === 'videos' && clips ? (
+            <VideosPanel clips={clips} here={clipsHere} intoFrame={intoFrame} />
           ) : null}
           {open === 'shapes' ? <ShapesPanel actions={actions} /> : null}
           {open === 'icons' ? <IconsPanel kit={kit} actions={actions} /> : null}
@@ -434,6 +463,109 @@ function LookTiles({ kit, onAdd }: { kit: DesignKit; onAdd(key: WordLookKey): vo
           {look.name}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** One of the design's clips: its still, its name and how long it is. A click puts it on the page as well. */
+function ClipTile({ clip, onAdd }: { clip: DesignClip; onAdd: () => void }) {
+  const still = useClipStill(clip);
+  return (
+    <button
+      type="button"
+      aria-label={C.again1(clip.name)}
+      title={C.again1(clip.name)}
+      onClick={onAdd}
+      className={cn(tile, 'flex flex-col overflow-hidden')}
+      data-testid="design-clip-tile"
+    >
+      <span className="flex aspect-video w-full items-center justify-center bg-card-2">
+        {still ? (
+          <img src={still} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <Video className="h-5 w-5 text-text-3" aria-hidden />
+        )}
+      </span>
+      <span className="truncate px-1.5 py-1 text-[11.5px] text-text-2">
+        {C.file(clip.name, secondsShown(clip.seconds))}
+      </span>
+    </button>
+  );
+}
+
+/**
+ * Videos (docs/designstudio.md, "Video clips"): a clip from the person's own computer, onto the page that's showing
+ * or into a frame that's picked, and the clips the design already holds, to put on another page.
+ */
+function VideosPanel({
+  clips,
+  here,
+  intoFrame,
+}: {
+  clips: ClipAdding;
+  here: readonly DesignClip[];
+  intoFrame: boolean;
+}) {
+  const picker = useRef<HTMLInputElement>(null);
+  return (
+    <div className="flex flex-col gap-2.5">
+      <Hint>{C.hint}</Hint>
+      {intoFrame ? (
+        <p
+          className="rounded-control bg-accent-soft px-2.5 py-2 text-[12.5px] leading-snug text-accent-text"
+          data-testid="design-clips-into-frame"
+        >
+          {C.hintFrame}
+        </p>
+      ) : null}
+      {clips.may ? (
+        <>
+          <input
+            ref={picker}
+            type="file"
+            accept={CLIP_ACCEPT}
+            className="hidden"
+            tabIndex={-1}
+            aria-hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              // Picking the same file again is still a pick.
+              e.target.value = '';
+              if (file) clips.add(file);
+            }}
+            data-testid="design-clip-file"
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={clips.adding}
+            disabled={clips.adding}
+            onClick={() => picker.current?.click()}
+            data-testid="design-clip-add"
+          >
+            <Upload className="h-3.5 w-3.5" aria-hidden />
+            {clips.adding ? C.adding : C.add}
+          </Button>
+          <Hint>
+            {C.kinds} {C.rights}
+          </Hint>
+        </>
+      ) : (
+        <Hint>{C.notYours}</Hint>
+      )}
+      {here.length ? (
+        <>
+          <h3 className="mt-1.5 text-[12.5px] font-medium text-text">{C.inDesign}</h3>
+          <Hint>{C.inDesignHint}</Hint>
+          <div className="grid grid-cols-2 gap-2" data-testid="design-clips">
+            {here.map((clip) => (
+              <ClipTile key={clip.file} clip={clip} onAdd={() => clips.again(clip)} />
+            ))}
+          </div>
+        </>
+      ) : null}
+      <Hint>{C.stills}</Hint>
+      <Hint>{C.silent}</Hint>
     </div>
   );
 }

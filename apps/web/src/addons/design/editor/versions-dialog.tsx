@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 import { DesignPicture } from '../bits';
 import { drawSmall } from '../draw';
 import type { DesignVersion } from '../types';
+import { noteClipFiles } from './clip-files';
 
 const L = DESIGN_WORDS.versions;
 
@@ -100,6 +101,8 @@ export function VersionsDialog({
             body: { workspaceId, designId, versionId: pickedId },
           }),
         );
+        // Where the clips it had are kept, for its small picture here and for the page if it's brought back.
+        noteClipFiles(got.clipFiles ?? []);
         const doc = got.doc as unknown as DesignDoc;
         // A page of it that says no size is the design's size as it is now.
         const design = pageSizeOf(got);

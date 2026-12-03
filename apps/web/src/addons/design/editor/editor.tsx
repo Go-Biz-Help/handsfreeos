@@ -47,6 +47,7 @@ import {
 } from '@hfos/core/addons/design/drawn-tables';
 import {
   chartWeights,
+  clipsIn,
   DESIGN_LIMITS,
   fontsIn,
   PREVIEW_SIDE,
@@ -62,6 +63,8 @@ import {
   type TableLayer,
   type TextLayer,
 } from '@hfos/core/addons/design/doc';
+import { clipChanged, clipPlays, type DesignClip } from '@hfos/core/addons/design/clips';
+import { PAGE_SECONDS_MOST } from '@hfos/core/addons/design/motion';
 import {
   alignOnPage,
   turnedAbout,
@@ -79,6 +82,7 @@ import {
   pagePlays,
   pageSeconds,
   secondsBefore,
+  secondsShown,
   turnLook,
   withMotion,
   withPageAnimated,
@@ -200,19 +204,21 @@ import type { DesignDetail, DesignKit } from '../types';
 import { MakeEmailDialog } from '../email/make-email-dialog';
 import { useAiPictures } from './ai-pictures';
 import { AttachDialog } from './attach-dialog';
+import { addClipFile, ClipRefused } from './clip';
+import { clipFileSrc, noteClipFiles } from './clip-files';
 import { playClock } from './clock';
 import { CropDialog } from './crop-dialog';
 import { DownloadDialog } from './download-dialog';
 import { fontsReady } from './fonts';
 import { ManyDialog } from './many-dialog';
-import { MotionPanel, type MotionActions, type SoundPanel } from './motion-panel';
+import { MotionPanel, type ClipPanel, type MotionActions, type SoundPanel } from './motion-panel';
 import { PageMenu, type PageMenuActions } from './page-menu';
 import { PagesStrip, type PagesActions } from './pages-strip';
 import { FilmPlayer, type Playing } from './player';
 import { addSoundFile, soundBeat, SoundRefused, type SoundSrc } from './sound';
 import { PropsPanel, type BlockOf, type PropsActions } from './props';
 import { SidePanel, type SideTab } from './side';
-import { Rail, type RailActions, type RailKey } from './rail';
+import { Rail, type ClipAdding, type RailActions, type RailKey } from './rail';
 import { ResizeDialog } from './resize-dialog';
 import { srcOf } from './src';
 import { DesignStage, drawFile, measureIn, tableLaid } from './stage';
@@ -1386,6 +1392,95 @@ export default function DesignEditor({
       toast.success(W.sound.removed);
     },
   };
+  // ---------------------------------------------------------------- video clips
+
+  // Where this design's clips and their stills are kept, said before the page first draws them (./clip-files.ts).
+  useState(() => noteClipFiles(design.clipFiles ?? []));
+  const [addingClip, setAddingClip] = useState(false);
+  /** The clips this design holds, once each: what Videos offers to put on the page again. */
+  // The clips to put on another page: never one whose file is gone, which would only add a gray box.
+  const clipsHere = useMemo(() => clipsIn(doc).filter((c) => clipFileSrc(c.file)), [doc]);
+  /**
+   * A clip on the page that's showing: in a frame that's picked, or as a new thing. A page too short to show the
+   * part of it that plays is made as long, in the same step. Answers how long the page shows now when it was made
+   * longer, null when it wasn't, and false when the page is full.
+   */
+  const putClip = (clip: DesignClip): number | null | false => {
+    const now = docNow.current;
+    const at = pageAt(now, pageIdNow.current);
+    const into = frameToFill(pickedNow.current);
+    if (!into && (now.pages[at]?.layers.length ?? 0) >= DESIGN_LIMITS.layers) {
+      toast.error(W.full(DESIGN_LIMITS.layers));
+      return false;
+    }
+    const own = pagePlays(now, at);
+    const part = clipPlays(clip).seconds;
+    const longer =
+      part > own.seconds + 0.05
+        ? Math.min(PAGE_SECONDS_MOST, Math.round((part + own.lead) * 100) / 100)
+        : null;
+    const layer = into ? null : newImage(page, clip);
+    const pageId = pageIdNow.current;
+    change((d) => {
+      const frame = into ? thingIn(d, into) : null;
+      const put = layer
+        ? withLayers(d, [layer], pageId)
+        : into && isFrame(frame)
+          ? withLayerReplaced(d, into, frameFilled(frame, clip))
+          : d;
+      return longer === null ? put : withPageTimed(put, pageId, { seconds: longer });
+    });
+    if (layer) {
+      setEditingId(null);
+      setPickedIds([layer.id]);
+    }
+    return longer;
+  };
+  const clipAdding: ClipAdding = {
+    adding: addingClip,
+    may: mayAddFiles,
+    add: (file) => {
+      setAddingClip(true);
+      addClipFile(workspaceId, designId, file)
+        .then((clip) => {
+          const longer = putClip(clip);
+          if (longer === false) return;
+          toast.success(
+            longer === null
+              ? W.clip.added(clip.name)
+              : W.clip.addedLonger(clip.name, secondsShown(longer)),
+          );
+        })
+        .catch((err: unknown) =>
+          toast.error(err instanceof ClipRefused ? err.message : W.clip.failed(file.name)),
+        )
+        .finally(() => setAddingClip(false));
+    },
+    again: (clip) => {
+      // Whole again: which part of it plays is each thing's own.
+      const { start: _start, end: _end, again: _again, ...whole } = clip;
+      putClip(whole);
+    },
+  };
+  const clipPanel: ClipPanel = {
+    gone: (clip) => !clipFileSrc(clip.file),
+    // A time typed a digit at a time is one change to undo.
+    change: (to) => {
+      const id = pickedNow.current.length === 1 ? pickedNow.current[0]!.id : null;
+      if (!id) return;
+      const typed = to.start !== undefined ? 'start' : typeof to.end === 'number' ? 'end' : null;
+      change(
+        (d) => {
+          const l = thingIn(d, id);
+          return l?.kind === 'image' && l.picture.from === 'clip'
+            ? withLayerChanged(d, id, { picture: clipChanged(l.picture, to) })
+            : d;
+        },
+        typed ? `${id}:clip-${typed}` : undefined,
+      );
+    },
+  };
+
   const stopPlaying = useCallback(() => {
     // The keys go back to the page, when the player had them: a look at one change leaves them where they were.
     if (document.activeElement?.closest('[data-testid="design-player"]')) holder.current?.focus();
@@ -1812,6 +1907,8 @@ export default function DesignEditor({
             body: { workspaceId, designId },
           }),
         );
+        // Where any clip it has by now is kept, before the page draws it.
+        noteClipFiles(now.clipFiles ?? []);
         if (now.name !== savedName.current) {
           savedName.current = now.name;
           setName(now.name);
@@ -2157,6 +2254,8 @@ export default function DesignEditor({
           canFrames={design.frames === true}
           canCharts={design.charts === true}
           canTables={design.tables === true}
+          clips={design.clips === true ? clipAdding : undefined}
+          clipsHere={clipsHere}
           intoFrame={frameToFill(pickedAll) !== null}
           kit={kit}
           layers={first.layers}
@@ -2353,6 +2452,7 @@ export default function DesignEditor({
                 picked={pickedAll}
                 actions={motion}
                 sound={design.sound === true ? sound : undefined}
+                clip={design.clips === true ? clipPanel : undefined}
               />
             ) : null
           }
