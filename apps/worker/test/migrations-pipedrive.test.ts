@@ -20,7 +20,7 @@ import {
   zonedIso,
 } from '../src/migrations/adapters/pipedrive';
 
-const TOKEN = '0123456789abcdef0123456789abcdef01234567';
+const TOKEN = 'test-token';
 const connection: SourceConnection = {
   id: 'conn_1',
   system: 'pipedrive',

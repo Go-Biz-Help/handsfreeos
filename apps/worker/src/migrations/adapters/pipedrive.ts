@@ -75,6 +75,8 @@ const COUNT_PAGES = 40;
 const RATE_LIMIT_TRIES = 6;
 const NETWORK_TRIES = 3;
 const LOOKUP_CONCURRENCY = 4;
+/** How long a company's list of labels is trusted before it is read again. */
+const LABELS_FOR_MS = 5 * 60_000;
 
 /** The synthetic records a Pipedrive account needs here and does not have there. */
 export const LEADS_INBOX_PIPELINE = 'leads-inbox';
@@ -602,15 +604,23 @@ export function createPipedriveAdapter(): CrmSourceAdapter {
 
   /** Labels by id, for people or organizations: the options of their `label_ids` field. */
   const labelsOf = async (token: string, entity: 'person' | 'organization') => {
+    // Asked once every few minutes rather than once a page: a list of labels does not change mid-move.
+    const key = `${tokenKey(token)}:${entity}`;
+    const kept = labelCache.get(key);
+    if (kept && Date.now() - kept.at < LABELS_FOR_MS) return kept.labels;
     const path = entity === 'person' ? '/personFields' : '/organizationFields';
     const fields = await v2All(token, path);
-    const labels = fields.find((f) => asString(f['field_code']) === 'label_ids');
-    return new Map(
-      list(labels?.['options'])
+    const field = fields.find((f) => asString(f['field_code']) === 'label_ids');
+    const labels = new Map(
+      list(field?.['options'])
         .map((o) => [asId(o['id']), asString(o['label'])] as const)
         .filter((x): x is readonly [string, string] => !!x[0] && !!x[1]),
     );
+    if (labelCache.size > 1_000) labelCache.clear();
+    labelCache.set(key, { at: Date.now(), labels });
+    return labels;
   };
+  const labelCache = new Map<string, { at: number; labels: Map<string, string> }>();
 
   /** Does the account have Campaigns? Only then may a person's email marketing status be asked for. */
   const campaigns = new Map<string, boolean>();
