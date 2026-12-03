@@ -88,7 +88,8 @@ export const onTaskAssignedEmail: EventHandler = async (ctx) => {
     due: due === null ? null : t.all_day ? dayLabel(due, tz) : whenLabel(due, tz),
     about: [t.person ?? t.company, t.lead].filter(Boolean).join(' · ') || null,
     notes: t.notes,
-    link: `${ctx.webUrl}/app/w/${scope.workspaceId}/tasks`,
+    // The task itself (`?task=`), as its push opens it.
+    link: `${ctx.webUrl}/app/w/${scope.workspaceId}/tasks?task=${taskId}`,
   });
   try {
     await ctx.mailer.send({ to: u.email, ...mail });

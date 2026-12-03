@@ -455,7 +455,7 @@ export const platformProviderBalances = defineQuery({
 export const platformBills = defineQuery({
   name: 'platform.bills',
   description:
-    'Admin → Money → Platform bills: what HandsFreeOS pays to run. Each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit, Google Cloud, Opinly, and any other typed in) with its bill as typed (amount, a month, a year or one time, since when, by whom), whether it’s read from its own billing (Vercel) and how that went, what it came to over the last 30 days, and a month now. Also how far Stripe’s fees have been read from Stripe, and the month’s total.',
+    'Admin → Money → Platform bills: what HandsFreeOS pays to run. Each service (Vercel, Supabase, Fly.io, Expo, Postmark, GitHub, Apple Developer, Google Play, Cloudflare, LiveKit, Google Cloud, Opinly, Coverr, and any other typed in) with its bill as typed (amount, a month, a year or one time, since when, by whom), whether it’s read from its own billing (Vercel) and how that went, what it came to over the last 30 days, and a month now. Also how far Stripe’s fees have been read from Stripe, and the month’s total.',
   input: PlatformBillsInput,
   output: PlatformBillsOutput,
   permission: 'platform.money.manage',

@@ -12,7 +12,12 @@
  */
 import { createHash } from 'node:crypto';
 import { asWorker, rows, sql, type Db } from '@hfos/db/client';
-import type { CrmSourceAdapter, SourceConnection, SourceScope } from '@hfos/core/server';
+import {
+  STORED_TYPES,
+  type CrmSourceAdapter,
+  type SourceConnection,
+  type SourceScope,
+} from '@hfos/core/server';
 import type { Logger } from 'pino';
 import { SafeFetchError, type SafeFetch } from '../../http/safe-fetch';
 import type { ObjectStore } from '../../storage';
@@ -136,6 +141,43 @@ const extensionFor = (mime: string | null, locator: string): string => {
   if (mime && EXTENSIONS[mime]) return EXTENSIONS[mime]!;
   const fromPath = /\.([a-z0-9]{2,5})(?:$|[?#])/i.exec(locator)?.[1]?.toLowerCase();
   return fromPath ?? 'bin';
+};
+
+/**
+ * The kinds of file a record's Files can keep, by the end of the name: what the attachments bucket takes, and what
+ * a file on a record is when the old system's download says only "octet-stream" (Salesforce's always does).
+ */
+const FILE_TYPES_BY_EXTENSION: Readonly<Record<string, string>> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  gif: 'image/gif',
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  txt: 'text/plain',
+  csv: 'text/csv',
+  m4a: 'audio/mp4',
+  aac: 'audio/aac',
+  mp3: 'audio/mpeg',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
+  zip: 'application/zip',
+};
+const KEEPABLE = new Set<string>(STORED_TYPES);
+
+/** What a file on a record really is: what the download said, what the old system said, or its name's ending. */
+const recordFileMime = (header: string | null | undefined, row: MediaRow): string | null => {
+  const said = bareMime(header);
+  if (said && KEEPABLE.has(said)) return said;
+  const declared = bareMime(row.declared_mime);
+  if (declared && KEEPABLE.has(declared)) return declared;
+  const ext = /\.([a-z0-9]{2,5})$/i.exec(row.file_name ?? '')?.[1]?.toLowerCase();
+  return (ext && FILE_TYPES_BY_EXTENSION[ext]) ?? declared ?? said;
 };
 
 /** What to call it in the timeline when the old system did not say. */
@@ -347,6 +389,9 @@ async function copyOne(
   if (res.bytes.length === 0)
     return settle(deps, scope, row, 'missing', 'The file came back empty.');
 
+  // A file kept on a customer, a company or a lead goes in that record's Files, at the place it was given.
+  if (target.kind === 'file') return storeRecordFile(deps, scope, row, target, res);
+
   const detected = mimeOf(res.headers['content-type'], row.declared_mime, row.source_locator);
   const ext = extensionFor(detected, row.source_locator);
   const name = nameFor(row, detected, ext);
@@ -409,7 +454,54 @@ async function copyOne(
   return shared ? 'reused' : 'copied';
 }
 
-type MediaTarget = { kind: 'call' | 'message'; id: string; isVoicemail: boolean };
+type MediaTarget =
+  | { kind: 'call' | 'message'; id: string; isVoicemail: boolean }
+  | { kind: 'file'; id: string; objectPath: string; name: string };
+
+/**
+ * A file on a record (2026-12-03): written to the place its waiting file row was given, and that row made ready.
+ * Never shared with another copy by checksum, because each file here owns its place in storage. A kind of file the
+ * attachments bucket will not take stays where it was, said in words.
+ */
+async function storeRecordFile(
+  deps: MediaDeps,
+  scope: MediaJobScope,
+  row: MediaRow,
+  target: Extract<MediaTarget, { kind: 'file' }>,
+  res: { readonly bytes: Buffer; readonly headers: Readonly<Record<string, string | undefined>> },
+): Promise<CopyOutcome> {
+  const mime = recordFileMime(res.headers['content-type'], row);
+  if (!mime || !KEEPABLE.has(mime)) {
+    const ending = /\.([a-z0-9]{1,8})$/i.exec(target.name)?.[1]?.toUpperCase();
+    return settle(
+      deps,
+      scope,
+      row,
+      'skipped',
+      `HandsFreeOS can’t keep ${ending ? `.${ending.toLowerCase()} files` : 'this kind of file'} yet, so ${target.name} stayed in the old system.`,
+    );
+  }
+  await deps.store.upload('attachments', target.objectPath, res.bytes, mime, { upsert: true });
+  const checksum = createHash('sha256').update(res.bytes).digest('hex');
+  await asWorker(
+    deps.db,
+    { workspaceId: scope.workspaceId, organizationId: scope.organizationId },
+    async (tx) => {
+      await tx.execute(sql`
+        update app.files set status = 'ready'::app.file_status, mime_type = ${mime},
+               size_bytes = ${Math.max(1, res.bytes.length)}
+         where id = ${target.id}::uuid and workspace_id = ${scope.workspaceId}
+           and status = 'pending'::app.file_status and deleted_at is null`);
+      await tx.execute(sql`
+        update app.migration_media
+           set state = 'stored', bucket = 'attachments', object_path = ${target.objectPath},
+               file_name = ${target.name}, detected_mime = ${mime}, size_bytes = ${res.bytes.length},
+               checksum = ${checksum}, stored_at = now(), last_error = null
+         where id = ${row.id}::uuid`);
+    },
+  );
+  return 'copied';
+}
 
 /** The record here that this file belongs to, if it is still there. */
 async function targetOf(
@@ -457,6 +549,22 @@ async function targetOf(
         ),
     );
     return message ? { kind: 'message', id: mapped.target_id, isVoicemail: false } : null;
+  }
+  if (mapped.target_type === 'file') {
+    const [file] = await asWorker(
+      deps.db,
+      { workspaceId: scope.workspaceId, organizationId: scope.organizationId },
+      (tx) =>
+        rows<{ object_path: string; name: string }>(
+          tx,
+          sql`select object_path, name from app.files
+               where id = ${mapped.target_id}::uuid and workspace_id = ${scope.workspaceId}
+                 and deleted_at is null`,
+        ),
+    );
+    return file
+      ? { kind: 'file', id: mapped.target_id, objectPath: file.object_path, name: file.name }
+      : null;
   }
   return null;
 }

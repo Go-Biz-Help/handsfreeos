@@ -2099,6 +2099,9 @@ const takeBackPlan = (migrationId: string): ReadonlyArray<readonly [string, Take
   ],
   // The work. A task and a note are the import's own rows, and nothing hangs off them.
   ['task', { table: 'tasks', away: 'delete' }],
+  // A file the move kept on a record (2026-12-03) is marked deleted, as removing one by hand does. One somebody
+  // has deleted since is already out of the way.
+  ['file', { table: 'files', away: sql`deleted_at = now()`, untouched: sql`t.deleted_at is null` }],
   ['activity', { table: 'activities', away: 'delete' }],
   // "Do not email" the old system kept. Only the import's own entries are in its journal; one the business
   // had already is not, and stays.

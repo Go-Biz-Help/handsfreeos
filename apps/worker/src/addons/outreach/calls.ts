@@ -36,18 +36,15 @@ import { executeCommand } from '@hfos/core/server';
 import { asWorker, rows, sql, type Tx } from '@hfos/db/client';
 import type { JobResult } from '../../jobs';
 import { AiAskError, askStructured } from '../../ai/ask';
+import { todayHref } from '@hfos/core/addons/outreach/push-links';
 import { pushAddonNotice } from '../alerts';
 import { scheduleAddonJob } from '../queue';
 import type { AddonEventContext, AddonJobContext, AddonScopeContext } from '../types';
 import { candidateOf, type CandidateRow } from './referrals';
 
 export const CALL_PREP_JOB = 'outreach.call_prep';
-const TODAY_HREF = '/a/outreach?view=today';
 const MINUTE = 60_000;
 const PREP_BEFORE = CALL_PREP_MINUTES * MINUTE;
-
-const todayHref = (platform: Platform) =>
-  platform === 'facebook' ? TODAY_HREF : `${TODAY_HREF}&net=${platform}`;
 
 /** Queues a call's prep push half an hour before it, or moves it sooner; nothing for a call that's begun. */
 async function armPrep(
@@ -315,7 +312,7 @@ export async function callPrepJob(ctx: AddonJobContext): Promise<JobResult> {
       permission: 'outreach.use',
       title: CALL_WORDS.prepTitle(call.name, minutes),
       body: note,
-      href: todayHref(call.platform),
+      href: todayHref({ net: call.platform }),
       collapseKey: `call-prep-${callId}`,
       personId: call.person_id,
     }),
@@ -350,7 +347,7 @@ export async function mondayCallsPush(ctx: AddonJobContext, day: string): Promis
         userIds: [userId],
         permission: 'outreach.use',
         ...mondayCallWords(w.lastWeek, w.before),
-        href: TODAY_HREF,
+        href: todayHref(),
         collapseKey: `calls-week-${userId}`,
       });
     }

@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { badgeText, NO_KINDS, type WaitingKinds } from '@hfos/core/addons/outreach/waiting-words';
 import { needOf } from '../src/auto/plan';
 import type { Waiting, WaitingItem } from '../src/hfos/messages';
-import { popUpsFor, POPUP_ID, waitingEventFor } from '../src/hfos/waiting';
+import { needsYouAt } from '../src/hfos/needs-you';
+import { popUpsFor, popUpTarget, POPUP_ID, waitingEventFor } from '../src/hfos/waiting';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -164,7 +165,7 @@ describe('the pop-ups', () => {
     });
     expect(shown.show).toEqual([
       {
-        id: `${POPUP_ID}-${idOf(reply)}`,
+        id: `${POPUP_ID}-reply-${idOf(reply)}`,
         title: 'LinkedIn reply needs you',
         message:
           'From Ana Moss: they sound upset, so the AI’s answer waits for you. Click to see it.',
@@ -185,6 +186,12 @@ describe('the pop-ups', () => {
       'LinkedIn message to OK',
       'Facebook step for you',
       'LinkedIn message to OK',
+    ]);
+    // Each names the part of Needs you it waits in, and the thing, so a click opens it there (decision 202).
+    expect(each.show.map((p) => p.id)).toEqual([
+      `${POPUP_ID}-message-${idOf(three[0]!)}`,
+      `${POPUP_ID}-need-${idOf(three[1]!)}`,
+      `${POPUP_ID}-message-${idOf(three[2]!)}`,
     ]);
     expect(each.show.map((p) => p.message)).toEqual([
       'To Dana Reyes. Click to OK, change or skip it.',
@@ -234,6 +241,51 @@ describe('the pop-ups', () => {
     // Bundled, outside working hours: nothing shows, and it's all told.
     const weekend = popUpsFor({ list: listOf(items), told: null, lastAt: null, now: saturday });
     expect(weekend).toEqual({ show: [], told: items.map(idOf), lastAt: null });
+  });
+});
+
+describe('where a pop-up opens (decision 202)', () => {
+  const ID = 'c0c0c0c0-0000-4000-8000-0000000000aa';
+  const kinds = (message: number, need: number, reply = 0): WaitingKinds => ({
+    ...NO_KINDS,
+    message: { count: message, newestAt: null },
+    need: { count: need, newestAt: null },
+    reply: { count: reply, newestAt: null },
+  });
+
+  it('opens one of its own at its part and the thing, an ask’s too', () => {
+    expect(popUpTarget(`${POPUP_ID}-comment-${ID}`, null)).toEqual({ part: 'comment', item: ID });
+    expect(popUpTarget(`${POPUP_ID}-need-${ID}`, null)).toEqual({ part: 'need', item: ID });
+    expect(popUpTarget(`${POPUP_ID}-ask-${ID}`, null)).toEqual({ part: 'ask', item: ID });
+    expect(needsYouAt('https://app.example', BUSINESS, 'comment', ID)).toBe(
+      `https://app.example/app/w/${BUSINESS}/a/outreach?view=waiting&part=comment&item=${ID}`,
+    );
+  });
+
+  it('opens a bundled one at the part of what waits first', () => {
+    expect(popUpTarget(POPUP_ID, { kinds: kinds(3, 1), comments: 1 })).toEqual({
+      part: 'message',
+      item: null,
+    });
+    expect(popUpTarget(POPUP_ID, { kinds: kinds(2, 0), comments: 2 })).toEqual({
+      part: 'comment',
+      item: null,
+    });
+    // The first look's tells of replies handed over too.
+    expect(popUpTarget(POPUP_ID, { kinds: kinds(0, 0, 1), comments: 0 })).toEqual({
+      part: 'reply',
+      item: null,
+    });
+    expect(popUpTarget(POPUP_ID, null)).toEqual({ part: null, item: null });
+  });
+
+  it('opens one from an older build at Needs you as it is, and leaves others alone', () => {
+    expect(popUpTarget(`${POPUP_ID}-${ID}`, null)).toEqual({ part: null, item: null });
+    expect(popUpTarget(`${POPUP_ID}-comment-../settings`, null)).toEqual({
+      part: 'comment',
+      item: null,
+    });
+    expect(popUpTarget('hfos-sign-in', null)).toBeNull();
   });
 });
 

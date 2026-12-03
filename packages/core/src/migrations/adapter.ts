@@ -192,11 +192,18 @@ export interface CrmSourceAdapter {
   exchangeCode(input: {
     readonly code: string;
     readonly redirectUri: string;
+    /** The PKCE verifier for the challenge `authorizeUrl` was given. A source that does not use PKCE ignores it. */
     readonly codeVerifier?: string;
+    /**
+     * Whatever else the source put on the callback, beside the code and the state: a few short strings (Zoho names
+     * the data center the code must be exchanged at). Checked by the adapter against what it knows, never trusted.
+     */
+    readonly callbackParams?: Readonly<Record<string, string>>;
   }): Promise<SourceConnection>;
   /**
    * The second door, for the sources that have one: a token the business made inside its own account and
-   * pasted, with the id of the account it belongs to. The adapter's job is to prove the pair really works —
+   * pasted, with the id of the account it belongs to (empty when the source's token needs none; an adapter that
+   * needs one refuses an empty one in words). The adapter's job is to prove the pair really works —
    * by reading something with it — and to refuse plainly rather than storing a token nobody has tried.
    *
    * Absent when a source has no such thing, and the screen then offers only the sign-in.
