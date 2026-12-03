@@ -570,6 +570,56 @@ export const importCustomField: Importer = async (tx, scope, envelope) => {
   return { counts: { imported: 1 } };
 };
 
+/**
+ * Custom values on a company or a lead, in the shape each field holds, keyed by the field's id the way a
+ * customer's are (`people.custom`). Companies and leads have had fields since M15, but until 2026-12-03 only a
+ * customer's values came across, so a move made the fields and left them empty. A value with no field here, or
+ * one its field can't hold (words in a number field), stays with the move's copy of the record and is counted
+ * in one finding rather than written wrong. Like a customer's, these come only when Custom fields was ticked:
+ * the adapter leaves them out otherwise.
+ */
+async function recordCustom(
+  tx: Tx,
+  scope: ImportScope,
+  entity: 'company' | 'lead',
+  category: string,
+  values: Record<string, unknown> | undefined,
+): Promise<Record<string, unknown>> {
+  const entries = Object.entries(values ?? {}).filter(
+    ([, v]) => v !== null && v !== undefined && v !== '',
+  );
+  if (entries.length === 0) return {};
+  const list = await rows<{ id: string; key: string; type: string }>(
+    tx,
+    sql`select id::text as id, key, type::text as type from app.custom_fields
+        where workspace_id = ${scope.workspaceId} and entity = ${entity}::app.custom_field_entity
+          and archived_at is null`,
+  );
+  const fields = new Map(list.map((f) => [f.key, f]));
+  const custom: Record<string, unknown> = {};
+  let unheld = 0;
+  for (const [key, value] of entries) {
+    const field = fields.get(fieldKey(key, key));
+    const held = field ? fieldValue(field.type, value) : undefined;
+    if (!field || held === undefined) unheld += 1;
+    else custom[field.id] = held;
+  }
+  if (unheld > 0)
+    await finding(tx, scope, {
+      code: 'custom_fields.value_not_held',
+      category,
+      capability: 'needs_review',
+      severity: 'info',
+      summary: `Some custom info on ${entity === 'company' ? 'companies' : 'leads'} didn’t fit a field here.`,
+      whatImports: 'Every other value, in its field.',
+      whatChanges:
+        'A value with no field here, or one its field can’t hold (words in a number field, say), is kept with the move’s copy of the record rather than written wrong.',
+      sourceCapability: 'custom_fields',
+      affected: unheld,
+    });
+  return custom;
+}
+
 // ---------- companies ----------
 
 export const importCompany: Importer = async (tx, scope, envelope) => {
@@ -578,6 +628,7 @@ export const importCompany: Importer = async (tx, scope, envelope) => {
     email?: string | null;
     phone?: string | null;
     website?: string | null;
+    customFields?: Record<string, unknown>;
     address?: {
       line1?: string | null;
       city?: string | null;
@@ -627,13 +678,15 @@ export const importCompany: Importer = async (tx, scope, envelope) => {
     return { counts: { merged: 1 } };
   }
   const id = randomUUID();
+  const custom = await recordCustom(tx, scope, 'company', 'companies', d.customFields);
   await tx.execute(sql`
     insert into app.companies (id, workspace_id, name, email, phone, phone_e164, website,
-      address_line1, city, state, postal_code, country, created_at, updated_at)
+      address_line1, city, state, postal_code, country, custom, created_at, updated_at)
     values (${id}::uuid, ${scope.workspaceId}, ${name}, ${str(d.email)}::extensions.citext,
       ${str(d.phone)}, ${phoneE164}, ${str(d.website)},
       ${str(d.address?.line1)}, ${str(d.address?.city)}, ${str(d.address?.state)},
       ${str(d.address?.postalCode)}, coalesce(${str(d.address?.country)}, 'US'),
+      ${JSON.stringify(custom)}::jsonb,
       coalesce(${createdAt?.toISOString() ?? null}::timestamptz, now()),
       coalesce(${updatedAt?.toISOString() ?? null}::timestamptz, now()))`);
   await putMapping(tx, scope, {
@@ -2123,6 +2176,7 @@ export const importLead: Importer = async (tx, scope, envelope) => {
     stageEnteredAt?: string | null;
     closedAt?: string | null;
     lostReason?: string | null;
+    customFields?: Record<string, unknown>;
   };
   const already = await existingMapping(
     tx,
@@ -2228,10 +2282,11 @@ export const importLead: Importer = async (tx, scope, envelope) => {
           : 'Marked lost in the old system, with no reason recorded.'))
       : null;
   const id = randomUUID();
+  const custom = await recordCustom(tx, scope, 'lead', 'opportunities', d.customFields);
   await tx.execute(sql`
     insert into app.leads (id, workspace_id, pipeline_id, stage_id, person_id, title, value_cents,
       source, assignee_user_id, expected_close_on, lost_reason, stage_entered_at, won_at, lost_at,
-      created_at, updated_at)
+      custom, created_at, updated_at)
     values (${id}::uuid, ${scope.workspaceId}, ${pipeline.targetId}::uuid, ${stageId}::uuid,
       ${personId}::uuid, ${(str(d.title) ?? 'Lead').slice(0, 160)},
       ${Math.max(0, Math.round(Number(d.valueCents ?? 0)))}, ${str(d.source)},
@@ -2242,6 +2297,7 @@ export const importLead: Importer = async (tx, scope, envelope) => {
       coalesce(${d.stageEnteredAt ?? null}::timestamptz, ${createdAt?.toISOString() ?? null}::timestamptz),
       ${wantKind === 'won' ? closedAt : null}::timestamptz,
       ${wantKind === 'lost' ? closedAt : null}::timestamptz,
+      ${JSON.stringify(custom)}::jsonb,
       coalesce(${createdAt?.toISOString() ?? null}::timestamptz, now()),
       coalesce(${updatedAt?.toISOString() ?? null}::timestamptz, now()))`);
   await putMapping(tx, scope, {

@@ -314,6 +314,8 @@ export const CanonicalLead = z.object({
   stageEnteredAt: z.iso.datetime({ offset: true }).nullish(),
   closedAt: z.iso.datetime({ offset: true }).nullish(),
   lostReason: z.string().max(300).nullish(),
+  /** Its custom values, by the key its field was brought with, like a contact's and a company's. */
+  customFields: z.record(z.string(), z.unknown()).default({}),
 });
 export type CanonicalLead = z.infer<typeof CanonicalLead>;
 

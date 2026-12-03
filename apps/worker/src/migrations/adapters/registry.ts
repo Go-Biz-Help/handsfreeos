@@ -5,6 +5,7 @@
 import type { CrmSourceAdapter } from '@hfos/core/server';
 import { createFakeSourceAdapter, type FakeSource } from './fake';
 import { createGoHighLevelAdapter, type GoHighLevelConfig } from './gohighlevel';
+import { createPipedriveAdapter } from './pipedrive';
 
 export interface MigrationAdapters {
   get(system: string): CrmSourceAdapter | undefined;
@@ -31,6 +32,7 @@ export function createMigrationAdapters(config: AdapterConfig): MigrationAdapter
   }
   const byName = new Map<string, CrmSourceAdapter>([
     ['gohighlevel', createGoHighLevelAdapter(config.goHighLevel)],
+    ['pipedrive', createPipedriveAdapter()],
   ]);
   return { get: (s) => byName.get(s), systems: [...byName.keys()], fake: null };
 }
