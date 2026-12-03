@@ -3698,7 +3698,8 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
       - **A clear stand from the owner's field** (2a, `TASK.comment`, `COMMENT_RULES`): often a bold take on what most
         people get wrong or do the hard way, and how the owner's way does it instead; sometimes one specific tip, a
         rule of thumb or a common mistake. It challenges the usual way, never the person: never calling them wrong,
-        talking down to them or making fun of them. Decision 143 stands: the owner's own field, never the poster's
+        talking down to them or making fun of them. Since decision 202 the starting words answer what the post asks
+        instead, as the bold take bent every comment back to the offer. Decision 143 stands: the owner's own field, never the poster's
         trade, and no drafts when that field has nothing real to add.
       - **The angle is each business's own offer**: a comment is now told the main offer's angle (`ANGLE_KINDS` in
         `today.ts`): its line, its outcome and how it works, never its price, its guarantee or its results, which a
@@ -5694,6 +5695,29 @@ where decisions 37 and 59 put the settings; what they decided stands. Settled to
         names its part and thing (`hfos-waiting-comment-<sendId>`, an ask's `hfos-waiting-ask-<askId>`), and a click
         opens Needs you there (`popUpTarget`, `needsYouAt`). The bundled one opens at the part of what waits first,
         from the last look. One shown by an older build opens Needs you as before.
+
+202.  **A comment answers the post, and never bends it back to what the business sells** (Chris, 3 Dec 2026, on an
+      Alignable comment: "this comment feels forced and because of that it’s almost like a sales pitch"). The post
+      asked "How do you decide who to follow up with first when you don't have time for everyone? Looking back, did
+      you pick right?", and the comment said "What helps more than picking the right person is just following up fast
+      with everyone, the first reply usually wins the job, not the best guess." It dodged the question for the offer's
+      angle. That day's other comments did the same ("Most lost sales come from slow replies, not bad pitches",
+      under "I need someone to help me with a ai platform for car sales"): decision 144's starting words asked for "a
+      bold take on what most people get wrong", the offer's angle and the content lists were told to supply it, and
+      every comment came out as the same "it's not X, it's Y" turn toward reply speed. No migration, no extension
+      change, no data version.
+      - **New starting words for Comments on posts** (`startingScript`'s `comment`): answer what the post asks,
+        honestly and plainly, as if asked face to face, all of it; when it shares a thought, add one real thing or say
+        where you see it differently (the idea, never the person); not every comment needs a lesson or a twist, and it
+        never has to come back to what you sell. The offer at the end when a post asks for someone who does it stays
+        (decisions 144 and 163). A playbook with its own words for comments keeps them.
+      - **What no playbook changes** (`COMMENT_ANSWERS`, in the comment's task): a question gets its answer, never
+        swapped for one the AI would rather answer ("What matters more than X is Y"), and nothing bends the post back
+        to what the business sells or its offer's angle unless the post itself is about that. A take is said as the
+        owner's own view ("I'd start with …"), never a story or a client that didn't happen.
+      - **The offer's angle and the content lists are what the owner knows** (`draftListsLines`, `ANGLE_KINDS`,
+        `COMMENT_RULES`): still told to a comment, but used only where the post is about what they cover, where they
+        were the source of every comment's stand.
 
 ## Rules worth knowing before changing anything
 
