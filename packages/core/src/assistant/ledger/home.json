@@ -43,7 +43,7 @@
     "apps/web/src/app/app/w/[workspaceId]/audit/page.tsx": "5db2ac771c35",
     "apps/web/src/app/app/w/[workspaceId]/page.tsx": "756b080539a0",
     "apps/web/src/app/app/w/[workspaceId]/search/page.tsx": "f23d0369d4f7",
-    "apps/web/src/components/announcements/announcement.tsx": "05e0d322e0f7",
+    "apps/web/src/components/announcements/announcement.tsx": "97e45d8b4f20",
     "apps/web/src/components/assistant/ask-button.tsx": "1189fdcab4d4",
     "apps/web/src/components/assistant/assistant-panel.tsx": "b97d3735b38e",
     "apps/web/src/components/assistant/calendar-cards.tsx": "29df0d91f23f",
@@ -2784,14 +2784,14 @@
     {
       "path": "Message from HandsFreeOS → title, From HandsFreeOS and when, the message with its links",
       "kind": "see",
-      "file": "apps/web/src/components/announcements/announcement.tsx:47",
+      "file": "apps/web/src/components/announcements/announcement.tsx:52",
       "covered": "yes",
       "by": "read_announcement_get title, body and sentAt"
     },
     {
       "path": "Message from HandsFreeOS → its button",
       "kind": "do",
-      "file": "apps/web/src/components/announcements/announcement.tsx:72",
+      "file": "apps/web/src/components/announcements/announcement.tsx:77",
       "covered": "partly",
       "by": "read_announcement_get buttonLabel and buttonUrl; opening the link is the person’s"
     },

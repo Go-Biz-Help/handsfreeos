@@ -80,9 +80,9 @@
     "apps/web/src/components/admin/assistant-coverage.tsx": "fb823cfe8f14",
     "apps/web/src/components/admin/assistant-ledger.tsx": "99680e090687",
     "apps/web/src/components/admin/broadcasts/broadcast-bits.tsx": "6accba95e3ff",
-    "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx": "954944e726c2",
+    "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx": "e38b6fa818a5",
     "apps/web/src/components/admin/broadcasts/broadcast-preview.tsx": "c5d4bda58463",
-    "apps/web/src/components/admin/broadcasts/broadcast-results.tsx": "e77f7d2a5bea",
+    "apps/web/src/components/admin/broadcasts/broadcast-results.tsx": "0e2945e9907c",
     "apps/web/src/components/admin/broadcasts/broadcasts-list.tsx": "83ee15bd3ff4",
     "apps/web/src/components/admin/business-glance.tsx": "8032ac6153f6",
     "apps/web/src/components/admin/business-quick-look.tsx": "cdf65e921053",
@@ -3741,56 +3741,56 @@
     {
       "path": "Broadcast editor → Send as: Email, Notification under the bell (and on their phones for a notice)",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:385",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:389",
       "covered": "yes",
       "by": "do_platform_broadcast_save sendEmail and sendApp"
     },
     {
       "path": "Broadcast editor → Subject, From name, where it’s sent from and where replies go",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:399",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:403",
       "covered": "yes",
       "by": "do_platform_broadcast_save subject and fromName; read_platform_broadcast fromAddress and replyTo"
     },
     {
       "path": "Broadcast editor → Notification title",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:424",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:428",
       "covered": "yes",
       "by": "do_platform_broadcast_save title"
     },
     {
       "path": "Broadcast editor → Message",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:437",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:441",
       "covered": "yes",
       "by": "do_platform_broadcast_save body"
     },
     {
       "path": "Broadcast editor → Button words and link",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:457",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:461",
       "covered": "yes",
       "by": "do_platform_broadcast_save buttonLabel and buttonUrl"
     },
     {
       "path": "Broadcast editor → Who gets it: Owners or Everyone on the team; Which businesses",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:473",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:477",
       "covered": "yes",
       "by": "do_platform_broadcast_save audience.people and audience.businesses"
     },
     {
       "path": "Broadcast editor → Businesses I pick: find by name, Add, take one off",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:690",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:698",
       "covered": "yes",
       "by": "read_platform_broadcast_businesses search, then do_platform_broadcast_save audience.workspaceIds"
     },
     {
       "path": "Broadcast editor → Goes to N people, and how many unsubscribed",
       "kind": "see",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:511",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:517",
       "covered": "yes",
       "by": "read_platform_broadcast_audience people and unsubscribed"
     },
@@ -3804,28 +3804,28 @@
     {
       "path": "Broadcast editor → Save draft",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:546",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:554",
       "covered": "yes",
       "by": "do_platform_broadcast_save"
     },
     {
       "path": "Broadcast editor → Send me a test",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:556",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:564",
       "covered": "yes",
       "by": "do_platform_broadcast_test"
     },
     {
       "path": "Broadcast editor → Send…: Send now or Send at a time, When, Send or Schedule",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:537",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:545",
       "covered": "yes",
       "by": "do_platform_broadcast_send, sendAt left out for now; its card warns it can’t be taken back"
     },
     {
       "path": "Broadcast editor → Delete draft",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:568",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-editor.tsx:576",
       "covered": "never",
       "by": "platform.broadcast.delete NEVER: a draft deleted for good skips the Deleted bin"
     },
@@ -3846,35 +3846,35 @@
     {
       "path": "Broadcast → how it went: People, Under the bell, Emails sent, Didn’t go, Unsubscribed",
       "kind": "see",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-results.tsx:139",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-results.tsx:146",
       "covered": "yes",
       "by": "read_platform_broadcast counts"
     },
     {
       "path": "Broadcast → People: name, email address, how their email went and why it didn’t go, when, bell tick",
       "kind": "see",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-results.tsx:170",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-results.tsx:177",
       "covered": "yes",
       "by": "read_platform_broadcast recipients (the first 500)"
     },
     {
       "path": "Broadcast → Showing 500 of N",
       "kind": "see",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-results.tsx:220",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-results.tsx:230",
       "covered": "yes",
       "by": "read_platform_broadcast counts.recipients beside recipients"
     },
     {
       "path": "Broadcast → Sending, checks again every few seconds",
       "kind": "see",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-results.tsx:131",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-results.tsx:138",
       "covered": "yes",
       "by": "read_platform_broadcast status and counts, asked again"
     },
     {
       "path": "Broadcast → Paused: why, Send again",
       "kind": "do",
-      "file": "apps/web/src/components/admin/broadcasts/broadcast-results.tsx:117",
+      "file": "apps/web/src/components/admin/broadcasts/broadcast-results.tsx:119",
       "covered": "yes",
       "by": "read_platform_broadcast pausedReason; do_platform_broadcast_send"
     },
