@@ -79,9 +79,22 @@ interface ReadClip {
   readonly still: Blob;
 }
 
+/**
+ * An address this browser's player reads a picked file from, until it's let go. Only ever one the browser made itself
+ * (`blob:`, then the page it's for): a player is handed nothing else as its source, whatever the file is.
+ */
+function ownAddress(file: Blob): string {
+  const url = URL.createObjectURL(file);
+  if (!/^blob:[\w.:/[\]%-]+$/.test(url)) {
+    URL.revokeObjectURL(url);
+    throw new Error('Not an address of this browser’s own.');
+  }
+  return url;
+}
+
 /** Reads a clip with the browser's own player. Rejects when it can't be played here, or has no pictures. */
 async function readClip(file: Blob): Promise<ReadClip> {
-  const url = URL.createObjectURL(file);
+  const url = ownAddress(file);
   const el = document.createElement('video');
   el.muted = true;
   el.playsInline = true;
