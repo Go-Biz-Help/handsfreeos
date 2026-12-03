@@ -92,8 +92,8 @@ the settings screen builds it again at once.
 
 ## Pictures of the widgets
 
-Every iPhone widget, at each size, light and dark, plus the lock screen, Hide names and signed out, drawn as PNGs by the
-widgets' own SwiftUI views. Use them to show a design before it ships, or to check a change without a phone.
+Every iPhone widget, at each size, light and dark, plus the lock screen, Hide names, signed out, and My day and Quick
+actions at a larger text size, drawn as PNGs by the widgets' own SwiftUI views. Use them to show a design before it ships, or to check a change without a phone.
 
 - **On a pull request:** `.github/workflows/widget-pictures.yml` runs on GitHub's Mac whenever `targets/widgets/`,
   `widget-pictures/` or the workflow changes, and uploads them as the run's `widget-pictures` artifact (kept 30 days).
