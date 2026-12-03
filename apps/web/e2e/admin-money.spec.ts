@@ -55,7 +55,7 @@ test('Admin → Money shows the books, takes a typed balance, and lists the mone
   await bill.getByLabel('Amount', { exact: true }).fill('35');
   await page.getByTestId('bill-save').click();
   await expect(bill).toBeHidden();
-  await expect(page.getByTestId('bill-supabase')).toContainText('$35.00 a month');
+  await expect(page.getByTestId('bill-supabase')).toContainText('$35 a month');
   await expect(page.getByTestId('money-cost-platform')).toContainText('Supabase');
 
   // Anything else is named.
@@ -65,7 +65,7 @@ test('Admin → Money shows the books, takes a typed balance, and lists the mone
   await page.getByTestId('bill-every-year').click();
   await page.getByTestId('bill-save').click();
   await expect(bill).toBeHidden();
-  await expect(page.getByTestId('bill-custom.google-workspace')).toContainText('$14.00 a year');
+  await expect(page.getByTestId('bill-custom.google-workspace')).toContainText('$14 a year');
 
   // The log: payments by default, every kind on Everything.
   await expect(page.getByTestId('money-log-table')).toBeVisible();
