@@ -363,6 +363,8 @@ export type HfosAsk =
       readonly platform: Platform;
       /** Today's round of finding again (decision 126): the next words. */
       readonly round?: number;
+      /** Facebook's hourly look at the newest posts asks (decision 198): the hour's keywords alone. */
+      readonly watch?: true;
     }
   | { readonly type: 'hfos-friend-end'; readonly input: FriendEndInput }
   /** A request the person got that a job deleted (decision 121), noted whether or not noting is on. */

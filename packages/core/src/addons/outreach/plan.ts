@@ -428,7 +428,7 @@ export function standsFor(platform: Platform, step: BeforeDay): RunnerJob | null
  * Sending is off there, the day is stopped, the network warned, or noting is off; outside the working hours only
  * replies to those who wrote back (decision 133); what the person asked first (decision 43); then the lists before
  * the day, the once-a-day jobs and the hourly search, by turns with the list (decision 123); the newest posts every
- * hour or two (decision 49); and the list, its steps spread over what's left of the hours. `random` is from 0 to 1,
+ * hour or so (decision 49); and the list, its steps spread over what's left of the hours. `random` is from 0 to 1,
  * for every wait it picks. The state comes back as the move leaves it before it's done (a new day begun, a round of
  * finding again begun).
  *
@@ -739,7 +739,7 @@ function afterMove<I extends PlanItem>(
           daily: { ...state.daily, [move.job]: PLANNED },
           againAt,
           readLast: true,
-          // Find posts just read the groups: the newest posts wait an hour or two.
+          // Find posts just read the groups: the newest posts wait an hour or so.
           ...(move.job === 'posts' && RUNNERS[platform].watches
             ? { watchAt: nextWatch(now, LIKELY) }
             : {}),

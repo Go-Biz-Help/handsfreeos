@@ -351,7 +351,7 @@ export const AutomationSettings = z.object({
    */
   joinGroups: z.boolean().default(true),
   /**
-   * In the working hours, it looks at the newest posts in the best groups every hour or two, so one asking for what
+   * In the working hours, it looks at the newest posts in the best groups every hour or so, so one asking for what
    * the business offers is answered fast (decision 49). On when left out.
    */
   watchPosts: z.boolean().default(true),

@@ -15,7 +15,7 @@
  *   the AI's check of them from their own page, though their post is an ad or a photo of their work (decision 123).
  * - The person writes the comment on Facebook themselves; the extension notes it, which takes the post off the list.
  * - **Fast** (decision 49): in the person's working hours, the extension looks at the newest posts in their best
- *   groups every hour or two. The AI also says whether a good post is a strong fit: the writer is asking, now, for
+ *   groups every hour or so. The AI also says whether a good post is a strong fit: the writer is asking, now, for
  *   what the business offers. A strong one that's fresh pushes to the person's phone at once and tops Today.
  */
 import { z } from 'zod';
@@ -75,10 +75,14 @@ export const POST_FOUND = [
 ] as const;
 export type PostFound = (typeof POST_FOUND)[number];
 
-/** The look at the newest posts (decision 49): how many groups, how many screens of each, and how often. */
+/**
+ * The look at the newest posts (decision 49): how many groups, how many screens of each, and how often: every hour or
+ * so from decision 198 (the owner's "Yes, hourly on Facebook too", 3 Dec 2026), as it searches the keywords too
+ * (`watchSearchWords`); every hour or two before.
+ */
 export const WATCH_GROUPS = 5;
 export const WATCH_SCREENS = 2;
-export const WATCH_EVERY_MINUTES = [60, 120] as const;
+export const WATCH_EVERY_MINUTES = [50, 70] as const;
 /** A strong post pushes when it's this fresh, by when Facebook said it was posted. */
 export const FAST_POST_HOURS = 24;
 
@@ -519,14 +523,29 @@ export const KEYWORD_SEARCHES: Readonly<
 };
 
 /**
- * What to search a network's posts with, for its runner's once-a-day Find posts (`postSearchWords`), and on Instagram
- * the hashtags and places its look goes to (`postLooks`).
+ * How many of the playbooks' keywords Facebook's hourly look at the newest posts searches (decision 198, the owner's
+ * "Yes, hourly on Facebook too", 3 Dec 2026): about half of the 8 to 12 the AI writes, in turn by the hour, so each is
+ * searched every hour or two without Facebook's search being used all day long.
+ */
+export const WATCH_KEYWORDS = 6;
+
+/** The hour's number, counted from 1 January 1970 (UTC): each hourly look takes the next keywords by it. */
+export const hourNumber = (now: number = Date.now()): number => Math.floor(now / 3_600_000);
+
+/**
+ * What to search a network's posts with, for its runner's once-a-day Find posts (`postSearchWords`), or Facebook's
+ * hourly look (`watch`, `watchSearchWords`); and on Instagram the hashtags and places its look goes to (`postLooks`).
  */
 export const PostWordsInput = z.object({
   workspaceId: z.uuid(),
   platform: z.enum(PLATFORM_KEYS).default('facebook'),
   /** Which of the day's searches (decision 126): each again takes the next words. */
   round: SearchRound,
+  /**
+   * The hourly look at the newest posts asks (decision 198, Facebook's from extension 0.161.0): only the keywords, the
+   * hour's few in turn.
+   */
+  watch: z.boolean().default(false),
 });
 export type PostWordsInput = z.input<typeof PostWordsInput>;
 export const PostWordsOutput = z.object({
@@ -612,6 +631,30 @@ export function signWords(
   return words;
 }
 
+/** The keywords of some playbooks (decision 198), each once whatever the capitals, in the order given. */
+const keywordsOf = (these: LookPlaybooks): string[] =>
+  eachOnce(
+    these
+      .flatMap((p) => p.details.keywords ?? [])
+      .map(plain)
+      .filter(Boolean),
+  );
+
+/**
+ * What Facebook's hourly look at the newest posts searches its posts with (decision 198): only the keywords of the
+ * playbooks that run on the network, `WATCH_KEYWORDS` of them an hour in turn, so a post asking for what the business
+ * offers is found while it's fresh. The network's own phrases stay with the once-a-day Find posts. None on a network
+ * with no post search.
+ */
+export function watchSearchWords(
+  playbooks: LookPlaybooks,
+  platform: Platform,
+  hour: number = hourNumber(),
+): string[] {
+  if (!(KEYWORD_PLATFORMS as readonly Platform[]).includes(platform)) return [];
+  return inTurn(keywordsOf(runningOn(playbooks, platform)), WATCH_KEYWORDS, hour);
+}
+
 /**
  * What to search a network's posts with (Facebook's and LinkedIn's post search, latest first), from the playbooks that
  * run on it (decisions 92 and 141):
@@ -656,18 +699,7 @@ export function postSearchWords(
   const takes = (
     KEYWORD_SEARCHES as Partial<Record<Platform, (typeof KEYWORD_SEARCHES)[KeywordPlatform]>>
   )[platform];
-  const keywords = takes
-    ? inTurn(
-        eachOnce(
-          these
-            .flatMap((p) => p.details.keywords ?? [])
-            .map(plain)
-            .filter(Boolean),
-        ),
-        takes.perTurn,
-        day,
-      )
-    : [];
+  const keywords = takes ? inTurn(keywordsOf(these), takes.perTurn, day) : [];
   const most = Math.max(
     0,
     (hourly?.perLook ?? POST_SEARCHES_MOST) - (takes?.withinPhrases ? keywords.length : 0),

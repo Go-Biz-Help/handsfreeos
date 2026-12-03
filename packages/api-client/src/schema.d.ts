@@ -25487,7 +25487,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * The words the person’s computer searches a network’s posts with today, from the playbooks in use: their own phrases for the network’s post search first, a few a day in turn, else (off Facebook) the quoted words in their signs, then their words for groups. With them, the hashtags a day’s look on Instagram opens (the playbooks’ own first, else ones made from their area and words), and the playbooks’ places, to tell a post tagged in the area.
+         * The words the person’s computer searches a network’s posts with today, from the playbooks in use: their keywords for what the business offers and its competitors first, then their own phrases for the network’s post search, a few a day in turn, else (off Facebook) the quoted words in their signs, then their words for groups; or, for Facebook’s hourly look at the newest posts, the hour’s few keywords alone. With them, the hashtags a day’s look on Instagram opens (the playbooks’ own first, else ones made from their area and words), and the playbooks’ places, to tell a post tagged in the area.
          * @description Requires outreach.use.
          */
         post: operations["query_outreach_posts_words"];
@@ -103853,6 +103853,8 @@ export interface operations {
                     platform?: "facebook" | "linkedin" | "instagram" | "alignable" | "threads" | "x";
                     /** @default 0 */
                     round?: number;
+                    /** @default false */
+                    watch?: boolean;
                     /** Format: uuid */
                     workspaceId: string;
                 };

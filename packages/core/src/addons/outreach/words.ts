@@ -848,8 +848,8 @@ export const OUTREACH_WORDS = {
       'These fill the list it works from. It checks your friends and groups for good fits too.',
     ],
     watchPosts: [
-      'Look for new posts asking for what I offer, every hour or two',
-      'In your working hours, it looks at the newest posts in your best groups. When one asks for what you offer, your phone hears at once and it goes to the top of your list.',
+      'Look for new posts asking for what I offer, every hour',
+      'In your working hours, it looks at the newest posts in your best groups and searches Facebook for a few of your keywords. When one asks for what you offer, your phone hears at once and it goes to the top of your list.',
     ],
     noting: [
       'Note my steps on Facebook',

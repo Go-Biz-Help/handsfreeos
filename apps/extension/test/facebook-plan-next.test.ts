@@ -589,7 +589,8 @@ describe('a go that HandsFreeOS decides (decision 195, step 2)', () => {
     // By itself, with the newest posts off, it never would.
     expect(world.did).toEqual(['watch']);
     expect(stateNow().line).toBe('Newest posts: Nothing new in your groups.');
-    expect(stateNow().watchAt).toBeGreaterThan(before + 59 * MIN);
+    // The next about an hour on (decision 198).
+    expect(stateNow().watchAt).toBeGreaterThan(before + 49 * MIN);
     expect(alarms.get(AUTO_ALARM)).toBeGreaterThanOrEqual(before + 5 * MIN);
     expect(alarms.get(AUTO_ALARM)).toBeLessThan(Date.now() + 5 * MIN + 1_000);
   });

@@ -4,7 +4,7 @@
  * sends the posts that say a playbook's signs or ask for help to HandsFreeOS, where the AI checks each one. The good
  * ones go on Today's list with comment drafts. Nothing is pressed or written on Facebook.
  *
- * **The look at the newest posts** (decision 49): every hour or two in the working hours, the runner (../auto/run.ts)
+ * **The look at the newest posts** (decision 49): every hour or so in the working hours, the runner (../auto/run.ts)
  * opens the same groups sorted by new posts and reads the top of each, so a post asking for what the business offers
  * reaches the person within the hour; the AI calls it strong, their phone hears at once, and it tops Today.
  *
@@ -111,14 +111,15 @@ export const recentPostSearch = (words: string) =>
   `${facebookPostSearch(words)}&filters=${encodeURIComponent(RECENT_POSTS)}`;
 
 /**
- * Searches Facebook's posts with each of the day's phrases (decision 141), recent ones first, and sends each screen's
- * posts with `send`, which says how many went to the AI to check: how many phrases it searched with, and how many
- * posts it sent; or the day's end on a warning.
+ * Searches Facebook's posts with each of the day's phrases (decision 141), or the hour's keywords (decision 198), recent
+ * ones first, a few `screens` of each, and sends each screen's posts with `send`, which says how many went to the AI to
+ * check: how many words it searched with, and how many posts it sent; or the day's end on a warning.
  */
 export async function searchPosts(
   job: Job,
   words: readonly string[],
   send: (page: ReadResult, words: string) => Promise<number>,
+  screens: number = POST_SEARCH_SCREENS,
 ): Promise<{ readonly searched: number; readonly checking: number } | JobEnd> {
   let checking = 0;
   let searched = 0;
@@ -128,12 +129,12 @@ export async function searchPosts(
       `Searching Facebook’s posts for “${said}”… ${counted(checking, 'post')} sent to check so far.`,
     );
     await job.tab.open(recentPostSearch(said));
-    for (let screen = 0; screen < POST_SEARCH_SCREENS && !job.stopped(); screen++) {
+    for (let screen = 0; screen < screens && !job.stopped(); screen++) {
       const page = await readPointed(job);
       const warned = await warnedOn(job, page);
       if (warned) return warned;
       checking += await send(page, said);
-      if (screen === POST_SEARCH_SCREENS - 1) break;
+      if (screen === screens - 1) break;
       if (!(await job.tab.ask({ type: 'hfos-scroll-page' })).ok) break;
       await pause(paced(PACE_MS));
     }

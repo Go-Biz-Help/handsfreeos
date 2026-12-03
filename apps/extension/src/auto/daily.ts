@@ -23,6 +23,7 @@
 import type { ReadResult } from '../networks/facebook/types';
 import { CHECKS_PER_DAY } from '@hfos/core/addons/outreach/checks';
 import { GROUP_CHECKS_DAILY } from '@hfos/core/addons/outreach/group-checks';
+import { WATCH_SCREENS } from '@hfos/core/addons/outreach/posts';
 import { stayActive } from '../jobs/active';
 import { chatMemory, readChats } from '../jobs/chats';
 import { readFacebookComments } from '../jobs/facebook-research';
@@ -140,6 +141,27 @@ async function findPostsDaily(job: Job, groups: readonly WorkGroup[] | string): 
       : null,
   ];
   return { line: line.filter(Boolean).join(' '), warned: false };
+}
+
+/**
+ * The hourly look's search (decision 198, from 0.161.0): after the newest posts in the groups (`groups`, its line),
+ * Facebook's post search, recent posts first, with the hour's few keywords from HandsFreeOS (`watchSearchWords`), two
+ * screens of each, in one line with the groups'. A server that sends none leaves the search out.
+ */
+export async function watchKeywords(job: Job, groups: JobEnd): Promise<JobEnd> {
+  job.progress('Asking HandsFreeOS which keywords to search Facebook’s posts for this hour…');
+  const asked = await job.hfos({
+    type: 'hfos-post-words',
+    workspaceId: job.businessId,
+    platform: 'facebook',
+    watch: true,
+  });
+  const words = asked.ok ? (asked.value.words as readonly string[] | undefined) : undefined;
+  if (!words?.length) return groups;
+  const searched = await searchPosts(job, words, searchSender(job), WATCH_SCREENS);
+  if ('warned' in searched) return searched;
+  const line = `${job.stopped() ? 'Stopped. ' : ''}Searched Facebook’s posts for ${counted(searched.searched, 'keyword')}: ${counted(searched.checking, 'post')} sent for the AI to check.`;
+  return { line: `${groups.line} ${line}`, warned: false };
 }
 
 /** Does one of the once-a-day jobs. */

@@ -270099,7 +270099,7 @@
     "/v1/queries/outreach.posts.words": {
       "post": {
         "operationId": "query_outreach_posts_words",
-        "summary": "The words the person’s computer searches a network’s posts with today, from the playbooks in use: their own phrases for the network’s post search first, a few a day in turn, else (off Facebook) the quoted words in their signs, then their words for groups. With them, the hashtags a day’s look on Instagram opens (the playbooks’ own first, else ones made from their area and words), and the playbooks’ places, to tell a post tagged in the area.",
+        "summary": "The words the person’s computer searches a network’s posts with today, from the playbooks in use: their keywords for what the business offers and its competitors first, then their own phrases for the network’s post search, a few a day in turn, else (off Facebook) the quoted words in their signs, then their words for groups; or, for Facebook’s hourly look at the newest posts, the hour’s few keywords alone. With them, the hashtags a day’s look on Instagram opens (the playbooks’ own first, else ones made from their area and words), and the playbooks’ places, to tell a post tagged in the area.",
         "tags": [
           "queries"
         ],
@@ -270133,6 +270133,10 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 2
+                  },
+                  "watch": {
+                    "default": false,
+                    "type": "boolean"
                   }
                 },
                 "required": [

@@ -16,10 +16,15 @@ import {
 import {
   asksOrWeighs,
   foundByKeyword,
+  hourNumber,
   looksEnglish,
   KEYWORD_SEARCHES,
   postLook,
   postSearchWords,
+  PostWordsInput,
+  WATCH_EVERY_MINUTES,
+  WATCH_KEYWORDS,
+  watchSearchWords,
   type PostLookPlaybook,
 } from '../../src/addons/outreach/posts';
 import { KEYWORDS_ASKED } from '../../src/addons/outreach/topics';
@@ -120,6 +125,39 @@ describe('searching with the keywords (decision 198)', () => {
       'missed calls',
     ]);
     expect(postSearchWords([kept({ keywords: KEYWORDS })], 'instagram', 0)).not.toContain('CRM');
+  });
+});
+
+describe('Facebook’s hourly look with the keywords (decision 198, the owner’s “Yes, hourly on Facebook too”)', () => {
+  const kept = (over: Partial<PlaybookDetails>) => ({ details: playbook(over) });
+  const many = Array.from({ length: 10 }, (_, i) => `tool ${i + 1}`);
+
+  it('takes only the keywords, a few an hour in turn, never the network’s own phrases', () => {
+    const own = kept({ facebookSearches: ['anyone use a CRM'], keywords: many });
+    expect(watchSearchWords([own], 'facebook', 0)).toEqual(many.slice(0, WATCH_KEYWORDS));
+    // The next hour, the next few, going round.
+    expect(watchSearchWords([own], 'facebook', 1)).toEqual([
+      ...many.slice(WATCH_KEYWORDS),
+      ...many.slice(0, 2 * WATCH_KEYWORDS - many.length),
+    ]);
+    expect(watchSearchWords([own], 'facebook', 0)).not.toContain('anyone use a CRM');
+    // A short list, all of it every hour.
+    expect(watchSearchWords([kept({ keywords: KEYWORDS })], 'facebook', 7)).toHaveLength(
+      KEYWORDS.length,
+    );
+  });
+
+  it('takes none on a network with no post search, or from a playbook not on the network', () => {
+    expect(watchSearchWords([kept({ keywords: KEYWORDS })], 'instagram', 0)).toEqual([]);
+    expect(
+      watchSearchWords([kept({ keywords: KEYWORDS, platforms: ['threads'] })], 'facebook', 0),
+    ).toEqual([]);
+  });
+
+  it('looks about every hour, and is asked for by the look alone', () => {
+    expect(WATCH_EVERY_MINUTES).toEqual([50, 70]);
+    expect(hourNumber(Date.parse('1970-01-01T02:59:00Z'))).toBe(2);
+    expect(PostWordsInput.parse({ workspaceId: crypto.randomUUID() }).watch).toBe(false);
   });
 });
 
