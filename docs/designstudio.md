@@ -74,7 +74,8 @@ business.
 | A video clip: its kinds, which part plays, what shows when      | `clips.ts` (pure; the player and a video both ask it)                                |
 | A clip's file: adding one, its still, and playing it            | the web's `editor/clip.ts`, `editor/clip-files.ts` (core's files, on the design)     |
 | Free videos and music: the library's rules, searches, one kept  | `stock.ts` (pure)                                                                    |
-| Free videos and Find free music in the editor                   | the web's `editor/stock.tsx`                                                         |
+| Free videos and free music in the editor                        | the web's `editor/stock.tsx`                                                         |
+| Music, on the left: adding the design's sound, and swapping it  | the web's `editor/music-panel.tsx`                                                   |
 | On a product: the products, where a design goes, drawing one    | `mockups.ts` (pure; whoever draws hands the canvas in)                               |
 | See it on a product in the editor                               | the web's `editor/mockup-dialog.tsx`                                                 |
 | 3D: a turned face, where its back is, its sides and its shadow  | `threed.ts` (pure; `nodes.ts` draws from it)                                         |
@@ -251,9 +252,10 @@ the drawing engine (Konva) needs the browser.
   Where there's little room the buttons keep only their pictures.
 - **Under the page:** the pages strip (see "Pages").
 - **On the left:** Words (a heading, a subheading, body words, and the business's own details: name, phone,
-  website, address, license number), Pictures (Your pictures, upload, and Free photos where they're set up), Shapes
-  (a box, a rounded box, a circle, a line and 16 drawn ones: see "Shapes"), Icons, QR code, Brand kit (the logo,
-  the brand color, the brand font, the page's color) and Layers, where each thing has a lock of its own.
+  website, address, license number), Pictures (Your pictures, upload, and Free photos where they're set up),
+  Videos (a clip: see "Video clips"), Music (the design's sound: see "Sound"), Shapes (a box, a rounded box, a
+  circle, a line and 16 drawn ones: see "Shapes"), Icons, QR code, Brand kit (the logo, the brand color, the brand
+  font, the page's color) and Layers, where each thing has a lock of its own.
 - **In the middle:** the page. Click a thing to pick it. Drag to move it; it snaps to the page's middle and edges
   and to other things, and so do several things dragged together, as the one box they fill. Drag a corner to resize, and the round handle to turn. Double-click words, or press Enter,
   to type over them. Double-click a picture to crop it. Shift and a click, or a box dragged on empty paper, picks
@@ -1141,10 +1143,16 @@ like every download, and nothing is sent anywhere.
 A design can have **one sound under the whole of it**: a jingle, a song, a voice. It's heard in Play and in a
 video, and nowhere else: a picture, a PDF and a print are what they were.
 
-- **It's added under Motion, with nothing picked on the page:** Add a sound, and a file from the computer. An
-  MP3, M4A or AAC file (and the web's own `.weba`), up to 25 MB and ten minutes (`SOUND_SECONDS_MOST`). What's
-  taken is told by how the file's name ends (`soundKindOf`), because a browser calls an M4A three different
-  things. A WAV or an OGG isn't taken yet: core's files don't keep them.
+- **It's added under Music, on the left** (`MusicPanel` in `music-panel.tsx`), beside Videos: Add a sound, and
+  a file from the computer. An MP3, M4A or AAC file (and the web's own `.weba`), up to 25 MB and ten minutes
+  (`SOUND_SECONDS_MOST`). What's taken is told by how the file's name ends (`soundKindOf`), because a browser
+  calls an M4A three different things. A WAV or an OGG isn't taken yet: core's files don't keep them. With a
+  sound there, Music says which it is, and has Use another and Remove.
+- **How it plays is under Motion, on the right, with nothing picked** (`Sound` in `motion-panel.tsx`): how
+  loud, when it starts, which part, its fades and its beat. Music's Change how it plays opens it. Motion only
+  sets a sound: its Add music or a sound, and Change the sound, open Music. The owner asked for it on the left
+  on 3 Dec 2026 ("music and sound should be on the left side menu like videos"); until then both were under
+  Motion.
 - **The file is one of core's files, on the design's own record.** A design is a record, so the editor uploads
   with core's `file.begin_upload` and `file.confirm`, to the same bucket every record's files are in. There's no
   table and no migration for it, and the file shows with the design's other files. Adding one takes
@@ -1156,8 +1164,8 @@ video, and nowhere else: a picture, a PDF and a print are what they were.
   When in the design it starts, where in itself it stops and how long it fades are in "Exact timing", below.
 - **`design.design.get` says where the file is** (`soundFile`: its bucket and place), looked up as the person
   asking: a ready sound file on one of this business's designs. A copy of a design plays the sound of the
-  design it was copied from. When the file is gone the answer is null, and the panel says so, with Add it again
-  and Remove.
+  design it was copied from. When the file is gone the answer is null, and Music and Motion both say so: Music
+  has Use another, and each has Remove.
 - **What's heard at each moment is worked out once, in core** (`soundParts`, `soundAt`, `soundVolumeAt`,
   `soundRamps`): the stretches of the file that play, where each starts, and how loud. Play and a video both
   ask it, so the file sounds like what was played.
@@ -1405,14 +1413,14 @@ the design, and everywhere else it's a still picture.
 
 ## Free videos and music
 
-Stock videos and music from Coverr, searched inside the editor: Videos → Free videos, and Find free music under
-Motion → Sound. It's the second of the four the owner asked for on 3 Dec 2026, on the library the owner picked
+Stock videos and music from Coverr, searched inside the editor: Videos → Free videos, and Music → Free music,
+both on the left. It's the second of the four the owner asked for on 3 Dec 2026, on the library the owner picked
 that night ("Coverr, on its free plan first"). A business may use them free, on anything it makes, with no
 credit needed on the design.
 
 - **Off until HandsFreeOS has a key.** The worker reads HandsFreeOS's own Coverr key from `ADDON_PLATFORM_KEYS`
   under `design.coverr` (`apiKey`); setting `COVERR_API_KEY` alone fills it. Without it a search answers
-  `on: false`, the editor shows neither Free videos nor Find free music, and bringing one in is refused
+  `on: false`, the editor shows neither Free videos nor Free music, and bringing one in is refused
   (`stock_off`). The API refuses to start with the key in its environment.
 - **Coverr's word in writing comes before the key.** Its license page (4 Nov 2026) allows a paid app on every
   tier; its older Terms speak of "non-commercial use of the Website". The owner asks Coverr to confirm its API
@@ -1453,11 +1461,14 @@ credit needed on the design.
   long it is, and a small copy that plays under the pointer. A click brings it in, onto the page that's showing
   or into a frame that's picked, and a shorter page is made as long as it, as with a person's own clip. One at
   a time; a full page is said before anything is copied in.
-- **Find free music, under Motion → Sound** (`FindFreeMusic`): a window with a search and a list. Each song
-  says its kinds, how it feels and how long it is, and plays from Coverr's own address before it's picked. Use
-  this song brings it in as the design's sound, in place of any it has. The window stays until it's here.
+- **Free music, in Music** (`FreeSongs` in `stock.tsx`, shown by `MusicPanel`): where it's set up and the
+  person may add files, Music has two lists, Your sound and Free music, the way Videos does. Free music opens
+  on the songs picked most, with a search. Each song says its kinds, how it feels and how long it is, and plays
+  from Coverr's own address before it's picked. Use brings it in as the design's sound, in place of any it has;
+  the others wait until it's here, and then Your sound shows it. Until 3 Dec 2026 this was a window opened by
+  Find free music under Motion → Sound.
 - **Where it came from is said, with a link,** wherever one is offered ("Free videos come from Coverr.") and on
-  one that's picked ("Video from Coverr", "Music from Coverr", under Motion), linked with
+  one that's picked ("Video from Coverr" under Motion; "Music from Coverr" under Music and Motion), linked with
   `utm_source=handsfreeos&utm_medium=referral`. The Assistant is told to say it when it offers one.
 - **A browser asks Coverr only for a still and a sample,** a still with no referrer sent. One that won't load
   leaves a plain tile, or says the song wouldn't play; it can still be brought in.
@@ -2176,6 +2187,9 @@ link to Templates opens the web.
   wherever the sound ends.
 - **A sound's fade in is worked out from the sound alone,** never from how long the thing playing is, so a page
   on its own sounds as it does in the whole design.
+- **A sound is added on the left, under Music, and set on the right, under Motion.** The owner asked for both on
+  3 Dec 2026: Motion on the right, and music and sound on the left like videos. Ask before putting adding back
+  under Motion, or the settings on the left.
 - **A sound's file is core's, on the design's record.** Don't add a table, a bucket or an upload route for it,
   and don't keep its bytes or its address in the drawing: a drawing keeps the file's id, and
   `design.design.get` finds where it is each time, as the person asking.
@@ -2612,7 +2626,7 @@ link to Templates opens the web.
   beside "Motion": how a thing looks, and how it moves. The owner hasn't picked the name.
 - **The tab stays put.** It doesn't go back to Look when something else is picked, so several things can be
   given their motion one after another. A click on a thing's row in the timeline, and Add a sound there, open
-  Motion.
+  Motion. (Add a sound opens Music on the left as well, since "Where Music on the left differs from the plan".)
 - **Nothing in a drawing changed, and nothing the Assistant does.** Only where a person finds Motion. The
   Assistant's notes and its checklist say the new place.
 
@@ -2679,6 +2693,21 @@ link to Templates opens the web.
   about them works as before.
 - **The Assistant's way is one it had.** `change` took six more parts; there's no new tool and no new command.
 - **No migration.**
+
+## Where Music on the left differs from the plan
+
+- **Not in the plan.** It's the owner's note of 3 Dec 2026, after trying free music with the real key: "music and
+  sound should be on the left side menu like videos".
+- **Music is its own item on the left, after Videos,** with the same two lists: Your sound, and Free music where
+  it's set up. Free music was a window before; now it's a list in the panel, like Free videos.
+- **How a sound plays stayed under Motion, on the right.** The owner's note of the same day put Motion there
+  ("Where part 18 differs from the plan"), and how loud a sound is, its timing, its fades and its beat are how
+  the design moves. A clip is the same: added on the left, cut under Motion. Each side has a button that opens
+  the other.
+- **Add a sound in the timeline opens both:** Music on the left to add one, and Motion on the right, where its
+  settings show once it's there.
+- **Nothing in a drawing changed, and nothing the Assistant does.** Only where a person finds it. The
+  Assistant's notes, its refusals and its checklist say the new place. No migration.
 
 ## Not yet
 
